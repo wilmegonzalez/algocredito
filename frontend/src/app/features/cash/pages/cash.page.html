@@ -1,0 +1,614 @@
+<app-page-header
+  eyebrow="CONTROL OPERATIVO"
+  title="Caja y conciliación"
+  [description]="activeSectionDescription">
+  @if (activeSection === 'administration' && overview.canManage) {
+    <button class="button secondary" type="button" (click)="overview.openSettings()">Configurar caja</button>
+  }
+  <button class="button secondary" type="button" (click)="refreshActiveSection()" [disabled]="activeLoading">
+    {{ activeLoading ? 'Actualizando…' : 'Actualizar' }}
+  </button>
+</app-page-header>
+
+<nav class="workspace-navigation" aria-label="Secciones de caja" role="tablist">
+  @for (section of sections; track section.id) {
+    <button
+      type="button"
+      role="tab"
+      [id]="'cash-tab-' + section.id"
+      [attr.aria-controls]="'cash-panel-' + section.id"
+      [attr.aria-selected]="activeSection === section.id"
+      [class.active]="activeSection === section.id"
+      (click)="selectSection(section.id)"
+    >
+      <strong>{{ section.label }}</strong>
+      <small>{{ section.description }}</small>
+    </button>
+  }
+</nav>
+
+<main
+  class="cash-workspace"
+  role="tabpanel"
+  [id]="'cash-panel-' + activeSection"
+  [attr.aria-labelledby]="'cash-tab-' + activeSection"
+  [attr.data-section]="activeSection"
+>
+  @if (activeSection === 'administration') {
+    <section class="administration-branch-filter" aria-label="Filtro de sucursal">
+      <label>Sucursal
+        <select
+          [value]="overview.administrationBranchId"
+          (change)="overview.administrationBranchId = $any($event.target).value"
+        >
+          <option value="">Todas las sucursales autorizadas</option>
+          @for (branch of overview.activeBranches; track branch.id) {
+            <option [value]="branch.id">{{ branch.name }} · {{ branch.currency }}</option>
+          }
+        </select>
+      </label>
+      <p>El filtro aplica a cajas, asignaciones vigentes e historial.</p>
+    </section>
+  }
+  @if (activeSection === 'operation' || activeSection === 'sessions' || activeSection === 'administration') {
+    <app-cash-overview
+      [view]="activeSection === 'sessions' ? 'sessions' : activeSection === 'administration' ? 'administration' : 'operation'"
+      [isOwner]="overview.isOwner"
+      [canManage]="overview.canManage"
+      [canCreatePayments]="overview.canCreatePayments"
+      [currentUserId]="overview.currentUserId"
+      [canOpen]="overview.canOpen"
+      [loading]="overview.loading"
+      [loadingSessions]="overview.loadingSessions"
+      [error]="overview.error"
+      [summary]="overview.summary"
+      [summaryDate]="overview.summaryDate"
+      [sessions]="overview.sessions"
+      [activeSessionDetail]="workflow.operationSnapshot"
+      [registers]="activeSection === 'administration' ? overview.administrationRegisters : overview.registers"
+      [statusFilter]="overview.statusFilter"
+      [canCreateMovements]="overview.canCreateMovements"
+      [canOperateSessions]="overview.canOperateSessions"
+      [canRequestTransfers]="overview.canRequestTransfers"
+      [canRequestAudits]="overview.canRequestAudits"
+      [assignedRegister]="operational.context()?.register ?? null"
+      [pendingDeliveries]="vault.pendingDeliveries"
+      [operationalDate]="operational.context()?.operationalDate ?? ''"
+      (deliveryConfirmRequested)="confirmDeliveryById($event)"
+      (refreshRequested)="refreshActiveSection()"
+      (openingRequested)="overview.openOpening()"
+      (paymentRequested)="openPayments()"
+      (movementRequested)="openMovement()"
+      (transferRequested)="openTransferWorkspace()"
+      (auditRequested)="openAuditWorkspace()"
+      (closureRequested)="openClosure()"
+      (summaryDateChanged)="overview.summaryDate = $event; overview.loadSummary()"
+      (exportRequested)="overview.exportDailyReport()"
+      (statusFilterChanged)="overview.statusFilter = $event; overview.loadSessions()"
+      (sessionSelected)="workflow.openDetail($event)"
+      (registerCreationRequested)="overview.openRegisterForm()"
+      (registerActionSelected)="overview.runRegisterAction($event.action, $event.register)"
+    />
+  }
+
+  @if (activeSection === 'cash') {
+    @if (vault.canManageVault || vault.canOpenCustody || vault.pendingToConfirm.length || vault.pendingSent.length) {
+  <app-cash-vault-panel
+    [policy]="vault.policy"
+    [vaults]="vault.vaults"
+    [custodies]="vault.custodies"
+    [myCustodyDetail]="vault.myCustodyDetail"
+    [pendingSent]="vault.pendingSent"
+    [pendingToConfirm]="vault.pendingToConfirm"
+    [canManageVault]="vault.canManageVault"
+    [canOpenCustody]="vault.canOpenCustody"
+    [canFund]="vault.canFund"
+    [saving]="vault.saving"
+    (policyEditRequested)="vault.openPolicyDialog()"
+    (vaultFundRequested)="openVaultFund($event)"
+    (vaultDayRequested)="openVaultDay($event)"
+    (vaultBootstrapRequested)="vault.openVaultFundBootstrap()"
+    (openCustodyRequested)="vault.openCustodyDialog($event)"
+    (custodyActionRequested)="vault.beginCustodyAction($event)"
+    (confirmDeliveryRequested)="confirmReceivedDelivery($event)"
+    (cancelDeliveryRequested)="vault.cancelDelivery($event)"
+  />
+    }
+    <app-cash-transfers
+      [transfers]="overview.transfers" [loading]="overview.loadingTransfers" [saving]="overview.saving"
+      [canRequest]="overview.canRequestTransfers" [canApprove]="overview.canApproveTransfers"
+      [currentUserId]="overview.currentUserId" [statusFilter]="overview.transferStatusFilter" [error]="overview.transfersError"
+      (requestCreationRequested)="overview.openTransferRequest()"
+      (statusFilterChanged)="overview.transferStatusFilter = $event; overview.loadTransfers()"
+      (decisionRequested)="overview.decideTransfer($event.transfer, $event.decision, $event.reason)"
+      (countRequested)="overview.openTransferCount($event.transfer, $event.mode)"
+      (reconcileRequested)="overview.reconcileTransfer($event)"
+      (reverseRequested)="overview.reverseTransfer($event.transfer, $event.reason)"
+      (cancelRequested)="overview.cancelTransfer($event)"
+    />
+  }
+
+  @if (activeSection === 'administration' && overview.canManageCashiers) {
+  <app-cash-cashiers
+    [cashiers]="overview.administrationCashiers"
+    [history]="overview.administrationCashierHistory"
+    [loading]="overview.loadingCashiers"
+    [saving]="overview.saving"
+    [canFund]="overview.canFund"
+    (assignRequested)="overview.openCashierAssign()"
+    (fundRequested)="fundCashier($event)"
+    (statusChangeRequested)="changeCashierStatus($event)"
+    (transferRequested)="overview.openCashierTransfer($event)"
+    (sequenceRequested)="overview.openCashierSequence($event)"
+  />
+  }
+
+  @if (activeSection === 'administration' && overview.canManageOfficers) {
+  <app-cash-officers
+    [officers]="overview.officers"
+    [loading]="overview.loadingOfficers"
+    [saving]="overview.saving"
+    (assignRequested)="overview.openOfficerAssign()"
+    (statusChangeRequested)="changeOfficerStatus($event)"
+  />
+  }
+
+  @if (activeSection === 'reconciliation') {
+    <app-cash-audits
+  [audits]="overview.audits"
+  [loading]="overview.loadingAudits"
+  [saving]="overview.saving"
+  [canRequest]="overview.canRequestAudits"
+  [canResolve]="overview.canResolveAudits"
+  [currentUserId]="overview.currentUserId"
+  [statusFilter]="overview.auditStatusFilter"
+  [error]="overview.auditsError"
+  (requestCreationRequested)="overview.openAuditRequest()"
+  (statusFilterChanged)="overview.auditStatusFilter = $event; overview.loadAudits()"
+  (countRequested)="overview.openAuditCount($event)"
+  (resolutionRequested)="overview.openAuditResolution($event)"
+  (signatureRequested)="overview.signAudit($event.audit, $event.note)"
+  (cancelRequested)="overview.cancelAudit($event)"
+    />
+
+    <app-cash-differences
+  [differences]="overview.differences"
+  [loading]="overview.loadingDifferences"
+  [saving]="overview.saving"
+  [canReview]="overview.canReviewDifferences"
+  [canApprove]="overview.canApproveDifferences"
+  [canClose]="overview.canCloseDifferences"
+  [isOwner]="overview.isOwner && overview.canWriteCash"
+  [currentUserId]="overview.currentUserId"
+  [statusFilter]="overview.differenceStatusFilter"
+  [originFilter]="overview.differenceOriginFilter"
+  [detail]="overview.differenceDetail"
+  [loadingDetail]="overview.loadingDifferenceDetail"
+  [error]="overview.differencesError"
+  (statusFilterChanged)="overview.differenceStatusFilter = $event; overview.loadDifferences()"
+  (originFilterChanged)="overview.differenceOriginFilter = $event; overview.loadDifferences()"
+  (detailRequested)="overview.openDifferenceDetail($event)"
+  (detailClosed)="overview.closeDifferenceDetail()"
+  (explanationRequested)="overview.startExplanation($event)"
+  (decisionRequested)="overview.startDecision($event.difference, $event.decision)"
+  (additionalApprovalRequested)="overview.approveDifferenceAdditionally($event)"
+  (closureRequested)="overview.startClosure($event)"
+    />
+  }
+
+  @if (activeSection === 'administration') {
+    <app-cash-limits
+  [policies]="overview.limitPolicies"
+  [exceptions]="overview.limitExceptions"
+  [loadingPolicies]="overview.loadingLimitPolicies"
+  [loadingExceptions]="overview.loadingLimitExceptions"
+  [saving]="overview.saving"
+  [canManage]="overview.canManageLimits"
+  [canApprove]="overview.canApproveLimitExceptions"
+  [currentUserId]="overview.currentUserId"
+  [scopeFilter]="overview.limitScopeFilter"
+  [statusFilter]="overview.limitStatusFilter"
+  [exceptionStatusFilter]="overview.limitExceptionStatusFilter"
+  [error]="overview.limitsError"
+  (policyCreationRequested)="overview.openLimitPolicyForm()"
+  (retireRequested)="overview.retireLimitPolicy($event.policy, $event.reason)"
+  (scopeFilterChanged)="overview.limitScopeFilter = $event; overview.loadLimitPolicies()"
+  (statusFilterChanged)="overview.limitStatusFilter = $event; overview.loadLimitPolicies()"
+  (exceptionStatusFilterChanged)="overview.limitExceptionStatusFilter = $event; overview.loadLimitExceptions()"
+  (decisionRequested)="overview.beginLimitExceptionDecision($event.request, $event.decision)"
+  (cancelRequested)="overview.cancelLimitException($event)"
+    />
+  }
+</main>
+
+@if (overview.showOpening) {
+  <app-cash-opening-dialog
+    [opening]="overview.opening"
+    [branches]="overview.activeBranches"
+    [fundingForCashierName]="overview.fundingForCashierName"
+    [cashiers]="overview.cashiers"
+    [registers]="overview.registers"
+    [canFund]="overview.canFund"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showOpening = false"
+    (submitted)="saveOpening($event)"
+    (fundingRequested)="beginOpeningDelivery($event)"
+  />
+}
+
+@if (overview.showCashierAssign) {
+  <app-cash-cashier-dialog
+    [draft]="overview.cashierAssignDraft"
+    [branches]="overview.activeBranches"
+    [teamMembers]="overview.teamMembers"
+    [registers]="overview.registers"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showCashierAssign = false"
+    (submitted)="saveCashierAssign($event)"
+  />
+}
+@if (overview.showCashierTransfer) {
+  <app-cash-cashier-transfer-dialog
+    [draft]="overview.cashierTransferDraft"
+    [assignment]="overview.cashierTransferTarget"
+    [registers]="overview.registers"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showCashierTransfer = false"
+    (submitted)="overview.saveCashierTransfer()"
+  />
+}
+
+@if (overview.showCashierSequence) {
+  <app-cash-cashier-sequence-dialog
+    [draft]="overview.sequenceDraft"
+    [cashierName]="overview.sequenceCashierName"
+    [incomePrefix]="overview.sequenceIncomePrefix"
+    [incomeNextValue]="overview.sequenceIncomeNextValue"
+    [egressPrefix]="overview.sequenceEgressPrefix"
+    [egressNextValue]="overview.sequenceEgressNextValue"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showCashierSequence = false"
+    (submitted)="saveCashierSequence($event)"
+  />
+}
+
+@if (overview.showOfficerAssign && overview.branchContext) {
+  <app-cash-officer-dialog
+    [draft]="overview.officerAssignDraft"
+    [branchContext]="overview.branchContext"
+    [teamMembers]="overview.teamMembers"
+    [vaults]="vault.vaults"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showOfficerAssign = false"
+    (submitted)="saveOfficerAssign($event)"
+  />
+}
+
+@if (overview.showAuditRequest) {
+  <app-cash-audit-dialog
+    [draft]="overview.auditRequestDraft"
+    [branchContext]="overview.branchContext"
+    [teamMembers]="overview.teamMembers"
+    [registers]="overview.activeRegisters"
+    [saving]="overview.saving"
+    [mfaEnabled]="overview.mfaEnabled"
+    [error]="overview.modalError"
+    (dismissed)="overview.showAuditRequest = false"
+    (submitted)="overview.saveAuditRequest()"
+  />
+}
+
+@if (overview.countingAudit) {
+  <app-cash-audit-count-dialog
+    [audit]="overview.countingAudit"
+    [entries]="overview.auditCountLines"
+    [observations]="overview.auditObservations"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (observationsChange)="overview.auditObservations = $event"
+    (dismissed)="overview.closeAuditCount()"
+    (submitted)="overview.submitAuditCount()"
+  />
+}
+
+@if (overview.resolvingAudit) {
+  <app-cash-audit-resolution-dialog
+    [audit]="overview.resolvingAudit"
+    [draft]="overview.auditResolutionDraft"
+    [saving]="overview.saving"
+    [mfaEnabled]="overview.mfaEnabled"
+    [error]="overview.modalError"
+    (dismissed)="overview.closeAuditResolution()"
+    (submitted)="overview.submitAuditResolution()"
+  />
+}
+
+@if (overview.showTransferRequest) {
+  <app-cash-transfer-dialog
+    [draft]="overview.transferRequestDraft"
+    [branchContext]="overview.branchContext"
+    [teamMembers]="overview.teamMembers"
+    [registers]="overview.activeRegisters"
+    [canAuthorizeExtraordinary]="overview.canAuthorizeExtraordinaryTransfers"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (dismissed)="overview.showTransferRequest = false"
+    (submitted)="overview.saveTransferRequest()"
+  />
+}
+
+@if (overview.countingTransfer) {
+  <app-cash-transfer-count-dialog
+    [transfer]="overview.countingTransfer"
+    [mode]="overview.countingMode"
+    [entries]="overview.transferCountLines"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (dismissed)="overview.closeTransferCount()"
+    (submitted)="overview.submitTransferCount()"
+  />
+}
+
+@if (overview.showLimitPolicy) {
+  <app-cash-limit-policy-dialog
+    [draft]="overview.limitPolicyDraft"
+    [branchContext]="overview.branchContext"
+    [vaults]="vault.vaults"
+    [teamMembers]="overview.teamMembers"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (dismissed)="overview.showLimitPolicy = false"
+    (submitted)="overview.saveLimitPolicy()"
+  />
+}
+
+@if (overview.showLimitExceptionRequest && overview.limitExceptionDraft) {
+  <app-cash-limit-exception-dialog
+    mode="request"
+    [requestDraft]="overview.limitExceptionDraft"
+    [saving]="overview.saving"
+    [mfaEnabled]="overview.mfaEnabled"
+    [error]="overview.modalError"
+    (dismissed)="overview.closeLimitExceptionRequest()"
+    (submitted)="overview.requestLimitException()"
+  />
+}
+
+@if (overview.decidingLimitException) {
+  <app-cash-limit-exception-dialog
+    mode="decision"
+    [decisionDraft]="overview.limitDecisionDraft"
+    [pendingRequest]="overview.decidingLimitException"
+    [saving]="overview.saving"
+    [mfaEnabled]="overview.mfaEnabled"
+    [error]="overview.modalError"
+    (dismissed)="overview.closeLimitExceptionDecision()"
+    (submitted)="overview.decideLimitException()"
+  />
+}
+
+@if (workflow.detail) {
+  <app-cash-session-detail-dialog
+    [detail]="workflow.detail"
+    [declarationLines]="workflow.declarationLines"
+    [declarationObservations]="workflow.declarationObservations"
+    [saving]="workflow.saving"
+    [declarationUploading]="workflow.declarationUploading"
+    [modalError]="workflow.modalError"
+    [canSubmit]="workflow.canSubmitDetail"
+    [canReview]="workflow.canReviewDetail"
+    [canApprove]="workflow.canApproveDetail"
+    [canClose]="workflow.canCloseDetail"
+    [canReopen]="workflow.canReopenDetail"
+    [canAddMovement]="workflow.canAddMovementDetail"
+    [canReverseMovement]="workflow.canReverseMovement"
+    [ownerResponsible]="workflow.isOwnerResponsibleDetail"
+    [workflow]="workflow.workflowDetail"
+    [pendingDeliveries]="vault.pendingDeliveries"
+    [pendingDifferences]="workflow.myPendingDifferences"
+    [currentUserId]="overview.currentUserId"
+    [closureResult]="workflow.closureResult"
+    (deliveryConfirmRequested)="confirmDeliveryById($event)"
+    (differenceRequested)="openDifferenceById($event)"
+    (closed)="workflow.closeDetail()"
+    (declarationObservationsChange)="workflow.declarationObservations = $event"
+    (declarationSubmitted)="submitDetail($event)"
+    (closureEvidenceSelected)="uploadClosureEvidence($event)"
+    (evidenceOpened)="workflow.openEvidence($event)"
+    (movementRequested)="workflow.openMovementForm()"
+    (movementReversalRequested)="workflow.beginMovementReversal($event)"
+    (actionRequested)="workflow.beginAction($event)"
+  />
+}
+
+@if (overview.showRegisterForm && overview.branchContext) {
+  <app-cash-register-dialog
+    [draft]="overview.registerDraft"
+    [branchContext]="overview.branchContext"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (closed)="overview.showRegisterForm = false"
+    (submitted)="saveRegister($event)"
+  />
+}
+
+@if (workflow.showMovement && workflow.detail) {
+  <app-cash-movement-dialog
+    [draft]="workflow.movementDraft"
+    [saving]="workflow.saving"
+    [uploading]="workflow.movementUploading"
+    [error]="workflow.modalError"
+    [cashRegisterName]="workflow.detail.session.cashRegisterName"
+    [currency]="workflow.detail.session.currency"
+    (closed)="workflow.showMovement = false"
+    (submitted)="saveMovement($event)"
+    (evidenceSelected)="workflow.uploadMovementEvidence($event)"
+  />
+}
+
+@if (overview.showSettings) {
+  <app-cash-settings-dialog
+    [draft]="overview.settingsDraft"
+    [paymentMethods]="overview.paymentMethods"
+    [reason]="overview.settingsReason"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (reasonChange)="overview.settingsReason = $event"
+    (closed)="overview.showSettings = false"
+    (submitted)="saveSettings($event)"
+  />
+}
+
+@if (workflow.actionKind && workflow.detail) {
+  <app-cash-action-dialog
+    [kind]="workflow.actionKind"
+    [title]="workflow.actionTitle"
+    [reason]="workflow.actionReason"
+    [allowDifferenceException]="workflow.allowDifferenceException"
+    [latestDifference]="workflow.latestDifference"
+    [saving]="workflow.saving"
+    [error]="workflow.modalError"
+    (reasonChange)="workflow.actionReason = $event"
+    (allowDifferenceExceptionChange)="workflow.allowDifferenceException = $event"
+    (closed)="workflow.actionKind = null"
+    (submitted)="executeAction($event)"
+  />
+}
+
+@if (vault.showPolicy) {
+  <app-cash-policy-dialog
+    [draft]="vault.policyDraft"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.showPolicy = false"
+    (submitted)="savePolicy($event)"
+  />
+}
+
+@if (vault.showVaultDay) {
+  <app-cash-vault-day-dialog
+    [draft]="vault.vaultDayDraft"
+    [mode]="vault.vaultDayMode"
+    [detail]="vault.vaultDayDetail"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.showVaultDay = false"
+    (submitted)="saveVaultDay($event)"
+  />
+}
+
+@if (vault.showVaultFund) {
+  <app-cash-vault-fund-dialog
+    [draft]="vault.vaultFundDraft"
+    [mode]="vault.vaultFundMode"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.showVaultFund = false"
+    (submitted)="saveVaultFund($event)"
+  />
+}
+
+@if (vault.showOpenCustody) {
+  <app-cash-custody-open-dialog
+    [draft]="vault.custodyOpenDraft"
+    [vault]="vault.custodyOpenVault"
+    [policy]="vault.policy"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.showOpenCustody = false"
+    (submitted)="saveOpenCustody($event)"
+  />
+}
+
+@if (vault.showCustodyAction && vault.custodyActionKind) {
+  <app-cash-custody-action-dialog
+    [kind]="vault.custodyActionKind"
+    [reason]="vault.custodyActionReason"
+    [declaredTotal]="vault.custodyDeclaredTotal"
+    [expectedTotal]="vault.myCustodyDetail?.available?.remainingCash ?? 0"
+    [currency]="vault.myCustodyDetail?.custody?.currency ?? ''"
+    [allowDifferenceException]="vault.allowDifferenceException"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (reasonChange)="vault.custodyActionReason = $event"
+    (declaredTotalChange)="vault.custodyDeclaredTotal = $event"
+    (allowDifferenceExceptionChange)="vault.allowDifferenceException = $event"
+    (closed)="vault.showCustodyAction = false"
+    (submitted)="executeCustodyAction($event)"
+  />
+}
+
+@if (vault.showDelivery) {
+  <app-cash-delivery-dialog
+    [draft]="vault.deliveryDraft"
+    [currency]="vault.deliveryCurrency"
+    [cashierName]="vault.deliveryCashierName"
+    [registerName]="vault.deliveryRegisterName"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.showDelivery = false"
+    (submitted)="saveDelivery($event)"
+    (quantitiesChanged)="vault.syncDeliveryAmount()"
+  />
+}
+
+@if (vault.confirmingDelivery) {
+  <app-cash-delivery-confirm-dialog
+    [delivery]="vault.confirmingDelivery"
+    [draft]="vault.confirmDraft"
+    [saving]="vault.saving"
+    [error]="vault.modalError"
+    (closed)="vault.cancelConfirmDelivery()"
+    (submitted)="confirmDelivery($event)"
+    (quantitiesChanged)="vault.syncConfirmAmount()"
+  />
+}
+
+@if (overview.explainingDifference) {
+  <app-cash-difference-dialog
+    [difference]="overview.explainingDifference"
+    mode="EXPLAIN"
+    [classification]="overview.explanationClassification"
+    [explanation]="overview.explanationText"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (classificationChange)="overview.explanationClassification = $event"
+    (explanationChange)="overview.explanationText = $event"
+    (dismissed)="overview.cancelExplanation()"
+    (submitted)="overview.submitExplanation()"
+  />
+}
+
+@if (overview.decidingDifference) {
+  <app-cash-difference-dialog
+    [difference]="overview.decidingDifference"
+    mode="DECIDE"
+    [decision]="overview.decisionKind"
+    [notes]="overview.decisionNotes"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (notesChange)="overview.decisionNotes = $event"
+    (dismissed)="overview.cancelDecision()"
+    (submitted)="overview.submitDecision()"
+  />
+}
+
+@if (overview.closingDifference) {
+  <app-cash-difference-dialog
+    [difference]="overview.closingDifference"
+    mode="CLOSE"
+    [resolution]="overview.closureResolution"
+    [registerCompensation]="overview.closureRegisterCompensation"
+    [saving]="overview.saving"
+    [error]="overview.modalError"
+    (resolutionChange)="overview.closureResolution = $event"
+    (registerCompensationChange)="overview.closureRegisterCompensation = $event"
+    (dismissed)="overview.cancelClosure()"
+    (submitted)="overview.submitClosure()"
+  />
+}

@@ -1,0 +1,312 @@
+import { createTextPdf } from '../../shared/simple-pdf.js';
+import { strToU8, zipSync } from 'fflate';
+import { config } from '../../core/config/environment.js';
+import type { ReportDefinition } from './report-catalog.js';
+
+type Report = Record<string, any>;
+
+function csvCell(value: unknown): string {
+  const text = typeof value === 'object'
+    ? JSON.stringify(value)
+    : String(value ?? '');
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+export function createReportCsv(report: Report): Buffer {
+  const rows: unknown[][] = [
+    [`REPORTE ${config.APP_DISPLAY_NAME.toUpperCase()}`],
+    ['Empresa', report.organization.name],
+    ['Zona horaria', report.organization.timezone],
+    ['Período', report.period.from, report.period.to],
+    ['Fecha operativa', report.period.operationalDate],
+    [],
+    ['CARTERA'],
+    ['Moneda', 'Cartera total', 'Cartera activa', 'Cartera pagada', 'Vencida', 'Capital pendiente', 'Interés generado']
+  ];
+  for (const item of report.portfolio) {
+    rows.push([
+      item.currency, item.totalPortfolio, item.activePortfolio, item.paidPortfolio,
+      item.overduePortfolio, item.principalPending, item.interestGenerated
+    ]);
+  }
+  rows.push([], ['COBROS'], ['Moneda', 'Cobrado', 'Capital', 'Interés', 'Mora y cargos']);
+  for (const item of report.collections) {
+    rows.push([
+      item.currency, item.collections, item.capitalCollected,
+      item.interestCollected, item.lateFeesAndCharges
+    ]);
+  }
+  rows.push([], ['FLUJO DE CAJA'], ['Fecha', 'Moneda', 'Entradas', 'Salidas', 'Neto']);
+  for (const item of report.cashFlow) {
+    rows.push([item.date, item.currency, item.inflow, item.outflow, item.net]);
+  }
+  rows.push([], ['PRÉSTAMOS POR ESTADO'], ['Estado', 'Moneda', 'Cantidad', 'Monto']);
+  for (const item of report.loansByStatus) {
+    rows.push([item.status, item.currency, item.count, item.amount]);
+  }
+  rows.push([], ['DESEMPEÑO POR COBRADOR'], ['Nombre', 'Moneda', 'Préstamos', 'Clientes', 'Pagos', 'Cobrado', 'Vencido']);
+  for (const item of report.collectors) {
+    rows.push([
+      item.name, item.currency, item.assignedLoans, item.assignedClients,
+      item.payments, item.collected, item.overdue
+    ]);
+  }
+  rows.push([], ['CLIENTES CON MAYOR ATRASO'], ['Cliente', 'Préstamo', 'Moneda', 'Días', 'Monto']);
+  for (const item of report.delinquentClients) {
+    rows.push([item.name, item.loanNumber, item.currency, item.daysOverdue, item.overdue]);
+  }
+  rows.push([], ['ANULACIONES'], ['Tipo', 'Moneda', 'Cantidad', 'Monto']);
+  for (const item of report.reversals) {
+    rows.push([item.type, item.currency, item.count, item.amount]);
+  }
+  return Buffer.from(
+    `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\n')}`,
+    'utf8'
+  );
+}
+
+export function createReportPdf(report: Report): Buffer {
+  const lines: string[] = [
+    `Empresa: ${report.organization.name}`,
+    `Zona horaria: ${report.organization.timezone}`,
+    `Periodo: ${report.period.from} al ${report.period.to}`,
+    `Fecha operativa: ${report.period.operationalDate}`,
+    '',
+    'CARTERA'
+  ];
+  for (const item of report.portfolio) {
+    lines.push(
+      `${item.currency}: total ${item.totalPortfolio}; activa ${item.activePortfolio}; pagada ${item.paidPortfolio}; vencida ${item.overduePortfolio}; capital pendiente ${item.principalPending}; interes generado ${item.interestGenerated}`
+    );
+  }
+  lines.push('', 'COBROS');
+  for (const item of report.collections) {
+    lines.push(
+      `${item.currency}: cobrado ${item.collections}; capital ${item.capitalCollected}; interes ${item.interestCollected}; mora y cargos ${item.lateFeesAndCharges}`
+    );
+  }
+  lines.push('', 'PRESTAMOS POR ESTADO');
+  for (const item of report.loansByStatus) {
+    lines.push(`${item.status} - ${item.currency}: ${item.count}; ${item.amount}`);
+  }
+  lines.push('', 'DESEMPENO POR COBRADOR');
+  for (const item of report.collectors.slice(0, 30)) {
+    lines.push(
+      `${item.name} - ${item.currency ?? '-'}: cobrado ${item.collected}; vencido ${item.overdue}; pagos ${item.payments}`
+    );
+  }
+  lines.push('', 'MAYOR ATRASO');
+  for (const item of report.delinquentClients.slice(0, 20)) {
+    lines.push(
+      `${item.name} - ${item.loanNumber}: ${item.daysOverdue} dias; ${item.currency} ${item.overdue}`
+    );
+  }
+  lines.push('', 'BASES DE FECHA');
+  for (const basis of report.dateBasis) {
+    lines.push(`${basis.metric}: ${basis.basis}`);
+  }
+  return createTextPdf(
+    `${config.APP_DISPLAY_NAME.toUpperCase()} - REPORTE OPERATIVO Y FINANCIERO`,
+    lines
+  );
+}
+
+export interface DetailedExportReport {
+  definition: ReportDefinition;
+  organization: {
+    name: string;
+    currency: string;
+    timezone: string;
+  };
+  period: { from: string; to: string; operationalDate: string };
+  filters: Record<string, string | null>;
+  summary: Array<{
+    label: string;
+    value: string | number;
+    type: 'money' | 'integer' | 'text';
+    currency?: string;
+  }>;
+  rows: Record<string, unknown>[];
+}
+
+function exportValue(value: unknown): string {
+  if (value == null || value === '') return '-';
+  return String(value);
+}
+
+function filterDescription(filters: Record<string, string | null>): string {
+  const active = Object.entries(filters)
+    .filter(([, value]) => Boolean(value))
+    .map(([key, value]) => `${key}: ${value}`);
+  return active.length ? active.join(' | ') : 'Sin filtros adicionales';
+}
+
+export function createDetailedReportPdf(report: DetailedExportReport): Buffer {
+  const lines = [
+    `Empresa: ${report.organization.name}`,
+    `Zona horaria: ${report.organization.timezone}`,
+    `Periodo: ${report.period.from} al ${report.period.to}`,
+    `Fecha operativa: ${report.period.operationalDate}`,
+    `Filtros: ${filterDescription(report.filters)}`,
+    '',
+    'RESUMEN',
+    ...report.summary.map((item) => (
+      `${item.label}: ${item.currency ? `${item.currency} ` : ''}${item.value}`
+    )),
+    '',
+    report.definition.columns.map((column) => column.label).join(' | '),
+    ...report.rows.map((row) => report.definition.columns
+      .map((column) => exportValue(row[column.key]))
+      .join(' | '))
+  ];
+  return createTextPdf(
+    `${config.APP_DISPLAY_NAME.toUpperCase()} - ${report.definition.title.toUpperCase()}`,
+    lines
+  );
+}
+
+export async function createDetailedReportXlsx(
+  report: DetailedExportReport
+): Promise<Buffer> {
+  const columnCount = Math.max(report.definition.columns.length, 2);
+  const rows: string[] = [];
+  let rowNumber = 1;
+  const addRow = (cells: Array<{ value: unknown; style?: number; type?: 'number' | 'date' }>) => {
+    const content = cells.map((cell, index) => xlsxCell(
+      rowNumber,
+      index + 1,
+      cell.value,
+      cell.style ?? 0,
+      cell.type
+    )).join('');
+    rows.push(`<row r="${rowNumber}">${content}</row>`);
+    rowNumber += 1;
+  };
+  addRow([{ value: report.definition.title, style: 2 }]);
+  addRow([{ value: 'Empresa', style: 6 }, { value: report.organization.name }]);
+  addRow([{ value: 'Periodo', style: 6 }, { value: `${report.period.from} - ${report.period.to}` }]);
+  addRow([{ value: 'Fecha operativa', style: 6 }, { value: report.period.operationalDate, style: 5, type: 'date' }]);
+  addRow([{ value: 'Zona horaria', style: 6 }, { value: report.organization.timezone }]);
+  addRow([{ value: 'Filtros', style: 6 }, { value: filterDescription(report.filters) }]);
+  addRow([]);
+  for (const item of report.summary) {
+    addRow([
+      { value: item.label, style: 6 },
+      {
+        value: item.value,
+        style: item.type === 'money' ? 3 : item.type === 'integer' ? 4 : 0,
+        type: item.type === 'money' || item.type === 'integer' ? 'number' : undefined
+      }
+    ]);
+  }
+  addRow([]);
+  const headerRow = rowNumber;
+  addRow(report.definition.columns.map((column) => ({ value: column.label, style: 1 })));
+  for (const source of report.rows) {
+    addRow(report.definition.columns.map((column) => ({
+      value: source[column.key],
+      style: column.type === 'money' ? 3
+        : column.type === 'integer' ? 4
+          : column.type === 'date' ? 5 : 0,
+      type: column.type === 'money' || column.type === 'integer'
+        ? 'number'
+        : column.type === 'date' ? 'date' : undefined
+    })));
+  }
+  const lastColumn = xlsxColumnName(columnCount);
+  const columns = report.definition.columns.map((column, index) => (
+    `<col min="${index + 1}" max="${index + 1}" width="${column.type === 'text' ? 24 : 16}" customWidth="1"/>`
+  )).join('');
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+      <sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+      <cols>${columns}</cols><sheetData>${rows.join('')}</sheetData>
+      <mergeCells count="1"><mergeCell ref="A1:${lastColumn}1"/></mergeCells>
+      <autoFilter ref="A${headerRow}:${lastColumn}${Math.max(headerRow, rowNumber - 1)}"/>
+      <pageSetup orientation="${columnCount > 5 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0" paperSize="9"/>
+      <headerFooter><oddHeader>&amp;C&amp;B${xml(report.organization.name)}</oddHeader><oddFooter>&amp;L${xml(config.APP_DISPLAY_NAME)}&amp;C&amp;P de &amp;N&amp;R&amp;D</oddFooter></headerFooter>
+    </worksheet>`;
+  const created = new Date().toISOString();
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+      <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <Default Extension="xml" ContentType="application/xml"/>
+        <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+        <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+        <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+        <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+        <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+      </Types>`),
+    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+        <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+        <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
+      </Relationships>`),
+    'docProps/core.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+      <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>${xml(config.APP_DISPLAY_NAME)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`),
+    'docProps/app.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${xml(config.APP_DISPLAY_NAME)}</Application></Properties>`),
+    'xl/workbook.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+      <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Reporte" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+    'xl/styles.xml': strToU8(xlsxStyles()),
+    'xl/worksheets/sheet1.xml': strToU8(sheet)
+  };
+  return Buffer.from(zipSync(files, { level: 6 }));
+}
+
+function xml(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function xlsxColumnName(index: number): string {
+  let value = index;
+  let result = '';
+  while (value > 0) {
+    value -= 1;
+    result = String.fromCharCode(65 + (value % 26)) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
+}
+
+function xlsxDateSerial(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+  const timestamp = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(timestamp) ? timestamp / 86_400_000 + 25569 : null;
+}
+
+function xlsxCell(
+  row: number,
+  column: number,
+  value: unknown,
+  style: number,
+  type?: 'number' | 'date'
+): string {
+  const reference = `${xlsxColumnName(column)}${row}`;
+  if (value == null || value === '') return `<c r="${reference}" s="${style}"/>`;
+  const number = type === 'date' ? xlsxDateSerial(value) : Number(value);
+  if ((type === 'number' || type === 'date') && number != null && Number.isFinite(number)) {
+    return `<c r="${reference}" s="${style}"><v>${number}</v></c>`;
+  }
+  return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+}
+
+function xlsxStyles(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+    <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+      <fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts>
+      <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF287A50"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF183B2A"/><bgColor indexed="64"/></patternFill></fill></fills>
+      <borders count="2"><border/><border><left style="thin"><color rgb="FFE2E7E3"/></left><right style="thin"><color rgb="FFE2E7E3"/></right><top style="thin"><color rgb="FFE2E7E3"/></top><bottom style="thin"><color rgb="FFE2E7E3"/></bottom></border></borders>
+      <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+      <cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+      <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+    </styleSheet>`;
+}

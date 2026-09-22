@@ -1,0 +1,430 @@
+    <div class="page-heading">
+      <div><span class="eyebrow">CARTERA</span><h1>Préstamos</h1><p>Consulta saldos, progreso y condiciones de cada crédito.</p></div>
+      @if (canCreate) {
+        <div class="heading-actions">
+          <button class="button primary" (click)="openForm()"><lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo préstamo</button>
+        </div>
+      }
+    </div>
+
+    <!--
+      Buscar, filtrar y elegir vista van en su propia fila, separadas del
+      título y de la acción principal. Apiladas junto al botón, los filtros se
+      quedaban sin ancho y el último estado salía cortado.
+    -->
+    <div class="page-toolbar loan-toolbar">
+      <!--
+        La búsqueda va al servidor, no a la lista que ya llegó: con 30 000
+        préstamos, buscar solo entre los 25 de la página no encuentra nada.
+      -->
+      <label class="search-box loan-search">
+        <lucide-icon [img]="icons.Search" [size]="16" />
+        <input
+          name="loanSearch"
+          [ngModel]="loanSearch"
+          (ngModelChange)="updateLoanSearch($event)"
+          placeholder="Buscar por cliente, documento o préstamo…"
+          aria-label="Buscar préstamos por cliente, documento o número"
+        >
+      </label>
+      <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar préstamos por estado">
+        @for (item of filters; track item.value) {
+          <button type="button" [attr.aria-pressed]="filterStatus === item.value"
+            [class.active]="filterStatus === item.value" (click)="setFilter(item.value)">{{ item.label }}</button>
+        }
+      </div>
+      <div class="view-switch segmented-control" role="group" aria-label="Forma de ver la cartera">
+        @for (view of listViews; track view.value) {
+          <button type="button" class="view-button"
+            [attr.aria-pressed]="listView === view.value"
+            [attr.aria-label]="view.hint"
+            [attr.title]="view.hint"
+            [class.active]="listView === view.value"
+            (click)="setListView(view.value)">
+            <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+            <span>{{ view.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+
+    <!--
+      El esqueleto imita la vista elegida. Con una rejilla de fichas mientras
+      se carga la tabla, la pantalla saltaba de una forma a otra al llegar los
+      datos y parecía que se había cargado otra cosa.
+    -->
+    @if (loading) {
+      @if (listView === 'CARDS') {
+        <div class="loan-grid">@for (_ of [1,2,3,4,5,6]; track _){<div class="loan-card skeleton"></div>}</div>
+      } @else {
+        <div class="surface loan-list">@for (_ of [1,2,3,4,5,6,7,8]; track _){<div class="loan-row skeleton"></div>}</div>
+      }
+    } @else if (loans.length) {
+      <!--
+        Hay cartera en pantalla y además falló una recarga: el aviso va arriba
+        para no tapar los datos que sí se pudieron leer, que siguen siendo
+        buenos aunque sean los de hace un momento.
+      -->
+      @if (loadError) {
+        <div class="load-error">
+          <span>{{ loadError }}</span>
+          <button class="button secondary" (click)="loadInitial()">Reintentar</button>
+        </div>
+      }
+      @switch (listView) {
+
+        <!--
+          Fichas: mucho de cada préstamo, pocos préstamos a la vista. La
+          tarjeta entera es el enlace, no una línea al pie: quien quiere abrir
+          un crédito apunta a la tarjeta, no a cuatro palabras pequeñas.
+        -->
+        @case ('CARDS') {
+          <section class="loan-grid">
+            @for (loan of loans; track loan.id) {
+              <a class="loan-card" [routerLink]="['/prestamos', loan.id]"
+                [attr.aria-label]="'Abrir el préstamo ' + loan.loanNumber + ' de ' + loan.clientName">
+                <div class="loan-top">
+                  <div class="cell-main"><span class="cell-avatar">{{ initials(loan.clientName) }}</span><span class="cell-copy"><strong>{{ loan.clientName }}</strong><small>{{ loan.loanNumber }}</small></span></div>
+                  <app-status-badge [value]="loan.status" />
+                </div>
+                <!--
+                  Saldo y avance solo cuando ya se entregó el dinero. Antes de
+                  desembolsar, la barra clavada en cero y un «saldo» que aún no
+                  existe tapaban lo único que importa: en qué punto está.
+                -->
+                <div class="loan-balance">
+                  <span>{{ headline(loan).label }} · {{ loan.currency }}</span>
+                  <strong>{{ money(headline(loan).amount, loan.currency) }}</strong>
+                </div>
+                @if (hasMoneyOut(loan)) {
+                  <div class="progress-copy"><span>{{ money(loan.amountPaid, loan.currency) }} cobrado</span><span>{{ progress(loan) | number:'1.0-0' }}%</span></div>
+                  <div class="progress-line"><span [style.width.%]="progress(loan)"></span></div>
+                } @else {
+                  <p class="loan-step">{{ pendingStep(loan) }}</p>
+                }
+                <div class="loan-meta">
+                  <span><lucide-icon [img]="icons.Percent" [size]="14" /><small>TASA</small><strong>{{ loan.annualInterestRate }}%</strong></span>
+                  <span><lucide-icon [img]="icons.Clock3" [size]="14" /><small>CUOTAS</small><strong>{{ loan.installmentCount }}</strong></span>
+                  <span><lucide-icon [img]="icons.CalendarDays" [size]="14" /><small>FRECUENCIA</small><strong>{{ frequencyLabel(loan.frequency) }}</strong></span>
+                </div>
+                <span class="loan-detail">Ver detalle e historial <lucide-icon [img]="icons.ArrowUpRight" [size]="15" /></span>
+              </a>
+            }
+          </section>
+        }
+
+        <!--
+          Tabla: pocos datos de cada préstamo, muchos préstamos comparables de
+          un vistazo. Es la vista de quien revisa la cartera entera.
+        -->
+        @case ('TABLE') {
+          <section class="surface table-wrapper loan-table">
+            <table class="data-table">
+              <caption class="visually-hidden">Cartera de préstamos</caption>
+              <thead>
+                <tr>
+                  <th scope="col">CLIENTE Y PRÉSTAMO</th>
+                  <th scope="col">ESTADO</th>
+                  <th scope="col" class="numeric">SALDO O MONTO</th>
+                  <th scope="col" class="numeric">COBRADO</th>
+                  <th scope="col" class="numeric">TASA</th>
+                  <th scope="col" class="numeric">CUOTAS</th>
+                  <th scope="col">FRECUENCIA</th>
+                  <th scope="col"><span class="visually-hidden">Abrir</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (loan of loans; track loan.id) {
+                  <tr>
+                    <td data-label="Cliente">
+                      <a class="row-link" [routerLink]="['/prestamos', loan.id]">
+                        <span class="cell-avatar">{{ initials(loan.clientName) }}</span>
+                        <span class="cell-copy">
+                          <strong>{{ loan.clientName }}</strong>
+                          <small>{{ loan.loanNumber }}</small>
+                        </span>
+                      </a>
+                    </td>
+                    <td data-label="Estado"><app-status-badge [value]="loan.status" /></td>
+                    <td data-label="Saldo o monto" class="numeric">
+                      <strong>{{ money(headline(loan).amount, loan.currency) }}</strong>
+                      <small>{{ headline(loan).label }}</small>
+                    </td>
+                    <td data-label="Cobrado" class="numeric">
+                      @if (hasMoneyOut(loan)) {
+                        <strong>{{ money(loan.amountPaid, loan.currency) }}</strong>
+                        <small>{{ progress(loan) | number:'1.0-0' }}% del total</small>
+                      } @else {
+                        <small>{{ pendingStep(loan) }}</small>
+                      }
+                    </td>
+                    <td data-label="Tasa" class="numeric">{{ loan.annualInterestRate }}%</td>
+                    <td data-label="Cuotas" class="numeric">{{ loan.installmentCount }}</td>
+                    <td data-label="Frecuencia">{{ frequencyLabel(loan.frequency) }}</td>
+                    <td class="row-action">
+                      <a class="row-open" [routerLink]="['/prestamos', loan.id]"
+                        [attr.aria-label]="'Abrir el préstamo ' + loan.loanNumber">
+                        Abrir <lucide-icon [img]="icons.ArrowUpRight" [size]="14" />
+                      </a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+
+        <!--
+          Lista: una línea por préstamo. Cabe el doble que en tabla y sirve
+          para encontrar uno concreto entre muchos.
+        -->
+        @case ('COMPACT') {
+          <section class="surface loan-list">
+            @for (loan of loans; track loan.id) {
+              <a class="loan-row" [routerLink]="['/prestamos', loan.id]">
+                <span class="cell-avatar">{{ initials(loan.clientName) }}</span>
+                <span class="row-copy">
+                  <strong>{{ loan.clientName }}</strong>
+                  <small>{{ loan.loanNumber }} · {{ secondaryLine(loan) }}</small>
+                </span>
+                <app-status-badge [value]="loan.status" />
+                <span class="row-amount">
+                  <strong>{{ money(headline(loan).amount, loan.currency) }}</strong>
+                  <small>{{ headline(loan).label }}</small>
+                </span>
+                <lucide-icon class="row-arrow" [img]="icons.ArrowUpRight" [size]="16" />
+              </a>
+            }
+          </section>
+        }
+      }
+
+      <app-pagination-bar
+        [page]="page"
+        [totalPages]="totalPages"
+        [total]="total"
+        noun="préstamos"
+        (pageChange)="goToPage($event)"
+      />
+    } @else if (loadError) {
+      <!--
+        Con la carga fallida se enseña el fallo, no el estado vacío. Antes
+        salían los dos: el aviso de error encima y debajo «Crea tu primer
+        préstamo», que le dice a una empresa con cartera que no tiene ninguna.
+      -->
+      <section class="surface empty-state load-failed">
+        <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
+        <h3>No pudimos cargar la cartera</h3>
+        <p>{{ loadError }}</p>
+        <button class="button primary" (click)="loadInitial()">
+          <lucide-icon [img]="icons.RefreshCw" [size]="16" /> Reintentar
+        </button>
+      </section>
+    } @else {
+      <section class="surface empty-state">
+        <span class="empty-icon"><lucide-icon [img]="icons.Landmark" [size]="25" /></span>
+        <h3>{{ loanSearch ? 'No encontramos préstamos con esa búsqueda' : (filterStatus ? 'No hay préstamos con este estado' : 'Crea tu primer préstamo') }}</h3>
+        <p>El sistema calculará las cuotas y construirá el calendario de pagos automáticamente.</p>
+        @if (!filterStatus && canCreate) { <button class="button primary" (click)="openForm()"><lucide-icon [img]="icons.Plus" [size]="16" /> Nuevo préstamo</button> }
+      </section>
+    }
+
+    @if (showForm) {
+      <div class="modal-backdrop" (mousedown)="backdrop($event)">
+        <section class="modal loan-modal" role="dialog" aria-modal="true" aria-labelledby="loan-title">
+          <div class="modal-header">
+            <div><h2 id="loan-title">Crear préstamo</h2><p>Define las condiciones y se generarán todas las cuotas.</p></div>
+            <button class="close-button" type="button" (click)="closeForm()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+          </div>
+          <form #loanForm="ngForm" #validation="validationFocus" appValidationFocus appUnsavedChanges
+                (ngSubmit)="save(loanForm)" (input)="saveDraft()" (change)="saveDraft()">
+            <div class="form-grid">
+              <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
+              <app-draft-banner [age]="recoveredDraftAge" (discard)="discardDraft()" />
+              <p class="full form-section-title"><span>1 · Producto y cliente</span><small>Qué se presta y a quién.</small></p>
+              <label class="full">Producto de préstamo *
+                <select name="productId" [(ngModel)]="model.productId"
+                  (ngModelChange)="selectProduct($event)" required>
+                  <option value="">Selecciona producto</option>
+                  @for (product of products; track product.id) {
+                    <option [value]="product.id">
+                      {{ product.name }} ·
+                      @if (product.minimumInterestRate !== null && product.maximumInterestRate !== null) {
+                        {{ product.minimumInterestRate }}%–{{ product.maximumInterestRate }}%
+                      } @else {
+                        {{ product.annualInterestRate }}%
+                      } ·
+                      {{ money(product.minimumAmount) }}–{{ money(product.maximumAmount) }}
+                    </option>
+                  }
+                </select>
+                @if (!products.length) {
+                  <small class="field-error">No existen productos activos. Configura uno antes de crear préstamos.</small>
+                }
+              </label>
+              <div class="full client-field">
+                <label for="loan-client-search">Cliente *</label>
+                <input type="hidden" name="clientId" [(ngModel)]="model.clientId" required>
+                @if (selectedClient) {
+                  <div class="selected-client">
+                    <span class="cell-avatar">{{ clientInitials(selectedClient) }}</span>
+                    <span>
+                      <strong>{{ selectedClient.firstName }} {{ selectedClient.lastName }}</strong>
+                      <small>{{ selectedClient.documentNumber || 'Sin identificación' }} · {{ selectedClient.phone }}</small>
+                    </span>
+                    <button type="button" (click)="clearClient()" aria-label="Cambiar cliente">
+                      Cambiar
+                    </button>
+                  </div>
+                } @else {
+                  <div class="client-picker">
+                    <lucide-icon class="picker-search" [img]="icons.Search" [size]="17" />
+                    <input id="loan-client-search"
+                      type="search"
+                      autocomplete="off"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-controls="loan-client-results"
+                      [attr.aria-expanded]="clientPickerOpen"
+                      [ngModel]="clientSearch"
+                      [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="onClientSearch($event)"
+                      (focus)="openClientPicker()"
+                      (keydown.escape)="clientPickerOpen = false"
+                      placeholder="Buscar por nombre, apellido o identificación…">
+                    <lucide-icon class="picker-chevron" [img]="icons.ChevronDown" [size]="17" />
+                    @if (clientPickerOpen) {
+                      <div id="loan-client-results" class="client-results" role="listbox">
+                        @if (clientOptionsLoading && !clientOptions.length) {
+                          <div class="picker-message" role="status">Buscando clientes…</div>
+                        } @else {
+                          @for (client of clientOptions; track client.id) {
+                            <button type="button" role="option" (click)="selectClient(client)">
+                              <span class="cell-avatar">{{ clientInitials(client) }}</span>
+                              <span>
+                                <strong>{{ client.firstName }} {{ client.lastName }}</strong>
+                                <small>{{ client.documentNumber || 'Sin identificación' }} · {{ client.phone }}</small>
+                              </span>
+                            </button>
+                          }
+                          @if (!clientOptions.length) {
+                            <div class="picker-message" role="status">No hay clientes habilitados que coincidan.</div>
+                          }
+                          @if (clientOptionsHasMore) {
+                            <button class="load-more" type="button" (click)="loadMoreClients()" [disabled]="clientOptionsLoading">
+                              {{ clientOptionsLoading ? 'Cargando…' : 'Mostrar más resultados' }}
+                            </button>
+                          }
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+                <small class="field-help">Solo aparecen clientes activos, aprobados y pertenecientes a esta empresa.</small>
+              </div>
+              <p class="full form-section-title"><span>2 · Condiciones</span><small>Capital, tasa y plazo. El total se estima al momento.</small></p>
+              <label>Capital a prestar *
+                <input #principal="ngModel" name="principal" type="number" [(ngModel)]="model.principal"
+                  appInputFilter="decimal" inputmode="decimal" required
+                  [min]="minimumLoanAmount" [max]="maximumLoanAmount"
+                  step="0.01" placeholder="100000">
+                @if (principal.invalid && principal.touched) {
+                  <small class="field-error">El capital debe estar entre {{ money(minimumLoanAmount) }} y {{ money(maximumLoanAmount) }}.</small>
+                }
+              </label>
+              <label>Tasa anual aplicada
+                <input name="annualInterestRate" type="number" [(ngModel)]="model.annualInterestRate"
+                  appInputFilter="decimal" inputmode="decimal" required min="0" max="500" step="0.01"
+                  [readonly]="!canChooseRate && !canOverrideRate">
+                @if (canChooseRate) {
+                  <small>
+                    Este producto admite entre
+                    {{ selectedProduct?.minimumInterestRate }}% y
+                    {{ selectedProduct?.maximumInterestRate }}%.
+                    Sugerida: {{ selectedProduct?.annualInterestRate }}%.
+                  </small>
+                } @else if (canOverrideRate) {
+                  <small>
+                    Tasa fija del producto ({{ selectedProduct?.annualInterestRate }}%).
+                    Puedes pactar otra indicando el motivo.
+                  </small>
+                } @else {
+                  <small>La tasa se obtiene del producto seleccionado.</small>
+                }
+              </label>
+              @if (rateStanding === 'OUTSIDE') {
+                @if (canOverrideRate) {
+                  <label>Motivo de la tasa pactada *
+                    <textarea name="interestRateReason" rows="2"
+                      [(ngModel)]="model.interestRateReason" required minlength="10"
+                      maxlength="1000"
+                      placeholder="Por qué se pacta una tasa fuera de lo que admite el producto"></textarea>
+                    <small>
+                      Queda en el expediente y en la auditoría, con tu nombre.
+                    </small>
+                  </label>
+                } @else {
+                  <p class="field-error" role="alert">
+                    Esa tasa está fuera de lo que admite el producto y no tienes
+                    el permiso para pactar excepciones.
+                  </p>
+                }
+              }
+              <label>Número de cuotas *
+                <input name="installmentCount" type="number" [(ngModel)]="model.installmentCount"
+                  appInputFilter="integer" inputmode="numeric" required min="1" max="520">
+              </label>
+              <label>Frecuencia *
+                <select name="frequency" [(ngModel)]="model.frequency" required>
+                  @for (frequency of selectedProduct?.allowedFrequencies ?? []; track frequency) {
+                    <option [value]="frequency">{{ frequencyLabel(frequency) }}</option>
+                  }
+                </select>
+              </label>
+              <div class="server-date">
+                <small>FECHA OPERATIVA ACTUAL</small>
+                <strong>{{ operationalDate || 'Consultando…' }}</strong>
+                <span>El desembolso real se registrará después, desde el servidor y tras completar requisitos.</span>
+              </div>
+              <p class="full form-section-title"><span>3 · Calendario y propósito</span><small>Cuándo empieza a pagar y para qué es el crédito.</small></p>
+              <label>Primera cuota *<input name="firstPaymentDate" type="date" [(ngModel)]="model.firstPaymentDate" required></label>
+              <label class="full">Propósito<textarea name="purpose" [(ngModel)]="model.purpose" placeholder="Capital de trabajo, compra de equipo…"></textarea></label>
+              @if (model.principal > 0 && model.installmentCount > 0) {
+                <div class="estimate full" aria-live="polite">
+                  @if (simulation) {
+                    <span><small>CUOTA</small><strong>{{ money(simulation.summary.regularInstallment) }}</strong></span>
+                    <span><small>INTERÉS TOTAL</small><strong>{{ money(simulation.summary.totalInterest) }}</strong></span>
+                    <span><small>TOTAL A COBRAR</small><strong>{{ money(simulation.summary.totalPayable) }}</strong></span>
+                    @if (simulation.summary.firstInstallment !== simulation.summary.regularInstallment) {
+                      <span><small>PRIMERA CUOTA</small><strong>{{ money(simulation.summary.firstInstallment) }}</strong></span>
+                    }
+                    @if (simulation.summary.totalCharges > 0) {
+                      <span><small>CARGOS</small><strong>{{ money(simulation.summary.totalCharges) }}</strong></span>
+                    }
+                  } @else if (simulationLoading) {
+                    <span><small>SIMULACIÓN</small><strong>Calculando…</strong></span>
+                  } @else if (simulationError) {
+                    <span class="full"><small>SIMULACIÓN</small><strong>{{ simulationError }}</strong></span>
+                  }
+                </div>
+              }
+              @if (error) { <div class="form-error">{{ error }}</div> }
+            </div>
+            <div class="modal-actions">
+              @if (!selectedClient || !model.productId || !operationalDate) {
+                <p class="submit-guidance">
+                  {{ !model.productId
+                    ? 'Debes seleccionar un producto de préstamo.'
+                    : !selectedClient
+                      ? 'Debes seleccionar un cliente aprobado.'
+                      : 'Espera mientras consultamos la fecha operativa.' }}
+                </p>
+              }
+              <button type="button" class="button secondary" (click)="closeForm()">Cancelar</button>
+              <button class="button primary" [disabled]="saving || loanForm.invalid || !selectedClient || !operationalDate">{{ saving ? 'Creando…' : 'Crear solicitud de préstamo' }}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }

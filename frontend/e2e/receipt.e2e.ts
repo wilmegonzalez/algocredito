@@ -1,0 +1,127 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { E2ETenant } from './seed';
+
+/**
+ * Recibo de pago contra la aplicación real.
+ *
+ * Comprueba lo que importa al final: que la vista previa, la impresión y el
+ * PDF descargado son el mismo documento. Todo se hace por la interfaz, no
+ * llamando a la API a mano: las peticiones del navegador van firmadas con
+ * una credencial ligada al dispositivo, y saltársela probaría otra cosa.
+ *
+ * Igual que el resto de la suite, las pruebas comparten una sesión viva:
+ * AlgoCredito rota el token de refresco y limita los intentos de acceso.
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+const tenant: E2ETenant = JSON.parse(readFileSync('e2e/.tenant.json', 'utf8'));
+
+let context: BrowserContext;
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  context = await browser.newContext({
+    storageState: undefined,
+    acceptDownloads: true
+  });
+  page = await context.newPage();
+  await page.goto('/acceso');
+  await page.getByLabel(/Correo electrónico o usuario/i).fill(tenant.username);
+  await page.getByLabel(/^Contraseña/i).fill(tenant.password);
+  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.waitForURL(/\/inicio/, { timeout: 30_000 });
+});
+
+test.afterAll(async () => {
+  await context?.close();
+});
+
+async function openReceipt(): Promise<void> {
+  await page.goto('/pagos');
+  await page.getByRole('button', { name: 'Ver recibo' }).first().click();
+  await expect(page.locator('iframe.receipt-frame')).toBeVisible();
+}
+
+test('la vista previa muestra el recibo tal como se imprimirá', async () => {
+  await openReceipt();
+
+  const frame = page.locator('iframe.receipt-frame');
+  /*
+   * `allow-same-origin` y nada mas.
+   *
+   * Con el sandbox vacio el marco recibe un origen opaco, y un origen opaco
+   * no puede leer el `blob:` que lo creo: la vista previa salia en blanco
+   * aunque imprimir y descargar funcionaran. El permiso que se concede deja
+   * leer el documento; el peligroso, `allow-scripts`, sigue fuera.
+   */
+  await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin');
+  expect(await frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+
+  const document = page.frameLocator('iframe.receipt-frame');
+  await expect(document.locator('.doc .title')).toHaveText('RECIBO DE PAGO');
+  await expect(document.locator('.doc .number')).toHaveText(tenant.receiptNumber);
+  await expect(document.locator('.hero .amount')).toContainText('1,240.00');
+  await expect(document.getByText('Cliente E2E')).toBeVisible();
+  // El desglose y los saldos vienen del comprobante, no de la pantalla.
+  await expect(document.getByText('Capital aplicado')).toBeVisible();
+  await expect(document.getByText('Saldo después del pago')).toBeVisible();
+  // La identificación va enmascarada en el documento que se entrega.
+  await expect(document.getByText('001-1234567-8')).toHaveCount(0);
+});
+
+test('la ventana de impresión lleva el mismo documento y ningún control', async () => {
+  await openReceipt();
+
+  const popup = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: /Imprimir/i }).click()
+  ]).then(([opened]) => opened);
+
+  await popup.waitForLoadState('domcontentloaded');
+  const printed = await popup.content();
+
+  expect(printed).toContain('RECIBO DE PAGO');
+  expect(printed).toContain(tenant.receiptNumber);
+  expect(printed).toContain('Cliente E2E');
+  // Lo que sale por la impresora es el documento, no la aplicación.
+  expect(printed).not.toContain('<button');
+  expect(printed).not.toContain('lucide-icon');
+  expect(printed).toContain('@media print');
+  await popup.close();
+});
+
+test('el PDF descargado corresponde al mismo recibo', async () => {
+  await openReceipt();
+
+  const download = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Descargar PDF/i }).click()
+  ]).then(([file]) => file);
+
+  expect(download.suggestedFilename()).toBe(`${tenant.receiptNumber}.pdf`);
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  const bytes = readFileSync(path!);
+  expect(bytes.subarray(0, 8).toString('ascii')).toBe('%PDF-1.4');
+  // El mismo número de recibo que la vista previa y la impresión.
+  expect(bytes.toString('latin1')).toContain(tenant.receiptNumber);
+});
+
+test('sin sesión no se entrega ningún recibo', async ({ browser }) => {
+  // La autorización vive en el backend: sin credencial no hay documento,
+  // ni en HTML ni en PDF, aunque se conozca el identificador del pago.
+  const stranger = await browser.newContext({ storageState: undefined });
+  try {
+    const guest = await stranger.newPage();
+    for (const path of ['receipt', 'receipt.html', 'receipt.pdf']) {
+      const response = await guest.request.get(
+        `/api/payments/${tenant.paymentId}/${path}`
+      );
+      expect(response.status(), path).toBe(401);
+    }
+  } finally {
+    await stranger.close();
+  }
+});

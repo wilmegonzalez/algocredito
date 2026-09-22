@@ -1,0 +1,45 @@
+---
+# Valores no secretos de referencia. install.sh los obtiene de env/install.conf.
+app_deployment_mode: ON_PREMISES
+app_tenancy_mode: SINGLE_TENANT
+app_domain: algocredito.example.com
+app_frontend_origin: https://algocredito.example.com
+app_frontend_api_base_url: https://api.algocredito.example.com
+app_api_domain: api.algocredito.example.com
+app_subscription_billing_authority: LOCAL
+# Al usar ALGOBACK, configure los orígenes públicos aquí y entregue las dos
+# credenciales solo mediante Ansible Vault o --extra-vars protegido.
+app_algoback_billing_api_base_url: ""
+app_algoback_billing_modal_base_url: ""
+app_node_major: 24
+app_database_mode: local
+app_certbot_enabled: true
+app_certbot_email: admin@example.com
+app_certbot_staging: false
+app_manage_firewall: true
+app_manage_swap: true
+app_ssh_port: 22
+app_internal_platform_api_enabled: false
+app_internal_platform_client_id: algocredito-control-plane
+
+# Suscripciones móviles (solo CLOUD, después de publicar productos).
+# app_apple_iap_bundle_id: com.algocredito.algocreditoMobile
+# app_apple_iap_app_id: 1234567890
+# app_apple_iap_root_cert_paths: /run/secrets/AppleRootCA-G3.cer
+# app_google_play_package_name: com.algocredito.app_mobile
+# app_google_play_pubsub_audience: https://api.example.com/api/subscription-webhooks/google
+# app_google_play_pubsub_service_account_email: play-rtdn@example.iam.gserviceaccount.com
+# app_google_application_credentials: /run/secrets/google-play-service-account.json
+
+# Secretos nunca deben guardarse sin Ansible Vault:
+# app_jwt_secret
+# app_refresh_token_pepper
+# app_mfa_encryption_key
+# app_algoback_billing_api_key
+# app_algoback_billing_hmac_secret
+# app_internal_platform_current_secret
+# app_internal_platform_current_key_id
+# app_internal_platform_current_secret_expires_at
+# app_on_premises_setup_token
+# app_db_app_password
+# app_db_migration_password

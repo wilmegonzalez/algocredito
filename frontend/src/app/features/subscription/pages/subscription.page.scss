@@ -1,0 +1,156 @@
+    .current-plan { min-height: 220px; border-radius: 17px; background: var(--inverse-surface); color: var(--inverse-text); padding: 28px; display: grid; grid-template-columns: 1fr auto; gap: 20px 50px; position: relative; overflow: hidden; }
+    .expired-notice { display: flex; gap: 13px; align-items: flex-start; margin-bottom: 14px; padding: 16px 18px; border: 1px solid var(--border-warning-soft); border-radius: 13px; background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
+    .expired-notice > span { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; background: var(--bg-warning-border); }
+    .expired-notice div { display: grid; gap: 5px; }
+    .expired-notice strong { font-size: 12px; }
+    .expired-notice p, .expired-notice small { margin: 0; color: var(--text-warning-muted); font-size: 11px; line-height: 1.5; }
+    .current-plan::after { content: ""; position: absolute; width: 280px; height: 280px; right: -130px; top: -125px; border: 1px solid rgba(130, 231, 172, .17); border-radius: 50%; box-shadow: 0 0 0 50px rgba(130, 231, 172, .025); }
+    .eyebrow.light { color: var(--text-accent-soft); }
+    .plan-copy h2 { font: 700 32px var(--font-display); letter-spacing: -.04em; margin: 8px 0 4px; }
+    .plan-copy p { color: var(--inverse-text-soft); font-size: 12px; margin: 0 0 12px; }
+    /*
+     * El precio y sus notas, en columna.
+     *
+     * Las notas iban en `position: absolute` a la misma coordenada, así que
+     * con más de una se pintaban encima: «Impuestos no incluidos» y «o US$
+     * 120.00 al año» quedaban superpuestas e ilegibles. En columna caben
+     * cuantas hagan falta y ninguna tapa a otra.
+     */
+    .plan-price { display: grid; justify-items: end; align-self: start; gap: 3px; position: relative; z-index: 2; }
+    .plan-price .amount { display: flex; align-items: baseline; }
+    .plan-price strong { font: 700 29px var(--font-display); }
+    .plan-price span { color: var(--inverse-text-soft); font-size: 12px; margin-left: 5px; }
+    .plan-price small { color: var(--inverse-text-soft); white-space: nowrap; font-size: 11px; line-height: 1.4; text-align: right; }
+    .usage { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(180px, 350px)); gap: 32px; position: relative; z-index: 2; }
+    .usage > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; }
+    .usage span { display: flex; align-items: center; gap: 6px; color: var(--inverse-text-soft); font-size: 11px; font-weight: 800; letter-spacing: .07em; }
+    .usage strong { font-size: 11px; }.usage strong small { color: var(--inverse-text-soft); font-size: 11px; }
+    .usage-line { grid-column: 1 / -1; height: 5px; background: var(--inverse-surface); border-radius: 99px; overflow: hidden; }
+    .usage-line i { display: block; height: 100%; background: var(--bg-accent-soft); border-radius: inherit; }
+    .usage-detail { grid-column: 1 / -1; color: var(--inverse-text-soft); font-size: 12px; line-height: 1.45; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 30px 0 13px; }
+    .section-heading h2 { font: 700 16px var(--font-display); margin: 0 0 3px; }.section-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; }
+    .section-heading > span { display: flex; gap: 6px; align-items: center; color: var(--text-accent-strong); font-size: 12px; }
+    .plans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+    .plan-card { position: relative; min-height: 360px; display: flex; flex-direction: column; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 15px; padding: 22px; }
+    .plan-card.featured { border-color: var(--border-accent-soft); box-shadow: 0 15px 35px rgba(39, 125, 76, .09); }
+    .popular { position: absolute; top: -12px; right: 14px; display: flex; gap: 4px; align-items: center; background: var(--bg-accent-strong); color: var(--text-neutral-surface); padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+    .plan-title { display: flex; align-items: center; justify-content: space-between; }
+    .plan-title h3 { font: 700 18px var(--font-display); margin: 0; }.plan-title span { color: var(--text-accent-strong); background: var(--bg-accent-subtle); padding: 5px 7px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+    .price { display: flex; align-items: baseline; margin: 19px 0 4px; }.price strong { font: 700 25px var(--font-display); }.price span { color: var(--text-neutral-muted); font-size: 12px; margin-left: 4px; }
+    .plan-card > p { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; min-height: 30px; }
+    ul { list-style: none; margin: 14px 0 22px; padding: 14px 0 0; border-top: 1px solid var(--border); display: grid; gap: 11px; }
+    li { display: flex; gap: 8px; align-items: center; color: var(--text-neutral-strong); font-size: 12px; } li lucide-icon { color: var(--text-accent-muted); }
+    .plan-card .button { margin-top: auto; width: 100%; }
+    @media (max-width: 900px) { .plans-grid { grid-template-columns: 1fr; }.plan-card { min-height: 0; }.current-plan { grid-template-columns: 1fr; }.plan-price { justify-self: start; }.usage { grid-template-columns: 1fr; } }
+
+/*
+ * Lo que la versión gratuita no incluye.
+ *
+ * Va entre el plan actual y los planes de pago a propósito: es la respuesta a
+ * «¿qué me falta?» y la razón para seguir leyendo hacia abajo.
+ */
+.locked-modules { padding: 18px 20px; display: grid; gap: 14px; }
+.locked-heading { display: flex; gap: 12px; align-items: flex-start; }
+.locked-heading > span {
+  width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px;
+  display: grid; place-items: center;
+  color: var(--text-warning-muted); background: var(--bg-warning-subtle);
+}
+.locked-heading strong { display: block; font-size: 14px; }
+.locked-heading p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+.locked-modules ul {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.locked-modules li {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2, transparent);
+  font-size: 12.5px; font-weight: 600; color: var(--muted);
+}
+
+/*
+ * Conmutador mensual/anual.
+ *
+ * Es un grupo de dos botones, no un interruptor: con un interruptor hay que
+ * saberse cuál de los dos estados es «anual», y aquí los dos se leen.
+ */
+.cycle-switch {
+  display: inline-flex; padding: 3px; gap: 3px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-neutral-subtle, transparent);
+}
+.cycle-switch button {
+  border: 0; cursor: pointer; padding: 6px 15px; border-radius: 999px;
+  font-size: 12px; font-weight: 700;
+  background: transparent; color: var(--muted);
+}
+.cycle-switch button.on {
+  background: var(--bg-accent-strong, var(--accent-dark));
+  color: var(--text-on-accent, #fff);
+}
+
+/* La línea del precio anual, bajo el importe mensual de la tarjeta. */
+.cycle-detail {
+  display: grid;
+  gap: 3px;
+  margin: -4px 0 0; font-size: 12px; color: var(--muted);
+}
+.cycle-detail b { color: var(--text-accent-strong); font-weight: 800; }
+
+/* El plan que activa cada módulo bloqueado, dentro de su propia píldora. */
+.locked-modules li em {
+  font-style: normal; font-weight: 700; font-size: 11.5px;
+  color: var(--text-accent-strong);
+}
+
+/* Un cupo agotado se dice, no solo se pinta: la barra llena no es un mensaje. */
+.usage-detail.full { color: var(--text-warning-muted); font-weight: 700; }
+
+/*
+ * Qué pasa al terminar la prueba.
+ *
+ * Va en el verde de la marca y no en el ámbar del aviso de caducidad: todavía
+ * no ha pasado nada malo, y pintarlo de alarma haría leer una prueba activa
+ * como un problema.
+ */
+.trial-notice {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 18px 20px; margin-top: 14px;
+}
+.trial-notice > span {
+  width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px;
+  display: grid; place-items: center;
+  color: var(--text-accent-strong); background: var(--bg-accent-subtle);
+}
+.trial-notice div { display: grid; gap: 5px; }
+.trial-notice strong { font-size: 14px; }
+.trial-notice p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.trial-notice small { color: var(--text-accent-strong); font-size: 12px; font-weight: 700; }
+
+.subscription-actions {
+  display: flex; justify-content: flex-end; gap: 10px;
+  margin-top: 10px; padding: 12px 16px;
+}
+
+    /*
+      Los datos de renovación, en la misma tarjeta del plan y antes de los
+      cupos: primero cuándo se cobra, después cuánto se ha consumido.
+    */
+    .renewal-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 20px 0 4px; padding: 15px; border: 1px solid var(--border-accent-soft); border-radius: 13px; background: var(--bg-accent-surface); }
+    .renewal-facts > div { display: grid; gap: 3px; align-content: start; min-width: 0; }
+    .renewal-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 800; text-transform: uppercase; }
+    .renewal-facts strong { color: var(--text-neutral-strong); font-size: 14px; }
+    .renewal-facts span { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.45; }
+    /* Lo que exige atención se marca; el resto no compite por la mirada. */
+    .renewal-facts > div.warning strong { color: var(--text-warning-strong); }
+    .renewal-facts > div.danger strong { color: var(--text-danger-muted); }
+
+    @media (max-width: 700px) {
+      .renewal-facts { grid-template-columns: 1fr; }
+    }
+:host .local-notice { margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--border-color, #dce5df); border-radius: 16px; background: var(--surface, #fff); }
+:host .simulation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; }
+:host .simulation-grid label { display: grid; gap: .4rem; }
+:host .simulation-grid input, :host .simulation-grid select { min-height: 44px; width: 100%; }

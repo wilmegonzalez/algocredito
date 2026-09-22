@@ -1,0 +1,17 @@
+# Configuración pública del Production Readiness Gate. No contiene secretos.
+APP_GATE_DATABASE_MODE={{ app_database_mode }}
+APP_GATE_DOMAIN={{ app_domain }}
+APP_GATE_API_DOMAIN={{ app_api_domain }}
+APP_GATE_FRONTEND_API_BASE_URL={{ app_frontend_api_base_url }}
+APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY={{ app_subscription_billing_authority }}
+APP_GATE_ALGOBACK_MODAL_BASE_URL={{ app_algoback_billing_modal_base_url }}
+APP_GATE_NODE_MAJOR={{ app_node_major }}
+APP_GATE_EXPECTED_SCHEMA_VERSION={{ app_expected_schema_version }}
+APP_GATE_CERTBOT_ENABLED={{ app_certbot_enabled | bool | ternary('true', 'false') }}
+APP_GATE_TLS_CERTIFICATE_PATH={{ app_effective_tls_certificate_path }}
+APP_GATE_TLS_PRIVATE_KEY_PATH={{ app_effective_tls_private_key_path }}
+APP_GATE_MANAGE_FIREWALL={{ app_manage_firewall | bool | ternary('true', 'false') }}
+APP_GATE_REQUIRED_UFW_RULES={{ app_ssh_port }}/tcp,80/tcp,443/tcp
+APP_GATE_MIN_FREE_MB=2048
+APP_GATE_MIN_CERTIFICATE_DAYS=21
+APP_GATE_MAX_CLAMAV_SIGNATURE_AGE_HOURS={{ app_clamav_max_signature_age_hours }}

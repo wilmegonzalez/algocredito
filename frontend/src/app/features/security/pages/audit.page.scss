@@ -1,0 +1,132 @@
+    /* Son botones: filtran por su familia de eventos, así que se comportan
+       y se ven como algo pulsable. */
+    .metric-icon { width: 39px; height: 39px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; }
+    .metric-icon.green { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .metric-icon.blue { background: var(--bg-info-subtle); color: var(--text-info-muted); }
+    .metric-icon.gold { background: var(--bg-warning-subtle); color: var(--text-warning-muted); }
+    .metric-icon.violet { background: var(--bg-violet-subtle); color: var(--text-violet-muted); }
+    .embedded-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
+    .embedded-heading > div { display: grid; gap: 3px; }
+    .embedded-heading h3 { margin: 0; color: var(--text-accent-deep); font: 700 17px var(--font-display); }
+    .embedded-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 11px; }
+    .embedded-heading a { text-decoration: none; white-space: nowrap; }
+    .filters { margin-bottom: 14px; padding: 13px; }
+    .filters form { display: grid; grid-template-columns: minmax(190px, 1.35fr) repeat(6, minmax(105px, .65fr)) auto; gap: 9px; align-items: end; }
+    .filters label { display: grid; gap: 6px; color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; }
+    .filters input, .filters select { width: 100%; height: 39px; border: 1px solid var(--border-neutral-border); border-radius: 9px; background: var(--bg-neutral-surface); color: var(--text-accent-strong); padding: 0 10px; outline: 0; font-size: 12px; }
+    .filters input:focus, .filters select:focus { border-color: var(--border-accent-muted); box-shadow: 0 0 0 3px rgba(64, 182, 112, .1); }
+    .audit-search { position: relative; }
+    .audit-search lucide-icon { position: absolute; left: 11px; bottom: 12px; z-index: 1; color: var(--text-neutral-muted); }
+    .audit-search input { padding-left: 34px; }
+    .filter-actions { display: flex; gap: 7px; }
+    .filter-actions .button { min-height: 39px; }
+    .integrity { display: inline-flex; align-items: center; gap: 6px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); border-radius: 99px; padding: 6px 10px; font-size: 11px; font-weight: 800; }
+    .audit-table { min-width: 1050px; }
+    .audit-table td { padding-top: 12px; padding-bottom: 12px; }
+    .event-cell { display: flex; align-items: center; gap: 10px; min-width: 215px; }
+    .event-cell > span:last-child { display: grid; gap: 2px; }
+    .event-cell strong { color: var(--text-accent-strong); font-size: 13px; }
+    .event-cell small { color: var(--text-neutral-muted); font-size: 11px; }
+    .event-icon { width: 31px; height: 31px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; }
+    .event-icon.operation { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+    .event-icon.access { color: var(--text-info-muted); background: var(--bg-info-subtle); }
+    .event-icon.security { color: var(--text-violet-muted); background: var(--bg-violet-subtle); }
+    .event-icon.warning { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+    .actor { display: flex; align-items: center; gap: 9px; min-width: 170px; }
+    .actor > span { width: 30px; height: 30px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-size: 11px; font-weight: 800; }
+    .actor div { display: grid; gap: 2px; }
+    .actor strong { color: var(--text-neutral-strong); font-size: 12px; }
+    .actor small, .origin { display: block; color: var(--text-neutral-muted); font-size: 11px; margin-top: 3px; }
+    .audit-result { display: inline-flex; align-items: center; border-radius: 99px; padding: 5px 9px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); font-size: 11px; font-weight: 800; }
+    .audit-result.denied { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+    .date { color: var(--text-neutral-strong); font-size: 12px; white-space: nowrap; }
+    .expand { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-neutral-muted); cursor: pointer; transition: .15s; }
+    .expand:hover { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .expand[aria-expanded="true"] { transform: rotate(180deg); background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .details-row td { padding: 0 !important; background: var(--bg-accent-surface); }
+    /*
+      El detalle ocupa la fila entera y se lee de arriba abajo. Antes eran tres
+      columnas fijas con texto de 7 px: el rótulo «ACCIÓN» acababa pegado a su
+      valor y el bloque técnico quedaba en una columna de 300 px donde cada
+      identificador se partía en tres líneas.
+    */
+    .details-row .details { padding: 17px 23px 19px 61px; border-bottom: 1px solid var(--border-neutral-border); }
+    @media (max-width: 1024px) {
+      .filters form { grid-template-columns: repeat(3, 1fr); }
+      .audit-search { grid-column: span 2; }
+    }
+    @media (max-width: 700px) {
+      .audit-search { grid-column: auto; }
+      .filter-actions { justify-content: flex-end; }
+      .integrity { display: none; }
+      .embedded-heading { align-items: flex-start; flex-direction: column; }
+      .embedded-heading a { width: 100%; justify-content: center; }
+      .details-row .details { padding: 16px; }
+    }
+
+/*
+  Las cuatro revisiones. Botones con jerarquía propia: nombre, para qué sirve
+  y cuántos eventos hay. Antes eran cuatro cifras sin contexto.
+*/
+.audit-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.audit-sections button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); color: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.audit-sections button:hover { border-color: var(--border-accent-border); }
+.audit-sections button.selected { border-color: var(--border-accent-strong, var(--border-accent-border)); background: var(--bg-accent-subtle); }
+.audit-sections button:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 2px; }
+.section-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: var(--bg-accent-surface); color: var(--text-accent-strong); }
+.section-copy { display: grid; gap: 3px; min-width: 0; }
+.section-copy strong { font-size: 13px; color: var(--text-neutral-strong); }
+.section-copy small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
+.audit-sections button.selected .section-copy strong { color: var(--text-accent-deep); }
+.section-count { font: 700 17px var(--font-display); color: var(--text-neutral-muted); font-variant-numeric: tabular-nums; }
+.audit-sections button.selected .section-count { color: var(--text-accent-strong); }
+
+/* Fila del listado: el hecho manda, el resto acompaña. */
+.audit-table td.event { min-width: 250px; }
+.event-copy { display: grid; gap: 3px; min-width: 0; }
+.event-copy strong { font-size: 13px; color: var(--text-neutral-strong); }
+.event-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+.audit-table td.place strong { display: block; font-size: 12px; color: var(--text-neutral-strong); }
+.audit-table td.place small { display: block; margin-top: 3px; color: var(--text-neutral-muted); font-size: 11px; }
+.audit-table tbody tr.expanded { background: var(--bg-accent-surface); }
+
+/*
+  El detalle deja de ser una rejilla de bloques del mismo peso. Se lee de
+  arriba abajo: la frase, el cambio, quién y dónde, y al final lo técnico.
+*/
+.details { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 4px 2px 8px; }
+.friendly-summary { margin: 0; padding: 13px 15px; border-radius: 11px; border: 1px solid var(--border-accent-soft); background: var(--bg-accent-subtle); color: var(--text-accent-deep); font-size: 13px; line-height: 1.5; }
+.change-pair { display: inline-flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.change-pair span { display: grid; gap: 3px; }
+.change-pair small { font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+.change-pair strong { font-size: 14px; color: var(--text-neutral-strong); }
+.change-pair .after strong { color: var(--text-accent-strong); }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.detail-grid > div { display: grid; gap: 4px; align-content: start; }
+.detail-grid small { font-size: 11px; letter-spacing: .09em; font-weight: 800; color: var(--text-neutral-muted); }
+.detail-grid strong { font-size: 13px; color: var(--text-neutral-strong); }
+.detail-grid p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; overflow-wrap: anywhere; }
+.change-info { display: grid; gap: 8px; }
+.change-info > small { font-size: 11px; letter-spacing: .09em; font-weight: 800; color: var(--text-neutral-muted); }
+/*
+  El detalle técnico en dos columnas, con el rótulo a la izquierda y el valor
+  a la derecha. En una sola columna, veinte pares de etiqueta y valor obligaban
+  a bajar media pantalla para leer un identificador.
+*/
+.technical { border-top: 1px solid var(--border-neutral-subtle); padding-top: 12px; }
+.technical summary { cursor: pointer; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; }
+.technical summary:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 6px; }
+.technical dl { margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2px 22px; }
+.technical dl > div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border-neutral-subtle); }
+.technical dt { font-size: 11px; font-weight: 700; color: var(--text-neutral-muted); }
+.technical dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-neutral-strong); overflow-wrap: anywhere; }
+
+/* La información del cambio, en fichas legibles y no en una sola línea. */
+.metadata { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.metadata > span { display: grid; gap: 4px; padding: 9px 11px; border: 1px solid var(--border-neutral-subtle); border-radius: 10px; background: var(--bg-neutral-surface); min-width: 0; }
+.metadata em { font-style: normal; font-size: 11px; letter-spacing: .06em; font-weight: 800; color: var(--text-neutral-muted); text-transform: uppercase; }
+.metadata strong { font-size: 12.5px; color: var(--text-neutral-strong); line-height: 1.4; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .audit-sections { grid-template-columns: 1fr; }
+}

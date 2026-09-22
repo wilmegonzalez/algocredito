@@ -1,0 +1,420 @@
+<app-page-header
+  [eyebrow]="eyebrow"
+  [title]="title"
+  [description]="context">
+  @if (home && hasSecondaryWidgets) {
+    <button class="button secondary small" type="button" (click)="customizing = !customizing"
+      [attr.aria-expanded]="customizing" aria-controls="home-customize">
+      <lucide-icon [img]="icons.Settings2" [size]="15" /> Personalizar
+    </button>
+  }
+</app-page-header>
+
+@if (loading) {
+  <div class="skeleton-rows" role="status" aria-label="Cargando tu inicio">
+    <div class="skeleton" style="min-height: 88px"></div>
+    <div class="skeleton" style="min-height: 140px"></div>
+    <div class="skeleton" style="min-height: 56px"></div>
+  </div>
+} @else if (!home) {
+  <app-empty-state
+    [icon]="icons.CircleAlert"
+    tone="ATTENTION"
+    title="No pudimos cargar tu inicio"
+    [message]="error">
+    <button class="button secondary" type="button" (click)="load()">Intentar de nuevo</button>
+  </app-empty-state>
+} @else {
+
+  <!--
+    Personalización acotada: solo los bloques secundarios se ocultan o
+    reordenan. Pendientes, acciones y el estado propio de la función son
+    fijos: son la razón de entrar.
+  -->
+  @if (customizing) {
+    <section id="home-customize" class="surface customize" aria-label="Personalizar el inicio">
+      <div class="surface-header">
+        <div><h2>Bloques de tu inicio</h2><p>Los pendientes, tu estado y las acciones rápidas siempre se muestran.</p></div>
+        <button class="button ghost small" type="button" (click)="customizing = false">Listo</button>
+      </div>
+      <ul class="customize-list">
+        @for (widget of layout; track widget.id; let first = $first; let last = $last) {
+          <li [class.locked]="widget.locked">
+            <span class="customize-label">
+              {{ widget.label }}
+              @if (widget.locked) { <small>Fijo</small> }
+            </span>
+            @if (!widget.locked) {
+              <span class="customize-controls">
+                <button class="button ghost small icon-only" type="button"
+                  [disabled]="first || layout[$index - 1].locked"
+                  (click)="moveWidget(widget.id, -1)" [attr.aria-label]="'Subir ' + widget.label">
+                  <lucide-icon [img]="icons.ArrowUp" [size]="15" />
+                </button>
+                <button class="button ghost small icon-only" type="button"
+                  [disabled]="last"
+                  (click)="moveWidget(widget.id, 1)" [attr.aria-label]="'Bajar ' + widget.label">
+                  <lucide-icon [img]="icons.ArrowDown" [size]="15" />
+                </button>
+                <button class="button ghost small" type="button" (click)="toggleWidget(widget.id)"
+                  [attr.aria-pressed]="!widget.hidden">
+                  <lucide-icon [img]="widget.hidden ? icons.EyeOff : icons.Eye" [size]="15" />
+                  {{ widget.hidden ? 'Oculto' : 'Visible' }}
+                </button>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!--
+    El cajero no tiene bloques que ordenar: su inicio es un puesto de
+    trabajo fijo, en el orden en que se trabaja.
+  -->
+  @if (functionCode === 'CASHIER' && home.cashier) {
+    <app-cashier-workspace [home]="home" [userName]="userName" />
+  }
+
+  @for (widget of layout; track widget.id) {
+    @if (!widget.hidden && functionCode !== 'CASHIER') {
+      @switch (widget.id) {
+
+        <!-- ================= Pendientes (todas las funciones) ================= -->
+        @case ('pending') {
+          @if (functionCode === 'GENERAL') {
+            <app-pending-work-banner [work]="pendingWork" />
+          } @else {
+            <section class="surface home-pending" [class.has-attention]="attention > 0" aria-labelledby="home-pending-title">
+              <div class="surface-header">
+                <div>
+                  <h2 id="home-pending-title">{{ widget.label }}</h2>
+                  <p>
+                    @if (!home.pending.length) { Nada te espera ahora mismo. }
+                    @else if (attention) { {{ attention === 1 ? 'Un asunto requiere atención.' : attention + ' asuntos requieren atención.' }} }
+                    @else { Lo que tienes por hacer hoy. }
+                  </p>
+                </div>
+                <lucide-icon [img]="icons.ClipboardCheck" [size]="19" />
+              </div>
+              @if (home.pending.length) {
+                <ul class="pending-list">
+                  @for (item of home.pending; track item.code) {
+                    <li>
+                      <a [routerLink]="item.route" [queryParams]="item.query ?? {}" class="pending-item" [attr.data-severity]="item.severity">
+                        <app-status-badge [label]="'' + item.count" [tone]="severityTone(item.severity)" />
+                        <span class="pending-label">{{ item.label }}</span>
+                        <lucide-icon [img]="icons.ChevronRight" [size]="15" />
+                      </a>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-empty-state compact tone="POSITIVE" title="Todo al día" message="No tienes pendientes ni asuntos que requieran atención." />
+              }
+            </section>
+          }
+        }
+
+        <!-- ================= Acciones rápidas ================= -->
+        @case ('actions') {
+          @if (home.actions.length) {
+            <section class="home-actions" aria-label="Acciones rápidas">
+              <h2 class="home-section-title">Acciones rápidas</h2>
+              <div class="home-actions-row">
+                @for (action of home.actions; track action.code) {
+                  @if (action.enabled) {
+                    <a class="button" [class.primary]="action.tone === 'primary'"
+                      [class.secondary]="action.tone !== 'primary' && action.tone !== 'danger'"
+                      [class.danger]="action.tone === 'danger'"
+                      [routerLink]="action.route" [queryParams]="action.query ?? {}">{{ action.label }}</a>
+                  } @else {
+                    <!--
+                      Bloqueada, no escondida: se ve que existe y se lee por qué
+                      no procede ahora. El motivo llega del servidor.
+                    -->
+                    <span class="home-action-blocked">
+                      <button class="button secondary" type="button" disabled [attr.title]="action.reason">{{ action.label }}</button>
+                      <small>{{ action.reason }}</small>
+                    </span>
+                  }
+                }
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de caja: estado de cajas ================= -->
+        @case ('registers') {
+          @if (home.cashOfficer; as officer) {
+            <section class="surface" aria-labelledby="registers-title">
+              <div class="surface-header">
+                <div><h2 id="registers-title">Estado de cajas</h2><p>{{ officer.branchName || 'Cajas a tu alcance' }} · hoy</p></div>
+                <a routerLink="/caja" [queryParams]="{ vista: 'sessions' }">Jornadas <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+              </div>
+              @if (officer.registers.length) {
+                <ul class="register-list">
+                  @for (register of officer.registers; track register.registerId) {
+                    <li class="register-item">
+                      <span class="register-name"><strong>{{ register.registerName }}</strong><small>{{ register.registerCode }} · {{ register.currency }}</small></span>
+                      <span class="register-cashier">{{ register.cashierName || 'Sin cajero' }}</span>
+                      <app-status-badge [label]="registerState(register.state).label" [tone]="registerState(register.state).tone" />
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-empty-state compact title="No hay cajas activas" message="Crea o activa una caja en Administración de caja." />
+              }
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de caja: custodia ================= -->
+        @case ('custody') {
+          @if (home.cashOfficer; as officer) {
+            <section class="surface" aria-labelledby="custody-title">
+              <div class="surface-header">
+                <div><h2 id="custody-title">Mi custodia</h2><p>Efectivo que tienes a tu cargo</p></div>
+                <lucide-icon [img]="icons.Vault" [size]="19" />
+              </div>
+              <div class="cash-status-body">
+                @if (officer.custody; as custody) {
+                  <div class="cash-fact">
+                    <small>Custodia {{ custody.custodyCode }}</small>
+                    <app-status-badge [value]="custody.status" />
+                    <span class="cash-note">{{ custody.operationalDate | appDate:'medium':true }}</span>
+                  </div>
+                  <div class="cash-fact">
+                    <small>Asignado</small>
+                    <strong class="cash-amount">{{ money(custody.allocatedAmount, custody.currency) }}</strong>
+                  </div>
+                } @else {
+                  <app-empty-state compact [icon]="icons.Vault" title="Sin custodia abierta"
+                    message="Abre tu custodia del día para poder entregar fondos a los cajeros." />
+                }
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de caja: movimiento del día ================= -->
+        @case ('counters') {
+          @if (home.cashOfficer; as officer) {
+            <section class="metric-grid compact-metrics" aria-label="Movimiento del día">
+              <article class="metric-card"><div class="metric-top"><span>ENTREGAS EN CURSO</span></div><strong>{{ officer.counts.deliveriesAwaitingCashier + officer.counts.returnsToConfirm }}</strong><p><span class="muted">esperando confirmación</span></p></article>
+              <article class="metric-card"><div class="metric-top"><span>TRASLADOS</span></div><strong>{{ officer.counts.transfersToApprove + officer.counts.transfersToDispatch + officer.counts.transfersToReceive }}</strong><p><span class="muted">por aprobar, despachar o recibir</span></p></article>
+              <article class="metric-card"><div class="metric-top"><span>DIFERENCIAS</span></div><strong>{{ officer.counts.differencesToDecide }}</strong><p><span [class.negative]="officer.counts.differencesToDecide > 0">{{ officer.counts.differencesToDecide ? 'sin resolver' : 'ninguna abierta' }}</span></p></article>
+              <article class="metric-card"><div class="metric-top"><span>ARQUEOS</span></div><strong>{{ officer.counts.auditsOpen }}</strong><p><span class="muted">en curso</span></p></article>
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de negocios: mi cartera ================= -->
+        @case ('portfolio') {
+          @if (home.businessOfficer; as officer) {
+            <section class="metric-grid" aria-label="Mi cartera">
+              <article class="metric-card primary-metric">
+                <div class="metric-top"><span>MI CARTERA</span><i><lucide-icon [img]="icons.Landmark" [size]="19" /></i></div>
+                <strong class="multi-money">{{ amounts(officer.portfolio.balanceByCurrency) }}</strong>
+                <p><span><lucide-icon [img]="icons.TrendingUp" [size]="11" /> {{ officer.portfolio.activeLoans }} préstamos activos</span></p>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>EN MORA</span><i class="red"><lucide-icon [img]="icons.CircleAlert" [size]="19" /></i></div>
+                <strong class="multi-money">{{ amounts(officer.portfolio.overdueByCurrency) }}</strong>
+                <p><span [class.negative]="officer.portfolio.overdueLoans > 0">{{ officer.portfolio.overdueLoans ? officer.portfolio.overdueLoans + ' préstamos con atraso' : 'Sin atrasos' }}</span></p>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>MIS CLIENTES</span><i class="blue"><lucide-icon [img]="icons.Users" [size]="19" /></i></div>
+                <strong>{{ officer.portfolio.clients }}</strong>
+                <p><span class="muted">{{ officer.portfolio.pendingApproval }} solicitudes en aprobación</span></p>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>DOCUMENTOS FALTANTES</span><i><lucide-icon [img]="icons.ClipboardCheck" [size]="19" /></i></div>
+                <strong>{{ officer.portfolio.pendingDocuments }}</strong>
+                <p><span class="muted">{{ officer.portfolio.readyForDisbursement }} listos para desembolsar</span></p>
+              </article>
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de negocios: promesas ================= -->
+        @case ('promises') {
+          @if (home.businessOfficer; as officer) {
+            <section class="surface" aria-labelledby="promises-title">
+              <div class="surface-header">
+                <div><h2 id="promises-title">Promesas de hoy</h2><p>{{ officer.portfolio.brokenPromises ? officer.portfolio.brokenPromises + ' incumplidas por gestionar' : 'Compromisos de pago de tus clientes' }}</p></div>
+                <a routerLink="/cobranza" [queryParams]="{ filtro: 'promesas-proximas' }">Cobranza <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+              </div>
+              @if (officer.promises.length) {
+                <ul class="pending-list">
+                  @for (promise of officer.promises; track promise.id) {
+                    <li>
+                      <a class="pending-item" [routerLink]="['/prestamos', promise.loanId]">
+                        <lucide-icon [img]="icons.Handshake" [size]="16" />
+                        <span class="pending-label"><strong>{{ promise.clientName }}</strong> · {{ promise.loanNumber }}</span>
+                        <span class="money">{{ money(promise.promisedAmount, promise.currency) }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-empty-state compact tone="POSITIVE" [icon]="icons.Handshake" title="Sin promesas para hoy" message="Las promesas que registres con fecha de hoy aparecerán aquí." />
+              }
+            </section>
+          }
+        }
+
+        <!-- ================= Oficial de negocios: tareas ================= -->
+        @case ('tasks') {
+          @if (home.businessOfficer; as officer) {
+            <section class="surface" aria-labelledby="tasks-title">
+              <div class="surface-header">
+                <div><h2 id="tasks-title">Tareas del día</h2><p>{{ officer.tasks.todayCount }} para hoy{{ officer.tasks.overdueCount ? ' · ' + officer.tasks.overdueCount + ' atrasadas' : '' }}</p></div>
+                <a routerLink="/mis-tareas">Mis tareas <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+              </div>
+              @if (officer.tasks.items.length) {
+                <ul class="pending-list">
+                  @for (task of officer.tasks.items; track task.id) {
+                    <li>
+                      <a class="pending-item" routerLink="/mis-tareas" [attr.data-severity]="task.overdue ? 'WARNING' : 'INFO'">
+                        <lucide-icon [img]="icons.ListTodo" [size]="16" />
+                        <span class="pending-label">
+                          <strong>{{ task.title }}</strong>
+                          @if (task.clientName) { · {{ task.clientName }} }
+                          <small>{{ task.overdue ? 'Atrasada · ' : '' }}{{ task.scheduledFor | appDate:'time' }}</small>
+                        </span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-empty-state compact tone="POSITIVE" [icon]="icons.ListTodo" title="Sin tareas para hoy" message="Agenda visitas y llamadas desde Mis tareas." />
+              }
+            </section>
+          }
+        }
+
+        <!-- ================= General: indicadores ================= -->
+        @case ('metrics') {
+          @if (canSeeLoans) {
+            @if (data) {
+              <section class="metric-grid">
+                <article class="metric-card primary-metric">
+                  <div class="metric-top"><span>CARTERA PENDIENTE</span><i><lucide-icon [img]="icons.Landmark" [size]="19" /></i></div>
+                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.portfolioByCurrency) }}</strong>
+                  <p><span><lucide-icon [img]="icons.TrendingUp" [size]="11" /> En seguimiento</span> en {{ data.metrics.activeLoans }} préstamos</p>
+                </article>
+                <article class="metric-card">
+                  <div class="metric-top"><span>COBRADO ESTE MES</span><i class="green"><lucide-icon [img]="icons.Banknote" [size]="19" /></i></div>
+                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.collectedThisMonthByCurrency) }}</strong>
+                  <p><span class="muted">Mes en curso</span></p>
+                </article>
+                <article class="metric-card">
+                  <div class="metric-top"><span>CARTERA VENCIDA</span><i class="red"><lucide-icon [img]="icons.CircleAlert" [size]="19" /></i></div>
+                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.overdueByCurrency) }}</strong>
+                  <p><span [class.negative]="hasAmount(data.metrics.overdueByCurrency)">{{ hasAmount(data.metrics.overdueByCurrency) ? 'Requiere atención' : 'Todo al día' }}</span></p>
+                </article>
+                <article class="metric-card">
+                  <div class="metric-top"><span>CLIENTES ACTIVOS</span><i class="blue"><lucide-icon [img]="icons.Users" [size]="19" /></i></div>
+                  <strong>{{ data.metrics.activeClients }}</strong>
+                  <p><span class="muted">{{ data.metrics.activeLoans }} préstamos activos</span></p>
+                </article>
+              </section>
+            } @else {
+              <div class="metric-grid">
+                @for (_ of [1,2,3,4]; track _) { <div class="metric-card skeleton" style="height: 132px"></div> }
+              </div>
+            }
+          }
+        }
+
+        <!-- ================= General: cobros próximos ================= -->
+        @case ('due') {
+          @if (canSeeCollections && data) {
+            <section class="surface due-card">
+              <div class="surface-header">
+                <div><h2>Cobros próximos</h2><p>Vencidos y próximos 3 días</p></div>
+                <lucide-icon [img]="icons.CalendarDays" [size]="19" />
+              </div>
+              <div class="due-list">
+                @for (item of data.dueToday; track item.id) {
+                  <div class="due-item">
+                    <span class="date-tile" [class.overdue]="isOverdue(item.dueDate)">
+                      <strong>{{ day(item.dueDate) }}</strong><small>{{ month(item.dueDate) }}</small>
+                    </span>
+                    <span class="due-copy"><strong>{{ item.clientName }}</strong><small>{{ item.loanNumber }} · {{ item.phone }}</small></span>
+                    <strong class="due-money">{{ money(item.amount, item.currency) }}</strong>
+                  </div>
+                } @empty {
+                  <app-empty-state compact tone="POSITIVE" title="Todo al día" message="No hay cobros vencidos o próximos." />
+                }
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ================= General: préstamos recientes ================= -->
+        @case ('recent-loans') {
+          @if (canSeeLoans && data) {
+            <section class="surface recent">
+              <div class="surface-header">
+                <div><h2>Préstamos recientes</h2><p>Últimos movimientos de tu cartera</p></div>
+                <a routerLink="/prestamos">Ver todos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Cliente</th><th>Préstamo</th><th class="numeric">Monto total</th><th class="numeric">Cobrado</th><th>Estado</th><th>Progreso</th></tr></thead>
+                  <tbody>
+                    @for (loan of data.recentLoans; track loan.id) {
+                      <tr
+                        class="loan-row"
+                        role="link"
+                        tabindex="0"
+                        [attr.aria-label]="'Abrir préstamo ' + loan.loanNumber + ' de ' + loan.clientName"
+                        (click)="openLoan(loan.id, $event)"
+                        (keydown.enter)="openLoan(loan.id, $event)"
+                        (keydown.space)="openLoan(loan.id, $event)">
+                        <td><div class="cell-main"><span class="cell-avatar">{{ initials(loan.clientName) }}</span><span class="cell-copy"><strong>{{ loan.clientName }}</strong><small>Creado {{ loan.createdAt | appDate:'medium' }}</small></span></div></td>
+                        <td>{{ loan.loanNumber }}</td>
+                        <td class="numeric money">{{ money(loan.totalPayable, loan.currency) }}</td>
+                        <td class="numeric money">{{ money(loan.amountPaid, loan.currency) }}</td>
+                        <td><app-status-badge [value]="loan.status" /></td>
+                        <td><div class="progress"><span [style.width.%]="progress(loan)"></span></div></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="6"><app-empty-state compact title="Aún no hay préstamos" message="Crea el primero para ver tu operación aquí." /></td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ================= General: tendencia ================= -->
+        @case ('trend') {
+          @if (canSeePayments && data) {
+            <section class="surface chart-card">
+              <div class="surface-header">
+                <div><h2>Cobros de los últimos 6 meses</h2><p>Ingresos recibidos en {{ data.monthlyCollectionsCurrency }}</p></div>
+                <span class="chart-total">{{ money(collectionTotal, data.monthlyCollectionsCurrency) }}</span>
+              </div>
+              <div class="chart-area">
+                <div class="y-labels"><span>{{ compact(maxCollection) }}</span><span>{{ compact(maxCollection / 2) }}</span><span>0</span></div>
+                <div class="bars">
+                  @for (item of data.monthlyCollections; track item.label) {
+                    <div class="bar-column" [title]="money(item.amount, data.monthlyCollectionsCurrency)">
+                      <div class="bar-track"><div class="bar" [style.height.%]="barHeight(item.amount)"></div></div>
+                      <span>{{ monthLabel(item.label) }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </section>
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+    <app-page-header
+      eyebrow="SEGURIDAD"
+      title="Horarios de acceso"
+      description="Reutiliza horarios para usuarios y aplica excepciones temporales cuando sea necesario.">
+      @if (canManage) {
+        <button class="button primary" type="button" (click)="openSchedule()">
+          <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo horario
+        </button>
+      }
+    </app-page-header>
+
+    <section class="policy-note">
+      <span><lucide-icon [img]="icons.ShieldCheck" [size]="19" /></span>
+      <div>
+        <strong>La empresa usa {{ timezone }}</strong>
+        <p>El propietario siempre puede entrar. Las excepciones vigentes tienen prioridad y los horarios nocturnos pueden cruzar medianoche.</p>
+      </div>
+    </section>
+
+    @if (loadError) {
+      <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" (click)="load()">Reintentar</button></div>
+    }
+
+    <div class="schedule-grid">
+      @if (loading) {
+        @for (item of [1,2,3]; track item) { <div class="schedule-card skeleton" style="height: 190px"></div> }
+      } @else {
+        @for (schedule of schedules; track schedule.id) {
+          <article class="schedule-card" [class.inactive]="!schedule.isActive">
+            <div class="schedule-head">
+              <span class="schedule-icon"><lucide-icon [img]="icons.Clock3" [size]="19" /></span>
+              <div>
+                <div class="title-row">
+                  <h2>{{ schedule.name }}</h2>
+                  @if (schedule.isDefault) { <span class="default-pill">PREDETERMINADO</span> }
+                  @if (!schedule.isActive) { <span class="inactive-pill">INACTIVO</span> }
+                </div>
+                <p>{{ schedule.description || 'Sin descripción' }}</p>
+              </div>
+            </div>
+            <div class="schedule-window">
+              <strong>{{ schedule.restrictionsEnabled ? schedule.accessStartTime + ' – ' + schedule.accessEndTime : 'Acceso sin restricción horaria' }}</strong>
+              <span>{{ schedule.restrictionsEnabled ? daysLabel(schedule.accessDays) : 'Todos los días' }}</span>
+            </div>
+            <div class="schedule-foot">
+              <span>{{ schedule.memberCount }} {{ schedule.memberCount === 1 ? 'usuario asignado' : 'usuarios asignados' }}</span>
+              @if (canManage) {
+                <div>
+                  @if (schedule.isActive) {
+                    @if (!schedule.isDefault) {
+                      <button type="button" class="text-action" (click)="makeDefault(schedule)">Usar por defecto</button>
+                    }
+                    <button type="button" class="icon-action" (click)="openSchedule(schedule)" aria-label="Editar horario"><lucide-icon [img]="icons.Pencil" [size]="15" /></button>
+                    @if (!schedule.isDefault) {
+                      <button type="button" class="icon-action danger" (click)="deactivateSchedule(schedule)" aria-label="Desactivar horario"><lucide-icon [img]="icons.Power" [size]="15" /></button>
+                    }
+                  } @else {
+                    <button type="button" class="text-action" (click)="activateSchedule(schedule)">Reactivar</button>
+                  }
+                </div>
+              }
+            </div>
+          </article>
+        }
+      }
+    </div>
+
+    <section class="surface members-surface">
+      <div class="surface-header">
+        <div><h2>Asignación por usuario</h2><p>Sin asignación se utiliza automáticamente el horario predeterminado.</p></div>
+      </div>
+      @if (!loading) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>USUARIO</th><th>ROL</th><th>HORARIO EFECTIVO</th><th>EXCEPCIONES</th><th>BYPASS</th></tr></thead>
+            <tbody>
+              @for (member of members; track member.id) {
+                <tr>
+                  <td>
+                    <div class="cell-main">
+                      <span class="cell-avatar">{{ initials(member.name) }}</span>
+                      <span class="cell-copy"><strong>{{ member.name }}</strong><small>{{ member.email }}</small></span>
+                    </div>
+                  </td>
+                  <td><span class="role-pill" [class.owner]="member.roleCode === 'OWNER'">{{ member.roleName }}</span></td>
+                  <td>
+                    @if (member.roleCode === 'OWNER') {
+                      <span class="owner-access">Sin restricciones</span>
+                    } @else if (canAssignSchedule(member)) {
+                      <select class="compact-select"
+                        [attr.aria-label]="'Horario de acceso de ' + member.name"
+                        [ngModel]="member.accessScheduleId || ''"
+                        (ngModelChange)="assignSchedule(member, $event, assignmentSelect)"
+                        #assignmentSelect>
+                        <option value="">Predeterminado · {{ member.defaultAccessScheduleName || 'Empresa' }}</option>
+                        @for (schedule of activeSchedules; track schedule.id) {
+                          <option [value]="schedule.id">{{ schedule.name }}</option>
+                        }
+                      </select>
+                    } @else {
+                      <span>{{ member.accessScheduleName || member.defaultAccessScheduleName || 'Predeterminado' }}</span>
+                    }
+                  </td>
+                  <td>
+                    @if (member.roleCode !== 'OWNER') {
+                      <button class="text-action" type="button"
+                        [disabled]="!canManageExceptions(member)"
+                        [title]="canManageExceptions(member) ? 'Administrar excepciones de horario' : 'No tienes permiso para administrar estas excepciones'"
+                        (click)="openExceptions(member)">
+                        <lucide-icon [img]="icons.CalendarClock" [size]="15" /> Administrar
+                      </button>
+                    } @else { <span class="muted">No aplica</span> }
+                  </td>
+                  <td>
+                    @if (member.roleCode === 'OWNER') {
+                      <span class="bypass-pill active">SIEMPRE</span>
+                    } @else if (member.roleCode === 'ADMIN') {
+                      <label class="switch-control" [class.readonly]="!isOwner">
+                        <input type="checkbox"
+                          [attr.aria-label]="'Permitir omitir el horario a ' + member.name"
+                          [checked]="member.bypassScheduleRestrictions"
+                          [disabled]="!isOwner"
+                          (change)="changeBypass(member, $event)">
+                        <span></span>
+                      </label>
+                    } @else {
+                      <span class="bypass-pill">NO</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    @if (showScheduleModal) {
+      <div class="modal-backdrop" (mousedown)="backdrop($event)">
+        <section class="modal schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title">
+          <div class="modal-header">
+            <div><h2 id="schedule-title">{{ editingSchedule ? 'Editar horario' : 'Nuevo horario' }}</h2><p>Los cambios se aplican a todos los usuarios asociados.</p></div>
+            <button class="close-button" type="button" (click)="closeSchedule()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+          </div>
+          <form #scheduleForm="ngForm" (ngSubmit)="saveSchedule(scheduleForm)">
+            <div class="form-grid">
+              <label>Nombre *<input name="scheduleName" [(ngModel)]="scheduleModel.name" required minlength="3" maxlength="100" placeholder="Horario de cobradores"></label>
+              <label>Estado de la regla
+                <select name="restrictionsEnabled" [(ngModel)]="scheduleModel.restrictionsEnabled">
+                  <option [ngValue]="true">Restringir por días y horas</option>
+                  <option [ngValue]="false">Sin restricción horaria</option>
+                </select>
+              </label>
+              <label class="full">Descripción<textarea name="scheduleDescription" [(ngModel)]="scheduleModel.description" maxlength="300" rows="2" placeholder="Describe a quién se aplica"></textarea></label>
+              @if (scheduleModel.restrictionsEnabled) {
+                <label>Hora inicial *<input name="scheduleStart" type="time" [(ngModel)]="scheduleModel.accessStartTime" required></label>
+                <label>Hora final *<input name="scheduleEnd" type="time" [(ngModel)]="scheduleModel.accessEndTime" required></label>
+                <fieldset class="day-picker full">
+                  <legend>Días permitidos *</legend>
+                  @for (day of weekDays; track day.value) {
+                    <label><input type="checkbox" [checked]="scheduleModel.accessDays.includes(day.value)" (change)="toggleDay(scheduleModel.accessDays, day.value, $event)"><span>{{ day.short }}</span></label>
+                  }
+                </fieldset>
+              }
+              <p class="security-note full"><lucide-icon [img]="icons.Sparkles" [size]="15" /> El calendario de feriados aún no está configurado; los días seleccionados son la regla efectiva.</p>
+              @if (scheduleError) { <div class="form-error">{{ scheduleError }}</div> }
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="button secondary" (click)="closeSchedule()">Cancelar</button>
+              <button class="button primary" [disabled]="savingSchedule || scheduleForm.invalid">{{ savingSchedule ? 'Guardando…' : 'Guardar horario' }}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (exceptionMember) {
+      <div class="modal-backdrop" (mousedown)="backdrop($event)">
+        <section class="modal exception-modal" role="dialog" aria-modal="true" aria-labelledby="exception-title">
+          <div class="modal-header">
+            <div><h2 id="exception-title">Excepciones de {{ exceptionMember.name }}</h2><p>La excepción vigente tiene prioridad sobre su horario general.</p></div>
+            <button class="close-button" type="button" (click)="closeExceptions()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+          </div>
+          <div class="exception-list">
+            @if (loadingExceptions) { <div class="skeleton" style="height: 70px"></div> }
+            @for (item of exceptions; track item.id) {
+              <div class="exception-item" [class.inactive]="!item.isActive">
+                <span><strong>{{ item.name }}</strong><small>{{ item.validFrom | appDate:'medium' }} – {{ item.validUntil | appDate:'medium' }} · {{ item.accessStartTime }}–{{ item.accessEndTime }}</small></span>
+                @if (item.isActive) {
+                  <button type="button" class="icon-action" (click)="editException(item)" aria-label="Editar excepción"><lucide-icon [img]="icons.Pencil" [size]="15" /></button>
+                  <button type="button" class="icon-action danger" (click)="deactivateException(item)" aria-label="Desactivar excepción"><lucide-icon [img]="icons.Power" [size]="15" /></button>
+                }
+              </div>
+            } @empty {
+              @if (!loadingExceptions) { <p class="empty-inline">No hay excepciones registradas.</p> }
+            }
+          </div>
+          <form #exceptionForm="ngForm" (ngSubmit)="saveException(exceptionForm)">
+            <div class="form-grid exception-form">
+              <h3 class="full">{{ editingException ? 'Editar excepción' : 'Nueva excepción temporal' }}</h3>
+              <label class="full">Nombre *<input name="exceptionName" [(ngModel)]="exceptionModel.name" required minlength="3" maxlength="120" placeholder="Cobro extraordinario"></label>
+              <label>Desde *<input name="validFrom" type="date" [(ngModel)]="exceptionModel.validFrom" required></label>
+              <label>Hasta *<input name="validUntil" type="date" [(ngModel)]="exceptionModel.validUntil" required></label>
+              <label>Hora inicial *<input name="exceptionStart" type="time" [(ngModel)]="exceptionModel.accessStartTime" required></label>
+              <label>Hora final *<input name="exceptionEnd" type="time" [(ngModel)]="exceptionModel.accessEndTime" required></label>
+              <fieldset class="day-picker full">
+                <legend>Días permitidos *</legend>
+                @for (day of weekDays; track day.value) {
+                  <label><input type="checkbox" [checked]="exceptionModel.accessDays.includes(day.value)" (change)="toggleDay(exceptionModel.accessDays, day.value, $event)"><span>{{ day.short }}</span></label>
+                }
+              </fieldset>
+              <label class="full">Motivo<textarea name="exceptionReason" [(ngModel)]="exceptionModel.reason" maxlength="500" rows="2" placeholder="Justificación de la excepción"></textarea></label>
+              @if (exceptionError) { <div class="form-error">{{ exceptionError }}</div> }
+            </div>
+            <div class="modal-actions">
+              @if (editingException) { <button type="button" class="button secondary" (click)="resetExceptionForm()">Cancelar edición</button> }
+              <button class="button primary" [disabled]="savingException || exceptionForm.invalid">{{ savingException ? 'Guardando…' : editingException ? 'Actualizar excepción' : 'Crear excepción' }}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }

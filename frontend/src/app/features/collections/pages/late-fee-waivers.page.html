@@ -1,0 +1,378 @@
+<app-page-header
+  eyebrow="CARTERA"
+  title="Condonación de mora"
+  description="Perdona la penalidad por atraso sin abrir cada préstamo.">
+</app-page-header>
+
+<!--
+  Dos asuntos distintos, dos secciones. Lo que se puede perdonar es una
+  decisión de hoy; lo que ya se perdonó es un registro que no se puede
+  deshacer. En un solo desplazamiento, el historial quedaba al final y no se
+  miraba, y la lista de pendientes no cabía entera.
+-->
+<div class="waiver-tabs filter-tabs segmented-control" role="tablist"
+  aria-label="Secciones de condonación de mora">
+  @for (item of tabs; track item.value) {
+    <button type="button" role="tab"
+      [attr.aria-selected]="tab === item.value"
+      [class.active]="tab === item.value"
+      (click)="setTab(item.value)">
+      {{ item.label }}
+      @if (item.value === 'PENDING' && workbench) {
+        <span class="tab-count">{{ workbench.items.length }}</span>
+      }
+      @if (item.value === 'GRANTED' && waiverTotal) {
+        <span class="tab-count">{{ waiverTotal }}</span>
+      }
+    </button>
+  }
+</div>
+
+@if (error) {
+  <section class="surface empty-state load-failed">
+    <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
+    <h3>No pudimos cargar la mora pendiente</h3>
+    <p>{{ error }}</p>
+    <button class="button primary" (click)="load()">
+      <lucide-icon [img]="icons.RefreshCw" [size]="16" /> Reintentar
+    </button>
+  </section>
+} @else if (loading) {
+  <div class="skeleton" style="height: 280px"></div>
+} @else if (tab === 'PENDING') {
+
+  @if (workbench; as data) {
+    <section class="waiver-total surface">
+      <span><lucide-icon [img]="icons.CircleAlert" [size]="20" /></span>
+      <div>
+        <strong>{{ money(data.totalLateFee) }} de mora pendiente</strong>
+        <p>
+          En {{ data.items.length }}
+          préstamo{{ data.items.length === 1 ? '' : 's' }} ·
+          calculada al {{ data.operationalDate }}.
+          <!--
+            La mora crece cada día que la cuota siga vencida, así que la cifra
+            lleva su fecha: mañana no será la misma y conviene que se vea. Se
+            dice además cuánto crece, porque es lo que explica que una mora
+            condonada por completo vuelva a aparecer al día siguiente.
+          -->
+          @if (data.totalDailyAccrual > 0) {
+            <span class="accrual-note">
+              Sigue corriendo: mañana sumará {{ money(data.totalDailyAccrual) }}
+              más mientras estas cuotas no se paguen.
+            </span>
+          }
+        </p>
+      </div>
+    </section>
+
+    @if (data.items.length) {
+      <div class="page-toolbar waiver-toolbar">
+        <label class="search-box waiver-search">
+          <lucide-icon [img]="icons.Search" [size]="16" />
+          <input
+            name="waiverSearch"
+            [(ngModel)]="search"
+            placeholder="Buscar por cliente, préstamo o documento…"
+            aria-label="Buscar por cliente, número de préstamo o documento"
+          >
+        </label>
+        <div class="view-switch segmented-control" role="group"
+          aria-label="Forma de ver la mora pendiente">
+          @for (item of views; track item.value) {
+            <button type="button" class="view-button"
+              [attr.aria-pressed]="view === item.value"
+              [attr.aria-label]="item.hint"
+              [attr.title]="item.hint"
+              [class.active]="view === item.value"
+              (click)="setView(item.value)">
+              <lucide-icon [img]="viewIcons[item.value]" [size]="15" />
+              <span>{{ item.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!--
+        Con una búsqueda puesta, el total de la cabecera es el de la cartera
+        entera. Se dice aparte el de lo que se está viendo: si no, los números
+        de la pantalla no cuadran entre sí.
+      -->
+      @if (filtrando) {
+        <p class="list-caption">
+          {{ loans.length }} préstamo{{ loans.length === 1 ? '' : 's' }} ·
+          {{ visibleInstallments }} cuota{{ visibleInstallments === 1 ? '' : 's' }} ·
+          {{ money(visibleTotal) }} de mora a la vista
+        </p>
+      }
+    }
+  }
+
+  @if (workbench && !workbench.items.length) {
+    <section class="surface empty-state">
+      <span class="empty-icon"><lucide-icon [img]="icons.Check" [size]="24" /></span>
+      <h3>No hay mora que condonar</h3>
+      <p>Ninguna cuota vencida ha devengado penalidad.</p>
+    </section>
+  } @else if (!loans.length) {
+    <section class="surface empty-state">
+      <span class="empty-icon"><lucide-icon [img]="icons.Search" [size]="24" /></span>
+      <h3>No hay préstamos con esta búsqueda</h3>
+      <p>La mora pendiente sigue ahí; solo no coincide con lo escrito.</p>
+      <button class="button secondary" (click)="limpiarBusqueda()">Limpiar búsqueda</button>
+    </section>
+  } @else if (view === 'BY_LOAN') {
+
+    @for (loan of loans; track loan.loanId) {
+      <section class="surface waiver-loan">
+        <header class="surface-header">
+          <div>
+            <h2>{{ loan.clientName }}</h2>
+            <small>{{ loan.loanNumber }}@if (loan.clientDocument) { · {{ loan.clientDocument }} }</small>
+          </div>
+          <strong class="loan-total">{{ money(loan.lateFeeTotal) }}</strong>
+        </header>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>CUOTA</th><th>VENCIMIENTO</th><th>ATRASO</th>
+                <th>SALDO DE LA CUOTA</th><th>MORA PENDIENTE</th>
+                <th>CRECE POR DÍA</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (cuota of loan.installments; track cuota.id) {
+                <tr>
+                  <td data-label="Cuota"><strong>#{{ cuota.installmentNumber }}</strong></td>
+                  <td data-label="Vencimiento">{{ cuota.dueDate }}</td>
+                  <td data-label="Atraso">{{ cuota.daysOverdue }} día{{ cuota.daysOverdue === 1 ? '' : 's' }}</td>
+                  <td data-label="Saldo de la cuota">{{ money(cuota.outstandingAmount) }}</td>
+                  <td data-label="Mora pendiente" class="late-fee">{{ money(cuota.lateFeeOutstanding) }}</td>
+                  <td data-label="Crece por día" class="daily-accrual">
+                    @if (cuota.lateFeeDaily > 0) {
+                      +{{ money(cuota.lateFeeDaily) }}
+                    } @else {
+                      <!-- Penalidad de una sola vez: no crece. -->
+                      —
+                    }
+                  </td>
+                  <td class="row-action">
+                    @if (puedeCondonar) {
+                      <button class="button secondary" (click)="abrir(loan, cuota)">
+                        Condonar
+                      </button>
+                    } @else {
+                      <small>Sin permiso</small>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+  } @else {
+
+    <!--
+      Todas las cuotas juntas, la de más mora primero: la pregunta de esta
+      vista es dónde está el dinero, y en orden de número de préstamo había
+      que recorrerla entera para saberlo.
+    -->
+    <section class="surface table-wrapper waiver-table">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>CLIENTE</th><th>CUOTA</th><th>VENCIMIENTO</th><th>ATRASO</th>
+              <th class="numeric">SALDO DE LA CUOTA</th>
+              <th class="numeric">MORA PENDIENTE</th>
+              <th class="numeric">CRECE POR DÍA</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.installment.id) {
+              <tr>
+                <td data-label="Cliente">
+                  <span class="cell-copy">
+                    <strong>{{ row.loan.clientName }}</strong>
+                    <small>{{ row.loan.loanNumber }}</small>
+                  </span>
+                </td>
+                <td data-label="Cuota"><strong>#{{ row.installment.installmentNumber }}</strong></td>
+                <td data-label="Vencimiento">{{ row.installment.dueDate }}</td>
+                <td data-label="Atraso">
+                  {{ row.installment.daysOverdue }} día{{ row.installment.daysOverdue === 1 ? '' : 's' }}
+                </td>
+                <td data-label="Saldo de la cuota" class="numeric">
+                  {{ money(row.installment.outstandingAmount) }}
+                </td>
+                <td data-label="Mora pendiente" class="late-fee numeric">
+                  {{ money(row.installment.lateFeeOutstanding) }}
+                </td>
+                <td data-label="Crece por día" class="daily-accrual numeric">
+                  @if (row.installment.lateFeeDaily > 0) {
+                    +{{ money(row.installment.lateFeeDaily) }}
+                  } @else { — }
+                </td>
+                <td class="row-action">
+                  @if (puedeCondonar) {
+                    <button class="button secondary" (click)="abrir(row.loan, row.installment)">
+                      Condonar
+                    </button>
+                  } @else {
+                    <small>Sin permiso</small>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+} @else {
+
+  <section class="surface waiver-history">
+    <header class="surface-header">
+      <div>
+        <h2>Condonaciones concedidas</h2>
+        <small>No se pueden deshacer; este historial es la forma de revisarlas.</small>
+      </div>
+      <span class="history-icon"><lucide-icon [img]="icons.History" [size]="17" /></span>
+    </header>
+    @if (!waivers.length) {
+      <p class="history-empty">Todavía no se ha condonado ninguna mora.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>FECHA</th><th>CLIENTE</th><th>PRÉSTAMO</th><th>CUOTA</th>
+              <th class="numeric">CONDONADO</th><th>MORA DE ENTONCES</th>
+              <th>MOTIVO</th><th>AUTORIZÓ</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (w of waivers; track w.id) {
+              <tr>
+                <td data-label="Fecha">{{ w.operationalDate }}</td>
+                <td data-label="Cliente">{{ w.clientName }}</td>
+                <td data-label="Préstamo">{{ w.loanNumber }}</td>
+                <td data-label="Cuota">@if (w.installmentNumber) { #{{ w.installmentNumber }} } @else { — }</td>
+                <td data-label="Condonado" class="late-fee numeric">{{ money(w.amount) }}</td>
+                <td data-label="Mora de entonces">
+                  {{ money(w.accruedAtWaiver) }}
+                  <!--
+                    «Total» se juzga contra la mora que había ese día, no contra
+                    la de hoy. Sin decirlo, una condonación total y una mora
+                    viva en la misma pantalla se leen como una contradicción.
+                  -->
+                  <span class="waiver-tag" [class.total]="fueTotal(w)"
+                    [attr.title]="fueTotal(w)
+                      ? 'Se perdonó toda la mora que había ese día; la cuota siguió devengando después'
+                      : 'Se perdonó una parte de la mora que había ese día'">
+                    {{ fueTotal(w) ? 'Total de ese día' : 'Parcial' }}
+                  </span>
+                </td>
+                <td data-label="Motivo" class="reason">{{ w.reason }}</td>
+                <td data-label="Autorizó">{{ w.waivedBy || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  <!--
+    El historial se pagina en el servidor. Sin esta barra solo existían las
+    veinte primeras condonaciones, y las demás no había forma de verlas.
+  -->
+  @if (waivers.length) {
+    <app-pagination-bar
+      [page]="waiverPage" [totalPages]="waiverTotalPages" [total]="waiverTotal"
+      [pageSize]="waiverPageSize" noun="condonaciones"
+      (pageChange)="irAPagina($event)" />
+  }
+}
+
+@if (seleccion; as s) {
+  <div class="dialog-backdrop" (click)="cerrar()"></div>
+  <div class="dialog" role="dialog" aria-modal="true"
+       aria-labelledby="titulo-condonacion">
+    <header>
+      <h2 id="titulo-condonacion">Condonar mora</h2>
+      <p>
+        Cuota #{{ s.installment.installmentNumber }} de {{ s.loan.clientName }} ·
+        {{ s.loan.loanNumber }}
+      </p>
+    </header>
+
+    <div class="dialog-body">
+      <div class="waiver-facts">
+        <span><small>MORA PENDIENTE</small><strong>{{ money(s.installment.lateFeeOutstanding) }}</strong></span>
+        <span><small>ATRASO</small><strong>{{ s.installment.daysOverdue }} días</strong></span>
+        <span><small>SALDO DE LA CUOTA</small><strong>{{ money(s.installment.outstandingAmount) }}</strong></span>
+      </div>
+
+      <label>
+        Importe a condonar *
+        <input type="number" step="0.01" min="0.01"
+               [max]="s.installment.lateFeeOutstanding"
+               [(ngModel)]="importe" name="importe" />
+      </label>
+      @if (!importeValido) {
+        <small class="field-error">
+          Entre 0.01 y {{ money(s.installment.lateFeeOutstanding) }}.
+        </small>
+      }
+
+      <label>
+        Motivo *
+        <textarea rows="3" [(ngModel)]="motivo" name="motivo"
+                  placeholder="Por qué se perdona esta mora"></textarea>
+      </label>
+      @if (!motivoValido) {
+        <small class="field-error">
+          Explica el motivo en al menos {{ motivoMinimo }} caracteres.
+        </small>
+      }
+
+      <!--
+        Se avisa antes, no después: condonar mueve dinero y no tiene marcha
+        atrás. Una condonación equivocada se corrige con otra en sentido
+        contrario, nunca borrando el rastro.
+      -->
+      <p class="waiver-warning">
+        No se puede deshacer ni editar. Queda registrado quién, cuánto, sobre
+        qué cuota y por qué.
+      </p>
+
+      <!--
+        Condonar borra la mora de hoy, no detiene el reloj. Quien perdona el
+        total espera dejar la cuota limpia, y encontrarla otra vez mañana
+        parece un fallo del sistema si nadie lo dijo antes.
+      -->
+      @if (s.installment.lateFeeDaily > 0) {
+        <p class="waiver-warning accrual">
+          Esto perdona la mora acumulada hasta hoy. Mientras la cuota siga
+          vencida seguirá sumando {{ money(s.installment.lateFeeDaily) }} cada
+          día: para detenerla hay que cobrar la cuota.
+        </p>
+      }
+    </div>
+
+    <footer>
+      <button class="button secondary" (click)="cerrar()" [disabled]="guardando">
+        Cancelar
+      </button>
+      <button class="button primary" (click)="confirmar()"
+              [disabled]="!motivoValido || !importeValido || guardando">
+        {{ guardando ? 'Condonando…' : 'Condonar mora' }}
+      </button>
+    </footer>
+  </div>
+}

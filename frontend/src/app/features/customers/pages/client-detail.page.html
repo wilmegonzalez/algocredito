@@ -1,0 +1,303 @@
+    <a class="back-link" routerLink="/clientes">
+      <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Volver a clientes
+    </a>
+
+    @if (loading) {
+      <div class="skeleton hero"></div>
+      <div class="skeleton panel"></div>
+    } @else if (error || !client) {
+      <div class="load-error"><span>{{ error || 'Cliente no encontrado.' }}</span>
+        <button class="button secondary" (click)="load()">Reintentar</button>
+      </div>
+    } @else {
+      <header class="profile-heading">
+        <div>
+          <span class="eyebrow">EXPEDIENTE DEL CLIENTE</span>
+          <h1>
+            {{ client.firstName }} {{ client.lastName }}
+            <app-favorite-toggle
+              kind="CLIENT"
+              [itemId]="client.id"
+              [label]="favoriteLabel"
+              [caption]="documentLabel"
+              [route]="'/clientes/' + client.id" />
+          </h1>
+          <p>{{ documentLabel }} · {{ client.phone }} · {{ client.email || 'Sin correo' }}</p>
+        </div>
+        @if (canCreateLoan && client.status === 'ACTIVE' && client.approvalStatus === 'APPROVED') {
+          <a class="button primary" routerLink="/prestamos"
+            [queryParams]="{ clientId: client.id, returnTo: '/clientes/' + client.id }">
+            <lucide-icon [img]="icons.Landmark" [size]="17" /> Asignar préstamo
+          </a>
+        }
+      </header>
+
+      <app-quick-actions [actions]="quickActions"
+        label="Acciones rápidas del cliente" />
+
+      <!--
+        Historia completa del cliente: sus pagos, gestiones, promesas,
+        decisiones de aprobación y cambios de responsable. El creador
+        original es otro dato y no cambia con las reasignaciones.
+      -->
+      <app-entity-timeline entityKind="CLIENT" [entityId]="client.id" />
+
+      <section class="branch-context-card" aria-label="Sucursales del cliente">
+        <div>
+          <span>Sucursal de origen</span>
+          <strong>{{ client.originBranchName || 'Sucursal principal' }}</strong>
+          <small>Se conserva como dato histórico.</small>
+        </div>
+        <div>
+          <span>Sucursal responsable</span>
+          <strong>{{ client.servicingBranchName || 'Sucursal principal' }}</strong>
+          <small>Atiende actualmente a este cliente.</small>
+        </div>
+        @if (canTransferBranch) {
+          <div class="branch-transfer">
+            <label>Nueva sucursal
+              <select [(ngModel)]="transferBranchId">
+                <option value="">Selecciona una sucursal</option>
+                @for (branch of branches; track branch.id) {
+                  @if (branch.id !== client.servicingBranchId) {
+                    <option [value]="branch.id">{{ branch.name }}</option>
+                  }
+                }
+              </select>
+            </label>
+            <label>Motivo
+              <input [(ngModel)]="transferReason" maxlength="500"
+                placeholder="Explica por qué se transfiere">
+            </label>
+            <button class="button secondary" [disabled]="transferringBranch"
+              (click)="transferBranch()">
+              {{ transferringBranch ? 'Transfiriendo…' : 'Transferir atención' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      <nav class="workspace-navigation client-workspace-navigation" aria-label="Secciones del cliente" role="tablist">
+        <button type="button" role="tab" id="client-tab-loans" aria-controls="client-panel-loans"
+          data-workspace-section="loans" [attr.aria-selected]="tab === 'loans'"
+          [class.active]="tab === 'loans'" (click)="tab = 'loans'">
+          <strong>Préstamos</strong><small>Créditos, saldos y estados</small>
+        </button>
+        @if (canViewDocuments) {
+          <button type="button" role="tab" id="client-tab-documents" aria-controls="client-panel-documents"
+            data-workspace-section="documents" [attr.aria-selected]="tab === 'documents'"
+            [class.active]="tab === 'documents'" (click)="tab = 'documents'">
+            <strong>Documentos</strong><small>Identidad y archivos vigentes</small>
+          </button>
+        }
+        @if (canViewGeolocation) {
+          <button type="button" role="tab" id="client-tab-locations" aria-controls="client-panel-locations"
+            data-workspace-section="locations" [attr.aria-selected]="tab === 'locations'"
+            [class.active]="tab === 'locations'" (click)="tab = 'locations'">
+            <strong>Ubicaciones</strong><small>Direcciones y evidencias GPS</small>
+          </button>
+        }
+        <button type="button" role="tab" id="client-tab-approval" aria-controls="client-panel-approval"
+          data-workspace-section="approval" [attr.aria-selected]="tab === 'approval'"
+          [class.active]="tab === 'approval'" (click)="tab = 'approval'">
+          <strong>Historial de aprobación</strong><small>Decisiones y trazabilidad</small>
+        </button>
+      </nav>
+
+      @if (tab === 'loans') {
+        <section class="surface" role="tabpanel" id="client-panel-loans" aria-labelledby="client-tab-loans">
+          <div class="surface-header">
+            <div><h2>Préstamos</h2><p>{{ loans.pagination.total }} préstamo{{ loans.pagination.total === 1 ? '' : 's' }}</p></div>
+            <select [(ngModel)]="loanStatus" (ngModelChange)="loadLoans(1)" aria-label="Filtrar préstamos por estado">
+              <option value="">Todos los estados</option>
+              <option value="DRAFT">Borrador</option>
+              <option value="PENDING_APPROVAL">Pendiente de aprobación</option>
+              <option value="APPROVED_PENDING_DOCUMENTS">Aprobado · faltan documentos</option>
+              <option value="READY_FOR_DISBURSEMENT">Listo para desembolso</option>
+              <option value="DISBURSED">Desembolsado</option>
+              <option value="PAID">Pagado</option>
+              <option value="DEFAULTED">En mora</option>
+              <option value="REJECTED">Rechazado</option>
+              <option value="CANCELED">Cancelado</option>
+            </select>
+          </div>
+          @if (loans.items.length) {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>REFERENCIA</th><th>MONTO</th><th>SALDO</th><th>FECHA</th><th>PRÓXIMA CUOTA</th><th>ESTADO</th><th></th></tr></thead>
+                <tbody>
+                  @for (loan of loans.items; track loan.id) {
+                    <tr>
+                      <td><strong>{{ loan.loanNumber }}</strong></td>
+                      <td>{{ money(loan.principal, loan.currency) }}</td>
+                      <td class="money">{{ money(loan.balance, loan.currency) }}</td>
+                      <td>{{ date(loan.disbursementDate || loan.plannedFirstPaymentDate) }}</td>
+                      <td>{{ date(loan.nextPaymentDate) }}</td>
+                      <td><app-status-badge [value]="loan.status" /></td>
+                      <td><a class="icon-link" [routerLink]="['/prestamos', loan.id]" aria-label="Abrir préstamo"><lucide-icon [img]="icons.Eye" [size]="16" /></a></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (loans.pagination.totalPages > 1) {
+              <div class="pager">
+                <button class="button secondary" [disabled]="loans.pagination.page <= 1" (click)="loadLoans(loans.pagination.page - 1)">Anterior</button>
+                <span>Página {{ loans.pagination.page }} de {{ loans.pagination.totalPages }}</span>
+                <button class="button secondary" [disabled]="loans.pagination.page >= loans.pagination.totalPages" (click)="loadLoans(loans.pagination.page + 1)">Siguiente</button>
+              </div>
+            }
+          } @else {
+            <app-empty-state compact title="Sin préstamos" message="Este cliente todavía no tiene préstamos en este estado." />
+          }
+        </section>
+      } @else if (tab === 'documents') {
+        <section class="surface" role="tabpanel" id="client-panel-documents" aria-labelledby="client-tab-documents">
+          <div class="surface-header">
+            <div><h2>Documentos de identidad</h2><p>Versiones protegidas del {{ client.documentType === 'PASSPORT' ? 'pasaporte' : 'documento' }}</p></div>
+            @if (canUploadDocuments) {
+              <label class="history-toggle"><input type="checkbox" [(ngModel)]="includeHistory" (ngModelChange)="loadDocuments()"> Ver historial</label>
+            }
+          </div>
+
+          @if (canUploadDocuments) {
+            <div class="upload-grid">
+              <label>Fecha de vencimiento
+                <input type="date" [(ngModel)]="expiresOn">
+              </label>
+              <label class="file-picker">
+                <span><lucide-icon [img]="icons.Upload" [size]="16" /> {{ selectedFile?.name || 'Seleccionar PDF, JPG o PNG' }}</span>
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="selectFile($event)">
+              </label>
+              <button class="button secondary" [disabled]="uploading || !selectedFile" (click)="upload('FRONT')">
+                {{ uploading ? 'Subiendo…' : 'Guardar anverso' }}
+              </button>
+              @if (client.documentType === 'CEDULA') {
+                <button class="button secondary" [disabled]="uploading || !selectedFile" (click)="upload('BACK')">Guardar reverso</button>
+              }
+            </div>
+          }
+
+          @if (documents.length) {
+            <div class="document-grid">
+              @for (document of documents; track document.id) {
+                <article [class.inactive]="!document.isActive">
+                  <span class="doc-icon"><lucide-icon [img]="icons.FileCheck" [size]="19" /></span>
+                  <div>
+                    <strong>{{ document.side === 'FRONT' ? 'Anverso' : 'Reverso' }} · versión {{ document.version }}</strong>
+                    <p>{{ document.originalName }} · {{ fileSize(document.byteSize) }}</p>
+                    <small>{{ document.isActive ? 'Vigente' : 'Histórico' }} · cargado por {{ document.createdBy }} · {{ date(document.createdAt) }}</small>
+                  </div>
+                  <div class="doc-actions">
+                    <button (click)="openDocument(document)" title="Visualizar"><lucide-icon [img]="icons.Eye" [size]="15" /></button>
+                    <button (click)="downloadDocument(document)" title="Descargar"><lucide-icon [img]="icons.Download" [size]="15" /></button>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state compact title="Sin documentos adjuntos" message="El préstamo no podrá quedar listo si la política exige identidad." />
+          }
+        </section>
+      } @else if (tab === 'approval') {
+        <section class="surface" role="tabpanel" id="client-panel-approval" aria-labelledby="client-tab-approval">
+          <div class="surface-header">
+            <div>
+              <h2>Historial de aprobación</h2>
+              <p>Los rechazos anteriores se conservan aunque la solicitud sea reabierta.</p>
+            </div>
+          </div>
+          @if (approvalHistory.length) {
+            <div class="approval-timeline">
+              @for (event of approvalHistory; track event.id) {
+                <article>
+                  <span class="timeline-dot"></span>
+                  <div>
+                    <strong>{{ approvalActionLabel(event.action) }}</strong>
+                    <small>
+                      {{ event.actorName }} · {{ dateTime(event.createdAt) }}
+                    </small>
+                    @if (event.reason) { <p>{{ event.reason }}</p> }
+                    <em>
+                      {{ event.previousStatus ? approvalStatusLabel(event.previousStatus) + ' → ' : '' }}
+                      {{ approvalStatusLabel(event.newStatus) }}
+                    </em>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state title="Sin transiciones registradas" message="Las decisiones futuras aparecerán aquí." compact />
+          }
+        </section>
+      } @else {
+        <section class="surface" role="tabpanel" id="client-panel-locations" aria-labelledby="client-tab-locations">
+          <div class="surface-header">
+            <div>
+              <h2>Ubicaciones del cliente</h2>
+              <p>Evidencia complementaria, versionada y sujeta a permisos.</p>
+            </div>
+            <label class="location-type">Tipo
+              <select [(ngModel)]="locationType" (ngModelChange)="onLocationTypeChange()">
+                <option value="PRIMARY_ADDRESS">Dirección principal</option>
+                <option value="WORK_ADDRESS">Dirección laboral</option>
+                <option value="DOCUMENT_DELIVERY">Entrega de documentos</option>
+                <option value="IN_PERSON_VERIFICATION">Verificación presencial</option>
+              </select>
+            </label>
+          </div>
+          <div class="location-content">
+            @if (canCaptureGeolocation) {
+              <label class="location-name">Nombre de la ubicación *
+                <input [(ngModel)]="locationName" maxlength="120"
+                  placeholder="Ej. Casa, Segunda casa o Trabajo">
+                <small>Un nombre diferente permite conservar varias ubicaciones del mismo tipo.</small>
+              </label>
+              @if (currentLocation) {
+                <label class="correction-reason">Motivo de la corrección *
+                  <input [(ngModel)]="locationCorrectionReason" maxlength="1000"
+                    placeholder="Describe por qué cambia la ubicación vigente">
+                  <small>La versión anterior permanecerá en el historial.</small>
+                </label>
+              }
+              <app-geolocation-capture
+                [locationType]="locationType"
+                [locationName]="locationName"
+                [writtenAddress]="client.address || ''"
+                [province]="client.province || ''"
+                [municipality]="client.municipality || ''"
+                [sector]="client.sector || ''"
+                [label]="currentLocation ? 'Capturar corrección' : 'Registrar ubicación'"
+                [disabled]="savingLocation || locationName.trim().length < 2 || (!!currentLocation && locationCorrectionReason.trim().length < reasonMin)"
+                (captured)="saveLocation($event)" />
+            }
+            @if (locations.length) {
+              <div class="location-list">
+                @for (location of locations; track location.id) {
+                  <article [class.historical]="!location.isCurrent">
+                    <div class="location-summary">
+                      <strong>{{ location.locationLabel }}</strong>
+                      <small>{{ locationTypeLabel(location.locationType) }}</small>
+                      <small>{{ locationStatusLabel(location.verificationStatus) }} · {{ dateTime(location.capturedAt) }}</small>
+                      <p>{{ locationAddress(location) }}</p>
+                    </div>
+                    <span>
+                      {{ location.coordinatesRestricted ? 'Coordenada aproximada' : 'Precisión ' + (location.accuracyMeters | number:'1.0-0') + ' m' }}
+                    </span>
+                    <app-geolocation-viewer [record]="location" [map]="geolocationMap" />
+                    @if (location.isCurrent && canCaptureGeolocation) {
+                      <button class="edit-location" type="button" (click)="selectLocation(location)">
+                        Corregir esta ubicación
+                      </button>
+                    }
+                  </article>
+                }
+              </div>
+            } @else {
+              <app-empty-state compact title="Sin ubicaciones registradas" message="No se captura ubicación de forma continua." />
+            }
+            <p class="geo-disclaimer">La coordenada indica dónde estaba el dispositivo. No demuestra por sí sola residencia o lugar de trabajo.</p>
+          </div>
+        </section>
+      }
+    }

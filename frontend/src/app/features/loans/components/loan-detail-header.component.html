@@ -1,0 +1,61 @@
+<a class="back-link" routerLink="/prestamos">
+  <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Volver a préstamos
+</a>
+
+<div class="detail-heading">
+  <div>
+    <span class="eyebrow">EXPEDIENTE DEL PRÉSTAMO</span>
+    <div class="title-line">
+      <h1>{{ loan.clientName }}</h1>
+      <app-status-badge [value]="loan.status" />
+    </div>
+    <p>
+      {{ loan.loanNumber }} ·
+      @if (loan.disbursementDate) {
+        Desembolsado el {{ dateOnly(loan.disbursementDate) }}
+      } @else {
+        Aún no desembolsado · primera cuota planificada {{ dateOnly(loan.plannedFirstPaymentDate) }}
+      }
+    </p>
+  </div>
+  <div class="heading-buttons">
+    @if (canViewOperations) {
+      <a class="button secondary" [routerLink]="['/prestamos', loan.id, 'operaciones']">
+        <lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Operaciones y garantías
+      </a>
+    }
+    @if (canEdit && editable) {
+      <button class="button secondary" (click)="actionRequested.emit('EDIT')">
+        <lucide-icon [img]="icons.PenLine" [size]="16" /> Modificar
+      </button>
+    }
+    @if (canApprove && reviewable) {
+      <button class="button secondary" (click)="actionRequested.emit('REJECT')">Rechazar</button>
+    }
+    @if (canApprove && approvable) {
+      <button class="button primary" (click)="actionRequested.emit('APPROVE')">Aprobar crédito</button>
+    }
+    @if (canDisburse && loan.status === 'READY_FOR_DISBURSEMENT') {
+      <button class="button primary" (click)="actionRequested.emit('DISBURSE')">Confirmar desembolso</button>
+    }
+    @if (canRegisterPayment && ['DISBURSED', 'ACTIVE'].includes(loan.status) && loan.balance > 0.01) {
+      <a class="button primary" routerLink="/pagos" [queryParams]="{ loanId: loan.id }">
+        <lucide-icon [img]="icons.HandCoins" [size]="17" /> Registrar pago
+      </a>
+    }
+  </div>
+</div>
+
+<!--
+  Estado, motivo y siguiente paso en un solo bloque. Los botones de arriba
+  hacen; este bloque explica qué toca y por qué, también cuando no se puede.
+-->
+<app-workflow-status
+  class="loan-workflow"
+  [status]="loan.status"
+  [tone]="workflow.tone"
+  [reason]="workflow.reason"
+  [waiting]="workflow.waiting"
+  [nextStep]="workflow.nextStep"
+  [action]="workflow.action"
+  (act)="actionRequested.emit($any($event))" />

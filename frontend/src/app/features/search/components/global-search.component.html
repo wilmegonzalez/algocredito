@@ -1,0 +1,80 @@
+<div #container class="quick-search" [class.open]="open">
+  <lucide-icon [img]="searchIcon" [size]="17" />
+  <input #input
+    id="global-search"
+    name="global-search"
+    type="search"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    inputmode="search"
+    role="searchbox"
+    data-1p-ignore
+    data-lpignore="true"
+    data-bwignore="true"
+    aria-label="Búsqueda global"
+    aria-controls="global-search-results"
+    [attr.aria-expanded]="open"
+    [attr.aria-activedescendant]="open && flatResults[activeIndex] ? optionId(flatResults[activeIndex]) : null"
+    placeholder="Buscar cliente, cédula, teléfono, préstamo, recibo…"
+    (focus)="show()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)" />
+  <kbd>{{ shortcutLabel }}</kbd>
+  @if (open) {
+    <div id="global-search-results" class="search-results" role="listbox" aria-label="Resultados de la búsqueda">
+      @if (loading) {
+        <div class="search-state" role="status">Buscando…</div>
+      } @else if (error) {
+        <div class="search-state error" role="alert">{{ error }}</div>
+      } @else if (query.trim().length < 2) {
+        <div class="search-state">Escribe al menos 2 caracteres: nombre, cédula, teléfono, número de préstamo o recibo.</div>
+      } @else if (!flatResults.length) {
+        <div class="search-state">No encontramos resultados visibles para «{{ query.trim() }}».</div>
+      } @else {
+        @for (group of response?.groups ?? []; track group.type) {
+          @if (group.items.length) {
+            <section class="search-group" [attr.aria-label]="group.label">
+              <span>{{ group.label }} <small>{{ group.total | quantity }}</small></span>
+              @for (item of group.items; track item.type + item.id) {
+                <div class="search-item"
+                  role="option"
+                  [id]="optionId(item)"
+                  [attr.aria-selected]="isActive(item)"
+                  [class.active]="isActive(item)"
+                  (mouseenter)="activeIndex = resultIndex(item)">
+                  <button type="button" class="search-item-main" tabindex="-1" (click)="select(item)">
+                    <strong>{{ item.title }}</strong>
+                    <small>
+                      @if (item.kind) { {{ item.kind }} · }
+                      {{ item.subtitle }}
+                    </small>
+                    @if (item.status) { <em>{{ item.status | label:'status' }}</em> }
+                  </button>
+                  <!--
+                    Acciones ya filtradas por permiso en el servidor. Con el
+                    teclado: ← → cambia de acción, Enter la ejecuta.
+                  -->
+                  @if (item.actions.length) {
+                    <span class="search-actions">
+                      @for (action of item.actions; track action.code; let i = $index) {
+                        <button type="button" class="button small"
+                          [class.primary]="isActive(item) && actionIndex === i"
+                          [class.ghost]="!(isActive(item) && actionIndex === i)"
+                          tabindex="-1"
+                          (click)="$event.stopPropagation(); go(action.url)">{{ action.label }}</button>
+                      }
+                    </span>
+                  }
+                </div>
+              }
+              @if (group.hasMore) {
+                <small class="search-more">Hay más resultados: afina la búsqueda.</small>
+              }
+            </section>
+          }
+        }
+      }
+    </div>
+  }
+</div>

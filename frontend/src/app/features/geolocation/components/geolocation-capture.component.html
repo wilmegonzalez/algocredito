@@ -1,0 +1,56 @@
+    <section class="capture-card" [class.compact]="compact">
+      <div class="capture-heading">
+        <span><lucide-icon [img]="icons.MapPin" [size]="18" /></span>
+        <div>
+          <strong>{{ label }}</strong>
+          <small>Captura opcional y puntual. No se realiza seguimiento continuo.</small>
+        </div>
+      </div>
+
+      @if (loadingSettings) {
+        <p class="muted">Comprobando política de geolocalización…</p>
+      } @else if (!settings?.isEnabled) {
+        <p class="notice">Geolocalización deshabilitada por la empresa.</p>
+      } @else if (!supported) {
+        <p class="notice error">Este navegador no permite capturar ubicación.</p>
+      } @else {
+        @if (settings.requireConsent) {
+          <label class="consent">
+            <input type="checkbox" [(ngModel)]="consentObtained">
+            <span>
+              <strong>Consentimiento registrado</strong>
+              <small>La persona fue informada de la finalidad: {{ settings.purpose }}</small>
+            </span>
+          </label>
+          @if (consentObtained) {
+            <label class="basis">Base o forma del consentimiento
+              <input [(ngModel)]="consentBasis" maxlength="500"
+                placeholder="Ej. consentimiento verbal durante la visita">
+            </label>
+          }
+        }
+
+        <button type="button" class="capture-button"
+          [disabled]="disabled || capturing || (settings.requireConsent && (!consentObtained || consentBasis.trim().length < 3))"
+          (click)="capture()">
+          <lucide-icon [img]="icons.Crosshair" [size]="17" />
+          {{ capturing ? 'Capturando…' : 'Capturar ubicación ahora' }}
+        </button>
+
+        @if (draft) {
+          <div class="result">
+            <lucide-icon [img]="icons.ShieldCheck" [size]="17" />
+            <span>
+              <strong>Ubicación preparada · precisión {{ draft.accuracyMeters | number:'1.0-0' }} m</strong>
+              <small>{{ warning || 'Lista para guardar junto con la operación.' }}</small>
+            </span>
+          </div>
+        }
+        @if (error) { <p class="notice error">{{ error }}</p> }
+      }
+
+      <p class="disclaimer">
+        La coordenada indica dónde estaba el dispositivo durante la captura.
+        No demuestra por sí sola que la persona resida o trabaje allí.
+      </p>
+    </section>

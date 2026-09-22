@@ -1,0 +1,287 @@
+<div class="modal-backdrop">
+  <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-header sticky">
+      <div>
+        <span class="eyebrow">{{ detail.session.cashRegisterName }} · {{ detail.session.branchName }}</span>
+        <h2 id="detail-title">Jornada del {{ detail.session.operationalDate | appDate:'long':true }}</h2>
+        <p>{{ detail.session.responsibleUser }} · {{ detail.session.currency }}</p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar detalle"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <div class="modal-body detail-body">
+      <div class="detail-status">
+        <app-status-badge [value]="detail.session.status" />
+        <span>Fondo inicial: <strong>{{ money(detail.session.openingAmount, detail.session.currency) }}</strong></span>
+        <span>Última actividad: <strong>{{ detail.session.lastActivityAt | appDate:'mediumDateTime' }}</strong></span>
+      </div>
+      @if (workflow) {
+        <app-workflow-status
+          [status]="detail.session.status"
+          [tone]="workflow.tone"
+          [reason]="workflow.reason"
+          [waiting]="workflow.waiting"
+          [nextStep]="workflow.nextStep" />
+      } @else if (detail.session.status === 'PENDING_FUNDING') {
+        <div class="form-note">Esta caja está pendiente de confirmar la recepción del fondo entregado por el oficial. No podrá operar hasta que confirmes el conteo.</div>
+      }
+
+      @if (closureResult; as result) {
+        <!-- Cierre exitoso: qué pasó, cuándo, cuánto y con qué referencia; y a dónde seguir. -->
+        <section class="closure-result" [attr.data-kind]="differenceKind(result.differenceTotal)" role="status">
+          <span class="eyebrow">{{ result.closedDirectly ? 'JORNADA CERRADA' : 'CIERRE ENVIADO A REVISIÓN' }}</span>
+          <dl>
+            <div><dt>Hora</dt><dd>{{ result.at | appDate:'time' }}</dd></div>
+            <div><dt>Saldo final declarado</dt><dd>{{ money(result.declaredTotal, result.currency) }}</dd></div>
+            <div><dt>Diferencia final</dt><dd>{{ result.differenceTotal === 0 ? 'Sin diferencia' : money(result.differenceTotal, result.currency) }}</dd></div>
+            <div><dt>Referencia</dt><dd>{{ result.reference }}</dd></div>
+          </dl>
+          @if (!result.closedDirectly) {
+            <p>El Oficial de caja revisará la declaración{{ result.differenceTotal !== 0 ? ' y decidirá sobre la diferencia' : '' }}. Te avisaremos del resultado.</p>
+          }
+          <div class="closure-result-actions">
+            <button class="button secondary small" type="button" (click)="showSummary()">Ver resumen de jornada</button>
+            <button class="button ghost small" type="button" (click)="closed.emit()">Cerrar</button>
+          </div>
+        </section>
+      }
+
+      @if (cashSummary; as cash) {
+        <!-- Lo que hay en la gaveta, en la cuenta que hace el cajero: sin contabilidad. -->
+        <section class="cash-equation" aria-label="Efectivo esperado en gaveta">
+          <div><small>Saldo inicial</small><strong>{{ money(cash.opening, cash.currency) }}</strong></div>
+          <span class="operator">+</span>
+          <div><small>Entradas</small><strong class="in">{{ money(cash.entries, cash.currency) }}</strong></div>
+          <span class="operator">−</span>
+          <div><small>Salidas</small><strong class="out">{{ money(cash.outflows, cash.currency) }}</strong></div>
+          <span class="operator">=</span>
+          <div class="result"><small>Saldo esperado</small><strong>{{ money(cash.expected, cash.currency) }}</strong></div>
+        </section>
+      }
+
+      <h3>Resumen esperado por método</h3>
+      <div class="method-grid">
+        @for (line of detail.summary; track line.code) {
+          <article>
+            <small>{{ line.name }}</small>
+            <strong>{{ money(line.expectedAmount, detail.session.currency) }}</strong>
+            <p>{{ line.paymentCount }} {{ line.paymentCount === 1 ? 'pago' : 'pagos' }}</p>
+            <!--
+              Sin esta línea, un esperado mayor que el fondo inicial más los
+              pagos parece un error del sistema. Es el efectivo que el oficial
+              entregó —o que el cajero le devolvió— ya confirmado durante la
+              jornada, y conviene verlo antes de contar, no al descuadrar.
+            -->
+            @if (line.custodyAmount) {
+              <p class="custody-note">
+                {{ line.custodyAmount > 0 ? 'Entregas recibidas' : 'Devoluciones entregadas' }}:
+                <strong>{{ money(line.custodyAmount, detail.session.currency) }}</strong>
+              </p>
+            }
+          </article>
+        }
+      </div>
+
+      @if (canSubmit && !closureResult) {
+        <section class="declaration">
+          <h3>Antes de cerrar</h3>
+          <!--
+            Lista real, no decorativa: cada punto sale de un hecho (entregas
+            vivas, diferencias propias). Lo que bloquea lo dice el servidor al
+            cerrar; aquí se adelanta para no descubrirlo al final.
+          -->
+          <ul class="closure-checklist">
+            @for (item of checklist.items; track item.code) {
+              <li [class.ok]="item.ok" [class.warn]="!item.ok" [attr.data-code]="item.code">
+                <span class="mark" aria-hidden="true">{{ item.ok ? '✓' : '!' }}</span>
+                <span class="copy">
+                  <strong>{{ item.label }}</strong>
+                  @if (item.detail) { <small>{{ item.detail }}</small> }
+                </span>
+                @if (item.action?.deliveryId) {
+                  <button class="button secondary small" type="button" (click)="deliveryConfirmRequested.emit(item.action!.deliveryId!)">{{ item.action!.label }}</button>
+                } @else if (item.action?.differenceId) {
+                  <button class="button secondary small" type="button" (click)="differenceRequested.emit(item.action!.differenceId!)">{{ item.action!.label }}</button>
+                }
+              </li>
+            }
+          </ul>
+          @if (checklist.blockers.length) {
+            <div class="closure-blocked" role="alert">
+              <strong>No se puede cerrar hasta resolver:</strong>
+              <ul>@for (blocker of checklist.blockers; track blocker) { <li>{{ blocker }}</li> }</ul>
+            </div>
+          }
+
+          <h3>Declaración de cierre</h3>
+          <p>Cuenta el efectivo e indica lo verificado por cada método. El esperado ya está calculado; la diferencia se ve en vivo.</p>
+          <form #declarationForm="ngForm" (ngSubmit)="declarationSubmitted.emit(declarationForm)">
+            <div class="declaration-grid">
+              @for (line of declarationLines; track line.method) {
+                <label>{{ methodLabel(line.method) }}
+                  <input [name]="'declared-' + line.method" type="number" min="0" step="0.01" [(ngModel)]="line.declaredAmount" required>
+                  @if (line.requiresReference) {
+                    <input [name]="'reference-' + line.method" [(ngModel)]="line.reference" placeholder="Referencia o depósito">
+                  }
+                  @if (line.requiresEvidence) {
+                    <span class="file-field">
+                      Evidencia *
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png"
+                        [disabled]="line.uploading"
+                        (change)="selectClosureEvidence($event, line)"
+                      >
+                      @if (line.uploading) {
+                        <small>Analizando archivo…</small>
+                      } @else if (line.evidenceUrls.length) {
+                        <small>{{ line.evidenceUrls.length }} evidencia cargada y validada.</small>
+                      } @else {
+                        <small>Adjunta PDF, JPG o PNG. El archivo será analizado.</small>
+                      }
+                    </span>
+                  }
+                </label>
+                @if (line.method === 'CASH' && line.denominationLines.length) {
+                  <div class="full cash-denomination-block">
+                    <p class="form-note">Cuenta el efectivo físico por denominación. El total contado pasa al declarado en vivo.</p>
+                    <app-cash-denomination-grid
+                      [entries]="line.denominationLines"
+                      [currency]="detail.session.currency"
+                      [expectedAmount]="expectedFor('CASH')"
+                      (totalChanged)="countChanged(line, $event)"
+                    />
+                  </div>
+                } @else {
+                  @if (count(line); as c) {
+                    <small class="line-count" [attr.data-kind]="c.kind">
+                      Esperado {{ money(c.expected, detail.session.currency) }} ·
+                      @if (c.kind === 'BALANCED') { cuadra } @else { {{ c.kind === 'SHORTAGE' ? 'faltante' : 'sobrante' }} {{ money(c.difference < 0 ? -c.difference : c.difference, detail.session.currency) }} }
+                    </small>
+                  }
+                }
+              }
+            </div>
+            <label>Observaciones
+              <textarea
+                name="observations"
+                [ngModel]="declarationObservations"
+                (ngModelChange)="declarationObservationsChange.emit($event)"
+                placeholder="Detalle del conteo o entrega…"
+              ></textarea>
+            </label>
+            <!-- Diferencia total en vivo y quién la decide. -->
+            <section class="declaration-total" [attr.data-kind]="differenceKind(declarationDifference)" aria-live="polite">
+              <div><small>Esperado</small><strong>{{ money(expectedFor('CASH'), detail.session.currency) }}</strong></div>
+              <div><small>Contado</small><strong>{{ money(cashCounted, detail.session.currency) }}</strong></div>
+              <div class="difference"><small>Diferencia</small><strong>{{ declarationDifference === 0 ? 'Sin diferencia' : money(declarationDifference, detail.session.currency) }}</strong></div>
+              @if (declarationDifference !== 0 && !ownerResponsible) {
+                <p class="maker-checker">Esta diferencia requiere revisión del Oficial de caja. Tú declaras; otra persona decide.</p>
+              } @else if (declarationDifference !== 0) {
+                <p class="maker-checker">La diferencia abrirá un expediente que habrá que explicar.</p>
+              }
+            </section>
+            <div class="action-row">
+              <button class="button primary" type="submit" [disabled]="saving || declarationUploading || submitBlocked"
+                [attr.title]="submitBlocked ? checklist.blockers.join(' · ') : null">
+                {{ saving ? 'Procesando…' : (ownerResponsible ? 'Cerrar jornada directamente' : (declarationDifference !== 0 ? 'Enviar a revisión' : 'Enviar cierre a revisión')) }}
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
+      @if (detail.closures.length) {
+        <h3>Declaraciones y conciliación</h3>
+        @for (closure of detail.closures; track closure.id) {
+          <article class="closure-card">
+            <header><strong>Revisión {{ closure.revision }}</strong><span>{{ statusLabel(closure.status) }}</span></header>
+            <div>
+              <span>Esperado <strong>{{ money(closure.expectedTotal, detail.session.currency) }}</strong></span>
+              <span>Declarado <strong>{{ money(closure.declaredTotal, detail.session.currency) }}</strong></span>
+              <span>Diferencia <strong [class.difference]="closure.differenceTotal !== 0">{{ money(closure.differenceTotal, detail.session.currency) }}</strong></span>
+            </div>
+          </article>
+        }
+      }
+
+      <h3>Operaciones vinculadas</h3>
+      <div class="operations-list">
+        @for (payment of detail.payments; track payment.id) {
+          <article>
+            <div><strong>{{ payment.receiptNumber }}</strong><small>{{ payment.clientName }} · {{ payment.loanNumber }}</small></div>
+            <span>{{ methodLabel(payment.method) }}</span>
+            <strong>{{ money(payment.amount, payment.currency) }}</strong>
+          </article>
+        } @empty {
+          <p class="empty-copy">Esta jornada todavía no tiene pagos vinculados.</p>
+        }
+      </div>
+
+      @if (detail.evidence.length) {
+        <h3>Evidencias protegidas</h3>
+        <div class="operations-list">
+          @for (evidence of detail.evidence; track evidence.id) {
+            <article>
+              <div>
+                <strong>{{ evidence.originalName }}</strong>
+                <small>
+                  {{ evidencePurposeLabel(evidence.purpose) }}
+                  @if (evidence.method) { · {{ methodLabel(evidence.method) }} }
+                  · {{ evidence.createdAt | appDate:'mediumDateTime' }}
+                </small>
+              </div>
+              <span>{{ evidence.byteSize / 1024 | number:'1.0-0' }} KB</span>
+              <button class="button secondary small" type="button" (click)="evidenceOpened.emit(evidence.id)">
+                Ver archivo
+              </button>
+            </article>
+          }
+        </div>
+      }
+
+      <div class="section-heading">
+        <h3>Movimientos de caja</h3>
+        @if (canAddMovement) {
+          <button class="button secondary small" type="button" (click)="movementRequested.emit()">
+            <lucide-icon [img]="icons.Plus" [size]="15" /> Registrar movimiento
+          </button>
+        }
+      </div>
+      <div class="operations-list">
+        @for (movement of detail.movements; track movement.id) {
+          <article>
+            <div>
+              <strong>{{ movementLabel(movement.movementType) }}</strong>
+              <small>{{ movement.category }} · {{ movement.createdBy }}</small>
+            </div>
+            <span>{{ movement.direction === 'INFLOW' ? 'Entrada' : 'Salida' }}</span>
+            <strong [class.difference]="movement.direction === 'OUTFLOW'">
+              {{ movement.direction === 'OUTFLOW' ? '−' : '+' }}{{ money(movement.amount, movement.currency) }}
+            </strong>
+            @if (movement.status === 'POSTED' && canReverseMovement) {
+              <button class="button secondary small" type="button"
+                (click)="movementReversalRequested.emit(movement.id)">Revertir</button>
+            } @else if (movement.status === 'REVERSED') {
+              <small>Revertido</small>
+            }
+          </article>
+        } @empty {
+          <p class="empty-copy">No hay ingresos o egresos adicionales.</p>
+        }
+      </div>
+      @if (modalError) { <app-api-error class="form-error-block" [error]="modalError" /> }
+    </div>
+    <footer class="modal-footer action-footer">
+      @if (canReview) { <button class="button secondary" type="button" (click)="actionRequested.emit('REVIEW')">Iniciar revisión</button> }
+      @if (canApprove) {
+        <button class="button secondary danger-text" type="button" (click)="actionRequested.emit('REJECT')">Rechazar</button>
+        <button class="button primary" type="button" (click)="actionRequested.emit('APPROVE')">Aprobar cierre</button>
+      } @else if (workflow?.approveBlockedReason) {
+        <!-- Tiene el permiso pero la regla se lo impide: se dice por qué. -->
+        <app-blocked-action label="Aprobar cierre" [reason]="workflow!.approveBlockedReason" />
+      }
+      @if (canClose) { <button class="button primary" type="button" (click)="actionRequested.emit('CLOSE')">{{ ownerResponsible ? 'Cerrar jornada directamente' : 'Cierre definitivo' }}</button> }
+      @if (canReopen) { <button class="button secondary" type="button" (click)="actionRequested.emit('REOPEN')">Reabrir jornada</button> }
+    </footer>
+  </section>
+</div>

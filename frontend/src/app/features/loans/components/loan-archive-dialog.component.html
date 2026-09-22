@@ -1,0 +1,20 @@
+<div class="modal-backdrop">
+  <section class="modal archive-modal" role="dialog" aria-modal="true" aria-labelledby="archive-document-title">
+    <div class="modal-header">
+      <div><h2 id="archive-document-title">Archivar documento</h2><p>{{ target.label }} permanecerá en el historial legal.</p></div>
+      <button class="close-button" type="button" (click)="closeRequested.emit()" aria-label="Cerrar">×</button>
+    </div>
+    <form #archiveForm="ngForm" (ngSubmit)="submit(archiveForm)">
+      <div class="form-grid">
+        <label class="full">Motivo obligatorio
+          <textarea name="archiveReason" [(ngModel)]="reason" required minlength="3" maxlength="1000"></textarea>
+        </label>
+        @if (archiveError) { <div class="form-error">{{ archiveError }}</div> }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="closeRequested.emit()">Cancelar</button>
+        <button class="button primary" [disabled]="archiving || archiveForm.invalid">{{ archiving ? 'Archivando…' : 'Archivar con historial' }}</button>
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,37 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="vault-fund-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="vault-fund-title">{{ title }}</h2>
+        <p>{{ draft.currency }} · sucursal seleccionada. Este movimiento queda registrado en el libro de bóveda.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar movimiento de bóveda"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #vaultFundForm="ngForm" (ngSubmit)="submitted.emit(vaultFundForm)">
+      <div class="modal-body form-grid">
+        <label class="full">Monto *
+          <input type="number" name="amount" [(ngModel)]="draft.amount" required min="0.01" step="0.01">
+        </label>
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Origen o destino del efectivo"></textarea>
+        </label>
+        <div class="full">
+          <p class="form-note">
+            Cuenta los billetes. El total tiene que dar el monto: la bóveda
+            lleva inventario y el servidor compara las dos cifras.
+          </p>
+          <app-cash-denomination-grid
+            [entries]="draft.denominationLines"
+            [currency]="draft.currency"
+            [targetAmount]="draft.amount || 0"
+          />
+        </div>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Registrando…' : title }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

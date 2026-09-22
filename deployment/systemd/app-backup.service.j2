@@ -1,0 +1,55 @@
+[Unit]
+Description=Respaldo diario de {{ app_display_name }} (base de datos y documentos)
+{% if app_database_mode == "local" %}
+After=postgresql.service
+# La base vive en esta máquina: sin ella el volcado no tiene de dónde leer.
+Requires=postgresql.service
+{% else %}
+# Con base remota no se depende de postgresql.service: en este servidor esa
+# unidad no existe, y systemd rechaza arrancar una unidad cuyo Requires apunta
+# a algo inexistente. El respaldo fallaba cada noche por depender de un
+# PostgreSQL que nunca se instaló aquí.
+After=network-online.target
+Wants=network-online.target
+{% endif %}
+
+[Service]
+Type=oneshot
+# Corre como root a propósito.
+#
+# El respaldo tiene que leer dos cosas que ninguna otra identidad alcanza: la
+# credencial del rol con BYPASSRLS, que ahora es root:root 0600 para que el
+# proceso Node no pueda leerla, y los documentos privados, que la API escribe
+# con UMask=0077 y quedan en 0600 suyos.
+#
+# La alternativa —una identidad propia— obligaría a aflojar los permisos de los
+# documentos de clientes para que pudiera leerlos. Eso es peor: cambia un
+# riesgo acotado por uno mayor.
+User=root
+Group=root
+Environment=LANG=C.UTF-8
+Environment=LC_ALL=C.UTF-8
+# El respaldo escribe su resultado en BACKUP_STATUS_PATH; la aplicación lo
+# lee para el checklist de producción y nunca lo modifica.
+# El respaldo lee su propio entorno, con el rol que puede evitar RLS. Con el
+# de la aplicación el volcado saldría vacío y nadie lo notaría hasta
+# necesitar restaurarlo.
+Environment=APP_BACKUP_ENV_FILE={{ app_config_root }}/backup.env
+Environment=BACKUP_STATUS_PATH={{ app_storage_root }}/backup-status.json
+Environment=APP_BACKUP_ROOT={{ app_backup_root }}
+# Siete días. Esta copia local es la red corta: sirve para deshacer un
+# error reciente sin salir del servidor. La retención larga y fuera de la
+# máquina se maneja a nivel de VM con otra herramienta, que es donde tiene
+# sentido: un respaldo que solo vive junto a la base no protege del peor
+# caso, que es perder el servidor entero.
+Environment=APP_BACKUP_RETENTION_DAYS=7
+# La ruta es estable a propósito, y no apunta dentro del release activo.
+# Antes lo hacía, buscando el script bajo un subdirectorio 'deployment' que
+# ningún release contiene: un release trae backend, frontend y database y
+# nada más. El resultado era un temporizador que fallaba cada noche en
+# silencio y una instalación sin respaldos que nadie descubría hasta
+# necesitarlos.
+ExecStart={{ app_scripts_root }}/backup.sh
+# Un fallo del respaldo debe verse en el journal, no pasar en silencio.
+StandardOutput=journal
+StandardError=journal

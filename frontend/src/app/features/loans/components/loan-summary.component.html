@@ -1,0 +1,64 @@
+@if (!loan.disbursementDate) {
+  <section class="workflow-card">
+    <div>
+      <span class="workflow-icon"><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span>
+      <div><strong>Control previo al desembolso</strong><p>{{ loan.statusReason || 'El préstamo aún no ha sido desembolsado.' }}</p></div>
+    </div>
+    <div class="requirements">
+      <span [class.complete]="loan.readiness?.identityDocumentComplete">Identidad</span>
+      <span [class.complete]="loan.readiness?.signedContractComplete">Contrato firmado</span>
+      <span [class.complete]="loan.readiness?.signedContractCopyComplete">Copia requerida</span>
+    </div>
+    <app-pending-requirements
+      [items]="loan.readiness?.missingRequirements ?? []"
+      action="confirmar el desembolso"
+      completeMessage="El expediente documental está completo." />
+  </section>
+}
+
+<section class="metric-grid">
+  <article>
+    <span class="metric-icon green"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+    <span><small>SALDO PENDIENTE</small><strong>{{ money(loan.balance) }}</strong></span>
+  </article>
+  <article>
+    <span class="metric-icon blue"><lucide-icon [img]="icons.HandCoins" [size]="19" /></span>
+    <span><small>TOTAL COBRADO</small><strong>{{ money(loan.amountPaid) }}</strong></span>
+  </article>
+  <article>
+    <span class="metric-icon gold"><lucide-icon [img]="icons.CalendarDays" [size]="19" /></span>
+    <span><small>CUOTAS PAGADAS</small><strong>{{ paidInstallments }}/{{ loan.installmentCount }}</strong></span>
+  </article>
+  <article>
+    <span class="metric-icon violet"><lucide-icon [img]="icons.Clock3" [size]="19" /></span>
+    <span><small>PROGRESO</small><strong>{{ progress | number:'1.0-0' }}%</strong></span>
+  </article>
+</section>
+
+@if (overdueInstallments.length) {
+  <section class="attention overdue">
+    <span><lucide-icon [img]="icons.AlertTriangle" [size]="20" /></span>
+    <div>
+      <strong>{{ overdueInstallments.length }} cuota{{ overdueInstallments.length === 1 ? '' : 's' }} vencida{{ overdueInstallments.length === 1 ? '' : 's' }}</strong>
+      <p>{{ money(overdueAmount) }} pendiente · la más antigua tiene {{ overdueDays }} día{{ overdueDays === 1 ? '' : 's' }} de atraso.</p>
+    </div>
+  </section>
+} @else if (nextInstallment) {
+  <section class="attention next">
+    <span><lucide-icon [img]="icons.CalendarDays" [size]="20" /></span>
+    <div>
+      <strong>Próxima cuota: #{{ nextInstallment.installmentNumber }}</strong>
+      <p>Vence el {{ dateOnly(nextInstallment.dueDate) }} · quedan {{ money(nextInstallment.remainingAmount) }} por cubrir.</p>
+    </div>
+  </section>
+} @else if (loan.status === 'PAID') {
+  <section class="attention completed">
+    <span><lucide-icon [img]="icons.CheckCircle2" [size]="20" /></span>
+    <div><strong>Préstamo saldado</strong><p>Todas las cuotas de este préstamo están pagadas.</p></div>
+  </section>
+} @else {
+  <section class="attention next">
+    <span><lucide-icon [img]="icons.CalendarDays" [size]="20" /></span>
+    <div><strong>Cronograma todavía no iniciado</strong><p>Las cuotas se crearán al confirmar el desembolso real.</p></div>
+  </section>
+}

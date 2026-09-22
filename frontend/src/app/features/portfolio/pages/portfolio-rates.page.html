@@ -1,0 +1,271 @@
+    <app-page-header
+      eyebrow="ANÁLISIS DE CARTERA"
+      title="Tasa de interés ponderada"
+      description="Tasa representativa según el peso financiero de cada préstamo.">
+      <div class="heading-actions">
+        <a class="button secondary" routerLink="/analisis-cartera">
+          Ver antigüedad de saldo
+        </a>
+        @if (canManage) {
+          <button class="button secondary" type="button"
+            [disabled]="snapshotting" (click)="captureSnapshot()">
+            <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+            {{ snapshotting ? 'Creando corte…' : 'Crear corte de hoy' }}
+          </button>
+        }
+    </div>
+    </app-page-header>
+
+    <section class="surface filter-panel">
+      <form (ngSubmit)="loadAnalysis()">
+        <label>Ponderador
+          <select name="weightingBasis" [(ngModel)]="filters.weightingBasis"
+            (ngModelChange)="weightingChanged()">
+            <option value="OUTSTANDING_PRINCIPAL">Saldo de capital pendiente</option>
+            <option value="ORIGINAL_DISBURSED">Monto originalmente desembolsado</option>
+          </select>
+        </label>
+        <label>Moneda
+          <select name="currency" [(ngModel)]="filters.currency">
+            <option value="">Todas, separadas</option>
+            @for (item of options?.currencies ?? []; track item) {
+              <option [value]="item">{{ item | currencyName }}</option>
+            }
+          </select>
+        </label>
+        <label>Producto
+          <select name="productId" [(ngModel)]="filters.productId">
+            <option value="">Todos</option>
+            @for (item of options?.products ?? []; track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Cobrador
+          <select name="collectorId" [(ngModel)]="filters.collectorId">
+            <option value="">Todos</option>
+            @for (item of options?.collectors ?? []; track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Estado
+          <select name="status" [(ngModel)]="filters.status">
+            <option value="">Todos los elegibles</option>
+            @for (item of loanStatuses; track item) {
+              <option [value]="item">{{ statusLabel(item) }}</option>
+            }
+          </select>
+        </label>
+        <label>Riesgo
+          <select name="riskLevel" [(ngModel)]="filters.riskLevel">
+            <option value="">Todos</option>
+            <option value="CURRENT">Al día</option>
+            <option value="LOW">Bajo</option>
+            <option value="MEDIUM">Medio</option>
+            <option value="HIGH">Alto</option>
+            <option value="CRITICAL">Crítico</option>
+          </select>
+        </label>
+        <label>Antigüedad
+          <select name="agingBucketCode" [(ngModel)]="filters.agingBucketCode">
+            <option value="">Todos los rangos</option>
+            @for (item of options?.agingBuckets ?? []; track item.code) {
+              <option [value]="item.code">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Garantía
+          <select name="guaranteeType" [(ngModel)]="filters.guaranteeType">
+            <option value="">Todas</option>
+            @for (item of options?.guaranteeTypes ?? []; track item) {
+              <option [value]="item">{{ guaranteeLabel(item) }}</option>
+            }
+          </select>
+        </label>
+        <label>Sucursal
+          <select name="branchId" [(ngModel)]="filters.branchId">
+            <option value="">Todas</option>
+            @for (item of options?.branches ?? []; track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Segmento
+          <select name="segmentId" [(ngModel)]="filters.segmentId">
+            <option value="">Toda la cartera autorizada</option>
+            @for (item of options?.segments ?? []; track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Desembolsado desde
+          <input name="disbursedFrom" type="date"
+            [(ngModel)]="filters.disbursedFrom">
+        </label>
+        <label>Desembolsado hasta
+          <input name="disbursedTo" type="date"
+            [(ngModel)]="filters.disbursedTo">
+        </label>
+        @if (filters.weightingBasis === 'ORIGINAL_DISBURSED') {
+          <label class="check-label">
+            <input name="includePaid" type="checkbox"
+              [(ngModel)]="filters.includePaid">
+            Incluir préstamos pagados
+          </label>
+        }
+        <div class="filter-actions">
+          <button class="button secondary" type="button" (click)="reset()">
+            Limpiar
+          </button>
+          <button class="button primary" [disabled]="loading">
+            {{ loading ? 'Calculando…' : 'Aplicar filtros' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    @if (loading) {
+      <div class="rate-grid">
+        @for (_ of [1,2,3]; track _) {
+          <div class="rate-card skeleton"></div>
+        }
+      </div>
+    } @else if (error) {
+      <div class="surface empty">
+        <strong>No pudimos calcular la tasa ponderada</strong>
+        <p>{{ error }}</p>
+        <button class="button secondary" type="button"
+          (click)="loadAnalysis()">Reintentar</button>
+      </div>
+    } @else if (summary) {
+      <div class="basis-note">
+        <lucide-icon [img]="icons.Info" [size]="18" />
+        <div>
+          <strong>{{ summary.explanation }}</strong>
+          <span>{{ summary.comparability }}</span>
+          <span>Ponderador: {{ weightingLabel }} · Fecha operativa:
+            {{ summary.operationalDate }} · Zona: {{ summary.organization.timezone }}</span>
+          @if (summary.segmentCohortBasis) {
+            <span>Segmento: {{ summary.segmentCohortBasis }}</span>
+          }
+        </div>
+      </div>
+
+      <section class="rate-grid">
+        @for (group of summary.groups; track group.currency + group.calculationMethod + group.rateBasis + group.dayCountBasis) {
+          <article class="rate-card">
+            <div class="rate-card-top">
+              <span class="rate-icon">
+                <lucide-icon [img]="icons.TrendingUp" [size]="20" />
+              </span>
+              <span>{{ group.currency }}</span>
+            </div>
+            <small>TASA PONDERADA ACTUAL</small>
+            <strong>{{ percent(group.weightedRate) }}</strong>
+            <div class="rate-meta">
+              <span>Promedio simple <b>{{ percent(group.simpleRate) }}</b></span>
+              <span>Saldo ponderado <b>{{ money(group.weightTotal, group.currency) }}</b></span>
+              <span>Capital pendiente <b>{{ money(group.principalBalance, group.currency) }}</b></span>
+              <span>Préstamos <b>{{ group.loanCount }}</b></span>
+            </div>
+            <div class="terms">
+              {{ methodLabel(group.calculationMethod) }} ·
+              {{ basisLabel(group.rateBasis) }} ·
+              {{ group.rateType === 'FIXED' ? 'Fija' : group.rateType }} ·
+              {{ periodicityLabel(group.ratePeriodicity) }} ·
+              {{ dayCountLabel(group.dayCountBasis) }}
+            </div>
+          </article>
+        } @empty {
+          <div class="surface empty full">
+            <lucide-icon [img]="icons.CircleAlert" [size]="22" />
+            <strong>No hay préstamos comparables</strong>
+            <p>Revisa los filtros o consulta las exclusiones.</p>
+          </div>
+        }
+      </section>
+
+      <section class="analysis-grid">
+        <article class="surface">
+          <div class="surface-header">
+            <div><h2>Distribución de tasas</h2><p>Bandas de cinco puntos porcentuales</p></div>
+            <lucide-icon [img]="icons.Chart" [size]="18" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>MONEDA</th><th>RANGO</th><th>PRÉSTAMOS</th><th>PESO</th></tr></thead>
+              <tbody>
+                @for (row of summary.distribution; track row.currency + row.calculationMethod + row.dayCountBasis + row.rateFrom) {
+                  <tr>
+                    <td>{{ row.currency }}</td>
+                    <td>{{ percent(row.rateFrom) }} — {{ percent(row.rateTo) }}</td>
+                    <td>{{ row.loanCount }}</td>
+                    <td>{{ money(row.weightTotal, row.currency) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4"><div class="table-empty">Sin distribución disponible.</div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="surface">
+          <div class="surface-header">
+            <div><h2>Evolución mensual</h2><p>Último corte disponible de cada mes</p></div>
+            <lucide-icon [img]="icons.TrendingUp" [size]="18" />
+          </div>
+          <div class="history-list">
+            @for (row of history?.series ?? []; track row.month + row.currency + row.calculationMethod + row.dayCountBasis) {
+              <div>
+                <span>{{ row.month | appDate:'month':true }} · {{ row.currency }}</span>
+                <strong>{{ percent(row.weightedRate) }}</strong>
+                <small>{{ row.loanCount }} préstamos · {{ money(row.weightTotal, row.currency) }}</small>
+              </div>
+            } @empty {
+              <div class="table-empty">Se necesitan cortes históricos para mostrar evolución.</div>
+            }
+          </div>
+        </article>
+      </section>
+
+      <section class="surface section-gap">
+        <div class="surface-header">
+          <div><h2>Préstamos excluidos</h2><p>Motivos visibles; ninguna conversión se realiza en silencio</p></div>
+          <lucide-icon [img]="icons.Scale" [size]="18" />
+        </div>
+        <div class="exclusion-summary">
+          @for (row of summary.exclusions; track row.reason + row.currency) {
+            <div>
+              <span>{{ exclusionLabel(row.reason) }} · {{ row.currency }}</span>
+              <strong>{{ row.loanCount }}</strong>
+              <small>{{ money(row.principalBalance, row.currency) }}</small>
+            </div>
+          } @empty {
+            <div class="clean-state">No existen exclusiones para estos filtros.</div>
+          }
+        </div>
+        @if (summary.excludedLoans.length) {
+          <details>
+            <summary>Ver préstamos excluidos</summary>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>PRÉSTAMO</th><th>ESTADO</th><th>TASA</th><th>SALDO</th><th>RAZÓN</th></tr></thead>
+                <tbody>
+                  @for (loan of summary.excludedLoans; track loan.id) {
+                    <tr>
+                      <td><a [routerLink]="['/prestamos', loan.id]">{{ loan.loanNumber }}</a></td>
+                      <td>{{ statusLabel(loan.status) }}</td>
+                      <td>{{ percent(loan.annualInterestRate) }}</td>
+                      <td>{{ money(loan.principalBalance, loan.currency) }}</td>
+                      <td>{{ exclusionLabel(loan.reason) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      </section>
+    }

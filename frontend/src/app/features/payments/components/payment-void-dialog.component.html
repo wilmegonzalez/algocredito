@@ -1,0 +1,45 @@
+<div class="modal-backdrop" (mousedown)="backdrop($event)">
+  <section class="modal void-modal" role="dialog" aria-modal="true" aria-labelledby="void-title">
+    <div class="modal-header">
+      <div>
+        <span class="eyebrow">REVERSIÓN CONTROLADA</span>
+        <h2 id="void-title">Anular {{ payment.receiptNumber }}</h2>
+        <p>El pago se conservará como anulado y el préstamo volverá exactamente al estado anterior.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <form #voidForm="ngForm" (ngSubmit)="confirmed.emit(voidForm)">
+      <div class="form-grid">
+        <div class="void-summary full">
+          <span>{{ payment.clientName }}</span>
+          <strong>{{ money(payment.amount, payment.currency) }}</strong>
+          <small>{{ payment.loanNumber }} · {{ payment.paymentDate | appDate:'mediumDateTime' }}</small>
+        </div>
+        <label class="full">Motivo de la anulación *
+          <textarea
+            #voidReasonModel="ngModel"
+            name="voidReason"
+            [ngModel]="reason"
+            (ngModelChange)="reasonChange.emit($event)"
+            required
+            [attr.minlength]="reasonMin"
+            maxlength="500"
+            placeholder="Describe por qué debe anularse este pago"
+          ></textarea>
+          @if (voidReasonModel.invalid && voidReasonModel.touched) {
+            <small class="field-error">{{ reasonTooShort }}</small>
+          }
+        </label>
+        @if (error) {
+          <app-api-error class="form-error-block" [error]="error" />
+        }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="closed.emit()">Cancelar</button>
+        <button class="button danger" [disabled]="saving">{{ saving ? 'Anulando…' : 'Anular pago' }}</button>
+      </div>
+    </form>
+  </section>
+</div>

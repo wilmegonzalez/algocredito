@@ -1,0 +1,139 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="limit-exception-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="limit-exception-title">
+          @if (mode === 'request') {
+            Solicitar excepción de límite
+          } @else {
+            Autorizar excepción de límite
+          }
+        </h2>
+        <p>
+          @if (mode === 'request') {
+            La operación excede un tope configurado y no se aprueba automáticamente. Queda
+            pendiente de que otro usuario autorizado la apruebe.
+          } @else {
+            Aprobar o rechazar exige motivo y confirmar tu identidad. No puedes autorizar una
+            solicitud tuya ni una operación de la que seas responsable.
+          }
+        </p>
+      </div>
+      <button
+        class="close-button"
+        data-dialog-close
+        type="button"
+        (click)="dismissed.emit()"
+        aria-label="Cerrar excepción de límite"
+      ><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <form #exceptionForm="ngForm" (ngSubmit)="submitted.emit()">
+      <div class="modal-body form-grid">
+        <div class="full limit-breach">
+          <h3>
+            <lucide-icon [img]="icons.ShieldAlert" [size]="16" />
+            {{ operationLabel(operationType) }} · tope {{ kindLabel(limitKind) }}
+          </h3>
+          <dl class="limit-breach-amounts">
+            <div>
+              <dt>Límite configurado</dt>
+              <dd>{{ money(limitAmount, currency) }}</dd>
+            </div>
+            <div>
+              <dt>Monto solicitado</dt>
+              <dd>{{ money(requestedAmount, currency) }}</dd>
+            </div>
+            <div class="difference">
+              <dt>Diferencia</dt>
+              <dd>{{ money(differenceAmount, currency) }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        @if (mode === 'request' && requestDraft) {
+          <label class="full">Motivo de la solicitud *
+            <textarea
+              name="reason"
+              [(ngModel)]="requestDraft.reason"
+              required
+              minlength="3"
+              maxlength="1000"
+              rows="3"
+              placeholder="Explica por qué esta operación debe exceder el tope configurado"
+            ></textarea>
+          </label>
+        }
+
+        @if (mode === 'decision' && decisionDraft && pendingRequest) {
+          <p class="full field-note">
+            Solicitada por <strong>{{ pendingRequest.requestedBy }}</strong> para
+            <strong>{{ pendingRequest.subjectName }}</strong>.
+            Motivo: {{ pendingRequest.requestReason }}
+          </p>
+
+          <label class="full">Decisión *
+            <select name="decision" [(ngModel)]="decisionDraft.decision" required>
+              <option value="APPROVED">Aprobar la excepción</option>
+              <option value="REJECTED">Rechazar la excepción</option>
+            </select>
+          </label>
+
+          <label class="full">Motivo de la decisión *
+            <textarea
+              name="decisionReason"
+              [(ngModel)]="decisionDraft.reason"
+              required
+              minlength="3"
+              maxlength="1000"
+              rows="2"
+              placeholder="Autorizado por la gerencia de operaciones"
+            ></textarea>
+          </label>
+
+          <label class="full">Tu contraseña *
+            <input
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              [(ngModel)]="decisionDraft.password"
+              required
+              maxlength="200"
+            >
+          </label>
+
+          @if (mfaEnabled) {
+            <label class="full">Código de verificación *
+              <input
+                type="text"
+                inputmode="numeric"
+                name="totpCode"
+                autocomplete="one-time-code"
+                [(ngModel)]="decisionDraft.totpCode"
+                required
+                pattern="\d{6}"
+                maxlength="6"
+                placeholder="123456"
+              >
+            </label>
+          }
+        }
+
+        @if (error) {
+          <p class="full form-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="!canSubmit">
+          @if (mode === 'request') {
+            Enviar solicitud
+          } @else {
+            Confirmar decisión
+          }
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,74 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true"
+    aria-labelledby="cashier-transfer-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="cashier-transfer-title">Cambiar de caja</h2>
+        <p>Otra ventanilla de la misma sucursal. Sigue siendo cajero.</p>
+      </div>
+      <button class="close-button" data-dialog-close type="button"
+        (click)="closed.emit()" aria-label="Cerrar cambio de caja">
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <form #transferForm="ngForm" (ngSubmit)="submitted.emit(transferForm)">
+      <div class="modal-body form-grid">
+        @if (assignment) {
+          <p class="full transfer-origin">
+            <strong>{{ assignment.cashierName }}</strong> atiende hoy en
+            <strong>{{ assignment.cashRegisterName }}</strong>
+            ({{ assignment.branchName }} · {{ assignment.currency }}).
+          </p>
+        }
+
+        @if (registerChoices.length) {
+          <label class="full">Nueva caja *
+            <select name="cashRegisterId" [(ngModel)]="draft.cashRegisterId" required>
+              <option value="">Selecciona la ventanilla</option>
+              @for (register of registerChoices; track register.id) {
+                <option [value]="register.id">
+                  {{ register.name }}{{ register.isDefault ? ' · predeterminada' : '' }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="full">Motivo *
+            <textarea name="reason" [(ngModel)]="draft.reason" required
+              minlength="3" maxlength="1000" rows="2"
+              placeholder="Pasa a la ventanilla 2 por reorganización del mostrador"></textarea>
+          </label>
+          <p class="full transfer-note">
+            Antes de mover a nadie se comprueba que su jornada esté cerrada, su
+            cuadre hecho, sus entregas confirmadas y su efectivo en cero.
+          </p>
+        } @else {
+          <p class="full field-warning">
+            No hay otra caja activa y libre en {{ assignment?.branchName }}.
+            Crea una caja o libera la que esté ocupada.
+          </p>
+        }
+
+        <!--
+          Cambiar de sucursal es otra decisión y no se toma aquí: quien
+          supervisa una sucursal no debería mover personal a otra. Se explica
+          el camino en lugar de esconder la opción.
+        -->
+        <p class="full transfer-branch-note">
+          <strong>¿Necesitas moverlo a otra sucursal?</strong>
+          Son dos pasos: primero se le autoriza en la nueva sucursal desde
+          <strong>Usuarios</strong>, y después el oficial de caja de esa
+          sucursal le asigna una caja allí.
+        </p>
+
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit"
+          [disabled]="saving || !registerChoices.length || !draft.cashRegisterId">
+          {{ saving ? 'Cambiando…' : 'Cambiar de caja' }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>

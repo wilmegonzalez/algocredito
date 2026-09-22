@@ -1,0 +1,26 @@
+.denomination-grid { display: grid; gap: 10px; overflow-x: auto; }
+.data-table.compact input[type="number"] {
+  width: 90px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.denomination-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-accent-strong);
+  font-size: 13px;
+}
+.denomination-total.mismatch { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+.denomination-total .target { color: inherit; opacity: .75; font-size: 11px; }
+.denomination-face { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
+.denomination-face small { color: var(--text-neutral-muted); font-weight: 600; }
+.denomination-total { flex-wrap: wrap; }
+.denomination-total .count-difference { width: 100%; font-weight: 750; font-variant-numeric: tabular-nums; }
+.denomination-total .count-difference[data-kind="BALANCED"] { color: var(--text-accent-strong); }

@@ -1,0 +1,29 @@
+.receipt-modal { width: min(100%, 880px); }
+
+.receipt-loading,
+.receipt-error { padding: 24px; text-align: center; }
+
+/*
+  El documento se muestra dentro de un marco propio para que la vista previa
+  sea exactamente lo que sale por la impresora, sin que los estilos de la
+  aplicación se mezclen con los del recibo.
+*/
+.receipt-frame {
+  width: 100%;
+  height: min(70vh, 900px);
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 10px;
+  background: var(--bg-neutral-subtle);
+}
+
+@media (max-width: 700px) {
+  .receipt-frame { height: 60vh; }
+}
+
+/* Resultado del cobro: el siguiente paso, en una fila que se envuelve. */
+.eyebrow.success { display: inline-flex; align-items: center; gap: 6px; color: var(--text-accent-strong); }
+.result-actions { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.result-actions .button { flex: 0 1 auto; }
+@media (max-width: 640px) {
+  .result-actions .button { flex: 1 1 45%; }
+}

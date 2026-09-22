@@ -1,0 +1,91 @@
+.readiness-progress { display: grid; gap: 8px; margin-bottom: 14px; }
+
+.readiness-bar {
+  height: 9px;
+  border-radius: 99px;
+  background: var(--bg-accent-subtle);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--bg-warning-strong);
+    transition: width .25s ease;
+  }
+}
+.readiness-progress[data-stage="LISTA_PARA_PRUEBAS"] .readiness-bar span { background: var(--bg-info-muted); }
+.readiness-progress[data-stage="LISTA_PARA_PRODUCCION"] .readiness-bar span { background: var(--bg-accent-strong); }
+
+.readiness-counts { margin: 0; color: var(--text-neutral-strong); font-size: 12px; }
+.cell-subtle { color: var(--text-neutral-muted); }
+
+.module-flags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.module-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  padding: 6px 11px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-neutral-muted);
+  font-size: 11px;
+  font-weight: 850;
+}
+.module-pill[data-on="true"] { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+
+.readiness-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 20px;
+    border-top: 1px solid var(--border-accent-subtle);
+  }
+  li:first-child { border-top: none; }
+}
+
+.readiness-icon { display: grid; place-items: center; color: var(--text-neutral-muted); }
+li[data-status="OK"] .readiness-icon { color: var(--text-accent-strong); }
+li[data-status="PENDING"] .readiness-icon { color: var(--text-warning-strong); }
+li[data-status="NOT_APPLICABLE"] { opacity: .6; }
+
+.readiness-text { display: grid; gap: 2px; }
+.readiness-text strong { color: var(--text-accent-strong); font-size: 13px; }
+.readiness-text small { color: var(--text-neutral-muted); }
+
+.readiness-action { justify-self: end; }
+
+.infra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin: 0 0 14px;
+
+  dt { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
+  dd { margin: 3px 0 0; color: var(--text-accent-strong); font-weight: 750; }
+  dd.mismatch { color: var(--text-danger-muted); }
+}
+
+@media (max-width: 700px) {
+  .readiness-list li { grid-template-columns: auto 1fr; }
+  .readiness-action { grid-column: 2; justify-self: start; }
+}
+
+/* Estado técnico: plegado, para quien administra el servidor. */
+.infra-details > summary {
+  display: grid;
+  gap: 3px;
+  padding: 20px 24px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.infra-details > summary::-webkit-details-marker { display: none; }
+.infra-details > summary strong { font: 700 15px var(--font-display); }
+.infra-details > summary small { font-size: 11px; color: var(--text-soft); }
+.infra-details[open] > summary { border-bottom: 1px solid var(--border); }

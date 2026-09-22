@@ -1,0 +1,271 @@
+<app-page-header
+  eyebrow="ANÁLISIS"
+  title="Reportes"
+  description="Catálogo completo, agrupado por área. Marca con la estrella los que uses a diario."
+>
+</app-page-header>
+
+<!--
+  Buscar, filtrar y elegir vista en una fila propia, igual que Préstamos,
+  Clientes, Usuarios y Cobranza. Aquí se filtra en el navegador y es correcto: el
+  catálogo son metadatos de una treintena de reportes que ya están en memoria,
+  no una lista paginada con algo escondido detrás.
+-->
+<div class="page-toolbar catalog-toolbar">
+  <label class="search-box catalog-search">
+    <lucide-icon [img]="icons.Search" [size]="16" />
+    <input
+      name="reportSearch"
+      [ngModel]="search"
+      (ngModelChange)="updateSearch($event)"
+      placeholder="Buscar por nombre, área o descripción…"
+      aria-label="Buscar reportes por nombre, área o descripción"
+    >
+  </label>
+  <div class="filter-tabs segmented-control" role="tablist" aria-label="Filtrar reportes">
+    @for (item of tabs; track item.value) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab === item.value"
+        [class.active]="tab === item.value"
+        (click)="setTab(item.value)"
+      >{{ item.label }}</button>
+    }
+  </div>
+  <!--
+    Básicos y avanzados. La división es de negocio: los básicos listan lo que
+    la empresa ya registró y hacen falta para operar; los avanzados agregan,
+    proyectan o pertenecen a caja y nómina.
+  -->
+  <div class="filter-tabs segmented-control tier-tabs" role="group"
+    aria-label="Filtrar reportes por nivel">
+    @for (item of tierFilters; track item.value) {
+      <button
+        type="button"
+        [attr.aria-pressed]="tier === item.value"
+        [class.active]="tier === item.value"
+        (click)="setTier(item.value)"
+      >{{ item.label }}</button>
+    }
+  </div>
+  <div class="view-switch segmented-control" role="group"
+    aria-label="Forma de ver el catálogo">
+    @for (view of listViews; track view.value) {
+      <button type="button" class="view-button"
+        [attr.aria-pressed]="listView === view.value"
+        [attr.aria-label]="view.hint"
+        [attr.title]="view.hint"
+        [class.active]="listView === view.value"
+        (click)="setListView(view.value)">
+        <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+        <span>{{ view.label }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<!--
+  Decir cuántos se ven de cuántos hay evita la duda de si el filtro se comió
+  algo: «6 de 31» es información, una lista corta a secas no.
+-->
+@if (!loading && !loadError && totalCount) {
+  <p class="list-caption">
+    {{ visibleCount }} de {{ totalCount }} reportes ·
+    {{ tierTotals.basic }} básicos y {{ tierTotals.advanced }} avanzados en el catálogo
+  </p>
+}
+
+@if (loadError) {
+  <div class="load-error">
+    <span>{{ loadError }}</span>
+    <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<!--
+  El resumen operativo va aparte, arriba y ancho.
+
+  No sale del catálogo: es la pantalla anterior, la que responde «cómo va el
+  mes» de un vistazo. Ningún reporte del catálogo cubre eso entero, así que
+  se conserva; pero deja de ser el módulo completo para pasar a ser una
+  entrada más, la primera.
+-->
+@if (!loading && !loadError && tab === 'ALL' && !search && !tier) {
+  <a class="summary-card" routerLink="/reportes/resumen">
+    <span class="summary-icon">
+      <lucide-icon [img]="icons.ChartNoAxesCombined" [size]="22" />
+    </span>
+    <span class="summary-copy">
+      <strong>Resumen operativo del período</strong>
+      <small>Cartera, cobros, flujo de caja, mora y reversiones en una sola vista.</small>
+    </span>
+  </a>
+}
+
+@if (loading) {
+  <!-- El esqueleto imita la vista elegida para que la pantalla no salte. -->
+  @if (listView === 'CARDS') {
+    <div class="report-grid">
+      @for (placeholder of [1,2,3,4,5,6]; track placeholder) {
+        <div class="report-card skeleton"></div>
+      }
+    </div>
+  } @else {
+    <div class="surface report-list">
+      @for (placeholder of [1,2,3,4,5]; track placeholder) {
+        <div class="report-row skeleton"></div>
+      }
+    </div>
+  }
+} @else if (groups.length) {
+
+  @switch (listView) {
+
+    @case ('CARDS') {
+      @for (group of groups; track group.category.code) {
+        <section class="catalog-group">
+          <header class="catalog-group-head">
+            <h2>{{ group.category.name }}</h2>
+            <span>{{ group.reports.length }}</span>
+          </header>
+          <div class="report-grid">
+            @for (report of group.reports; track report.code) {
+              <article class="report-card" [attr.data-tier]="tierOf(report.code)">
+                <a class="report-open" [routerLink]="routeFor(report)">
+                  <span class="report-icon">
+                    <lucide-icon [img]="iconFor(report)" [size]="20" />
+                  </span>
+                  <span class="report-copy">
+                    <strong>{{ report.title }}</strong>
+                    <small>{{ report.description }}</small>
+                  </span>
+                </a>
+                <div class="report-foot">
+                  <span class="report-tier {{ tierOf(report.code) }}"
+                    [title]="tierHint(report.code)">{{ tierLabel(report.code) }}</span>
+                  @if (report.canExport) {
+                    <span class="report-formats">
+                      @for (format of report.exportFormats; track format) {
+                        <span class="report-format">{{ format.toUpperCase() }}</span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="report-formats muted">Solo consulta</span>
+                  }
+                  <app-favorite-toggle
+                    kind="REPORT"
+                    [itemId]="report.code"
+                    [label]="report.title"
+                    [caption]="group.category.name"
+                    [route]="routeFor(report)"
+                  />
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    @case ('TABLE') {
+      <section class="surface table-wrapper report-table">
+        <table class="data-table">
+          <caption class="visually-hidden">Catálogo de reportes</caption>
+          <thead>
+            <tr>
+              <th scope="col">REPORTE</th>
+              <th scope="col">ÁREA</th>
+              <th scope="col">NIVEL</th>
+              <th scope="col">FORMATOS</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (report of flatReports; track report.code) {
+              <tr>
+                <td data-label="Reporte">
+                  <a class="row-link" [routerLink]="routeFor(report)">
+                    <span class="report-icon small">
+                      <lucide-icon [img]="iconFor(report)" [size]="16" />
+                    </span>
+                    <span class="cell-copy">
+                      <strong>{{ report.title }}</strong>
+                      <small>{{ report.description }}</small>
+                    </span>
+                  </a>
+                </td>
+                <td data-label="Área">{{ categoryNameOf(report) }}</td>
+                <td data-label="Nivel">
+                  <span class="report-tier {{ tierOf(report.code) }}"
+                    [title]="tierHint(report.code)">{{ tierLabel(report.code) }}</span>
+                </td>
+                <td data-label="Formatos">
+                  @if (report.canExport) {
+                    <span class="report-formats">
+                      @for (format of report.exportFormats; track format) {
+                        <span class="report-format">{{ format.toUpperCase() }}</span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="report-formats muted">Solo consulta</span>
+                  }
+                </td>
+                <td class="row-action">
+                  <app-favorite-toggle
+                    kind="REPORT"
+                    [itemId]="report.code"
+                    [label]="report.title"
+                    [caption]="categoryNameOf(report)"
+                    [route]="routeFor(report)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    @case ('COMPACT') {
+      <section class="surface report-list">
+        @for (report of flatReports; track report.code) {
+          <div class="report-row">
+            <span class="report-icon small">
+              <lucide-icon [img]="iconFor(report)" [size]="16" />
+            </span>
+            <a class="row-copy" [routerLink]="routeFor(report)">
+              <strong>{{ report.title }}</strong>
+              <small>{{ categoryNameOf(report) }} · {{ report.description }}</small>
+            </a>
+            <span class="report-tier {{ tierOf(report.code) }}"
+              [title]="tierHint(report.code)">{{ tierLabel(report.code) }}</span>
+            <app-favorite-toggle
+              kind="REPORT"
+              [itemId]="report.code"
+              [label]="report.title"
+              [caption]="categoryNameOf(report)"
+              [route]="routeFor(report)"
+            />
+          </div>
+        }
+      </section>
+    }
+  }
+
+} @else {
+  <app-empty-state
+    [title]="emptyTitle"
+    [message]="emptyMessage"
+    [icon]="icons.ChartNoAxesCombined"
+    tone="NEUTRAL"
+  >
+    @if (search || tab !== 'ALL' || tier) {
+      <button
+        class="button secondary"
+        type="button"
+        (click)="updateSearch(''); setTab('ALL'); setTier('')"
+      >Ver todo el catálogo</button>
+    }
+  </app-empty-state>
+}

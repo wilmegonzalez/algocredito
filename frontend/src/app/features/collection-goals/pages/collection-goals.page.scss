@@ -1,0 +1,135 @@
+:host { display: block; }
+
+.modal-header p { margin: 0; color: var(--text-neutral-muted); }
+.heading-actions { display: flex; gap: 9px; align-items: center; }
+.basis-note { display: flex; align-items: center; gap: 10px; padding: 13px 15px; margin-bottom: 16px; border: 1px solid var(--border-accent-border); border-radius: 14px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-size: 12px; }
+
+/*
+  Mes, estado y forma de ver en una fila propia, como en el resto de la
+  aplicación. Antes eran dos desplegables dentro de una tarjeta que ocupaba
+  el ancho entero para decir dos cosas.
+*/
+/* El selector de mes mide lo mismo que los segmentados de al lado. */
+.month-field { flex: 0 1 300px; min-width: 240px; }
+.form-grid label > span, .action-copy label > span { font-size: 11px; font-weight: 800; color: var(--text-neutral-strong); letter-spacing: .05em; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.form-grid input, .form-grid select, .form-grid textarea, .action-copy textarea, .action-copy select { border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); padding: 11px 12px; min-height: 42px; font: inherit; }
+.list-caption { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; color: var(--text-neutral-muted); font-size: 12px; }
+.list-caption button { border: 0; background: none; color: var(--text-accent-strong); font-weight: 800; cursor: pointer; }
+
+/* El avance, con el mismo tratamiento en la tabla y en la lista. */
+.goal-progress { display: grid; gap: 5px; min-width: 120px; }
+.goal-progress small { color: var(--text-neutral-muted); font-size: 11px; }
+.goal-bar { display: block; height: 6px; border-radius: 99px; background: var(--bg-neutral-subtle); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; border-radius: inherit; background: var(--bg-accent-muted); }
+/*
+  El ritmo se dice con una palabra. El porcentaje solo no distingue el 40 % de
+  mitad de mes —que va bien— del 40 % del día 28, que es un problema.
+*/
+.goal-pace { font-style: normal; font-weight: 800; }
+.goal-pace.AHEAD, .goal-pace.ON_TRACK { color: var(--text-accent-strong); }
+.goal-pace.BEHIND { color: var(--text-danger-muted); }
+.goal-pace.UNKNOWN { color: var(--text-neutral-muted); }
+
+/* Tabla: para comparar metas entre sí sin recorrer fichas de trescientos píxeles. */
+.goals-table .data-table td { vertical-align: middle; }
+.goals-table tbody tr:hover, .goals-table tbody tr:focus-within { background: var(--bg-accent-surface); }
+.goals-table td.numeric, .goals-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.goals-table .row-action { text-align: right; white-space: nowrap; }
+.cell-copy { display: grid; gap: 3px; min-width: 0; }
+.cell-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.cell-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+.row-open { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid var(--border-accent-border); border-radius: 9px; background: transparent; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; cursor: pointer; }
+.row-open:hover, .row-open:focus-visible { background: var(--bg-accent-subtle); outline: none; }
+
+/* Lista: una línea por meta, para recorrer muchas deprisa. */
+.goals-list { padding: 7px; display: grid; gap: 2px; }
+.goal-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(120px, .8fr) auto auto; align-items: center; gap: 12px; min-height: 58px; padding: 10px 12px; border-radius: 11px; }
+.goal-row + .goal-row { border-top: 1px solid var(--border-neutral-subtle); }
+.goal-row:hover, .goal-row:focus-within { background: var(--bg-accent-surface); }
+.goal-row.skeleton { display: block; min-height: 54px; }
+.goal-row .row-copy { display: grid; gap: 3px; min-width: 0; border: 0; background: none; text-align: left; cursor: pointer; padding: 0; }
+.goal-row .row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.goal-row .row-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+.goal-row .row-copy:hover strong, .goal-row .row-copy:focus-visible strong { text-decoration: underline; }
+.row-amount { display: grid; gap: 3px; justify-items: end; text-align: right; }
+.row-amount strong { font-size: 13px; color: var(--text-neutral-strong); font-variant-numeric: tabular-nums; }
+.row-amount small { color: var(--text-neutral-muted); font-size: 11px; }
+
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,430px),560px)); justify-content: start; gap: 16px; }
+.empty-state { margin-top: 10px; padding: 70px 20px; border: 1px dashed var(--border-accent-border); border-radius: 18px; background: var(--bg-accent-surface); text-align: center; }
+.empty-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 16px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+.empty-state h2 { font-size: 18px; margin: 0 0 6px; }
+.empty-state p { color: var(--text-neutral-muted); margin: 0 0 18px; }
+.load-error, .form-error { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-danger-subtle); border: 1px solid var(--border-danger-border); color: var(--text-danger-muted); padding: 12px 14px; border-radius: 12px; margin-bottom: 15px; font-size: 12px; }
+.skeleton-card { min-height: 320px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-neutral-surface); padding: 19px; box-shadow: 0 8px 24px rgba(18,43,32,.045); display: grid; gap: 15px; }
+.skeleton { height: 30px; border-radius: 10px; background: linear-gradient(90deg,var(--bg-accent-subtle),var(--bg-accent-surface),var(--bg-accent-subtle)); background-size: 200% 100%; animation: pulse 1.3s infinite; }
+.skeleton:nth-child(2) { height: 90px; }
+.skeleton:nth-child(3) { height: 120px; }
+@keyframes pulse { to { background-position: -200% 0; } }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(9,18,14,.58); display: grid; place-items: center; padding: 16px; overflow: auto; }
+.modal { width: min(780px,calc(100vw - 28px)); }
+.modal-header { display: flex; justify-content: space-between; gap: 18px; padding: 21px 23px; border-bottom: 1px solid var(--border); }
+.modal-header h2 { font-size: 24px; margin: 4px 0; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 22px; }
+.form-grid label, .action-copy label { display: grid; gap: 7px; }
+.form-grid .wide { grid-column: 1/-1; }
+.form-grid select[multiple] { min-height: 105px; }
+.form-grid small { color: var(--text-neutral-muted); font-size: 11px; }
+.form-grid input[readonly] { background: var(--bg-accent-subtle); color: var(--text-neutral-strong); }
+.branch-scope { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; padding: 13px; border: 1px solid var(--border); border-radius: 10px; }
+.branch-scope legend { padding: 0 5px; font-size: 11px; font-weight: 800; color: var(--text-neutral-strong); }
+.branch-scope label { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--border-accent-border); border-radius: 8px; }
+.branch-scope input { min-height: 0; }
+.branch-scope small { grid-column: 1/-1; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 17px 22px; border-top: 1px solid var(--border); }
+.disabled-reason { margin: 0; padding: 0 22px 18px; color: var(--text-warning-strong); font-size: 11px; text-align: right; }
+.form-error { margin: 0 22px 5px; }
+.action-modal { width: min(560px,calc(100vw - 28px)); }
+.action-copy { padding: 23px; display: grid; gap: 15px; color: var(--text-neutral-strong); }
+.action-copy > p { margin: 0; line-height: 1.55; }
+.check-filter { display: flex!important; align-items: center; align-self: center; gap: 8px; min-height: 40px; }
+.check-filter input { min-height: auto!important; width: 16px!important; flex: 0 0 16px; }
+
+@media (max-width: 1024px) {
+  .goal-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .heading-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .heading-actions .button { width: 100%; }
+  .goals-toolbar { display: grid; grid-template-columns: 1fr; }
+  .goals-toolbar .filter-tabs, .goals-toolbar .view-switch { overflow-x: auto; }
+  /* La tabla se apila en tarjetas: de lado, el avance queda fuera de pantalla. */
+  .goals-table.table-wrapper { overflow: visible; }
+  .goals-table .data-table,
+  .goals-table .data-table tbody,
+  .goals-table .data-table tr,
+  .goals-table .data-table td { display: block; width: 100%; min-width: 0; }
+  .goals-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .goals-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .goals-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+  .goals-table .data-table td { display: grid; grid-template-columns: minmax(90px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+  .goals-table .data-table td:first-child { padding-top: 14px; text-align: left; }
+  .goals-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
+  .goals-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+  .goals-table .data-table td:first-child::before { display: none; }
+  .goal-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'copy amount' 'progress progress' 'pace status'; row-gap: 9px; }
+  .goal-row .row-copy { grid-area: copy; }
+  .goal-row .row-amount { grid-area: amount; }
+  .goal-row .goal-progress { grid-area: progress; }
+  .goal-row .goal-pace { grid-area: pace; }
+  .goal-row .goal-status { grid-area: status; justify-self: end; }
+  .form-grid { grid-template-columns: 1fr; padding: 17px; }
+  .form-grid .wide { grid-column: auto; }
+  .modal-header { padding: 18px; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .modal-actions .button { width: 100%; }
+}
+

@@ -1,0 +1,44 @@
+    .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}.page-heading h1{margin:4px 0;font:650 31px/1.1 var(--font-display)}.page-heading p{margin:0;color:var(--text-soft);font-size:11px}
+    .disclaimer{display:flex;gap:11px;align-items:center;margin-bottom:16px;padding:13px 15px;border:1px solid var(--border-accent-border);border-radius:12px;background:var(--bg-accent-subtle);color:var(--text-accent-strong)}.disclaimer>div{display:grid;gap:2px}.disclaimer strong{font-size:11px}.disclaimer span{font-size:11px}
+    .surface{overflow:hidden;margin-bottom:18px}.settings form{padding:16px 20px}.settings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.settings-grid label{display:grid;gap:6px;font-size:11px;font-weight:750;color:var(--text-neutral-strong)}.settings-grid input,.settings-grid select,.settings-grid textarea,.filters input,.filters select,.modal input,.modal select,.modal textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-neutral-surface)}.settings-grid textarea{min-height:72px;resize:vertical}.settings-grid .full{grid-column:1/-1}.toggle{display:flex!important;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--border);border-radius:9px}.toggle span{display:grid;gap:2px}.toggle small{color:var(--text-neutral-muted);font-weight:500}.toggle input{width:auto;min-height:0}.suffix{display:grid;grid-template-columns:1fr auto;align-items:center}.suffix i{margin-left:-28px;font-style:normal;color:var(--text-neutral-muted)}.provider-note{margin-top:13px;padding:10px;border-radius:8px;background:var(--bg-accent-subtle);color:var(--text-neutral-muted);font-size:11px}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:14px}
+    .filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:11px;align-items:end;padding:16px 20px;border-bottom:1px solid var(--border)}.filters label{display:grid;gap:5px;color:var(--text-neutral-strong);font-size:11px;font-weight:750}.filter-actions{display:flex;gap:7px}
+    .skeleton-list{display:grid;gap:10px;padding:18px}.skeleton{height:110px;border-radius:10px}.record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px}.record-grid article{display:grid;gap:7px;padding:14px;border:1px solid var(--border);border-radius:11px;background:var(--bg-accent-surface)}.record-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.record-head>span{font-size:11px;font-weight:850;letter-spacing:.08em;color:var(--text-accent-strong)}.record-head em{padding:4px 7px;border-radius:99px;background:var(--bg-accent-subtle);color:var(--text-neutral-muted);font-size:11px;font-style:normal;font-weight:800}.record-head em.VERIFIED_IN_PERSON{background:var(--bg-accent-subtle);color:var(--text-accent-strong)}.record-head em.INCONSISTENT,.record-head em.REQUIRES_REVIEW{background:var(--bg-danger-subtle);color:var(--text-danger-muted)}.record-grid strong{font-size:12px}.record-grid small,.record-grid p{margin:0;color:var(--text-neutral-muted);font-size:11px}.record-grid dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0}.record-grid dl div{display:grid;gap:2px}.record-grid dt{font-size:11px;color:var(--text-neutral-soft);text-transform:uppercase}.record-grid dd{margin:0;font-size:11px;color:var(--text-neutral-strong)}.flags{padding:6px;border-radius:7px;background:var(--bg-warning-subtle);color:var(--text-warning-strong);font-size:11px}.record-actions{display:flex;gap:10px;padding-top:8px;border-top:1px solid var(--border-neutral-border)}.record-actions a,.record-actions button{border:0;background:transparent;color:var(--text-accent-strong);font-size:11px;font-weight:800;text-decoration:none;cursor:pointer}.pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border-top:1px solid var(--border);font-size:11px}
+    .modal{width:min(560px,calc(100vw - 28px));padding:0}.modal header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--border)}.modal header h2{margin:0;font:650 22px var(--font-display)}.modal header p{margin:3px 0 0;color:var(--text-neutral-muted);font-size:11px}.modal header button{width:35px;height:35px;display:grid;place-items:center;border:1px solid var(--border);border-radius:9px;background:var(--bg-neutral-surface)}.modal form{display:grid;gap:13px;padding:18px 20px}.modal label{display:grid;gap:6px;font-size:11px;font-weight:750}.modal textarea{min-height:100px}.modal-note{margin:0;padding:9px;border-radius:8px;background:var(--bg-accent-subtle);color:var(--text-neutral-muted);font-size:11px}
+    @media (max-width: 1024px){.filters{grid-template-columns:repeat(3,1fr)}.record-grid{grid-template-columns:repeat(2,1fr)}}@media (max-width: 700px){.page-heading{align-items:flex-start}.settings-grid,.filters,.record-grid{grid-template-columns:1fr}.filter-actions{width:100%}.filter-actions .button{flex:1}.record-grid dl{grid-template-columns:1fr 1fr}.record-actions{flex-wrap:wrap}}
+
+/*
+  Lista compacta.
+
+  La ficha lleva el visor del mapa y ocupa media pantalla: repasar veinte
+  capturas seguidas obligaba a desplazarse por veinte mapas que nadie estaba
+  mirando. En lista, el visor y la rejilla de datos se repliegan y queda lo que
+  se busca —qué se capturó, de quién y cuándo—; el mapa sigue a un clic, en
+  fichas o abriendo el cliente.
+*/
+.record-grid.compact-list { grid-template-columns: 1fr; gap: 2px; }
+.record-grid.compact-list > article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  min-height: 60px;
+}
+.record-grid.compact-list > article + article { border-top: 1px solid var(--border-neutral-subtle); }
+.record-grid.compact-list > article:hover { background: var(--bg-accent-surface); }
+.record-grid.compact-list .record-head { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.record-grid.compact-list strong { grid-column: 1; }
+.record-grid.compact-list small { grid-column: 1; }
+.record-grid.compact-list p { grid-column: 1 / -1; margin: 2px 0 0; }
+.record-grid.compact-list dl { display: none; }
+.record-grid.compact-list .flags { grid-column: 1 / -1; }
+.record-grid.compact-list .record-actions { grid-column: 1 / -1; }
+
+/* La vista va con los filtros, alineada a la derecha de la fila. */
+.filters .view-switch { margin-left: auto; align-self: end; }
+.filters .view-button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) {
+  .filters .view-switch { margin-left: 0; }
+  .filters .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

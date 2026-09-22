@@ -1,0 +1,198 @@
+    :host { display: block; width: 100%; min-width: 0; min-height: 100vh; }
+    .app-frame { width: 100%; min-width: 0; min-height: 100vh; display: grid; grid-template-columns: 242px minmax(0, 1fr); align-items: start; background: var(--canvas); overflow-x: clip; }
+    /*
+      `overscroll-behavior: contain` corta el rebote en los extremos.
+
+      Sin él, llegar al final o al principio del menú seguía desplazando la
+      página de detrás, y en ese rebote asomaba el fondo del navegador: una
+      franja clara sobre el menú oscuro. `dvh` en vez de `vh` porque en el
+      móvil la barra del navegador entra y sale, y con `vh` el menú queda más
+      alto que la pantalla y siempre tiene algo que desplazar.
+    */
+    .sidebar { grid-column: 1; width: 242px; min-width: 242px; position: sticky; top: 0; height: 100vh; height: 100dvh; background: var(--nav-surface); color: var(--nav-item); display: flex; flex-direction: column; padding: 25px 16px 18px; z-index: 40; overflow: hidden; }
+    .side-brand { flex: 0 0 auto; display: flex; align-items: center; gap: 11px; padding: 0 8px 25px; font: 700 18px var(--font-display); color: var(--nav-brand); }
+    .brand-mark { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--text-accent-deep); }
+    /*
+      Solo el menú se desplaza. La marca arriba y el plan y el perfil abajo
+      quedan fijos: con todos los grupos abiertos el perfil no se va al fondo
+      de la lista, y el menú pasa por debajo. `min-height: 0` es lo que deja
+      que un hijo flex se encoja y muestre su propia barra de desplazamiento.
+    */
+    nav { display: grid; gap: 4px; align-content: start; flex: 1 1 auto; min-height: 0; margin: 0 -16px; padding: 0 16px 12px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--nav-card-border) transparent; }
+    nav a { display: flex; align-items: center; gap: 12px; height: 43px; padding: 0 12px; color: var(--nav-item); text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 600; transition: .15s; }
+    nav a:hover { background: var(--nav-item-hover-bg); color: var(--nav-item-hover); }
+    nav a.active { background: var(--nav-active-bg); color: var(--nav-active); box-shadow: inset 3px 0 var(--nav-active-bar); }
+    /*
+     * Módulo que el plan no incluye: se lee, no se confunde con lo activo.
+     *
+     * Ni se esconde ni se deshabilita del todo. Atenuado dice «esto existe y
+     * no es tuyo todavía», y el candado a la derecha lo explica sin texto.
+     * Sigue siendo un enlace porque lleva a Suscripción, que es lo que la
+     * persona necesita si le interesa.
+     */
+    nav a.locked { color: var(--nav-locked); }
+    nav a.locked:hover { background: var(--nav-item-hover-bg); color: var(--nav-item); }
+    nav a.locked .lock { margin-left: auto; flex: 0 0 auto; opacity: .75; }
+
+    .side-context { flex: 0 0 auto; display: none; gap: 4px 12px; flex-wrap: wrap; margin: -10px 8px 16px; padding: 10px 12px; border-radius: 10px; background: var(--nav-card-bg); color: var(--nav-item); font-size: 12px; }
+    .side-context span { display: grid; }
+    .side-context small { font-size: 9px; letter-spacing: .08em; font-weight: 800; text-transform: uppercase; color: var(--nav-label); }
+    .nav-pinned { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .nav-pinned small { color: var(--nav-item); font-size: 11px; letter-spacing: 0; font-weight: 600; text-transform: none; opacity: .8; }
+    /* La estrella solo asoma al pasar o enfocar: el menú no es un editor. */
+    .nav-row { position: relative; }
+    .nav-row > a { padding-right: 34px; }
+    .nav-star { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--nav-item); opacity: 0; cursor: pointer; }
+    .nav-row:hover .nav-star, .nav-row:focus-within .nav-star, .nav-star.pinned { opacity: .85; }
+    .nav-star.pinned { color: var(--nav-brand); }
+    .nav-star:focus-visible { opacity: 1; outline: 2px solid var(--nav-brand); }
+    .nav-badge {
+      margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center;
+      border-radius: 99px; background: var(--nav-card-bg, rgba(255,255,255,.12)); color: var(--nav-brand);
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .nav-badge.urgent { background: var(--bg-danger-muted); color: var(--text-neutral-surface); }
+    .nav-label { color: var(--nav-label); font-size: 11px; letter-spacing: .14em; font-weight: 800; padding: 10px 12px 8px; }
+    .nav-section { margin-top: 16px; }
+
+    /*
+     * El encabezado de sección es el mando para plegarla.
+     *
+     * Mantiene el aspecto de etiqueta —pequeña, espaciada, apagada— porque
+     * sigue siendo el rótulo del grupo; lo que añade es el área de pulsación
+     * completa y la flecha. Como <button> hereda estilos del navegador, se
+     * neutralizan aquí.
+     */
+    .nav-toggle {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      background: none; border: 0; text-align: left; cursor: pointer;
+      font: inherit; font-size: 11px; letter-spacing: .14em; font-weight: 800;
+      color: var(--nav-label); border-radius: 8px; transition: color .15s, background .15s;
+    }
+    .nav-toggle:hover { color: var(--nav-item-hover); background: var(--nav-item-hover-bg); }
+    .nav-toggle:focus-visible { outline: 2px solid var(--nav-active-bar); outline-offset: 2px; }
+    .nav-toggle-text { flex: 1 1 auto; }
+    /* Cuántos enlaces quedan guardados dentro: evita abrir a ciegas. */
+    .nav-count {
+      flex: 0 0 auto; min-width: 16px; padding: 1px 5px; border-radius: 999px;
+      background: var(--nav-item-hover-bg); color: var(--nav-item);
+      font-size: 11px; letter-spacing: 0; text-align: center;
+    }
+    /* Sección cerrada que contiene la pantalla abierta: se marca, no se abre. */
+    .nav-toggle.has-active { color: var(--nav-item); }
+    .nav-here { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--nav-active-bar); }
+    .nav-chevron { flex: 0 0 auto; transition: transform .2s ease; }
+    .nav-toggle.collapsed .nav-chevron { transform: rotate(-90deg); }
+
+    /*
+     * El plegado anima la altura sin fijarla: `grid-template-rows` de 0fr a
+     * 1fr deja que el contenido mida lo que mide, así que añadir un enlace no
+     * obliga a tocar ningún número aquí.
+     */
+    .nav-items {
+      display: grid; grid-template-rows: 0fr;
+      transition: grid-template-rows .2s ease;
+    }
+    .nav-items > .nav-items-inner { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+    .nav-items.open { grid-template-rows: 1fr; }
+    /*
+     * `overflow: hidden` mientras está cerrado recorta los enlaces; abierto se
+     * quita para que el foco no se corte y la sombra del elemento activo se
+     * vea entera.
+     */
+    .nav-items:not(.open) { overflow: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-items, .nav-chevron { transition: none; }
+    }
+    /*
+      La tarjeta del plan se separa de la navegación con su propio espacio y
+      una línea. Pegada al último enlace parecía otra opción del menú, y la de
+      «Acerca de» quedaba encima sin respirar.
+    */
+    .trial-card { flex: 0 0 auto; margin-top: 10px; padding: 15px; border-radius: 12px; background: var(--nav-card-bg); border: 1px solid var(--nav-card-border); }
+    .trial-card span { color: var(--nav-active); font-size: 11px; letter-spacing: .12em; font-weight: 800; }
+    .trial-card strong { display: block; color: var(--nav-card-text); font-size: 13px; margin: 7px 0 4px; }
+    .trial-card p { color: var(--nav-card-soft); font-size: 11px; line-height: 1.5; margin: 0 0 10px; }
+    .trial-card a { color: var(--nav-active); font-size: 11px; font-weight: 700; }
+    /* Quien no puede abrir la suscripción lee a quién pedírselo, sin enlace. */
+    .banner-note { color: var(--text-neutral-muted); font-size: 11px; white-space: nowrap; }
+    .user-card { flex: 0 0 auto; border: 0; border-top: 1px solid var(--nav-card-border); background: transparent; color: inherit; margin-top: 14px; padding: 16px 5px 0; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; text-decoration: none; }
+    .user-card:hover .user-meta strong, .user-card:focus-visible .user-meta strong { color: var(--nav-active); }
+    .avatar { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-accent-strong); color: var(--nav-active); font-weight: 800; font-size: 11px; }
+    .user-meta { display: grid; min-width: 0; flex: 1; }
+    .user-meta strong { color: var(--nav-card-text); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-meta small { color: var(--nav-card-soft); font-size: 11px; margin-top: 2px; }
+    .workspace { grid-column: 2; width: 100%; min-width: 0; }
+    .topbar { height: 72px; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--canvas) 94%, transparent); backdrop-filter: blur(12px); }
+    .top-actions { display: flex; align-items: center; gap: 17px; }
+    .context-chip { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); }
+    .context-part { display: grid; line-height: 1.15; }
+    .context-part small { font-size: 9px; letter-spacing: .08em; font-weight: 800; text-transform: uppercase; color: var(--text-neutral-soft); }
+    .context-part strong { font-size: 11px; color: var(--text-neutral-strong); white-space: nowrap; }
+    .branch-picker { min-width:180px; display:grid; gap:2px; padding:4px 9px; border:1px solid var(--border); border-radius:10px; background:var(--bg-neutral-surface); }
+    .branch-picker > span { color:var(--text-neutral-soft); font-size:11px; font-weight:800; letter-spacing:.1em; }
+    .branch-picker select { min-width:0; max-width:220px; border:0; outline:0; background:var(--bg-neutral-surface); color:var(--text-neutral-strong); font:750 11px var(--font-body); cursor:pointer; }
+    .read-only-banner { min-height: 54px; display: flex; align-items: center; gap: 11px; padding: 9px 32px; border-bottom: 1px solid var(--border-warning-soft); background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
+    .read-only-banner > span { width: 31px; height: 31px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--bg-warning-border); }
+    .read-only-banner > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+    .read-only-banner strong { font-size: 11px; }
+    .read-only-banner small { color: var(--text-warning-muted); font-size: 11px; line-height: 1.35; }
+    .read-only-banner a { color: var(--text-warning-strong); font-size: 11px; font-weight: 800; white-space: nowrap; }
+    /*
+     * Aviso de módulo en consulta.
+     *
+     * Comparte forma con .read-only-banner pero no color: aquel dice «la
+     * suscripción caducó», este dice «esto se compra aparte». Con el mismo
+     * amarillo los dos se leerían como el mismo problema.
+     */
+    .module-locked-banner { min-height: 54px; display: flex; align-items: center; gap: 11px; padding: 9px 32px; border-bottom: 1px solid var(--border); background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .module-locked-banner > span { width: 31px; height: 31px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--bg-accent-border, var(--bg-accent-subtle)); }
+    .module-locked-banner > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+    .module-locked-banner strong { font-size: 11px; }
+    .module-locked-banner small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
+    .module-locked-banner a { color: var(--text-accent-strong); font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .page { padding: 30px 32px 48px; max-width: 1540px; margin: auto; }
+    .menu-button, .close-nav { display: none; }
+    .nav-scrim { display: none; }
+    @media (max-width: 900px) {
+      .app-frame { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { grid-column: 1; position: fixed; left: 0; width: min(82vw, 280px); min-width: 0; transform: translateX(-100%); transition: transform .2s; }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .workspace { grid-column: 1; }
+      .nav-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(8, 14, 11, .5); border: 0; }
+      .menu-button, .close-nav { display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; }
+      .close-nav { margin-left: auto; }
+      .topbar { padding: 0 18px; }
+      .page { padding: 22px 18px 40px; }
+      .read-only-banner, .module-locked-banner { padding: 9px 18px; }
+      /* En tableta el contexto se reduce a lo esencial: sucursal y caja. */
+      .context-chip .context-part:nth-child(n+4) { display: none; }
+    }
+    @media (max-width: 520px) {
+      .context-chip { display: none; }
+      .side-context { display: flex; }
+      .top-actions { gap: 9px; }
+      .branch-picker { min-width:0; max-width:145px; }
+      .branch-picker select { max-width:125px; }
+    }
+
+/* Conmutador de tema: mismo peso visual que la campana, sin pedir atención. */
+.theme-toggle {
+  display: grid; place-items: center;
+  width: 38px; height: 38px; flex: 0 0 auto;
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 11px;
+  color: var(--text-neutral-muted);
+  background: var(--bg-neutral-surface);
+  cursor: pointer;
+  transition: .15s;
+}
+.theme-toggle:hover {
+  color: var(--text-accent-strong);
+  border-color: var(--border-accent-soft);
+  background: var(--bg-accent-subtle);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--border-accent-muted);
+  outline-offset: 2px;
+}

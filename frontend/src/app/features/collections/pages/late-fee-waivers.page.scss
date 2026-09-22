@@ -1,0 +1,152 @@
+:host { display: grid; gap: 16px; }
+
+.waiver-total { display: flex; align-items: flex-start; gap: 13px; padding: 17px 20px; }
+.waiver-total > span {
+  width: 38px; height: 38px; flex: 0 0 auto; border-radius: 11px;
+  display: grid; place-items: center;
+  color: var(--text-danger-muted); background: var(--bg-danger-subtle);
+}
+.waiver-total strong { display: block; font: 700 17px var(--font-display); color: var(--text-accent-deep); }
+.waiver-total p { margin: 3px 0 0; color: var(--text-neutral-muted); font-size: 13px; }
+
+/*
+  Las dos secciones. Lo que se puede perdonar y lo que ya se perdonó son
+  decisiones distintas, y ahora se eligen arriba en vez de convivir en un solo
+  desplazamiento donde el historial quedaba enterrado al final.
+*/
+.waiver-tabs { align-self: start; margin-bottom: 2px; }
+.waiver-tabs button { display: inline-flex; align-items: center; gap: 7px; }
+.tab-count {
+  min-width: 20px; padding: 1px 6px; border-radius: 99px;
+  background: var(--bg-accent-subtle); color: var(--text-accent-strong);
+  font-size: 11px; font-weight: 850; font-variant-numeric: tabular-nums;
+}
+.waiver-tabs button.active .tab-count { background: var(--bg-accent-border); }
+
+/* Buscar y elegir vista, como en los demás listados. */
+.waiver-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.list-caption { margin: -6px 0 0; color: var(--text-neutral-muted); font-size: 12px; }
+
+.empty-state { display: grid; justify-items: center; gap: 7px; padding: 34px 20px; text-align: center; }
+.empty-state lucide-icon { color: var(--text-accent-strong); }
+.empty-state h3 { margin: 0; color: var(--text-accent-deep); font-size: 14px; }
+.empty-state strong { color: var(--text-accent-deep); font-size: 14px; }
+.empty-state p { margin: 0; color: var(--text-neutral-muted); font-size: 13px; max-width: 46ch; }
+.empty-icon {
+  width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px;
+  color: var(--text-accent-strong); background: var(--bg-accent-subtle);
+}
+.empty-icon.error { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+
+/* Todas las cuotas juntas: la de más mora primero. */
+.waiver-table .numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.waiver-table .cell-copy { display: grid; gap: 3px; min-width: 0; }
+.waiver-table .cell-copy strong { color: var(--text-accent-deep); font-size: 13px; }
+.waiver-table .cell-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+.waiver-table tbody tr:hover { background: var(--bg-accent-surface); }
+
+.waiver-loan .surface-header h2 { margin: 0; font: 700 14px var(--font-display); }
+.waiver-loan .surface-header small { color: var(--text-neutral-muted); font-size: 12px; }
+.loan-total { color: var(--text-danger-muted); font: 700 16px var(--font-display); font-variant-numeric: tabular-nums; }
+
+.table-scroll { overflow-x: auto; }
+.late-fee { color: var(--text-danger-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+/*
+  El crecimiento diario se enseña apagado y con signo. Es contexto de la mora
+  pendiente, no otra cifra que se deba: pintarlo con el mismo peso rojo haría
+  creer que hay dos importes por cobrar.
+*/
+.daily-accrual { color: var(--text-neutral-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-action { text-align: right; white-space: nowrap; }
+.row-action small { color: var(--text-neutral-muted); font-size: 12px; }
+.reason { max-width: 280px; color: var(--text-neutral-muted); font-size: 12.5px; }
+
+.waiver-tag {
+  margin-left: 7px; padding: 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em;
+  color: var(--text-warning-strong); background: var(--bg-warning-subtle);
+}
+.waiver-tag.total { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.waiver-tag { white-space: nowrap; cursor: help; }
+
+.history-icon {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  color: var(--text-violet-muted); background: var(--bg-violet-subtle);
+}
+.history-empty { margin: 0; padding: 22px; color: var(--text-neutral-muted); font-size: 13px; }
+
+/* Diálogo: mismo peso que el resto de confirmaciones que mueven dinero. */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  background: color-mix(in srgb, var(--bg-accent-deep) 62%, transparent);
+}
+.dialog {
+  position: fixed; z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  border: 1px solid var(--border-neutral-border); border-radius: 17px;
+  background: var(--bg-neutral-surface); box-shadow: var(--shadow);
+}
+.dialog header { padding: 20px 22px 14px; border-bottom: 1px solid var(--border-neutral-subtle); }
+.dialog header h2 { margin: 0; font: 700 17px var(--font-display); color: var(--text-accent-deep); }
+.dialog header p { margin: 4px 0 0; color: var(--text-neutral-muted); font-size: 12.5px; }
+.dialog-body { display: grid; gap: 12px; padding: 18px 22px; }
+.dialog-body label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-neutral-strong); }
+.dialog-body input, .dialog-body textarea {
+  min-height: 42px; padding: 10px 12px;
+  border: 1px solid var(--border-neutral-border); border-radius: 10px;
+  background: var(--bg-neutral-surface); color: var(--text-accent-deep);
+  font: 400 13px var(--font-body);
+}
+.dialog-body input:focus, .dialog-body textarea:focus {
+  outline: 2px solid var(--border-accent-muted); outline-offset: 1px;
+}
+.field-error { color: var(--text-danger-muted); font-size: 12px; margin-top: -6px; }
+
+.waiver-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.waiver-facts span { display: grid; gap: 3px; padding: 10px; border-radius: 10px; background: var(--bg-accent-subtle); }
+.waiver-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .1em; font-weight: 800; }
+.waiver-facts strong { color: var(--text-accent-deep); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.waiver-warning {
+  margin: 0; padding: 11px 13px; border-radius: 10px;
+  border: 1px solid var(--border-warning-soft); background: var(--bg-warning-subtle);
+  color: var(--text-warning-strong); font-size: 12.5px; line-height: 1.45;
+}
+/* El aviso del devengo es informativo, no una advertencia más de riesgo. */
+.waiver-warning.accrual {
+  border-color: var(--border-neutral-border); background: var(--bg-accent-surface);
+  color: var(--text-neutral-strong);
+}
+.accrual-note { display: block; margin-top: 4px; }
+
+.dialog footer {
+  display: flex; justify-content: flex-end; gap: 9px;
+  padding: 14px 22px 20px; border-top: 1px solid var(--border-neutral-subtle);
+}
+
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las dos. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .waiver-facts { grid-template-columns: 1fr; }
+  .waiver-tabs { width: 100%; overflow-x: auto; }
+  /*
+    Las tablas se apilan en tarjetas de una columna. Desplazándose de lado, la
+    mora pendiente —la cifra que se va a perdonar— queda fuera de la pantalla.
+  */
+  .table-scroll { overflow: visible; }
+  .data-table, .data-table tbody, .data-table tr, .data-table td { display: block; width: 100%; min-width: 0; }
+  .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+  .data-table td { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+  .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+  .data-table td.row-action { grid-template-columns: 1fr; text-align: left; }
+  .data-table td.row-action::before { display: none; }
+  .data-table td:last-child { border-bottom: 0; }
+  .reason { max-width: none; }
+}

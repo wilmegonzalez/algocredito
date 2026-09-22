@@ -1,0 +1,330 @@
+---
+# El producto se publica contra PostgreSQL 17: es la versión con la que se
+# genera el baseline y su cabecera de volcado (formato 1.16) no la sabe leer un
+# pg_restore anterior. Pedir el metapaquete `postgresql` a secas instalaba lo
+# que trajera la distribución —15 en Debian 12— y la instalación fallaba a
+# mitad de la restauración, no al empezar.
+- name: Instalar cliente PostgreSQL 17
+  ansible.builtin.apt:
+    name:
+      - "postgresql-client-{{ app_postgres_major }}"
+      - python3-psycopg2
+    state: present
+
+- name: Instalar PostgreSQL 17 local
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ app_postgres_major }}"
+      - "postgresql-contrib-{{ app_postgres_major }}"
+    state: present
+  when: app_database_mode == "local"
+
+# Una distribución que no traiga el 17 se dice aquí y no en el primer volcado.
+- name: Comprobar la versión de PostgreSQL instalada
+  ansible.builtin.command: psql --version
+  register: app_postgres_version
+  changed_when: false
+
+- name: Exigir PostgreSQL {{ app_postgres_major }}
+  ansible.builtin.assert:
+    that:
+      - app_postgres_version.stdout.split(' ')[2].split('.')[0] | int >= app_postgres_major | int
+    fail_msg: >-
+      Se instaló PostgreSQL {{ app_postgres_version.stdout.split(' ')[2] }},
+      pero el baseline exige {{ app_postgres_major }} o superior. En Debian 12
+      hay que añadir el repositorio PGDG o usar una base remota con la versión
+      correcta.
+
+- name: Iniciar PostgreSQL local
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+  when: app_database_mode == "local"
+
+- name: Limitar PostgreSQL local a loopback
+  community.postgresql.postgresql_set:
+    name: listen_addresses
+    value: localhost
+    login_db: postgres
+  become_user: postgres
+  register: app_postgresql_listen
+  when: app_database_mode == "local"
+
+- name: Usar contraseñas SCRAM
+  community.postgresql.postgresql_set:
+    name: password_encryption
+    value: scram-sha-256
+    login_db: postgres
+  become_user: postgres
+  when: app_database_mode == "local"
+
+# ---------------------------------------------------------------------------
+# Memoria y mantenimiento derivados de la máquina, no escritos a mano.
+#
+# PostgreSQL arranca con 128 MB de shared_buffers y 4 MB de work_mem pensados
+# para una máquina de 2005. Aquí se derivan de la RAM y los núcleos que Ansible
+# ve (docs/DATABASE_PERFORMANCE.md explica cada fórmula y cuándo revisarla):
+#
+#   shared_buffers        25 % de la RAM, entre 256 MB y 8 GB
+#   effective_cache_size  50 % de la RAM (lo que el planificador supone en caché,
+#                         contando la del sistema operativo)
+#   maintenance_work_mem  5 % de la RAM, entre 64 MB y 1 GB (VACUUM, CREATE INDEX)
+#   work_mem              queda en el servidor a 4 MB; la aplicación fija 16 MB
+#                         por sesión (DB_WORK_MEM_MB), que es donde se ordena
+#
+# random_page_cost 1.1 asume SSD/NVMe, que es lo que se instala hoy; en discos
+# giratorios déjalo en 4 con app_postgres_random_page_cost.
+#
+# max_wal_size 2 GB y checkpoint_completion_target 0.9 espacian los puntos de
+# control para que no produzcan ráfagas de escritura cada pocos minutos bajo
+# carga de cobros. pg_stat_statements se precarga para que el diagnóstico de
+# consultas lentas (ops/slow-queries.sql) funcione sin reiniciar el día que
+# haga falta.
+#
+# Estos valores exigen reinicio (shared_buffers, shared_preload_libraries):
+# se aplican antes del reinicio que ya hace la escucha.
+# ---------------------------------------------------------------------------
+- name: Calcular memoria PostgreSQL según la máquina
+  ansible.builtin.set_fact:
+    app_postgres_shared_buffers_mb: "{{ [[(ansible_memtotal_mb * 0.25) | int, 256] | max, 8192] | min }}"
+    app_postgres_effective_cache_mb: "{{ [(ansible_memtotal_mb * 0.5) | int, 512] | max }}"
+    app_postgres_maintenance_work_mem_mb: "{{ [[(ansible_memtotal_mb * 0.05) | int, 64] | max, 1024] | min }}"
+    app_postgres_autovacuum_workers: "{{ [[(ansible_processor_vcpus | default(2)) // 2, 2] | max, 6] | min }}"
+  when: app_database_mode == "local"
+
+- name: Ajustar parámetros PostgreSQL locales
+  community.postgresql.postgresql_set:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    login_db: postgres
+  become_user: postgres
+  loop:
+    - { name: shared_buffers, value: "{{ app_postgres_shared_buffers_mb }}MB" }
+    - { name: effective_cache_size, value: "{{ app_postgres_effective_cache_mb }}MB" }
+    - { name: maintenance_work_mem, value: "{{ app_postgres_maintenance_work_mem_mb }}MB" }
+    - { name: wal_buffers, value: "16MB" }
+    - { name: max_wal_size, value: "2GB" }
+    - { name: min_wal_size, value: "512MB" }
+    - { name: checkpoint_completion_target, value: "0.9" }
+    - { name: random_page_cost, value: "{{ app_postgres_random_page_cost | default('1.1') }}" }
+    - { name: effective_io_concurrency, value: "200" }
+    - { name: default_statistics_target, value: "200" }
+    - { name: autovacuum_max_workers, value: "{{ app_postgres_autovacuum_workers }}" }
+    - { name: autovacuum_naptime, value: "30s" }
+    - { name: log_lock_waits, value: "on" }
+    - { name: log_min_duration_statement, value: "2000" }
+    - { name: log_temp_files, value: "10MB" }
+    - { name: log_autovacuum_min_duration, value: "10s" }
+    - { name: track_io_timing, value: "on" }
+    - { name: shared_preload_libraries, value: "pg_stat_statements" }
+    - { name: "pg_stat_statements.track", value: "all" }
+    - { name: idle_in_transaction_session_timeout, value: "5min" }
+  loop_control:
+    label: "{{ item.name }}"
+  register: app_postgresql_tuning
+  when: app_database_mode == "local"
+
+- name: Reiniciar PostgreSQL tras cambiar escucha o parámetros
+  ansible.builtin.service:
+    name: postgresql
+    state: restarted
+  when:
+    - app_database_mode == "local"
+    - app_postgresql_listen.changed or app_postgresql_tuning.changed
+
+- name: Crear usuario de migraciones
+  community.postgresql.postgresql_user:
+    name: "{{ app_db_migration_user }}"
+    password: "{{ app_db_migration_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOBYPASSRLS
+    state: present
+    login_db: postgres
+  become_user: postgres
+  no_log: true
+  when: app_database_mode == "local"
+
+- name: Crear usuario runtime
+  community.postgresql.postgresql_user:
+    name: "{{ app_db_app_user }}"
+    password: "{{ app_db_app_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOBYPASSRLS
+    state: present
+    login_db: postgres
+  become_user: postgres
+  no_log: true
+  when: app_database_mode == "local"
+
+# El respaldo tiene que leer todas las filas de todas las empresas. El rol de
+# la aplicación no puede: la seguridad por fila se lo impide, y un `pg_dump`
+# con ese rol saldría vacío sin avisar. Se descubriría el día de restaurar.
+#
+# Por eso el respaldo usa un rol propio que sí evita RLS, y que solo lee: no
+# escribe, no administra y no crea nada.
+- name: Crear usuario de respaldos
+  community.postgresql.postgresql_user:
+    name: "{{ app_db_backup_user }}"
+    password: "{{ app_db_backup_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,BYPASSRLS
+    state: present
+    login_db: postgres
+  become_user: postgres
+  no_log: true
+  when: app_database_mode == "local"
+
+- name: Crear base de aplicación
+  community.postgresql.postgresql_db:
+    name: "{{ app_db_name }}"
+    owner: "{{ app_db_migration_user }}"
+    encoding: UTF8
+    state: present
+    maintenance_db: postgres
+  become_user: postgres
+  when: app_database_mode == "local"
+
+# La extensión de estadísticas de consultas la crea el superusuario: el rol de
+# migraciones no tiene permiso para extensiones y no debe tenerlo.
+- name: Habilitar pg_stat_statements en la base
+  community.postgresql.postgresql_ext:
+    name: pg_stat_statements
+    db: "{{ app_db_name }}"
+    state: present
+  become_user: postgres
+  when: app_database_mode == "local"
+
+# PostgreSQL concede CONNECT a PUBLIC por defecto: cualquier rol del mismo
+# clúster —incluido el del plano de control— podría conectarse a esta base.
+# Se revoca y se concede solo a los tres roles que la necesitan.
+- name: Revocar CONNECT de PUBLIC
+  community.postgresql.postgresql_privs:
+    database: "{{ app_db_name }}"
+    login_db: postgres
+    type: database
+    objs: "{{ app_db_name }}"
+    roles: PUBLIC
+    privs: CONNECT
+    state: absent
+  become_user: postgres
+  when: app_database_mode == "local"
+
+- name: Conceder CONNECT solo a los roles de la aplicación
+  community.postgresql.postgresql_privs:
+    database: "{{ app_db_name }}"
+    login_db: postgres
+    type: database
+    objs: "{{ app_db_name }}"
+    roles: "{{ item }}"
+    privs: CONNECT
+    state: present
+  become_user: postgres
+  loop:
+    - "{{ app_db_migration_user }}"
+    - "{{ app_db_app_user }}"
+    - "{{ app_db_backup_user }}"
+  when: app_database_mode == "local"
+
+# El rol de respaldo solo lee. `ALTER DEFAULT PRIVILEGES` cubre las tablas que
+# creen las migraciones futuras: sin eso, una tabla nueva quedaría fuera del
+# respaldo y nadie lo notaría.
+- name: Conceder lectura al usuario de respaldos
+  community.postgresql.postgresql_privs:
+    database: "{{ app_db_name }}"
+    login_db: postgres
+    roles: "{{ app_db_backup_user }}"
+    type: "{{ item.type }}"
+    objs: "{{ item.objs }}"
+    schema: "{{ item.schema | default(omit) }}"
+    privs: "{{ item.privs }}"
+    state: present
+  become_user: postgres
+  loop:
+    - { type: schema, objs: public, privs: USAGE }
+    - { type: table, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+    - { type: sequence, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+  when: app_database_mode == "local"
+
+# Los privilegios por defecto se declaran PARA el rol que crea los objetos.
+#
+# `ALTER DEFAULT PRIVILEGES` sin `FOR ROLE` solo alcanza a lo que cree quien
+# ejecuta la sentencia —aquí `postgres`—, y las tablas de aplicación las crea
+# el migrador. Sin esto, cada tabla que añada una migración futura nacería sin
+# permiso de lectura para el respaldo: el volcado seguiría funcionando por el
+# BYPASSRLS, pero saldría incompleto en silencio y se descubriría al restaurar.
+- name: Conceder lectura futura al respaldo sobre lo que cree el migrador
+  community.postgresql.postgresql_privs:
+    database: "{{ app_db_name }}"
+    login_db: postgres
+    type: default_privs
+    objs: "{{ item.objs }}"
+    schema: public
+    privs: "{{ item.privs }}"
+    roles: "{{ app_db_backup_user }}"
+    target_roles: "{{ app_db_migration_user }}"
+    state: present
+  become_user: postgres
+  loop:
+    - { objs: TABLES, privs: SELECT }
+    # Las secuencias se leen para que el volcado conserve su valor actual.
+    - { objs: SEQUENCES, privs: SELECT }
+  when: app_database_mode == "local"
+
+- name: Definir conexiones PostgreSQL locales
+  ansible.builtin.set_fact:
+    app_effective_database_url: >-
+      postgresql://{{ app_db_app_user }}:{{ app_db_app_password }}@127.0.0.1:5432/{{ app_db_name }}
+    app_effective_migration_database_url: >-
+      postgresql://{{ app_db_migration_user }}:{{ app_db_migration_password }}@127.0.0.1:5432/{{ app_db_name }}
+    app_backup_database_url: >-
+      postgresql://{{ app_db_backup_user }}:{{ app_db_backup_password }}@127.0.0.1:5432/{{ app_db_name }}
+    app_effective_db_ssl: disable
+  no_log: true
+  when: app_database_mode == "local"
+
+- name: Definir conexiones PostgreSQL remotas
+  ansible.builtin.set_fact:
+    app_effective_database_url: "{{ app_remote_database_url }}"
+    app_effective_migration_database_url: "{{ app_remote_migration_database_url }}"
+    # El respaldo también necesita su propia credencial con base remota.
+    # Aquí no se puede derivar como en local —los roles viven en otro
+    # servidor, que esta máquina no administra— así que la aporta quien
+    # instala. Sin ella backup.env quedaba con una variable sin definir y el
+    # respaldo nocturno fallaba en silencio.
+    app_backup_database_url: "{{ app_remote_backup_database_url }}"
+    app_effective_db_ssl: require
+  no_log: true
+  when: app_database_mode == "remote"
+
+- name: Verificar conexión y BYPASSRLS del rol de respaldo remoto
+  # Un rol de respaldo sin BYPASSRLS no falla al volcar: pg_dump se detiene con
+  # "query would be affected by row-level security policy", o peor, exporta
+  # solo las filas que ese rol ve y produce un respaldo incompleto que parece
+  # correcto. Se comprueba durante la instalación, no la primera noche que se
+  # necesite restaurar.
+  ansible.builtin.command:
+    argv:
+      - psql
+      - "{{ app_backup_database_url }}"
+      - -X
+      - -v
+      - ON_ERROR_STOP=1
+      - -Atqc
+      - SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user
+  register: app_backup_connection
+  changed_when: false
+  failed_when: app_backup_connection.stdout | trim != "t"
+  no_log: true
+  when: app_database_mode == "remote"
+
+- name: Verificar conexión de migraciones
+  ansible.builtin.command:
+    argv:
+      - psql
+      - "{{ app_effective_migration_database_url }}"
+      - -X
+      - -v
+      - ON_ERROR_STOP=1
+      - -Atqc
+      - SELECT 1
+  register: app_migration_connection
+  changed_when: false
+  no_log: true

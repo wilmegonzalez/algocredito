@@ -1,0 +1,187 @@
+---
+- name: Instalar AlgoCredito
+  hosts: algocredito
+  become: true
+  gather_facts: true
+  # No heredar LC_CTYPE=UTF-8 u otros valores enviados por SSH. C.UTF-8 forma
+  # parte de glibc en Debian 12/13 y no depende de generación regional.
+  environment:
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+
+  vars:
+    app_supported_debian_majors: ["12", "13"]
+    app_port: 3000
+    app_db_pool_max: 20
+    app_db_connection_timeout_ms: 5000
+    app_db_statement_timeout_ms: 15000
+    # Límites de sesión de cada conexión del pool (ver docs/DATABASE_PERFORMANCE.md).
+    app_db_lock_timeout_ms: 5000
+    app_db_idle_in_transaction_timeout_ms: 30000
+    app_db_work_mem_mb: 16
+    app_max_upload_bytes: 10485760
+    app_malware_scan_timeout_ms: 30000
+    # Sin default deliberado: una instalación nueva debe elegir autoridad en
+    # install.sh y una ejecución directa de Ansible debe fallar, no activar
+    # silenciosamente un segundo motor de suscripciones.
+    app_subscription_billing_authority: ""
+    app_algoback_billing_api_base_url: ""
+    app_algoback_billing_modal_base_url: ""
+    app_algoback_billing_api_key: ""
+    app_algoback_billing_hmac_secret: ""
+    app_manage_swap: true
+    app_swap_file: /swapfile
+    app_swap_size_mb: 4096
+    app_min_swap_mb: 3584
+    app_clamav_config_path: /etc/clamav/clamd.conf
+    app_clamav_database_path: /var/lib/clamav
+    app_clamav_max_signature_age_hours: 72
+    # ---------------------------------------------------------------------
+    # Identidad de la instancia.
+    #
+    # Todo lo de abajo se deriva del identificador. Antes cada ruta estaba
+    # escrita literalmente y cambiar el nombre de la aplicación obligaba a
+    # editar decenas de sitios confiando en no olvidar ninguno.
+    #
+    # `install.sh` lo pasa como variable extra. El valor por defecto conserva
+    # el nombre anterior para que una instalación existente no cambie de sitio
+    # al volver a ejecutar el playbook.
+    # ---------------------------------------------------------------------
+    app_slug: algocredito
+    app_display_name: AlgoCredito
+
+    app_app_user: "{{ app_slug }}"
+    app_app_group: "{{ app_slug }}"
+
+    app_config_root: "/etc/{{ app_slug }}"
+    app_app_root: "/opt/{{ app_slug }}"
+    app_storage_root: "/var/lib/{{ app_slug }}"
+    app_log_root: "/var/log/{{ app_slug }}"
+    app_backup_root: "/var/backups/{{ app_slug }}"
+    app_scripts_root: "/usr/local/lib/{{ app_slug }}"
+    app_tls_root: "/etc/ssl/{{ app_slug }}"
+
+    app_env_file: "{{ app_config_root }}/{{ app_slug }}.env"
+    app_migration_env_file: "{{ app_config_root }}/migration.env"
+
+    app_api_unit: "{{ app_slug }}-api"
+    app_backup_unit: "{{ app_slug }}-backup"
+    app_nginx_site: "{{ app_slug }}.conf"
+
+    # PostgreSQL 17: la versión con la que se publica el baseline y la que
+    # tiene soporte hasta noviembre de 2029. El mismo número vive en
+    # deployment/scripts/lib/version-floors.sh, y una prueba compara los dos.
+    app_postgres_major: 17
+
+    # Quién desarrolla el producto y dónde están sus documentos. La pantalla
+    # «Acerca de» los lee de aquí; lo que se deje vacío no se enseña.
+    app_vendor_name: "ALGOBACK"
+    app_vendor_url: ""
+    app_support_help_url: ""
+    app_support_email: ""
+    app_support_issue_url: ""
+    app_legal_privacy_url: ""
+    app_legal_cookies_url: ""
+    app_legal_terms_url: ""
+    app_legal_licenses_url: ""
+
+    app_db_name: "{{ app_slug }}"
+    app_db_app_user: "{{ app_slug }}_app"
+    app_db_migration_user: "{{ app_slug }}_migrator"
+    app_db_backup_user: "{{ app_slug }}_backup"
+
+    # La identidad que compila. Deliberadamente fuera del grupo de la
+    # aplicación: es lo único que la separa del entorno y de los documentos.
+    app_build_user: "{{ app_slug }}-build"
+    app_build_group: "{{ app_slug }}-build"
+    app_build_root: "/var/lib/{{ app_slug }}-build"
+
+    # Las tres conexiones remotas por defecto vacías. Solo se usan con
+    # app_database_mode == "remote", donde las aporta el instalador; en
+    # local se derivan de los roles que crea el propio playbook.
+    app_remote_database_url: ""
+    app_remote_migration_database_url: ""
+    app_remote_backup_database_url: ""
+
+    # Renombrar las cookies aísla instancias distintas en el mismo dominio.
+    app_session_cookie: "{{ app_slug }}_session"
+    app_refresh_cookie: "{{ app_slug }}_refresh"
+
+  pre_tasks:
+    - name: Validar sistema operativo
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Debian"
+          - ansible_distribution_major_version in app_supported_debian_majors
+        fail_msg: >-
+          Solo Debian {{ app_supported_debian_majors | join(', ') }}
+          está soportado.
+
+    - name: Validar modos y datos públicos
+      ansible.builtin.assert:
+        that:
+          - app_deployment_mode in ["CLOUD", "ON_PREMISES"]
+          - app_tenancy_mode in ["MULTI_TENANT", "SINGLE_TENANT"]
+          - (app_deployment_mode == "CLOUD" and app_tenancy_mode == "MULTI_TENANT") or
+            (app_deployment_mode == "ON_PREMISES" and app_tenancy_mode == "SINGLE_TENANT")
+          - app_database_mode in ["local", "remote"]
+          - app_domain is match("^[A-Za-z0-9.-]+$")
+          - app_frontend_origin == "https://" ~ app_domain
+          - app_frontend_api_base_url is match("^https://[A-Za-z0-9.-]+$")
+          - app_api_domain is match("^[A-Za-z0-9.-]+$")
+          - app_frontend_api_base_url == "https://" ~ app_api_domain
+          - app_subscription_billing_authority in ["LOCAL", "ALGOBACK"]
+          - app_deployment_mode != "CLOUD" or app_subscription_billing_authority == "ALGOBACK"
+          - app_deployment_mode != "ON_PREMISES" or app_subscription_billing_authority == "LOCAL"
+          - app_subscription_billing_authority != "ALGOBACK" or app_algoback_billing_api_base_url is match("^https://[A-Za-z0-9.-]+$")
+          - app_subscription_billing_authority != "ALGOBACK" or app_algoback_billing_modal_base_url is match("^https://[A-Za-z0-9.-]+$")
+          - app_node_major | int >= 24
+          - app_swap_size_mb | int >= 4096
+          - app_release_id is match("^[A-Za-z0-9._-]+$")
+          - app_source_root | length > 1
+          - not (app_certbot_enabled | bool) or app_certbot_email | length > 3
+          - (app_certbot_enabled | bool) or app_tls_certificate_path | length > 1
+          - (app_certbot_enabled | bool) or app_tls_private_key_path | length > 1
+
+    - name: Validar secretos y tenant local
+      ansible.builtin.assert:
+        that:
+          - app_jwt_secret | length >= 43
+          - app_refresh_token_pepper | length >= 43
+          - app_mfa_encryption_key | length >= 43
+          - not (app_internal_platform_api_enabled | bool) or app_deployment_mode == "CLOUD"
+          - not (app_internal_platform_api_enabled | bool) or app_internal_platform_client_id | length >= 3
+          - not (app_internal_platform_api_enabled | bool) or app_internal_platform_current_key_id | length >= 3
+          - not (app_internal_platform_api_enabled | bool) or app_internal_platform_current_secret | length >= 43
+          - not (app_internal_platform_api_enabled | bool) or app_internal_platform_current_secret_expires_at | length >= 20
+          - app_internal_platform_previous_key_id | default('') | length == 0 or app_internal_platform_previous_secret | default('') | length >= 43
+          - app_internal_platform_previous_key_id | default('') | length == 0 or app_internal_platform_previous_secret_expires_at | default('') | length >= 20
+          - app_deployment_mode != "ON_PREMISES" or app_single_tenant_id is match("^[0-9a-f-]{36}$")
+          - app_deployment_mode != "ON_PREMISES" or app_single_tenant_name | length >= 3
+          - app_deployment_mode != "ON_PREMISES" or app_on_premises_setup_token | length >= 32
+          - app_database_mode != "local" or app_db_app_password | length >= 32
+          - app_database_mode != "local" or app_db_migration_password | length >= 32
+          - app_database_mode != "remote" or app_remote_database_url | length > 12
+          - app_database_mode != "remote" or app_remote_migration_database_url | length > 12
+          - app_database_mode != "remote" or app_remote_backup_database_url | length > 12
+          - app_subscription_billing_authority != "ALGOBACK" or app_algoback_billing_api_key | length >= 16
+          - app_subscription_billing_authority != "ALGOBACK" or app_algoback_billing_hmac_secret | length >= 32
+      no_log: true
+
+  roles:
+    - role: common
+    - role: nodejs
+    - role: postgresql
+    - role: clamav
+    - role: algocredito
+    - role: nginx
+
+  post_tasks:
+    - name: Ejecutar verificación final
+      ansible.builtin.command:
+        argv:
+          - "{{ app_scripts_root }}/verify.sh"
+      environment:
+        EXPECTED_NODE_MAJOR: "{{ app_node_major | string }}"
+        VERIFY_TLS_INSECURE: "{{ app_certbot_staging | bool | ternary('true', 'false') }}"
+      changed_when: false

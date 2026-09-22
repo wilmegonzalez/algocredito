@@ -1,0 +1,339 @@
+    <app-page-header
+      eyebrow="ANÁLISIS DE CARTERA"
+      title="Antigüedad de saldo"
+      description="Clasificación por la cuota más antigua que conserva saldo pendiente.">
+      <div class="heading-actions">
+        <a class="button secondary" routerLink="/analisis-cartera/tasas">
+          Tasa ponderada
+        </a>
+        @if (canManage) {
+          <button class="button secondary" type="button" (click)="openSettings()">
+            <lucide-icon [img]="icons.Settings2" [size]="16" /> Configurar rangos
+          </button>
+          <button class="button secondary" type="button" [disabled]="snapshotting"
+            (click)="captureSnapshot()">
+            <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+            {{ snapshotting ? 'Creando corte…' : 'Crear corte de hoy' }}
+          </button>
+        }
+    </div>
+    </app-page-header>
+
+    @if (error) {
+      <div class="load-error">
+        <span>{{ error }}</span>
+        <button class="button secondary" type="button" (click)="loadAll()">Reintentar</button>
+      </div>
+    }
+
+    @if (summary) {
+      <div class="basis-note">
+        <lucide-icon [img]="icons.CircleAlert" [size]="17" />
+        <span><strong>Fecha operativa: {{ summary.operationalDate }}</strong> · {{ summary.dateBasis }}</span>
+      </div>
+
+      <!--
+        La moneda es un filtro que atraviesa las tres secciones, así que va
+        antes: cambiar de sección no debe cambiar la moneda que se mira.
+      -->
+      <div class="currency-tabs segmented-control" role="tablist" aria-label="Moneda de la cartera">
+        @for (currency of currencies; track currency) {
+          <button type="button" role="tab" [attr.aria-selected]="currency === selectedCurrency"
+            [class.active]="currency === selectedCurrency" (click)="selectCurrency(currency)">
+            {{ currency }}
+          </button>
+        }
+      </div>
+
+      <nav class="workspace-navigation aging-workspace-nav"
+           aria-label="Secciones del análisis de cartera" role="tablist">
+        @for (section of sections; track section.id) {
+          <button type="button" role="tab" [id]="'aging-tab-' + section.id"
+            [attr.aria-controls]="'aging-panel-' + section.id"
+            [attr.aria-selected]="activeSection === section.id"
+            [class.active]="activeSection === section.id"
+            (click)="selectSection(section.id)">
+            <strong>{{ section.label }}</strong><small>{{ section.description }}</small>
+          </button>
+        }
+      </nav>
+
+      @if (activeSection === 'distribucion') {
+      <div id="aging-panel-distribucion" role="tabpanel"
+           aria-labelledby="aging-tab-distribucion" class="aging-panel">
+      <section class="bucket-grid" aria-label="Distribución por antigüedad">
+        @for (bucket of bucketMetrics; track bucket.bucketCode) {
+          <button class="bucket-card" type="button"
+            [class.selected]="filters.bucketCode === bucket.bucketCode"
+            (click)="selectBucket(bucket.bucketCode)">
+            <span class="bucket-top">
+              <strong>{{ bucket.bucketName }}</strong>
+              <span>{{ bucket.portfolioPercentage | number:'1.1-2' }}%</span>
+            </span>
+            <span class="bucket-amount">{{ money(bucket.totalOutstanding, bucket.currency) }}</span>
+            <span class="bucket-detail">
+              {{ bucket.loanCount }} préstamos · {{ bucket.clientCount }} clientes
+            </span>
+            <span class="progress" aria-hidden="true">
+              <i [style.width.%]="bucket.portfolioPercentage"></i>
+            </span>
+            <span class="bucket-detail">
+              {{ bucket.averageDaysOverdue | number:'1.0-1' }} días promedio
+            </span>
+          </button>
+        }
+      </section>
+
+      <section class="metric-grid">
+        <article>
+          <span class="metric-icon"><lucide-icon [img]="icons.Landmark" [size]="20" /></span>
+          <div><small>CAPITAL PENDIENTE</small><strong>{{ money(currencyTotals.principalBalance, selectedCurrency) }}</strong></div>
+        </article>
+        <article>
+          <span class="metric-icon warning"><lucide-icon [img]="icons.TrendingDown" [size]="20" /></span>
+          <div><small>MONTO VENCIDO</small><strong>{{ money(currencyTotals.overdueAmount, selectedCurrency) }}</strong></div>
+        </article>
+        <article>
+          <span class="metric-icon"><lucide-icon [img]="icons.Chart" [size]="20" /></span>
+          <div><small>INTERÉS VENCIDO / MORA</small><strong>{{ money(currencyTotals.overdueInterest, selectedCurrency) }} / {{ money(currencyTotals.lateFeeAmount, selectedCurrency) }}</strong></div>
+        </article>
+        <article>
+          <span class="metric-icon"><lucide-icon [img]="icons.Users" [size]="20" /></span>
+          <div><small>PROMESAS ACTIVAS / INCUMPLIDAS</small><strong>{{ currencyTotals.activePromises }} / {{ currencyTotals.brokenPromises }}</strong></div>
+        </article>
+      </section>
+      </div>
+      }
+    }
+
+      @if (activeSection === 'prestamos') {
+      <div id="aging-panel-prestamos" role="tabpanel"
+           aria-labelledby="aging-tab-prestamos" class="aging-panel">
+      <section class="surface portfolio-list">
+      <div class="surface-header">
+        <div>
+          <h2>Préstamos del rango</h2>
+          <p>{{ total | quantity }} resultados · cálculo y paginación en el servidor</p>
+        </div>
+        @if (filters.bucketCode) {
+          <button class="button secondary small" type="button" (click)="selectBucket('')">
+            Ver todos los rangos
+          </button>
+        }
+      </div>
+
+      <div class="filters">
+        <label class="search-wide">
+          <span>Cliente, documento o préstamo</span>
+          <input type="search" [(ngModel)]="filters.search"
+            (ngModelChange)="searchChanges.next($event)"
+            autocomplete="off" placeholder="Buscar…">
+        </label>
+        <label>Producto
+          <select [(ngModel)]="filters.productId" (ngModelChange)="applyFilters()">
+            <option value="">Todos</option>
+            @for (product of products; track product.id) {
+              <option [value]="product.id">{{ product.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Cobrador
+          <select [(ngModel)]="filters.collectorId" (ngModelChange)="applyFilters()">
+            <option value="">Todos</option>
+            @for (member of collectors; track member.userId) {
+              <option [value]="member.userId">{{ member.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Estado de cobranza
+          <select [(ngModel)]="filters.collectionStatus" (ngModelChange)="applyFilters()">
+            <option value="">Todos</option>
+            <option value="NO_MANAGEMENT">Sin gestión</option>
+            <option value="MANAGED">Gestionado</option>
+            <option value="FOLLOW_UP_DUE">Seguimiento vencido</option>
+            <option value="PROMISE_ACTIVE">Promesa activa</option>
+            <option value="PROMISE_BROKEN">Promesa incumplida</option>
+          </select>
+        </label>
+        <label>Promesa de pago
+          <select [(ngModel)]="filters.promiseStatus" (ngModelChange)="applyFilters()">
+            <option value="">Todas</option>
+            <option value="NONE">Sin promesa</option>
+            <option value="ACTIVE">Activa</option>
+            <option value="BROKEN">Incumplida</option>
+          </select>
+        </label>
+        <label>Tipo de garantía
+          <select [(ngModel)]="filters.guaranteeType" (ngModelChange)="applyFilters()">
+            <option value="">Todas</option>
+            <option value="PERSONAL_GUARANTOR">Garante personal</option>
+            <option value="VEHICLE">Vehículo</option>
+            <option value="PROPERTY">Inmueble</option>
+            <option value="EQUIPMENT">Equipo</option>
+            <option value="OTHER">Otra</option>
+          </select>
+        </label>
+        <label>Ubicación
+          <input [(ngModel)]="filters.geography" (change)="applyFilters()"
+            maxlength="120" placeholder="Dirección o zona">
+        </label>
+        <label>Vencimiento desde
+          <input type="date" [(ngModel)]="filters.dueFrom" (change)="applyFilters()">
+        </label>
+        <label>Vencimiento hasta
+          <input type="date" [(ngModel)]="filters.dueTo" (change)="applyFilters()">
+        </label>
+        <label>Saldo mínimo
+          <input type="number" min="0" step="0.01" [(ngModel)]="filters.minimumBalance"
+            (change)="applyFilters()">
+        </label>
+        <label>Saldo máximo
+          <input type="number" min="0" step="0.01" [(ngModel)]="filters.maximumBalance"
+            (change)="applyFilters()">
+        </label>
+        <label>Sucursal administradora
+          <select [(ngModel)]="filters.branchId" (change)="applyFilters()">
+            <option value="">Todas las autorizadas</option>
+            @for (branch of branches; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (loansLoading) {
+        <div class="loading-list">
+          @for (_ of [1,2,3,4]; track _) { <div class="skeleton"></div> }
+        </div>
+      } @else if (loans.length) {
+        <div class="table-wrap">
+          <table class="data-table aging-table">
+            <thead><tr>
+              <th>Préstamo y cliente</th><th>Rango</th><th>Atraso</th>
+              <th>Capital pendiente</th><th>Monto vencido</th>
+              <th>Interés / mora</th><th>Total pendiente</th><th>Cobranza</th>
+            </tr></thead>
+            <tbody>
+              @for (loan of loans; track loan.id) {
+                <tr>
+                  <td>
+                    <a class="loan-link" [routerLink]="['/prestamos', loan.id]">
+                      <strong>{{ loan.loanNumber }}</strong>
+                      <span>{{ loan.clientName }}</span>
+                    </a>
+                  </td>
+                  <td><span class="range-badge">{{ loan.bucketName }}</span></td>
+                  <td><strong>{{ loan.daysOverdue }} días</strong><small>{{ loan.oldestPendingDueDate || 'Sin fecha pendiente' }}</small></td>
+                  <td class="money">{{ money(loan.principalBalance, loan.currency) }}</td>
+                  <td class="money overdue">{{ money(loan.overdueAmount, loan.currency) }}</td>
+                  <td class="money">{{ money(loan.overdueInterest, loan.currency) }} / {{ money(loan.lateFeeAmount, loan.currency) }}</td>
+                  <td class="money">{{ money(loan.totalOutstanding, loan.currency) }}</td>
+                  <td>
+                    <span>{{ collectionLabel(loan.collectionStatus) }}</span>
+                    <small>{{ loan.activePromises }} activas · {{ loan.brokenPromises }} incumplidas</small>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="total" noun="préstamos"
+          (pageChange)="go($event)" />
+      } @else {
+        <app-empty-state [icon]="icons.Chart" title="No hay préstamos para estos filtros" message="Prueba otro rango, moneda o criterio de búsqueda." compact />
+      }
+    </section>
+
+      </div>
+      }
+
+      @if (activeSection === 'evolucion') {
+      <div id="aging-panel-evolucion" role="tabpanel"
+           aria-labelledby="aging-tab-evolucion" class="aging-panel">
+      <section class="surface history">
+      <div class="surface-header">
+        <div><h2>Evolución histórica</h2><p>Cortes diarios idempotentes por moneda.</p></div>
+      </div>
+      @if (history?.series?.length) {
+        <div class="history-grid">
+          <div>
+            <h3>Últimos cortes</h3>
+            @for (item of latestHistory; track item.date + item.bucketCode) {
+              <div class="history-row">
+                <span>{{ item.date }} · {{ item.bucketName }}</span>
+                <strong>{{ money(item.totalOutstanding, item.currency) }}</strong>
+              </div>
+            }
+          </div>
+          <div>
+            <h3>Migración entre rangos</h3>
+            @if (history!.migrations.length) {
+              @for (item of latestMigrations; track item.date + item.fromBucketCode + item.toBucketCode) {
+                <div class="history-row">
+                  <span>{{ item.fromBucketName }} → {{ item.toBucketName }}</span>
+                  <strong>{{ item.loanCount }} préstamos</strong>
+                </div>
+              }
+            } @else { <p class="muted">Aún no existen dos cortes comparables.</p> }
+          </div>
+          <div>
+            <h3>Recuperación confirmada</h3>
+            @if (history!.recovery.length) {
+              @for (item of latestRecovery; track item.month + item.currency) {
+                <div class="history-row">
+                  <span>{{ item.month }} · capital / interés / mora</span>
+                  <strong>{{ money(item.recoveredPrincipal, item.currency) }} / {{ money(item.recoveredInterest, item.currency) }} / {{ money(item.recoveredLateFee, item.currency) }}</strong>
+                </div>
+              }
+            } @else { <p class="muted">No hay cobros confirmados en el período.</p> }
+          </div>
+        </div>
+      } @else {
+        <app-empty-state title="Historial en preparación" message="El sistema conservará un corte diario. Se requieren al menos dos fechas para analizar migraciones." compact />
+      }
+    </section>
+      </div>
+      }
+
+    @if (settingsOpen) {
+      <div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+        <section class="modal settings-modal" role="dialog" aria-modal="true"
+          aria-labelledby="aging-settings-title">
+          <div class="modal-header">
+            <div><h2 id="aging-settings-title">Configurar rangos</h2><p>Los cambios solo afectan clasificaciones futuras.</p></div>
+            <button class="close-button" type="button" (click)="settingsOpen=false" aria-label="Cerrar">
+              <lucide-icon [img]="icons.X" [size]="18" />
+            </button>
+          </div>
+          <div class="range-editor">
+            @for (bucket of editableBuckets; track bucket.code; let index = $index) {
+              <div class="range-edit-row">
+                <label>Nombre
+                  <input [(ngModel)]="bucket.name" maxlength="100">
+                </label>
+                <label>Desde
+                  <input type="number" min="0" [(ngModel)]="bucket.minDays">
+                </label>
+                <label>Hasta
+                  <input type="number" min="0" [(ngModel)]="bucket.maxDays"
+                    [placeholder]="index === editableBuckets.length - 1 ? 'Sin límite' : ''">
+                </label>
+              </div>
+            }
+            <label class="reason">Motivo del cambio *
+              <textarea [(ngModel)]="settingsReason" minlength="3" maxlength="1000"
+                placeholder="Explica por qué se modifican los rangos."></textarea>
+            </label>
+            @if (settingsError) { <div class="form-error">{{ settingsError }}</div> }
+          </div>
+          <div class="modal-actions">
+            <button class="button secondary" type="button" (click)="settingsOpen=false">Cancelar</button>
+            <button class="button primary" type="button" [disabled]="savingSettings"
+              (click)="saveSettings()">
+              <lucide-icon [img]="icons.Save" [size]="16" />
+              {{ savingSettings ? 'Guardando…' : 'Guardar configuración' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    }

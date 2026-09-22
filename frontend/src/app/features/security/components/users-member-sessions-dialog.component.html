@@ -1,0 +1,40 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal sessions-modal" role="dialog" aria-modal="true"
+    aria-labelledby="member-sessions-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="member-sessions-title">Sesiones de {{ member.name }}</h2>
+        <p>Solo se muestran datos descriptivos; nunca credenciales ni claves privadas.</p>
+      </div>
+      <button class="close-button" type="button" (click)="close()" aria-label="Cerrar sesiones">
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <div class="member-session-list">
+      @if (loading) {
+        <div class="skeleton" style="height: 150px"></div>
+      } @else if (error) {
+        <div class="form-error">{{ error }}</div>
+      } @else {
+        @for (activeSession of sessions; track activeSession.id) {
+          <article class="member-session">
+            <span><lucide-icon [img]="icons.MonitorSmartphone" [size]="18" /></span>
+            <div>
+              <strong>{{ activeSession.deviceName || 'Navegador no identificado' }}</strong>
+              <small>{{ statusLabel(activeSession.status) }} · Último uso {{ activeSession.lastSeenAt | appDate:'mediumDateTime' }}</small>
+              <small>IP {{ activeSession.lastIpAddress || activeSession.ipAddress || 'no disponible' }} · {{ activeSession.keyBound ? 'Clave vinculada' : 'Sesión antigua' }}</small>
+            </div>
+            @if (activeSession.status === 'ACTIVE') {
+              <button type="button" class="button danger compact"
+                [disabled]="revokingSessionId === activeSession.id" (click)="revoke(activeSession)">
+                {{ revokingSessionId === activeSession.id ? 'Revocando…' : 'Revocar' }}
+              </button>
+            }
+          </article>
+        } @empty {
+          <div class="empty-state">Este usuario no tiene sesiones registradas.</div>
+        }
+      }
+    </div>
+  </section>
+</div>

@@ -1,0 +1,341 @@
+import { Injectable } from '@angular/core';
+import { ApiClient, type AuditFilters } from '../../../core/http/api-client';
+import type { AccessSchedule, AccessScheduleException, AuditResponse, RoleDefinition, RolesResponse, TeamMember, TeamMemberCashierProfile, TeamMemberOfficerProfile, TeamMemberOperationalProfile, CashRegisterOption, BusinessOfficerCandidate, BusinessOfficerProfile, PortfolioOfficerHistoryEntry, PortfolioTransferPreview, PortfolioTransferResult } from '../models/security.models';
+
+@Injectable({ providedIn: 'root' })
+export class SecurityApiService extends ApiClient {
+  users() {
+      return this.http.get<TeamMember[]>(`${this.base}/users`);
+    }
+
+  createMember(body: Record<string, unknown>) {
+      return this.http.post<TeamMember>(`${this.base}/users`, body);
+    }
+
+  updateMember(membershipId: string, body: Record<string, unknown>) {
+      return this.http.patch<TeamMember>(`${this.base}/users/${membershipId}`, body);
+    }
+
+  transferOwnership(targetMembershipId: string) {
+      return this.http.post<{
+        previousOwnerMembershipId: string;
+        newOwnerMembershipId: string;
+        newOwnerName: string;
+        newOwnerEmail: string;
+      }>(`${this.base}/users/transfer-ownership`, { targetMembershipId });
+    }
+
+  resetMemberPassword(
+      membershipId: string,
+      body: { temporaryPassword: string; requirePasswordChange: boolean }
+    ) {
+      return this.http.post<{ membershipId: string; mustChangePassword: boolean }>(
+        `${this.base}/users/${membershipId}/reset-password`,
+        body
+      );
+    }
+
+  accessSchedules() {
+      return this.http.get<AccessSchedule[]>(`${this.base}/access-schedules`);
+    }
+
+  createAccessSchedule(body: Record<string, unknown>) {
+      return this.http.post<AccessSchedule>(`${this.base}/access-schedules`, body);
+    }
+
+  updateAccessSchedule(scheduleId: string, body: Record<string, unknown>) {
+      return this.http.patch<AccessSchedule>(
+        `${this.base}/access-schedules/${scheduleId}`,
+        body
+      );
+    }
+
+  setDefaultAccessSchedule(scheduleId: string) {
+      return this.http.post<{ scheduleId: string }>(
+        `${this.base}/access-schedules/${scheduleId}/default`,
+        {}
+      );
+    }
+
+  deactivateAccessSchedule(scheduleId: string) {
+      return this.http.delete<void>(`${this.base}/access-schedules/${scheduleId}`);
+    }
+
+  activateAccessSchedule(scheduleId: string) {
+      return this.http.post<void>(
+        `${this.base}/access-schedules/${scheduleId}/activate`,
+        {}
+      );
+    }
+
+  assignMemberAccessSchedule(
+      membershipId: string,
+      accessScheduleId: string | null
+    ) {
+      return this.http.patch<{
+        membershipId: string;
+        accessScheduleId?: string;
+        accessScheduleName?: string;
+      }>(
+        `${this.base}/users/${membershipId}/access-schedule`,
+        { accessScheduleId }
+      );
+    }
+
+  setMemberScheduleBypass(
+      membershipId: string,
+      bypassScheduleRestrictions: boolean
+    ) {
+      return this.http.patch<{
+        membershipId: string;
+        bypassScheduleRestrictions: boolean;
+      }>(
+        `${this.base}/users/${membershipId}/schedule-bypass`,
+        { bypassScheduleRestrictions }
+      );
+    }
+
+  scheduleExceptions(membershipId: string) {
+      return this.http.get<AccessScheduleException[]>(
+        `${this.base}/users/${membershipId}/schedule-exceptions`
+      );
+    }
+
+  createScheduleException(
+      membershipId: string,
+      body: Record<string, unknown>
+    ) {
+      return this.http.post<AccessScheduleException>(
+        `${this.base}/users/${membershipId}/schedule-exceptions`,
+        body
+      );
+    }
+
+  updateScheduleException(
+      membershipId: string,
+      exceptionId: string,
+      body: Record<string, unknown>
+    ) {
+      return this.http.patch<AccessScheduleException>(
+        `${this.base}/users/${membershipId}/schedule-exceptions/${exceptionId}`,
+        body
+      );
+    }
+
+  deactivateScheduleException(membershipId: string, exceptionId: string) {
+      return this.http.delete<void>(
+        `${this.base}/users/${membershipId}/schedule-exceptions/${exceptionId}`
+      );
+    }
+
+  roles() {
+      return this.http.get<RolesResponse>(`${this.base}/roles`);
+    }
+
+  createRole(body: { name: string; description: string; permissions: string[] }) {
+      return this.http.post<RoleDefinition>(`${this.base}/roles`, body);
+    }
+
+  updateRole(roleId: string, body: { name: string; description: string; permissions: string[] }) {
+      return this.http.patch<RoleDefinition>(`${this.base}/roles/${roleId}`, body);
+    }
+
+  deleteRole(roleId: string) {
+      return this.http.delete<void>(`${this.base}/roles/${roleId}`);
+    }
+
+  auditLogs(filters: AuditFilters) {
+      return this.http.get<AuditResponse>(`${this.base}/audit-logs`, {
+        params: this.auditParams(filters)
+      });
+    }
+
+  userAuditLogs(userId: string, filters: Omit<AuditFilters, 'actorId'>) {
+      return this.http.get<AuditResponse>(
+        `${this.base}/users/${userId}/audit-logs`,
+        { params: this.auditParams(filters) }
+      );
+    }
+
+  /**
+   * Los siguientes dos métodos son pasarelas delgadas hacia los endpoints
+   * de perfil operativo de Caja. Se implementan aquí (en vez de inyectar
+   * CashApiService) para que el feature `security` no dependa de `cash`:
+   * Caja ya depende de Seguridad (usuarios, permisos), así que la relación
+   * inversa crearía un ciclo entre features.
+   */
+  cashierOperationalProfile(userId: string) {
+      return this.http.get<TeamMemberCashierProfile>(`${this.base}/cash/cashiers/${userId}/profile`);
+    }
+
+  officerOperationalProfile(userId: string) {
+      return this.http.get<TeamMemberOfficerProfile>(`${this.base}/cash/officers/${userId}/profile`);
+    }
+
+  /**
+   * Perfil operativo completo del usuario (tipo, asignaciones con historial,
+   * secuencias y roles) para la pantalla de edición.
+   */
+  memberOperationalProfile(membershipId: string) {
+      return this.http.get<TeamMemberOperationalProfile>(
+        `${this.base}/users/${membershipId}/profile`
+      );
+  }
+
+  /** Cambio atómico de función; el backend conserva historial e identidad CJ. */
+  changeOperationalFunction(membershipId: string, body: {
+    functionCode: 'GENERAL' | 'CASHIER' | 'CASH_OFFICER' | 'BUSINESS_OFFICER';
+    branchId?: string | null;
+    effectiveFrom: string;
+    effectiveUntil?: string | null;
+    reason: string;
+  }) {
+    return this.http.patch<{ cashierCode?: string | null }>(
+      `${this.base}/users/${membershipId}/operational-function`, body
+    );
+  }
+
+  /**
+   * Cambios de perfil operativo. Se delegan a los endpoints de Caja, que son
+   * la única autoridad: validan sucursal, bóveda, exclusión Cajero/Oficial y
+   * el estado operativo pendiente antes de permitir un retiro.
+   */
+  cashRegisters() {
+      return this.http.get<CashRegisterOption[]>(`${this.base}/cash/registers`);
+    }
+
+  /**
+   * El cajero se asigna a una sucursal: la caja la resuelve el backend, así
+   * que esta pantalla nunca crea ni elige "Caja-1".
+   */
+  assignCashierProfile(body: {
+      branchId: string;
+      cashierUserId: string;
+      reason: string;
+      effectiveFrom?: string;
+      effectiveUntil?: string;
+    }) {
+      return this.http.post(`${this.base}/cash/cashiers`, body);
+    }
+
+  /**
+   * Configura una de las dos secuencias del cajero. Cada llamada toca una
+   * sola: ingresos y egresos son independientes.
+   */
+  updateCashierSequence(cashierUserId: string, body: {
+      kind: 'INCOME' | 'EGRESS';
+      prefix?: string;
+      nextValue?: number;
+      status?: 'ACTIVE' | 'SUSPENDED';
+      reason: string;
+    }) {
+      return this.http.patch(
+        `${this.base}/cash/cashiers/${cashierUserId}/sequence`, body
+      );
+    }
+
+  changeCashierProfileStatus(
+      assignmentId: string,
+      action: 'ENABLE' | 'DISABLE',
+      reason: string
+    ) {
+      return this.http.post(
+        `${this.base}/cash/cashiers/${assignmentId}/status`,
+        { action, reason }
+      );
+    }
+
+  assignOfficerProfile(body: {
+      branchId: string;
+      currency: string;
+      officerUserId: string;
+      reason: string;
+      effectiveFrom?: string;
+      effectiveUntil?: string;
+    }) {
+      return this.http.post(`${this.base}/cash/officers`, body);
+    }
+
+  changeOfficerProfileStatus(
+      assignmentId: string,
+      action: 'ENABLE' | 'DISABLE',
+      reason: string
+    ) {
+      return this.http.post(
+        `${this.base}/cash/officers/${assignmentId}/status`,
+        { action, reason }
+      );
+    }
+
+  // --- Oficial de negocios -------------------------------------------------
+  // Función operativa, no permiso: decide de quién es responsable un cliente
+  // o un préstamo. Se administra desde Seguridad → Usuarios.
+
+  eligibleBusinessOfficers(branchId?: string) {
+      const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+      return this.http.get<BusinessOfficerCandidate[]>(
+        `${this.base}/business-officers${query}`
+      );
+    }
+
+  businessOfficerProfile(userId: string) {
+      return this.http.get<BusinessOfficerProfile>(
+        `${this.base}/business-officers/${userId}`
+      );
+    }
+
+  assignBusinessOfficer(body: {
+      userId: string;
+      reason: string;
+      effectiveFrom?: string;
+      effectiveUntil?: string;
+    }) {
+      return this.http.post<{ id: string; userId: string; name: string }>(
+        `${this.base}/business-officers`,
+        body
+      );
+    }
+
+  withdrawBusinessOfficer(userId: string, reason: string) {
+      return this.http.post<{ id: string; userId: string; name: string }>(
+        `${this.base}/business-officers/${userId}/withdrawal`,
+        { reason }
+      );
+    }
+
+  previewPortfolioTransfer(body: {
+      sourceUserId: string;
+      targetUserId?: string;
+      scope: 'ALL' | 'BRANCH' | 'SELECTION';
+      branchIds?: string[];
+      clientIds?: string[];
+      loanIds?: string[];
+    }) {
+      return this.http.post<PortfolioTransferPreview>(
+        `${this.base}/portfolio-transfers/preview`,
+        body
+      );
+    }
+
+  transferPortfolio(body: {
+      sourceUserId: string;
+      targetUserId: string;
+      scope: 'ALL' | 'BRANCH' | 'SELECTION';
+      branchIds?: string[];
+      clientIds?: string[];
+      loanIds?: string[];
+      reason: string;
+      idempotencyKey: string;
+    }) {
+      return this.http.post<PortfolioTransferResult>(
+        `${this.base}/portfolio-transfers`,
+        body
+      );
+    }
+
+  portfolioOfficerHistory(entityKind: 'CLIENT' | 'LOAN', entityId: string) {
+      return this.http.get<PortfolioOfficerHistoryEntry[]>(
+        `${this.base}/portfolio-officer-history/${entityKind.toLowerCase()}/${entityId}`
+      );
+    }
+}

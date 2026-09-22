@@ -1,0 +1,58 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="register-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="register-title">{{ editing ? 'Editar caja' : 'Nueva caja' }}</h2>
+        <p>
+          {{ editing
+            ? 'La sucursal no cambia: sus jornadas y cuadres quedaron ahí.'
+            : 'La moneda no se mezcla entre jornadas.' }}
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar formulario de caja"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #registerForm="ngForm" (ngSubmit)="submitted.emit(registerForm)">
+      <div class="modal-body form-grid">
+        <label class="full">Sucursal *
+          <select name="branchId" [(ngModel)]="draft.branchId" required
+            [disabled]="editing">
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branchContext.branches; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+          @if (editing) {
+            <small>Para mover una caja de sucursal, crea otra y archiva ésta.</small>
+          }
+        </label>
+        <label>Código *<input name="code" [(ngModel)]="draft.code" required minlength="2" maxlength="40" placeholder="CAJA-02"></label>
+        <label>Nombre *<input name="name" [(ngModel)]="draft.name" required minlength="2" maxlength="140" placeholder="Caja de recepción"></label>
+        <label>Tipo *
+          <select name="registerType" [(ngModel)]="draft.registerType" required>
+            <option value="PHYSICAL">Física</option>
+            <option value="VIRTUAL">Virtual</option>
+          </select>
+        </label>
+        <label>Moneda *<input name="currency" [(ngModel)]="draft.currency" required pattern="[A-Z]{3}" maxlength="3"></label>
+        <label class="check-row full"><input type="checkbox" name="isDefault" [(ngModel)]="draft.isDefault"> Predeterminada para la sucursal y moneda</label>
+        <!--
+          El motivo solo se pide al editar: crear una caja ya queda en la
+          auditoría con todos sus datos, pero un cambio sin explicación deja
+          la pista incompleta.
+        -->
+        @if (editing) {
+          <label class="full">Motivo del cambio *
+            <input name="reason" [(ngModel)]="draft.reason" required
+              minlength="3" maxlength="500"
+              placeholder="Se renombra por apertura de la segunda ventanilla">
+          </label>
+        }
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Guardando…' : (editing ? 'Guardar cambios' : 'Crear caja') }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

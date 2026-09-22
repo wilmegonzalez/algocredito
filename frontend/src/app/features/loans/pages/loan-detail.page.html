@@ -1,0 +1,145 @@
+    @if (loading) {
+      <div class="detail-skeleton">
+        <div class="skeleton hero"></div>
+        <div class="skeleton panel"></div>
+      </div>
+    } @else if (loadError || !loan) {
+      <div class="load-error detail-error">
+        <span>{{ loadError || 'No encontramos este préstamo.' }}</span>
+        <button class="button secondary" (click)="load()">Reintentar</button>
+      </div>
+    } @else {
+      <app-loan-detail-header
+        [loan]="loan"
+        [canViewOperations]="canViewOperations"
+        [canEdit]="canEdit"
+        [editable]="editable"
+        [canApprove]="canApprove"
+        [reviewable]="reviewable"
+        [approvable]="approvable"
+        [canDisburse]="canDisburse"
+        [canRegisterPayment]="canRegisterPayment"
+        (actionRequested)="handleHeaderAction($event)" />
+
+      <div class="favorite-row">
+        <app-favorite-toggle
+          kind="LOAN"
+          [itemId]="loan.id"
+          [label]="'Préstamo ' + loan.loanNumber"
+          [caption]="loan.clientName"
+          [route]="'/prestamos/' + loan.id" />
+        <span>Fijar este préstamo en tus favoritos</span>
+      </div>
+
+      <section class="branch-context-card" aria-label="Sucursales del préstamo">
+        <div>
+          <span>Sucursal de origen</span>
+          <strong>{{ loan.originBranchName || 'Sucursal principal' }}</strong>
+          <small>Origen histórico del crédito.</small>
+        </div>
+        <div>
+          <span>Sucursal administradora</span>
+          <strong>{{ loan.servicingBranchName || 'Sucursal principal' }}</strong>
+          <small>Administra actualmente esta cartera.</small>
+        </div>
+        @if (canTransferBranch) {
+          <div class="branch-transfer">
+            <label>Nueva sucursal
+              <select [(ngModel)]="transferBranchId">
+                <option value="">Selecciona una sucursal</option>
+                @for (branch of branches; track branch.id) {
+                  @if (branch.id !== loan.servicingBranchId) {
+                    <option [value]="branch.id">{{ branch.name }}</option>
+                  }
+                }
+              </select>
+            </label>
+            <label>Motivo
+              <input [(ngModel)]="transferReason" maxlength="500"
+                placeholder="Explica por qué se transfiere">
+            </label>
+            <button class="button secondary" [disabled]="transferringBranch"
+              (click)="transferBranch()">
+              {{ transferringBranch ? 'Transfiriendo…' : 'Transferir cartera' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      <!--
+        Saldo, próxima cuota, mora y avance antes que nada: es lo que
+        contesta "¿cómo va este préstamo?" sin bajar a la amortización.
+      -->
+      <app-loan-overview-panel [loan]="loan" />
+
+      <app-quick-actions [actions]="quickActions"
+        label="Acciones rápidas del préstamo" />
+
+      <app-loan-summary [loan]="loan" />
+      <app-loan-history [loan]="loan" />
+
+      <!--
+        Historia completa: pagos, gestiones, promesas, documentos,
+        aprobaciones, desembolsos y cambios de responsable, reunidos desde
+        sus propias tablas. Sustituye al historial suelto de oficiales, que
+        era una porción de esto mismo.
+      -->
+      <app-entity-timeline entityKind="LOAN" [entityId]="loan.id" />
+
+      <app-amortization-schedule
+        [loanId]="loan.id"
+        [currency]="loan.currency" />
+
+      @if (canViewContracts) {
+        <app-loan-documents
+          [loanStatus]="loan.status"
+          [contracts]="contracts"
+          [documents]="documents"
+          [canManage]="canManageContracts"
+          [hasContractTemplate]="hasContractTemplate"
+          [canArchive]="canArchiveContracts"
+          [(documentType)]="documentType"
+          [(documentTitle)]="documentTitle"
+          [documentFile]="documentFile"
+          [uploadingDocument]="uploadingDocument"
+          (generateRequested)="generateContract()"
+          (contractFileRequested)="contractPdf($event.contract, $event.download)"
+          (contractPrintRequested)="printContract($event)"
+          (signedFileRequested)="signedContractCopy($event.contract, $event.download)"
+          (signRequested)="openSign($event)"
+          (signedCopySelected)="uploadSignedCopy($event.contract, $event.event)"
+          (archiveRequested)="openArchive($event.kind, $event.id, $event.label)"
+          (supportingFileSelected)="selectSupportingDocument($event)"
+          (supportingUploadRequested)="uploadSupportingDocument()"
+          (documentFileRequested)="openLoanDocument($event.document, $event.download)"
+          (documentPrintRequested)="printLoanDocument($event)" />
+      }
+
+      @if (canViewAudit) {
+        <app-loan-audit
+          [events]="auditEvents"
+          [total]="auditTotal"
+          [page]="auditPage"
+          [totalPages]="auditTotalPages"
+          (pageChange)="loadAuditPage($event)" />
+      }
+
+      @if (actionMode) {
+        <app-loan-action-dialog
+          [mode]="actionMode"
+          [loan]="loan"
+          [acting]="acting"
+          [actionError]="actionError"
+          (closeRequested)="closeAction()"
+          (submitted)="submitAction($event)" />
+      }
+
+      @if (archiveTarget) {
+        <app-loan-archive-dialog
+          [target]="archiveTarget"
+          [archiving]="archiving"
+          [archiveError]="archiveError"
+          (closeRequested)="closeArchive()"
+          (submitted)="archiveDocument($event)" />
+      }
+    }

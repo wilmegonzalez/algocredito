@@ -1,0 +1,33 @@
+export interface OrganizationPolicies {
+  requireClientDocument: boolean;
+  requireClientEmail: boolean;
+  requireClientAddress: boolean;
+  requireClientApproval: boolean;
+  ownerAutoApproveClients: boolean;
+  rejectedClientRetentionDays?: number;
+  minimumLoanAmount: number;
+  maximumLoanAmount: number;
+  defaultInterestRate: number;
+  defaultPaymentFrequency: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
+  allowPrincipalPrepayments: boolean;
+  requireLoanApproval: boolean;
+  ownerAutoApproveLoans: boolean;
+  minimumLoanApprovals: number;
+  doubleApprovalAbove: number | null;
+  requireOwnerApprovalAbove: number | null;
+  maxSessionDurationMinutes: number;
+  passwordMinimumLength?: number;
+  passwordRequireLowercase?: boolean;
+  passwordRequireUppercase?: boolean;
+  passwordRequireNumber?: boolean;
+  passwordRequireSpecial?: boolean;
+  accessScheduleEnabled: boolean;
+  accessStartTime: string;
+  accessEndTime: string;
+  accessDays: number[];
+  requireMfaForAllUsers: boolean;
+  requireIdentityDocumentForDisbursement?: boolean;
+  requireSignedContractForDisbursement?: boolean;
+  requireSignedContractCopyForDisbursement?: boolean;
+  policyChangeReason?: string;
+}

@@ -1,0 +1,61 @@
+{
+  "name": "algocredito-backend",
+  "version": "1.2.0",
+  "author": "Wilme Gonzalez",
+  "private": true,
+  "type": "module",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "test": "node --import tsx --test test/*.test.ts",
+    "test:build": "DOTENV_CONFIG_PATH=/dev/null DATABASE_URL='postgresql://build:build@127.0.0.1:1/build' JWT_SECRET='solo-para-compilar-no-es-un-secreto-real-0001' node --import tsx --test test/*.test.ts",
+    "test:postgres": "node --import dotenv/config scripts/run-postgres-tests.mjs",
+    "test:architecture": "node --import tsx --test test/architecture.test.ts",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "bench:perf": "tsx tools/perf-bench.ts",
+    "bench:explain": "tsx tools/perf-explain.ts",
+    "bench:http": "tsx tools/http-bench.ts",
+    "test:db:clean": "node scripts/clean-test-database.mjs",
+    "test:db:clean:check": "node scripts/clean-test-database.mjs --dry-run",
+    "posttest:postgres": "node scripts/clean-test-database.mjs",
+    "pretest": "node scripts/clean-test-database.mjs",
+    "posttest": "node scripts/clean-test-database.mjs",
+    "pretest:postgres": "node scripts/clean-test-database.mjs",
+    "seed:local": "node --import tsx scripts/seed-local-account.ts",
+    "seed:overdue-loan": "node --import tsx scripts/seed-overdue-loan.ts"
+  },
+  "dependencies": {
+    "@apple/app-store-server-library": "^3.1.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "fflate": "^0.8.3",
+    "google-auth-library": "^10.9.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "otpauth": "^9.5.1",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/morgan": "^1.9.9",
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "@types/qrcode": "^1.5.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.5.4"
+  }
+}

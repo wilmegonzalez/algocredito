@@ -1,0 +1,133 @@
+<section class="surface audits-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Arqueos sorpresa</h2>
+      <p>
+        Conteo físico de cajeros, oficiales y bóvedas sin cerrar la jornada. Mientras el arqueo
+        está en curso, la caja o bóveda queda bloqueada para operaciones nuevas. Las diferencias
+        se envían al flujo de sobrantes y faltantes; nunca se corrigen editando movimientos.
+      </p>
+    </div>
+    @if (canRequest) {
+      <button class="button secondary" type="button" (click)="requestCreationRequested.emit()">
+        <lucide-icon [img]="icons.Plus" [size]="16" /> Iniciar arqueo
+      </button>
+    }
+  </div>
+
+  @if (error) {
+    <app-api-error class="form-error-block" [error]="error" />
+  }
+
+  <div class="audits-filters">
+    <label>
+      <span>Estado</span>
+      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
+        <option value="">Todos</option>
+        <option value="OPEN">En conteo</option>
+        <option value="DECLARED">Conteo declarado</option>
+        <option value="RESOLVED">Resueltos</option>
+        <option value="CANCELLED">Cancelados</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (audits.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>CÓDIGO</th>
+            <th>TIPO</th>
+            <th>OBJETIVO</th>
+            <th>ESPERADO</th>
+            <th>DECLARADO</th>
+            <th>DIFERENCIA</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (audit of audits; track audit.id) {
+            <tr>
+              <td>
+                <strong>{{ audit.auditCode }}</strong>
+                <small class="cell-subtle">{{ audit.startedAt | appDate:'dateTime' }}</small>
+              </td>
+              <td>{{ typeLabel(audit.auditType) }}</td>
+              <td>
+                {{ target(audit) }}
+                <small class="cell-subtle">{{ audit.branchName }}</small>
+              </td>
+              <td class="amount">{{ audit.expectedAmount ?? '—' }}</td>
+              <td class="amount">{{ audit.declaredAmount ?? '—' }}</td>
+              <td class="amount" [class.mismatch]="audit.differenceAmount && audit.differenceAmount !== '0.00'">
+                {{ audit.differenceAmount ?? '—' }}
+              </td>
+              <td>
+                <app-status-badge [value]="audit.status" />
+                @if (locked(audit)) {
+                  <small class="locked-note">
+                    <lucide-icon [img]="icons.Lock" [size]="12" /> Operaciones bloqueadas
+                  </small>
+                }
+                @if (audit.result) {
+                  <small class="cell-subtle">{{ resultLabel(audit.result) }}</small>
+                }
+              </td>
+              <td class="row-actions">
+                @if (canDeclare(audit)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="countRequested.emit(audit)">Declarar conteo</button>
+                }
+                @if (canResolveAudit(audit)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="resolutionRequested.emit(audit)">Resolver</button>
+                }
+                @if (canSign(audit)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="beginSignature(audit)">Aceptar</button>
+                }
+                @if (canCancel(audit)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="cancelRequested.emit(audit)">Cancelar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body">
+      <p class="empty-note">
+        <lucide-icon [img]="icons.ClipboardCheck" [size]="16" />
+        No hay arqueos registrados.
+      </p>
+    </div>
+  }
+
+  @if (signingAudit) {
+    <div class="signature-panel">
+      <h3>Aceptar el arqueo {{ signingAudit.auditCode }}</h3>
+      <p>
+        Tu aceptación queda firmada con tu nombre y la hora del servidor. Se registra una sola
+        vez y no se edita.
+      </p>
+      <label>
+        <span>Observación (opcional)</span>
+        <input type="text" [(ngModel)]="signatureNote" maxlength="1000">
+      </label>
+      <div class="panel-actions">
+        <button class="button secondary" type="button" (click)="cancelSignature()">
+          <lucide-icon [img]="icons.X" [size]="16" /> Cancelar
+        </button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="confirmSignature()">
+          Registrar aceptación
+        </button>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,313 @@
+    <section class="surface amortization">
+      <header class="schedule-heading">
+        <div>
+          <h2>Tabla de amortización</h2>
+          <p>Condiciones pactadas, cronograma vigente y ejecución real por cuota.</p>
+        </div>
+        <div class="export-actions">
+          <button type="button" (click)="exportPdf(false)" [disabled]="loading || exporting">
+            Ver PDF
+          </button>
+          <button type="button" (click)="exportPdf(true)" [disabled]="loading || exporting">
+            {{ exporting ? 'Preparando…' : 'Descargar PDF' }}
+          </button>
+          <button type="button" (click)="printPdf()" [disabled]="loading || exporting">
+            Imprimir
+          </button>
+        </div>
+      </header>
+
+      <nav class="workspace-navigation schedule-workspace-navigation" role="tablist" aria-label="Vista del cronograma">
+        @for (option of viewOptions; track option.code) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="view === option.code"
+            [class.active]="view === option.code"
+            (click)="selectView(option.code)">
+            <strong>{{ option.label }}</strong>
+            <small>{{ option.description }}</small>
+          </button>
+        }
+      </nav>
+
+      <form class="schedule-filters" (ngSubmit)="load()">
+        <label>
+          Estado
+          <select name="status" [(ngModel)]="status">
+            @for (option of statusOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Vencimiento desde
+          <input type="date" name="from" [(ngModel)]="from">
+        </label>
+        <label>
+          Vencimiento hasta
+          <input type="date" name="to" [(ngModel)]="to">
+        </label>
+        <button class="filter-button" type="submit" [disabled]="loading">Aplicar filtros</button>
+        <button class="clear-button" type="button" (click)="clearFilters()" [disabled]="loading">
+          Limpiar
+        </button>
+      </form>
+
+      @if (loading) {
+        <div class="schedule-loading" aria-live="polite">
+          <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
+          <p>Cargando tabla de amortización…</p>
+        </div>
+      } @else if (error) {
+        <div class="schedule-error" role="alert">
+          <strong>No pudimos cargar la tabla de amortización.</strong>
+          <span>{{ error }}</span>
+          <button type="button" (click)="load()">Intentar de nuevo</button>
+        </div>
+      } @else if (data) {
+        <div class="view-note">
+          <strong>{{ activeView?.label }}</strong>
+          <span>{{ activeView?.description }}</span>
+          <small>Fecha operativa: {{ dateOnly(data.loan.operationalDate) }} · Moneda: {{ data.loan.currency }}</small>
+        </div>
+
+        @if (data.versions.length > 1) {
+          <details class="version-history">
+            <summary>Historial de versiones y operaciones ({{ data.versions.length }})</summary>
+            <div>
+              @for (version of data.versions; track version.id) {
+                <article>
+                  <strong>{{ version.label }}</strong>
+                  <span>{{ dateTime(version.effectiveAt) }}</span>
+                  @if (version.reason) { <small>{{ version.reason }}</small> }
+                  @if (version.resultingLoanId) {
+                    <a [routerLink]="['/prestamos', version.resultingLoanId]">
+                      Abrir {{ version.resultingLoanNumber || 'préstamo resultante' }}
+                    </a>
+                  }
+                </article>
+              }
+            </div>
+          </details>
+        }
+
+        @if (view === 'EXECUTION' && data.loanMovements.length) {
+          <details class="loan-movements">
+            <summary>Abonos a capital y liquidaciones ({{ data.loanMovements.length }})</summary>
+            <div>
+              @for (movement of data.loanMovements; track movement.paymentId) {
+                <article [class.voided]="movement.status === 'VOIDED'">
+                  <div>
+                    <strong>{{ movement.receiptNumber }}</strong>
+                    <span>{{ dateTime(movement.paymentDate) }} · {{ movement.receivedBy }}</span>
+                  </div>
+                  <strong>{{ money(movement.amount) }}</strong>
+                  <span>
+                    {{ principalMovementLabel(movement) }}
+                    · {{ movement.status === 'VOIDED' ? 'Revertido' : 'Confirmado' }}
+                  </span>
+                </article>
+              }
+            </div>
+          </details>
+        }
+
+        @if (data.items.length) {
+          <div class="table-wrap" tabindex="0" aria-label="Tabla desplazable de amortización">
+            <table class="amortization-table">
+              <thead>
+                <tr>
+                  <th aria-label="Detalle"></th>
+                  <th>CUOTA</th>
+                  <th>VENCIMIENTO</th>
+                  <th><abbr title="Capital pendiente antes de aplicar esta cuota">SALDO INICIAL</abbr></th>
+                  <th><abbr title="Parte programada que reduce el capital">CAPITAL</abbr></th>
+                  <th><abbr title="Interés ordinario programado">INTERÉS</abbr></th>
+                  <th><abbr title="Seguro, comisión u otros cargos programados">CARGOS</abbr></th>
+                  <th><abbr title="Penalidad causada según la política del producto y la fecha operativa">MORA CAUSADA</abbr></th>
+                  <th>TOTAL CUOTA</th>
+                  <th>PAGADO</th>
+                  <th>CAPITAL PAGADO</th>
+                  <th>INTERÉS PAGADO</th>
+                  <th>MORA PAGADA</th>
+                  <th>CARGOS PAGADOS</th>
+                  <th>PENDIENTE</th>
+                  <th>SALDO CAPITAL</th>
+                  <th>ÚLTIMO PAGO</th>
+                  <th>DÍAS ATRASO</th>
+                  <th>ESTADO</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.items; track item.id) {
+                  <tr
+                    [class.overdue-row]="item.isOverdue"
+                    [class.partial-row]="item.isPartial"
+                    [attr.aria-label]="'Cuota ' + item.installmentNumber + ', ' + statusLabel(item.status)">
+                    <td data-label="Detalle">
+                      <button
+                        class="expand-button"
+                        type="button"
+                        [attr.aria-expanded]="expanded.has(item.id)"
+                        [attr.aria-controls]="'movements-' + item.id"
+                        [disabled]="!item.movements.length"
+                        (click)="toggle(item.id)">
+                        {{ expanded.has(item.id) ? '−' : '+' }}
+                        <span class="sr-only">
+                          {{ expanded.has(item.id) ? 'Ocultar' : 'Mostrar' }} movimientos de cuota {{ item.installmentNumber }}
+                        </span>
+                      </button>
+                    </td>
+                    <td data-label="Cuota"><strong>#{{ item.installmentNumber }}</strong></td>
+                    <td data-label="Vencimiento">{{ dateOnly(item.dueDate) }}</td>
+                    <td data-label="Saldo inicial">{{ money(item.openingPrincipalBalance) }}</td>
+                    <td data-label="Capital">{{ money(item.scheduledPrincipal) }}</td>
+                    <td data-label="Interés">{{ money(item.scheduledInterest) }}</td>
+                    <td data-label="Cargos">{{ money(item.scheduledCharges) }}</td>
+                    <td data-label="Mora causada">
+                      {{ money(item.lateFeeAccrued) }}
+                      <!--
+                        Causada y pendiente son cifras distintas. Sin decirlo,
+                        una mora ya perdonada seguía leyéndose como deuda y el
+                        botón desaparecía sin explicación.
+                      -->
+                      @if (item.lateFeeWaived && item.lateFeeWaived > 0) {
+                        <span class="fee-tag waived">
+                          Condonada {{ money(item.lateFeeWaived) }}
+                        </span>
+                      }
+                      @if (canWaiveLateFee && outstandingLateFee(item) > 0) {
+                        <button type="button" class="link-button"
+                          (click)="openWaiver(item)"
+                          [attr.aria-label]="'Condonar la mora de la cuota ' + item.installmentNumber">
+                          Condonar
+                        </button>
+                      } @else if (
+                        item.lateFeeAccrued > 0
+                        && outstandingLateFee(item) === 0
+                        && !item.lateFeeWaived
+                      ) {
+                        <!-- Cobrada, no perdonada: cuando hay condonación la
+                             etiqueta anterior ya lo explica. -->
+                        <span class="fee-tag settled">Cobrada</span>
+                      }
+                    </td>
+                    <td data-label="Total cuota" class="strong-money">{{ money(item.scheduledTotal) }}</td>
+                    <td data-label="Pagado" class="paid-money">{{ money(item.paidAmount) }}</td>
+                    <td data-label="Capital pagado">{{ money(item.paidPrincipal) }}</td>
+                    <td data-label="Interés pagado">{{ money(item.paidInterest) }}</td>
+                    <td data-label="Mora pagada">{{ money(item.paidLateFee) }}</td>
+                    <td data-label="Cargos pagados">{{ money(item.paidCharges) }}</td>
+                    <td data-label="Pendiente" class="strong-money">{{ money(item.remainingAmount) }}</td>
+                    <td data-label="Saldo capital">{{ money(item.principalBalanceAfter) }}</td>
+                    <td data-label="Último pago">{{ item.lastPaymentAt ? dateTime(item.lastPaymentAt) : '—' }}</td>
+                    <td data-label="Días de atraso">
+                      {{ item.daysOverdue || '—' }}
+                      @if (item.daysOverdue) { <span class="sr-only">días</span> }
+                    </td>
+                    <td data-label="Estado">
+                      <app-status-badge [value]="item.status" [label]="statusLabel(item.status)" />
+                      @if (item.isPartial && item.status !== 'PARTIAL') {
+                        <small class="secondary-state">Pago parcial</small>
+                      }
+                    </td>
+                  </tr>
+                  @if (expanded.has(item.id)) {
+                    <tr class="movement-row" [id]="'movements-' + item.id">
+                      <td colspan="19">
+                        <div class="movement-list">
+                          <h3>Pagos y movimientos de la cuota #{{ item.installmentNumber }}</h3>
+                          @for (movement of item.movements; track movement.id) {
+                            <article [class.voided]="movement.status === 'VOIDED'">
+                              <div>
+                                <strong>{{ movement.receiptNumber }}</strong>
+                                <span>{{ dateTime(movement.paymentDate) }} · {{ movement.receivedBy }}</span>
+                              </div>
+                              <div class="movement-breakdown">
+                                <span>Total <strong>{{ money(movement.amount) }}</strong></span>
+                                <span>Capital <strong>{{ money(movement.principalAmount) }}</strong></span>
+                                <span>Interés <strong>{{ money(movement.interestAmount) }}</strong></span>
+                                <span>Mora <strong>{{ money(movement.lateFeeAmount) }}</strong></span>
+                                <span>Cargos <strong>{{ money(movement.chargesAmount) }}</strong></span>
+                              </div>
+                              <span class="movement-state">
+                                {{ movement.status === 'VOIDED' ? 'Pago revertido' : 'Pago confirmado' }}
+                              </span>
+                              @if (movement.voidReason) {
+                                <small>Motivo: {{ movement.voidReason }}</small>
+                              }
+                            </article>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4"><strong>Totales filtrados</strong></td>
+                  <td>{{ total('scheduledPrincipal') }}</td>
+                  <td>{{ total('scheduledInterest') }}</td>
+                  <td>{{ total('scheduledCharges') }}</td>
+                  <td>{{ total('lateFeeAccrued') }}</td>
+                  <td>{{ total('scheduledTotal') }}</td>
+                  <td>{{ total('paidAmount') }}</td>
+                  <td>{{ total('paidPrincipal') }}</td>
+                  <td>{{ total('paidInterest') }}</td>
+                  <td>{{ total('paidLateFee') }}</td>
+                  <td>{{ total('paidCharges') }}</td>
+                  <td>{{ total('remainingAmount') }}</td>
+                  <td colspan="4"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="table-help">
+            Los totales pertenecen únicamente a {{ data.loan.currency }}. Desplaza horizontalmente para consultar todas las columnas.
+          </p>
+        } @else {
+          <div class="schedule-empty">
+            <strong>No hay cuotas para estos filtros.</strong>
+            <span>Prueba otro estado o rango de vencimiento.</span>
+            <button type="button" (click)="clearFilters()">Limpiar filtros</button>
+          </div>
+        }
+      }
+    </section>
+
+@if (waiving) {
+  <div class="modal-backdrop" (click)="closeWaiver()">
+    <section class="modal surface" (click)="$event.stopPropagation()"
+      role="dialog" aria-modal="true" aria-labelledby="titulo-condonar">
+      <h2 id="titulo-condonar">Condonar mora de la cuota #{{ waiving.number }}</h2>
+      <p class="muted">
+        Mora pendiente: <strong>{{ money(waiving.accrued) }}</strong>.
+        Queda registrado con tu nombre y no se puede deshacer: una condonación
+        equivocada se corrige con otra, no borrando el rastro.
+      </p>
+      <div class="form-grid">
+        <label>Monto a condonar *
+          <input name="waiveAmount" type="number" min="0.01" step="0.01"
+            [max]="waiving.accrued" [(ngModel)]="waiveAmount">
+        </label>
+        <label class="full">Motivo *
+          <textarea name="waiveReason" rows="2" maxlength="1000"
+            [(ngModel)]="waiveReason"
+            placeholder="Por qué se perdona esta mora"></textarea>
+        </label>
+      </div>
+      @if (waiveError) { <p class="field-error" role="alert">{{ waiveError }}</p> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="closeWaiver()">
+          Cancelar
+        </button>
+        <button class="button primary" type="button"
+          [disabled]="savingWaiver" (click)="confirmWaiver()">
+          {{ savingWaiver ? 'Condonando…' : 'Condonar mora' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

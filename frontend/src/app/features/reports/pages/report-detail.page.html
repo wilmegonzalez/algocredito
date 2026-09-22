@@ -1,0 +1,228 @@
+@if (notFound) {
+  <app-empty-state
+    title="Ese reporte no existe"
+    message="Puede que haya cambiado de nombre o que tu acceso ya no lo incluya."
+    [icon]="icons.ChartNoAxesCombined"
+    tone="ATTENTION"
+  >
+    <a class="button primary" routerLink="/reportes">Volver al catálogo</a>
+  </app-empty-state>
+} @else {
+  <app-page-header
+    [eyebrow]="'REPORTES' + (data ? ' · ' + data.report.title : '')"
+    [title]="definition?.title ?? 'Cargando reporte…'"
+    [description]="definition?.description ?? ''"
+  >
+    <a class="button secondary" routerLink="/reportes">
+      <lucide-icon [img]="icons.ArrowLeft" [size]="16" /> Catálogo
+    </a>
+    @if (definition) {
+      <app-favorite-toggle
+        kind="REPORT"
+        [itemId]="definition.code"
+        [label]="definition.title"
+        [route]="'/reportes/' + slug"
+      />
+    }
+    @if (definition?.canExport) {
+      @for (format of definition.exportFormats; track format) {
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="!!exporting || loading || !rows.length"
+          (click)="export(format === 'pdf' ? 'pdf' : 'xlsx')"
+          [title]="!rows.length ? 'No hay filas que exportar' : 'Exporta el reporte completo, no solo esta página'"
+        >
+          <lucide-icon
+            [img]="format === 'pdf' ? icons.FileText : icons.FileSpreadsheet"
+            [size]="16"
+          />
+          {{ exporting === format ? 'Exportando…' : format.toUpperCase() }}
+        </button>
+      }
+    }
+  </app-page-header>
+
+  <!--
+    Los filtros van plegados por omisión. Desplegados ocupan la mitad de la
+    pantalla antes de que se vea un solo dato, y la mayoría de las consultas
+    salen con el período por defecto que ya trae el servidor.
+  -->
+  @if (definition && appliedCount >= 0) {
+    <section class="surface report-filters">
+      <button
+        class="filters-toggle"
+        type="button"
+        [attr.aria-expanded]="filtersOpen"
+        (click)="filtersOpen = !filtersOpen"
+      >
+        <lucide-icon [img]="icons.SlidersHorizontal" [size]="16" />
+        <span>Filtros</span>
+        @if (appliedCount) { <em>{{ appliedCount }}</em> }
+        @if (data) {
+          <small>{{ data.period.from }} — {{ data.period.to }}</small>
+        }
+      </button>
+
+      @if (filtersOpen) {
+        <div class="filters-body">
+          <div class="form-grid">
+            @if (shows('dates')) {
+              <label>Desde
+                <input type="date" name="from" [(ngModel)]="filters.from">
+              </label>
+              <label>Hasta
+                <input type="date" name="to" [(ngModel)]="filters.to">
+              </label>
+            }
+            @if (shows('branch') && data?.options?.branches?.length) {
+              <label>Sucursal
+                <select name="branchId" [(ngModel)]="filters.branchId">
+                  <option value="">Todas</option>
+                  @for (branch of data.options.branches; track branch.id) {
+                    <option [value]="branch.id">{{ branch.name }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (shows('product') && data?.options?.products?.length) {
+              <label>Producto
+                <select name="productId" [(ngModel)]="filters.productId">
+                  <option value="">Todos</option>
+                  @for (product of data.options.products; track product.id) {
+                    <option [value]="product.id">{{ product.name }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (shows('status')) {
+              <label>Estado
+                <select name="status" [(ngModel)]="filters.status">
+                  <option value="">Todos</option>
+                  @for (status of data?.options?.statuses ?? []; track status) {
+                    <option [value]="status">{{ label(status) }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (shows('user') && data?.options?.users?.length) {
+              <label>Cobrador o usuario
+                <select name="userId" [(ngModel)]="filters.userId">
+                  <option value="">Todos</option>
+                  @for (user of data.options.users; track user.id) {
+                    <option [value]="user.id">{{ user.name }}</option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+          <div class="filters-actions">
+            <button class="button secondary" type="button" (click)="clearFilters()">
+              Limpiar
+            </button>
+            <button class="button primary" type="button" (click)="applyFilters()">
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (shows('search')) {
+    <label class="search-box report-search">
+      <lucide-icon [img]="icons.Search" [size]="16" />
+      <input
+        name="reportRowSearch"
+        [ngModel]="filters.search"
+        (ngModelChange)="updateSearch($event)"
+        placeholder="Buscar dentro del reporte…"
+        aria-label="Buscar dentro del reporte"
+      >
+    </label>
+  }
+
+  @if (loadError) {
+    <div class="load-error">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <!--
+    El resumen antes que la tabla: responde de un vistazo, y quien solo
+    necesitaba la cifra no baja a leer trescientas filas.
+  -->
+  @if (summary.length && !loading) {
+    <div class="kpi-grid">
+      @for (item of summary; track item.label) {
+        <article class="kpi-card">
+          <small>{{ item.label }}</small>
+          <strong>{{ summaryValue(item) }}</strong>
+        </article>
+      }
+    </div>
+  }
+
+  @if (loading) {
+    <section class="surface">
+      <div class="surface-body table-skeleton">
+        @for (row of [1,2,3,4,5,6,7,8]; track row) {
+          <div class="skeleton-row"></div>
+        }
+      </div>
+    </section>
+  } @else if (rows.length) {
+    <section class="surface">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              @for (column of columns; track column.key) {
+                <th [class.numeric]="alignRight(column)">{{ column.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track $index) {
+              <tr>
+                @for (column of columns; track column.key) {
+                  <td [class.numeric]="alignRight(column)">
+                    @if (isStatus(column)) {
+                      <app-status-badge [value]="statusOf(row, column)" />
+                    } @else {
+                      {{ cell(row, column) }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (data) {
+        <app-pagination-bar
+          [page]="data.pagination.page"
+          [totalPages]="data.pagination.totalPages"
+          [total]="data.pagination.total"
+          noun="filas"
+          (pageChange)="goToPage($event)"
+        />
+      }
+    </section>
+  } @else if (!loadError) {
+    <app-empty-state
+      title="Sin resultados en este período"
+      message="Ajusta las fechas o quita algún filtro para ampliar la consulta."
+      [icon]="icons.ChartNoAxesCombined"
+      tone="NEUTRAL"
+      note="El reporte funciona: simplemente no hay registros que cumplan lo que pediste."
+    >
+      @if (appliedCount) {
+        <button class="button secondary" type="button" (click)="clearFilters()">
+          Limpiar filtros
+        </button>
+      }
+    </app-empty-state>
+  }
+}

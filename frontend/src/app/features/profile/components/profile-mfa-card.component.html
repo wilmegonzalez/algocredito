@@ -1,0 +1,87 @@
+<section class="surface mfa-card">
+  <div class="card-heading">
+    <span class="heading-icon security"><lucide-icon [img]="shieldCheck" [size]="20" /></span>
+    <div>
+      <h2>Autenticación multifactor</h2>
+      <p>Protege el inicio de sesión con una aplicación de autenticación y códigos de recuperación.</p>
+    </div>
+    @if (status) {
+      <span class="mfa-state" [class.active]="status.enabled">
+        {{ status.enabled ? 'ACTIVO' : (status.requiredByOrganization ? 'OBLIGATORIO' : 'INACTIVO') }}
+      </span>
+    }
+  </div>
+
+  @if (enrollment) {
+    <div class="mfa-enrollment">
+      <img [src]="enrollment.qrCodeDataUrl" alt="Código QR para configurar MFA">
+      <div>
+        <h3>{{ replacement ? 'Escanea el QR del nuevo autenticador' : 'Escanea el código' }}</h3>
+        <p>También puedes escribir esta clave manualmente:</p>
+        <code>{{ enrollment.manualKey }}</code>
+        <form #mfaConfirmForm="ngForm" (ngSubmit)="confirmRequested.emit(mfaConfirmForm)">
+          <label>Código de 6 dígitos *
+            <input name="mfaConfirmCode" [(ngModel)]="model.code" required pattern="[0-9]{6}"
+              maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+          </label>
+          <button class="button primary" [disabled]="loading || mfaConfirmForm.invalid">Confirmar activación</button>
+        </form>
+      </div>
+    </div>
+  } @else if (recoveryCodes.length) {
+    <div class="mfa-recovery">
+      <h3>Guarda tus códigos ahora</h3>
+      <p>No volverán a mostrarse y cada uno funciona una sola vez.</p>
+      <div class="recovery-grid">
+        @for (code of recoveryCodes; track code) { <code>{{ code }}</code> }
+      </div>
+      <span class="mfa-buttons">
+        <button type="button" class="button secondary" (click)="copyRequested.emit()">Copiar</button>
+        <button type="button" class="button secondary" (click)="downloadRequested.emit()">Descargar</button>
+        <button type="button" class="button primary" (click)="recoveryCodesDismissed.emit()">Ya los guardé</button>
+      </span>
+    </div>
+  } @else if (status?.enabled) {
+    <div class="mfa-summary">
+      <div>
+        <strong>La autenticación multifactor protege esta cuenta</strong>
+        <small>
+          {{ status.remainingRecoveryCodes }} códigos disponibles ·
+          Último uso {{ status.lastUsedAt ? (status.lastUsedAt | appDate:'mediumDateTime') : 'sin uso registrado' }}
+        </small>
+      </div>
+      <form #mfaActionForm="ngForm" (ngSubmit)="regenerateRequested.emit(mfaActionForm)">
+        <label>Contraseña actual *
+          <input name="mfaPassword" type="password" [(ngModel)]="model.password" required autocomplete="current-password">
+        </label>
+        <label>Código de autenticación *
+          <input name="mfaCode" [(ngModel)]="model.code" required pattern="[0-9]{6}" maxlength="6"
+            inputmode="numeric" autocomplete="one-time-code">
+        </label>
+        <span class="mfa-buttons">
+          <button class="button secondary" [disabled]="loading || mfaActionForm.invalid">Regenerar códigos</button>
+          <button type="button" class="button secondary" [disabled]="loading"
+            (click)="replacementRequested.emit(mfaActionForm)">Cambiar autenticador</button>
+          @if (!status.requiredByOrganization) {
+            <button type="button" class="button danger" [disabled]="loading"
+              (click)="disableRequested.emit(mfaActionForm)">Desactivar autenticación</button>
+          }
+        </span>
+      </form>
+    </div>
+  } @else {
+    <form #mfaStartForm="ngForm" class="mfa-start" (ngSubmit)="startRequested.emit(mfaStartForm)">
+      <div>
+        <strong>Activa una segunda verificación</strong>
+        <small>Compatible con Google Authenticator, Microsoft Authenticator, 1Password y otras aplicaciones de autenticación.</small>
+      </div>
+      <label>Contraseña actual *
+        <input name="mfaStartPassword" type="password" [(ngModel)]="model.password" required autocomplete="current-password">
+      </label>
+      <button class="button primary" [disabled]="loading || mfaStartForm.invalid">
+        {{ loading ? 'Preparando…' : 'Activar autenticación multifactor' }}
+      </button>
+    </form>
+  }
+  @if (error) { <div class="form-error mfa-error">{{ error }}</div> }
+</section>

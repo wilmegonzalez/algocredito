@@ -1,0 +1,201 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal detail-modal" role="dialog" aria-modal="true"
+    aria-labelledby="goal-detail-title">
+    <header class="modal-header detail-header">
+      <div>
+        <span class="eyebrow">DETALLE AUDITABLE</span>
+        <h2 id="goal-detail-title">{{ goal.name }}</h2>
+        <div class="detail-goal-overview">
+          <span class="status" [class]="goal.status">{{ statusLabel() }}</span>
+          <span>{{ monthLabel() }}</span>
+          <span>{{ dateLabel(goal.startsOn) }} al {{ dateLabel(goal.endsOn) }}</span>
+          <span>{{ goal.currency }}</span>
+          <span>{{ scopeLabel() }}</span>
+        </div>
+      </div>
+      <button class="icon-button detail-close" data-dialog-close type="button"
+        (click)="closeDialog.emit()" aria-label="Cerrar detalle">
+        <lucide-icon [img]="icons.X" [size]="22" />
+      </button>
+    </header>
+
+    @if (loading && !detail) {
+      <div class="detail-loading" aria-live="polite">Calculando detalle…</div>
+    } @else if (detail) {
+      <section class="detail-financial-heading" aria-label="Resumen de la meta">
+        <div>
+          <small>RESULTADO ACTUAL</small>
+          <strong>{{ value(goal.progress.actualValue) }}</strong>
+        </div>
+        <div>
+          <small>OBJETIVO</small>
+          <strong>{{ value(goal.progress.targetValue) }}</strong>
+        </div>
+        <div>
+          <small>CUMPLIMIENTO</small>
+          <strong>{{ goal.progress.percentage | number:'1.0-1' }} %</strong>
+          @if (exceeded()) {
+            <span>Meta superada en {{ value(exceededValue()) }}</span>
+          }
+        </div>
+        <div>
+          <small>ÚLTIMA ACTUALIZACIÓN</small>
+          <strong>{{ goal.progress.lastUpdatedAt | appDate:'dateTime' }}</strong>
+        </div>
+      </section>
+
+      <div class="detail-summary">
+        <div><small>RESULTADO FILTRADO</small>
+          <strong>{{ value(detail.summary.metricValue) }}</strong></div>
+        <div><small>TOTAL INCLUIDO</small>
+          <strong>{{ money(detail.summary.includedAmount) }}</strong></div>
+        <div><small>PAGOS INCLUIDOS</small>
+          <strong>{{ detail.summary.includedPaymentCount }}</strong></div>
+        <div><small>PRÉSTAMOS</small>
+          <strong>{{ detail.summary.includedLoanCount }}</strong></div>
+        <div><small>RESPONSABLES</small>
+          <strong>{{ detail.summary.responsibleCount }}</strong></div>
+        <div><small>SIN ATRIBUCIÓN</small>
+          <strong>{{ detail.summary.unassignedPaymentCount }}</strong></div>
+        <div><small>MONTO REVERTIDO</small>
+          <strong>{{ money(detail.summary.reversedAmount) }}</strong></div>
+      </div>
+    }
+
+    <form class="detail-filter-form" (ngSubmit)="applyFilters.emit()"
+      aria-label="Filtros del detalle auditable">
+      <div class="detail-filters">
+        <label><span>Buscar cliente, préstamo o recibo</span>
+          <input name="detailSearch" [(ngModel)]="filters.search"
+            placeholder="Nombre, préstamo o recibo" autocomplete="off">
+        </label>
+        <label><span>Responsable atribuido</span>
+          <select name="detailResponsible" [(ngModel)]="filters.responsibleUserId">
+            <option value="">Todos</option>
+            @for (user of options?.users || []; track user.id) {
+              <option [value]="user.id">{{ user.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Estado del pago</span>
+          <select name="detailStatus" [(ngModel)]="filters.status">
+            <option value="">Todos</option>
+            <option value="CONFIRMED">Confirmado</option>
+            <option value="VOIDED">Anulado o revertido</option>
+          </select>
+        </label>
+        <label><span>Canal</span>
+          <select name="detailChannel" [(ngModel)]="filters.channel">
+            <option value="">Todos</option>
+            <option value="CASH">Efectivo</option>
+            <option value="TRANSFER">Transferencia</option>
+            <option value="CARD">Tarjeta</option>
+            <option value="OTHER">Otro</option>
+          </select>
+        </label>
+        <label><span>Tipo de importe</span>
+          <select name="detailPaymentType" [(ngModel)]="filters.paymentType">
+            <option value="">Todos</option>
+            <option value="INSTALLMENT">Pago de cuota</option>
+            <option value="PRINCIPAL">Abono a capital</option>
+          </select>
+        </label>
+        <label class="check-filter">
+          <input name="detailUnassigned" type="checkbox"
+            [(ngModel)]="filters.unassignedOnly">
+          <span>Solo pagos sin atribución</span>
+        </label>
+        <label><span>Desde</span>
+          <input name="detailFrom" type="date" [(ngModel)]="filters.from"
+            [min]="goal.startsOn" [max]="goal.endsOn">
+        </label>
+        <label><span>Hasta</span>
+          <input name="detailTo" type="date" [(ngModel)]="filters.to"
+            [min]="goal.startsOn" [max]="goal.endsOn">
+        </label>
+      </div>
+      @if (filterError) {
+        <p class="field-error" role="alert">{{ filterError }}</p>
+      }
+      <div class="detail-filter-actions">
+        <button class="button secondary small" type="button"
+          [disabled]="loading" (click)="clearFilters.emit()">
+          Limpiar filtros
+        </button>
+        <button class="button primary small" type="submit" [disabled]="loading">
+          {{ loading ? 'Aplicando…' : 'Aplicar filtros' }}
+        </button>
+      </div>
+    </form>
+
+    @if (error) {
+      <div class="load-error detail-load-error" role="alert">
+        <span>{{ error }}</span>
+        <button class="button secondary small" type="button"
+          [disabled]="loading" (click)="retry.emit()">Reintentar</button>
+      </div>
+    }
+
+    @if (detail) {
+      <div class="detail-table-wrap" [class.updating]="loading">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha operativa</th><th>Cliente</th><th>Préstamo / recibo</th>
+              <th>Monto</th><th>Capital</th><th>Interés</th><th>Mora</th>
+              <th>Cargos</th><th>Estado del pago</th><th>Canal</th>
+              <th>Cobrado por</th><th>Registrado por</th>
+              <th>Responsable atribuido</th><th>Reversión</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (payment of detail.items; track payment.paymentId) {
+              <tr>
+                <td data-label="Fecha operativa"><strong>{{ dateLabel(payment.operationalDate) }}</strong></td>
+                <td data-label="Cliente"><strong>{{ payment.clientName }}</strong></td>
+                <td data-label="Préstamo / recibo">
+                  <strong>{{ payment.loanNumber }}</strong><small>{{ payment.receiptNumber }}</small></td>
+                <td data-label="Monto"><strong>{{ money(payment.amount, payment.currency) }}</strong></td>
+                <td data-label="Capital">{{ money(payment.principal, payment.currency) }}</td>
+                <td data-label="Interés">{{ money(payment.interest, payment.currency) }}</td>
+                <td data-label="Mora">{{ money(payment.lateFee, payment.currency) }}</td>
+                <td data-label="Cargos">{{ money(payment.charges, payment.currency) }}</td>
+                <td data-label="Estado del pago">
+                  <span class="status" [class.ACTIVE]="payment.paymentStatus === 'CONFIRMED'"
+                    [class.CANCELED]="payment.paymentStatus === 'VOIDED'">
+                    {{ paymentStatus(payment.paymentStatus) }}
+                  </span>
+                  <small>{{ payment.inclusionReason }}</small>
+                </td>
+                <td data-label="Canal">{{ channel(payment.channel) }}</td>
+                <td data-label="Cobrado por">{{ payment.collectedByName || 'No indicado' }}</td>
+                <td data-label="Registrado por">{{ payment.recordedByName || 'No disponible' }}</td>
+                <td data-label="Responsable atribuido">
+                  <strong>{{ payment.attributedToName || 'Sin asignar' }}</strong>
+                  <small>{{ payment.attributedRoleName ? role(payment.attributedRoleName) : '' }}</small>
+                  <small>{{ payment.attributionReason }}</small>
+                  @if (!payment.attributedToName && canManage) {
+                    <button class="link-button" type="button"
+                      (click)="regularize.emit(payment)">Regularizar atribución</button>
+                  }
+                </td>
+                <td data-label="Reversión">
+                  @if (payment.voidedAt) {
+                    <strong>{{ payment.voidedAt | appDate:'dateTime' }}</strong>
+                    <small>{{ payment.voidReason || 'Sin motivo disponible' }}</small>
+                  } @else { <span>No aplica</span> }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="14" class="empty-cell">No existen pagos para estos filtros.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <app-pagination-bar [page]="page" [totalPages]="detail.pagination.totalPages"
+        [total]="detail.pagination.total" [pageSize]="detail.pagination.limit" noun="pagos"
+        (pageChange)="pageChange.emit($event)" />
+    }
+  </section>
+</div>

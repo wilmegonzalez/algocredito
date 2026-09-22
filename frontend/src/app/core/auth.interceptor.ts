@@ -1,0 +1,319 @@
+import {
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpEvent,
+  HttpHandlerFn,
+  HttpInterceptorFn,
+  HttpRequest
+} from '@angular/common/http';
+import { inject, NgZone } from '@angular/core';
+import { Router } from '@angular/router';
+import {
+  catchError,
+  from,
+  Observable,
+  switchMap,
+  tap,
+  throwError,
+  TimeoutError,
+  timeout
+} from 'rxjs';
+import { DpopService } from './dpop.service';
+import { SessionService } from './session.service';
+import { TokenRefreshService } from './token-refresh.service';
+import { presentHttpError } from '../shared/utils/ui-error';
+import { BranchSelectionService } from './branch-selection.service';
+import { environment } from '../../environments/environment';
+import { moduloDeApiPath } from './plan-modules';
+
+const DPOP_RETRIED = new HttpContextToken<boolean>(() => false);
+const INITIAL_SESSION_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/bootstrap',
+  '/auth/select-organization',
+  '/auth/mfa/preauth/setup',
+  '/auth/mfa/preauth/verify'
+];
+const PUBLIC_PATHS = ['/platform/config', '/plans'];
+
+function normalizedUrl(url: string): URL {
+  return new URL(url, window.location.origin);
+}
+
+function normalizedPathname(url: URL): string {
+  const pathname = url.pathname;
+  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+}
+
+function apiUrl(path: string): URL {
+  return normalizedUrl(`${environment.apiUrl}${path}`);
+}
+
+function isApiRequest(url: string): boolean {
+  const candidate = normalizedUrl(url);
+  const base = normalizedUrl(environment.apiUrl);
+  const basePath = normalizedPathname(base);
+  const candidatePath = normalizedPathname(candidate);
+  return candidate.origin === base.origin
+    && (candidatePath === basePath || candidatePath.startsWith(`${basePath}/`));
+}
+
+function matchesApiPath(url: string, paths: readonly string[]): boolean {
+  const candidate = normalizedUrl(url);
+  return paths.some((path) => {
+    const expected = apiUrl(path);
+    return candidate.origin === expected.origin
+      && normalizedPathname(candidate) === normalizedPathname(expected);
+  });
+}
+
+function isInitialSessionRequest(url: string): boolean {
+  return matchesApiPath(url, INITIAL_SESSION_PATHS);
+}
+
+function isPublicRequest(url: string): boolean {
+  return matchesApiPath(url, PUBLIC_PATHS);
+}
+
+function prepareInitialRequest(
+  request: HttpRequest<unknown>,
+  dpop: DpopService
+): Promise<HttpRequest<unknown>> {
+  return (async () => {
+    const startsCredentialsFlow = matchesApiPath(request.url, [
+      '/auth/login',
+      '/auth/register',
+      '/auth/bootstrap'
+    ]);
+    const includesDeviceDescription =
+      startsCredentialsFlow
+      || matchesApiPath(request.url, ['/auth/select-organization']);
+
+    if (startsCredentialsFlow) {
+      await dpop.rotateKey();
+    }
+    const publicJwk = await dpop.publicJwk();
+    const body = {
+      ...(typeof request.body === 'object' && request.body !== null ? request.body : {}),
+      dpopPublicJwk: publicJwk,
+      ...(includesDeviceDescription ? { deviceName: dpop.deviceName() } : {})
+    };
+    const proof = await dpop.createProof({
+      method: request.method,
+      url: request.urlWithParams,
+      includeNonce: false
+    });
+    return request.clone({
+      body,
+      withCredentials: true,
+      setHeaders: { DPoP: proof }
+    });
+  })();
+}
+
+async function prepareProtectedRequest(
+  request: HttpRequest<unknown>,
+  session: SessionService,
+  refresh: TokenRefreshService,
+  dpop: DpopService
+): Promise<HttpRequest<unknown>> {
+  if (!session.accessToken() || session.accessTokenNeedsRefresh()) {
+    await refresh.refresh();
+  }
+  const accessToken = session.accessToken();
+  if (!accessToken) throw new Error('ACCESS_TOKEN_MISSING');
+  const proof = await dpop.createProof({
+    method: request.method,
+    url: request.urlWithParams,
+    accessToken
+  });
+  return request.clone({
+    withCredentials: true,
+    setHeaders: {
+      Authorization: `DPoP ${accessToken}`,
+      DPoP: proof
+    }
+  });
+}
+
+/**
+ * Tope de espera por petición.
+ *
+ * Una lectura que no llega en 20 s no va a llegar. Una escritura espera más
+ * que el propio servidor (30 s de `requestTimeout`): si el servidor la
+ * corta, la respuesta que llega es la suya —con su código— y no una
+ * suposición del navegador. Cortarla antes desde aquí dejaba un pago en
+ * estado desconocido con un mensaje que invitaba a repetirlo.
+ */
+const READ_TIMEOUT_MS = 20_000;
+const WRITE_TIMEOUT_MS = 35_000;
+
+function isReadMethod(method: string): boolean {
+  return ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+}
+
+function send(
+  request: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  dpop: DpopService
+): Observable<HttpEvent<unknown>> {
+  return next(request).pipe(
+    tap((event) => {
+      if ('headers' in event) {
+        void dpop.setNonce(event.headers.get('DPoP-Nonce'));
+      }
+    }),
+    timeout(isReadMethod(request.method) ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS)
+  );
+}
+
+/**
+ * Sin respuesta a una escritura no se sabe si se procesó: la red pudo
+ * perder la respuesta y no la petición. No se afirma «falló», y se pide
+ * comprobar antes de repetir. Un pago repetido con la misma clave de
+ * idempotencia no se duplica, pero otras operaciones no tienen esa red.
+ */
+const OPERATION_UNCERTAIN_MESSAGE = 'No recibimos respuesta del servidor y no sabemos si la operación se procesó. '
+  + 'Comprueba el estado antes de repetirla.';
+
+function uncertainWriteError(status: number): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status,
+    error: { code: 'OPERATION_UNCERTAIN', message: OPERATION_UNCERTAIN_MESSAGE }
+  });
+}
+
+function deliverInsideAngular<T>(
+  source: Observable<T>,
+  zone: NgZone
+): Observable<T> {
+  return new Observable<T>((subscriber) => source.subscribe({
+    next: (value) => zone.run(() => subscriber.next(value)),
+    error: (error: unknown) => zone.run(() => subscriber.error(error)),
+    complete: () => zone.run(() => subscriber.complete())
+  }));
+}
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const session = inject(SessionService);
+  const dpop = inject(DpopService);
+  const refresh = inject(TokenRefreshService);
+  const router = inject(Router);
+  const branches = inject(BranchSelectionService);
+  const zone = inject(NgZone);
+
+  // Nunca adjuntar credenciales, DPoP ni contexto de sucursal a destinos que
+  // no pertenezcan a la API configurada.
+  if (!isApiRequest(request.url)) return next(request);
+
+  // Prevención UX central y fail-closed. El backend conserva su enforcement:
+  // esto evita que un formulario abierto antes de cambiar el entitlement
+  // llegue a disparar una mutación de un módulo ya bloqueado.
+  const readMethod = isReadMethod(request.method);
+  const requestModule = moduloDeApiPath(normalizedUrl(request.url).pathname);
+  if (!readMethod && requestModule && !session.canWriteModule(requestModule)) {
+    return throwError(() => new HttpErrorResponse({
+      status: 403,
+      error: {
+        code: 'MODULE_READ_ONLY',
+        message: session.moduleWriteMessage(requestModule),
+        module: requestModule
+      }
+    }));
+  }
+
+  const isInitial = isInitialSessionRequest(request.url);
+  const isPublic = isPublicRequest(request.url);
+
+  if (isPublic) {
+    return deliverInsideAngular(
+      send(request.clone({ withCredentials: true }), next, dpop),
+      zone
+    );
+  }
+
+  const branchHeader = branches.headerValue();
+  const scopedRequest = !isInitial && branchHeader
+    ? request.clone({ setHeaders: { 'X-Branch-Id': branchHeader } })
+    : request;
+  const prepared = isInitial
+    ? prepareInitialRequest(scopedRequest, dpop)
+    : prepareProtectedRequest(scopedRequest, session, refresh, dpop);
+
+  const protectedRequest = from(prepared).pipe(
+    switchMap((authenticatedRequest) => send(authenticatedRequest, next, dpop)),
+    catchError((error: unknown) => {
+      if (error instanceof TimeoutError) {
+        return throwError(() => readMethod
+          ? new HttpErrorResponse({
+              status: 504,
+              error: { message: 'El servidor tardó demasiado en responder. Intenta nuevamente.' }
+            })
+          : uncertainWriteError(504));
+      }
+      if (!readMethod && error instanceof HttpErrorResponse && error.status === 0) {
+        return throwError(() => uncertainWriteError(0));
+      }
+
+      const canRetry = !isInitial
+        && error instanceof HttpErrorResponse
+        && error.status === 401
+        && !request.context.get(DPOP_RETRIED);
+      if (canRetry) {
+        return from(refresh.refresh()).pipe(
+          switchMap(() => from(prepareProtectedRequest(
+            scopedRequest.clone({
+              context: scopedRequest.context.set(DPOP_RETRIED, true)
+            }),
+            session,
+            refresh,
+            dpop
+          ))),
+          switchMap((retryRequest) => send(retryRequest, next, dpop)),
+          catchError((retryError) => {
+            session.clear();
+            void dpop.removeKey();
+            void router.navigate(['/acceso']);
+            return throwError(() => presentHttpError(retryError));
+          })
+        );
+      }
+
+      if (error instanceof HttpErrorResponse && error.status === 401 && session.session()) {
+        session.clear();
+        void dpop.removeKey();
+        void router.navigate(['/acceso']);
+      }
+      if (
+        error instanceof Error
+        && (
+          error.message.startsWith('REFRESH_FAILED_')
+          || error.message === 'DPOP_PRIVATE_KEY_MISSING'
+          || error.message === 'ACCESS_TOKEN_MISSING'
+        )
+      ) {
+        session.clear();
+        void dpop.removeKey();
+        void router.navigate(['/acceso']);
+      }
+      if (
+        error instanceof HttpErrorResponse
+        && error.status === 403
+        && error.error?.code === 'PASSWORD_CHANGE_REQUIRED'
+      ) {
+        session.markPasswordChangeRequired();
+        void router.navigate(['/cambiar-clave']);
+      }
+      if (
+        error instanceof HttpErrorResponse
+        && error.status === 402
+        && error.error?.code === 'SUBSCRIPTION_READ_ONLY'
+      ) {
+        session.markSubscriptionReadOnly(error.error.subscription);
+      }
+      return throwError(() => presentHttpError(error));
+    })
+  );
+  return deliverInsideAngular(protectedRequest, zone);
+};

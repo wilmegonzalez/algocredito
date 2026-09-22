@@ -1,0 +1,23 @@
+.muted { display: block; font-size: 11px; color: var(--text-neutral-muted); }
+
+.closed-note {
+  display: flex; gap: .75rem; align-items: flex-start;
+  border-left: 3px solid var(--border-accent-strong);
+}
+.closed-note[data-tone='danger'] { border-left-color: var(--border-danger-muted); }
+.closed-note p { margin: .25rem 0 0; font-size: 12px; color: var(--text-neutral-strong); }
+
+.breakdown-row td { background: var(--bg-accent-surface); }
+.breakdown {
+  display: grid; gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  padding: .5rem 0;
+}
+.breakdown h4 {
+  margin: 0 0 .5rem; font-size: 11px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-neutral-strong);
+}
+.breakdown ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .35rem; }
+.breakdown li {
+  display: flex; justify-content: space-between; gap: 1rem; font-size: 12px;
+}

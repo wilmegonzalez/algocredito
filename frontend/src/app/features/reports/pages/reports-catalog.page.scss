@@ -1,0 +1,268 @@
+/*
+  Rejilla de tarjetas.
+
+  `auto-fill` con un mínimo hace que el catálogo crezca sin tocar el diseño:
+  añadir reportes nuevos rellena la fila, no rompe la pantalla, que es la
+  queja principal contra el diseño anterior.
+*/
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 12px;
+}
+
+/*
+  Buscar, filtrar y elegir vista en una fila propia, con la búsqueda llevándose
+  el espacio sobrante. La misma disposición del resto de listados.
+*/
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+.catalog-search { flex: 1 1 240px; width: auto; min-width: 210px; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.list-caption { margin: 0 0 14px; color: var(--text-neutral-muted); font-size: 12px; }
+.catalog-count { color: var(--text-soft); font-size: 11px; }
+
+/*
+  El nivel se enseña en las tres vistas con el mismo tratamiento: es lo que
+  más adelante decidirá qué entra en cada plan, y hasta entonces conviene que
+  se lea sin abrir nada.
+*/
+.report-tier {
+  display: inline-flex;
+  width: max-content;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  cursor: help;
+}
+.report-tier.BASIC { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.report-tier.ADVANCED { color: var(--text-violet-muted); background: var(--bg-violet-subtle); }
+
+/* Tabla: la misma información en columnas, para comparar áreas y niveles. */
+.report-table .data-table td { vertical-align: middle; }
+.report-table tbody tr:hover, .report-table tbody tr:focus-within { background: var(--bg-accent-surface); }
+.report-table .row-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.report-table .row-link:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 8px; }
+.report-table .row-link:hover strong { text-decoration: underline; }
+.report-table .row-action { text-align: right; }
+.cell-copy { display: grid; gap: 3px; min-width: 0; }
+.cell-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.cell-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+
+/* Lista: una línea por reporte, para recorrer el catálogo entero deprisa. */
+.report-list { padding: 7px; display: grid; gap: 2px; }
+.report-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 9px 12px;
+  border-radius: 11px;
+}
+.report-row + .report-row { border-top: 1px solid var(--border-neutral-subtle); }
+.report-row:hover, .report-row:focus-within { background: var(--bg-accent-surface); }
+.report-row.skeleton { display: block; min-height: 52px; }
+.row-copy { display: grid; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+.row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.row-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+.row-copy:hover strong, .row-copy:focus-visible strong { text-decoration: underline; }
+.report-icon.small { width: 30px; height: 30px; border-radius: 9px; }
+
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  /* La tabla se apila en tarjetas: de lado, el nivel queda fuera de pantalla. */
+  .report-table.table-wrapper { overflow: visible; }
+  .report-table .data-table,
+  .report-table .data-table tbody,
+  .report-table .data-table tr,
+  .report-table .data-table td { display: block; width: 100%; min-width: 0; }
+  .report-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .report-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .report-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+  .report-table .data-table td { display: grid; grid-template-columns: minmax(90px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+  .report-table .data-table td:first-child { padding-top: 14px; text-align: left; }
+  .report-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
+  .report-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+  .report-table .data-table td:first-child::before { display: none; }
+  .report-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'icon copy fav' 'icon tier tier'; row-gap: 8px; }
+  .report-row .report-icon { grid-area: icon; align-self: start; }
+  .report-row .row-copy { grid-area: copy; }
+  .report-row .report-tier { grid-area: tier; }
+  .report-row app-favorite-toggle { grid-area: fav; }
+}
+
+.catalog-group { margin-bottom: 26px; }
+.catalog-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.catalog-group-head h2 {
+  margin: 0;
+  font: 750 12px var(--font-display);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-neutral-strong);
+}
+/* El contador de la sección: sitúa sin competir con el título. */
+.catalog-group-head span {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-neutral-subtle);
+  color: var(--text-neutral-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-neutral-surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow: 0 10px 28px rgba(35, 50, 42, .035);
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.report-card:hover {
+  border-color: var(--border-accent-border);
+  box-shadow: 0 14px 32px rgba(35, 50, 42, .08);
+  transform: translateY(-1px);
+}
+
+/* Toda la zona superior es el enlace: un objetivo grande se acierta a la
+   primera, y en una rejilla de tarjetas eso importa más que en una lista. */
+.report-open {
+  display: flex;
+  gap: 11px;
+  padding: 15px 15px 12px;
+  text-decoration: none;
+  color: inherit;
+  flex: 1;
+}
+.report-open:focus-visible {
+  outline: 2px solid var(--border-accent-strong);
+  outline-offset: -2px;
+  border-radius: 13px 13px 0 0;
+}
+.report-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-accent-strong);
+}
+.report-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.report-copy strong {
+  font: 700 13px var(--font-display);
+  color: var(--text);
+  line-height: 1.3;
+}
+.report-copy small {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.report-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 9px 15px;
+  border-top: 1px solid var(--border-neutral-subtle);
+}
+.report-formats { display: flex; gap: 4px; }
+.report-formats.muted { color: var(--text-neutral-soft); font-size: 11px; }
+.report-format {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-neutral-muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+
+/* Esqueleto de carga: la rejilla ya ocupa su sitio, así que al llegar los
+   datos nada salta. */
+.report-card.skeleton {
+  min-height: 116px;
+  border-style: dashed;
+  box-shadow: none;
+  background: linear-gradient(90deg, var(--bg-accent-subtle) 25%, var(--bg-accent-subtle) 37%, var(--bg-accent-subtle) 63%);
+  background-size: 400% 100%;
+  animation: report-shimmer 1.3s ease infinite;
+}
+@keyframes report-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-card.skeleton { animation: none; }
+  .report-card:hover { transform: none; }
+}
+
+@media (max-width: 700px) {
+  .report-grid { grid-template-columns: 1fr; }
+}
+
+/*
+  El resumen operativo: ancho completo y arriba.
+
+  Se distingue de las tarjetas del catálogo a propósito. No es un reporte
+  más —no tiene columnas ni exportación propia— y darle el mismo aspecto
+  haría esperar de él lo mismo que de los demás.
+*/
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 18px;
+  margin-bottom: 22px;
+  border: 1px solid var(--border-accent-border);
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--bg-accent-subtle) 0%, var(--bg-neutral-surface) 100%);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.summary-card:hover {
+  border-color: var(--border-accent-soft);
+  box-shadow: 0 12px 30px rgba(31, 117, 72, .08);
+}
+.summary-card:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: 2px; }
+.summary-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--bg-accent-strong);
+  color: var(--text-neutral-surface);
+}
+.summary-copy { display: flex; flex-direction: column; gap: 3px; }
+.summary-copy strong { font: 750 14px var(--font-display); color: var(--text); }
+.summary-copy small { font-size: 11px; color: var(--text-soft); line-height: 1.45; }

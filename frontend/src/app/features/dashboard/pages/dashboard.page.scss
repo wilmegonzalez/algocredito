@@ -1,0 +1,113 @@
+    .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .metric-card { min-height: 132px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .primary-metric { background: var(--inverse-surface); border-color: var(--inverse-border); color: var(--inverse-text); }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+    .primary-metric .metric-top { color: var(--inverse-text-soft); }
+    .metric-top i { width: 35px; height: 35px; border-radius: 10px; background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); display: grid; place-items: center; font-style: normal; }
+    .metric-top i.green { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .metric-top i.red { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+    .metric-top i.blue { background: var(--bg-info-subtle); color: var(--text-info-muted); }
+    .primary-metric .metric-top i { background: var(--inverse-chip); color: var(--inverse-accent); }
+    .metric-card > strong { display: block; font: 700 25px var(--font-display); letter-spacing: -.025em; margin-top: 4px; }
+    .metric-card > strong.multi-money { font-size: clamp(15px, 1.45vw, 22px); line-height: 1.25; }
+    .metric-card p { margin: 9px 0 0; color: var(--text-neutral-soft); font-size: 12px; }
+    .metric-card p span { display: inline-flex; align-items: center; gap: 3px; color: var(--text-accent-muted); font-weight: 750; }
+    .primary-metric p span { color: var(--inverse-accent); }
+    .metric-card p span.muted { color: var(--text-neutral-muted); }
+    .metric-card p span.negative { color: var(--text-danger-muted); }
+    .chart-card, .due-card { min-height: 330px; }
+    .chart-total { color: var(--text-accent-strong); font-size: 12px; font-weight: 800; }
+    .chart-area { display: grid; grid-template-columns: 36px 1fr; gap: 12px; height: 250px; padding: 26px 24px 18px 18px; }
+    .y-labels { display: flex; flex-direction: column; justify-content: space-between; color: var(--text-neutral-soft); font-size: 11px; padding-bottom: 25px; text-align: right; }
+    .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; border-bottom: 1px solid var(--border-neutral-border); background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(50% - 1px), var(--bg-neutral-subtle) 50%, transparent calc(50% + 1px)); }
+    .bar-column { display: grid; grid-template-rows: 1fr 24px; align-items: end; text-align: center; color: var(--text-neutral-muted); font-size: 11px; }
+    .bar-track { height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+    .bar { width: min(29px, 68%); min-height: 3px; background: var(--bg-accent-muted); border-radius: 5px 5px 2px 2px; transition: height .4s; }
+    .bar-column:nth-last-child(1) .bar { background: var(--bg-accent-strong); }
+    .due-list { padding: 8px 18px; }
+    .due-item { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1px solid var(--border-neutral-subtle); }
+    .due-item:last-child { border-bottom: 0; }
+    .date-tile { width: 39px; height: 39px; flex: 0 0 auto; border-radius: 9px; display: grid; place-content: center; text-align: center; background: var(--bg-neutral-subtle); }
+    .date-tile strong { font-size: 13px; line-height: 1; }
+    .date-tile small { color: var(--text-neutral-muted); font-size: 11px; text-transform: uppercase; margin-top: 2px; }
+    .date-tile.overdue { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+    .due-copy { min-width: 0; display: grid; gap: 3px; flex: 1; }
+    .due-copy strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .due-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+    .due-money { font-size: 12px; }
+    .surface-header a { display: flex; align-items: center; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; text-decoration: none; }
+    .loan-row { cursor: pointer; transition: background-color .16s ease, box-shadow .16s ease; }
+    .loan-row:hover { background: var(--bg-accent-surface); box-shadow: inset 3px 0 var(--shadow-accent-soft); }
+    .loan-row:focus-visible {
+      outline: 3px solid rgba(42, 139, 83, .32);
+      outline-offset: -3px;
+      background: var(--bg-accent-surface);
+      box-shadow: inset 3px 0 var(--shadow-accent-strong);
+    }
+    .progress { width: 90px; height: 5px; background: var(--bg-neutral-subtle); border-radius: 99px; overflow: hidden; }
+    .progress span { display: block; height: 100%; background: var(--bg-accent-muted); border-radius: inherit; }
+    .mini-empty { min-height: 110px; display: grid; place-content: center; justify-items: center; gap: 5px; color: var(--text-neutral-muted); text-align: center; }
+    .mini-empty span { color: var(--text-accent-strong); font-size: 22px; }
+    .mini-empty strong { font-size: 11px; color: var(--text-neutral-strong); }
+    .mini-empty small { font-size: 11px; }
+    @media (max-width: 1024px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 760px) { .metric-grid { grid-template-columns: 1fr; } }
+
+/*
+ * Los bloques se apilan en una sola columna, en el orden que decide la
+ * disposición: lo primero es lo que hay que hacer, lo último es contexto.
+ */
+:host { display: grid; gap: 14px; }
+:host > app-page-header { display: block; }
+.home-section-title { margin: 0 0 8px; font: 700 12px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--text-neutral-muted); }
+
+/* --- Pendientes ------------------------------------------------------------ */
+.home-pending.has-attention { border-color: var(--border-danger-border); }
+.pending-list { list-style: none; margin: 0; padding: 6px 8px 8px; display: grid; gap: 2px; }
+.pending-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--text-neutral-strong); text-decoration: none; font-size: 13px; }
+.pending-item:hover, .pending-item:focus-visible { background: var(--bg-accent-surface); }
+.pending-item[data-severity="CRITICAL"] { box-shadow: inset 3px 0 var(--bg-danger-muted); }
+.pending-item[data-severity="WARNING"] { box-shadow: inset 3px 0 var(--bg-warning-muted); }
+.pending-label { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.pending-label small { width: 100%; color: var(--text-neutral-muted); }
+.pending-item lucide-icon:last-child { color: var(--text-neutral-soft); flex: 0 0 auto; }
+
+/* --- Acciones rápidas ------------------------------------------------------ */
+.home-actions-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: flex-start; }
+.home-action-blocked { display: grid; gap: 3px; max-width: 220px; }
+.home-action-blocked small { color: var(--text-neutral-muted); line-height: 1.35; }
+
+/* --- Mi caja / custodia ---------------------------------------------------- */
+.cash-status-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 16px 20px 18px; }
+.cash-fact { display: grid; gap: 5px; align-content: start; justify-items: start; }
+.cash-fact small { color: var(--text-neutral-muted); font-weight: 750; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.cash-amount { font: 700 22px var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text-accent-deep); }
+.cash-note { color: var(--text-neutral-muted); font-size: 12px; }
+.cash-note em { font-style: normal; font-weight: 750; }
+.cash-note em.danger { color: var(--text-danger-muted); }
+.cash-status-body app-empty-state { grid-column: 1 / -1; }
+
+/* --- Estado de cajas ------------------------------------------------------- */
+.register-list { list-style: none; margin: 0; padding: 4px 0 6px; }
+.register-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 20px; border-top: 1px solid var(--border-neutral-subtle); }
+.register-item:first-child { border-top: 0; }
+.register-name { display: grid; gap: 2px; min-width: 0; }
+.register-name strong { font-size: 13px; }
+.register-name small { color: var(--text-neutral-muted); }
+.register-cashier { color: var(--text-neutral-strong); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Personalizar ---------------------------------------------------------- */
+.customize-list { list-style: none; margin: 0; padding: 6px 12px 10px; display: grid; }
+.customize-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 8px; border-top: 1px solid var(--border-neutral-subtle); }
+.customize-list li:first-child { border-top: 0; }
+.customize-list li.locked .customize-label { color: var(--text-neutral-muted); }
+.customize-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.customize-label small { padding: 2px 7px; border-radius: 99px; background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); font-weight: 750; }
+.customize-controls { display: flex; align-items: center; gap: 4px; }
+
+@media (max-width: 700px) {
+  .register-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .register-cashier { grid-column: 1 / -1; }
+  .home-actions-row .button, .home-action-blocked { width: 100%; max-width: none; }
+  .home-action-blocked .button { width: 100%; }
+}

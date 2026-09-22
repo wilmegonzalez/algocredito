@@ -1,0 +1,286 @@
+<app-page-header
+  eyebrow="DIRECTORIO"
+  title="Clientes"
+  description="Personas y negocios que forman parte de tu cartera.">
+  @if (canCreate) {
+    <button class="button primary" type="button" (click)="createRequested.emit()">
+      <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo cliente
+    </button>
+  }
+</app-page-header>
+
+<!--
+  Buscar, filtrar y elegir vista en su propia fila, igual que Préstamos, Roles,
+  Usuarios y Cobranza. La búsqueda y el estado de aprobación viajan al servidor:
+  el directorio se pagina, y filtrar aquí lo ya descargado escondería al
+  cliente que cayó en la página dos.
+-->
+<div class="page-toolbar clients-toolbar">
+  <label class="search-box clients-search">
+    <lucide-icon [img]="icons.Search" [size]="16" />
+    <input
+      [ngModel]="search"
+      (ngModelChange)="searchChange.emit($event)"
+      placeholder="Buscar por nombre, documento o teléfono…"
+      aria-label="Buscar clientes por nombre, documento o teléfono"
+    >
+  </label>
+  <div class="filter-tabs segmented-control" role="group"
+    aria-label="Filtrar clientes por estado de aprobación">
+    @for (item of approvalFilters; track item.value) {
+      <button type="button" [attr.aria-pressed]="approval === item.value"
+        [class.active]="approval === item.value"
+        (click)="approvalFilterChange.emit(item.value)">{{ item.label }}</button>
+    }
+  </div>
+  <div class="view-switch segmented-control" role="group"
+    aria-label="Forma de ver el directorio">
+    @for (view of listViews; track view.value) {
+      <button type="button" class="view-button"
+        [attr.aria-pressed]="listView === view.value"
+        [attr.aria-label]="view.hint"
+        [attr.title]="view.hint"
+        [class.active]="listView === view.value"
+        (click)="setListView(view.value)">
+        <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+        <span>{{ view.label }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="list-caption">
+  <span>
+    @if (total) { {{ total }} cliente{{ total === 1 ? '' : 's' }} en el directorio }
+    @else { Directorio de clientes }
+  </span>
+  @if (canManageLifecycle) {
+    <label class="archived-toggle">
+      <input type="checkbox" [(ngModel)]="includeArchived" (change)="changeArchived()">
+      Ver archivados
+    </label>
+  }
+</div>
+
+<!-- El esqueleto imita la vista elegida para que la pantalla no salte. -->
+@if (loading) {
+  @if (listView === 'CARDS') {
+    <div class="clients-grid">@for (_ of [1,2,3]; track _){<div class="skeleton client-skeleton"></div>}</div>
+  } @else {
+    <div class="surface clients-list">@for (_ of [1,2,3,4,5]; track _){<div class="client-row skeleton"></div>}</div>
+  }
+} @else if (clients.length) {
+  @if (loadError) {
+    <div class="load-error" role="alert">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="retryRequested.emit()">Reintentar</button>
+    </div>
+  }
+  @switch (listView) {
+
+    @case ('CARDS') {
+      <section class="clients-grid">
+        @for (client of clients; track client.id) {
+          <article class="client-card" [class.archived-row]="client.isArchived">
+            <div class="card-top">
+              <span class="cell-avatar">{{ initials(client) }}</span>
+              <a class="card-title" [routerLink]="['/clientes', client.id]">
+                <strong>{{ fullName(client) }}</strong>
+                <small>{{ client.occupation || 'Sin ocupación registrada' }}</small>
+              </a>
+              @if (client.isAnonymized) {
+                <app-status-badge value="ANONYMIZED" />
+              } @else if (client.isArchived) {
+                <app-status-badge value="ARCHIVED" />
+              } @else {
+                <app-status-badge [value]="client.status" />
+              }
+              <app-row-actions-menu
+                  [actions]="actionsFor(client)"
+                  [label]="'Acciones de ' + fullName(client)"
+                  (selected)="runAction($event, client)" />
+            </div>
+
+            <div class="card-amount">
+              <span>CRÉDITO ACTIVO</span>
+              <strong>{{ activeCredit(client) }}</strong>
+              <small>{{ client.loanCount }} préstamo{{ client.loanCount === 1 ? '' : 's' }}</small>
+            </div>
+
+            <div class="card-facts">
+              <span>
+                <small>CONTACTO</small>
+                <strong>{{ client.phone }}</strong>
+              </span>
+              <span>
+                <small>IDENTIFICACIÓN</small>
+                <strong>{{ client.documentNumber || 'Sin documento' }}</strong>
+              </span>
+            </div>
+
+            <p class="card-approval">
+              <app-status-badge class="approval-status" [value]="client.approvalStatus" />
+              <small>Creado por {{ client.createdByName || 'usuario de la empresa' }}</small>
+            </p>
+
+            <div class="card-foot">
+              <a class="card-open" [routerLink]="['/clientes', client.id]">
+                Ver ficha <lucide-icon [img]="icons.ArrowUpRight" [size]="15" />
+              </a>
+            </div>
+          </article>
+        }
+      </section>
+    }
+
+    @case ('TABLE') {
+      <section class="surface table-wrap clients-table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>CLIENTE</th><th>CONTACTO</th><th>IDENTIFICACIÓN</th>
+              <th class="numeric">CRÉDITO ACTIVO</th><th class="numeric">PRÉSTAMOS</th>
+              <th>APROBACIÓN</th><th>ASIGNADO A</th><th>ESTADO</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (client of clients; track client.id) {
+              <tr [class.archived-row]="client.isArchived">
+                <td data-label="Cliente">
+                  <a class="client-link" [routerLink]="['/clientes', client.id]">
+                    <span class="cell-avatar">{{ initials(client) }}</span>
+                    <span class="cell-copy"><strong>{{ fullName(client) }}</strong><small>{{ client.occupation || 'Sin ocupación registrada' }}</small></span>
+                  </a>
+                </td>
+                <td data-label="Contacto">
+                  <span class="contact"><lucide-icon [img]="icons.Phone" [size]="12" />{{ client.phone }}</span>
+                  @if(client.email) {
+                    <span class="contact subtle"><lucide-icon [img]="icons.Mail" [size]="12" />{{ client.email }}</span>
+                  }
+                </td>
+                <td data-label="Identificación">
+                  @if (client.documentNumber) {
+                    <strong>{{ client.documentNumber }}</strong>
+                    <small class="contact subtle">{{ client.documentType === 'PASSPORT' ? 'Pasaporte · ' + (client.issuingCountry || 'Sin país') : 'Cédula' }}</small>
+                  } @else { — }
+                </td>
+                <td data-label="Crédito activo" class="money multi-money numeric">{{ activeCredit(client) }}</td>
+                <td data-label="Préstamos" class="numeric">{{ client.loanCount }}</td>
+                <td data-label="Aprobación">
+                  <app-status-badge class="approval-status" [value]="client.approvalStatus" />
+                  <small class="approval-meta">Creado por {{ client.createdByName || 'usuario de la empresa' }}</small>
+                </td>
+                <td data-label="Asignado a">
+                  @if (canAssign) {
+                    <select
+                      #assignmentSelect
+                      class="assignment-select"
+                      [ngModel]="client.assignedToId || ''"
+                      (ngModelChange)="assign(client, $event, assignmentSelect)"
+                    >
+                      <option value="">Sin asignar</option>
+                      @for (assignee of assignees; track assignee.id) {
+                        <option [value]="assignee.id">{{ assignee.name }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="assignment-name">{{ client.assignedToName || 'Sin asignar' }}</span>
+                  }
+                </td>
+                <td data-label="Estado">
+                  @if (client.isAnonymized) {
+                    <app-status-badge value="ANONYMIZED" />
+                  } @else if (client.isArchived) {
+                    <app-status-badge value="ARCHIVED" />
+                  } @else {
+                    <app-status-badge [value]="client.status" />
+                  }
+                </td>
+                <td class="row-action-cell">
+                  <app-row-actions-menu
+                  [actions]="actionsFor(client)"
+                  [label]="'Acciones de ' + fullName(client)"
+                  (selected)="runAction($event, client)" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    @case ('COMPACT') {
+      <section class="surface clients-list">
+        @for (client of clients; track client.id) {
+          <div class="client-row" [class.archived-row]="client.isArchived">
+            <span class="cell-avatar">{{ initials(client) }}</span>
+            <a class="row-copy" [routerLink]="['/clientes', client.id]">
+              <strong>{{ fullName(client) }}</strong>
+              <small>{{ client.documentNumber || 'Sin documento' }} · {{ client.phone }}</small>
+            </a>
+            <span class="row-amount">
+              <strong>{{ activeCredit(client) }}</strong>
+              <small>{{ client.loanCount }} préstamo{{ client.loanCount === 1 ? '' : 's' }}</small>
+            </span>
+            <app-status-badge class="approval-status" [value]="client.approvalStatus" />
+            <app-row-actions-menu
+                  [actions]="actionsFor(client)"
+                  [label]="'Acciones de ' + fullName(client)"
+                  (selected)="runAction($event, client)" />
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <app-pagination-bar
+    [page]="page"
+    [totalPages]="totalPages"
+    [total]="total"
+    [pageSize]="pageSize"
+    noun="clientes"
+    (pageChange)="pageChange.emit($event)"
+  />
+
+  <!--
+    Cuántos clientes por página. Con doscientos, verlos de veinticinco en
+    veinticinco son ocho viajes; el tope de cien lo impone el backend.
+  -->
+  <div class="page-size">
+    <span id="client-page-size">Clientes por página</span>
+    <div class="segmented-control" role="group" aria-labelledby="client-page-size">
+      @for (size of pageSizes; track size) {
+        <button type="button" [class.active]="pageSize === size"
+          [attr.aria-pressed]="pageSize === size"
+          (click)="pageSizeChange.emit(size)">{{ size }}</button>
+      }
+    </div>
+  </div>
+} @else if (loadError) {
+  <!--
+    Con la carga fallida se enseña el fallo, no el estado vacío: decirle «crea
+    tu primer cliente» a una empresa que tiene doscientos es una respuesta
+    falsa.
+  -->
+  <section class="surface empty-state load-failed">
+    <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
+    <h3>No pudimos cargar los clientes</h3>
+    <p>{{ loadError }}</p>
+    <button class="button primary" type="button" (click)="retryRequested.emit()">
+      <lucide-icon [img]="icons.RefreshCw" [size]="16" /> Reintentar
+    </button>
+  </section>
+} @else {
+  <section class="surface empty-state">
+    <span class="empty-icon"><lucide-icon [img]="icons.Users" [size]="25" /></span>
+    <h3>{{ search || approval ? 'No encontramos coincidencias' : 'Crea tu primer cliente' }}</h3>
+    <p>{{ search || approval ? 'Prueba con otro nombre, teléfono o documento, o quita el filtro de aprobación.' : 'Agrega sus datos para comenzar a otorgar y gestionar préstamos.' }}</p>
+    @if (approval) {
+      <button class="button secondary" type="button"
+        (click)="approvalFilterChange.emit('')">Ver todos los clientes</button>
+    }
+    @if (!search && !approval && canCreate) {
+      <button class="button primary" type="button" (click)="createRequested.emit()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar cliente</button>
+    }
+  </section>
+}

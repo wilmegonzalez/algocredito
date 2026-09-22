@@ -1,0 +1,86 @@
+:host { display: block; }
+
+/* Estructura compartida en styles.scss: workspace-navigation y
+   workspace-summary. Aquí solo queda presentación propia de Contabilidad. */
+.accounting-navigation { margin-bottom: 18px; }
+.accounting-overview { margin-bottom: 22px; }
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--bg-danger-muted);
+  color: var(--text-neutral-surface);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.surface { overflow: hidden; margin-bottom: 18px; }
+.surface-header { gap: 18px; padding: 17px 20px; }
+.surface-header h2 { font-size: 17px; }
+.surface-header p { max-width: 760px; font-size: 12px; line-height: 1.45; }
+.surface-header .button { flex: 0 0 auto; }
+.data-table td { padding-top: 17px; padding-bottom: 17px; }
+.data-table td:first-child strong { color: var(--text-accent-deep); font-variant-numeric: tabular-nums; }
+.data-table tbody tr { transition: background .15s ease; }
+.data-table tbody tr:hover { background: var(--bg-accent-surface); }
+
+.acct-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 13px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-accent-surface);
+}
+.acct-filters label { display: grid; gap: 6px; }
+.acct-filters label > span { color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.acct-filters input, .acct-filters select { width: 100%; min-width: 0; min-height: 40px; }
+.acct-filters .button { justify-self: start; min-height: 40px; }
+
+.inactive-row { opacity: .6; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.cell-subtle { display: block; margin-top: 3px; color: var(--text-neutral-muted); font-size: 11px; }
+.empty-note { margin: 0; color: var(--text-neutral-muted); }
+
+.acct-detail {
+  margin: 18px 20px 20px;
+  padding: 18px;
+  border: 1px solid var(--border-accent-border);
+  border-radius: 13px;
+  background: var(--bg-accent-surface);
+}
+.detail-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.detail-header h3 { margin: 0; font-size: 15px; }
+.detail-note { margin: 0 0 14px; color: var(--text-neutral-strong); font-size: 12px; }
+
+.count-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.count-summary > div { padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-neutral-surface); }
+.count-summary dt { color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; }
+.count-summary dd { margin: 5px 0 0; color: var(--text-accent-deep); font-size: 14px; font-weight: 800; }
+.count-summary .mismatch dd { color: var(--text-danger-muted); }
+
+@media (max-width: 700px) {
+  .surface-header { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .surface-header .button, .acct-filters .button { width: 100%; }
+  .acct-filters { grid-template-columns: 1fr; padding: 15px; }
+  .acct-detail { margin: 14px; padding: 14px; }
+  .table-wrap { overflow-x: auto; }
+}
+
+/* Control contable (122): bloqueadores del cierre y filas de totales. */
+.acct-blockers { margin: 0.5rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.acct-blockers li small { display: block; }
+.data-table .total-row td { font-weight: 600; border-top: 2px solid var(--border-strong, currentColor); }
+.data-table .total-row.mismatch td { color: var(--text-danger-muted); }

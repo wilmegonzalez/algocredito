@@ -1,0 +1,55 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal action-modal" role="dialog" aria-modal="true"
+    aria-labelledby="attribution-title">
+    <header class="modal-header">
+      <div>
+        <span class="eyebrow">REGULARIZACIÓN AUDITADA</span>
+        <h2 id="attribution-title">Definir quién recibió el cobro</h2>
+        <p>{{ payment.receiptNumber }}</p>
+      </div>
+      <button class="icon-button" data-dialog-close type="button"
+        (click)="close()" aria-label="Cerrar regularización">
+        <lucide-icon [img]="icons.X" [size]="22" />
+      </button>
+    </header>
+    <div class="action-copy">
+      <label class="check-filter">
+        <input type="checkbox" [(ngModel)]="recorderReceivedPayment"
+          (change)="recorderChanged()">
+        <span>La persona que registró también recibió el pago</span>
+      </label>
+      @if (!recorderReceivedPayment) {
+        <label><span>Cobrado por *</span>
+          <select [(ngModel)]="collectedByUserId">
+            <option value="">Selecciona una persona</option>
+            @for (user of users; track user.id) {
+              <option [value]="user.id">
+                {{ user.name }} · {{ roleLabel(user.roleName) }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      <label><span>Motivo obligatorio *</span>
+        <textarea [(ngModel)]="reason" rows="4" maxlength="1000"
+          placeholder="Describe la evidencia utilizada"></textarea>
+      </label>
+      <p>
+        Esta acción no modifica el pago. Solo corrige su atribución
+        histórica y quedará registrada en auditoría.
+      </p>
+      @if (error) {
+        <div class="form-error" role="alert">{{ error }}</div>
+      }
+    </div>
+    <footer class="modal-actions">
+      <button class="button secondary" type="button" (click)="close()">Volver</button>
+      <button class="button primary" type="button"
+        [disabled]="saving || reason.trim().length < reasonMin
+          || (!recorderReceivedPayment && !collectedByUserId)"
+        (click)="confirm()">
+        {{ saving ? 'Guardando…' : 'Confirmar atribución' }}
+      </button>
+    </footer>
+  </section>
+</div>

@@ -1,0 +1,328 @@
+    <app-page-header
+      [backLink]="['/prestamos', loanId]"
+      backLabel="Volver al préstamo"
+      eyebrow="OPERACIONES FORMALES"
+      title="Garantías, cobranza y reestructuración"
+      [description]="(loan?.clientName || 'Cargando…') + ' · ' + (loan?.loanNumber || '')">
+      @if (loan?.disbursementId && canReverseDisbursement) {
+        <button class="button danger" type="button" [disabled]="saving" (click)="reverseDisbursement()">
+          Revertir desembolso
+        </button>
+      }
+    </app-page-header>
+    @if (error) { <div class="load-error">{{ error }}</div> }
+    @if (loading) {
+      <div class="operation-grid">@for (_ of [1,2,3]; track _){<section class="surface skeleton"></section>}</div>
+    } @else if (loan) {
+      <div class="operation-grid">
+        <section class="surface">
+          <div class="surface-header">
+            <div><h2>Garantes personales</h2><p>Vínculos y condiciones propios del préstamo</p></div>
+            <span class="counter">{{ guarantees?.guarantors?.length || 0 }}</span>
+          </div>
+          <div class="list">
+            @for (item of guarantees?.guarantors || []; track item.linkId) {
+              <article>
+                <div><strong>{{ item.firstName }} {{ item.lastName }}</strong><small>{{ label(item.documentType) }} · {{ item.documentNumber }} · {{ item.relationshipToClient }}</small></div>
+                <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
+                @if (canValidate && item.validationStatus === 'PENDING') {
+                  <button class="button small ghost" (click)="validateGuarantor(item.id, 'VALIDATED')">Validar</button>
+                  <button class="button small ghost danger" (click)="validateGuarantor(item.id, 'REJECTED')">Rechazar</button>
+                }
+                @if (canArchiveGuarantees) {
+                  <button class="button small ghost danger" (click)="archiveGuarantor(item.linkId)">Archivar</button>
+                }
+              </article>
+            } @empty { <p class="empty-copy">Sin garantes vinculados.</p> }
+          </div>
+          @if (canCreateGuarantees) {
+            <form #guarantorForm="ngForm" class="inline-form" (ngSubmit)="saveGuarantor(guarantorForm)">
+              <h3>Agregar garante</h3>
+              <div class="form-grid">
+                <label>Nombre *<input name="firstName" [(ngModel)]="guarantor.firstName" required></label>
+                <label>Apellido *<input name="lastName" [(ngModel)]="guarantor.lastName" required></label>
+                <label>Documento *<input name="documentNumber" [(ngModel)]="guarantor.documentNumber" required></label>
+                <label>Teléfono *<input name="phone" [(ngModel)]="guarantor.phone" required inputmode="tel"></label>
+                <label>Relación *<input name="relationshipToClient" [(ngModel)]="guarantor.relationshipToClient" required></label>
+                <label>Ingreso mensual<input name="monthlyIncome" type="number" [(ngModel)]="guarantor.monthlyIncome" min="0"></label>
+              </div>
+              <button class="button secondary" [disabled]="saving || guarantorForm.invalid">{{ saving ? 'Guardando…' : 'Crear y vincular' }}</button>
+            </form>
+          }
+        </section>
+
+        <section class="surface">
+          <div class="surface-header">
+            <div><h2>Bienes en garantía</h2><p>Valor, propietario y validación</p></div>
+            <span class="counter">{{ guarantees?.collateral?.length || 0 }}</span>
+          </div>
+          <div class="list">
+            @for (item of guarantees?.collateral || []; track item.linkId) {
+              <article>
+                <div><strong>{{ item.assetType | label }} · {{ money(item.estimatedValue) }}</strong><small>{{ item.description }} · propietario: {{ item.ownerName }}</small></div>
+                <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
+                @if (canValidate && item.validationStatus === 'PENDING') {
+                  <button class="button small ghost" (click)="validateCollateral(item.id, 'VALIDATED')">Validar</button>
+                  <button class="button small ghost danger" (click)="validateCollateral(item.id, 'REJECTED')">Rechazar</button>
+                }
+                @if (canArchiveGuarantees) {
+                  <button class="button small ghost danger" (click)="archiveCollateral(item.linkId)">Archivar</button>
+                }
+              </article>
+            } @empty { <p class="empty-copy">Sin bienes vinculados.</p> }
+          </div>
+          @if (canCreateGuarantees) {
+            <form #collateralForm="ngForm" class="inline-form" (ngSubmit)="saveCollateral(collateralForm)">
+              <h3>Agregar bien</h3>
+              <div class="form-grid">
+                <label>Tipo *<input name="assetType" [(ngModel)]="collateral.assetType" required></label>
+                <label>Valor estimado *<input name="estimatedValue" type="number" [(ngModel)]="collateral.estimatedValue" required min="0"></label>
+                <label>Propietario *<input name="ownerName" [(ngModel)]="collateral.ownerName" required></label>
+                <label>Referencia<input name="ownershipReference" [(ngModel)]="collateral.ownershipReference"></label>
+                <label class="full">Descripción *<textarea name="description" [(ngModel)]="collateral.description" required [attr.minlength]="notesMin"></textarea></label>
+              </div>
+              @if (canCaptureGeolocation) {
+                <app-geolocation-capture
+                  locationType="GUARANTEE"
+                  label="Ubicación de la garantía"
+                  [compact]="true"
+                  (captured)="collateralLocation = $event" />
+              }
+              <button class="button secondary" [disabled]="saving || collateralForm.invalid">{{ saving ? 'Guardando…' : 'Crear y vincular' }}</button>
+            </form>
+          }
+        </section>
+
+        <section class="surface">
+          <div class="surface-header">
+            <div><h2>Documentos de garantía</h2><p>Archivos seguros, versionados y auditados</p></div>
+            <lucide-icon [img]="icons.FileCheck2" [size]="20" />
+          </div>
+          <div class="list">
+            @for (document of guarantees?.documents || []; track document.id) {
+              <article>
+                <div><strong>{{ document.title }}</strong><small>{{ label(document.documentType) }} · versión {{ document.version }} · {{ document.originalName }}</small></div>
+                <button class="button small ghost" (click)="downloadGuaranteeDocument(document.id, document.originalName)">Descargar</button>
+                @if (canArchiveGuarantees) {
+                  <button class="button small ghost danger" (click)="archiveDocument(document.id)">Archivar</button>
+                }
+              </article>
+            } @empty { <p class="empty-copy">Sin documentos de garantía.</p> }
+          </div>
+          @if (canCreateGuarantees && guaranteeTargets.length) {
+            <div class="inline-form">
+              <h3>Cargar documento</h3>
+              <div class="form-grid">
+                <label>Destino *
+                  <select [(ngModel)]="documentTarget" [ngModelOptions]="{standalone:true}">
+                    @for (target of guaranteeTargets; track target.value) {
+                      <option [value]="target.value">{{ target.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label>Título *<input [(ngModel)]="documentTitle" [ngModelOptions]="{standalone:true}"></label>
+                <label>Tipo *<input [(ngModel)]="documentType" [ngModelOptions]="{standalone:true}"></label>
+                <label>Archivo *<input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickFile($event)"></label>
+              </div>
+              <button class="button secondary" type="button" [disabled]="!documentFile || saving" (click)="uploadDocument()">
+                <lucide-icon [img]="icons.Upload" [size]="15" /> Cargar
+              </button>
+            </div>
+          }
+        </section>
+
+        <section class="surface">
+          <div class="surface-header">
+            <div><h2>Historial de cobranza</h2><p>Acciones, promesas y acuerdos inmutables</p></div>
+            <lucide-icon [img]="icons.History" [size]="20" />
+          </div>
+          <div class="list compact-list">
+            @for (action of collections?.actions || []; track action.id) {
+              <article><div><strong>{{ label(action.actionType) }} · {{ label(action.outcome) }}</strong><small>{{ action.operationalDate }} · {{ action.recordedBy }}</small></div></article>
+            }
+            @for (promise of collections?.promises || []; track promise.id) {
+              <article><div><strong>Promesa · {{ money(promise.promisedAmount) }}</strong><small>{{ promise.promisedDate }} · {{ state(promise.status) }}</small></div></article>
+            }
+            @for (agreementItem of collections?.agreements || []; track agreementItem.id) {
+              <article>
+                <div>
+                  <strong>Acuerdo · {{ agreementItem.terms['title'] || 'Condiciones acordadas' }}</strong>
+                  <small>{{ agreementItem.createdAt | appDate:'dateTime' }} · {{ state(agreementItem.status) }} · {{ agreementItem.recordedBy }}</small>
+                </div>
+              </article>
+            }
+            @if (!(collections?.actions?.length || collections?.promises?.length || collections?.agreements?.length)) {
+              <p class="empty-copy">Sin gestiones registradas.</p>
+            }
+          </div>
+          @if (canCreateCollections) {
+            <form #promiseForm="ngForm" class="inline-form" (ngSubmit)="savePromise(promiseForm)">
+              <h3>Registrar promesa de pago</h3>
+              <div class="form-grid">
+                <label>Monto *<input name="promisedAmount" type="number" [(ngModel)]="promise.promisedAmount" required min="0.01"></label>
+                <label>Fecha *<input name="promisedDate" type="date" [(ngModel)]="promise.promisedDate" required></label>
+                <label class="full">Notas<textarea name="promiseNotes" [(ngModel)]="promise.notes"></textarea></label>
+              </div>
+              <button class="button secondary" [disabled]="saving || promiseForm.invalid">{{ saving ? 'Guardando…' : 'Guardar promesa' }}</button>
+            </form>
+            <form #agreementForm="ngForm" class="inline-form" (ngSubmit)="saveAgreement(agreementForm)">
+              <h3>Registrar acuerdo de pago</h3>
+              <div class="form-grid">
+                <label class="full">Descripción *
+                  <input name="agreementTitle" [(ngModel)]="agreement.title" required minlength="3" maxlength="160">
+                </label>
+                <label>Monto acordado *
+                  <input name="agreementAmount" type="number" [(ngModel)]="agreement.amount" required min="0.01" step="0.01">
+                </label>
+                <label>Fecha objetivo *
+                  <input name="agreementDate" type="date" [(ngModel)]="agreement.dueDate" required>
+                </label>
+                <label class="full">Documento firmado
+                  <select name="agreementDocument" [(ngModel)]="agreement.signedDocumentId">
+                    <option value="">Sin documento adjunto</option>
+                    @for (document of signedDocuments; track document.id) {
+                      <option [value]="document.id">{{ document.title }} · v{{ document.version }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="full">Notas
+                  <textarea name="agreementNotes" [(ngModel)]="agreement.notes" maxlength="1000"></textarea>
+                </label>
+              </div>
+              <button class="button secondary" [disabled]="saving || agreementForm.invalid">{{ saving ? 'Guardando…' : 'Guardar acuerdo' }}</button>
+            </form>
+          }
+        </section>
+
+        <section class="surface wide">
+          <div class="surface-header">
+            <div>
+              <h2>Tasa de interés</h2>
+              <p>Rige desde una fecha: las cuotas anteriores no se recalculan</p>
+            </div>
+            <lucide-icon [img]="icons.Percent" [size]="20" />
+          </div>
+          <div class="list compact-list">
+            @for (change of rateChanges; track change.id) {
+              <article>
+                <div>
+                  <strong>{{ change.previousRate }}% → {{ change.newRate }}%</strong>
+                  <small>
+                    Desde {{ change.effectiveFrom }} ·
+                    {{ change.replacedInstallments }} cuota(s) recalculada(s) sobre
+                    {{ money(change.outstandingPrincipal) }} ·
+                    {{ change.appliedByName || 'Sistema' }} ·
+                    {{ change.appliedAt | appDate:'dateTime' }}
+                  </small>
+                  <p>{{ change.reason }}</p>
+                </div>
+              </article>
+            }
+            @if (!rateChanges.length) {
+              <p class="empty-copy">La tasa no se ha cambiado desde el desembolso.</p>
+            }
+          </div>
+          @if (canChangeRate) {
+            @if (rateChangeAllowed) {
+              <form #rateForm="ngForm" class="inline-form" (ngSubmit)="saveRateChange(rateForm)">
+                <h3>Cambiar tasa</h3>
+                <p class="field-note">
+                  Solo se rehacen las cuotas que vencen desde la fecha de vigencia.
+                  Las anteriores —cobradas o no— se quedan como están.
+                </p>
+                <div class="form-grid">
+                  <label>Nueva tasa anual (%) *
+                    <input name="newRate" type="number" [(ngModel)]="rateChange.annualInterestRate"
+                      required min="0" max="500" step="0.01">
+                  </label>
+                  <label>Vigente desde *
+                    <input name="rateEffectiveFrom" type="date"
+                      [(ngModel)]="rateChange.effectiveFrom" required [min]="operationalDate">
+                  </label>
+                  <label class="full">Motivo *
+                    <textarea name="rateReason" [(ngModel)]="rateChange.reason"
+                      required minlength="10" maxlength="1000"
+                      placeholder="Por qué se cambia la tasa de un préstamo ya desembolsado"></textarea>
+                  </label>
+                </div>
+                <button class="button primary" [disabled]="saving || rateForm.invalid">
+                  {{ saving ? 'Aplicando…' : 'Aplicar cambio de tasa' }}
+                </button>
+              </form>
+            } @else {
+              <p class="empty-copy">
+                Solo se puede cambiar la tasa de un préstamo desembolsado y vigente.
+              </p>
+            }
+          }
+        </section>
+
+        <section class="surface wide">
+          <div class="surface-header">
+            <div><h2>Reestructuraciones y refinanciamientos</h2><p>El contrato y cronograma original nunca se sobrescriben</p></div>
+            <lucide-icon [img]="icons.RefreshCcw" [size]="20" />
+          </div>
+          <div class="workout-grid">
+            @for (item of workouts; track item.id) {
+              <article class="workout">
+                <div><strong>{{ label(item.workoutType) }}</strong><small>{{ state(item.status) }} · {{ item.requestedAt | appDate:'dateTime' }}</small><p>{{ item.reason }}</p></div>
+                <div class="workout-actions">
+                  @if (!item.documentNumber && canCreateWorkout) {
+                    <button class="button secondary" (click)="generateWorkoutDocument(item)">Generar documento</button>
+                  }
+                  @if (item.documentNumber) {
+                    <button class="button secondary" (click)="openWorkoutDocument(item)">
+                      {{ item.documentNumber }} · PDF
+                    </button>
+                  }
+                  @if (canApproveWorkout && ['PENDING_APPROVAL','APPROVED_PENDING_DOCUMENTS'].includes(item.status)) {
+                    <select #signedDoc>
+                      <option value="">Sin documento firmado</option>
+                      @for (doc of signedDocuments; track doc.id) {
+                        <option [value]="doc.id">{{ doc.title }} · v{{ doc.version }}</option>
+                      }
+                    </select>
+                    <button class="button secondary" type="button" [disabled]="saving" (click)="reviewWorkout(item, 'APPROVE', signedDoc.value)">Aprobar</button>
+                    @if (item.status === 'PENDING_APPROVAL') {
+                      <button class="button danger" type="button" [disabled]="saving" (click)="reviewWorkout(item, 'REJECT', '')">Rechazar</button>
+                    }
+                  }
+                  @if (canApplyWorkout && item.status === 'READY_TO_APPLY') {
+                    <button class="button primary" type="button" [disabled]="saving" (click)="applyWorkout(item)">Aplicar operación</button>
+                  }
+                  @if (item.resultingLoanId) {
+                    <a class="button secondary" [routerLink]="['/prestamos', item.resultingLoanId]">Ver nuevo préstamo</a>
+                  }
+                </div>
+              </article>
+            } @empty { <p class="empty-copy">No existen operaciones formales para este préstamo.</p> }
+          </div>
+          @if (canCreateWorkout && workoutEligible) {
+            <form #workoutForm="ngForm" class="inline-form" appUnsavedChanges (ngSubmit)="saveWorkout(workoutForm)">
+              <h3>Nueva operación formal</h3>
+              <div class="form-grid four">
+                <label>Tipo *
+                  <select name="workoutType" [(ngModel)]="workout.workoutType" required>
+                    <option value="RESTRUCTURING">Reestructuración</option>
+                    <option value="REFINANCING">Refinanciamiento</option>
+                  </select>
+                </label>
+                <label>Nuevo principal *<input name="proposedPrincipal" type="number" [(ngModel)]="workout.proposedPrincipal" required min="0.01"></label>
+                <label>Tasa *<input name="workoutRate" type="number" [(ngModel)]="workout.annualInterestRate" required min="0" max="500"></label>
+                <label>Cuotas *<input name="workoutInstallments" type="number" [(ngModel)]="workout.installmentCount" required min="1" max="520"></label>
+                <label>Frecuencia *
+                  <select name="workoutFrequency" [(ngModel)]="workout.frequency" required>
+                    <option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Quincenal</option><option value="MONTHLY">Mensual</option>
+                  </select>
+                </label>
+                <label>Primera cuota *<input name="workoutDate" type="date" [(ngModel)]="workout.firstPaymentDate" required></label>
+                <label>Gracia (días)<input name="workoutGrace" type="number" [(ngModel)]="workout.gracePeriodDays" min="0" max="365"></label>
+                <label class="check"><input name="capitalizeOverdue" type="checkbox" [(ngModel)]="workout.capitalizeOverdue"> Capitalizar vencido</label>
+                <label class="full">Motivo *<textarea name="workoutReason" [(ngModel)]="workout.reason" required minlength="10"></textarea></label>
+              </div>
+              <button class="button primary" [disabled]="saving || workoutForm.invalid">{{ saving ? 'Enviando…' : 'Enviar a aprobación' }}</button>
+            </form>
+          }
+        </section>
+      </div>
+    }

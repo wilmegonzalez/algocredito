@@ -1,0 +1,100 @@
+/**
+ * Guardas de PostgreSQL que llegan como `RAISE EXCEPTION 'CÓDIGO'` (P0001).
+ *
+ * Son la última línea de defensa: normalmente el servicio rechaza antes con
+ * su propio código, pero cuando la base responde primero —una carrera, un
+ * SQL directo, una regla que solo vive en un disparador— el cliente recibe
+ * el mismo contrato `{ code, message }` y no un 500 sin explicación.
+ *
+ * Los mensajes hablan de lo que la persona intentó, no de la regla interna.
+ * Un código sin entrada cae en un 409 con el código y un texto genérico:
+ * nunca se filtra el texto crudo de la base.
+ */
+export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
+  TENANT_IDENTITY_LOCKED_133: 'La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.',
+  // --- Jornadas, cierres y movimientos ------------------------------------
+  CASH_SESSION_IMMUTABLE: 'La jornada de caja ya no admite cambios.',
+  CASH_SESSION_OPENING_IMMUTABLE: 'El fondo inicial de una jornada abierta no se modifica.',
+  CASH_SESSION_CANNOT_BE_DELETED: 'Una jornada de caja no se borra: se cierra o se cancela.',
+  CASH_CLOSURE_IMMUTABLE: 'La declaración de cierre ya está registrada y no se edita.',
+  CASH_CLOSURE_ALREADY_CLOSED: 'Este cierre ya fue procesado.',
+  CASH_CLOSURE_CANNOT_BE_DELETED: 'Una declaración de cierre no se borra.',
+  CASH_MOVEMENT_IMMUTABLE: 'Un movimiento de caja registrado no se edita; regístralo de nuevo o reviértelo.',
+  CASH_MOVEMENT_INVALID_TRANSITION: 'Ese cambio de estado del movimiento no está permitido.',
+  CASH_MOVEMENT_CANNOT_BE_DELETED: 'Un movimiento de caja no se borra: se reversa.',
+  CASH_MOVEMENT_SOURCE_BOUND: 'Ese movimiento está atado a una operación y no se puede tocar por separado.',
+  CASH_OPERATIONAL_DAY_CLOSED: 'La fecha operativa ya está cerrada: no admite operaciones nuevas.',
+  CASH_BRANCH_CURRENCY_MISMATCH: 'La moneda no coincide con la de la sucursal.',
+  CASH_DENOMINATION_IMMUTABLE: 'El desglose de denominaciones registrado no se edita.',
+  CASH_DENOMINATION_CANNOT_BE_DELETED: 'Un desglose de denominaciones no se borra.',
+  CASH_REGISTER_ASSIGNMENT_ALREADY_FINISHED: 'Esa asignación de caja ya terminó.',
+  CASH_DUAL_PROFILE_DENIED: 'Este usuario ya tiene perfil activo incompatible. La separación de funciones no permite ser Cajero y Oficial de caja al mismo tiempo.',
+  CASH_SOD_CONFLICT_134: 'Existen perfiles activos incompatibles entre Cajero y Oficial de caja. Finaliza conflicto antes de continuar.',
+  // --- Entregas, custodias y bóveda -----------------------------------------
+  CASH_FUND_DELIVERY_IMMUTABLE: 'Una entrega de efectivo registrada no se edita.',
+  CASH_FUND_DELIVERY_INVALID_TRANSITION: 'La entrega de efectivo no admite ese paso en su estado actual.',
+  CASH_FUND_DELIVERY_ALREADY_CLOSED: 'Esta entrega ya fue confirmada, rechazada o cancelada.',
+  CASH_FUND_DELIVERY_CANNOT_BE_DELETED: 'Una entrega de efectivo no se borra.',
+  CASH_CUSTODY_IMMUTABLE: 'La custodia ya no admite cambios.',
+  CASH_CUSTODY_ALREADY_CLOSED: 'Esta custodia ya está cerrada.',
+  CASH_CUSTODY_CANNOT_BE_DELETED: 'Una custodia no se borra: se cierra.',
+  CASH_OFFICER_DENOMINATION_IMMUTABLE: 'El efectivo en custodia del oficial no se edita a mano.',
+  CASH_OFFICER_DENOMINATION_CANNOT_BE_DELETED: 'El efectivo en custodia del oficial no se borra.',
+  CASH_VAULT_DAY_CLOSED: 'El día de bóveda está cerrado: abre uno nuevo para operar.',
+  CASH_VAULT_DAY_ALREADY_CLOSED: 'Este día de bóveda ya está cerrado.',
+  CASH_VAULT_DAY_IMMUTABLE: 'Un día de bóveda cerrado no se edita.',
+  CASH_VAULT_DAY_INVALID_TRANSITION: 'El día de bóveda no admite ese cambio de estado.',
+  CASH_VAULT_DAY_CANNOT_BE_DELETED: 'Un día de bóveda no se borra.',
+  CASH_VAULT_DAY_COUNT_IMMUTABLE: 'El conteo de cierre de bóveda ya está registrado.',
+  CASH_VAULT_DAY_COUNT_CANNOT_BE_DELETED: 'Un conteo de bóveda no se borra.',
+  CASH_VAULT_MOVEMENT_IMMUTABLE: 'Un movimiento de bóveda registrado no se edita.',
+  CASH_VAULT_MOVEMENT_INVALID_TRANSITION: 'El movimiento de bóveda no admite ese cambio de estado.',
+  CASH_VAULT_MOVEMENT_CANNOT_BE_DELETED: 'Un movimiento de bóveda no se borra: se reversa.',
+  CASH_VAULT_MOVEMENT_BACKS_POSTED_DISPATCH: 'Ese movimiento respalda un traslado ya despachado y no se puede tocar.',
+  CASH_VAULT_MOVEMENT_TRANSFER_NOT_FOUND: 'El traslado al que se asocia el movimiento no existe.',
+  CASH_VAULT_MOVEMENT_TRANSFER_MISMATCH: 'El movimiento no coincide con la bóveda, moneda o importe del traslado.',
+  CASH_VAULT_DENOMINATION_IMMUTABLE: 'El inventario de denominaciones de la bóveda no se edita a mano.',
+  CASH_VAULT_DENOMINATION_CANNOT_BE_DELETED: 'El inventario de la bóveda no se borra.',
+  CASH_VAULT_DENOMINATION_SUM_MISMATCH: 'Las denominaciones no suman el importe del movimiento.',
+  // --- Traslados -------------------------------------------------------------
+  CASH_TRANSFER_IMMUTABLE: 'El traslado ya no admite cambios.',
+  CASH_TRANSFER_INVALID_TRANSITION: 'El traslado no admite ese paso en su estado actual.',
+  CASH_TRANSFER_ALREADY_CLOSED: 'Este traslado ya terminó.',
+  CASH_TRANSFER_CASHIER_TO_CASHIER_DENIED: 'El efectivo no pasa de un cajero a otro directamente: va por el oficial de caja.',
+  CASH_TRANSFER_MOVEMENT_DUPLICATES: 'Ese tramo del traslado ya tiene su movimiento registrado.',
+  // --- Arqueos, diferencias y límites ------------------------------------
+  CASH_AUDIT_IMMUTABLE: 'El arqueo ya no admite cambios.',
+  CASH_AUDIT_INVALID_TRANSITION: 'El arqueo no admite ese paso en su estado actual.',
+  CASH_AUDIT_ALREADY_CLOSED: 'Este arqueo ya está resuelto o cancelado.',
+  CASH_AUDIT_COUNT_IMMUTABLE: 'El conteo declarado del arqueo no se edita.',
+  CASH_AUDIT_LINES_IMMUTABLE: 'Las líneas del arqueo no se editan.',
+  CASH_DIFFERENCE_IMMUTABLE: 'La diferencia de caja no se edita: se resuelve por su flujo.',
+  CASH_DIFFERENCE_ALREADY_CLOSED: 'Esta diferencia ya está cerrada.',
+  CASH_DIFFERENCE_CANNOT_BE_DELETED: 'Una diferencia de caja no se borra.',
+  CASH_DIFFERENCE_EVENT_IMMUTABLE: 'El historial de la diferencia no se edita.',
+  CASH_LIMIT_EXCEPTION_IMMUTABLE: 'La excepción de límite ya no admite cambios.',
+  CASH_LIMIT_EXCEPTION_INVALID_TRANSITION: 'La excepción de límite no admite ese paso en su estado actual.',
+  CASH_LIMIT_EXCEPTION_ALREADY_CLOSED: 'Esta excepción de límite ya fue decidida o consumida.',
+  CASH_LEGACY_NOTHING_TO_REGULARIZE: 'No hay efectivo histórico pendiente que regularizar.',
+  CASH_LEGACY_AMOUNT_MISMATCH: 'El importe no coincide con el efectivo histórico pendiente.',
+  CASH_LEGACY_OVER_REGULARIZED: 'Se intentó regularizar más efectivo histórico del que existe.',
+  CASH_LEGACY_REGULARIZATION_IMMUTABLE: 'Una regularización de efectivo histórico no se edita.',
+  CASH_LEGACY_REGULARIZATION_CANNOT_BE_DELETED: 'Una regularización de efectivo histórico no se borra.',
+  // --- Préstamos y personas ----------------------------------------------------
+  LOAN_DISBURSEMENT_CASH_MOVEMENT_MISSING: 'El desembolso en efectivo no tiene su salida de caja registrada.',
+  LOAN_DISBURSEMENT_CASH_MOVEMENT_MISMATCH: 'La salida de caja no coincide con el desembolso.',
+  PORTFOLIO_OFFICER_NOT_ELIGIBLE: 'El usuario seleccionado no es un Oficial de negocios activo y autorizado para la sucursal de este expediente. Su rol no basta: la elegibilidad la da la función operativa.',
+  OPERATIONAL_FUNCTION_OVERLAP_132: 'Esta persona ya tiene otra función operativa vigente en esas fechas. Finaliza la actual antes de asignar una nueva.',
+  OPERATIONAL_FUNCTION_CONFLICT_132: 'Esta persona tiene funciones operativas en conflicto. Revisa sus asignaciones.',
+  CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_132: 'Se agotó la numeración de códigos de cajero de la empresa.'
+};
+
+/** Un `RAISE EXCEPTION` de dominio se reconoce por su forma: CÓDIGO_EN_MAYÚSCULAS. */
+export function isDomainGuardCode(message: string): boolean {
+  return /^[A-Z][A-Z0-9_]{3,80}$/.test(message);
+}
+
+export function databaseGuardMessage(code: string): string {
+  return DATABASE_GUARD_MESSAGES[code]
+    ?? 'La operación no está permitida en el estado actual del registro.';
+}

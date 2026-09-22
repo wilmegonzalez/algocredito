@@ -1,0 +1,403 @@
+export const REPORT_CODES = [
+  'LOANS',
+  'INSTALLMENTS',
+  'PORTFOLIO',
+  'AGING_BALANCE',
+  'OVERDUE_LOANS',
+  'ENDING_SOON',
+  'COMPLETED_LOANS',
+  'PRINCIPAL_PREPAYMENTS',
+  'LOAN_WORKOUTS',
+  'COLLECTION_PROJECTION',
+  'COLLECTIONS_PERIOD',
+  'COLLECTIONS_MONTHLY',
+  'PORTFOLIO_BY_COLLECTOR',
+  'PAYMENT_PROMISES',
+  'PAYMENTS_RECEIVED',
+  'CLIENTS',
+  'ACTIVE_CLIENTS',
+  'DELINQUENT_CLIENTS',
+  'DAILY_CASH_FLOW',
+  'DISBURSEMENTS',
+  'OPERATIONAL_SUMMARY',
+  'GENERAL_BALANCE',
+  'MOVEMENTS',
+  'CASH_REGISTERS',
+  'CASH_MOVEMENTS',
+  'EMPLOYEES',
+  'EMPLOYEE_CONTRACTS_EXPIRING',
+  'EMPLOYEE_SALARIES',
+  'EMPLOYEE_ADVANCES',
+  'PAYROLL_BY_PERIOD',
+  'PAYROLL_COST',
+  'PAYROLL_EARNINGS_DEDUCTIONS',
+  'EMPLOYEE_PAYROLL_HISTORY'
+] as const;
+
+export type ReportCode = typeof REPORT_CODES[number];
+export type ReportColumnType = 'text' | 'integer' | 'money' | 'date' | 'status';
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: ReportColumnType;
+}
+
+export interface ReportDefinition {
+  code: ReportCode;
+  category: 'LOANS' | 'COLLECTIONS' | 'PAYMENTS' | 'CLIENTS' |
+    'OPERATIONS' | 'CASH' | 'PAYROLL';
+  title: string;
+  description: string;
+  icon: string;
+  columns: ReportColumn[];
+  supportsDateRange: boolean;
+  supportsBranch: boolean;
+  supportsProduct: boolean;
+  supportsStatus: boolean;
+  supportsUser: boolean;
+  exportFormats: Array<'pdf' | 'xlsx'>;
+  requiredPermission?: string;
+  requiredExportPermission?: string;
+  requiresCashModule?: boolean;
+}
+
+const loanColumns: ReportColumn[] = [
+  { key: 'loanNumber', label: 'Préstamo', type: 'text' },
+  { key: 'clientName', label: 'Cliente', type: 'text' },
+  { key: 'status', label: 'Estado', type: 'status' },
+  { key: 'balance', label: 'Saldo', type: 'money' },
+  { key: 'overdue', label: 'Vencido', type: 'money' }
+];
+const installmentColumns: ReportColumn[] = [
+  { key: 'dueDate', label: 'Vencimiento', type: 'date' },
+  { key: 'clientName', label: 'Cliente', type: 'text' },
+  { key: 'loanNumber', label: 'Préstamo', type: 'text' },
+  { key: 'installmentNumber', label: 'Cuota', type: 'integer' },
+  { key: 'outstanding', label: 'Pendiente', type: 'money' },
+  { key: 'status', label: 'Estado', type: 'status' }
+];
+const paymentColumns: ReportColumn[] = [
+  { key: 'operationalDate', label: 'Fecha', type: 'date' },
+  { key: 'receiptNumber', label: 'Recibo', type: 'text' },
+  { key: 'clientName', label: 'Cliente', type: 'text' },
+  { key: 'loanNumber', label: 'Préstamo', type: 'text' },
+  { key: 'method', label: 'Método', type: 'text' },
+  { key: 'amount', label: 'Monto', type: 'money' }
+];
+const clientColumns: ReportColumn[] = [
+  { key: 'clientName', label: 'Cliente', type: 'text' },
+  { key: 'documentNumber', label: 'Identificación', type: 'text' },
+  { key: 'phone', label: 'Teléfono', type: 'text' },
+  { key: 'status', label: 'Estado', type: 'status' },
+  { key: 'activeLoans', label: 'Préstamos activos', type: 'integer' },
+  { key: 'balance', label: 'Saldo', type: 'money' }
+];
+
+function definition(
+  value: Omit<ReportDefinition, 'supportsDateRange' | 'supportsBranch' |
+    'supportsProduct' | 'supportsStatus' | 'supportsUser' | 'exportFormats'> &
+    Partial<Pick<ReportDefinition, 'supportsDateRange' | 'supportsBranch' |
+      'supportsProduct' | 'supportsStatus' | 'supportsUser' | 'exportFormats'>>
+): ReportDefinition {
+  return {
+    supportsDateRange: true,
+    supportsBranch: true,
+    supportsProduct: true,
+    supportsStatus: true,
+    supportsUser: true,
+    exportFormats: ['pdf', 'xlsx'],
+    ...value
+  };
+}
+
+const employeeColumns: ReportColumn[] = [
+  { key: 'employeeCode', label: 'Código', type: 'text' },
+  { key: 'employeeName', label: 'Empleado', type: 'text' },
+  { key: 'position', label: 'Cargo', type: 'text' },
+  { key: 'department', label: 'Departamento', type: 'text' },
+  { key: 'branchName', label: 'Sucursal', type: 'text' },
+  { key: 'hiredOn', label: 'Ingreso', type: 'date' },
+  { key: 'status', label: 'Estado', type: 'status' }
+];
+
+const payrollColumns: ReportColumn[] = [
+  { key: 'periodName', label: 'Nómina', type: 'text' },
+  { key: 'payDate', label: 'Pago', type: 'date' },
+  { key: 'employeeCode', label: 'Código', type: 'text' },
+  { key: 'employeeName', label: 'Empleado', type: 'text' },
+  { key: 'position', label: 'Cargo', type: 'text' },
+  { key: 'grossAmount', label: 'Bruto', type: 'money' },
+  { key: 'deductionsAmount', label: 'Deducciones', type: 'money' },
+  { key: 'netAmount', label: 'Neto', type: 'money' }
+];
+
+export const REPORT_CATALOG: ReportDefinition[] = [
+  definition({ code: 'LOANS', category: 'LOANS', title: 'Reporte de préstamos', description: 'Préstamos, clientes, estado, saldo y mora.', icon: 'landmark', columns: loanColumns }),
+  definition({ code: 'INSTALLMENTS', category: 'LOANS', title: 'Cuotas', description: 'Cronograma, vencimientos y saldos pendientes.', icon: 'calendar-check', columns: installmentColumns }),
+  definition({ code: 'PORTFOLIO', category: 'LOANS', title: 'Cartera', description: 'Cartera activa y saldos vigentes.', icon: 'wallet-cards', columns: loanColumns, supportsDateRange: false }),
+  definition({
+    code: 'AGING_BALANCE', category: 'LOANS', title: 'Balance por antigüedad',
+    description: 'Saldo agrupado por días de atraso.', icon: 'chart-column',
+    columns: [
+      { key: 'bucketName', label: 'Antigüedad', type: 'text' },
+      { key: 'loans', label: 'Préstamos', type: 'integer' },
+      { key: 'clients', label: 'Clientes', type: 'integer' },
+      { key: 'amount', label: 'Saldo', type: 'money' }
+    ], supportsStatus: false, supportsDateRange: false
+  }),
+  definition({ code: 'OVERDUE_LOANS', category: 'LOANS', title: 'Préstamos vencidos', description: 'Préstamos con cuotas vencidas y saldo exigible.', icon: 'triangle-alert', columns: loanColumns, supportsDateRange: false }),
+  definition({ code: 'ENDING_SOON', category: 'LOANS', title: 'Próximos a finalizar', description: 'Préstamos cuya última cuota está próxima.', icon: 'calendar-clock', columns: [...loanColumns, { key: 'endDate', label: 'Finaliza', type: 'date' }] }),
+  definition({ code: 'COMPLETED_LOANS', category: 'LOANS', title: 'Préstamos terminados', description: 'Préstamos pagados y cerrados dentro del período.', icon: 'badge-check', columns: [...loanColumns, { key: 'completedDate', label: 'Terminación', type: 'date' }], supportsStatus: false }),
+  definition({
+    code: 'PRINCIPAL_PREPAYMENTS', category: 'LOANS', title: 'Adelantos y abonos a capital',
+    description: 'Pagos confirmados aplicados directamente a capital.', icon: 'circle-dollar-sign',
+    columns: [...paymentColumns, { key: 'strategy', label: 'Estrategia', type: 'text' }],
+    supportsStatus: false, requiredPermission: 'payments.view'
+  }),
+  definition({
+    code: 'LOAN_WORKOUTS', category: 'LOANS', title: 'Reestructuraciones y refinanciamientos',
+    description: 'Reestructuraciones y refinanciamientos con préstamo de origen y resultado.', icon: 'repeat-2',
+    columns: [
+      { key: 'requestedDate', label: 'Solicitud', type: 'date' },
+      { key: 'workoutType', label: 'Tipo', type: 'text' },
+      { key: 'sourceLoanNumber', label: 'Préstamo origen', type: 'text' },
+      { key: 'resultingLoanNumber', label: 'Préstamo resultado', type: 'text' },
+      { key: 'clientName', label: 'Cliente', type: 'text' },
+      { key: 'status', label: 'Estado', type: 'status' }
+    ], requiredPermission: 'workouts.view'
+  }),
+  definition({ code: 'COLLECTION_PROJECTION', category: 'LOANS', title: 'Proyección de cobros', description: 'Cuotas pendientes esperadas en el período.', icon: 'chart-no-axes-combined', columns: installmentColumns }),
+
+  definition({ code: 'COLLECTIONS_PERIOD', category: 'COLLECTIONS', title: 'Cobros por período', description: 'Cobros confirmados dentro del rango seleccionado.', icon: 'hand-coins', columns: paymentColumns }),
+  definition({
+    code: 'COLLECTIONS_MONTHLY', category: 'COLLECTIONS', title: 'Cobranza mensual',
+    description: 'Totales cobrados agrupados por mes.', icon: 'calendar-range',
+    columns: [
+      { key: 'month', label: 'Mes', type: 'text' },
+      { key: 'payments', label: 'Pagos', type: 'integer' },
+      { key: 'amount', label: 'Cobrado', type: 'money' }
+    ], supportsStatus: false
+  }),
+  definition({
+    code: 'PORTFOLIO_BY_COLLECTOR', category: 'COLLECTIONS', title: 'Cartera por cobrador',
+    description: 'Asignación, cobros y mora por responsable.', icon: 'users',
+    columns: [
+      { key: 'collectorName', label: 'Cobrador', type: 'text' },
+      { key: 'assignedLoans', label: 'Préstamos', type: 'integer' },
+      { key: 'assignedClients', label: 'Clientes', type: 'integer' },
+      { key: 'collected', label: 'Cobrado', type: 'money' },
+      { key: 'overdue', label: 'Vencido', type: 'money' }
+    ], supportsStatus: false
+  }),
+  definition({
+    code: 'PAYMENT_PROMISES', category: 'COLLECTIONS', title: 'Promesas de pago',
+    description: 'Promesas abiertas, cumplidas, incumplidas y canceladas.', icon: 'clipboard-clock',
+    columns: [
+      { key: 'promisedDate', label: 'Fecha prometida', type: 'date' },
+      { key: 'clientName', label: 'Cliente', type: 'text' },
+      { key: 'loanNumber', label: 'Préstamo', type: 'text' },
+      { key: 'status', label: 'Estado', type: 'status' },
+      { key: 'amount', label: 'Monto', type: 'money' }
+    ], supportsProduct: false
+  }),
+  definition({ code: 'PAYMENTS_RECEIVED', category: 'PAYMENTS', title: 'Reporte de pagos', description: 'Detalle de pagos confirmados y sus recibos.', icon: 'receipt-text', columns: paymentColumns, requiredPermission: 'payments.view' }),
+
+  definition({ code: 'CLIENTS', category: 'CLIENTS', title: 'Clientes', description: 'Directorio de clientes con cartera relacionada.', icon: 'users-round', columns: clientColumns, supportsProduct: false, supportsDateRange: false }),
+  definition({ code: 'ACTIVE_CLIENTS', category: 'CLIENTS', title: 'Clientes activos', description: 'Clientes activos con sus préstamos y saldos.', icon: 'user-check', columns: clientColumns, supportsProduct: false, supportsDateRange: false }),
+  definition({ code: 'DELINQUENT_CLIENTS', category: 'CLIENTS', title: 'Clientes en mora', description: 'Clientes con cartera vencida.', icon: 'user-round-x', columns: [...clientColumns, { key: 'overdue', label: 'Vencido', type: 'money' }], supportsProduct: false, supportsDateRange: false }),
+
+  definition({
+    code: 'DAILY_CASH_FLOW', category: 'OPERATIONS', title: 'Flujo general del día',
+    description: 'Entradas, salidas y resultado por fecha.', icon: 'arrow-left-right',
+    columns: [
+      { key: 'date', label: 'Fecha', type: 'date' },
+      { key: 'inflow', label: 'Entradas', type: 'money' },
+      { key: 'outflow', label: 'Salidas', type: 'money' },
+      { key: 'net', label: 'Neto', type: 'money' }
+    ], supportsStatus: false, supportsUser: false
+  }),
+  definition({
+    code: 'DISBURSEMENTS', category: 'OPERATIONS', title: 'Desembolsos',
+    description: 'Desembolsos confirmados y reversados.', icon: 'banknote-arrow-down',
+    columns: [
+      { key: 'operationalDate', label: 'Fecha', type: 'date' },
+      { key: 'loanNumber', label: 'Préstamo', type: 'text' },
+      { key: 'clientName', label: 'Cliente', type: 'text' },
+      { key: 'status', label: 'Estado', type: 'status' },
+      { key: 'amount', label: 'Monto', type: 'money' }
+    ]
+  }),
+  definition({
+    code: 'OPERATIONAL_SUMMARY', category: 'OPERATIONS', title: 'Resumen de operaciones',
+    description: 'Indicadores oficiales de cartera, cobros y mora.', icon: 'layout-dashboard',
+    columns: [
+      { key: 'metric', label: 'Indicador', type: 'text' },
+      { key: 'amount', label: 'Valor', type: 'money' }
+    ], supportsStatus: false, supportsUser: false
+  }),
+  definition({
+    /*
+     * Es un balance de comprobación (débitos, créditos y saldo por cuenta del
+     * rango), no un balance general: el plan de cuentas no clasifica activo
+     * corriente/no corriente ni patrimonio con el detalle que un estado de
+     * situación exige. El código `GENERAL_BALANCE` se conserva por
+     * compatibilidad con la API y las entitlements; el nombre visible dice lo
+     * que es. Reversos y originales reversados cuentan ambos: son asientos.
+     */
+    code: 'GENERAL_BALANCE', category: 'OPERATIONS', title: 'Balance de comprobación',
+    description: 'Débitos, créditos y saldo por cuenta a partir de todos los asientos del rango (originales y reversos).', icon: 'scale',
+    columns: [
+      { key: 'accountCode', label: 'Cuenta', type: 'text' },
+      { key: 'accountName', label: 'Nombre', type: 'text' },
+      { key: 'accountType', label: 'Tipo', type: 'text' },
+      { key: 'debits', label: 'Débitos', type: 'money' },
+      { key: 'credits', label: 'Créditos', type: 'money' },
+      { key: 'balance', label: 'Balance', type: 'money' }
+    ], supportsProduct: false, supportsStatus: false, supportsUser: false,
+    requiredPermission: 'accounting.view', requiredExportPermission: 'accounting.export'
+  }),
+  definition({
+    code: 'MOVEMENTS', category: 'OPERATIONS', title: 'Movimientos',
+    description: 'Pagos, desembolsos y reversos en una cronología.', icon: 'list-tree',
+    columns: [
+      { key: 'operationalDate', label: 'Fecha', type: 'date' },
+      { key: 'movementType', label: 'Tipo', type: 'text' },
+      { key: 'reference', label: 'Referencia', type: 'text' },
+      { key: 'clientName', label: 'Cliente', type: 'text' },
+      { key: 'amount', label: 'Monto', type: 'money' }
+    ], supportsStatus: false
+  }),
+  definition({
+    code: 'CASH_REGISTERS', category: 'CASH', title: 'Cajas registradoras',
+    description: 'Jornadas, entradas, salidas y saldo por caja.', icon: 'archive',
+    columns: [
+      { key: 'registerName', label: 'Caja', type: 'text' },
+      { key: 'branchName', label: 'Sucursal', type: 'text' },
+      { key: 'status', label: 'Estado', type: 'status' },
+      { key: 'sessions', label: 'Jornadas', type: 'integer' },
+      { key: 'inflows', label: 'Entradas', type: 'money' },
+      { key: 'outflows', label: 'Salidas', type: 'money' },
+      { key: 'balance', label: 'Balance', type: 'money' }
+    ], supportsProduct: false, supportsUser: false,
+    requiredPermission: 'cash.reports.view', requiresCashModule: true
+  }),
+  definition({
+    code: 'CASH_MOVEMENTS', category: 'CASH', title: 'Movimientos y totales por caja',
+    description: 'Libro de movimientos de Caja dentro del período.', icon: 'arrow-right-left',
+    columns: [
+      { key: 'operationalDate', label: 'Fecha', type: 'date' },
+      { key: 'registerName', label: 'Caja', type: 'text' },
+      { key: 'movementType', label: 'Movimiento', type: 'text' },
+      { key: 'direction', label: 'Dirección', type: 'text' },
+      { key: 'status', label: 'Estado', type: 'status' },
+      { key: 'amount', label: 'Monto', type: 'money' }
+    ], supportsProduct: false,
+    requiredPermission: 'cash.reports.view', requiresCashModule: true
+  }),
+  /*
+   * Personal y nómina.
+   *
+   * Los que llevan importes exigen `employees.salary.view` además de
+   * `payroll.view`: quien lleva el expediente laboral puede listar la
+   * plantilla y los contratos por vencer, pero no ver cuánto gana cada uno.
+   */
+  definition({
+    code: 'EMPLOYEES', category: 'PAYROLL', title: 'Empleados',
+    description: 'Plantilla con cargo, sucursal, contrato y estado.',
+    icon: 'users-round', columns: employeeColumns,
+    requiredPermission: 'employees.view',
+    supportsDateRange: false, supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'EMPLOYEE_CONTRACTS_EXPIRING', category: 'PAYROLL',
+    title: 'Contratos por vencer',
+    description: 'Contratos a plazo que terminan dentro de los próximos 90 días.',
+    icon: 'calendar-clock',
+    columns: [
+      ...employeeColumns,
+      { key: 'contractEndsOn', label: 'Vence', type: 'date' },
+      { key: 'daysRemaining', label: 'Días', type: 'integer' }
+    ],
+    requiredPermission: 'employees.view',
+    supportsDateRange: false, supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'EMPLOYEE_SALARIES', category: 'PAYROLL', title: 'Salarios vigentes',
+    description: 'Salario base y frecuencia de pago de cada empleado activo.',
+    icon: 'banknote',
+    columns: [
+      ...employeeColumns,
+      { key: 'baseSalary', label: 'Salario base', type: 'money' },
+      { key: 'payFrequency', label: 'Frecuencia', type: 'text' }
+    ],
+    requiredPermission: 'employees.salary.view',
+    supportsDateRange: false, supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'EMPLOYEE_ADVANCES', category: 'PAYROLL',
+    title: 'Adelantos al personal',
+    description: 'Adelantos concedidos y saldo pendiente de descontar.',
+    icon: 'hand-coins',
+    columns: [
+      { key: 'employeeCode', label: 'Código', type: 'text' },
+      { key: 'employeeName', label: 'Empleado', type: 'text' },
+      { key: 'grantedOn', label: 'Concedido', type: 'date' },
+      { key: 'amount', label: 'Importe', type: 'money' },
+      { key: 'installments', label: 'Cuotas', type: 'integer' },
+      { key: 'outstanding', label: 'Pendiente', type: 'money' },
+      { key: 'status', label: 'Estado', type: 'status' }
+    ],
+    requiredPermission: 'employees.advances.manage',
+    supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'PAYROLL_BY_PERIOD', category: 'PAYROLL', title: 'Nómina por período',
+    description: 'Renglones de cada nómina con bruto, deducciones y neto.',
+    icon: 'receipt-text', columns: payrollColumns,
+    requiredPermission: 'payroll.view',
+    supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'PAYROLL_COST', category: 'PAYROLL', title: 'Masa salarial',
+    description: 'Coste total por sucursal y departamento en el período.',
+    icon: 'chart-no-axes-combined',
+    columns: [
+      { key: 'branchName', label: 'Sucursal', type: 'text' },
+      { key: 'department', label: 'Departamento', type: 'text' },
+      { key: 'employeeCount', label: 'Empleados', type: 'integer' },
+      { key: 'grossAmount', label: 'Bruto', type: 'money' },
+      { key: 'deductionsAmount', label: 'Deducciones', type: 'money' },
+      { key: 'netAmount', label: 'Neto', type: 'money' }
+    ],
+    requiredPermission: 'payroll.view',
+    supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'PAYROLL_EARNINGS_DEDUCTIONS', category: 'PAYROLL',
+    title: 'Ingresos y deducciones',
+    description: 'Detalle por concepto aplicado en las nóminas del período.',
+    icon: 'list-checks',
+    columns: [
+      { key: 'periodName', label: 'Nómina', type: 'text' },
+      { key: 'kind', label: 'Tipo', type: 'text' },
+      { key: 'label', label: 'Concepto', type: 'text' },
+      { key: 'employeeCount', label: 'Empleados', type: 'integer' },
+      { key: 'amount', label: 'Importe', type: 'money' }
+    ],
+    requiredPermission: 'payroll.view',
+    supportsProduct: false, supportsStatus: false
+  }),
+  definition({
+    code: 'EMPLOYEE_PAYROLL_HISTORY', category: 'PAYROLL',
+    title: 'Historial de nómina por empleado',
+    description: 'Todo lo cobrado por cada persona, período a período.',
+    icon: 'history', columns: payrollColumns,
+    requiredPermission: 'payroll.view',
+    supportsProduct: false, supportsStatus: false
+  })
+];
+
+export const REPORT_BY_CODE = new Map(
+  REPORT_CATALOG.map((report) => [report.code, report])
+);

@@ -1,0 +1,240 @@
+<section class="surface limits-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Límites operativos</h2>
+      <p>
+        Topes por empresa, sucursal, bóveda, oficial y cajero. Se aplican por moneda y tipo de
+        operación, y el servidor aplica siempre el más restrictivo dentro de la misma transacción.
+      </p>
+    </div>
+    @if (canManage) {
+      <button class="button secondary" type="button" (click)="policyCreationRequested.emit()">
+        <lucide-icon [img]="icons.Plus" [size]="16" /> Nueva política
+      </button>
+    }
+  </div>
+
+  @if (error) {
+    <p class="form-error" role="alert">{{ error }}</p>
+  }
+
+  <div class="limits-filters">
+    <label>
+      <span>Alcance</span>
+      <select [ngModel]="scopeFilter" (ngModelChange)="scopeFilterChanged.emit($event)">
+        <option value="">Todos</option>
+        @for (scope of scopes; track scope) {
+          <option [value]="scope">{{ scopeLabel(scope) }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span>Estado</span>
+      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
+        <option value="">Todos</option>
+        <option value="ACTIVE">Vigentes</option>
+        <option value="INACTIVE">Historial</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loadingPolicies) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (policies.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ALCANCE</th>
+            <th>MONEDA</th>
+            <th>OPERACIÓN</th>
+            <th>POR OPERACIÓN</th>
+            <th>TOTAL DIARIO</th>
+            <th>EFECTIVO EN CUSTODIA</th>
+            <th>VIGENCIA</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (policy of policies; track policy.id) {
+            <tr>
+              <td>
+                <strong>{{ scopeLabel(policy.scopeType) }}</strong>
+                <small class="scope-detail">{{ scopeDetail(policy) }}</small>
+              </td>
+              <td>{{ policy.currency }}</td>
+              <td>{{ operationLabel(policy.operationType) }}</td>
+              <td class="amount">{{ money(policy.maxSingleAmount, policy.currency) }}</td>
+              <td class="amount">{{ money(policy.maxDailyTotal, policy.currency) }}</td>
+              <td class="amount">{{ money(policy.maxCustodyCash, policy.currency) }}</td>
+              <td><small>{{ vigencia(policy) }}</small></td>
+              <td>
+                <app-status-badge [value]="policy.status" [label]="policy.status === 'ACTIVE' ? 'Vigente' : 'Retirada'" />
+                <small class="version-note">v{{ policy.version }}</small>
+              </td>
+              <td class="row-actions">
+                @if (canManage && policy.status === 'ACTIVE') {
+                  <button
+                    class="button secondary small"
+                    type="button"
+                    [disabled]="saving"
+                    (click)="beginRetire(policy)"
+                  >Retirar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body">
+      <p class="empty-note">
+        No hay límites configurados. Sin políticas, las operaciones de Caja no tienen tope.
+      </p>
+    </div>
+  }
+
+  @if (retiring) {
+    <div class="retire-panel">
+      <h3>
+        <lucide-icon [img]="icons.ShieldAlert" [size]="16" />
+        Retirar el límite de {{ scopeLabel(retiring.scopeType) }}
+      </h3>
+      <p>
+        La política queda en el historial con su motivo y autor. Nunca se borra, y las operaciones
+        que ya se aprobaron bajo ella no cambian.
+      </p>
+      <label>
+        <span>Motivo (mínimo 5 caracteres)</span>
+        <input type="text" [(ngModel)]="retireReason" maxlength="1000" />
+      </label>
+      <div class="retire-actions">
+        <button class="button secondary" type="button" (click)="cancelRetire()">
+          <lucide-icon [img]="icons.X" [size]="16" /> Cancelar
+        </button>
+        <button
+          class="button primary"
+          type="button"
+          [disabled]="saving || retireReason.trim().length < reasonMin"
+          (click)="confirmRetire()"
+        >Retirar límite</button>
+      </div>
+    </div>
+  }
+</section>
+
+<section class="surface limits-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Solicitudes de excepción</h2>
+      <p>
+        Exceder un límite nunca se aprueba solo. Cada solicitud muestra el límite configurado, el
+        monto solicitado y la diferencia, y debe autorizarla otro usuario con motivo y
+        reautenticación.
+      </p>
+    </div>
+  </div>
+
+  <div class="limits-filters">
+    <label>
+      <span>Estado</span>
+      <select
+        [ngModel]="exceptionStatusFilter"
+        (ngModelChange)="exceptionStatusFilterChanged.emit($event)"
+      >
+        <option value="">Todas</option>
+        <option value="PENDING">Pendientes</option>
+        <option value="APPROVED">Aprobadas</option>
+        <option value="REJECTED">Rechazadas</option>
+        <option value="CONSUMED">Utilizadas</option>
+        <option value="CANCELLED">Canceladas</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loadingExceptions) {
+    <div class="surface-body"><div class="skeleton" style="height:140px"></div></div>
+  } @else if (exceptions.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>OPERACIÓN</th>
+            <th>TOPE</th>
+            <th>LÍMITE CONFIGURADO</th>
+            <th>MONTO SOLICITADO</th>
+            <th>DIFERENCIA</th>
+            <th>RESPONSABLE</th>
+            <th>SOLICITÓ</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (request of exceptions; track request.id) {
+            <tr>
+              <td>
+                <strong>{{ operationLabel(request.operationType) }}</strong>
+                <small class="scope-detail">{{ request.branchName }} · {{ request.currency }}</small>
+              </td>
+              <td>{{ kindLabel(request.limitKind) }}</td>
+              <td class="amount">{{ money(request.limitAmount, request.currency) }}</td>
+              <td class="amount">{{ money(request.requestedAmount, request.currency) }}</td>
+              <td class="amount difference">
+                {{ money(request.differenceAmount, request.currency) }}
+              </td>
+              <td>{{ request.subjectName }}</td>
+              <td>
+                {{ request.requestedBy }}
+                <small class="scope-detail">{{ request.requestReason }}</small>
+              </td>
+              <td>
+                <app-status-badge [value]="request.status" [label]="exceptionStatusLabel(request.status)" />
+                @if (request.decidedBy) {
+                  <small class="version-note">por {{ request.decidedBy }}</small>
+                }
+              </td>
+              <td class="row-actions">
+                @if (canDecide(request)) {
+                  <button
+                    class="button secondary small"
+                    type="button"
+                    [disabled]="saving"
+                    (click)="decisionRequested.emit({ request, decision: 'APPROVED' })"
+                  >Aprobar</button>
+                  <button
+                    class="button secondary small"
+                    type="button"
+                    [disabled]="saving"
+                    (click)="decisionRequested.emit({ request, decision: 'REJECTED' })"
+                  >Rechazar</button>
+                } @else if (canApprove && request.status === 'PENDING') {
+                  <small class="self-approval-note">
+                    No puedes autorizar tu propia solicitud ni una operación tuya.
+                  </small>
+                }
+                @if (canCancel(request)) {
+                  <button
+                    class="button secondary small"
+                    type="button"
+                    [disabled]="saving"
+                    (click)="cancelRequested.emit(request)"
+                  >Cancelar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body">
+      <p class="empty-note">
+        <lucide-icon [img]="icons.Gauge" [size]="16" />
+        No hay solicitudes de excepción registradas.
+      </p>
+    </div>
+  }
+</section>

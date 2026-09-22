@@ -1,0 +1,2021 @@
+import { inject, Injectable, Injector } from '@angular/core';
+import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
+import { NOTES_MIN_LENGTH, REASON_MIN_LENGTH } from '../../../shared/utils/reason';
+import { finalize, forkJoin, of, Subject } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { SessionService } from '../../../core/session.service';
+import { ToastService } from '../../../core/toast.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { BrowserFileService } from '../../../shared/services/browser-file.service';
+import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { AuthApiService } from '../../auth/data-access/auth-api.service';
+import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
+import type { BranchContextResponse } from '../../organization/models/organization.models';
+import { SecurityApiService } from '../../security/data-access/security-api.service';
+import type { TeamMember } from '../../security/models/security.models';
+import { CashApiService } from '../data-access/cash-api.service';
+import {
+  activeCashRegisters,
+  cashLimitPolicyFormError,
+  cashLimitPolicyPayload,
+  createCashCashierAssignForm,
+  createCashCashierSequenceForm,
+  createCashLimitExceptionDecisionForm,
+  createCashLimitExceptionRequestForm,
+  createCashLimitPolicyForm,
+  createCashOfficerAssignForm,
+  createCashOpeningForm,
+  cashRegisterFormReady,
+  createCashRegisterForm,
+  normalizeRegisterReason,
+  editCashRegisterForm,
+  createCashSettingsForm,
+  createCashTransferRequestForm,
+  createCashAuditRequestForm,
+  createCashAuditResolutionForm,
+  isCashLimitSelfApprovalError,
+  isCashOwner
+} from '../domain/cash-page.logic';
+import { denominationEntries } from '../domain/cash-page.types';
+import type {
+  CashCashierAssignForm,
+  CashCashierSequenceForm,
+  CashLimitExceptionDecisionForm,
+  CashLimitExceptionRequestForm,
+  CashLimitPolicyForm,
+  CashOfficerAssignForm,
+  CashOpeningForm,
+  CashPaymentMethodForm,
+  CashDenominationEntry,
+  CashCashierTransferForm,
+  CashRegisterForm,
+  CashSettingsForm,
+  CashTransferRequestForm,
+  CashAuditRequestForm,
+  CashAuditResolutionForm
+} from '../domain/cash-page.types';
+import type {
+  CashCashierAssignment,
+  CashDailySummary,
+  CashEffectiveLimits,
+  CashLimitExceededDetails,
+  CashLimitExceptionRequest,
+  CashLimitPolicy,
+  CashOfficerAssignment,
+  CashDenomination,
+  CashRegister,
+  CashSession,
+  CashTransfer,
+  CashTransferReceipt,
+  CashAudit,
+  CashDifference,
+  CashDifferenceClassification,
+  CashDifferenceDetail,
+  CashDifferenceReport,
+  CashDifferenceTolerancePolicy
+} from '../models/cash.models';
+
+/** Origen de una operación bloqueada por un tope configurado. */
+export interface CashLimitBlockedOperation {
+  branchId: string;
+  vaultId?: string | null;
+  details: CashLimitExceededDetails;
+  /**
+   * Recibe el identificador de la solicitud creada para que la operación que
+   * quedó bloqueada la reenvíe como `limitExceptionId` una vez aprobada.
+   */
+  onRequested?: (exceptionId: string) => void;
+}
+
+@Injectable()
+export class CashOverviewFacade {
+  private readonly cashApi = inject(CashApiService);
+  private readonly keys = inject(IdempotencyKeysService);
+  private readonly organizationApi = inject(OrganizationApiService);
+  private readonly securityApi = inject(SecurityApiService);
+  private readonly session = inject(SessionService);
+  private readonly toast = inject(ToastService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly browserFiles = inject(BrowserFileService);
+  // El estado de MFA solo se consulta cuando alguien va a decidir una
+  // excepción, así que el servicio se resuelve en ese momento.
+  private readonly injector = inject(Injector);
+
+  readonly viewChanges = new Subject<void>();
+
+  summary: CashDailySummary | null = null;
+  registers: CashRegister[] = [];
+  paymentMethods: CashPaymentMethodForm[] = [];
+  sessions: CashSession[] = [];
+  cashiers: CashCashierAssignment[] = [];
+  cashierHistory: CashCashierAssignment[] = [];
+  officers: CashOfficerAssignment[] = [];
+  denominations: CashDenomination[] = [];
+  teamMembers: TeamMember[] = [];
+  branchContext: BranchContextResponse | null = null;
+  loading = false;
+  loadingReferenceData = false;
+  loadingSessions = false;
+  loadingCashiers = false;
+  loadingOfficers = false;
+  saving = false;
+  error = '';
+  modalError = '';
+  statusFilter = '';
+  administrationBranchId = '';
+  summaryDate = '';
+  showOpening = false;
+  showRegisterForm = false;
+  showSettings = false;
+  showCashierAssign = false;
+  showCashierSequence = false;
+  showOfficerAssign = false;
+  opening: CashOpeningForm = createCashOpeningForm();
+  fundingForCashierName = '';
+  registerDraft: CashRegisterForm = createCashRegisterForm();
+  settingsDraft: CashSettingsForm = createCashSettingsForm();
+  settingsReason = '';
+  cashierAssignDraft: CashCashierAssignForm = createCashCashierAssignForm();
+  sequenceDraft: CashCashierSequenceForm = createCashCashierSequenceForm();
+  sequenceCashierName = '';
+  sequenceIncomePrefix = '';
+  sequenceIncomeNextValue: number | null = null;
+  sequenceEgressPrefix = '';
+  sequenceEgressNextValue: number | null = null;
+  officerAssignDraft: CashOfficerAssignForm = createCashOfficerAssignForm();
+
+  // --- Límites operativos y excepciones autorizadas ---------------------
+
+  limitPolicies: CashLimitPolicy[] = [];
+  limitExceptions: CashLimitExceptionRequest[] = [];
+  effectiveLimits: CashEffectiveLimits | null = null;
+  loadingLimitPolicies = false;
+  loadingLimitExceptions = false;
+  loadingEffectiveLimits = false;
+  limitScopeFilter = '';
+  limitStatusFilter = 'ACTIVE';
+  limitExceptionStatusFilter = '';
+  limitsError = '';
+
+  showLimitPolicy = false;
+  limitPolicyDraft: CashLimitPolicyForm = createCashLimitPolicyForm();
+
+  showLimitExceptionRequest = false;
+  limitExceptionDraft: CashLimitExceptionRequestForm | null = null;
+
+  decidingLimitException: CashLimitExceptionRequest | null = null;
+  limitDecisionDraft: CashLimitExceptionDecisionForm =
+    createCashLimitExceptionDecisionForm();
+  /** Solo informativo: marca el código TOTP como obligatorio en el diálogo. */
+  mfaEnabled = false;
+
+  private limitExceptionRequested: ((exceptionId: string) => void) | null = null;
+
+  get isOwner(): boolean {
+    return isCashOwner(this.session.session()?.role);
+  }
+
+  get canWriteCash(): boolean {
+    return this.session.canWriteModule('cash');
+  }
+
+  /**
+   * Identifica al usuario en sesión para ocultar acciones imposibles, como
+   * autorizar una excepción propia. La prohibición real vive en el backend y
+   * en un CHECK de PostgreSQL.
+   */
+  get currentUserId(): string {
+    return this.session.session()?.user.id ?? '';
+  }
+
+  get canOpen(): boolean {
+    return this.session.hasPermission('cash.sessions.open');
+  }
+
+  get canCreatePayments(): boolean {
+    return this.canWriteCash && this.session.hasPermission('payments.create');
+  }
+
+  get canCreateMovements(): boolean {
+    return this.session.hasPermission('cash.movements.create');
+  }
+
+  get canOperateSessions(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.sessions.operate'));
+  }
+
+  get canManage(): boolean {
+    return this.session.hasPermission('cash.registers.manage');
+  }
+
+  get canManageCashiers(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.cashiers.manage'));
+  }
+
+  get canManageOfficers(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.officers.manage'));
+  }
+
+  get canFund(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.sessions.fund'));
+  }
+
+  get canManageLimits(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.limits.manage'));
+  }
+
+  get canApproveLimitExceptions(): boolean {
+    return this.canWriteCash && (this.isOwner
+      || this.session.hasPermission('cash.limits.approve-exception'));
+  }
+
+  // --- Transferencias formales de efectivo -----------------------------
+
+  transfers: CashTransfer[] = [];
+  loadingTransfers = false;
+  transfersError = '';
+  transferStatusFilter = '';
+  showTransferRequest = false;
+  transferRequestDraft: CashTransferRequestForm = createCashTransferRequestForm();
+  countingTransfer: CashTransfer | null = null;
+  countingMode: 'DISPATCH' | 'RECEIVE' = 'DISPATCH';
+  transferCountLines: CashDenominationEntry[] = [];
+
+  get canRequestTransfers(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.transfers.request'));
+  }
+
+  get canApproveTransfers(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.transfers.approve'));
+  }
+
+  get canAuthorizeExtraordinaryTransfers(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.transfers.extraordinary'));
+  }
+
+  loadTransfers(): void {
+    this.loadingTransfers = true;
+    this.transfersError = '';
+    this.cashApi.cashTransfers({
+      status: this.transferStatusFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingTransfers = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (rows) => { this.transfers = rows; },
+      error: (error) => {
+        this.transfersError = apiErrorMessage(
+          error, 'No fue posible cargar las transferencias.'
+        );
+      }
+    });
+  }
+
+  openTransferRequest(): void {
+    this.transferRequestDraft = createCashTransferRequestForm(
+      this.branchContext?.branchId ?? this.branchContext?.branches[0]?.id ?? ''
+    );
+    this.modalError = '';
+    this.showTransferRequest = true;
+  }
+
+  saveTransferRequest(): void {
+    if (this.saving) return;
+    const draft = this.transferRequestDraft;
+    this.saving = true;
+    this.modalError = '';
+    const transferScope = `transfer-request:${draft.transferType}:${draft.sourceBranchId}:${draft.destinationBranchId}`;
+    this.cashApi.requestCashTransfer({
+      transferType: draft.transferType,
+      sourceBranchId: draft.sourceBranchId,
+      destinationBranchId: draft.destinationBranchId,
+      senderUserId: draft.senderUserId || undefined,
+      receiverUserId: draft.receiverUserId || undefined,
+      cashRegisterId: draft.cashRegisterId || undefined,
+      amount: draft.amount,
+      reason: draft.reason.trim(),
+      evidenceUrls: [],
+      isExtraordinary: draft.isExtraordinary,
+      extraordinaryReason: draft.isExtraordinary
+        ? draft.extraordinaryReason.trim()
+        : undefined,
+      idempotencyKey: this.keys.keyFor(transferScope)
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.keys.release(transferScope);
+        this.showTransferRequest = false;
+        this.toast.success('Transferencia solicitada. Queda pendiente del circuito de control.');
+        this.loadTransfers();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible solicitar la transferencia.'
+        );
+      }
+    });
+  }
+
+  decideTransfer(transfer: CashTransfer, decision: 'APPROVE' | 'REJECT', reason: string): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.decideCashTransfer(transfer.id, decision, reason).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success(
+          decision === 'APPROVE' ? 'Transferencia aprobada.' : 'Transferencia rechazada.'
+        );
+        this.loadTransfers();
+      },
+      error: (error) => {
+        this.transfersError = apiErrorMessage(error, 'No fue posible resolver la transferencia.');
+      }
+    });
+  }
+
+  /**
+   * Abre el conteo físico. Despachar declara lo que sale; recibir declara lo
+   * que se contó. El backend compara ambas listas.
+   */
+  openTransferCount(transfer: CashTransfer, mode: 'DISPATCH' | 'RECEIVE'): void {
+    this.countingTransfer = transfer;
+    this.countingMode = mode;
+    this.transferCountLines = denominationEntries(
+      this.denominations.filter((item) => item.currency === transfer.currency)
+    );
+    this.modalError = '';
+  }
+
+  closeTransferCount(): void {
+    this.countingTransfer = null;
+    this.transferCountLines = [];
+    this.modalError = '';
+  }
+
+  submitTransferCount(): void {
+    const transfer = this.countingTransfer;
+    if (!transfer || this.saving) return;
+    const lines = this.transferCountLines
+      .filter((line) => line.quantity > 0)
+      .map((line) => ({ denominationId: line.denominationId, quantity: line.quantity }));
+    if (!lines.length) {
+      this.modalError = 'Indica al menos una denominación.';
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    const dispatching = this.countingMode === 'DISPATCH';
+    const request: Observable<unknown> = dispatching
+      ? this.cashApi.dispatchCashTransfer(transfer.id, lines)
+      : this.cashApi.receiveCashTransfer(transfer.id, lines);
+    request.pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (result) => {
+        // Una recepción que no coincide no es un error de la petición: el
+        // rechazo y el expediente de la diferencia quedaron registrados.
+        const receipt = result as CashTransferReceipt | null;
+        if (!dispatching && receipt && receipt.accepted === false) {
+          this.closeTransferCount();
+          this.toast.error(
+            receipt.message
+              ?? 'Lo recibido no coincide con lo despachado. Se abrió el expediente de la diferencia.'
+          );
+          this.loadTransfers();
+          this.loadDifferences();
+          return;
+        }
+        this.closeTransferCount();
+        this.toast.success(
+          dispatching
+            ? 'Transferencia despachada. El efectivo queda en tránsito hasta que se confirme.'
+            : 'Recepción confirmada. El efectivo ya está disponible.'
+        );
+        this.loadTransfers();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible registrar el conteo.'
+        );
+      }
+    });
+  }
+
+  reconcileTransfer(transfer: CashTransfer): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.reconcileCashTransfer(transfer.id).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Transferencia conciliada.');
+        this.loadTransfers();
+      },
+      error: (error) => {
+        this.transfersError = apiErrorMessage(error, 'No fue posible conciliar la transferencia.');
+      }
+    });
+  }
+
+  reverseTransfer(transfer: CashTransfer, reason: string): void {
+    if (this.saving) return;
+    this.saving = true;
+    const reverseScope = `transfer-reverse:${transfer.id}`;
+    this.cashApi.reverseCashTransfer(transfer.id, reason, this.keys.keyFor(reverseScope)).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.keys.release(reverseScope);
+        this.toast.success('Reverso registrado. La transferencia original se conserva.');
+        this.loadTransfers();
+      },
+      error: (error) => {
+        this.transfersError = apiErrorMessage(error, 'No fue posible reversar la transferencia.');
+      }
+    });
+  }
+
+  cancelTransfer(transfer: CashTransfer): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.cancelCashTransfer(transfer.id).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Transferencia cancelada.');
+        this.loadTransfers();
+      },
+      error: (error) => {
+        this.transfersError = apiErrorMessage(error, 'No fue posible cancelar la transferencia.');
+      }
+    });
+  }
+
+  // --- Arqueos sorpresa -------------------------------------------------
+
+  audits: CashAudit[] = [];
+  loadingAudits = false;
+  auditsError = '';
+  auditStatusFilter = '';
+  showAuditRequest = false;
+  auditRequestDraft: CashAuditRequestForm = createCashAuditRequestForm();
+  countingAudit: CashAudit | null = null;
+  auditCountLines: CashDenominationEntry[] = [];
+  auditObservations = '';
+  resolvingAudit: CashAudit | null = null;
+  auditResolutionDraft: CashAuditResolutionForm = createCashAuditResolutionForm();
+
+  get canRequestAudits(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.audits.request'));
+  }
+
+  get canResolveAudits(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.audits.resolve'));
+  }
+
+  loadAudits(): void {
+    this.loadingAudits = true;
+    this.auditsError = '';
+    this.cashApi.cashAudits({
+      status: this.auditStatusFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingAudits = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (rows) => { this.audits = rows; },
+      error: (error) => {
+        this.auditsError = apiErrorMessage(error, 'No fue posible cargar los arqueos.');
+      }
+    });
+  }
+
+  openAuditRequest(): void {
+    this.auditRequestDraft = createCashAuditRequestForm(
+      this.branchContext?.branchId ?? this.branchContext?.branches[0]?.id ?? ''
+    );
+    this.modalError = '';
+    this.showAuditRequest = true;
+  }
+
+  /**
+   * El arqueo empieza en el instante en que el backend lo registra: nadie lo
+   * conoce por anticipado y el bloqueo operativo entra en vigor de inmediato.
+   */
+  saveAuditRequest(): void {
+    if (this.saving) return;
+    const draft = this.auditRequestDraft;
+    this.saving = true;
+    this.modalError = '';
+    const auditScope = `cash-audit:${draft.auditType}:${draft.branchId}:${draft.cashRegisterId || draft.custodianUserId || ''}`;
+    this.cashApi.requestCashAudit({
+      auditType: draft.auditType,
+      branchId: draft.branchId,
+      cashRegisterId: draft.cashRegisterId || undefined,
+      custodianUserId: draft.custodianUserId || undefined,
+      password: draft.password,
+      totpCode: draft.totpCode || undefined,
+      idempotencyKey: this.keys.keyFor(auditScope)
+    }).pipe(finalize(() => {
+      this.saving = false;
+      draft.password = '';
+      draft.totpCode = '';
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.keys.release(auditScope);
+        this.showAuditRequest = false;
+        this.toast.success('Arqueo iniciado. La caja queda bloqueada mientras se cuenta.');
+        this.loadAudits();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible iniciar el arqueo.');
+      }
+    });
+  }
+
+  openAuditCount(audit: CashAudit): void {
+    this.countingAudit = audit;
+    this.auditObservations = '';
+    this.auditCountLines = denominationEntries(
+      this.denominations.filter((item) => item.currency === audit.currency)
+    );
+    this.modalError = '';
+  }
+
+  closeAuditCount(): void {
+    this.countingAudit = null;
+    this.auditCountLines = [];
+    this.auditObservations = '';
+    this.modalError = '';
+  }
+
+  submitAuditCount(): void {
+    const audit = this.countingAudit;
+    if (!audit || this.saving) return;
+    const lines = this.auditCountLines
+      .filter((line) => line.quantity > 0)
+      .map((line) => ({ denominationId: line.denominationId, quantity: line.quantity }));
+    if (!lines.length) {
+      this.modalError = 'Indica al menos una denominación contada.';
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.declareCashAudit(audit.id, {
+      lines,
+      observations: this.auditObservations.trim() || undefined,
+      evidenceUrls: []
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.closeAuditCount();
+        this.toast.success('Conteo declarado. El resultado ya no puede editarse.');
+        this.loadAudits();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible declarar el conteo.');
+      }
+    });
+  }
+
+  signAudit(audit: CashAudit, note: string): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.signCashAudit(audit.id, note || undefined).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success('Aceptación registrada.');
+        this.loadAudits();
+      },
+      error: (error) => {
+        this.auditsError = apiErrorMessage(error, 'No fue posible registrar tu aceptación.');
+      }
+    });
+  }
+
+  openAuditResolution(audit: CashAudit): void {
+    this.resolvingAudit = audit;
+    this.auditResolutionDraft = createCashAuditResolutionForm();
+    this.modalError = '';
+  }
+
+  closeAuditResolution(): void {
+    this.resolvingAudit = null;
+    this.modalError = '';
+  }
+
+  /**
+   * Resolver libera el bloqueo. Cualquier diferencia viaja al flujo de
+   * sobrantes y faltantes: nunca se corrige un movimiento confirmado.
+   */
+  submitAuditResolution(): void {
+    const audit = this.resolvingAudit;
+    if (!audit || this.saving) return;
+    const draft = this.auditResolutionDraft;
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.resolveCashAudit(audit.id, {
+      result: draft.result,
+      resolutionNotes: draft.resolutionNotes.trim(),
+      password: draft.password,
+      totpCode: draft.totpCode || undefined
+    }).pipe(finalize(() => {
+      this.saving = false;
+      draft.password = '';
+      draft.totpCode = '';
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.closeAuditResolution();
+        this.toast.success('Arqueo resuelto. El bloqueo operativo quedó liberado.');
+        this.loadAudits();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible resolver el arqueo.');
+      }
+    });
+  }
+
+  cancelAudit(audit: CashAudit): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.cancelCashAudit(audit.id).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Arqueo cancelado. La caja vuelve a operar.');
+        this.loadAudits();
+      },
+      error: (error) => {
+        this.auditsError = apiErrorMessage(error, 'No fue posible cancelar el arqueo.');
+      }
+    });
+  }
+
+  // --- Sobrantes y faltantes --------------------------------------------
+
+  differences: CashDifference[] = [];
+  loadingDifferences = false;
+  differencesError = '';
+  differenceStatusFilter = '';
+  differenceOriginFilter = '';
+  differenceDetail: CashDifferenceDetail | null = null;
+  loadingDifferenceDetail = false;
+
+  explainingDifference: CashDifference | null = null;
+  explanationClassification: CashDifferenceClassification = 'COUNTING_ERROR';
+  explanationText = '';
+
+  decidingDifference: CashDifference | null = null;
+  decisionKind: 'JUSTIFY' | 'APPROVED' | 'REJECTED' | 'ESCALATED' = 'JUSTIFY';
+  decisionNotes = '';
+
+  closingDifference: CashDifference | null = null;
+  closureResolution = '';
+  closureRegisterCompensation = true;
+
+  tolerancePolicies: CashDifferenceTolerancePolicy[] = [];
+  differenceReport: CashDifferenceReport | null = null;
+
+  get canReviewDifferences(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.differences.review'));
+  }
+
+  get canApproveDifferences(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.differences.approve'));
+  }
+
+  get canCloseDifferences(): boolean {
+    return this.canWriteCash
+      && (this.isOwner || this.session.hasPermission('cash.differences.close'));
+  }
+
+  get canManageTolerance(): boolean {
+    return this.canWriteCash && (this.isOwner
+      || this.session.hasPermission('cash.differences.tolerance.manage'));
+  }
+
+  /** Expedientes que todavía no llegaron a cerrarse. */
+  get openDifferences(): CashDifference[] {
+    return this.differences.filter(
+      (item) => !['CLOSED', 'RESOLVED', 'APPROVED_EXCEPTION'].includes(item.status)
+    );
+  }
+
+  loadDifferences(): void {
+    this.loadingDifferences = true;
+    this.differencesError = '';
+    this.cashApi.cashDifferences({
+      status: this.differenceStatusFilter || undefined,
+      origin: this.differenceOriginFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingDifferences = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (rows) => { this.differences = rows; },
+      error: (error) => {
+        this.differencesError = apiErrorMessage(
+          error, 'No fue posible cargar los sobrantes y faltantes.'
+        );
+      }
+    });
+  }
+
+  openDifferenceDetail(difference: CashDifference): void {
+    this.loadingDifferenceDetail = true;
+    this.differenceDetail = null;
+    this.cashApi.cashDifference(difference.id).pipe(finalize(() => {
+      this.loadingDifferenceDetail = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (detail) => { this.differenceDetail = detail; },
+      error: (error) => {
+        this.differencesError = apiErrorMessage(
+          error, 'No fue posible cargar el expediente.'
+        );
+      }
+    });
+  }
+
+  closeDifferenceDetail(): void {
+    this.differenceDetail = null;
+    this.notifyViewChange();
+  }
+
+  startExplanation(difference: CashDifference): void {
+    this.explainingDifference = difference;
+    this.explanationClassification = 'COUNTING_ERROR';
+    this.explanationText = '';
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  cancelExplanation(): void {
+    this.explainingDifference = null;
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  submitExplanation(): void {
+    const difference = this.explainingDifference;
+    if (!difference || this.saving) return;
+    if (this.explanationText.trim().length < NOTES_MIN_LENGTH) {
+      this.modalError = `Explica la diferencia con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.explainCashDifference(difference.id, {
+      classification: this.explanationClassification,
+      explanation: this.explanationText.trim()
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.explainingDifference = null;
+        this.toast.success('Explicación registrada. El expediente pasó a revisión.');
+        this.loadDifferences();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible registrar la explicación.'
+        );
+      }
+    });
+  }
+
+  startDecision(
+    difference: CashDifference,
+    decision: 'JUSTIFY' | 'APPROVED' | 'REJECTED' | 'ESCALATED'
+  ): void {
+    this.decidingDifference = difference;
+    this.decisionKind = decision;
+    this.decisionNotes = '';
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  cancelDecision(): void {
+    this.decidingDifference = null;
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  submitDecision(): void {
+    const difference = this.decidingDifference;
+    if (!difference || this.saving) return;
+    if (this.decisionNotes.trim().length < NOTES_MIN_LENGTH) {
+      this.modalError = `Indica el motivo de la decisión con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.decideCashDifference(difference.id, {
+      decision: this.decisionKind,
+      notes: this.decisionNotes.trim()
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.decidingDifference = null;
+        this.toast.success('Decisión registrada.');
+        this.loadDifferences();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible registrar la decisión.'
+        );
+      }
+    });
+  }
+
+  approveDifferenceAdditionally(difference: CashDifference): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.approveCashDifferenceAdditionally(difference.id).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success('Aprobación adicional registrada.');
+        this.loadDifferences();
+      },
+      error: (error: unknown) => {
+        this.differencesError = apiErrorMessage(
+          error, 'No fue posible registrar la aprobación adicional.'
+        );
+      }
+    });
+  }
+
+  startClosure(difference: CashDifference): void {
+    this.closingDifference = difference;
+    this.closureResolution = '';
+    this.closureRegisterCompensation = true;
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  cancelClosure(): void {
+    this.closingDifference = null;
+    this.modalError = '';
+    this.notifyViewChange();
+  }
+
+  submitClosure(): void {
+    const difference = this.closingDifference;
+    if (!difference || this.saving) return;
+    if (this.closureResolution.trim().length < NOTES_MIN_LENGTH) {
+      this.modalError = `Describe la resolución con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.closeCashDifference(difference.id, {
+      resolution: this.closureResolution.trim(),
+      registerCompensation: this.closureRegisterCompensation
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.closingDifference = null;
+        this.toast.success(
+          'Expediente cerrado con su registro compensatorio.'
+        );
+        this.loadDifferences();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible cerrar el expediente.'
+        );
+      }
+    });
+  }
+
+  loadTolerancePolicies(): void {
+    if (!this.canManageTolerance) return;
+    this.cashApi.cashDifferenceTolerancePolicies().subscribe({
+      next: (rows) => {
+        this.tolerancePolicies = rows;
+        this.notifyViewChange();
+      },
+      error: (error: unknown) => {
+        this.differencesError = apiErrorMessage(
+          error, 'No fue posible cargar las tolerancias.'
+        );
+        this.notifyViewChange();
+      }
+    });
+  }
+
+  loadDifferenceReport(
+    from: string,
+    to: string,
+    groupBy: 'BRANCH' | 'USER' | 'ORIGIN' | 'TYPE'
+  ): void {
+    this.cashApi.cashDifferenceReport({ from, to, groupBy }).subscribe({
+      next: (report) => {
+        this.differenceReport = report;
+        this.notifyViewChange();
+      },
+      error: (error: unknown) => {
+        this.differencesError = apiErrorMessage(
+          error, 'No fue posible generar el reporte.'
+        );
+        this.notifyViewChange();
+      }
+    });
+  }
+
+  get pendingLimitExceptions(): CashLimitExceptionRequest[] {
+    return this.limitExceptions.filter((item) => item.status === 'PENDING');
+  }
+
+  get activeRegisters(): CashRegister[] {
+    return activeCashRegisters(this.registers);
+  }
+
+  /**
+   * Sucursales donde se puede operar hoy, deducidas de las cajas activas.
+   *
+   * Cada sucursal tiene su caja garantizada por la base de datos, así que
+   * esta lista equivale a "las sucursales operativas" sin pedir nada más.
+   */
+  get activeBranches(): { id: string; name: string; currency: string }[] {
+    const seen = new Map<string, { id: string; name: string; currency: string }>();
+    for (const register of this.activeRegisters) {
+      if (seen.has(register.branchId)) continue;
+      seen.set(register.branchId, {
+        id: register.branchId,
+        name: register.branchName,
+        currency: register.currency
+      });
+    }
+    return [...seen.values()];
+  }
+
+  get activeCashiers(): CashCashierAssignment[] {
+    return this.cashiers.filter((cashier) => cashier.status === 'ACTIVE');
+  }
+
+  get administrationRegisters(): CashRegister[] {
+    return this.administrationBranchId
+      ? this.registers.filter((register) => register.branchId === this.administrationBranchId)
+      : this.registers;
+  }
+
+  get administrationCashiers(): CashCashierAssignment[] {
+    return this.administrationBranchId
+      ? this.cashiers.filter((assignment) => assignment.branchId === this.administrationBranchId)
+      : this.cashiers;
+  }
+
+  get administrationCashierHistory(): CashCashierAssignment[] {
+    return this.administrationBranchId
+      ? this.cashierHistory.filter((assignment) => assignment.branchId === this.administrationBranchId)
+      : this.cashierHistory;
+  }
+
+  notifyViewChange(): void {
+    this.viewChanges.next();
+  }
+
+  load(): void {
+    this.loadSummary();
+    this.loadReferenceData();
+    this.loadSessions();
+    if (this.canOpen || this.canFund) this.loadCashiers();
+  }
+
+  loadReconciliation(): void {
+    this.loadAudits();
+    this.loadDifferences();
+  }
+
+  loadCashManagement(): void {
+    this.loadTransfers();
+  }
+
+  loadAdministration(): void {
+    this.loadReferenceData();
+    if (this.canManageCashiers) this.loadCashiers(true);
+    if (this.canManageOfficers) this.loadOfficers();
+    this.loadLimits();
+  }
+
+  refresh(): void {
+    this.loadSummary();
+    this.loadSessions();
+  }
+
+  loadReferenceData(): void {
+    if (this.loadingReferenceData) return;
+    this.loadingReferenceData = true;
+    forkJoin({
+      registers: this.cashApi.cashRegisters(),
+      context: this.organizationApi.branchContext()
+    }).pipe(finalize(() => {
+      this.loadingReferenceData = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: ({ registers, context }) => {
+        this.registers = registers;
+        this.branchContext = context;
+        // Las denominaciones alimentan el conteo físico de las
+        // transferencias; se piden por la moneda de la sucursal en contexto.
+        const currency = registers[0]?.currency
+          ?? this.session.session()?.organization.currency;
+        if (currency) {
+          this.cashApi.cashDenominations(currency).subscribe({
+            next: (denominations) => {
+              this.denominations = denominations;
+              this.notifyViewChange();
+            },
+            error: () => { this.denominations = []; }
+          });
+        }
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(
+          error,
+          'No pudimos cargar las cajas y sucursales disponibles.'
+        );
+      }
+    });
+  }
+
+  loadSummary(): void {
+    if (this.loading) return;
+    this.loading = true;
+    this.error = '';
+    this.cashApi.cashDailySummary(this.summaryDate || undefined).pipe(
+      finalize(() => {
+        this.loading = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: (summary) => {
+        this.summary = summary;
+        this.summaryDate = summary.operationalDate;
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos cargar el resumen diario.');
+      }
+    });
+  }
+
+  exportDailyReport(): void {
+    if (!this.summary || this.loading) return;
+    this.loading = true;
+    this.cashApi.cashDailyReportCsv(this.summaryDate || undefined).pipe(
+      finalize(() => {
+        this.loading = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: (file) => {
+        this.browserFiles.download(file, `caja-${this.summaryDate}.csv`);
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos exportar el reporte.');
+      }
+    });
+  }
+
+  loadSessions(): void {
+    if (this.loadingSessions) return;
+    this.loadingSessions = true;
+    this.cashApi.cashSessions({
+      page: 1,
+      limit: 50,
+      status: this.statusFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingSessions = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (response) => { this.sessions = response.items; },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos cargar las jornadas.');
+      }
+    });
+  }
+
+  openOpening(): void {
+    this.opening = createCashOpeningForm(this.activeBranches[0]?.id ?? '');
+    this.fundingForCashierName = '';
+    this.modalError = '';
+    this.showOpening = true;
+  }
+
+  openOpeningFor(cashier: CashCashierAssignment): void {
+    this.opening = createCashOpeningForm(
+      cashier.branchId,
+      cashier.cashierUserId
+    );
+    this.fundingForCashierName = cashier.cashierName;
+    this.modalError = '';
+    this.showOpening = true;
+  }
+
+  openRegisterForm(): void {
+    this.registerDraft = createCashRegisterForm(
+      this.branchContext?.branchId
+        ?? this.branchContext?.branches[0]?.id
+        ?? '',
+      this.session.session()?.organization.currency ?? 'DOP'
+    );
+    this.modalError = '';
+    this.showRegisterForm = true;
+  }
+
+  /**
+   * Abre la edición de una caja existente.
+   *
+   * La sucursal no se ofrece: mover una caja dejaría sus jornadas, entregas
+   * y cuadres colgando de un sitio donde nunca ocurrieron.
+   */
+  // ---------------------------------------------------------------------
+  // Traslado de cajeros
+  // ---------------------------------------------------------------------
+
+  showCashierTransfer = false;
+  cashierTransferTarget: CashCashierAssignment | null = null;
+  cashierTransferDraft: CashCashierTransferForm = {
+    assignmentId: '', cashRegisterId: '', reason: ''
+  };
+
+  openCashierTransfer(assignment: CashCashierAssignment): void {
+    this.cashierTransferTarget = assignment;
+    this.cashierTransferDraft = {
+      assignmentId: assignment.id,
+      cashRegisterId: '',
+      reason: ''
+    };
+    this.modalError = '';
+    this.showCashierTransfer = true;
+  }
+
+  saveCashierTransfer(): void {
+    if (this.saving) return;
+    const draft = this.cashierTransferDraft;
+    if (!draft.cashRegisterId || draft.reason.trim().length < REASON_MIN_LENGTH) {
+      this.modalError = 'Elige la caja de destino y escribe un motivo de al menos cinco caracteres.';
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.transferCashier(draft.assignmentId, {
+      cashRegisterId: draft.cashRegisterId,
+      reason: draft.reason.trim()
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showCashierTransfer = false;
+        this.toast.success('Cajero asignado a su nueva caja.');
+        this.loadReferenceData();
+        this.loadCashiers(true);
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(
+          error, 'No fue posible trasladar al cajero.'
+        );
+      }
+    });
+  }
+
+  openRegisterEdit(register: CashRegister): void {
+    this.registerDraft = editCashRegisterForm({
+      id: register.id,
+      branchId: register.branchId,
+      code: register.code,
+      name: register.name,
+      registerType: register.registerType,
+      currency: register.currency,
+      isDefault: register.isDefault
+    });
+    this.modalError = '';
+    this.showRegisterForm = true;
+  }
+
+  saveRegister(): void {
+    if (this.saving) return;
+    if (!cashRegisterFormReady(this.registerDraft)) {
+      this.modalError = this.registerDraft.registerId
+        ? 'Explica el motivo del cambio con al menos cinco caracteres.'
+        : 'Revisa los campos obligatorios de la caja.';
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    const registerId = this.registerDraft.registerId;
+    const payload = {
+      code: this.registerDraft.code.trim().toUpperCase(),
+      name: this.registerDraft.name.trim(),
+      registerType: this.registerDraft.registerType,
+      currency: this.registerDraft.currency.trim().toUpperCase(),
+      isDefault: this.registerDraft.isDefault
+    };
+    const request = registerId
+      ? this.cashApi.updateCashRegister(registerId, {
+        ...payload,
+        reason: (this.registerDraft.reason ?? '').trim()
+      })
+      : this.cashApi.createCashRegister({
+        ...payload,
+        branchId: this.registerDraft.branchId
+      });
+    request.pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showRegisterForm = false;
+        this.toast.success(
+          registerId ? 'Caja actualizada.' : 'Caja creada correctamente.'
+        );
+        this.load();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(
+          error,
+          registerId
+            ? 'No fue posible actualizar la caja.'
+            : 'No fue posible crear la caja.'
+        );
+      }
+    });
+  }
+
+  /**
+   * Ejecuta la acción elegida en el menú de una caja.
+   *
+   * Desactivar y archivar piden motivo y confirmación: retiran una caja de
+   * la operación y el backend guarda ambos en la auditoría. Archivar no
+   * borra nada; la caja conserva sus jornadas y cuadres.
+   */
+  async runRegisterAction(action: string, register: CashRegister): Promise<void> {
+    if (action === 'edit') {
+      this.openRegisterEdit(register);
+      return;
+    }
+    if (action === 'default') {
+      this.applyRegisterUpdate(
+        register,
+        { isDefault: true, reason: 'Se marca como caja predeterminada de la sucursal.' },
+        `${register.name} es ahora la caja predeterminada.`
+      );
+      return;
+    }
+    const plan = {
+      activate: {
+        title: 'Reactivar la caja',
+        message: `${register.name} vuelve a estar disponible para abrir jornadas.`,
+        confirmLabel: 'Reactivar',
+        api: 'ACTIVATE' as const,
+        success: 'Caja reactivada.'
+      },
+      deactivate: {
+        title: 'Desactivar la caja',
+        message: `No se podrán abrir jornadas nuevas en ${register.name}. Su historial se conserva.`,
+        confirmLabel: 'Desactivar',
+        api: 'DEACTIVATE' as const,
+        success: 'Caja desactivada.'
+      },
+      archive: {
+        title: 'Archivar la caja',
+        message: `${register.name} sale de la operación de forma definitiva. `
+          + 'Sus jornadas, movimientos y cuadres se conservan íntegros.',
+        confirmLabel: 'Archivar',
+        api: 'ARCHIVE' as const,
+        success: 'Caja archivada.'
+      }
+    }[action];
+    if (!plan) return;
+
+    const reason = normalizeRegisterReason(
+      window.prompt(`Motivo (${plan.confirmLabel.toLowerCase()}):`)
+    );
+    if (reason.length < REASON_MIN_LENGTH) {
+      if (reason.length) {
+        this.toast.error('El motivo necesita al menos cinco caracteres.');
+        this.notifyViewChange();
+      }
+      return;
+    }
+    const confirmed = await this.confirmation.ask({
+      title: plan.title,
+      message: plan.message,
+      detail: reason,
+      confirmLabel: plan.confirmLabel
+    });
+    if (!confirmed) return;
+
+    this.saving = true;
+    this.cashApi.changeCashRegisterStatus(register.id, plan.api, reason).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success(plan.success);
+        this.load();
+      },
+      error: (error) => {
+        this.toast.error(
+          apiErrorMessage(error, 'No fue posible cambiar el estado de la caja.')
+        );
+      }
+    });
+  }
+
+  private applyRegisterUpdate(
+    register: CashRegister,
+    changes: Record<string, unknown>,
+    success: string
+  ): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.updateCashRegister(register.id, changes).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success(success);
+        this.load();
+      },
+      error: (error) => {
+        this.toast.error(
+          apiErrorMessage(error, 'No fue posible actualizar la caja.')
+        );
+      }
+    });
+  }
+
+  openSettings(): void {
+    this.modalError = '';
+    this.settingsReason = '';
+    this.saving = true;
+    forkJoin({
+      settings: this.cashApi.cashSettings(),
+      methods: this.cashApi.cashPaymentMethods()
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: ({ settings, methods }) => {
+        this.settingsDraft = createCashSettingsForm(settings);
+        this.paymentMethods = methods.map((method) => ({ ...method }));
+        this.showSettings = true;
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos cargar la configuración de caja.');
+      }
+    });
+  }
+
+  saveSettings(): void {
+    if (this.saving) return;
+    this.saving = true;
+    const reason = this.settingsReason.trim();
+    this.cashApi.updateCashConfiguration({
+      settings: this.settingsDraft,
+      paymentMethods: this.paymentMethods.map((method) => ({
+        code: method.code,
+        name: method.name,
+        requiresReference: method.requiresReference,
+        requiresEvidence: method.requiresEvidence,
+        producesPhysicalCash: method.producesPhysicalCash,
+        requiresBankReconciliation: method.requiresBankReconciliation,
+        allowsDeferredConfirmation: method.allowsDeferredConfirmation,
+        isActive: method.code === 'CASH' ? true : method.isActive
+      })),
+      reason
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showSettings = false;
+        this.toast.success('Configuración de caja actualizada.');
+        this.load();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible guardar la configuración.');
+      }
+    });
+  }
+
+  saveOpening(): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.modalError = '';
+    const openingScope = `session-open:${this.opening.branchId}:${this.opening.responsibleUserId || 'self'}`;
+    this.cashApi.openCashSession({
+      branchId: this.opening.branchId,
+      responsibleUserId: this.opening.responsibleUserId || undefined,
+      // La jornada abre en cero: el fondo entra como movimiento con billetes.
+      openingAmount: 0,
+      idempotencyKey: this.keys.keyFor(openingScope)
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.keys.release(openingScope);
+        this.showOpening = false;
+        this.toast.success('Jornada abierta correctamente.');
+        this.load();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible abrir la jornada.');
+      }
+    });
+  }
+
+  loadCashiers(includeHistory = false): void {
+    if (this.loadingCashiers) return;
+    this.loadingCashiers = true;
+    forkJoin({
+      current: this.cashApi.cashiers({ status: 'ACTIVE' }),
+      history: includeHistory
+        ? this.cashApi.cashiers({ status: 'INACTIVE' })
+        : of<CashCashierAssignment[] | null>(null)
+    }).pipe(finalize(() => {
+      this.loadingCashiers = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: ({ current, history }) => {
+        this.cashiers = current;
+        if (history) this.cashierHistory = history;
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos cargar los cajeros de la sucursal.');
+      }
+    });
+  }
+
+  openCashierAssign(): void {
+    this.cashierAssignDraft = createCashCashierAssignForm(
+      this.activeBranches[0]?.id ?? ''
+    );
+    this.modalError = '';
+    this.showCashierAssign = true;
+    if (!this.teamMembers.length) {
+      this.securityApi.users().subscribe({
+        next: (members) => {
+          this.teamMembers = members;
+          this.notifyViewChange();
+        }
+      });
+    }
+  }
+
+  saveCashierAssign(): void {
+    if (this.saving) return;
+    if (!this.cashierAssignDraft.branchId || !this.cashierAssignDraft.cashRegisterId
+        || !this.cashierAssignDraft.cashierUserId
+        || this.cashierAssignDraft.reason.trim().length < REASON_MIN_LENGTH) {
+      this.modalError = 'Selecciona sucursal, caja y cajero, y escribe un motivo válido.';
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.assignCashier({
+      branchId: this.cashierAssignDraft.branchId,
+      cashRegisterId: this.cashierAssignDraft.cashRegisterId,
+      cashierUserId: this.cashierAssignDraft.cashierUserId,
+      reason: this.cashierAssignDraft.reason,
+      effectiveFrom: this.cashierAssignDraft.effectiveFrom || undefined,
+      effectiveUntil: this.cashierAssignDraft.effectiveUntil || undefined
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showCashierAssign = false;
+        this.toast.success('Caja asignada al cajero.');
+        this.loadReferenceData();
+        this.loadCashiers(true);
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible asignar la caja.');
+      }
+    });
+  }
+
+  changeCashierStatus(
+    assignment: CashCashierAssignment,
+    action: 'DISABLE',
+    reason: string
+  ): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.changeCashierStatus(assignment.id, action, reason).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success('Asignación finalizada; la caja ya está disponible.');
+        this.loadReferenceData();
+        this.loadCashiers(true);
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No fue posible actualizar al cajero.');
+      }
+    });
+  }
+
+  openCashierSequence(assignment: CashCashierAssignment): void {
+    this.sequenceDraft = createCashCashierSequenceForm(assignment.cashierUserId);
+    this.sequenceCashierName = assignment.cashierName;
+    this.sequenceIncomePrefix = '';
+    this.sequenceIncomeNextValue = null;
+    this.sequenceEgressPrefix = '';
+    this.sequenceEgressNextValue = null;
+    this.modalError = '';
+    this.showCashierSequence = true;
+    this.cashApi.cashierProfile(assignment.cashierUserId).subscribe({
+      next: (profile) => {
+        this.sequenceIncomePrefix = profile.sequence.prefixIncome;
+        this.sequenceIncomeNextValue = profile.sequence.nextIncomeValue;
+        this.sequenceEgressPrefix = profile.sequence.prefixEgress;
+        this.sequenceEgressNextValue = profile.sequence.nextEgressValue;
+        this.sequenceDraft.prefix = this.sequenceDraft.kind === 'EGRESS'
+          ? profile.sequence.prefixEgress
+          : profile.sequence.prefixIncome;
+        this.notifyViewChange();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No pudimos cargar la secuencia actual del cajero.');
+      }
+    });
+  }
+
+  saveCashierSequence(): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.updateCashierSequence(this.sequenceDraft.cashierUserId, {
+      prefix: this.sequenceDraft.prefix,
+      kind: this.sequenceDraft.kind,
+      reason: this.sequenceDraft.reason
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (current) => {
+        this.showCashierSequence = false;
+        this.sequenceIncomePrefix = current.prefixIncome;
+        this.sequenceIncomeNextValue = current.nextIncomeValue;
+        this.sequenceEgressPrefix = current.prefixEgress;
+        this.sequenceEgressNextValue = current.nextEgressValue;
+        this.toast.success('Secuencia del cajero actualizada.');
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible actualizar la secuencia.');
+      }
+    });
+  }
+
+  // --- Oficial de caja (asignación operativa, independiente de RBAC) -----
+
+  loadOfficers(): void {
+    if (this.loadingOfficers) return;
+    this.loadingOfficers = true;
+    this.cashApi.officers().pipe(finalize(() => {
+      this.loadingOfficers = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (officers) => { this.officers = officers; },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No pudimos cargar los oficiales de la bóveda.');
+      }
+    });
+  }
+
+  openOfficerAssign(): void {
+    this.officerAssignDraft = createCashOfficerAssignForm(
+      this.branchContext?.branchId ?? this.branchContext?.branches[0]?.id ?? '',
+      this.session.session()?.organization.currency ?? ''
+    );
+    this.modalError = '';
+    this.showOfficerAssign = true;
+    if (!this.teamMembers.length) {
+      this.securityApi.users().subscribe({
+        next: (members) => {
+          this.teamMembers = members;
+          this.notifyViewChange();
+        }
+      });
+    }
+  }
+
+  saveOfficerAssign(): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.assignOfficer({
+      branchId: this.officerAssignDraft.branchId,
+      currency: this.officerAssignDraft.currency,
+      officerUserId: this.officerAssignDraft.officerUserId,
+      reason: this.officerAssignDraft.reason,
+      effectiveFrom: this.officerAssignDraft.effectiveFrom || undefined,
+      effectiveUntil: this.officerAssignDraft.effectiveUntil || undefined
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showOfficerAssign = false;
+        this.toast.success('Oficial de caja habilitado en su bóveda.');
+        this.loadOfficers();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible habilitar al oficial.');
+      }
+    });
+  }
+
+  changeOfficerStatus(
+    assignment: CashOfficerAssignment,
+    action: 'ENABLE' | 'DISABLE',
+    reason: string
+  ): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.changeOfficerStatus(assignment.id, action, reason).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: () => {
+        this.toast.success(
+          action === 'ENABLE' ? 'Oficial habilitado nuevamente.' : 'Oficial deshabilitado.'
+        );
+        this.loadOfficers();
+      },
+      error: (error) => {
+        this.error = apiErrorMessage(error, 'No fue posible actualizar al oficial.');
+      }
+    });
+  }
+
+  // --- Límites operativos y excepciones autorizadas ---------------------
+
+  /**
+   * Carga la configuración de límites. Se invoca aparte del resumen porque
+   * cualquiera con `cash.view` puede consultarla, incluso sin permisos de
+   * administración: quien no gestiona la ve en modo lectura.
+   */
+  loadLimits(): void {
+    this.loadLimitPolicies();
+    this.loadLimitExceptions();
+  }
+
+  loadLimitPolicies(): void {
+    if (this.loadingLimitPolicies) return;
+    this.loadingLimitPolicies = true;
+    this.cashApi.cashLimitPolicies({
+      scopeType: this.limitScopeFilter || undefined,
+      status: this.limitStatusFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingLimitPolicies = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (policies) => { this.limitPolicies = policies; },
+      error: (error) => {
+        this.limitsError = apiErrorMessage(
+          error,
+          'No pudimos cargar los límites configurados.'
+        );
+      }
+    });
+  }
+
+  loadLimitExceptions(): void {
+    if (this.loadingLimitExceptions) return;
+    this.loadingLimitExceptions = true;
+    this.cashApi.cashLimitExceptions({
+      status: this.limitExceptionStatusFilter || undefined
+    }).pipe(finalize(() => {
+      this.loadingLimitExceptions = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (requests) => { this.limitExceptions = requests; },
+      error: (error) => {
+        this.limitsError = apiErrorMessage(
+          error,
+          'No pudimos cargar las solicitudes de excepción.'
+        );
+      }
+    });
+  }
+
+  /**
+   * Límites vigentes del contexto operativo. Solo se muestran como
+   * advertencia: la validación que decide ocurre siempre en el backend.
+   */
+  loadEffectiveLimits(branchId: string, currency: string, vaultId?: string): void {
+    if (!branchId || !currency || this.loadingEffectiveLimits) return;
+    this.loadingEffectiveLimits = true;
+    this.cashApi.cashEffectiveLimits({ branchId, currency, vaultId }).pipe(
+      finalize(() => {
+        this.loadingEffectiveLimits = false;
+        this.notifyViewChange();
+      })
+    ).subscribe({
+      next: (limits) => { this.effectiveLimits = limits; },
+      error: () => { this.effectiveLimits = null; }
+    });
+  }
+
+  openLimitPolicyForm(): void {
+    this.limitPolicyDraft = createCashLimitPolicyForm(
+      this.branchContext?.branchId ?? this.branchContext?.branches[0]?.id ?? '',
+      this.session.session()?.organization.currency ?? 'DOP'
+    );
+    this.modalError = '';
+    this.showLimitPolicy = true;
+    this.ensureTeamMembers();
+  }
+
+  saveLimitPolicy(): void {
+    if (this.saving) return;
+    const invalid = cashLimitPolicyFormError(this.limitPolicyDraft);
+    if (invalid) {
+      this.modalError = invalid;
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.saveCashLimitPolicy(
+      cashLimitPolicyPayload(this.limitPolicyDraft)
+    ).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.showLimitPolicy = false;
+        this.toast.success(
+          'Límite guardado. La versión anterior quedó retirada con su historial completo.'
+        );
+        this.loadLimitPolicies();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible guardar el límite.');
+      }
+    });
+  }
+
+  retireLimitPolicy(policy: CashLimitPolicy, reason: string): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.retireCashLimitPolicy(policy.id, reason).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Límite retirado. Su historial se conserva.');
+        this.loadLimitPolicies();
+      },
+      error: (error) => {
+        this.limitsError = apiErrorMessage(error, 'No fue posible retirar el límite.');
+      }
+    });
+  }
+
+  /**
+   * Abre la solicitud de excepción con los montos que devolvió el backend al
+   * bloquear la operación. Solicitar no aprueba nada: hace falta que otro
+   * usuario autorizado la apruebe y se reautentique.
+   */
+  beginLimitExceptionRequest(blocked: CashLimitBlockedOperation): void {
+    this.limitExceptionDraft = createCashLimitExceptionRequestForm(
+      blocked.branchId,
+      blocked.details,
+      blocked.vaultId ?? ''
+    );
+    this.limitExceptionRequested = blocked.onRequested ?? null;
+    this.modalError = '';
+    this.showLimitExceptionRequest = true;
+    this.notifyViewChange();
+  }
+
+  closeLimitExceptionRequest(): void {
+    this.showLimitExceptionRequest = false;
+    this.limitExceptionDraft = null;
+    this.limitExceptionRequested = null;
+    this.modalError = '';
+  }
+
+  requestLimitException(): void {
+    const draft = this.limitExceptionDraft;
+    if (!draft || this.saving) return;
+    if (draft.reason.trim().length < REASON_MIN_LENGTH) {
+      this.modalError = `Explica el motivo con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    const applyRequested = this.limitExceptionRequested;
+    const exceptionScope = `limit-exception:${draft.branchId}:${draft.operationType}:${draft.limitKind}`;
+    this.cashApi.requestCashLimitException({
+      branchId: draft.branchId,
+      vaultId: draft.vaultId || undefined,
+      currency: draft.currency,
+      operationType: draft.operationType,
+      limitKind: draft.limitKind,
+      requestedAmount: draft.requestedAmount,
+      reason: draft.reason.trim(),
+      idempotencyKey: this.keys.keyFor(exceptionScope)
+    }).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (created) => {
+        this.keys.release(exceptionScope);
+        this.showLimitExceptionRequest = false;
+        this.limitExceptionDraft = null;
+        this.limitExceptionRequested = null;
+        applyRequested?.(created.id);
+        this.toast.success(
+          'Solicitud enviada. La operación sigue sin aprobarse hasta que otro '
+          + 'usuario autorizado apruebe la excepción.'
+        );
+        this.loadLimitExceptions();
+      },
+      error: (error) => {
+        this.modalError = apiErrorMessage(
+          error,
+          'No fue posible registrar la solicitud de excepción.'
+        );
+      }
+    });
+  }
+
+  beginLimitExceptionDecision(
+    request: CashLimitExceptionRequest,
+    decision: 'APPROVED' | 'REJECTED'
+  ): void {
+    this.decidingLimitException = request;
+    this.limitDecisionDraft = createCashLimitExceptionDecisionForm(decision);
+    this.modalError = '';
+    this.mfaEnabled = false;
+    this.injector.get(AuthApiService).mfaStatus().subscribe({
+      next: (status) => {
+        this.mfaEnabled = status.enabled;
+        this.notifyViewChange();
+      },
+      error: () => { this.mfaEnabled = false; }
+    });
+  }
+
+  closeLimitExceptionDecision(): void {
+    this.decidingLimitException = null;
+    // La contraseña nunca sobrevive al cierre del diálogo.
+    this.limitDecisionDraft = createCashLimitExceptionDecisionForm();
+    this.modalError = '';
+  }
+
+  decideLimitException(): void {
+    const request = this.decidingLimitException;
+    if (!request || this.saving) return;
+    const draft = this.limitDecisionDraft;
+    if (draft.reason.trim().length < REASON_MIN_LENGTH) {
+      this.modalError = `Explica el motivo con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      this.notifyViewChange();
+      return;
+    }
+    if (!draft.password) {
+      this.modalError = 'Confirma tu contraseña para autorizar esta decisión.';
+      this.notifyViewChange();
+      return;
+    }
+    this.saving = true;
+    this.modalError = '';
+    const body = {
+      decision: draft.decision,
+      reason: draft.reason.trim(),
+      password: draft.password,
+      totpCode: draft.totpCode.trim() || undefined
+    };
+    // La contraseña sale del formulario en cuanto se envía: no queda en el
+    // estado del diálogo ni en ningún registro.
+    draft.password = '';
+    draft.totpCode = '';
+    this.cashApi.decideCashLimitException(request.id, body).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.decidingLimitException = null;
+        this.limitDecisionDraft = createCashLimitExceptionDecisionForm();
+        this.toast.success(
+          body.decision === 'APPROVED'
+            ? 'Excepción aprobada. Quien solicitó puede reintentar la operación.'
+            : 'Excepción rechazada.'
+        );
+        this.loadLimitExceptions();
+      },
+      error: (error) => {
+        this.modalError = isCashLimitSelfApprovalError(error)
+          ? apiErrorMessage(
+            error,
+            'No puedes aprobar ni rechazar una excepción que tú mismo solicitaste '
+            + 'o que autoriza una operación que tú ejecutarás.'
+          )
+          : apiErrorMessage(error, 'No fue posible registrar la decisión.');
+      }
+    });
+  }
+
+  cancelLimitException(request: CashLimitExceptionRequest): void {
+    if (this.saving) return;
+    this.saving = true;
+    this.cashApi.cancelCashLimitException(request.id).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Solicitud de excepción cancelada.');
+        this.loadLimitExceptions();
+      },
+      error: (error) => {
+        this.limitsError = apiErrorMessage(
+          error,
+          'No fue posible cancelar la solicitud.'
+        );
+      }
+    });
+  }
+
+  private ensureTeamMembers(): void {
+    if (this.teamMembers.length) return;
+    this.securityApi.users().subscribe({
+      next: (members) => {
+        this.teamMembers = members;
+        this.notifyViewChange();
+      }
+    });
+  }
+
+  refreshSummaryAfterMutation(): void {
+    this.summary = null;
+    this.cashApi.cashDailySummary(this.summaryDate || undefined).pipe(
+      finalize(() => this.notifyViewChange())
+    ).subscribe({
+      next: (summary) => { this.summary = summary; }
+    });
+  }
+}

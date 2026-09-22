@@ -1,0 +1,405 @@
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { SubscriptionPage } from './subscription.page';
+import { SubscriptionApiService } from '../data-access/subscription-api.service';
+import { SessionService } from '../../../core/session.service';
+import type {
+  AlgoBackBillingOverview, BillingOverview, SubscriptionDetails, SubscriptionPlan
+} from '../models/subscription.models';
+import { of, throwError } from 'rxjs';
+
+/*
+ * Los precios definitivos de la 110: dólares, mensual y anual.
+ *
+ * El anual se guarda como total del año y el equivalente mensual se divide
+ * aquí. Guardar los dos números dejaba que se contradijeran, y la tarjeta
+ * mostraría un ahorro que no cuadra con el precio de al lado.
+ */
+const PLANES: SubscriptionPlan[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    code: 'ESSENTIAL', name: 'Esencial', currency: 'USD',
+    priceMonthly: 12, priceYearly: 120,
+    maxUsers: 2, maxActiveLoans: 500, maxClients: 500, maxLoanProducts: 3,
+    maxBranches: 1, includedModules: [], features: []
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000002',
+    code: 'PROFESSIONAL', name: 'Profesional', currency: 'USD',
+    priceMonthly: 24, priceYearly: 240,
+    maxUsers: 8, maxActiveLoans: 5000, maxClients: 5000, maxLoanProducts: 15,
+    maxBranches: 5,
+    includedModules: ['collections', 'portfolio', 'cash'],
+    features: []
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000003',
+    code: 'ADVANCED', name: 'Avanzado', currency: 'USD',
+    priceMonthly: 39, priceYearly: 390,
+    maxUsers: 20, maxActiveLoans: 15000, maxClients: 15000,
+    maxLoanProducts: 40, maxBranches: 12,
+    includedModules: [
+      'collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll'
+    ],
+    features: []
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000004',
+    code: 'ENTERPRISE', name: 'Empresarial', currency: 'USD',
+    priceMonthly: 69, priceYearly: 690,
+    maxUsers: null, maxActiveLoans: null, maxClients: null,
+    maxLoanProducts: null, maxBranches: null,
+    includedModules: [
+      'collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll'
+    ],
+    features: []
+  }
+];
+
+function suscripcion(patch: Partial<SubscriptionDetails> = {}): SubscriptionDetails {
+  return {
+    status: 'ACTIVE',
+    trialStartsAt: '2026-09-01T00:00:00Z',
+    trialEndsAt: null,
+    currentPeriodEndsAt: '2026-10-01T00:00:00Z',
+    planCode: 'ESSENTIAL', planName: 'Esencial',
+    priceMonthly: 12, priceYearly: 120, currency: 'USD',
+    canWrite: true, readOnlyReason: null, daysRemaining: 20,
+    trialLoanUsage: { used: 0, limit: 5, remaining: 5 },
+    minimumPaidPlan: null,
+    maxUsers: 2, maxActiveLoans: 500, maxClients: 500, maxLoanProducts: 3,
+    maxBranches: 1, includedModules: [], features: [],
+    userCount: 1, activeLoanCount: 40, clientCount: 30, branchCount: 1,
+    loanProductCount: 3,
+    moduleUpgrades: {
+      accounting: { code: 'ADVANCED', name: 'Avanzado' },
+      collections: { code: 'PROFESSIONAL', name: 'Profesional' }
+    },
+    planRestrictions: {
+      active: true,
+      blockedModules: ['accounting', 'collections'],
+      scope: 'PLAN',
+      limits: {
+        loans: 500, clients: 500, branches: 1, users: 2, loanProducts: 3
+      }
+    },
+    ...patch
+  };
+}
+
+const FACTURACION: AlgoBackBillingOverview = {
+  authority: 'ALGOBACK',
+  provisioningStatus: 'READY',
+  state: 'activa',
+  plan: 'esencial',
+  cycle: 'mensual',
+  nextBillingOn: '2026-10-15',
+  recurringCard: 'VISA •••• 4242',
+  freshness: 'FRESH'
+};
+
+describe('estados locales de Suscripción', () => {
+  it('solo errores recuperables AlgoBack ofrecen Reintentar', () => {
+    const fixture = montar(suscripcion());
+    const api = TestBed.inject(SubscriptionApiService);
+    spyOn(api, 'billing').and.returnValue(throwError(() => ({ status:503, error:{code:'ALGOBACK_UNAVAILABLE'} })));
+    fixture.componentInstance.load(); fixture.detectChanges();
+    expect(fixture.componentInstance.uiState).toBe('REMOTE_ERROR');
+    expect(fixture.nativeElement.textContent).toContain('Reintentar');
+    (api.billing as jasmine.Spy).and.returnValue(throwError(() => ({ status:401, error:{code:'ALGOBACK_UNAUTHORIZED'} })));
+    fixture.componentInstance.load(); fixture.detectChanges();
+    expect(fixture.componentInstance.uiState).toBe('CONFIGURATION_ERROR');
+    expect(fixture.nativeElement.textContent).not.toContain('Reintentar');
+  });
+  it('LOCAL muestra aviso neutral sin error ni Reintentar', () => {
+    const fixture = montar(suscripcion(), { authority:'LOCAL', state:'LOCAL_DISABLED', simulation:null });
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.textContent).toContain('La facturación con AlgoBack no está habilitada.');
+    expect(html.textContent).not.toContain('Reintentar');
+    expect(html.querySelector('.load-error')).toBeNull();
+    expect(html.querySelector('app-algoback-payment-methods')).toBeNull();
+  });
+  it('ON_PREMISES evita consultar suscripción y planes', () => {
+    const fixture = montar(suscripcion(), { authority:'LOCAL', state:'ON_PREMISES_DISABLED', simulation:null });
+    expect(fixture.componentInstance.subscription).toBeNull();
+    expect(fixture.componentInstance.plans).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Instalación propia');
+    expect(fixture.nativeElement.textContent).not.toContain('Reintentar');
+  });
+  it('selector DEV aplica los cuatro planes por backend sin payment-session', () => {
+    const fixture = montar(suscripcion(), { authority:'LOCAL', state:'LOCAL_DEV_SIMULATION', simulation:null });
+    const api = TestBed.inject(SubscriptionApiService);
+    const simulate = spyOn(api, 'simulate').and.returnValue(of({}));
+    const payment = spyOn(api, 'paymentSession');
+    for (const plan of ['ESSENTIAL','PROFESSIONAL','ADVANCED','ENTERPRISE'] as const) {
+      fixture.componentInstance.simulation.plan = plan;
+      fixture.componentInstance.applySimulation();
+      expect(simulate.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({plan}));
+    }
+    expect(payment).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('app-algoback-payment-methods')).toBeNull();
+  });
+});
+
+function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURACION) {
+  TestBed.configureTestingModule({
+    imports: [SubscriptionPage, HttpClientTestingModule],
+    providers: [
+      {
+        provide: SubscriptionApiService,
+        useValue: {
+          subscription: () => of(detalle),
+          plans: () => of(PLANES),
+          billing: () => of(billing),
+          simulate: () => of({}),
+          paymentSession: () => of({ token:'test-only', expiresAt:'2026-01-01', modalBaseUrl:'https://example.test' }),
+          algoBackPayments: () => of({ items: [], page: 1, limit: 20, total: 0, stale: false }),
+          changePlan: () => of(FACTURACION),
+          cancelPlan: () => of(FACTURACION),
+          resumePlan: () => of(FACTURACION)
+        }
+      },
+      {
+        provide: SessionService,
+        useValue: { session: () => null, save: () => undefined, hasPermission: () => true }
+      }
+    ]
+  });
+  const fixture = TestBed.createComponent(SubscriptionPage);
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('SubscriptionPage', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('muestra los precios en la moneda del plan, no en la de la cartera', () => {
+    const page = montar(suscripcion()).componentInstance;
+    // Un prestamista dominicano cobra en pesos y paga la suscripción en
+    // dólares: mostrar «RD$ 12.00» donde hay doce dólares confunde las dos.
+    expect(page.money(12)).toContain('US$');
+    expect(page.money(12)).not.toContain('RD$');
+  });
+
+  it('el ciclo anual divide el total del año, no inventa otro precio', () => {
+    const page = montar(suscripcion()).componentInstance;
+    const profesional = PLANES[1]!;
+
+    expect(page.monthlyEquivalent(profesional)).toBe(24);
+    page.billingCycle = 'YEARLY';
+    expect(page.monthlyEquivalent(profesional)).toBe(20);
+  });
+
+  it('el ahorro anual es la diferencia real, no un porcentaje redondo', () => {
+    const page = montar(suscripcion()).componentInstance;
+    expect(page.yearlySavings(PLANES[0]!)).toBe(24);   // 12×12 − 120
+    expect(page.yearlySavings(PLANES[1]!)).toBe(48);
+    expect(page.yearlySavings(PLANES[2]!)).toBe(78);
+    expect(page.yearlySavings(PLANES[3]!)).toBe(138);
+  });
+
+  it('un plan sin modalidad anual no anuncia ahorro', () => {
+    const page = montar(suscripcion()).componentInstance;
+    expect(page.yearlySavings({ ...PLANES[0]!, priceYearly: null })).toBe(0);
+    expect(page.monthlyEquivalent({ ...PLANES[0]!, priceYearly: null })).toBe(12);
+  });
+
+  /*
+   * Fuera de la prueba los cupos son los del plan. Antes llegaban en cero y la
+   * pantalla no podía distinguir «no cabe ninguno» de «sin tope», así que solo
+   * enseñaba usuarios y préstamos: clientes y productos se descubrían al
+   * chocar con ellos.
+   */
+  it('enseña los cupos del plan fuera de la prueba', () => {
+    const page = montar(suscripcion()).componentInstance;
+    const cupos = page.quotas;
+    expect(cupos.map((cupo) => cupo.label)).toEqual([
+      'USUARIOS', 'PRÉSTAMOS ACTIVOS', 'CLIENTES', 'SUCURSALES',
+      'PRODUCTOS DE PRÉSTAMO'
+    ]);
+    // Las sucursales salen también fuera de la prueba: desde la 099 los planes
+    // de pago tienen su propio techo.
+    expect(cupos.find((cupo) => cupo.label === 'SUCURSALES')?.limit).toBe(1);
+    expect(cupos.find((cupo) => cupo.label === 'CLIENTES'))
+      .toEqual({ label: 'CLIENTES', used: 30, limit: 500 });
+  });
+
+  it('durante la prueba enseña los cupos de la prueba y las sucursales', () => {
+    const page = montar(suscripcion({
+      status: 'TRIALING',
+      activeLoanCount: 2, clientCount: 3,
+      planRestrictions: {
+        active: true,
+        blockedModules: ['accounting'],
+        scope: 'TRIAL',
+        limits: {
+          loans: 5, clients: 5, branches: 1, users: 1, loanProducts: 3
+        }
+      }
+    })).componentInstance;
+    const cupos = page.quotas;
+    expect(cupos.map((cupo) => cupo.label)).toContain('SUCURSALES');
+    expect(cupos.find((cupo) => cupo.label === 'CLIENTES')?.limit).toBe(5);
+    expect(cupos.find((cupo) => cupo.label.startsWith('PRÉSTAMOS'))?.limit).toBe(5);
+  });
+
+  it('sin límite se pinta como sin límite, no como cero', () => {
+    const page = montar(suscripcion({
+      planCode: 'ENTERPRISE', planName: 'Empresarial',
+      planRestrictions: {
+        active: true, blockedModules: [], scope: 'PLAN',
+        limits: {
+          loans: null, clients: null, branches: null, users: null,
+          loanProducts: null
+        }
+      }
+    })).componentInstance;
+    for (const cupo of page.quotas) {
+      expect(cupo.limit).withContext(cupo.label).toBeNull();
+    }
+    // Una barra sin techo no puede llenarse al 100 %: no hay nada que llenar.
+    expect(page.usage(5000, null)).toBeLessThan(100);
+  });
+
+  it('cada módulo bloqueado dice qué plan lo activa', () => {
+    const page = montar(suscripcion()).componentInstance;
+    expect(page.blockedModules).toEqual([
+      {
+        key: 'accounting', label: 'Contabilidad',
+        requiredPlan: { code: 'ADVANCED', name: 'Avanzado' }
+      },
+      {
+        key: 'collections', label: 'Mora y cobranza',
+        requiredPlan: { code: 'PROFESSIONAL', name: 'Profesional' }
+      }
+    ]);
+  });
+
+  it('un módulo sin plan que lo incluya no inventa uno', () => {
+    const page = montar(suscripcion({ moduleUpgrades: {} })).componentInstance;
+    expect(page.blockedModules.every((m) => m.requiredPlan === null)).toBeTrue();
+  });
+
+  it('el resumen del plan habla de préstamos activos, no de un total', () => {
+    const page = montar(suscripcion()).componentInstance;
+    expect(page.planSummary(PLANES[1]!))
+      .toBe('8 usuarios · 5000 préstamos activos · 5000 clientes · 5 sucursales');
+    // Una sucursal va en singular; el plan sin techo dice que no lo tiene.
+    expect(page.planSummary(PLANES[0]!))
+      .toBe('2 usuarios · 500 préstamos activos · 500 clientes · 1 sucursal');
+    expect(page.planSummary(PLANES[3]!)).toBe(
+      'Usuarios ilimitados · Préstamos ilimitados · Clientes ilimitados'
+      + ' · Sucursales ilimitadas'
+    );
+  });
+
+  it('una fecha sin hora no se corre por el huso del navegador', () => {
+    const page = montar(suscripcion()).componentInstance;
+    expect(page.formatDate('2026-10-03')).toBe('3 de octubre de 2026');
+    expect(page.formatDate('2026-01-01')).toBe('1 de enero de 2026');
+    expect(page.formatDate(null)).toBe('fecha no disponible');
+  });
+});
+
+/*
+ * La prueba no es Esencial.
+ *
+ * Antes la suscripción en prueba apuntaba al plan más barato y la pantalla
+ * marcaba su tarjeta con «TU PRUEBA»: la misma tarjeta anunciaba 2 usuarios y
+ * 100 préstamos mientras el panel de arriba decía 1 y 5.
+ */
+describe('SubscriptionPage · prueba gratuita', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const enPrueba = () => suscripcion({
+    status: 'TRIALING',
+    planCode: 'TRIAL', planName: 'Prueba gratuita',
+    priceMonthly: 0, priceYearly: null,
+    trialEndsAt: '2026-09-11T00:00:00Z', currentPeriodEndsAt: null,
+    daysRemaining: 7,
+    maxUsers: 1, maxActiveLoans: 5, maxClients: 5, maxLoanProducts: 3,
+    maxBranches: 1,
+    userCount: 1, activeLoanCount: 0, clientCount: 0, branchCount: 1,
+    loanProductCount: 1,
+    minimumPaidPlan: { code: 'ESSENTIAL', name: 'Esencial', priceMonthly: 12 },
+    planRestrictions: {
+      active: true,
+      blockedModules: ['accounting', 'collections'],
+      scope: 'TRIAL',
+      limits: { loans: 5, clients: 5, branches: 1, users: 1, loanProducts: 3 }
+    }
+  });
+
+  it('ninguna tarjeta de plan se marca como la del usuario', () => {
+    const fixture = montar(enPrueba());
+    const etiquetas = [...(fixture.nativeElement as HTMLElement)
+      .querySelectorAll('.plan-title span')]
+      .map((nodo) => nodo.textContent?.trim());
+    expect(etiquetas).toEqual([]);
+    // Y la cabecera habla de prueba, no de plan.
+    expect((fixture.nativeElement as HTMLElement)
+      .querySelector('.eyebrow.light')?.textContent?.trim())
+      .toBe('TU PERÍODO DE PRUEBA');
+  });
+
+  it('los cupos que enseña son los de la prueba, no los del plan más barato', () => {
+    const page = montar(enPrueba()).componentInstance;
+    const cupos = page.quotas;
+    expect(cupos.find((c) => c.label === 'USUARIOS')?.limit).toBe(1);
+    expect(cupos.find((c) => c.label.startsWith('PRÉSTAMOS'))?.limit).toBe(5);
+    expect(cupos.find((c) => c.label === 'CLIENTES')?.limit).toBe(5);
+    expect(cupos.find((c) => c.label === 'SUCURSALES')?.limit).toBe(1);
+  });
+
+  it('dice qué pasa al terminar y que no se pierde nada', () => {
+    const fixture = montar(enPrueba());
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Al terminar la prueba');
+    expect(texto).toContain('solo consulta');
+    expect(texto).toContain('No se borra nada');
+    // Y con qué plan seguir, para no dejar la pregunta a medias.
+    expect(texto).toContain('Esencial');
+  });
+
+  it('no muestra un precio de cero, que parecería un plan gratuito permanente', () => {
+    const fixture = montar(enPrueba());
+    const precio = (fixture.nativeElement as HTMLElement)
+      .querySelector('.plan-price')?.textContent ?? '';
+    expect(precio).toContain('Gratis');
+    expect(precio).not.toContain('US$ 0.00');
+    expect(precio).not.toContain('Precio final');
+  });
+});
+
+/*
+ * El ahorro anual solo se anuncia con el ciclo anual elegido. En mensual la
+ * tarjeta decía «ahorras US$ 24.00» junto a un precio que no ahorra nada.
+ */
+describe('SubscriptionPage · ciclo de facturación', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('en mensual no dice cuánto ahorras', () => {
+    const fixture = montar(suscripcion());
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).not.toContain('ahorras');
+    // Pero el precio anual sí se menciona: es lo que invita a cambiar de ciclo.
+    expect(texto).toContain('Pagando el año');
+  });
+
+  it('en anual sí, y con la cifra exacta', () => {
+    const fixture = montar(suscripcion());
+    // Se pulsa el botón, que es lo que hace una persona: así se comprueba
+    // también que el conmutador está conectado.
+    const anual = [...(fixture.nativeElement as HTMLElement)
+      .querySelectorAll('.cycle-switch button')]
+      .find((boton) => boton.textContent?.trim() === 'Anual') as HTMLButtonElement;
+    expect(anual).withContext('falta el botón Anual').toBeTruthy();
+    anual.click();
+    fixture.detectChanges();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Ahorras US$ 24.00');
+    expect(texto).toContain('Ahorras US$ 48.00');
+    expect(texto).toContain('Ahorras US$ 78.00');
+    expect(texto).toContain('Ahorras US$ 138.00');
+  });
+});

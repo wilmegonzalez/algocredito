@@ -1,0 +1,122 @@
+<app-page-header
+  eyebrow="CUENTA PERSONAL"
+  title="Mi perfil"
+  description="Consulta cómo te identifica la empresa y administra la seguridad de tu cuenta.">
+</app-page-header>
+
+<nav class="workspace-navigation profile-navigation" aria-label="Secciones de mi perfil">
+  <button type="button" [class.active]="activeSection === 'PROFILE'"
+    [attr.aria-current]="activeSection === 'PROFILE' ? 'page' : null"
+    (click)="setSection('PROFILE')">
+    <strong><lucide-icon [img]="icons.UserRound" [size]="16" /> Información personal</strong>
+    <small>Nombre, correo y rol</small>
+  </button>
+  <button type="button" [class.active]="activeSection === 'PASSWORD'"
+    [attr.aria-current]="activeSection === 'PASSWORD' ? 'page' : null"
+    (click)="setSection('PASSWORD')">
+    <strong><lucide-icon [img]="icons.KeyRound" [size]="16" /> Contraseña</strong>
+    <small>Cambio de clave de acceso</small>
+  </button>
+  <button type="button" [class.active]="activeSection === 'MFA'"
+    [attr.aria-current]="activeSection === 'MFA' ? 'page' : null"
+    (click)="setSection('MFA')">
+    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Segundo factor</strong>
+    <small>MFA y códigos de recuperación</small>
+  </button>
+  <button type="button" [class.active]="activeSection === 'SESSIONS'"
+    [attr.aria-current]="activeSection === 'SESSIONS' ? 'page' : null"
+    (click)="setSection('SESSIONS')">
+    <strong><lucide-icon [img]="icons.MonitorSmartphone" [size]="16" /> Sesiones</strong>
+    <small>Duración y dispositivos activos</small>
+  </button>
+</nav>
+
+@if (loadError) {
+  <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" (click)="load()">Reintentar</button></div>
+}
+
+@if (loading) {
+  <div class="profile-grid">
+    <section class="surface skeleton" style="height:520px"></section>
+    <section class="surface skeleton" style="height:520px"></section>
+  </div>
+} @else if (profile) {
+  <app-profile-identity-banner [profile]="profile" />
+
+  <section class="workspace-summary profile-summary" aria-label="Resumen de seguridad de la cuenta">
+    <article class="workspace-summary-card">
+      <span class="workspace-summary-icon"><lucide-icon [img]="icons.UserRound" [size]="19" /></span>
+      <div><small>CUENTA</small><strong>Activa</strong><p>{{ profile.roleName }}</p></div>
+    </article>
+    <article class="workspace-summary-card" [class.requires-attention]="mfaStatus !== null && !mfaStatus.enabled">
+      <span class="workspace-summary-icon attention"><lucide-icon [img]="icons.ShieldCheck" [size]="19" /></span>
+      <div><small>SEGUNDO FACTOR</small><strong>{{ mfaStatus === null ? 'Consultando' : mfaStatus.enabled ? 'Activo' : 'Inactivo' }}</strong><p>{{ mfaStatus?.enabled ? 'Cuenta protegida con MFA' : mfaStatus === null ? 'Verificando protección' : 'Actívalo para mayor seguridad' }}</p></div>
+    </article>
+    <article class="workspace-summary-card">
+      <span class="workspace-summary-icon mappings"><lucide-icon [img]="icons.MonitorSmartphone" [size]="19" /></span>
+      <div><small>SESIONES ACTIVAS</small><strong>{{ sessionsLoading ? '…' : activeSessions.length }}</strong><p>{{ sessionsLoading ? 'Consultando dispositivos' : otherSessionCount ? otherSessionCount + ' en otros dispositivos' : 'Solo este dispositivo' }}</p></div>
+    </article>
+  </section>
+
+  @if (activeSection === 'PROFILE') {
+    <div class="profile-section profile-personal-section">
+    <app-profile-personal-form [profile]="profile" />
+    </div>
+  }
+
+  @if (activeSection === 'PASSWORD') {
+    <div class="profile-section profile-password-section">
+    <app-profile-password-form
+      [profile]="profile"
+      [model]="passwordModel"
+      [saving]="savingPassword"
+      [error]="passwordError"
+      [passwordPolicy]="passwordPolicy"
+      (saveRequested)="savePassword($event)" />
+    </div>
+  }
+
+  @if (activeSection === 'MFA') {
+    <div class="profile-section">
+      <app-profile-mfa-card
+        [status]="mfaStatus"
+        [enrollment]="mfaEnrollment"
+        [recoveryCodes]="mfaRecoveryCodes"
+        [replacement]="mfaReplacement"
+        [model]="mfaModel"
+        [loading]="mfaLoading"
+        [error]="mfaError"
+        (startRequested)="startMfa($event)"
+        (confirmRequested)="confirmMfa($event)"
+        (replacementRequested)="startMfaReplacement($event)"
+        (disableRequested)="disableMfa($event)"
+        (regenerateRequested)="regenerateMfaCodes($event)"
+        (copyRequested)="copyMfaCodes()"
+        (downloadRequested)="downloadMfaCodes()"
+        (recoveryCodesDismissed)="dismissMfaRecoveryCodes()" />
+    </div>
+  }
+
+  @if (activeSection === 'SESSIONS') {
+    <div class="profile-section profile-sessions-section">
+      <app-profile-session-preference
+        [profile]="profile"
+        [model]="sessionModel"
+        [saving]="savingSession"
+        [error]="sessionError"
+        (saveRequested)="saveSessionPreference($event)" />
+
+      <app-profile-active-sessions
+        [sessions]="activeSessions"
+        [loading]="sessionsLoading"
+        [error]="sessionsError"
+        [closingOthers]="closingOtherSessions"
+        [closingAll]="closingAllSessions"
+        [revokingSessionId]="revokingSessionId"
+        (retryRequested)="loadActiveSessions()"
+        (closeSessionRequested)="closeSession($event)"
+        (closeOthersRequested)="closeOtherSessions()"
+        (closeAllRequested)="closeAllSessions()" />
+    </div>
+  }
+}

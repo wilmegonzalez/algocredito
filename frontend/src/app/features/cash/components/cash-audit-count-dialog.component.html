@@ -1,0 +1,45 @@
+<div class="modal-backdrop">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="audit-count-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="audit-count-title">Declarar conteo de {{ audit.auditCode }}</h2>
+        <p>
+          Cuenta físicamente y declara el desglose. El efectivo esperado lo calcula el servidor
+          desde los libros: la diferencia queda registrada tal como resulte y no puede ajustarse
+          después.
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+        aria-label="Cerrar conteo"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <div class="modal-body">
+      <app-cash-denomination-grid [entries]="entries" [currency]="audit.currency" />
+
+      <dl class="count-summary">
+        <div>
+          <dt>Contado</dt>
+          <dd>{{ countedTotal }} {{ audit.currency }}</dd>
+        </div>
+      </dl>
+
+      <label class="full">Observaciones
+        <textarea name="observations" [ngModel]="observations"
+          (ngModelChange)="observationsChange.emit($event)"
+          maxlength="2000" rows="3"
+          placeholder="Anota lo que corresponda sobre el conteo"></textarea>
+      </label>
+
+      @if (error) {
+        <app-api-error class="form-error-block" [error]="error" />
+      }
+    </div>
+
+    <div class="modal-footer">
+      <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+      <button class="button primary" type="button" [disabled]="!canSubmit" (click)="submitted.emit()">
+        Declarar conteo
+      </button>
+    </div>
+  </section>
+</div>

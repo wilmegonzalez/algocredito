@@ -1,0 +1,293 @@
+---
+- name: Instalar Certbot opcional
+  ansible.builtin.apt:
+    name:
+      - certbot
+    state: present
+  when: app_certbot_enabled | bool
+
+- name: Eliminar sitio Nginx predeterminado
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recargar Nginx
+
+- name: Comprobar certificado Certbot existente
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+  register: app_certbot_certificate
+  when: app_certbot_enabled | bool
+
+# ---------------------------------------------------------------------------
+# De quién viene el certificado que ya está instalado.
+#
+# Aquí había un fallo silencioso y con consecuencia real. Las dos tareas de
+# emisión —la de pruebas y la de producción— usaban el mismo
+# `creates: /etc/letsencrypt/live/<dominio>/fullchain.pem`. Un certificado de
+# staging crea exactamente esa ruta, así que después de probar con
+# `CERTBOT_STAGING=true` la emisión de verdad se saltaba por "ya existe", y el
+# servidor quedaba sirviendo un certificado que ningún navegador acepta. El
+# playbook decía "ok" en las dos ejecuciones.
+#
+# La existencia del archivo no dice nada. Lo que distingue uno de otro es quién
+# lo firmó: Let's Encrypt de verdad emite desde "Let's Encrypt", y el entorno de
+# pruebas desde un emisor con "STAGING" en el nombre. Se mira el emisor.
+# ---------------------------------------------------------------------------
+- name: Leer el emisor del certificado instalado
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+      - -noout
+      - -issuer
+  register: app_certbot_issuer
+  changed_when: false
+  failed_when: false
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_certificate.stat.exists | default(false)
+
+- name: Verificar nombres cubiertos por certificado Certbot existente
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+      - -noout
+      - -checkhost
+      - "{{ item }}"
+  loop: "{{ [app_domain, app_api_domain] | unique }}"
+  register: app_certbot_host_checks
+  changed_when: false
+  failed_when: false
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_certificate.stat.exists | default(false)
+
+- name: Clasificar el certificado instalado
+  ansible.builtin.set_fact:
+    # Un certificado ilegible o de emisor desconocido se trata como si no
+    # sirviera: es preferible reemitir de más que servir algo que nadie acepta.
+    app_certbot_installed_is_staging: >-
+      {{ 'STAGING' in (app_certbot_issuer.stdout | default('') | upper)
+         or 'FAKE' in (app_certbot_issuer.stdout | default('') | upper) }}
+    app_certbot_installed_usable: >-
+      {{ (app_certbot_certificate.stat.exists | default(false))
+         and (app_certbot_issuer.rc | default(1)) == 0
+         and (app_certbot_host_checks.results | default([])
+              | selectattr('rc', 'equalto', 0) | list | length)
+             == ([app_domain, app_api_domain] | unique | length) }}
+  when: app_certbot_enabled | bool
+
+- name: Preparar dominios SAN para Certbot
+  ansible.builtin.set_fact:
+    app_certbot_domain_args: >-
+      {{ ['--domain', app_domain]
+         + (['--domain', app_api_domain]
+            if app_api_domain != app_domain else []) }}
+  when: app_certbot_enabled | bool
+
+- name: Decidir si hay que emitir certificado
+  ansible.builtin.set_fact:
+    # Hace falta emitir cuando no hay nada utilizable, o cuando lo instalado es
+    # de pruebas y se pide producción. El caso contrario —producción instalada
+    # y se pide staging— NO reemite: bajar de un certificado válido a uno de
+    # pruebas rompería el sitio, y nadie lo pide a propósito.
+    app_certbot_must_issue: >-
+      {{ (not app_certbot_installed_usable)
+         or (app_certbot_installed_is_staging | bool
+             and not (app_certbot_staging | bool)) }}
+  when: app_certbot_enabled | bool
+
+- name: Informar de la decisión sobre el certificado
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Se emitirá certificado ' ~ ('de pruebas' if app_certbot_staging | bool else 'de producción')
+         if app_certbot_must_issue | bool
+         else 'Certificado existente válido para el entorno pedido; no se reemite.' }}
+  when: app_certbot_enabled | bool
+
+- name: Avisar si se pidió staging sobre un certificado de producción
+  ansible.builtin.debug:
+    msg: >-
+      AVISO: hay un certificado de producción instalado y se pidió staging.
+      No se reemite: sustituirlo por uno de pruebas dejaría el sitio inservible
+      para los navegadores. Si de verdad quieres volver a staging, retira el
+      certificado a mano con `certbot delete`.
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_staging | bool
+    - app_certbot_installed_usable | bool
+    - not (app_certbot_installed_is_staging | bool)
+
+- name: Instalar sitio temporal ACME
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../nginx/app-bootstrap.conf.j2"
+    dest: /etc/nginx/sites-available/{{ app_nginx_site }}
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_must_issue | bool
+
+- name: Habilitar sitio temporal ACME
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/{{ app_nginx_site }}
+    dest: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+    state: link
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_must_issue | bool
+
+- name: Validar Nginx temporal
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_must_issue | bool
+
+- name: Arrancar Nginx temporal
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+    enabled: true
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_must_issue | bool
+
+- name: Emitir certificado Certbot
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--webroot', '--webroot-path', '/var/www/letsencrypt',
+          '--non-interactive', '--agree-tos', '--email', app_certbot_email,
+          '--cert-name', app_domain]
+         + app_certbot_domain_args
+         + ['--force-renewal'] }}
+  # Sin `creates`: era exactamente el fallo. Esa ruta la crea también el
+  # certificado de pruebas, así que servía para saltarse la emisión real.
+  when:
+    - app_certbot_enabled | bool
+    - not app_certbot_staging | bool
+    - app_certbot_must_issue | bool
+  notify: Recargar Nginx
+
+- name: Emitir certificado Certbot de pruebas
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--webroot', '--webroot-path', '/var/www/letsencrypt',
+          '--non-interactive', '--agree-tos', '--staging', '--email',
+          app_certbot_email, '--cert-name', app_domain]
+         + app_certbot_domain_args
+         + ['--force-renewal'] }}
+  when:
+    - app_certbot_enabled | bool
+    - app_certbot_staging | bool
+    - app_certbot_must_issue | bool
+  notify: Recargar Nginx
+
+- name: Configurar rutas TLS Certbot
+  ansible.builtin.set_fact:
+    app_effective_tls_certificate_path: "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+    app_effective_tls_private_key_path: "/etc/letsencrypt/live/{{ app_domain }}/privkey.pem"
+  when: app_certbot_enabled | bool
+
+- name: Comprobar certificado TLS manual
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ app_tls_certificate_path }}"
+    - "{{ app_tls_private_key_path }}"
+  register: app_manual_tls_files
+  when: not app_certbot_enabled | bool
+
+- name: Validar certificado TLS manual
+  ansible.builtin.assert:
+    that:
+      - >-
+        app_manual_tls_files.results
+        | selectattr("stat.exists", "equalto", false)
+        | list
+        | length == 0
+    fail_msg: Certificado o llave TLS manual no existe.
+  when: not app_certbot_enabled | bool
+
+- name: Validar nombres del certificado TLS manual
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ app_tls_certificate_path }}"
+      - -noout
+      - -checkhost
+      - "{{ item }}"
+  loop: "{{ [app_domain, app_api_domain] | unique }}"
+  changed_when: false
+  when: not app_certbot_enabled | bool
+
+- name: Configurar rutas TLS manuales
+  ansible.builtin.set_fact:
+    app_effective_tls_certificate_path: "{{ app_tls_certificate_path }}"
+    app_effective_tls_private_key_path: "{{ app_tls_private_key_path }}"
+  when: not app_certbot_enabled | bool
+
+- name: Instalar configuración Nginx final
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../nginx/app.conf.j2"
+    dest: /etc/nginx/sites-available/{{ app_nginx_site }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar Nginx
+
+- name: Instalar configuración pública del Production Readiness Gate
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../env/production-gate.conf.j2"
+    dest: "{{ app_config_root }}/production-gate.conf"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Habilitar sitio de aplicación
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/{{ app_nginx_site }}
+    dest: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+    state: link
+  notify: Recargar Nginx
+
+- name: Instalar hook de renovación Certbot
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/algocredito-nginx-reload
+    content: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      /usr/sbin/nginx -t
+      /usr/bin/systemctl reload nginx
+    owner: root
+    group: root
+    mode: "0755"
+  when: app_certbot_enabled | bool
+
+- name: Habilitar renovación Certbot
+  ansible.builtin.service:
+    name: certbot.timer
+    state: started
+    enabled: true
+  when: app_certbot_enabled | bool
+
+- name: Validar Nginx final
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Aplicar configuración Nginx
+  ansible.builtin.meta: flush_handlers
+
+- name: Habilitar Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

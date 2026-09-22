@@ -1,0 +1,252 @@
+    <app-page-header
+      [eyebrow]="configurationMode ? 'CONFIGURACIÓN' : 'CENTRO DE ACTIVIDAD'"
+      [title]="configurationMode ? 'Configuración de notificaciones' : 'Notificaciones'"
+      [description]="configurationMode
+        ? 'Define qué avisos recibe cada persona y cuáles son obligatorios.'
+        : 'Alertas operativas y de seguridad destinadas a tu cuenta.'">
+      @if (!configurationMode) {
+        <button class="button secondary" type="button" (click)="openSettingsPage()">
+          <lucide-icon [img]="icons.Settings2" [size]="16" />
+          Configurar
+        </button>
+        <button class="button primary" type="button" (click)="markAllRead()"
+          [disabled]="markingAll || unreadCount === 0">
+          <lucide-icon [img]="icons.CheckCheck" [size]="16" />
+          Marcar todas como leídas
+        </button>
+      }
+    </app-page-header>
+
+    @if (configurationMode) {
+      <nav class="workspace-navigation notification-navigation" aria-label="Áreas de notificaciones">
+        <button type="button" [class.active]="settingsSection === 'COLLECTIONS'"
+          [attr.aria-current]="settingsSection === 'COLLECTIONS' ? 'page' : null"
+          (click)="selectSettingsSection('COLLECTIONS')">
+          <strong><lucide-icon [img]="icons.UsersRound" [size]="16" /> Cobranza</strong>
+          <small>Cuotas, seguimientos y promesas</small>
+        </button>
+        <button type="button" [class.active]="settingsSection === 'CREDIT'"
+          [attr.aria-current]="settingsSection === 'CREDIT' ? 'page' : null"
+          (click)="selectSettingsSection('CREDIT')">
+          <strong><lucide-icon [img]="icons.BriefcaseBusiness" [size]="16" /> Créditos</strong>
+          <small>Solicitudes, contratos y desembolsos</small>
+        </button>
+        <button type="button" [class.active]="settingsSection === 'PAYMENTS'"
+          [attr.aria-current]="settingsSection === 'PAYMENTS' ? 'page' : null"
+          (click)="selectSettingsSection('PAYMENTS')">
+          <strong><lucide-icon [img]="icons.BadgeDollarSign" [size]="16" /> Pagos</strong>
+          <small>Cobros y reversiones</small>
+        </button>
+        <button type="button" [class.active]="settingsSection === 'SECURITY'"
+          [attr.aria-current]="settingsSection === 'SECURITY' ? 'page' : null"
+          (click)="selectSettingsSection('SECURITY')">
+          <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Seguridad</strong>
+          <small>Accesos, MFA y permisos</small>
+        </button>
+        <button type="button" [class.active]="settingsSection === 'OPERATIONS'"
+          [attr.aria-current]="settingsSection === 'OPERATIONS' ? 'page' : null"
+          (click)="selectSettingsSection('OPERATIONS')">
+          <strong><lucide-icon [img]="icons.Bell" [size]="16" /> Operación</strong>
+          <small>Alertas generales del sistema</small>
+        </button>
+      </nav>
+
+      @if (settingsLoading) {
+        <section class="surface settings-loading"><div class="surface-body"><div class="skeleton" style="height:360px"></div></div></section>
+      } @else {
+        <section class="workspace-summary notification-summary" aria-label="Resumen de reglas">
+          <article class="workspace-summary-card">
+            <span class="workspace-summary-icon"><lucide-icon [img]="icons.Bell" [size]="19" /></span>
+            <div><small>REGLAS ACTIVAS</small><strong>{{ enabledSettingsCount }}</strong><p>de {{ settings?.events?.length ?? 0 }} disponibles</p></div>
+          </article>
+          <article class="workspace-summary-card">
+            <span class="workspace-summary-icon mappings"><lucide-icon [img]="icons.ShieldCheck" [size]="19" /></span>
+            <div><small>OBLIGATORIAS</small><strong>{{ mandatorySettingsCount }}</strong><p>Definidas por la empresa</p></div>
+          </article>
+          <article class="workspace-summary-card">
+            <span class="workspace-summary-icon periods"><lucide-icon [img]="icons.UsersRound" [size]="19" /></span>
+            <div><small>MIS AVISOS ACTIVOS</small><strong>{{ personalSettingsCount }}</strong><p>Preferencias de tu cuenta</p></div>
+          </article>
+        </section>
+
+        <section class="surface settings-workspace">
+          <aside class="settings-list" aria-label="Reglas del área seleccionada">
+            <div class="settings-list-header">
+              <h2>Reglas del área</h2>
+              <p>Selecciona una para configurarla.</p>
+            </div>
+            @for (item of settingsEvents; track item.eventType) {
+              <button type="button" class="settings-list-item"
+                [class.active]="selectedSetting?.eventType === item.eventType"
+                [attr.aria-pressed]="selectedSetting?.eventType === item.eventType"
+                (click)="selectSetting(item.eventType)">
+                <span>
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.description }}</small>
+                </span>
+                <em [class.mandatory]="item.mandatory">
+                  {{ item.mandatory ? 'Obligatoria' : item.enabled ? 'Activa' : 'Inactiva' }}
+                </em>
+              </button>
+            } @empty {
+              <div class="settings-list-empty">No hay reglas en esta área.</div>
+            }
+          </aside>
+
+          @if (selectedSetting; as event) {
+            <article class="setting-editor">
+              <header class="setting-editor-header">
+                <div>
+                  <span class="editor-eyebrow">REGLA SELECCIONADA</span>
+                  <h2>{{ event.label }}</h2>
+                  <p>{{ event.description }}</p>
+                </div>
+                <label class="switch" [attr.aria-label]="'Activar ' + event.label">
+                  <input type="checkbox" [(ngModel)]="event.enabled"
+                    [name]="'enabled-' + event.eventType"
+                    [disabled]="!canManage || event.systemMandatory">
+                  <span></span>
+                </label>
+              </header>
+
+              <div class="setting-editor-body">
+                <section class="editor-section personal-section">
+                  <div class="editor-section-heading">
+                    <div><h3>Preferencia personal</h3><p>Controla este aviso solamente para tu cuenta.</p></div>
+                    <label class="switch compact" [attr.aria-label]="'Preferencia personal para ' + event.label">
+                      <input type="checkbox" [(ngModel)]="event.personalEnabled"
+                        [name]="'personal-' + event.eventType"
+                        [disabled]="event.mandatory || !event.enabled"
+                        (change)="savePreference(event)">
+                      <span></span>
+                    </label>
+                  </div>
+                  @if (event.mandatory) { <small class="field-help">La empresa exige esta notificación.</small> }
+                </section>
+
+                @if (supportsAdvance(event.eventType)) {
+                  <section class="editor-section">
+                    <div class="editor-section-heading"><div><h3>Anticipación</h3><p>Cuántos días antes se genera el aviso.</p></div></div>
+                    <label class="advance-row">
+                      <span class="sr-only">Días de anticipación</span>
+                      <input type="number" min="0" max="90" step="1"
+                        [(ngModel)]="event.advanceDays"
+                        [name]="'advance-' + event.eventType"
+                        [disabled]="!canManage">
+                      <small>días</small>
+                    </label>
+                  </section>
+                }
+
+                <section class="editor-section">
+                  <div class="editor-section-heading"><div><h3>Destinatarios</h3><p>Personas o roles que recibirán este aviso.</p></div></div>
+                  <div class="audiences">
+                    @for (audience of event.audiences; track audienceKey(audience)) {
+                      <button type="button" (click)="removeAudience(event, audience)"
+                        [disabled]="!canManage" [title]="'Quitar ' + audienceLabel(audience)">
+                        {{ audienceLabel(audience) }} <lucide-icon [img]="icons.X" [size]="12" />
+                      </button>
+                    } @empty {
+                      <small>Agrega al menos un destinatario.</small>
+                    }
+                  </div>
+                  @if (canManage) {
+                    <div class="recipient-add">
+                      <select [(ngModel)]="recipientSelection[event.eventType]" [name]="'recipient-' + event.eventType">
+                        <option value="">Agregar destinatario…</option>
+                        <optgroup label="Destinatarios dinámicos">
+                          <option value="TYPE:OWNER">Propietario</option>
+                          <option value="TYPE:ADMIN">Administradores</option>
+                          <option value="TYPE:ASSIGNED_COLLECTOR">Cobrador asignado</option>
+                          <option value="TYPE:AFFECTED_USER">Usuario afectado</option>
+                          <option value="TYPE:ACTOR">Usuario que realizó la acción</option>
+                        </optgroup>
+                        <optgroup label="Roles">
+                          @for (role of settings?.roles ?? []; track role.id) {
+                            <option [value]="'ROLE:' + role.id">Rol: {{ role.name }}</option>
+                          }
+                        </optgroup>
+                        <optgroup label="Usuarios">
+                          @for (user of settings?.users ?? []; track user.id) {
+                            <option [value]="'USER:' + user.id">{{ user.name }} · {{ user.email }}</option>
+                          }
+                        </optgroup>
+                      </select>
+                      <button class="button secondary" type="button" (click)="addAudience(event)">Agregar</button>
+                    </div>
+                  }
+                </section>
+
+                @if (canManage) {
+                  <section class="editor-section policy-section">
+                    <label class="mandatory-row">
+                      <input type="checkbox" [(ngModel)]="event.mandatory"
+                        [name]="'mandatory-' + event.eventType" [disabled]="event.systemMandatory">
+                      <span><strong>Regla obligatoria</strong><small>Los destinatarios no podrán desactivarla.</small></span>
+                    </label>
+                  </section>
+                  <footer class="setting-editor-actions">
+                    <button class="button primary save-setting" type="button"
+                      (click)="saveSetting(event)" [disabled]="savingEvent === event.eventType">
+                      {{ savingEvent === event.eventType ? 'Guardando…' : 'Guardar regla empresarial' }}
+                    </button>
+                  </footer>
+                }
+              </div>
+            </article>
+          }
+        </section>
+      }
+    }
+
+    @if (!configurationMode) {
+    <section class="surface notification-surface">
+      <div class="surface-header">
+        <div>
+          <h2>Actividad reciente</h2>
+          <p>{{ unreadCount }} sin leer · {{ total | quantity }} en total</p>
+        </div>
+        <label class="unread-filter">
+          <input type="checkbox" [(ngModel)]="unreadOnly" (change)="page = 1; load()">
+          Solo no leídas
+        </label>
+      </div>
+      <!-- Tres bandejas: lo que pide algo, lo que informa y lo de sistema. Mezclarlas es ruido. -->
+      <div class="page-toolbar notification-toolbar">
+        <div class="segmented-control" role="group" aria-label="Tipo de notificación">
+          @for (option of categories; track option.value) {
+            <button type="button" [attr.aria-pressed]="category === option.value"
+              [class.active]="category === option.value" (click)="setCategory(option.value)">{{ option.label }}</button>
+          }
+        </div>
+      </div>
+
+      @if (loading) {
+        <div class="surface-body"><div class="skeleton" style="height:360px"></div></div>
+      } @else if (error) {
+        <div class="empty"><strong>No pudimos cargar las notificaciones</strong><p>{{ error }}</p><button class="button secondary" (click)="load()">Reintentar</button></div>
+      } @else {
+        <div class="notification-list">
+          @for (item of items; track item.id) {
+            <button type="button" class="notification-item" [class.unread]="!item.readAt"
+              (click)="open(item)" [disabled]="openingId === item.id">
+              <span class="event-icon" [class.action]="item.category === 'ACTION'" [class.system]="item.category === 'SYSTEM'"><lucide-icon [img]="icons.Bell" [size]="17" /></span>
+              <span class="notification-copy">
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.body }}</small>
+                <time>{{ item.createdAt | appDate:'mediumDateTime' }}</time>
+              </span>
+              @if (!item.readAt) { <span class="unread-dot" aria-label="No leída"></span> }
+              <lucide-icon [img]="icons.ExternalLink" [size]="15" />
+            </button>
+          } @empty {
+            <div class="empty"><span><lucide-icon [img]="icons.CheckCheck" [size]="23" /></span><strong>Estás al día</strong><p>No hay notificaciones para mostrar.</p></div>
+          }
+        </div>
+        @if (totalPages > 1) {
+          <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="total" [pageSize]="20" noun="notificaciones"
+            (pageChange)="go($event)" />
+        }
+      }
+    </section>
+    }

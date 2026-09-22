@@ -1,0 +1,33 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="custody-open-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="custody-open-title">Abrir mi custodia</h2>
+        <p>Declara qué billetes te llevas. La política fija el máximo: saldo de bóveda × porcentaje de asignación al oficial.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar apertura de custodia"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #custodyOpenForm="ngForm" (ngSubmit)="submitted.emit(custodyOpenForm)">
+      <div class="modal-body form-grid">
+        @if (vault) {
+          <div class="full form-note">
+            Saldo actual de bóveda: <strong>{{ money(vault.balance, vault.currency) }}</strong><br>
+            Porcentaje de política: <strong>{{ policy?.officerAllocationPercent ?? '—' }}%</strong><br>
+            Máximo que puedes llevarte: <strong>{{ money(expectedAllocation, vault.currency) }}</strong>
+          </div>
+          <div class="full">
+            <app-cash-denomination-grid
+              [entries]="draft.denominationLines"
+              [currency]="vault.currency"
+            />
+          </div>
+        }
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Abriendo…' : 'Abrir custodia' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,170 @@
+<app-page-header
+  eyebrow="PUESTA EN MARCHA"
+  title="Configuración inicial"
+  description="Qué falta para que la empresa pueda empezar a operar y salir a producción.">
+</app-page-header>
+
+@if (error) {
+  <section class="surface">
+    <div class="surface-body">
+      <p class="form-error" role="alert">{{ error }}</p>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  </section>
+}
+
+@if (loading) {
+  <section class="surface">
+    <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+  </section>
+} @else if (setup; as summary) {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>{{ stageLabel(summary.stage) }}</h2>
+        <p>{{ stageDetail(summary.stage) }}</p>
+      </div>
+      @if (canManage && summary.stage === 'LISTA_PARA_PRODUCCION' && !summary.setupCompletedAt) {
+        <button class="button primary" type="button" [disabled]="completing"
+          (click)="completeSetup()">
+          <lucide-icon [img]="icons.Rocket" [size]="16" />
+          Marcar configuración terminada
+        </button>
+      }
+    </div>
+    <div class="surface-body">
+      <div class="readiness-progress" [attr.data-stage]="summary.stage">
+        <div class="readiness-bar">
+          <span [style.width.%]="progressPercent(summary)"></span>
+        </div>
+        <p class="readiness-counts">
+          {{ summary.ok }} de {{ summary.total - summary.notApplicable }} requisitos cubiertos.
+          @if (summary.notApplicable) {
+            <span class="cell-subtle">
+              {{ summary.notApplicable }} no aplican porque el módulo está deshabilitado.
+            </span>
+          }
+        </p>
+      </div>
+
+      <div class="module-flags">
+        <span class="module-pill" [attr.data-on]="summary.cashModuleEnabled">
+          Módulo de Caja: {{ summary.cashModuleEnabled ? 'habilitado' : 'deshabilitado' }}
+        </span>
+        <span class="module-pill" [attr.data-on]="summary.emailEnabled">
+          Correo saliente: {{ summary.emailEnabled ? 'habilitado' : 'deshabilitado' }}
+        </span>
+      </div>
+      @if (summary.setupCompletedAt) {
+        <p class="cell-subtle">
+          Configuración inicial terminada el {{ summary.setupCompletedAt | appDate:'dateTime' }}.
+        </p>
+      }
+    </div>
+  </section>
+
+  @for (section of groupsOf(summary.items); track section.group) {
+    <section class="surface">
+      <div class="surface-header"><div><h2>{{ section.group }}</h2></div></div>
+      <ul class="readiness-list">
+        @for (item of section.items; track item.key) {
+          <li [attr.data-status]="item.status">
+            <span class="readiness-icon">
+              @if (item.status === 'OK') {
+                <lucide-icon [img]="icons.CircleCheck" [size]="17" />
+              } @else if (item.status === 'PENDING') {
+                <lucide-icon [img]="icons.CircleAlert" [size]="17" />
+              } @else {
+                <lucide-icon [img]="icons.Minus" [size]="17" />
+              }
+            </span>
+            <span class="readiness-text">
+              <strong>{{ item.label }}</strong>
+              <small>{{ item.detail }}</small>
+            </span>
+            <span class="readiness-action">
+              @if (item.status === 'PENDING' && item.action) {
+                <a class="button secondary small" [routerLink]="item.action">Configurar</a>
+              } @else if (item.status === 'NOT_APPLICABLE') {
+                <span class="cell-subtle">No aplica</span>
+              } @else if (item.severity === 'RECOMMENDED' && item.status === 'PENDING') {
+                <span class="cell-subtle">Recomendado</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}
+
+<!--
+  Estado técnico de la instalación: plegado y solo para la cuenta
+  propietaria. Esquema, RLS, HTTPS, antivirus y respaldos son asunto de quien
+  administra el servidor, no de quien presta dinero.
+-->
+@if (production; as checklist) {
+  @if (canViewInfrastructure) {
+  <section class="surface">
+    <details class="infra-details">
+      <summary>
+        <strong>Estado técnico de la instalación</strong>
+        <small>
+          Esquema, seguridad y respaldos. Para quien administra el servidor.
+        </small>
+      </summary>
+    <div class="surface-body">
+      <dl class="infra-grid">
+        <div>
+          <dt>Esquema de base de datos</dt>
+          <dd [class.mismatch]="checklist.infrastructure.schemaVersion < checklist.infrastructure.expectedSchemaVersion">
+            {{ checklist.infrastructure.schemaVersion }} /
+            {{ checklist.infrastructure.expectedSchemaVersion }}
+          </dd>
+        </div>
+        <div>
+          <dt>RLS forzada</dt>
+          <dd [class.mismatch]="checklist.infrastructure.rlsForcedTables < checklist.infrastructure.rlsExpectedTables">
+            {{ checklist.infrastructure.rlsForcedTables }} /
+            {{ checklist.infrastructure.rlsExpectedTables }} tablas
+          </dd>
+        </div>
+        <div>
+          <dt>HTTPS</dt>
+          <dd [class.mismatch]="!checklist.infrastructure.httpsEnforced">
+            {{ checklist.infrastructure.httpsEnforced ? 'Obligatorio' : 'No forzado' }}
+          </dd>
+        </div>
+        <div>
+          <dt>ClamAV</dt>
+          <dd [class.mismatch]="!checklist.infrastructure.clamavEnabled">
+            {{ checklist.infrastructure.clamavEnabled ? 'Funcional' : 'No disponible' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Último respaldo</dt>
+          <dd [class.mismatch]="!checklist.infrastructure.lastBackupAt">
+            {{ checklist.infrastructure.lastBackupAt
+                ? (checklist.infrastructure.lastBackupAt | appDate:'dateTime')
+                : 'Sin copias recientes' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Restauración probada</dt>
+          <dd [class.mismatch]="!checklist.infrastructure.restoreTested">
+            {{ checklist.infrastructure.restoreTested ? 'Sí' : 'No probada' }}
+          </dd>
+        </div>
+      </dl>
+      <p class="readiness-counts">
+        Estado global: <strong>{{ stageLabel(checklist.stage) }}</strong>
+        · {{ checklist.pendingRequired }} pendientes obligatorios.
+      </p>
+      <p class="readiness-counts">
+        Un respaldo sin restauración probada no cuenta como respaldo.
+      </p>
+    </div>
+    </details>
+  </section>
+  }
+}

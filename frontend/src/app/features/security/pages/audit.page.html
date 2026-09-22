@@ -1,0 +1,288 @@
+    @if (!embedded) {
+      <app-page-header
+        eyebrow="SEGURIDAD"
+        title="Auditoría"
+        description="Consulta accesos, cambios y operaciones realizadas dentro de esta empresa.">
+</app-page-header>
+    } @else {
+      <div class="embedded-heading">
+        <div>
+          <span class="eyebrow">ACTIVIDAD DEL USUARIO</span>
+          <h3>Auditoría de {{ actorName }}</h3>
+          <p>Acciones realizadas por esta cuenta durante los últimos {{ response?.retentionDays ?? 30 }} días.</p>
+        </div>
+        <a class="button secondary" routerLink="/auditoria" [queryParams]="{ actorId }">
+          Abrir auditoría general
+        </a>
+      </div>
+    }
+
+    @if (!embedded) {
+      <!--
+        Cuatro revisiones, no cuatro cifras. Cada pestaña responde una pregunta
+        distinta y solo aparece si esta persona tiene permiso para hacerla: el
+        servidor recorta lo mismo en cada consulta, así que esto no es la
+        cerradura, es la puerta.
+      -->
+      <nav class="audit-sections" aria-label="Tipo de auditoría">
+        @for (section of availableSections; track section.value) {
+          <button type="button"
+            [class.selected]="filters.section === section.value"
+            [attr.aria-pressed]="filters.section === section.value"
+            (click)="selectSection(section.value)">
+            <span class="section-icon">
+              <lucide-icon [img]="$any(icons[section.icon])" [size]="18" />
+            </span>
+            <span class="section-copy">
+              <strong>{{ section.label }}</strong>
+              <small>{{ section.hint }}</small>
+            </span>
+            <span class="section-count">{{ sectionCount(section.value) | number }}</span>
+          </button>
+        }
+      </nav>
+    }
+
+    <section class="surface filters">
+      <form #filterForm="ngForm" (ngSubmit)="applyFilters()">
+        <label class="audit-search">
+          <lucide-icon [img]="icons.Search" [size]="15" />
+          <input name="search" [(ngModel)]="filters.search" maxlength="120"
+            placeholder="Buscar acción, usuario o identificador…">
+        </label>
+        <label>Acción
+          <select name="action" [(ngModel)]="filters.action">
+            <option value="">Todas</option>
+            @for (action of actions; track action) {
+              <option [value]="action">{{ actionLabel(action) }}</option>
+            }
+          </select>
+        </label>
+        <label>Módulo
+          <select name="entityType" [(ngModel)]="filters.entityType">
+            <option value="">Todos</option>
+            @for (entityType of entityTypes; track entityType) {
+              <option [value]="entityType">{{ entityLabel(entityType) }}</option>
+            }
+          </select>
+        </label>
+        <label>Resultado
+          <select name="result" [(ngModel)]="filters.result">
+            <option value="">Todos</option>
+            <option value="SUCCESS">Exitoso</option>
+            <option value="DENIED">Denegado</option>
+          </select>
+        </label>
+        @if (!actorId) {
+          <label>Usuario
+            <select name="actorId" [(ngModel)]="filters.actorId">
+              <option value="">Todos</option>
+              @for (actor of actors; track actor.id) {
+                <option [value]="actor.id">{{ actor.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (branches.length) {
+          <label>Sucursal
+            <select name="branchId" [(ngModel)]="filters.branchId">
+              <option value="">Todas</option>
+              @for (branch of branches; track branch.id) {
+                <option [value]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label>Desde<input name="from" type="date" [(ngModel)]="filters.from"></label>
+        <label>Hasta<input name="to" type="date" [(ngModel)]="filters.to"></label>
+        <div class="filter-actions">
+          <button type="button" class="button secondary icon-only" (click)="resetFilters()" title="Limpiar filtros" aria-label="Limpiar filtros">
+            <lucide-icon [img]="icons.RotateCcw" [size]="15" />
+          </button>
+          <button class="button primary">Aplicar filtros</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="surface audit-surface">
+      <div class="surface-header">
+        <div>
+          <h2>Registro de actividad</h2>
+          <p>{{ pagination.total | number }} eventos encontrados</p>
+        </div>
+        <span class="integrity"><lucide-icon [img]="icons.ShieldCheck" [size]="14" /> Conservación: {{ response?.retentionDays ?? 30 }} días</span>
+      </div>
+
+      @if (loadError) {
+        <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" (click)="load()">Reintentar</button></div>
+      }
+
+      @if (loading) {
+        <div class="surface-body"><div class="skeleton" style="height: 390px"></div></div>
+      } @else if (items.length) {
+        <div class="table-wrap">
+          <table class="data-table audit-table">
+            <thead>
+              <tr>
+                <th>QUÉ PASÓ</th>
+                @if (!embedded) { <th>QUIÉN</th> }
+                <th>DÓNDE</th><th>RESULTADO</th><th>CUÁNDO</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items; track item.id) {
+                <tr [class.expanded]="expandedId === item.id">
+                  <!--
+                    El identificador del recurso ya no sale aquí. Un UUID
+                    recortado no dice de qué préstamo se habla y ocupaba la
+                    columna donde ahora se lee el hecho.
+                  -->
+                  <td class="event">
+                    <div class="event-cell">
+                      <span class="event-icon {{ actionTone(item.action) }}">
+                        <lucide-icon [img]="icons.History" [size]="15" />
+                      </span>
+                      <span class="event-copy">
+                        <strong>{{ actionLabel(item.action) }}</strong>
+                        <small>{{ actionDescription(item) }}</small>
+                      </span>
+                    </div>
+                  </td>
+                  @if (!embedded) {
+                    <td>
+                      <div class="actor">
+                        <span>{{ initials(item.actorName || 'Sistema') }}</span>
+                        <div>
+                          <strong>{{ item.actorName || 'Sistema' }}</strong>
+                          <small>{{ item.actorEmail || 'Proceso interno' }}</small>
+                        </div>
+                      </div>
+                    </td>
+                  }
+                  <td class="place">
+                    <strong>{{ item.branchName || 'Sin sucursal' }}</strong>
+                    <small>{{ browserLabel(item.userAgent) }} · {{ item.ipAddress || 'Interno' }}</small>
+                  </td>
+                  <td>
+                    <span class="audit-result" [class.denied]="item.result === 'DENIED'">
+                      {{ resultLabel(item.result) }}
+                    </span>
+                  </td>
+                  <td><strong class="date">{{ dateTime(item.createdAt) }}</strong></td>
+                  <td>
+                    <button class="expand" type="button" (click)="toggle(item.id)"
+                      [attr.aria-expanded]="expandedId === item.id"
+                      [attr.aria-label]="'Ver detalles de ' + actionLabel(item.action)">
+                      <lucide-icon [img]="icons.ChevronDown" [size]="16" />
+                    </button>
+                  </td>
+                </tr>
+                @if (expandedId === item.id) {
+                  <tr class="details-row">
+                    <td [attr.colspan]="embedded ? 5 : 6">
+                      <div class="details">
+                        <p class="friendly-summary">{{ eventSummary(item) }}</p>
+
+                        <!--
+                          El antes y el después primero y grande: es la
+                          pregunta que se le hace a una auditoría, y estaba
+                          perdida entre las demás claves del metadato.
+                        -->
+                        @if (changePair(item); as change) {
+                          <div class="change-pair">
+                            <!--
+                              Un evento de creación no tiene «antes». Poner
+                              «No disponible» al lado de una flecha sugiere que
+                              el dato se perdió, cuando lo que pasa es que
+                              todavía no existía.
+                            -->
+                            <span class="before">
+                              <small>{{ change.before === 'No disponible' ? 'ESTADO INICIAL' : 'ANTES' }}</small>
+                              <strong>{{ change.before === 'No disponible' ? '—' : change.before }}</strong>
+                            </span>
+                            <lucide-icon [img]="icons.ArrowRight" [size]="16" />
+                            <span class="after">
+                              <small>DESPUÉS</small><strong>{{ change.after }}</strong>
+                            </span>
+                          </div>
+                        }
+
+                        <div class="detail-grid">
+                          <div>
+                            <small>QUIÉN</small>
+                            <strong>{{ item.actorName || 'Proceso interno' }}</strong>
+                            <p>{{ item.actorEmail || 'Sin cuenta asociada' }}</p>
+                          </div>
+                          <div>
+                            <small>DÓNDE</small>
+                            <strong>{{ item.branchName || 'Sin sucursal' }}</strong>
+                            <p>{{ browserLabel(item.userAgent) }} · {{ item.ipAddress || 'Dirección no disponible' }}</p>
+                          </div>
+                          <div>
+                            <small>SOBRE QUÉ</small>
+                            <strong>{{ subjectLine(item) }}</strong>
+                            <p>{{ dateTime(item.createdAt) }}</p>
+                          </div>
+                          @if (item.metadata['reason']) {
+                            <div class="reason">
+                              <small>MOTIVO</small>
+                              <strong>{{ metadataValue(item.metadata['reason'], 'reason') }}</strong>
+                            </div>
+                          }
+                        </div>
+
+                        @if (metadataEntries(item).length) {
+                          <div class="change-info">
+                            <small>INFORMACIÓN DEL CAMBIO</small>
+                            <div class="metadata">
+                              @for (entry of metadataEntries(item); track entry[0]) {
+                                <span>
+                                  <em>{{ metadataLabel(entry[0]) }}</em>
+                                  <strong>{{ metadataValue(entry[1], entry[0]) }}</strong>
+                                </span>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!--
+                          Nada de esto se borra del registro: se aparta. Los
+                          identificadores internos y el código de referencia son
+                          justo lo que hace falta para investigar un incidente,
+                          y justo lo que estorba para leer una auditoría.
+                        -->
+                        @if (canViewTechnicalDetails) {
+                          <details class="technical">
+                            <summary>Ver detalles técnicos</summary>
+                            <dl>
+                              <div><dt>Acción interna</dt><dd>{{ item.action }}</dd></div>
+                              <div><dt>Tipo interno</dt><dd>{{ item.entityType }}</dd></div>
+                              <div><dt>Identificador</dt><dd>{{ item.entityId || 'No disponible' }}</dd></div>
+                              <div><dt>Código de referencia</dt><dd>{{ item.requestId || 'No disponible' }}</dd></div>
+                              @for (entry of technicalEntries(item); track entry[0]) {
+                                <div><dt>{{ metadataLabel(entry[0]) }}</dt><dd>{{ metadataValue(entry[1], entry[0]) }}</dd></div>
+                              }
+                              <div><dt>Agente</dt><dd>{{ item.userAgent || 'No disponible' }}</dd></div>
+                            </dl>
+                          </details>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination-bar [page]="pagination.page" [totalPages]="pagination.totalPages"
+          [total]="pagination.total" [pageSize]="pagination.limit" noun="eventos"
+          (pageChange)="goToPage($event)" />
+      } @else {
+        <div class="empty-state">
+          <span class="empty-icon"><lucide-icon [img]="icons.History" [size]="24" /></span>
+          <h3>No hay eventos con estos filtros</h3>
+          <p>Prueba limpiando los filtros o realiza una operación para verla registrada aquí.</p>
+          <button class="button secondary" (click)="resetFilters()">Limpiar filtros</button>
+        </div>
+      }
+    </section>

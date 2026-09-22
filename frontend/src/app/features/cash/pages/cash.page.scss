@@ -1,0 +1,13 @@
+:host { display:block; }
+.cash-workspace { min-height:240px; }
+.administration-branch-filter {
+  display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+  margin-bottom:16px; padding:14px 16px; border:1px solid var(--border-color, var(--border));
+  border-radius:var(--radius-lg, 16px); background:var(--surface);
+}
+.administration-branch-filter label { display:grid; gap:6px; min-width:min(360px,100%); font-weight:750; }
+.administration-branch-filter p { margin:0 0 10px; color:var(--text-soft); }
+.cash-workspace > :is(app-cash-vault-panel,app-cash-cashiers,app-cash-officers,app-cash-audits,app-cash-differences,app-cash-transfers,app-cash-limits) { display:block; margin-bottom:16px; }
+@media (max-width: 700px) {
+    .administration-branch-filter { align-items:stretch; flex-direction:column; }
+}

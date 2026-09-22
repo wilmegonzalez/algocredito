@@ -1,0 +1,79 @@
+    :host { display: block; min-height: 100vh; }
+    .auth-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(390px, 0.95fr) 1.05fr; background: var(--bg-accent-subtle); }
+    .auth-story { background: var(--inverse-surface); color: var(--inverse-text); padding: 42px 7vw 38px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font: 700 20px/1 var(--font-display); text-decoration: none; color: inherit; z-index: 2; }
+    .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: var(--text-accent-deep); }
+    .story-copy { margin: auto 0; max-width: 570px; position: relative; z-index: 2; }
+    .eyebrow { color: var(--text-accent-soft); font-size: 11px; font-weight: 800; letter-spacing: .16em; }
+    h1 { font: 650 clamp(46px, 5vw, 76px)/.98 var(--font-display); letter-spacing: -.055em; margin: 22px 0 24px; max-width: 620px; }
+    .story-copy > p { color: var(--text-neutral-soft); font-size: 17px; line-height: 1.7; max-width: 540px; }
+    .benefit-list { display: grid; gap: 14px; margin-top: 34px; color: var(--text-accent-border); font-size: 14px; }
+    .benefit-list div { display: flex; align-items: center; gap: 12px; }
+    .benefit-list span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--inverse-surface); color: var(--inverse-accent); }
+    .story-foot { position: relative; z-index: 2; color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .04em; }
+    .story-orbit { position: absolute; border: 1px solid rgba(140, 228, 180, .13); border-radius: 50%; }
+    .orbit-one { width: 520px; height: 520px; right: -270px; top: 13%; }
+    .orbit-two { width: 360px; height: 360px; right: -180px; top: 25%; background: rgba(106, 231, 159, .035); }
+    .auth-form-pane { display: grid; place-items: center; padding: 48px 7vw; }
+    .auth-card { width: min(100%, 450px); }
+    .auth-card h2 { font: 650 42px/1.1 var(--font-display); letter-spacing: -.04em; margin: 13px 0 8px; color: var(--text-accent-deep); }
+    .auth-card > div > p { color: var(--text-soft); margin: 0; }
+    .eyebrow.dark { color: var(--text-accent-muted); }
+    form { display: grid; gap: 19px; margin-top: 34px; }
+    label { display: grid; gap: 8px; font-size: 12px; font-weight: 750; color: var(--text-accent-strong); }
+    input { width: 100%; height: 50px; border-radius: 12px; border: 1px solid var(--border-neutral-border); background: var(--bg-neutral-surface); padding: 0 15px; outline: 0; transition: .18s; color: var(--text); }
+    input:focus { border-color: var(--border-accent-soft); box-shadow: 0 0 0 4px rgba(78, 191, 124, .11); }
+    .password-field { position: relative; display: block; }
+    .password-field input { padding-right: 48px; }
+    .icon-button { position: absolute; right: 7px; top: 6px; width: 38px; height: 38px; border: 0; background: transparent; color: var(--text-neutral-muted); display: grid; place-items: center; cursor: pointer; }
+    .wide { width: 100%; margin-top: 5px; }
+    .form-error { background: var(--bg-danger-subtle); border: 1px solid var(--border-danger-border); color: var(--text-danger-strong); padding: 11px 13px; border-radius: 10px; font-size: 13px; }
+    .switch-mode { text-align: center; color: var(--text-soft); font-size: 13px; margin-top: 26px; }
+    .switch-mode button { border: 0; background: none; color: var(--text-accent-strong); font-weight: 750; cursor: pointer; }
+    .organization-picker { display: grid; gap: 12px; margin-top: 28px; }
+    .organization-picker > p { color: var(--text-soft); font-size: 13px; line-height: 1.6; margin: 0 0 4px; }
+    .organization-option { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); padding: 12px; text-align: left; color: var(--text-accent-strong); cursor: pointer; transition: .16s; }
+    .organization-option:hover { border-color: var(--border-accent-soft); box-shadow: 0 7px 24px rgba(35, 90, 59, .08); transform: translateY(-1px); }
+    .organization-option:disabled { opacity: .6; cursor: wait; }
+    .organization-option > span:first-child { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-weight: 800; }
+    .organization-option > span:nth-child(2) { display: grid; gap: 3px; }
+    .organization-option strong { font-size: 13px; }.organization-option small { color: var(--text-neutral-muted); font-size: 11px; }
+    .back-link { justify-self: center; border: 0; background: none; color: var(--text-accent-muted); font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 5px; }
+    .mobile-brand { display: none !important; }
+    .mfa-panel { display: grid; gap: 14px; margin-top: 28px; }
+    .mfa-panel h3 { margin: 0; color: var(--text-accent-deep); font: 650 22px var(--font-display); }
+    .mfa-panel > p { margin: 0; color: var(--text-soft); font-size: 13px; line-height: 1.55; }
+    .mfa-panel form { margin-top: 2px; }
+    .mfa-qr { width: 220px; height: 220px; justify-self: center; border-radius: 14px; border: 1px solid var(--border-accent-border); }
+    .manual-key { display: grid; gap: 5px; text-align: center; color: var(--text-neutral-muted); }
+    .manual-key code { word-break: break-all; color: var(--text-accent-strong); }
+    .recovery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 14px; border-radius: 12px; background: var(--bg-accent-subtle); }
+    .recovery-grid code { color: var(--text-accent-strong); font-size: 12px; }
+    .mfa-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    @media (max-width: 760px) {
+      .auth-shell { grid-template-columns: 1fr; }
+      .auth-story { display: none; }
+      .auth-form-pane { padding: 32px 22px; }
+      .mobile-brand { display: flex !important; align-items: center; gap: 10px; margin-bottom: 44px; }
+      .auth-card h2 { font-size: 36px; }
+      .icon-button { width: 44px; height: 44px; right: 3px; top: 3px; }
+      .switch-mode button, .back-link { min-height: 44px; padding: 8px; }
+    }
+
+/* --- Tipo de cliente: dos tarjetas, no un desplegable --------------------------- */
+.customer-type { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.customer-type legend { font-size: 12px; font-weight: 750; color: var(--text-accent-strong); padding: 0; }
+.customer-type .field-help { margin: 0; font-size: 12px; color: var(--text-neutral-muted); }
+.customer-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.customer-type-card { display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px; border: 1px solid var(--border-neutral-border); border-radius: 12px; background: var(--bg-neutral-surface); text-align: left; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.customer-type-card:hover { border-color: var(--border-accent-border); }
+.customer-type-card:focus-visible { outline: 2px solid var(--nav-brand); outline-offset: 2px; }
+.customer-type-card.active { border-color: var(--text-accent-strong); box-shadow: inset 0 0 0 1px var(--text-accent-strong); background: var(--bg-accent-surface); }
+.customer-type-card .radio-dot { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--border-neutral-border); }
+.customer-type-card.active .radio-dot { border-color: var(--text-accent-strong); box-shadow: inset 0 0 0 3px var(--bg-neutral-surface); background: var(--text-accent-strong); }
+.customer-type-card .card-copy { display: grid; gap: 2px; min-width: 0; }
+.customer-type-card strong { font-size: 13px; }
+.customer-type-card small { font-size: 11px; color: var(--text-neutral-muted); line-height: 1.35; font-weight: 500; }
+.customer-type.invalid .customer-type-card { border-color: var(--border-danger-border); }
+.field-error { color: var(--text-danger-strong); font-size: 11px; font-weight: 600; }
+@media (max-width: 480px) { .customer-type-options { grid-template-columns: 1fr; } }

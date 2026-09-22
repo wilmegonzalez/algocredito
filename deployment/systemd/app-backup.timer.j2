@@ -1,0 +1,11 @@
+[Unit]
+Description=Respaldo diario de {{ app_display_name }}
+
+[Timer]
+# 02:15 hora local del servidor, con dispersión para no chocar con otras tareas.
+OnCalendar=*-*-* 02:15:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

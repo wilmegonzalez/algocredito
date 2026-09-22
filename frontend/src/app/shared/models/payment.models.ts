@@ -1,0 +1,6 @@
+export type PaymentClassification =
+  | 'INSTALLMENT_REGULAR'
+  | 'INSTALLMENT_PARTIAL'
+  | 'INSTALLMENT_OVERDUE'
+  | 'PRINCIPAL_PREPAYMENT'
+  | 'PAYOFF';

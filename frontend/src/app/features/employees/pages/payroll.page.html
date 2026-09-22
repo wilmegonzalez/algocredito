@@ -1,0 +1,179 @@
+<app-page-header
+  eyebrow="PERSONAL"
+  title="Nómina"
+  description="Períodos de pago, revisión y cierre."
+>
+  <a class="button secondary" routerLink="/nomina/conceptos">
+    <lucide-icon [img]="icons.Settings2" [size]="16" /> Conceptos
+  </a>
+  @if (mayManage) {
+    <button class="button primary" type="button" appModuleWriteAccess="payroll"
+      (click)="openForm()">
+      <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo período
+    </button>
+  }
+</app-page-header>
+
+@if (!loading && !loadError) {
+  <section class="payroll-overview" aria-label="Resumen de nómina">
+    <article class="payroll-overview-card primary">
+      <span>PERÍODOS</span>
+      <strong>{{ total | quantity }}</strong>
+      <small>{{ status ? 'Coinciden con filtro ' + activeStatusLabel.toLowerCase() + '.' : 'Registrados en la empresa.' }}</small>
+    </article>
+    <article class="payroll-overview-card">
+      <span>EN REVISIÓN</span>
+      <strong>{{ visibleInReview | quantity }}</strong>
+      <small>Visibles en página actual.</small>
+    </article>
+    <article class="payroll-overview-card">
+      <span>CERRADOS</span>
+      <strong>{{ visibleClosed | quantity }}</strong>
+      <small>Períodos visibles ya definitivos.</small>
+    </article>
+  </section>
+}
+
+<section class="surface payroll-periods">
+  <div class="payroll-periods-heading">
+    <div>
+      <h2>Períodos de pago</h2>
+      <p>Selecciona un período para revisar cálculos, aprobarlo o cerrarlo.</p>
+    </div>
+  </div>
+  <nav class="payroll-status-tabs segmented-control" aria-label="Filtrar períodos de nómina">
+    @for (item of statuses; track item.value) {
+      <button
+        type="button"
+        [attr.aria-pressed]="status === item.value"
+        [class.active]="status === item.value"
+        (click)="setStatus(item.value)"
+      >{{ item.label }}</button>
+    }
+  </nav>
+
+  @if (loadError) {
+    <div class="load-error">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (loading) {
+    <div class="skeleton-rows" role="status" aria-label="Cargando períodos"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+  } @else if (periods.length) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Período</th>
+            <th>Fechas</th>
+            <th>Pago</th>
+            <th class="numeric">Empleados</th>
+            <th class="numeric">Bruto</th>
+            <th class="numeric">Deducciones</th>
+            <th class="numeric">Neto</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (period of periods; track period.id) {
+            <tr>
+              <td data-label="Período">
+                <a [routerLink]="['/nomina', period.id]">
+                  <strong>{{ period.name }}</strong>
+                </a>
+                <small class="muted">{{ period.code }}</small>
+                <small class="period-branch">{{ period.branchName || 'Toda la empresa' }}</small>
+              </td>
+              <td data-label="Fechas">{{ period.startsOn | appDate:'short':true }} — {{ period.endsOn | appDate:'short':true }}</td>
+              <td data-label="Pago">{{ period.payDate | appDate:'short':true }}</td>
+              <td data-label="Empleados" class="numeric">{{ period.employeeCount }}</td>
+              <td data-label="Bruto" class="numeric money">{{ money(period.totalGross, period.currency) }}</td>
+              <td data-label="Deducciones" class="numeric money">{{ money(period.totalDeductions, period.currency) }}</td>
+              <td data-label="Neto" class="numeric money"><strong>{{ money(period.totalNet, period.currency) }}</strong></td>
+              <td data-label="Estado">
+                <app-status-badge
+                  [label]="statusLabel(period.status)"
+                  [tone]="statusTone(period.status)"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination-bar
+      [page]="page"
+      [totalPages]="totalPages"
+      [total]="total"
+      noun="períodos"
+      (pageChange)="goToPage($event)"
+    />
+  } @else {
+    <div class="empty-state">
+      <span class="empty-icon"><lucide-icon [img]="icons.ReceiptText" [size]="25" /></span>
+      <h3>{{ status ? 'No hay nóminas en ese estado' : 'Aún no has creado una nómina' }}</h3>
+      <p>
+        Un período agrupa a quién se le paga, por qué concepto y cuánto. Al
+        cerrarlo queda fijo: las cifras que se pagaron no cambian aunque
+        después suba un sueldo.
+      </p>
+      @if (!status && mayManage) {
+        <button class="button primary" type="button" appModuleWriteAccess="payroll"
+          (click)="openForm()">
+          <lucide-icon [img]="icons.Plus" [size]="16" /> Nuevo período
+        </button>
+      }
+    </div>
+  }
+</section>
+
+@if (showForm) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="period-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="period-title">Nuevo período de nómina</h2>
+          <p>Define el rango y la fecha de pago. El cálculo va después.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showForm = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form #periodForm="ngForm" (ngSubmit)="create()">
+        <div class="form-grid">
+          <label class="full">Nombre *
+            <input name="name" [(ngModel)]="form.name" required maxlength="120"
+              placeholder="Ej.: Nómina de febrero 2026">
+          </label>
+          <label>Inicio *
+            <input name="startsOn" type="date" [(ngModel)]="form.startsOn" required>
+          </label>
+          <label>Fin *
+            <input name="endsOn" type="date" [(ngModel)]="form.endsOn" required>
+          </label>
+          <label>Fecha de pago *
+            <input name="payDate" type="date" [(ngModel)]="form.payDate" required>
+          </label>
+          <label>Frecuencia
+            <select name="payFrequency" [(ngModel)]="form.payFrequency">
+              @for (item of frequencies; track item.value) {
+                <option [value]="item.value">{{ item.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="full">Notas
+            <textarea name="notes" [(ngModel)]="form.notes" maxlength="2000" rows="2"></textarea>
+          </label>
+        </div>
+        @if (formError) { <div class="form-error">{{ formError }}</div> }
+        <div class="modal-actions">
+          <button class="button secondary" type="button" (click)="showForm = false">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="payroll"
+            [disabled]="saving || !canManage">
+            {{ saving ? 'Creando…' : 'Crear período' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

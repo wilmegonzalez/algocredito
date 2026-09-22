@@ -1,0 +1,295 @@
+<!--
+  Un solo guardar, arriba y siempre a la vista.
+
+  Hubo dos —uno en la cabecera y otro al pie— y ninguno acababa de funcionar:
+  el de arriba no podía completar la tarea porque el motivo del cambio vivía
+  abajo, y la barra del pie, fijada, se colaba por detrás de las tarjetas
+  siguientes y aparecía a media pantalla.
+
+  El motivo se pide ahora en la confirmación, junto al resumen de lo que va a
+  cambiar. Ahí es donde se puede escribir con sentido, y así el formulario se
+  queda limpio: nada flotando y nada tapando el contenido.
+-->
+<app-page-header eyebrow="CONFIGURACIÓN" title="Empresa y políticas" [description]="activeSectionDescription">
+  @if (canManage && settings) {
+    <button class="button primary" type="button" (click)="save()" [disabled]="saving">
+      <lucide-icon [img]="icons.Save" [size]="16" />{{ saving ? 'Guardando…' : 'Guardar cambios' }}
+    </button>
+  }
+</app-page-header>
+
+@if (loadError) {
+  <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" type="button" (click)="load()">Reintentar</button></div>
+}
+
+@if (loading) {
+  <div class="company-skeleton"><section class="surface skeleton" style="height: 96px"></section><section class="surface skeleton" style="height: 430px"></section></div>
+} @else if (settings) {
+  <nav class="workspace-navigation company-workspace-nav" aria-label="Secciones de empresa y políticas" role="tablist">
+    @for (section of sections; track section.id) {
+      <button type="button" role="tab" [id]="'company-tab-' + section.id"
+        [attr.aria-controls]="'company-panel-' + section.id"
+        [attr.aria-selected]="activeSection === section.id"
+        [attr.data-workspace-section]="section.id"
+        [class.active]="activeSection === section.id" (click)="selectSection(section.id)">
+        <strong>{{ section.label }}</strong><small>{{ section.description }}</small>
+      </button>
+    }
+  </nav>
+
+  @if (!canManage) {
+    <div class="read-only-note"><lucide-icon [img]="icons.Info" [size]="17" />Puedes consultar esta configuración, pero tu rol no permite modificarla.</div>
+  }
+
+  <main class="company-workspace" role="tabpanel" [id]="'company-panel-' + activeSection" [attr.aria-labelledby]="'company-tab-' + activeSection">
+    <form #settingsForm="ngForm" appUnsavedChanges (ngSubmit)="save()">
+      <section class="company-workspace-panel" [hidden]="activeSection !== 'company'">
+        <div class="company-overview">
+          <article class="company-overview-card identity"><span>ESPACIO DE TRABAJO</span><strong>{{ model.name }}</strong><small>{{ model.entityType === 'PERSON' ? 'Prestamista particular' : 'Empresa u organización' }}</small></article>
+          <article class="company-overview-card"><span>MODALIDAD</span><strong>{{ model.cashModuleEnabled ? 'Caja habilitada' : 'Pagos manuales' }}</strong><small>{{ model.cashModuleEnabled ? 'Jornadas, fondos y conciliación activos.' : 'Sin jornadas de caja obligatorias.' }}</small></article>
+          <article class="company-overview-card"><span>CONFIGURACIÓN</span><strong>{{ modeName }}</strong><small>{{ modeExplanation }}</small></article>
+        </div>
+
+        <div class="settings-grid company-section-grid">
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="icons.Building2" [size]="20" /></span><div><h2>Información de empresa</h2><p>Datos visibles para identificar espacio de trabajo.</p></div></div>
+            <div class="form-grid">
+              <label>Nombre comercial *
+                <input #name="ngModel" name="name" [(ngModel)]="model.name" required minlength="3" maxlength="140" [disabled]="!canManage">
+                @if (name.invalid && name.touched) { <small class="field-error">Nombre debe contener al menos 3 caracteres.</small> }
+              </label>
+              <label>Razón social<input name="legalName" [(ngModel)]="model.legalName" maxlength="180" [disabled]="!canManage"></label>
+              @if (identityDeclared) {
+                <!--
+                  Identidad del titular declarada al registrarse: se lee tal
+                  cual. Vinculada a la facturación, no se edita desde aquí; un
+                  cambio de cédula/RNC es un cambio de identidad legal.
+                -->
+                <dl class="full identity-summary" [class.locked]="identityLocked" aria-label="Identidad del titular">
+                  <div><dt>Tipo de cliente</dt><dd>{{ customerTypeLabel }}</dd></div>
+                  <div><dt>Identificación</dt><dd>{{ documentTypeLabel }}</dd></div>
+                  <div><dt>Número</dt><dd class="document">{{ documentDisplay }}</dd></div>
+                </dl>
+                @if (identityLocked) {
+                  <p class="full field-hint identity-note">La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.</p>
+                }
+              }
+              @if (!identityLocked) {
+              <label class="full">{{ identityDeclared ? 'Tipo de cliente' : '¿Quién opera?' }}
+                <select name="entityType" [(ngModel)]="model.entityType" (ngModelChange)="syncDocumentType()" [disabled]="!canManage"><option value="PERSON">{{ identityDeclared ? 'Persona física' : 'Persona · prestamista particular' }}</option><option value="COMPANY">{{ identityDeclared ? 'Empresa' : 'Empresa u organización' }}</option></select>
+                <small class="field-hint">
+                  @if (identityDeclared) { {{ model.entityType === 'PERSON' ? 'Una persona física se identifica con su cédula.' : 'Una empresa se identifica con su RNC.' }} }
+                  @else { {{ model.entityType === 'PERSON' ? 'Prestas por tu cuenta. Identificación fiscal opcional.' : 'Operas como empresa registrada. Puedes registrar tu RNC.' }} }
+                </small>
+              </label>
+              <label>Tipo de identificación
+                <select name="taxIdType" [(ngModel)]="model.taxIdType" [disabled]="!canManage || identityDeclared">
+                  @if (!identityDeclared) { <option [ngValue]="null">Sin identificación fiscal</option> }
+                  <option value="RNC">RNC (persona jurídica)</option>
+                  <option value="CEDULA">Cédula (persona física)</option>
+                </select>
+              </label>
+              <label>Identificación fiscal
+                <!--
+                  Solo dígitos, con los guiones puestos por la aplicación según
+                  el tipo: el RNC lleva nueve y la cédula once. Antes aceptaba
+                  letras y solo se quejaba al guardar, en rojo y sin decir qué
+                  formato esperaba.
+                -->
+                <input name="taxId" [(ngModel)]="model.taxId"
+                  [appInputMask]="model.taxIdType === 'CEDULA' ? 'CEDULA' : 'RNC'"
+                  inputmode="numeric"
+                  [maxlength]="model.taxIdType === 'CEDULA' ? 13 : 11"
+                  pattern="[0-9-]+" [disabled]="!canManage" autocomplete="off"
+                  [placeholder]="model.taxIdType === 'CEDULA' ? '000-0000000-0' : '000-00000-0'">
+                <small class="field-hint">{{ identityDeclared ? (model.entityType === 'PERSON' ? 'La cédula es obligatoria para una persona física.' : 'El RNC es obligatorio para una empresa.') : 'Opcional. Se valida localmente con reglas DGII o JCE.' }}</small>
+              </label>
+              }
+              <label>Correo de contacto
+                <input #contactEmail="ngModel" name="contactEmail" type="email" [(ngModel)]="model.contactEmail" email maxlength="254" [disabled]="!canManage">
+                @if (contactEmail.invalid && contactEmail.touched) { <small class="field-error">Escribe correo electrónico válido.</small> }
+              </label>
+              <label>Teléfono
+                <input name="contactPhone" type="tel" [(ngModel)]="model.contactPhone"
+                  appInputMask="PHONE" inputmode="tel"
+                  maxlength="12" pattern="[0-9-]{12}" autocomplete="tel"
+                  [disabled]="!canManage" placeholder="809-000-0000">
+                <small class="field-hint">Diez dígitos. Los guiones se ponen solos.</small>
+              </label>
+              <label>Provincia<select name="province" [(ngModel)]="model.province" [disabled]="!canManage"><option value="">Selecciona</option>@for (province of provinces; track province) { <option [value]="province">{{ province }}</option> }</select></label>
+              <label>Municipio<input name="municipality" [(ngModel)]="model.municipality" maxlength="120" [disabled]="!canManage"></label>
+              <label>Sector o distrito municipal<input name="sector" [(ngModel)]="model.sector" maxlength="160" [disabled]="!canManage"></label>
+              <label>Moneda<input name="currency" value="Peso dominicano (RD$)" disabled readonly><small class="field-hint">Aplicación opera en pesos dominicanos.</small></label>
+              <label class="full">Dirección<textarea name="address" [(ngModel)]="model.address" maxlength="500" [disabled]="!canManage" placeholder="Calle, número, referencia"></textarea></label>
+              <label class="full">Logotipo (URL)<input name="logoUrl" [(ngModel)]="model.logoUrl" maxlength="500" [disabled]="!canManage" placeholder="https://..."><small class="field-hint">Aparece en contratos y recibos.</small></label>
+            </div>
+          </section>
+
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Modalidad operativa</h2><p>Define cómo empresa recibe y comunica operaciones.</p></div></div>
+            <div class="toggle-list">
+              <label class="toggle-row"><span><strong>Módulo de Caja</strong><small>Habilita bóveda, oficiales, cajeros, fondos, jornadas y cuadres. Deshabilitado: cobros desde Pagos manuales.</small></span><input name="cashModuleEnabled" type="checkbox" [(ngModel)]="model.cashModuleEnabled" [disabled]="!canManage"></label>
+              <label class="toggle-row"><span><strong>Correo saliente (SMTP)</strong><small>Deshabilitado: no se envía correo ni se generan colas fallidas. Notificaciones internas continúan activas.</small></span><input name="emailEnabled" type="checkbox" [(ngModel)]="model.emailEnabled" [disabled]="!canManage"></label>
+            </div>
+            <p class="settings-pointer">Recibos, pies de página y contrato se ajustan en <a routerLink="/configuracion/plantillas">Plantillas y documentos</a>.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="company-workspace-panel" [hidden]="activeSection !== 'customers'">
+        <section class="surface settings-card wide-card">
+          <div class="card-heading"><span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Requisitos de clientes</h2><p>Datos y aprobaciones requeridos antes de registrar o prestar.</p></div></div>
+          <div class="mode-options" aria-label="Modo de registro de clientes">
+            <button type="button" class="mode-option" [class.active]="currentMode === 'SIMPLE'"
+              [attr.aria-pressed]="currentMode === 'SIMPLE'" [disabled]="!canManage"
+              (click)="applyMode('SIMPLE')">
+              <strong>Registro simple</strong>
+              <small>Nombre, apellido y teléfono. Sin documento, correo, dirección, aprobaciones ni contrato obligatorio.</small>
+            </button>
+            <button type="button" class="mode-option" [class.active]="currentMode === 'COMPLETE'"
+              [attr.aria-pressed]="currentMode === 'COMPLETE'" [disabled]="!canManage"
+              (click)="applyMode('COMPLETE')">
+              <strong>Expediente completo</strong>
+              <small>Documento y dirección, aprobación de cliente y préstamo, identidad y contrato antes del desembolso.</small>
+            </button>
+          </div>
+          <p class="mode-description"><strong>{{ modeName }}.</strong> {{ modeExplanation }}</p>
+          <small class="mode-note">Puedes ajustar cada requisito. Una combinación distinta se mostrará como Personalizado.</small>
+          <div class="toggle-list">
+            <label class="toggle-row"><span><strong>Documento de identidad</strong><small>Exige cédula, pasaporte u otro documento numérico.</small></span><input name="requireClientDocument" type="checkbox" [(ngModel)]="model.requireClientDocument" [disabled]="!canManage"></label>
+            <label class="toggle-row"><span><strong>Correo electrónico</strong><small>Obliga a registrar correo válido del cliente.</small></span><input name="requireClientEmail" type="checkbox" [(ngModel)]="model.requireClientEmail" [disabled]="!canManage"></label>
+            <label class="toggle-row"><span><strong>Dirección</strong><small>Solicita ubicación antes de aprobar registro.</small></span><input name="requireClientAddress" type="checkbox" [(ngModel)]="model.requireClientAddress" [disabled]="!canManage"></label>
+            <label class="toggle-row featured"><span><strong>Aprobación de clientes</strong><small>Usuarios sin autorización envían cliente a revisión.</small></span><input name="requireClientApproval" type="checkbox" [(ngModel)]="model.requireClientApproval" [disabled]="!canManage"></label>
+            @if (model.requireClientApproval) { <label class="toggle-row"><span><strong>Aprobación automática del propietario</strong><small>Conserva flujo rápido cuando propietario registra cliente directamente.</small></span><input name="ownerAutoApproveClients" type="checkbox" [(ngModel)]="model.ownerAutoApproveClients" [disabled]="!canManage"></label> }
+            <label class="retention-field"><span><strong>Retención de clientes rechazados</strong><small>Días mínimos antes de anonimización o eliminación definitiva. Usa 0 solo si no existen relaciones.</small></span><input name="rejectedClientRetentionDays" type="number" [(ngModel)]="model.rejectedClientRetentionDays" required min="0" max="3650" step="1" inputmode="numeric" [disabled]="!canManage"></label>
+          </div>
+        </section>
+      </section>
+
+      <section class="company-workspace-panel" [hidden]="activeSection !== 'credit'">
+        <div class="settings-grid company-section-grid">
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon gold"><lucide-icon [img]="icons.CircleDollarSign" [size]="20" /></span><div><h2>Políticas de préstamos</h2><p>Reglas aplicadas de forma segura en cada operación.</p></div></div>
+            <div class="form-grid policy-grid">
+              <label>Monto mínimo *<input #minimum="ngModel" name="minimumLoanAmount" type="text" appAmountInput [(ngModel)]="model.minimumLoanAmount" required min="0.01" max="999999999" [disabled]="!canManage">@if (minimum.invalid && minimum.touched) { <small class="field-error">Escribe monto mínimo válido.</small> }</label>
+              <label>Monto máximo *<input #maximum="ngModel" name="maximumLoanAmount" type="text" appAmountInput [(ngModel)]="model.maximumLoanAmount" required [min]="model.minimumLoanAmount" max="999999999" [disabled]="!canManage">@if (maximum.invalid && maximum.touched) { <small class="field-error">Debe ser igual o mayor que monto mínimo.</small> }</label>
+              <label>Tasa anual predeterminada *<span class="suffix-input"><input name="defaultInterestRate" type="number" [(ngModel)]="model.defaultInterestRate" required min="0" max="500" step="0.01" inputmode="decimal" [disabled]="!canManage"><span>%</span></span></label>
+              <label>Frecuencia predeterminada *<select name="defaultPaymentFrequency" [(ngModel)]="model.defaultPaymentFrequency" required [disabled]="!canManage"><option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Quincenal</option><option value="MONTHLY">Mensual</option></select></label>
+            </div>
+            <div class="loan-range"><span><small>RANGO AUTORIZADO</small><strong>{{ money(model.minimumLoanAmount) }} — {{ money(model.maximumLoanAmount) }}</strong></span><lucide-icon [img]="icons.BadgeCheck" [size]="21" /></div>
+            <div class="toggle-list">
+              <label class="toggle-row featured"><span><strong>Requerir aprobación del préstamo</strong><small>Centraliza revisión antes de contratos y desembolso.</small></span><input name="requireLoanApproval" type="checkbox" [(ngModel)]="model.requireLoanApproval" [disabled]="!canManage"></label>
+              @if (model.requireLoanApproval) {
+                <label class="toggle-row"><span><strong>Aprobación automática del propietario</strong><small>Solo aplica cuando operación requiere una aprobación.</small></span><input name="ownerAutoApproveLoans" type="checkbox" [(ngModel)]="model.ownerAutoApproveLoans" [disabled]="!canManage"></label>
+                <div class="form-grid policy-grid approval-fields">
+                  <label>Aprobaciones mínimas *<input name="minimumLoanApprovals" type="number" [(ngModel)]="model.minimumLoanApprovals" required min="1" max="5" step="1" inputmode="numeric" [disabled]="!canManage"></label>
+                  <label>Doble aprobación desde<input name="doubleApprovalAbove" type="number" [(ngModel)]="model.doubleApprovalAbove" min="0.01" max="999999999" step="0.01" inputmode="decimal" [disabled]="!canManage" placeholder="Sin umbral"></label>
+                  <label class="full">Exigir al propietario desde<input name="requireOwnerApprovalAbove" type="number" [(ngModel)]="model.requireOwnerApprovalAbove" min="0.01" max="999999999" step="0.01" inputmode="decimal" [disabled]="!canManage" placeholder="Sin umbral"></label>
+                </div>
+              }
+              <label class="toggle-row"><span><strong>Identidad antes de desembolsar</strong><small>Exige adjuntar anverso y, para cédula, reverso vigente.</small></span><input name="requireIdentityDocumentForDisbursement" type="checkbox" [(ngModel)]="model.requireIdentityDocumentForDisbursement" [disabled]="!canManage"></label>
+              <label class="toggle-row"><span><strong>Contrato firmado</strong><small>Crédito no queda listo hasta registrar firma vigente.</small></span><input name="requireSignedContractForDisbursement" type="checkbox" [(ngModel)]="model.requireSignedContractForDisbursement" [disabled]="!canManage"></label>
+              <label class="toggle-row"><span><strong>Copia firmada adjunta</strong><small>Además de firma, exige PDF o imagen firmado.</small></span><input name="requireSignedContractCopyForDisbursement" type="checkbox" [(ngModel)]="model.requireSignedContractCopyForDisbursement" [disabled]="!canManage"></label>
+            </div>
+          </section>
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon violet"><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span><div><h2>Aplicación de pagos</h2><p>Controla operaciones permitidas sobre capital.</p></div></div>
+            <div class="toggle-list"><label class="toggle-row featured"><span><strong>Permitir abonos directos a capital</strong><small>Usuario podrá reducir plazo o monto de cuotas futuras.</small></span><input name="allowPrincipalPrepayments" type="checkbox" [(ngModel)]="model.allowPrincipalPrepayments" [disabled]="!canManage"></label></div>
+            <div class="policy-note"><lucide-icon [img]="icons.Landmark" [size]="18" /><p>Cuotas vencidas o parciales deben completarse antes de aplicar abono a capital.</p></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="company-workspace-panel" [hidden]="activeSection !== 'security'">
+        <section class="surface settings-card wide-card">
+          <div class="card-heading"><span class="heading-icon security"><lucide-icon [img]="icons.Clock3" [size]="20" /></span><div><h2>Sesiones y horario predeterminado</h2><p>Se usa cuando usuario no tiene horario individual en Seguridad.</p></div></div>
+          <div class="form-grid session-policy-grid">
+            <label class="full">Duración máxima por sesión (minutos) *
+              <input name="maxSessionDurationMinutes" type="number"
+                [(ngModel)]="model.maxSessionDurationMinutes" required min="15" max="1440" step="15"
+                inputmode="numeric" [disabled]="!canManage">
+              <small class="field-hint">Entre 15 minutos y 24 horas. Cada usuario puede elegir una duración menor desde Mi perfil.</small>
+            </label>
+          </div>
+          <div class="password-policy">
+            <div class="card-heading compact"><span class="heading-icon security"><lucide-icon [img]="icons.ShieldCheck" [size]="18" /></span><div><h3>Política de contraseñas</h3><p>Se aplica a toda contraseña nueva o restablecida de esta empresa.</p></div></div>
+            <div class="form-grid"><label>Longitud mínima *<input name="passwordMinimumLength" type="number" [(ngModel)]="model.passwordMinimumLength" required min="8" max="72" step="1" inputmode="numeric" [disabled]="!canManage"></label></div>
+            <div class="password-requirements">
+              <label><input name="passwordRequireLowercase" type="checkbox" [(ngModel)]="model.passwordRequireLowercase" [disabled]="!canManage"> Minúsculas</label>
+              <label><input name="passwordRequireUppercase" type="checkbox" [(ngModel)]="model.passwordRequireUppercase" [disabled]="!canManage"> Mayúsculas</label>
+              <label><input name="passwordRequireNumber" type="checkbox" [(ngModel)]="model.passwordRequireNumber" [disabled]="!canManage"> Números</label>
+              <label><input name="passwordRequireSpecial" type="checkbox" [(ngModel)]="model.passwordRequireSpecial" [disabled]="!canManage"> Caracteres especiales</label>
+            </div>
+          </div>
+          <div class="toggle-list"><label class="toggle-row featured"><span><strong>Restringir horario predeterminado</strong><small>Horarios reutilizables y excepciones se administran en Horarios de acceso.</small></span><input name="accessScheduleEnabled" type="checkbox" [(ngModel)]="model.accessScheduleEnabled" [disabled]="!canManage"></label></div>
+          @if (model.accessScheduleEnabled) {
+            <div class="schedule-fields">
+              <div class="day-picker"><span>DÍAS AUTORIZADOS</span><div>@for (day of accessDayOptions; track day.value) { <label class="day-pill" [class.selected]="hasAccessDay(day.value)"><input type="checkbox" [checked]="hasAccessDay(day.value)" [disabled]="!canManage" (change)="toggleAccessDay(day.value, $any($event.target).checked)">{{ day.short }}</label> }</div>@if (!model.accessDays.length) { <small class="field-error">Selecciona al menos un día.</small> }</div>
+              <div class="time-grid"><label>Hora inicial *<input name="accessStartTime" type="time" [(ngModel)]="model.accessStartTime" required [disabled]="!canManage"></label><label>Hora final *<input name="accessEndTime" type="time" [(ngModel)]="model.accessEndTime" required [disabled]="!canManage"></label></div>
+              <div class="policy-note schedule-note"><lucide-icon [img]="icons.Clock3" [size]="18" /><p>Zona horaria: <strong>{{ model.timezone }}</strong>. Si hora final es menor, horario continúa después de medianoche.</p></div>
+            </div>
+          }
+        </section>
+      </section>
+
+      <section class="company-workspace-panel" [hidden]="activeSection !== 'communications'">
+        <div class="settings-grid company-section-grid">
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Correo saliente</h2><p>Servidor usado para avisos de seguridad y mensajes autorizados.</p></div></div>
+            @if (!model.emailEnabled) {
+              <div class="policy-note"><lucide-icon [img]="icons.Info" [size]="18" /><p>Correo saliente está deshabilitado. Actívalo desde Empresa para registrar servidor SMTP.</p></div>
+            } @else {
+              <div class="form-grid">
+                <label>Servidor *<input name="smtpHost" [(ngModel)]="emailForm.host" maxlength="255" [disabled]="!canManage" placeholder="smtp.tuempresa.do"></label>
+                <label>Puerto *<input name="smtpPort" type="number" [(ngModel)]="emailForm.port" min="1" max="65535" [disabled]="!canManage"></label>
+                <label class="full checkbox"><input name="smtpSecure" type="checkbox" [(ngModel)]="emailForm.secure" [disabled]="!canManage"><span>Conexión cifrada desde inicio (465). Sin marcar exige STARTTLS; nunca se envía correo sin cifrar.</span></label>
+                <!--
+                  Cruzar el puerto con el cifrado falla de forma engañosa: el
+                  saludo en claro del servidor se lee como un registro TLS roto
+                  y el error señala al host y al puerto, que están bien. Se
+                  avisa mientras se escribe, no al probar.
+                -->
+                @if (smtpPortWarning; as aviso) {
+                  <p class="full smtp-port-warning" role="status">{{ aviso }}</p>
+                }
+                <label>Usuario<input name="smtpUsername" [(ngModel)]="emailForm.username" maxlength="255" [disabled]="!canManage" autocomplete="off"></label>
+                <label>Contraseña<input name="smtpPassword" type="password" [(ngModel)]="emailForm.password" maxlength="400" [disabled]="!canManage" autocomplete="new-password" [placeholder]="emailSettings?.hasPassword ? 'Sin cambios' : ''"><small class="field-hint">Vacía conserva contraseña guardada.</small></label>
+                <label>Nombre del remitente *<input name="smtpFromName" [(ngModel)]="emailForm.fromName" maxlength="140" [disabled]="!canManage"></label>
+                <label>Correo del remitente *<input name="smtpFromEmail" type="email" [(ngModel)]="emailForm.fromEmail" maxlength="254" [disabled]="!canManage"></label>
+                <label class="full">Enviar prueba a<input name="smtpTestTo" type="email" [(ngModel)]="emailTestTo" maxlength="254" [disabled]="!canManage" placeholder="tu-correo@tuempresa.do"><small class="field-hint">Checklist de producción exige prueba exitosa.</small></label>
+              </div>
+              <div class="email-actions"><button class="button secondary" type="button" [disabled]="!canManage || savingEmail" (click)="saveEmailSettings()">{{ savingEmail ? 'Guardando…' : 'Guardar servidor de correo' }}</button><button class="button secondary" type="button" [disabled]="!canManage || testingEmail || !emailTestTo" (click)="testEmailSettings()">{{ testingEmail ? 'Enviando…' : 'Enviar prueba' }}</button></div>
+              @if (emailSettings?.lastTestAt) { <p class="email-status" [attr.data-ok]="emailSettings.lastTestOk">@if (emailSettings.lastTestOk) { Última prueba correcta el {{ emailSettings.lastTestAt | appDate:'dateTime' }}. } @else { Última prueba fallida el {{ emailSettings.lastTestAt | appDate:'dateTime' }}: {{ emailSettings.lastTestError }} }</p> }
+              @if (emailError) { <p class="form-error" role="alert">{{ emailError }}</p> }
+            }
+          </section>
+          <section class="surface settings-card">
+            <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Documentos y plantillas</h2><p>Recibos y contratos conservan versión y trazabilidad.</p></div></div>
+            <div class="policy-note"><lucide-icon [img]="icons.Info" [size]="18" /><p>Formato del recibo, pies de página y texto del contrato se administran en un único lugar.</p></div>
+            <a class="button secondary template-link" routerLink="/configuracion/plantillas">Abrir plantillas y documentos</a>
+          </section>
+        </div>
+      </section>
+
+      @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+
+    </form>
+
+    <section class="surface settings-card mfa-policy-card" [hidden]="activeSection !== 'security'">
+      <div class="card-heading"><span class="heading-icon security"><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span><div><h2>Autenticación multifactor obligatoria</h2><p>Exige segundo factor a todos los usuarios, sin excepciones por rol.</p></div></div>
+      <div class="mfa-policy-layout">
+        <label class="toggle-row featured"><span><strong>Requerir autenticación multifactor para todos</strong><small>Quienes aún no la tengan deberán registrarla en próximo inicio de sesión.</small></span><input type="checkbox" [(ngModel)]="mfaPolicyTarget" [disabled]="!canManageMfa || savingMfaPolicy"></label>
+        @if (canManageMfa) {
+          <form #mfaPolicyForm="ngForm" (ngSubmit)="saveMfaPolicy(mfaPolicyForm)">
+            <label>Contraseña actual *<input name="mfaPolicyPassword" type="password" [(ngModel)]="mfaPolicyPassword" required autocomplete="current-password"></label>
+            <label>Código de autenticación<input name="mfaPolicyCode" [(ngModel)]="mfaPolicyCode" pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Si tienes segundo factor activo"></label>
+            <button class="button primary" [disabled]="savingMfaPolicy || mfaPolicyForm.invalid || mfaPolicyTarget === settings.requireMfaForAllUsers">{{ savingMfaPolicy ? 'Aplicando…' : 'Aplicar política de autenticación' }}</button>
+          </form>
+        } @else {
+          <div class="policy-note"><lucide-icon [img]="icons.Info" [size]="18" /><p>Solo propietario o administrador autorizado explícitamente puede modificar esta política.</p></div>
+        }
+        @if (mfaPolicyError) { <div class="form-error" role="alert">{{ mfaPolicyError }}</div> }
+      </div>
+    </section>
+  </main>
+}

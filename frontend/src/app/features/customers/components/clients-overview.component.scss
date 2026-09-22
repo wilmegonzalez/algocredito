@@ -1,0 +1,128 @@
+:host { display: block; }
+
+/*
+  Buscar, filtrar y elegir vista en una fila propia, con los filtros llevándose
+  el espacio sobrante. La misma disposición de Préstamos, Roles, Usuarios y
+  Cobranza: cinco pantallas que listan deben moverse igual.
+*/
+.clients-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.list-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: var(--text-neutral-muted); font-size: 12px; }
+
+/*
+  Un solo menú por fila. Antes eran hasta siete controles sueltos, dos de ellos
+  con texto largo: se envolvían a una segunda línea y dejaban el lápiz colgando
+  bajo el archivador, y la altura de la fila cambiaba según el estado de
+  aprobación de quien la ocupara. Los nombres van escritos dentro del menú, así
+  que tampoco hay que adivinar qué hace cada icono.
+*/
+.card-top app-row-actions-menu { margin-left: 2px; }
+.row-action-cell { text-align: right; white-space: nowrap; }
+
+/*
+  Los rótulos estaban entre 7 y 8 píxeles: por debajo de lo que
+  se lee sin acercarse a la pantalla, y son justamente lo que dice en qué
+  estado está cada cliente y qué se puede hacer con él.
+*/
+.contact { display: flex; align-items: center; gap: 5px; color: var(--text-neutral-strong); font-size: 12px; }
+.contact.subtle { color: var(--text-neutral-muted); margin-top: 4px; }
+.client-link { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+.client-link:hover strong, .client-link:focus-visible strong { color: var(--text-accent-strong); text-decoration: underline; }
+.client-link:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 8px; }
+.cell-copy { display: grid; gap: 3px; min-width: 0; }
+.cell-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.cell-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+
+
+.approval-meta { display: block; margin-top: 5px; color: var(--text-neutral-muted); font-size: 11px; }
+.assignment-select { min-width: 135px; height: 34px; padding: 0 9px; border: 1px solid var(--border-neutral-border); border-radius: 8px; color: var(--text-neutral-strong); background: var(--bg-neutral-surface); font-size: 12px; }
+.assignment-name { color: var(--text-neutral-muted); font-size: 12px; }
+.archived-toggle { display: flex; align-items: center; gap: 7px; color: var(--text-neutral-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+.archived-toggle input { width: 15px; height: 15px; accent-color: var(--text-accent-strong); }
+.archived-row { opacity: .72; }
+.multi-money { max-width: 220px; white-space: normal; line-height: 1.45; }
+
+/* Fichas: un cliente por tarjeta, con el crédito activo en grande. */
+.clients-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.client-skeleton { height: 265px; border-radius: 14px; }
+.client-card { min-width: 0; display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); box-shadow: 0 10px 28px rgba(28, 47, 37, .04); }
+.client-card:hover { border-color: var(--border-accent-border); box-shadow: 0 15px 35px rgba(28, 48, 37, .07); }
+.card-top { display: flex; align-items: center; gap: 11px; }
+.card-title { min-width: 0; flex: 1; display: grid; gap: 3px; color: inherit; text-decoration: none; }
+.card-title strong { color: var(--text-accent-deep); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-title small { color: var(--text-neutral-muted); font-size: 11px; }
+.card-title:hover strong, .card-title:focus-visible strong { text-decoration: underline; }
+.card-amount { display: grid; gap: 4px; margin: 18px 0 14px; }
+.card-amount span { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+.card-amount strong { font: 700 20px var(--font-display); letter-spacing: -.02em; line-height: 1.3; }
+.card-amount small { color: var(--text-neutral-muted); font-size: 12px; }
+.card-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.card-facts > span { display: grid; gap: 3px; padding: 9px 10px; border-radius: 9px; background: var(--bg-accent-surface); min-width: 0; }
+.card-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .06em; font-weight: 800; }
+.card-facts strong { color: var(--text-neutral-strong); font-size: 12px; overflow-wrap: anywhere; }
+.card-approval { display: grid; gap: 5px; margin: 13px 0 0; }
+.card-approval small { color: var(--text-neutral-muted); font-size: 11px; }
+.card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.card-open { display: inline-flex; align-items: center; gap: 6px; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; text-decoration: none; }
+.card-open:hover, .card-open:focus-visible { color: var(--text-accent-deep); text-decoration: underline; outline: none; }
+
+/* Tabla: la vista de partida, para comparar crédito, préstamos y estado. */
+.clients-table .data-table td { vertical-align: middle; }
+.clients-table tbody tr { transition: background .15s ease; }
+.clients-table tbody tr:hover, .clients-table tbody tr:focus-within { background: var(--bg-accent-surface); }
+.clients-table td.numeric, .clients-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Lista: una línea por cliente, para recorrer muchos deprisa. */
+.clients-list { padding: 7px; display: grid; gap: 2px; }
+.client-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 11px; }
+.client-row + .client-row { border-top: 1px solid var(--border-neutral-subtle); }
+.client-row:hover, .client-row:focus-within { background: var(--bg-accent-surface); }
+.client-row.skeleton { display: block; min-height: 56px; }
+.row-copy { display: grid; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+.row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.row-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+.row-copy:hover strong, .row-copy:focus-visible strong { text-decoration: underline; }
+.row-amount { display: grid; gap: 3px; justify-items: end; text-align: right; }
+.row-amount strong { font-size: 13px; color: var(--text-neutral-strong); }
+.row-amount small { color: var(--text-neutral-muted); font-size: 11px; }
+
+.page-size { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 10px; color: var(--text-neutral-muted); font-size: 12px; }
+.empty-icon.error { background: var(--bg-danger-surface); color: var(--text-danger-muted); }
+.load-failed p { max-width: 46ch; color: var(--text-neutral-muted); }
+
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .clients-grid { grid-template-columns: 1fr; }
+  .card-facts { grid-template-columns: 1fr; }
+  .page-size { justify-content: flex-start; }
+  /*
+    La tabla se apila en tarjetas de una columna. Desplazándose de lado en el
+    teléfono, el crédito activo y el estado quedan fuera de la pantalla.
+  */
+  .clients-table.table-wrap { overflow: visible; }
+  .clients-table .data-table,
+  .clients-table .data-table tbody,
+  .clients-table .data-table tr,
+  .clients-table .data-table td { display: block; min-width: 0; width: 100%; }
+  .clients-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .clients-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .clients-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+  .clients-table .data-table td { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+  .clients-table .data-table td:first-child { padding-top: 14px; text-align: left; }
+  .clients-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
+  .clients-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+  .clients-table .data-table td:first-child::before { display: none; }
+  .clients-table .data-table td.row-action-cell { grid-template-columns: 1fr; text-align: left; }
+  .clients-table .data-table td.row-action-cell::before { display: none; }
+  .client-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'avatar copy menu' 'amount amount amount' 'approval approval approval'; row-gap: 9px; }
+  .client-row app-row-actions-menu { grid-area: menu; align-self: start; }
+  .client-row .cell-avatar { grid-area: avatar; }
+  .client-row .row-copy { grid-area: copy; }
+  .client-row .row-amount { grid-area: amount; justify-items: start; text-align: left; }
+  .client-row .approval-status { grid-area: approval; }
+}

@@ -1,0 +1,459 @@
+    <app-page-header
+      eyebrow="GESTIÓN DE CARTERA"
+      title="Segmentar y asignar cartera"
+      description="Combina criterios, previsualiza préstamos y conserva historial de responsables.">
+      <button class="button secondary" type="button" [disabled]="loading" (click)="load()">
+        <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+        Actualizar
+      </button>
+    </app-page-header>
+
+    <nav class="workspace-navigation portfolio-navigation" aria-label="Flujo de gestión de cartera">
+      <button type="button" data-portfolio-section="SELECTION" [class.active]="activeSection === 'SELECTION'"
+        [attr.aria-current]="activeSection === 'SELECTION' ? 'page' : null"
+        (click)="setActiveSection('SELECTION')">
+        <strong><lucide-icon [img]="icons.Filter" [size]="16" /> Selección</strong>
+        <small>Criterios y vistas guardadas</small>
+      </button>
+      <button type="button" data-portfolio-section="RESULTS"
+        [class.active]="activeSection === 'RESULTS'" [disabled]="!preview"
+        [attr.aria-current]="activeSection === 'RESULTS' ? 'page' : null"
+        (click)="setActiveSection('RESULTS')">
+        <strong><lucide-icon [img]="icons.BriefcaseBusiness" [size]="16" /> Resultados</strong>
+        <small>Préstamos que cumplen criterios</small>
+      </button>
+      @if (canAssign) {
+        <button type="button" data-portfolio-section="ASSIGNMENT"
+          [class.active]="activeSection === 'ASSIGNMENT'"
+          [disabled]="!preview?.pagination?.total"
+          [attr.aria-current]="activeSection === 'ASSIGNMENT' ? 'page' : null"
+          (click)="setActiveSection('ASSIGNMENT')">
+          <strong><lucide-icon [img]="icons.UsersRound" [size]="16" /> Asignación</strong>
+          <small>Responsable, destino y vigencia</small>
+        </button>
+      }
+      <button type="button" data-portfolio-section="HISTORY" [class.active]="activeSection === 'HISTORY'"
+        [attr.aria-current]="activeSection === 'HISTORY' ? 'page' : null"
+        (click)="setActiveSection('HISTORY')">
+        <strong><lucide-icon [img]="icons.Save" [size]="16" /> Historial</strong>
+        <small>Asignaciones y reasignaciones</small>
+      </button>
+    </nav>
+
+    @if (error) {
+      <div class="load-error" role="alert">{{ error }}</div>
+    }
+
+    @if (activeSection === 'SELECTION') {
+    <section class="surface segment-bar">
+      <label>
+        <span>Vista guardada</span>
+        <select [(ngModel)]="selectedSegmentId" (change)="applySelectedSegment()">
+          <option value="">Criterios actuales</option>
+          @for (segment of segments; track segment.id) {
+            <option [value]="segment.id">{{ segment.name }}</option>
+          }
+        </select>
+      </label>
+      @if (canManageSegments) {
+        <label class="segment-name">
+          <span>Nombre del segmento</span>
+          <input [(ngModel)]="segmentName" maxlength="120"
+            placeholder="Ej. Mora temprana zona norte" />
+        </label>
+        <button class="button secondary" type="button"
+          [disabled]="savingSegment || segmentName.trim().length < 2"
+          (click)="saveSegment()">
+          <lucide-icon [img]="icons.Save" [size]="16" />
+          {{ savingSegment ? 'Guardando…' : 'Guardar segmento' }}
+        </button>
+      }
+    </section>
+
+    <details class="surface filters" open>
+      <summary>
+        <span><lucide-icon [img]="icons.Filter" [size]="17" /> Criterios de selección</span>
+        <small>Los filtros se ejecutan en PostgreSQL.</small>
+      </summary>
+      <div class="filter-grid">
+        <label class="wide"><span>Cliente, documento, teléfono, correo o préstamo</span>
+          <input [(ngModel)]="criteria.search" placeholder="Buscar cartera…" />
+        </label>
+        <label><span>Monto original mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMin" />
+        </label>
+        <label><span>Monto original máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMax" />
+        </label>
+        <label><span>Capital mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMin" />
+        </label>
+        <label><span>Capital máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMax" />
+        </label>
+        <label><span>Vencido mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMin" />
+        </label>
+        <label><span>Vencido máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMax" />
+        </label>
+        <label><span>Antigüedad</span>
+          <select multiple [(ngModel)]="criteria.agingBucketCodes">
+            @for (bucket of options?.agingBuckets || []; track bucket.code) {
+              <option [value]="bucket.code">{{ bucket.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Productos</span>
+          <select multiple [(ngModel)]="criteria.productIds">
+            @for (product of options?.products || []; track product.id) {
+              <option [value]="product.id">{{ product.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Garantía</span>
+          <select [(ngModel)]="criteria.guaranteeMode">
+            <option value="ANY">Cualquiera</option>
+            <option value="WITH">Con garantía</option>
+            <option value="WITHOUT">Sin garantía</option>
+          </select>
+        </label>
+        <label><span>Tipos de garantía</span>
+          <select multiple [(ngModel)]="criteria.guaranteeTypes">
+            @for (type of options?.guaranteeTypes || []; track type) {
+              <option [value]="type">{{ guaranteeLabel(type) }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Valor garantía mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMin" />
+        </label>
+        <label><span>Valor garantía máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMax" />
+        </label>
+        <label><span>Relación saldo/garantía mínima (%)</span>
+          <input type="number" min="0" step="0.01"
+            [(ngModel)]="criteria.balanceToCollateralRatioMin" />
+        </label>
+        <label><span>Relación saldo/garantía máxima (%)</span>
+          <input type="number" min="0" step="0.01"
+            [(ngModel)]="criteria.balanceToCollateralRatioMax" />
+        </label>
+        <label><span>Provincia</span><input [(ngModel)]="criteria.province" /></label>
+        <label><span>Municipio</span><input [(ngModel)]="criteria.municipality" /></label>
+        <label><span>Sector</span><input [(ngModel)]="criteria.sector" /></label>
+        <label><span>Cobrador actual</span>
+          <select multiple [(ngModel)]="criteria.collectorIds">
+            @for (user of options?.users || []; track user.id) {
+              <option [value]="user.id">{{ user.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Estado del préstamo</span>
+          <select multiple [(ngModel)]="criteria.loanStatuses">
+            <option value="DISBURSED">Desembolsado</option>
+            <option value="ACTIVE">Activo</option>
+            <option value="DEFAULTED">En mora</option>
+          </select>
+        </label>
+        <label><span>Nivel de riesgo</span>
+          <select multiple [(ngModel)]="criteria.riskLevels">
+            <option value="CURRENT">Al día</option>
+            <option value="LOW">Bajo</option>
+            <option value="MEDIUM">Medio</option>
+            <option value="HIGH">Alto</option>
+            <option value="CRITICAL">Crítico</option>
+          </select>
+        </label>
+        <label><span>Moneda</span>
+          <select multiple [(ngModel)]="criteria.currencies">
+            <option value="DOP">Peso dominicano (RD$)</option>
+            <option value="USD">Dólar estadounidense (US$)</option>
+            <option value="EUR">Euro (€)</option>
+          </select>
+        </label>
+        <label><span>Desembolsado desde</span>
+          <input type="date" [(ngModel)]="criteria.disbursedFrom" />
+        </label>
+        <label><span>Desembolsado hasta</span>
+          <input type="date" [(ngModel)]="criteria.disbursedTo" />
+        </label>
+        <label><span>Próximo vencimiento desde</span>
+          <input type="date" [(ngModel)]="criteria.nextDueFrom" />
+        </label>
+        <label><span>Próximo vencimiento hasta</span>
+          <input type="date" [(ngModel)]="criteria.nextDueTo" />
+        </label>
+        <label><span>Promesas de pago</span>
+          <select [(ngModel)]="criteria.promiseStatus">
+            <option value="ANY">Cualquiera</option>
+            <option value="NONE">Sin promesa</option>
+            <option value="ACTIVE">Promesa activa</option>
+            <option value="BROKEN">Promesa incumplida</option>
+          </select>
+        </label>
+        <label><span>Historial de contacto</span>
+          <select [(ngModel)]="criteria.contactStatus">
+            <option value="ANY">Cualquiera</option>
+            <option value="NONE">Sin gestión</option>
+            <option value="RECENT">Gestión reciente</option>
+            <option value="STALE">Sin gestión reciente</option>
+          </select>
+        </label>
+        <label><span>Días para considerar gestión antigua</span>
+          <input type="number" min="1" max="3650" [(ngModel)]="criteria.noManagementDays" />
+        </label>
+        <label><span>Sucursal</span>
+          <select [(ngModel)]="criteria.branchId">
+            <option [ngValue]="null">Todas</option>
+            @for (branch of options?.branches || []; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Zona o ruta</span>
+          <select [(ngModel)]="criteria.routeId">
+            <option [ngValue]="null">Todas</option>
+            @for (target of targetsByType('ROUTE'); track target.id) {
+              <option [value]="target.id">{{ target.name }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Campaña</span>
+          <select [(ngModel)]="criteria.campaignId">
+            <option [ngValue]="null">Todas</option>
+            @for (target of targetsByType('CAMPAIGN'); track target.id) {
+              <option [value]="target.id">{{ target.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="filter-actions">
+        <button class="button secondary" type="button" (click)="clearFilters()">Limpiar</button>
+        <button class="button primary" type="button" [disabled]="loading" (click)="search(1, true)">
+          {{ loading ? 'Consultando…' : 'Previsualizar cartera' }}
+        </button>
+      </div>
+    </details>
+    }
+
+    @if (activeSection === 'RESULTS' && preview) {
+      <section class="workspace-summary portfolio-summary" aria-label="Resumen de selección">
+        @for (summary of preview.summary; track summary.currency) {
+          <article class="workspace-summary-card portfolio-summary-card">
+            <span class="workspace-summary-icon"><lucide-icon [img]="icons.BriefcaseBusiness" [size]="19" /></span>
+            <div>
+              <small>{{ summary.currency }} · {{ summary.loanCount }} préstamos · {{ summary.clientCount }} clientes</small>
+              <strong>{{ money(summary.principalBalance, summary.currency) }}</strong>
+              <p>Capital pendiente · {{ money(summary.overdueAmount, summary.currency) }} vencido</p>
+            </div>
+          </article>
+        } @empty {
+          <article class="workspace-summary-card portfolio-summary-card">
+            <span class="workspace-summary-icon"><lucide-icon [img]="icons.Filter" [size]="19" /></span>
+            <div><small>SELECCIÓN</small><strong>Sin resultados</strong><p>Ajusta los criterios.</p></div>
+          </article>
+        }
+      </section>
+
+      <section class="surface results">
+        <header>
+          <div>
+            <h2>Préstamos encontrados</h2>
+            <p>{{ preview.pagination.total }} préstamos · fecha operativa {{ preview.operationalDate }}</p>
+          </div>
+          <label class="select-page">
+            <input type="checkbox" [checked]="allPageSelected" (change)="togglePage()" />
+            Seleccionar página
+          </label>
+          @if (canExport) {
+            <button class="button secondary" type="button"
+              [disabled]="exporting" (click)="exportCsv()">
+              {{ exporting ? 'Exportando…' : 'Exportar CSV' }}
+            </button>
+          }
+        </header>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th aria-label="Seleccionar"></th><th>Préstamo</th><th>Cliente</th>
+              <th>Producto</th><th>Antigüedad</th><th>Capital</th>
+              <th>Vencido</th><th>Garantía</th><th>Responsable</th>
+            </tr></thead>
+            <tbody>
+              @for (loan of preview.items; track loan.id) {
+                <tr [class.selected]="selectedLoanIds.has(loan.id)">
+                  <td><input type="checkbox" [checked]="selectedLoanIds.has(loan.id)"
+                    [attr.aria-label]="'Seleccionar ' + loan.loanNumber"
+                    (change)="toggleLoan(loan.id)" /></td>
+                  <td><a [routerLink]="['/prestamos', loan.id]">{{ loan.loanNumber }}</a>
+                    <small>{{ statusLabel(loan.loanStatus) }}</small></td>
+                  <td><strong>{{ loan.clientName }}</strong>
+                    <small>{{ loan.documentNumber || 'Sin documento' }}</small></td>
+                  <td>{{ loan.productName || 'Sin producto' }}</td>
+                  <td><span class="risk" [attr.data-risk]="loan.riskLevel">
+                    {{ loan.agingBucketName }} · {{ riskLabel(loan.riskLevel) }}
+                  </span></td>
+                  <td>{{ money(loan.principalBalance, loan.currency) }}</td>
+                  <td>{{ money(loan.overdueAmount, loan.currency) }}</td>
+                  <td>{{ guaranteeSummary(loan) }}</td>
+                  <td>{{ loan.collectorName || 'Sin asignar' }}
+                    @if (loan.targetName) { <small>{{ loan.targetName }}</small> }</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="empty">No encontramos préstamos con estos criterios.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination-bar [page]="preview.pagination.page" [totalPages]="preview.pagination.totalPages"
+          [total]="preview.pagination.total" [pageSize]="preview.pagination.limit" noun="préstamos"
+          (pageChange)="search($event)" />
+      </section>
+    }
+
+    @if (activeSection === 'ASSIGNMENT' && canAssign && preview?.pagination?.total) {
+      <section class="surface assignment">
+        <header>
+          <div><h2>Asignar cartera</h2>
+            <p>{{ selectedLoanIds.size
+              ? selectedLoanIds.size + ' préstamos seleccionados'
+              : 'Todos los resultados del filtro actual' }}</p></div>
+          <lucide-icon [img]="icons.UsersRound" [size]="24" />
+        </header>
+        <div class="assignment-grid">
+          <label><span>Tipo de destino</span>
+            <select [(ngModel)]="assignmentType" (change)="assignmentTargetId = ''">
+              <option value="USER">Cobrador individual</option>
+              <option value="TEAM">Equipo</option>
+              <option value="BRANCH">Sucursal</option>
+              <option value="ROUTE">Ruta</option>
+              <option value="CAMPAIGN">Campaña</option>
+            </select>
+          </label>
+          @if (assignmentType !== 'USER') {
+            <label><span>Destino</span>
+              <select [(ngModel)]="assignmentTargetId">
+                <option value="">Selecciona</option>
+                @if (assignmentType === 'BRANCH') {
+                  @for (branch of options?.branches || []; track branch.id) {
+                    <option [value]="branch.id">{{ branch.name }}</option>
+                  }
+                } @else {
+                  @for (target of targetsByType(assignmentType); track target.id) {
+                    <option [value]="target.id">{{ target.name }}</option>
+                  }
+                }
+              </select>
+            </label>
+          }
+          <label><span>Cobrador responsable *</span>
+            <select [(ngModel)]="responsibleUserId">
+              <option value="">Selecciona</option>
+              @for (user of options?.users || []; track user.id) {
+                <option [value]="user.id">{{ user.name }} · {{ user.roleName }}</option>
+              }
+            </select>
+          </label>
+          <label><span>Inicio *</span><input type="date" [(ngModel)]="startsOn" /></label>
+          <label><span>Finalización</span><input type="date" [(ngModel)]="endsOn" /></label>
+          <label class="wide"><span>Motivo *</span>
+            <textarea [(ngModel)]="assignmentReason" maxlength="1000"
+              placeholder="Explica la asignación o reasignación."></textarea>
+          </label>
+        </div>
+        @if (job) {
+          <div class="job-progress" role="status">
+            <div><strong>{{ jobStatusLabel(job.status) }}</strong>
+              <span>{{ job.processedCount }} de {{ job.totalCount }} procesados
+                @if (job.failedCount) { · {{ job.failedCount }} fallidos }</span></div>
+            <progress [max]="job.totalCount || 1"
+              [value]="job.processedCount + job.failedCount"></progress>
+          </div>
+        }
+        <div class="assignment-actions">
+          <button class="button primary" type="button"
+            [disabled]="assigning || !assignmentReady" (click)="assign()">
+            <lucide-icon [img]="icons.BriefcaseBusiness" [size]="17" />
+            {{ assigning ? 'Procesando…' : 'Confirmar asignación' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (activeSection === 'ASSIGNMENT' && canManageTargets) {
+      <details class="surface target-create">
+        <summary><span><lucide-icon [img]="icons.FolderPlus" [size]="17" />
+          Crear equipo, ruta o campaña</span></summary>
+        <div class="target-grid">
+          <label><span>Tipo</span><select [(ngModel)]="newTarget.type">
+            <option value="TEAM">Equipo</option>
+            <option value="ROUTE">Ruta</option><option value="CAMPAIGN">Campaña</option>
+          </select></label>
+          <label><span>Nombre</span><input [(ngModel)]="newTarget.name" maxlength="140" /></label>
+          <label><span>Código opcional</span><input [(ngModel)]="newTarget.code" maxlength="60" /></label>
+          <label><span>Integrantes</span><select multiple [(ngModel)]="newTarget.memberIds">
+            @for (user of options?.users || []; track user.id) {
+              <option [value]="user.id">{{ user.name }}</option>
+            }
+          </select></label>
+          <button class="button secondary" type="button"
+            [disabled]="creatingTarget || newTarget.name.trim().length < 2"
+            (click)="createTarget()">Crear destino</button>
+        </div>
+      </details>
+    }
+
+    @if (activeSection === 'HISTORY') {
+    <section class="surface history">
+      <header>
+        <div>
+          <h2>Historial de responsables</h2>
+          <p>Cada asignación o reasignación conserva el responsable anterior, el nuevo y su motivo.</p>
+        </div>
+        <label>
+          <span>Estado</span>
+          <select [(ngModel)]="historyStatus" (change)="loadHistory(1)">
+            <option value="">Todos</option>
+            <option value="SCHEDULED">Programada</option>
+            <option value="ACTIVE">Activa</option>
+            <option value="ENDED">Finalizada</option>
+            <option value="CANCELED">Cancelada</option>
+          </select>
+        </label>
+      </header>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th>Préstamo</th><th>Cliente</th><th>Responsable anterior</th>
+            <th>Responsable nuevo</th><th>Destino</th><th>Vigencia</th>
+            <th>Estado</th><th>Asignado por</th><th>Motivo</th>
+          </tr></thead>
+          <tbody>
+            @for (entry of history?.items || []; track entry.id) {
+              <tr>
+                <td><a [routerLink]="['/prestamos', entry.loanId]">{{ entry.loanNumber }}</a></td>
+                <td>{{ entry.clientName }}</td>
+                <td>{{ entry.previousResponsibleUserName || 'Sin asignar' }}</td>
+                <td><strong>{{ entry.responsibleUserName }}</strong></td>
+                <td>{{ entry.targetName || 'Asignación individual' }}</td>
+                <td>{{ entry.startsOn }}<small>{{ entry.endsOn ? 'Hasta ' + entry.endsOn : 'Sin fecha final' }}</small></td>
+                <td>{{ assignmentStatusLabel(entry.status) }}</td>
+                <td>{{ entry.assignedByName }}</td>
+                <td>{{ entry.reason }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty">
+                {{ historyLoading ? 'Consultando historial…' : 'Todavía no existen asignaciones.' }}
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (history) {
+        <app-pagination-bar [page]="history.pagination.page" [totalPages]="history.pagination.totalPages"
+          [total]="history.pagination.total" [pageSize]="history.pagination.limit" noun="registros"
+          (pageChange)="loadHistory($event)" />
+      }
+    </section>
+    }

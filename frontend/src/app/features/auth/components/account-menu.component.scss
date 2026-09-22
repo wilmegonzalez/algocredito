@@ -1,0 +1,32 @@
+:host { display: block; }
+.avatar, .tenant-logo { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-accent-strong); color: var(--text-accent-soft); font-weight: 800; font-size: 11px; }
+.tenant-logo.small { width: 32px; height: 32px; border-radius: 9px; }
+.account-picker { position: relative; }
+.account-switch { height: 46px; min-width: 285px; display: flex; align-items: center; gap: 9px; padding: 4px 8px 4px 5px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); text-align: left; cursor: pointer; transition: .15s; }
+.account-switch:hover, .account-switch[aria-expanded="true"] { border-color: var(--border-accent-soft); box-shadow: 0 7px 22px rgba(26, 47, 35, .07); }
+.workspace-copy { min-width: 0; flex: 1; display: grid; }
+.workspace-copy small { color: var(--text-neutral-soft); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+.workspace-copy strong { max-width: 135px; color: var(--text-accent-deep); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-divider { width: 1px; height: 25px; background: var(--bg-neutral-border); }
+.top-avatar { width: 34px; height: 34px; border-radius: 9px; background: var(--bg-accent-strong); color: var(--text-accent-soft); }
+.account-menu { position: absolute; right: 0; top: calc(100% + 12px); width: 310px; padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); box-shadow: 0 18px 52px rgba(21, 39, 30, .16); display: grid; gap: 3px; }
+.account-menu-header { display: flex; align-items: center; gap: 10px; padding: 10px 9px 13px; margin-bottom: 3px; border-bottom: 1px solid var(--border); }
+.account-menu-header > span:last-child, .account-menu a > span, .account-menu button > span:nth-child(2) { display: grid; min-width: 0; gap: 2px; }
+.account-menu-header strong, .account-menu a strong, .account-menu button strong { color: var(--text-accent-strong); font-size: 11px; }
+.account-menu-header small, .account-menu a small, .account-menu button small { color: var(--text-neutral-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.account-menu-header em { margin-top: 2px; color: var(--text-accent-strong); font-size: 11px; font-style: normal; font-weight: 750; }
+.account-menu a, .account-menu button { min-height: 47px; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 7px 9px; border: 0; border-radius: 9px; background: transparent; color: var(--text-neutral-muted); text-align: left; text-decoration: none; cursor: pointer; }
+.account-menu a:hover, .account-menu button:hover:not(:disabled) { background: var(--bg-accent-subtle); }
+.account-menu button:disabled { cursor: default; }
+.account-menu-label { margin: 5px 4px 1px; padding: 8px 7px 5px; border-top: 1px solid var(--border); color: var(--text-neutral-soft); font-size: 11px; font-weight: 800; letter-spacing: .11em; }
+.account-menu .organization-option { grid-template-columns: 32px 1fr auto; }
+.account-menu .organization-option:disabled { opacity: 1; background: var(--bg-accent-subtle); }
+.current-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bg-accent-muted); }
+.account-menu .logout-option { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; color: var(--text-danger-muted); }
+.account-menu .logout-option strong { color: var(--text-danger-muted); }
+
+@media (max-width: 520px) {
+  .account-switch { min-width: 0; }
+  .workspace-copy, .account-divider, .account-switch > .tenant-logo { display: none; }
+  .account-menu { width: min(310px, calc(100vw - 32px)); }
+}

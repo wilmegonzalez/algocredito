@@ -1,0 +1,38 @@
+<section class="surface loan-audit">
+  <div class="surface-header">
+    <div><h2>Auditoría del préstamo</h2><p>Eventos del registro general filtrados por este préstamo</p></div>
+    <span class="history-count">{{ total }} eventos</span>
+  </div>
+  @if (events.length) {
+    <div class="audit-list">
+      @for (event of events; track event.id) {
+        <article>
+          <span class="audit-result {{ event.result }}"></span>
+          <div><strong>{{ auditAction(event.action) }}</strong><p>{{ auditEntity(event.entityType) }} · {{ event.actorName || 'Sistema' }}</p></div>
+          <div class="audit-origin"><strong>{{ dateTime(event.createdAt) }}</strong><small>{{ event.ipAddress || 'IP no disponible' }} · {{ event.userAgent || 'Dispositivo no disponible' }}</small></div>
+          <details>
+            <summary>Ver cambios y motivo</summary>
+            @if (metadataEntries(event).length) {
+              <dl>
+                @for (entry of metadataEntries(event); track entry[0]) {
+                  <div><dt>{{ auditField(entry[0]) }}</dt><dd>{{ auditValue(entry[1]) }}</dd></div>
+                }
+              </dl>
+            } @else {
+              <p>No se registraron datos adicionales.</p>
+            }
+          </details>
+        </article>
+      }
+    </div>
+    @if (totalPages > 1) {
+      <div class="audit-pager">
+        <button class="button secondary" [disabled]="page <= 1" (click)="pageChange.emit(page - 1)">Anterior</button>
+        <span>Página {{ page }} de {{ totalPages }}</span>
+        <button class="button secondary" [disabled]="page >= totalPages" (click)="pageChange.emit(page + 1)">Siguiente</button>
+      </div>
+    }
+  } @else {
+    <div class="empty-state compact"><p>No hay eventos disponibles dentro de la retención actual.</p></div>
+  }
+</section>

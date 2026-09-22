@@ -1,0 +1,47 @@
+<div #picker class="notification-picker">
+  <button class="notification" type="button" (click)="toggle()"
+    [attr.aria-expanded]="open" aria-label="Abrir notificaciones">
+    <lucide-icon [img]="icons.Bell" [size]="19" />
+    <!-- El número solo cuenta lo que pide acción; lo informativo no es una alarma. -->
+    @if (actionCount > 0) {
+      <span class="notification-count">{{ actionCount > 99 ? '99+' : actionCount }}</span>
+    } @else if (unreadCount > 0) {
+      <span class="notification-dot" aria-hidden="true"></span>
+    }
+  </button>
+  @if (open) {
+    <div class="notification-menu">
+      <div class="notification-menu-head">
+        <span><strong>Notificaciones</strong><small>{{ unreadCount }} sin leer{{ actionCount ? ' · ' + actionCount + ' requieren tu acción' : '' }}</small></span>
+        @if (unreadCount) {
+          <button type="button" (click)="markAllRead()" title="Marcar todas como leídas" aria-label="Marcar todas como leídas">
+            <lucide-icon [img]="icons.CheckCheck" [size]="15" />
+          </button>
+        }
+      </div>
+      @if (loading) {
+        <div class="notification-state">Cargando…</div>
+      } @else {
+        <div class="notification-preview">
+          @for (item of items; track item.id) {
+            <button type="button" [class.unread]="!item.readAt" (click)="select(item)">
+              <span class="preview-icon" [class.action]="item.category === 'ACTION'"><lucide-icon [img]="icons.Bell" [size]="14" /></span>
+              <span><strong>{{ item.title }}</strong><small>{{ item.body }}</small><time>{{ item.createdAt | appDate:'mediumDateTime' }}</time></span>
+              @if (!item.readAt) { <i></i> }
+            </button>
+          } @empty {
+            <div class="notification-state">No hay notificaciones todavía.</div>
+          }
+        </div>
+      }
+      <a routerLink="/notificaciones" (click)="open = false">
+        Ver todas
+        <lucide-icon [img]="icons.ExternalLink" [size]="14" />
+      </a>
+      <a routerLink="/configuracion/notificaciones" (click)="open = false">
+        Configurar notificaciones
+        <lucide-icon [img]="icons.Settings2" [size]="14" />
+      </a>
+    </div>
+  }
+</div>

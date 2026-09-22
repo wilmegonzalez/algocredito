@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import type { PoolClient } from 'pg';
+import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
+import { AlgoBackError } from '../src/modules/subscriptions/algoback/algoback.errors.js';
+import { purgeTenant } from './helpers/purge-tenant.js';
+
+const enabled=process.env.RUN_POSTGRES_TESTS==='1';
+
+test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},async t=>{
+  const {pool,withTenant}=await import('../src/core/database/database.js');
+  const {config}=await import('../src/core/config/environment.js');
+  const {AlgoBackProvisioningService}=await import(
+    '../src/modules/subscriptions/algoback/algoback-provisioning.service.js'
+  );
+  const catalog=await import('../src/modules/subscriptions/algoback/algoback-catalog.repository.js');
+  const originalAuthority=config.SUBSCRIPTION_BILLING_AUTHORITY;
+  config.SUBSCRIPTION_BILLING_AUTHORITY='ALGOBACK';
+  const tenants=[randomUUID(),randomUUID(),randomUUID(),randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+  const users=tenants.map(()=>randomUUID());
+  const query=<T>(tenant:string,work:(client:PoolClient)=>Promise<T>)=>withTenant(tenant,work);
+  t.after(async()=>{
+    config.SUBSCRIPTION_BILLING_AUTHORITY=originalAuthority;
+    const cleanup=await pool.connect();
+    try {
+      for (const tenant of tenants) await purgeTenant(cleanup,tenant);
+      await cleanup.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[users]);
+    } finally {cleanup.release();await pool.end();}
+  });
+
+  async function createTenant(index:number,input:{entity:'PERSON'|'COMPANY';rnc?:string;cedula?:string;declared?:boolean}) {
+    return query(tenants[index]!,async sql=>{
+      await sql.query(`INSERT INTO organizations(
+        id,name,slug,legal_name,entity_type,tax_id_type,tax_id,contact_email,currency,timezone,identity_declared_at
+      ) VALUES($1,$2,$3,$2,$4,$5,$6,$7,'DOP','America/Santo_Domingo',CASE WHEN $8::boolean THEN now() END)`,[
+        tenants[index],`Tenant P2 ${index}`,`p2-${tenants[index]}`,input.entity,
+        input.rnc?'RNC':input.cedula?'CEDULA':null,input.rnc ?? input.cedula ?? null,`owner-${index}@example.test`,
+        input.declared ?? false
+      ]);
+      await sql.query(`INSERT INTO users(id,name,username,email,password_hash)
+        VALUES($1,'Owner',$2,$3,'test')`,[users[index],`p2-${users[index]}`,`user-${index}@example.test`]);
+      const role=randomUUID();
+      await sql.query(`INSERT INTO roles(id,tenant_id,code,name,permissions,is_system,is_owner)
+        VALUES($1,$2,'OWNER','Propietario',ARRAY['*']::text[],true,true)`,[role,tenants[index]]);
+      await sql.query(`INSERT INTO memberships(id,tenant_id,user_id,role,role_id)
+        VALUES($1,$2,$3,'OWNER',$4)`,[randomUUID(),tenants[index],users[index],role]);
+      const subscription=await sql.query<{id:string}>(`INSERT INTO subscriptions(
+        tenant_id,plan_id,status,trial_ends_at,billing_authority
+      ) SELECT $1,id,'TRIALING',CURRENT_TIMESTAMP+interval '14 days','ALGOBACK'
+          FROM plans WHERE code='TRIAL' RETURNING id`,[tenants[index]]);
+      return subscription.rows[0]!.id;
+    });
+  }
+  await createTenant(0,{entity:'COMPANY',rnc:'130862346'});
+  await createTenant(1,{entity:'PERSON'});
+  await createTenant(2,{entity:'COMPANY',rnc:'130862346'});
+  await createTenant(3,{entity:'COMPANY',rnc:'130862354'});
+  await createTenant(4,{entity:'COMPANY',rnc:'130862362'});
+  // Identidad declarada al registrarse (133): persona física con cédula y empresa con RNC.
+  await createTenant(5,{entity:'PERSON',cedula:'00112345673',declared:true});
+  await createTenant(6,{entity:'COMPANY',rnc:'130862372',declared:true});
+
+  const lease=randomUUID();
+  if (await catalog.acquireCatalogLease(lease,30_000)) await catalog.saveCatalog({
+    owner:lease,fingerprint:'d'.repeat(64),plans:[
+      {externalPlanCode:'esencial',name:'Esencial',currency:'USD',priceMonthly:12,priceYearly:120,
+        priceYearlyPerMonth:10,maxUsers:2,maxClients:500,maxActiveLoans:500,maxBranches:1,
+        maxLoanProducts:3,includedFeatures:['Crédito'],enabledModules:[]},
+      {externalPlanCode:'profesional',name:'Profesional',currency:'USD',priceMonthly:24,priceYearly:240,
+        priceYearlyPerMonth:20,maxUsers:8,maxClients:5000,maxActiveLoans:5000,maxBranches:5,
+        maxLoanProducts:15,includedFeatures:['Operación'],enabledModules:['collections','portfolio','cash']},
+      {externalPlanCode:'avanzado',name:'Avanzado',currency:'USD',priceMonthly:39,priceYearly:390,
+        priceYearlyPerMonth:32.5,maxUsers:20,maxClients:15000,maxActiveLoans:15000,maxBranches:12,
+        maxLoanProducts:40,includedFeatures:['Control'],enabledModules:['collections','portfolio','cash','accounting','employees','payroll']},
+      {externalPlanCode:'empresarial',name:'Empresarial',currency:'USD',priceMonthly:69,priceYearly:690,
+        priceYearlyPerMonth:57.5,maxUsers:null,maxClients:null,maxActiveLoans:null,maxBranches:null,
+        maxLoanProducts:null,includedFeatures:['Escala'],enabledModules:['collections','portfolio','cash','accounting','employees','payroll']}
+    ]
+  });
+
+  let externalPlan:'esencial'|'profesional'|'avanzado'|'empresarial'='esencial';
+  let externalCycle:'mensual'|'anual'='mensual';
+  let externalState:'activa'|'cancelada_pendiente'='activa';
+  const requests:{path:string;body:Record<string,unknown>}[]=[];
+  const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',
+    apiKey:'test_algoback_key_only',secret:'test_algoback_hmac_secret_not_real_108',
+    timeoutMs:1000,maxRetries:0,backoffMs:1},{log:()=>{},fetch:async(url,init)=>{
+      const path=new URL(String(url)).pathname; const body=init?.body
+        ? JSON.parse(String(init.body)) as Record<string,unknown>:{};
+      requests.push({path,body});
+      if (path==='/api/w/clientes') return Response.json({success:true,data:{
+        tenant_id:body.rnc==='130862354'?71003:body.rnc==='130862372'?71006:71001,
+        nombre:'Tenant P2',rnc:body.rnc}});
+      if (path==='/api/w/suscripciones') return Response.json({success:true,data:{
+        suscripcion_id:72001,tenant_id:71001,servicio:'AlgoCredito',plan:externalPlan,
+        ciclo:externalCycle,monto:12,moneda:'USD',estado:'activa',proximo_cobro:'2026-10-01'}});
+      if (path.endsWith('/plan')) {
+        externalPlan=body.plan as typeof externalPlan; externalCycle=body.ciclo as typeof externalCycle;
+        return Response.json({success:true,data:{suscripcion_id:72001,plan:externalPlan,
+          ciclo:externalCycle,aplicar:body.aplicar,prorrateo:null}});
+      }
+      if (path.endsWith('/estado')) {
+        externalState=body.accion==='cancelar'?'cancelada_pendiente':'activa';
+        return Response.json({success:true,data:{suscripcion_id:72001,estado:externalState}});
+      }
+      if (path.endsWith('/pagos')) return Response.json({success:true,data:[{
+        pago_id:73001,fecha:'2026-09-08T12:00:00Z',monto:720,moneda:'DOP',
+        monto_origen:12,moneda_origen:'USD',tasa:60,metodo:'tarjeta',estado:'completado',encf:'E310000000001'
+      }],paginacion:{page:1,limit:25,total:1}});
+      return Response.json({success:true,data:{suscripcion_id:72001,cliente:'Tenant P2 0',
+        estado:externalState,plan:externalPlan,ciclo:externalCycle,monto:12,moneda:'USD',
+        proximo_cobro:'2026-10-01',tarjeta_recurrente:null,pagos_recientes:[]}});
+    }});
+  const service=new AlgoBackProvisioningService(client);
+
+  await t.test('RNC válido: #1 una vez y restart no duplica tenant',async()=>{
+    const linked=await service.provisionTenant(tenants[0]!);
+    assert.equal(linked?.externalTenantId,'71001');
+    await new AlgoBackProvisioningService(client).provisionTenant(tenants[0]!);
+    assert.equal(requests.filter(item=>item.path==='/api/w/clientes').length,1);
+  });
+  await t.test('PERSON/sin RNC queda WAITING_FISCAL_ID sin llamada remota',async()=>{
+    const before=requests.length;
+    const waiting=await service.provisionTenant(tenants[1]!);
+    assert.equal(waiting?.provisioningStatus,'WAITING_FISCAL_ID');
+    assert.equal(requests.length,before);
+  });
+  await t.test('PERSON declarada con cédula: identidad completa, sin llamada remota y sin inventar el campo',async()=>{
+    const before=requests.length;
+    const waiting=await service.provisionTenant(tenants[5]!);
+    assert.equal(waiting?.provisioningStatus,'WAITING_FISCAL_ID');
+    assert.equal(waiting?.lastErrorCode,'ALGOBACK_PERSON_CONTRACT_PENDING');
+    assert.equal(requests.length,before,'no se envía una cédula como rnc ni con un campo inventado');
+    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
+    await assert.rejects(
+      service.createSubscription({tenantId:tenants[5]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'}),
+      (error:any)=>error.code==='ALGOBACK_PERSON_CONTRACT_PENDING' && error.status===409
+    );
+    const billing=await service.billing(tenants[5]!);
+    assert.equal(billing.personContractPending,true);
+    assert.equal(billing.requiresFiscalId,false);
+    assert.equal(billing.identityDeclared,true);
+  });
+  await t.test('COMPANY declarada: provisiona y después la identidad queda bloqueada en PostgreSQL',async()=>{
+    const linked=await service.provisionTenant(tenants[6]!);
+    assert.ok(linked?.externalTenantId);
+    const sent=requests.filter(item=>item.path==='/api/w/clientes' && item.body.rnc==='130862372');
+    assert.equal(sent.length,1);
+    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre','rnc'],'solo el contrato documentado');
+    // Cambiar cédula/RNC, tipo o número ya no es una edición de perfil.
+    for (const change of [
+      `UPDATE organizations SET tax_id='130862346' WHERE id=$1`,
+      `UPDATE organizations SET entity_type='PERSON', tax_id_type='CEDULA', tax_id='00112345673' WHERE id=$1`,
+      `UPDATE organizations SET identity_declared_at=NULL WHERE id=$1`
+    ]) {
+      await assert.rejects(query(tenants[6]!,sql=>sql.query(change,[tenants[6]])),
+        (error:any)=>String(error.message).includes('TENANT_IDENTITY_LOCKED_133'));
+    }
+    // Lo demás del perfil sigue editable.
+    await query(tenants[6]!,sql=>sql.query(`UPDATE organizations SET contact_phone='(809) 555-0100' WHERE id=$1`,[tenants[6]]));
+  });
+  await t.test('dos jobs concurrentes producen un solo tenant remoto',async()=>{
+    const before=requests.filter(item=>item.path==='/api/w/clientes' && item.body.rnc==='130862354').length;
+    const concurrent=await Promise.allSettled([
+      service.provisionTenant(tenants[3]!),service.provisionTenant(tenants[3]!)
+    ]);
+    assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
+    assert.equal(concurrent.filter(result=>result.status==='rejected').length,1);
+    const linked=await service.provisionTenant(tenants[3]!);
+    assert.equal(linked?.externalTenantId,'71003');
+    assert.equal(requests.filter(item=>item.path==='/api/w/clientes' && item.body.rnc==='130862354').length-before,1);
+  });
+  await t.test('#2 no envía monto y deja PAYMENT_SETUP_PENDING con entitlement',async()=>{
+    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
+    const result=await service.createSubscription({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'});
+    assert.equal(result.provisioningStatus,'PAYMENT_SETUP_PENDING');
+    const request=requests.find(item=>item.path==='/api/w/suscripciones')!;
+    assert.deepEqual(Object.keys(request.body).sort(),
+      ['ciclo','fecha_primer_cobro','plan','referencia_externa','tenant_id']);
+    const entitlement=await query(tenants[0]!,sql=>catalog.currentEntitlement(sql,tenants[0]!));
+    assert.equal(entitlement?.externalPlanCode,'esencial');
+  });
+  await t.test('plan/ciclo confirma por #4 antes de reemplazar entitlement',async()=>{
+    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='PROFESSIONAL'");
+    const result=await service.changePlan({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,
+      cycle:'YEARLY',apply:'inmediato'});
+    assert.equal(result.entitlement.externalPlanCode,'profesional');
+    assert.equal(result.entitlement.billingCycle,'anual');
+  });
+  await t.test('cancelada_pendiente conserva estado confirmado y no se convierte en final',async()=>{
+    const result=await service.changeState({tenantId:tenants[0]!,action:'cancelar',reason:'Fin de servicio'});
+    assert.equal(result.state,'cancelada_pendiente');
+    assert.equal(result.entitlement.externalStatus,'cancelada_pendiente');
+  });
+  await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
+    const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1);
+    const invisible=await query(tenants[1]!,sql=>sql.query(
+      'SELECT id FROM saas_billing_payment_mirrors WHERE tenant_id=$1',[tenants[0]]));
+    assert.equal(invisible.rowCount,0);
+    assert.equal((await pool.query('SELECT id FROM saas_billing_payment_mirrors')).rowCount,0);
+    assert.equal((await query(tenants[0]!,sql=>sql.query('SELECT id FROM payments WHERE tenant_id=$1',[tenants[0]]))).rowCount,0);
+  });
+  await t.test('#1 incierto queda RECONCILIATION_REQUIRED y no reintenta',async()=>{
+    const uncertain={request:async()=>{throw new AlgoBackError('TRANSPORT','ALGOBACK_TIMEOUT',null,false,true);}} as never;
+    const instance=new AlgoBackProvisioningService(uncertain);
+    await assert.rejects(instance.provisionTenant(tenants[2]!));
+    const state=await query(tenants[2]!,sql=>sql.query(
+      'SELECT provisioning_status FROM algoback_tenant_links WHERE tenant_id=$1',[tenants[2]]));
+    assert.equal(state.rows[0].provisioning_status,'RECONCILIATION_REQUIRED');
+    const before=requests.length;
+    const blocked=await service.provisionTenant(tenants[2]!);
+    assert.equal(blocked?.provisioningStatus,'RECONCILIATION_REQUIRED');
+    assert.equal(requests.length,before);
+  });
+  await t.test('#1 409 queda RECONCILIATION_REQUIRED sin asumir identidad',async()=>{
+    let calls=0;
+    const conflict=new AlgoBackClient({baseUrl:'https://never-contact.invalid',
+      apiKey:'test_algoback_key_only',secret:'test_algoback_hmac_secret_not_real_108',
+      timeoutMs:1000,maxRetries:0,backoffMs:1},{log:()=>{},fetch:async()=>{
+        calls+=1; return Response.json({success:false,code:'CUSTOMER_EXISTS'},{status:409});
+      }});
+    await assert.rejects(new AlgoBackProvisioningService(conflict).provisionTenant(tenants[4]!));
+    const state=await query(tenants[4]!,sql=>sql.query(
+      'SELECT provisioning_status,algoback_tenant_id FROM algoback_tenant_links WHERE tenant_id=$1',[tenants[4]]));
+    assert.equal(state.rows[0].provisioning_status,'RECONCILIATION_REQUIRED');
+    assert.equal(state.rows[0].algoback_tenant_id,null);
+    await service.provisionTenant(tenants[4]!);
+    assert.equal(calls,1);
+  });
+});

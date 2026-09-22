@@ -1,0 +1,5 @@
+---
+- name: Reiniciar API de aplicación
+  ansible.builtin.service:
+    name: "{{ app_api_unit }}"
+    state: restarted

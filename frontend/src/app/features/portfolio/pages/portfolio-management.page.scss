@@ -1,0 +1,82 @@
+:host { display: block; }
+
+.portfolio-navigation { grid-template-columns: repeat(4, minmax(160px, 1fr)); }
+.segment-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding: 16px; margin-bottom: 18px; }
+.segment-bar label { min-width: 230px; flex: 1; }
+.segment-name { flex: 1.4 !important; }
+/*
+  Cada campo se apoya arriba, no se estira.
+
+  Con las etiquetas estiradas al alto de su fila, un desplegable de una sola
+  línea —«Garantía: Cualquiera»— crecía hasta igualar al selector múltiple de
+  al lado y quedaba flotando en el centro de su hueco. Con `align-content` en
+  el inicio y alturas fijas, todos los controles arrancan en la misma línea y
+  la rejilla deja de verse escalonada.
+*/
+label { display: grid; gap: 7px; align-content: start; color: var(--text-neutral-strong); font-size: 12px; font-weight: 750; }
+input, select, textarea { width: 100%; min-height: 44px; padding: 11px 12px; border: 1px solid var(--border-accent-border); border-radius: 11px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); }
+/*
+  Los selectores múltiples miden lo mismo entre sí, tengan dos opciones o
+  diez: si cada uno se ajusta a su contenido, cada fila de la rejilla arranca
+  a una altura distinta.
+*/
+select[multiple] { height: 118px; min-height: 118px; padding: 6px; }
+textarea { min-height: 78px; resize: vertical; }
+
+.filters { overflow: hidden; margin-bottom: 18px; }
+.filters summary, .target-create summary { display: flex; align-items: center; justify-content: space-between; padding: 17px 19px; cursor: pointer; font-weight: 800; list-style: none; }
+.filters summary span, .target-create summary span { display: flex; align-items: center; gap: 9px; }
+.filters summary small { color: var(--text-neutral-muted); font-weight: 500; }
+.filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 15px 16px; padding: 18px; border-top: 1px solid var(--border); }
+.wide { grid-column: span 2; }
+.filter-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 18px 18px; }
+
+.portfolio-summary { margin-bottom: 18px; }
+.portfolio-summary-card { border-color: var(--border-accent-border); background: linear-gradient(135deg, var(--bg-accent-surface), var(--bg-neutral-surface)); }
+.portfolio-summary-card strong { color: var(--text-accent-strong); font-variant-numeric: tabular-nums; }
+
+.results, .assignment, .history, .target-create { margin-bottom: 18px; overflow: hidden; }
+.results header, .assignment header, .history header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
+.results h2, .assignment h2, .history h2 { margin: 0 0 4px; font: 700 18px var(--font-display); }
+.results p, .assignment p, .history p { margin: 0; color: var(--text-soft); font-size: 12px; }
+.history header label { min-width: 180px; }
+.select-page { display: flex; grid-auto-flow: column; align-items: center; }
+.select-page input, td input { width: 17px; height: 17px; }
+.table-scroll { overflow: auto; }
+table { width: 100%; min-width: 1120px; border-collapse: collapse; }
+th { padding: 12px 14px; color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .13em; text-align: left; }
+td { padding: 14px; border-top: 1px solid var(--border-accent-border); color: var(--text-neutral-strong); font-size: 13px; vertical-align: top; }
+tr.selected { background: var(--bg-accent-subtle); }
+td a { color: var(--text-accent-strong); font-weight: 800; text-decoration: none; }
+td strong, td small { display: block; }
+td small { margin-top: 4px; color: var(--text-neutral-muted); }
+.risk { display: inline-block; padding: 5px 8px; border-radius: 999px; background: var(--bg-accent-subtle); font-size: 11px; font-weight: 800; }
+.risk[data-risk=HIGH], .risk[data-risk=CRITICAL] { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+.empty { padding: 35px; text-align: center; }
+.icon-button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); }
+.icon-button:disabled { opacity: .4; }
+
+.assignment header > lucide-icon { color: var(--text-accent-strong); }
+.assignment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 15px 16px; padding: 18px; }
+.assignment-actions { display: flex; justify-content: flex-end; padding: 0 18px 18px; }
+.job-progress { display: grid; gap: 9px; margin: 0 18px 18px; padding: 14px; border-radius: 12px; background: var(--bg-accent-subtle); }
+.job-progress div { display: flex; justify-content: space-between; }
+.job-progress span { color: var(--text-neutral-muted); }
+.job-progress progress { width: 100%; accent-color: var(--text-accent-strong); }
+.target-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 15px; padding: 18px; border-top: 1px solid var(--border); }
+.load-error { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border-danger-border); border-radius: 12px; background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+
+@media (max-width: 1024px) {
+  .portfolio-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-grid, .assignment-grid, .target-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .portfolio-navigation, .filter-grid, .assignment-grid, .target-grid { grid-template-columns: 1fr; }
+  .segment-bar { display: grid; }
+  .wide { grid-column: auto; }
+  .filters summary small { display: none; }
+  .assignment header, .history header, .job-progress div { flex-direction: column; align-items: start; gap: 8px; }
+  .history header label { width: 100%; }
+  .filter-actions, .assignment-actions { display: grid; }
+  .filter-actions .button, .assignment-actions .button { width: 100%; }
+}

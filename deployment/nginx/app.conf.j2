@@ -1,0 +1,192 @@
+# Cabecera de caché por tipo de fichero.
+#
+# Vive en un `map` y no dentro del `location` de los ficheros estáticos por
+# una razón de seguridad: en nginx, un `add_header` dentro de un bloque
+# **sustituye** a todos los heredados. Puesto ahí abajo, el JavaScript y el
+# CSS se habrían servido sin HSTS, sin CSP y sin X-Content-Type-Options.
+# Resuelto arriba, la cabecera de caché se suma a las de seguridad en lugar
+# de reemplazarlas.
+map $uri $app_cache_control {
+    # Los nombres llevan el hash del contenido: un cambio produce un nombre
+    # distinto, así que el navegador no necesita volver a preguntar nunca.
+    "~*\.(?:js|css|woff2?|png|jpe?g|gif|svg|ico)$"  "public, max-age=31536000, immutable";
+    # Vacío para todo lo demás, y nginx entonces no añade la cabecera. Las
+    # respuestas de /api/ las gobierna el backend y no deben recibir aquí un
+    # Cache-Control adicional que contradiga al suyo; index.html la recibe de
+    # su propio bloque, más abajo.
+    default                                          "";
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ app_domain }}{% if app_api_domain != app_domain %} {{ app_api_domain }}{% endif %};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name {{ app_domain }};
+
+    ssl_certificate {{ app_effective_tls_certificate_path }};
+    ssl_certificate_key {{ app_effective_tls_private_key_path }};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    root {{ app_app_root }}/current/frontend;
+    index index.html;
+    client_max_body_size {{ (((app_max_upload_bytes | int) / 1048576) | round(0, 'ceil') | int) + 1 }}m;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
+    add_header Cache-Control $app_cache_control always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' {{ app_frontend_api_base_url }}{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}; frame-src 'self'{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}" always;
+
+    # Configuración pública, mutable y fuera del release. Nunca contiene
+    # secretos y jamás se cachea: cambiar FQDN del API no recompila Angular.
+    location = /runtime-config.json {
+        alias /var/www/{{ app_slug }}/runtime-config.json;
+        default_type application/json;
+        add_header Cache-Control "no-store, max-age=0" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_request_buffering on;
+    }
+
+    # API exclusivamente machine-to-machine. El backend exige firma HMAC,
+    # nonce, expiración, correlation ID e idempotencia en escrituras.
+    # Este bloque queda separado para añadir `ssl_verify_client on` al
+    # incorporar mTLS sin cambiar el namespace ni la aplicación.
+    location /internal/platform/ {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_request_buffering on;
+    }
+
+    # Compresión solo para lo estático.
+    #
+    # El arranque de la aplicación descargaba 711 KB de JavaScript y CSS sin
+    # comprimir. Los mismos ficheros comprimidos pesan 154 KB: la diferencia
+    # es 557 KB que el navegador ya no espera en la primera visita.
+    #
+    # Queda fuera a propósito el bloque /api/. Comprimir respuestas que
+    # mezclan datos del atacante con datos de sesión abre la puerta a
+    # ataques por tamaño de respuesta (BREACH). El JavaScript y el CSS son
+    # los mismos bytes para todo el mundo y no llevan nada de la sesión, así
+    # que ahí no hay nada que deducir del tamaño.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied off;
+    gzip_comp_level 6;
+    # Por debajo de 1 KB el sobrecoste de la cabecera se come la ganancia.
+    gzip_min_length 1024;
+    gzip_types
+        application/javascript
+        text/javascript
+        text/css
+        image/svg+xml
+        application/manifest+json;
+
+    # index.html se revalida siempre: es quien dice qué ficheros con hash
+    # hay que pedir. `expires` sirve aquí porque emite su propia cabecera
+    # sin tocar las heredadas, cosa que `add_header` sí haría.
+    location = /index.html {
+        expires -1;
+        try_files $uri =404;
+    }
+
+    # Sin `expires` ni `add_header`: la caducidad la pone
+    # $app_cache_control arriba, junto a las cabeceras de seguridad.
+    location ~* \.(?:js|css|woff2?|png|jpe?g|gif|svg|ico)$ {
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+{% if app_api_domain != app_domain %}
+# Host exclusivo del API. El frontend continúa sirviéndose únicamente desde
+# su FQDN; ambos nombres comparten certificado SAN y proceso Node loopback.
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name {{ app_api_domain }};
+
+    ssl_certificate {{ app_effective_tls_certificate_path }};
+    ssl_certificate_key {{ app_effective_tls_private_key_path }};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    client_max_body_size {{ (((app_max_upload_bytes | int) / 1048576) | round(0, 'ceil') | int) + 1 }}m;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_request_buffering on;
+    }
+
+    location /internal/platform/ {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_request_buffering on;
+    }
+
+    location / { return 404; }
+}
+{% endif %}

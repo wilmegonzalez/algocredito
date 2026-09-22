@@ -1,0 +1,182 @@
+    .heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; flex-wrap: wrap; }
+    .heading-actions a { text-decoration: none; }
+    .owner-note { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--border-accent-border); border-radius: 12px; background: var(--bg-accent-subtle); }
+    .owner-note > div { display: grid; gap: 3px; }
+    .owner-note strong { color: var(--text-accent-strong); font-size: 13px; }
+    .owner-note p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
+    .role-icon { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; }
+    .role-icon.owner { color: var(--text-accent-strong); background: var(--bg-accent-border); }
+    .role-pill { padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 750; background: var(--bg-accent-subtle); color: var(--text-neutral-muted); }
+    .role-pill.owner { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .operational-type-pill { display: inline-flex; padding: 5px 8px; border-radius: 99px; font-size: 11px; font-weight: 850; background: var(--bg-accent-subtle); color: var(--text-neutral-muted); }
+    .operational-type-pill[data-type="CASHIER"] { background: var(--bg-info-subtle); color: var(--text-info-strong); }
+    .operational-type-pill[data-type="CASH_OFFICER"] { background: var(--bg-violet-subtle); color: var(--text-violet-muted); }
+    .operational-type-pill[data-type="BUSINESS_OFFICER"] { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    /* Varias funciones compatibles caben en la misma celda sin apretarse. */
+    .role-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .branch-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    /* La sucursal se lee de un vistazo igual que el perfil operativo y el
+       estado en Caja: mismo tratamiento visual para la misma clase de dato. */
+    .branch-pill {
+      display: inline-flex; padding: 5px 9px; border-radius: 99px;
+      font-size: 11px; font-weight: 750; line-height: 1.3;
+      background: var(--bg-accent-subtle); color: var(--text-neutral-strong);
+    }
+    .password-pending { color: var(--text-warning-muted) !important; font-weight: 700; }
+    .security-note { display: flex; align-items: flex-start; gap: 8px; color: var(--text-neutral-muted); background: var(--bg-accent-subtle); padding: 11px; border-radius: 9px; font-size: 12px; line-height: 1.45; margin: 0; }
+    .security-links { display:flex;align-items:center;gap:7px;flex-wrap:wrap }
+    .security-links .security-note { min-width:240px;flex:1 }
+    .security-links .button { min-height:34px;text-decoration:none;white-space:nowrap }
+    .row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+    .row-action { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--text-neutral-muted); display: grid; place-items: center; cursor: pointer; transition: .15s; }
+    .row-action:hover:not(:disabled) { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+    .row-action:disabled { color: var(--text-neutral-soft); cursor: not-allowed; }
+    @media (max-width: 760px) {
+      .page-heading { align-items: flex-start; }
+      .heading-actions { width: 100%; justify-content: flex-start; }
+      .branch-options { grid-template-columns:1fr; }
+    }
+
+.role-pill.primary-role { font-weight:850; }
+.role-pill.role-more { background: var(--bg-neutral-muted); cursor: help; }
+.assignment-cell { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.assignment-cell .cell-link {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 4px 8px;
+  border: 1px solid var(--border-accent-border); border-radius: 8px;
+  color: var(--text-accent-strong); font-size: 11px; font-weight: 750;
+  text-decoration: none; background: var(--bg-neutral-surface);
+}
+.assignment-cell .cell-link:hover { background: var(--bg-accent-subtle); }
+.member-assignment-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 9px; padding: 8px 10px; border-radius: 9px;
+  background: var(--bg-accent-surface);
+}
+.member-assignment-line > small { color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; letter-spacing: .07em; }
+.compact-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 3px; }
+.compact-meta > span:not(.operational-type-pill) { color: var(--text-neutral-muted); font-size: 11px; }
+.text-button { border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+
+/*
+  El nombre del usuario es el punto de entrada al perfil. Sigue siendo un
+  botón —no un enlace disfrazado— para que el teclado y los lectores de
+  pantalla lo anuncien como acción.
+*/
+.cell-open {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.cell-open:hover .cell-copy strong { text-decoration: underline; }
+.cell-open:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: 2px; }
+
+/*
+  Columna de acciones anclada al borde derecho.
+
+  La tabla tiene diez columnas y no cabe en un portátil: el menú quedaba
+  fuera de la pantalla y solo se llegaba desplazando en horizontal. Anclada,
+  está siempre a la vista sin quitar ninguna columna de información.
+*/
+.data-table th.sticky-actions,
+.data-table td.sticky-actions {
+  position: sticky;
+  right: 0;
+  background: var(--bg-neutral-surface);
+  text-align: right;
+  box-shadow: -8px 0 12px -10px rgba(12, 26, 19, .3);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Acciones del nombramiento como Oficial de negocios. */
+.officer-form-actions { display: flex; justify-content: flex-end; gap: 9px; }
+
+/*
+  Buscar, filtrar y elegir vista en una fila propia, con los filtros
+  llevándose el espacio sobrante. Misma disposición que la cartera de
+  préstamos y Roles y permisos: tres pantallas que listan deben moverse igual.
+*/
+.team-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.list-caption { margin: 0 0 10px; color: var(--text-neutral-muted); font-size: 12px; }
+
+/* Fichas: una persona por tarjeta, para leerla sin recorrer diez columnas. */
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+.member-skeleton { height: 235px; border-radius: 14px; }
+.member-card { min-width: 0; display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); box-shadow: 0 10px 28px rgba(28, 47, 37, .04); }
+.member-card:hover { border-color: var(--border-accent-border); box-shadow: 0 15px 35px rgba(28, 48, 37, .07); }
+.member-card.owner-card { border-color: var(--border-accent-soft); background: linear-gradient(145deg, var(--bg-neutral-surface) 0%, var(--bg-accent-subtle) 100%); }
+.member-card-header { display: flex; align-items: center; gap: 11px; }
+.member-title { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.member-title strong { color: var(--text-accent-deep); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-title small { color: var(--text-neutral-muted); font-size: 11px; }
+.member-mail { margin: 13px 0 0; color: var(--text-neutral-muted); font-size: 12px; overflow-wrap: anywhere; }
+.member-card .password-pending { margin: 7px 0 0; font-size: 11px; }
+.member-roles { margin-top: 12px; min-height: 23px; }
+.member-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 14px 0 0; }
+.member-facts > span { display: grid; gap: 3px; padding: 9px 10px; border-radius: 9px; background: var(--bg-accent-surface); min-width: 0; }
+.member-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .07em; font-weight: 800; }
+.member-facts strong { color: var(--text-neutral-strong); font-size: 12px; overflow-wrap: anywhere; }
+.member-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.member-open { border: 0; background: transparent; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; cursor: pointer; }
+.member-open:hover, .member-open:focus-visible { color: var(--text-accent-deep); outline: none; text-decoration: underline; }
+
+/* Lista: compacta, pero con las mismas columnas útiles que la tabla. */
+.team-list { padding: 7px; display: grid; gap: 2px; overflow-x: auto; }
+.member-list-header,
+.member-row {
+  display: grid;
+  grid-template-columns:
+    minmax(220px, 1.35fr) minmax(125px, .8fr) minmax(120px, .75fr)
+    minmax(125px, .9fr) minmax(125px, .8fr) minmax(105px, .7fr)
+    minmax(88px, .55fr) 38px;
+  align-items: center; gap: 10px; min-width: 1120px;
+}
+.member-list-header {
+  padding: 8px 12px; color: var(--text-neutral-muted); font-size: 11px;
+  font-weight: 850; letter-spacing: .1em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border-neutral-subtle);
+}
+.member-row { min-height: 68px; padding: 10px 12px; border-radius: 11px; }
+.member-row + .member-row { border-top: 1px solid var(--border-neutral-subtle); }
+.member-row:hover, .member-row:focus-within { background: var(--bg-accent-surface); }
+.member-row.skeleton { display: block; min-height: 56px; }
+.member-list-user { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
+.member-list-cell { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.member-row .row-copy { display: grid; gap: 3px; min-width: 0; text-align: left; }
+.member-row .row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.member-row .row-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+
+/* Fallo de carga: mismo formato que el estado vacío, en tono de error. */
+.empty-icon.error { background: var(--bg-danger-surface); color: var(--text-danger-muted); }
+.load-failed p { max-width: 46ch; color: var(--text-neutral-muted); }
+
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .team-grid { grid-template-columns: 1fr; }
+  .team-list { overflow: visible; }
+  .member-list-header { display: none; }
+  .member-row { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 9px 12px; }
+  .member-list-user { grid-column: 1; }
+  .member-row > app-row-actions-menu { grid-column: 2; grid-row: 1; align-self: start; }
+  .member-list-cell { grid-column: 1 / -1; }
+  .member-list-cell::before { content: attr(data-label) ': '; color: var(--text-neutral-muted); font-size: 11px; font-weight: 850; text-transform: uppercase; }
+}

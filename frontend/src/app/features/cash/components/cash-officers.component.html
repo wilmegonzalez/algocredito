@@ -1,0 +1,77 @@
+<section class="surface officers-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Oficiales de bóveda</h2>
+      <p>Cada oficial administra su propia bóveda. Es una asignación operativa, separada del rol o los permisos.</p>
+    </div>
+    <button class="button secondary" type="button" (click)="assignRequested.emit()">
+      <lucide-icon [img]="icons.UserPlus" [size]="16" /> Asignar oficial
+    </button>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (officers.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>SUCURSAL</th><th>BÓVEDA / MONEDA</th><th>OFICIAL</th><th>ESTADO</th>
+            <th>VIGENCIA</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of officers; track item.id) {
+            <tr>
+              <td><strong>{{ item.branchName }}</strong></td>
+              <td>{{ item.currency }}</td>
+              <td><strong>{{ item.officerName }}</strong></td>
+              <td><app-status-badge [value]="item.status" [label]="item.status === 'ACTIVE' ? 'Habilitado' : 'Deshabilitado'" /></td>
+              <td>
+                @if (vigenciaLabel(item)) {
+                  <small class="vigencia-note">{{ vigenciaLabel(item) }}</small>
+                } @else {
+                  <small>Vigente</small>
+                }
+              </td>
+              <td class="row-actions">
+                @if (item.status === 'ACTIVE') {
+                  <button class="button secondary small" type="button" [disabled]="saving" (click)="requestStatusChange(item, 'DISABLE')">Deshabilitar</button>
+                } @else {
+                  <button class="button secondary small" type="button" [disabled]="saving" (click)="requestStatusChange(item, 'ENABLE')">Habilitar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <app-empty-state [icon]="icons.ShieldCheck" title="Ningún oficial habilitado todavía" message="Asigna a un usuario como oficial de la bóveda de tu sucursal." />
+  }
+</section>
+
+@if (pending) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="officer-status-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="officer-status-title">{{ pending.action === 'DISABLE' ? 'Deshabilitar oficial' : 'Habilitar oficial' }}</h2>
+          <p>{{ pending.assignment.officerName }} · {{ pending.assignment.branchName }}</p>
+        </div>
+        <button class="close-button" type="button" (click)="cancelStatusChange()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="full">Motivo *
+          <textarea [(ngModel)]="reason" name="statusReason" required minlength="3" maxlength="1000" rows="2" placeholder="Explica el motivo del cambio"></textarea>
+        </label>
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="cancelStatusChange()">Cancelar</button>
+        <button class="button primary" type="button" [disabled]="saving || reason.trim().length < reasonMin" (click)="confirmStatusChange()">
+          {{ pending.action === 'DISABLE' ? 'Deshabilitar' : 'Habilitar' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}

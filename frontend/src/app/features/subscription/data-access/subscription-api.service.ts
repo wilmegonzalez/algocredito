@@ -1,0 +1,62 @@
+import { Injectable } from '@angular/core';
+import { ApiClient } from '../../../core/http/api-client';
+import type {
+  AlgoBackPaymentHistory, AlgoBackPaymentSession, BillingOverview,
+  PaymentSessionPurpose, DevSimulationInput,
+  SubscriptionDetails, SubscriptionPlan
+} from '../models/subscription.models';
+
+@Injectable({ providedIn: 'root' })
+export class SubscriptionApiService extends ApiClient {
+  simulate(input: DevSimulationInput | { reset: true }) {
+    return this.http.post(`${this.base}/subscription/dev-simulation`, input);
+  }
+  subscription() {
+    return this.http.get<SubscriptionDetails>(`${this.base}/subscription`);
+  }
+
+  plans() {
+    return this.http.get<SubscriptionPlan[]>(`${this.base}/plans`);
+  }
+
+  billing() {
+    return this.http.get<BillingOverview>(`${this.base}/subscription/billing`);
+  }
+
+  paymentSession(purpose: PaymentSessionPurpose) {
+    return this.http.post<AlgoBackPaymentSession>(
+      `${this.base}/subscription/billing/payment-session`, { purpose }
+    );
+  }
+
+  algoBackPayments() {
+    return this.http.get<AlgoBackPaymentHistory>(
+      `${this.base}/subscription/billing/payments?page=1`
+    );
+  }
+
+  reconcileAlgoBackBilling() {
+    return this.http.post<BillingOverview>(
+      `${this.base}/subscription/billing/reconcile`, {}
+    );
+  }
+
+  changePlan(planId: string, billingCycle: 'MONTHLY' | 'YEARLY') {
+    return this.http.post<BillingOverview>(`${this.base}/subscription/billing/plan`, {
+      planId, billingCycle, apply: 'inmediato'
+    });
+  }
+
+  cancelPlan(reason?: string) {
+    return this.http.post<BillingOverview>(
+      `${this.base}/subscription/billing/plan/cancel`, reason ? { reason } : {}
+    );
+  }
+
+  resumePlan(reason?: string) {
+    return this.http.post<BillingOverview>(
+      `${this.base}/subscription/billing/plan/resume`, reason ? { reason } : {}
+    );
+  }
+
+}

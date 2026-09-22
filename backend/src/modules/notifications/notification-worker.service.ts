@@ -1,0 +1,542 @@
+import { config } from '../../core/config/environment.js';
+import {
+  annotateWorkerContext,
+  isShutdownNoise,
+  startWorkerLoop,
+  workersAreStopping
+} from '../../shared/worker-lifecycle.js';
+import { isDatabaseUnavailable } from '../../core/database/connection.js';
+import type { PoolClient } from 'pg';
+import { repository } from '../../core/database/repository.js';
+import {
+  NOTIFICATION_EVENT_CATALOG,
+  type NotificationAudience,
+  type NotificationEventType
+} from './notification-events.js';
+import {
+  InAppNotificationChannel,
+  PushQueueNotificationChannel,
+  type NotificationDelivery
+} from './notification-channel.js';
+import { FirebasePushTransport } from './firebase-push.transport.js';
+import { decryptPushToken } from './push-token.crypto.js';
+import { ensureNotificationSettings } from './notifications.repository.js';
+import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+
+const channels = [new InAppNotificationChannel(), new PushQueueNotificationChannel()];
+const pushTransport = new FirebasePushTransport();
+const defaults = new Map(
+  NOTIFICATION_EVENT_CATALOG.map((item) => [
+    item.eventType,
+    item.defaultAudiences
+  ])
+);
+
+async function assignedUserFor(
+  client: PoolClient,
+  event: NotificationDelivery
+): Promise<string | null> {
+  if (event.assigned_user_id) return event.assigned_user_id;
+  const loanId = event.resource_type === 'loan'
+    ? event.resource_id
+    : typeof event.metadata?.loanId === 'string'
+      ? event.metadata.loanId
+      : null;
+  if (loanId) {
+    const loan = await client.query(
+      `SELECT assigned_to FROM loans WHERE tenant_id = $1 AND id = $2`,
+      [event.tenant_id, loanId]
+    );
+    return loan.rows[0]?.assigned_to ?? null;
+  }
+  if (event.resource_type === 'client' && event.resource_id) {
+    const clientResult = await client.query(
+      `SELECT assigned_to FROM clients WHERE tenant_id = $1 AND id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    return clientResult.rows[0]?.assigned_to ?? null;
+  }
+  return null;
+}
+
+async function processTenantOutbox(tenantId: string): Promise<number> {
+  return repository.withTenant(tenantId, async (client) => {
+    // La empresa pudo desaparecer entre que se listó y le llegó el turno.
+    // Sin esto, la primera escritura fallaba por llave foránea y el error se
+    // repetía en cada vuelta del trabajo.
+    if (!await tenantStillExists(client, tenantId)) return 0;
+    await ensureNotificationSettings(client, tenantId);
+    const eventResult = await client.query<NotificationDelivery>(
+      `SELECT *
+       FROM notification_outbox
+       WHERE tenant_id = $1
+         AND status IN ('PENDING', 'FAILED')
+         AND available_at <= CURRENT_TIMESTAMP
+         AND attempts < 8
+       ORDER BY created_at, id
+       LIMIT 30
+       FOR UPDATE SKIP LOCKED`,
+      [tenantId]
+    );
+    let processed = 0;
+    for (const event of eventResult.rows) {
+      try {
+        await client.query(
+          `UPDATE notification_outbox
+           SET status = 'PROCESSING', attempts = attempts + 1, last_error = NULL
+           WHERE tenant_id = $1 AND id = $2`,
+          [tenantId, event.id]
+        );
+        const settingResult = await client.query(
+          `SELECT enabled, audiences
+           FROM notification_event_settings
+           WHERE tenant_id = $1 AND event_type = $2`,
+          [tenantId, event.event_type]
+        );
+        const setting = settingResult.rows[0];
+        const enabled = setting?.enabled ?? true;
+        const audiences = (setting?.audiences
+          ?? defaults.get(event.event_type as NotificationEventType)
+          ?? []) as NotificationAudience[];
+        if (enabled) {
+          event.assigned_user_id = await assignedUserFor(client, event);
+          for (const channel of channels) {
+            await channel.deliver(client, event, audiences);
+          }
+        }
+        await client.query(
+          `UPDATE notification_outbox
+           SET status = 'PROCESSED', processed_at = CURRENT_TIMESTAMP
+           WHERE tenant_id = $1 AND id = $2`,
+          [tenantId, event.id]
+        );
+        processed += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Error desconocido';
+        await client.query(
+          `UPDATE notification_outbox
+           SET status = 'FAILED',
+               available_at = CURRENT_TIMESTAMP
+                 + make_interval(secs => LEAST(300, attempts * 10)),
+               last_error = $3
+           WHERE tenant_id = $1 AND id = $2`,
+          [tenantId, event.id, message.slice(0, 500)]
+        );
+      }
+    }
+    return processed;
+  });
+}
+
+/**
+ * Si la empresa sigue existiendo dentro de esta transacción.
+ *
+ * `processNotificationOutbox` toma la lista de empresas de una vez y luego las
+ * recorre una por una. Entre que se hizo esa lista y le llega el turno a una,
+ * la empresa puede haber desaparecido —la borra un administrador, o la retira
+ * una limpieza—. La primera escritura sobre ella era entonces
+ * `ensureNotificationSettings`, que fallaba con:
+ *
+ *   insert or update on table "notification_event_settings" violates foreign
+ *   key constraint "notification_event_settings_tenant_id_fkey"
+ *
+ * Y ese error, repetido en cada vuelta del trabajo, parecía un fallo del
+ * módulo de notificaciones cuando lo único que pasaba es que la empresa ya no
+ * está. No hay nada que notificar para quien no existe.
+ *
+ * La comprobación va **dentro** de la transacción de la empresa, no antes:
+ * comprobarlo fuera dejaría la misma ventana que se quiere cerrar.
+ */
+async function tenantStillExists(
+  client: PoolClient,
+  tenantId: string
+): Promise<boolean> {
+  const result = await client.query(
+    'SELECT 1 FROM organizations WHERE id = $1',
+    [tenantId]
+  );
+  return result.rowCount === 1;
+}
+
+async function queueTenantScheduledEvents(
+  client: PoolClient,
+  tenantId: string
+): Promise<void> {
+  // La empresa pudo desaparecer entre que se listó y le llegó el turno.
+  if (!await tenantStillExists(client, tenantId)) return;
+  await ensureNotificationSettings(client, tenantId);
+  const advanceResult = await client.query(
+    `SELECT event_type, advance_days
+     FROM notification_event_settings
+     WHERE tenant_id = $1
+       AND event_type = ANY($2::text[])`,
+    [
+      tenantId,
+      [
+        'INSTALLMENT_DUE_SOON',
+        'PAYMENT_PROMISE_DUE',
+        'COLLECTION_TASK_DUE'
+      ]
+    ]
+  );
+  const advanceDays = new Map<string, number>(
+    advanceResult.rows.map((row) => [
+      row.event_type,
+      Number(row.advance_days)
+    ])
+  );
+  const installmentAdvanceDays =
+    advanceDays.get('INSTALLMENT_DUE_SOON') ?? 3;
+  const promiseAdvanceDays =
+    advanceDays.get('PAYMENT_PROMISE_DUE') ?? 1;
+  const collectionAdvanceDays =
+    advanceDays.get('COLLECTION_TASK_DUE') ?? 1;
+  await client.query(
+    `INSERT INTO notification_outbox (
+       tenant_id, event_type, aggregate_type, aggregate_id,
+       assigned_user_id, title, body, resource_type, resource_id,
+       action_url, metadata, deduplication_key
+     )
+     SELECT installment.tenant_id,
+            CASE
+              WHEN installment.due_date < (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1)
+                THEN 'INSTALLMENT_OVERDUE'
+              ELSE 'INSTALLMENT_DUE_SOON'
+            END,
+            'installment', installment.id, loan.assigned_to,
+            CASE
+              WHEN installment.due_date < (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1)
+                THEN 'Cuota vencida'
+              ELSE 'Cuota próxima'
+            END,
+            CASE
+              WHEN installment.due_date < (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1)
+                THEN 'La cuota #' || installment.installment_number
+                     || ' de ' || loan.loan_number || ' está vencida.'
+              ELSE 'La cuota #' || installment.installment_number
+                   || ' de ' || loan.loan_number || ' vence el '
+                   || to_char(installment.due_date, 'DD/MM/YYYY') || '.'
+            END,
+            'loan', loan.id, '/cobranza?prestamo=' || loan.id::text,
+            jsonb_build_object(
+              'loanId', loan.id,
+              'installmentId', installment.id,
+              'dueDate', installment.due_date,
+              'outstandingAmount', installment.total_amount - installment.paid_amount
+            ),
+            CASE
+              WHEN installment.due_date < (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1)
+                THEN 'installment-overdue:'
+              ELSE 'installment-due-soon:'
+            END || installment.id::text || ':' || installment.due_date::text
+     FROM installments installment
+     JOIN loans loan
+       ON loan.tenant_id = installment.tenant_id
+      AND loan.id = installment.loan_id
+     WHERE installment.tenant_id = $1
+       AND installment.is_active = true
+       AND installment.status <> 'PAID'
+       AND installment.total_amount > installment.paid_amount
+       AND installment.due_date <= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) + $2::integer
+       -- Cota inferior: sin ella esto recorría toda cuota impaga de la
+       -- historia en cada ciclo. Lo anterior a la ventana ya generó su aviso
+       -- —la clave de deduplicación lleva la fecha de vencimiento— así que
+       -- mirarlo otra vez solo produce filas que ON CONFLICT descarta.
+       AND installment.due_date >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) - $3::integer
+       AND loan.status::text IN (${LIVE_LOAN_STATUSES_SQL})
+     ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
+    [tenantId, installmentAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+  );
+  await client.query(
+    `INSERT INTO notification_outbox (
+       tenant_id, event_type, aggregate_type, aggregate_id,
+       assigned_user_id, title, body, resource_type, resource_id,
+       action_url, metadata, deduplication_key
+     )
+     SELECT promise.tenant_id, 'PAYMENT_PROMISE_DUE',
+            'payment_promise', promise.id, loan.assigned_to,
+            'Promesa de pago próxima',
+            'La promesa de pago de ' || loan.currency || ' '
+              || promise.promised_amount::text || ' vence el '
+              || to_char(promise.promised_date, 'DD/MM/YYYY') || '.',
+            'loan', loan.id, '/cobranza?prestamo=' || loan.id::text,
+            jsonb_build_object(
+              'loanId', loan.id, 'promiseId', promise.id,
+              'promisedDate', promise.promised_date
+            ),
+            'payment-promise-due:' || promise.id::text
+              || ':' || promise.promised_date::text
+     FROM payment_promises promise
+     JOIN loans loan
+       ON loan.tenant_id = promise.tenant_id AND loan.id = promise.loan_id
+     WHERE promise.tenant_id = $1
+       AND promise.status = 'PENDING'
+       AND promise.promised_date <= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) + $2::integer
+       AND promise.promised_date >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) - $3::integer
+     ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
+    [tenantId, promiseAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+  );
+  await client.query(
+    `INSERT INTO notification_outbox (
+       tenant_id, event_type, aggregate_type, aggregate_id,
+       assigned_user_id, title, body, resource_type, resource_id,
+       action_url, metadata, deduplication_key
+     )
+     SELECT action.tenant_id, 'COLLECTION_TASK_DUE',
+            'collection_action', action.id, loan.assigned_to,
+            'Seguimiento de cobranza',
+            'La gestión de seguimiento de ' || loan.loan_number
+              || ' corresponde al ' || to_char(action.next_follow_up_date, 'DD/MM/YYYY') || '.',
+            'loan', loan.id, '/cobranza?prestamo=' || loan.id::text,
+            jsonb_build_object(
+              'loanId', loan.id, 'collectionActionId', action.id,
+              'nextFollowUpDate', action.next_follow_up_date
+            ),
+            'collection-follow-up:' || action.id::text
+              || ':' || action.next_follow_up_date::text
+     FROM collection_actions action
+     JOIN loans loan
+       ON loan.tenant_id = action.tenant_id AND loan.id = action.loan_id
+     WHERE action.tenant_id = $1
+       AND action.next_follow_up_date IS NOT NULL
+       AND action.next_follow_up_date
+         <= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) + $2::integer
+       AND action.next_follow_up_date >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) - $3::integer
+     ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
+    [tenantId, collectionAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+  );
+}
+
+async function tenantIds(): Promise<string[]> {
+  const result = await repository.query(
+    `SELECT id FROM organizations WHERE is_active = true ORDER BY id`
+  );
+  return result.rows.map((row) => row.id);
+}
+
+export async function processNotificationOutbox(): Promise<number> {
+  let total = 0;
+  for (const tenantId of await tenantIds()) {
+    // El cierre corta aquí: seguir pidiéndole empresas a un pool cerrado
+    // llenaba el registro de errores que solo decían que ya cerró.
+    if (workersAreStopping()) break;
+    annotateWorkerContext({ tenantId, operation: 'outbox' });
+    total += await processTenantOutbox(tenantId);
+  }
+  return total;
+}
+
+type ClaimedPush = {
+  id: string;
+  deviceId: string;
+  tokenCiphertext: string;
+  notificationId: string;
+  eventType: string;
+  title: string;
+  actionUrl: string | null;
+  resourceType: string | null;
+  resourceId: string | null;
+};
+
+async function claimTenantPush(tenantId: string): Promise<ClaimedPush[]> {
+  return repository.withTenant(tenantId, async (client) => {
+    // Recupera reclamos abandonados si el proceso murió durante el envío.
+    await client.query(
+      `UPDATE notification_push_deliveries
+       SET status = 'FAILED', available_at = CURRENT_TIMESTAMP,
+           processing_started_at = NULL, last_error = 'Reclamo expirado'
+       WHERE tenant_id = $1 AND status = 'PROCESSING'
+         AND processing_started_at < CURRENT_TIMESTAMP - interval '5 minutes'`,
+      [tenantId]
+    );
+    const result = await client.query<ClaimedPush>(
+      `WITH candidates AS (
+         SELECT delivery.id
+         FROM notification_push_deliveries delivery
+         JOIN mobile_push_devices device
+           ON device.id = delivery.device_id
+          AND device.tenant_id = delivery.tenant_id
+         JOIN auth_sessions session
+           ON session.id = device.auth_session_id
+          AND session.tenant_id = device.tenant_id
+         WHERE delivery.tenant_id = $1
+           AND delivery.status IN ('PENDING', 'FAILED')
+           AND delivery.available_at <= CURRENT_TIMESTAMP
+           AND delivery.attempts < 8
+           AND device.is_active = true
+           AND session.revoked_at IS NULL
+           AND session.expires_at > CURRENT_TIMESTAMP
+           AND session.client_type = 'mobile'
+         ORDER BY delivery.created_at
+         LIMIT 30
+         FOR UPDATE OF delivery SKIP LOCKED
+       ), claimed AS (
+         UPDATE notification_push_deliveries delivery
+         SET status = 'PROCESSING', attempts = attempts + 1,
+             processing_started_at = CURRENT_TIMESTAMP, last_error = NULL
+         FROM candidates
+         WHERE delivery.id = candidates.id
+         RETURNING delivery.*
+       )
+       SELECT claimed.id, device.id AS "deviceId",
+              device.token_ciphertext AS "tokenCiphertext",
+              notification.id AS "notificationId",
+              notification.event_type AS "eventType",
+              notification.title,
+              notification.action_url AS "actionUrl",
+              notification.resource_type AS "resourceType",
+              notification.resource_id::text AS "resourceId"
+       FROM claimed
+       JOIN mobile_push_devices device ON device.id = claimed.device_id
+       JOIN notifications notification ON notification.id = claimed.notification_id`,
+      [tenantId]
+    );
+    return result.rows;
+  });
+}
+
+async function finishPush(
+  tenantId: string,
+  item: ClaimedPush,
+  result: Awaited<ReturnType<FirebasePushTransport['send']>>
+): Promise<void> {
+  await repository.withTenant(tenantId, async (client) => {
+    if (result.sent) {
+      await client.query(
+        `UPDATE notification_push_deliveries
+         SET status = 'SENT', sent_at = CURRENT_TIMESTAMP,
+             processing_started_at = NULL, provider_message_id = $3
+         WHERE tenant_id = $1 AND id = $2 AND status = 'PROCESSING'`,
+        [tenantId, item.id, result.providerMessageId]
+      );
+      return;
+    }
+    await client.query(
+      `UPDATE notification_push_deliveries
+       SET status = $3,
+           available_at = CURRENT_TIMESTAMP
+             + make_interval(secs => LEAST(300, attempts * 15)),
+           processing_started_at = NULL, last_error = $4
+       WHERE tenant_id = $1 AND id = $2 AND status = 'PROCESSING'`,
+      [tenantId, item.id, result.permanent ? 'SKIPPED' : 'FAILED', result.error]
+    );
+    if (result.permanent) {
+      await client.query(
+        `UPDATE mobile_push_devices SET is_active = false
+         WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, item.deviceId]
+      );
+    }
+  });
+}
+
+export async function processPushDeliveries(): Promise<number> {
+  if (!pushTransport.enabled) return 0;
+  let total = 0;
+  for (const tenantId of await tenantIds()) {
+    if (workersAreStopping()) break;
+    annotateWorkerContext({ tenantId, operation: 'push' });
+    for (const item of await claimTenantPush(tenantId)) {
+      let result: Awaited<ReturnType<FirebasePushTransport['send']>>;
+      try {
+        result = await pushTransport.send({
+          token: decryptPushToken(item.tokenCiphertext),
+          notificationId: item.notificationId,
+          eventType: item.eventType,
+          title: item.title,
+          actionUrl: item.actionUrl,
+          resourceType: item.resourceType,
+          resourceId: item.resourceId
+        });
+      } catch (error) {
+        result = {
+          sent: false,
+          permanent: true,
+          error: error instanceof Error ? error.message.slice(0, 300) : 'Token inválido'
+        };
+      }
+      await finishPush(tenantId, item, result);
+      total += 1;
+    }
+  }
+  return total;
+}
+
+export async function queueScheduledNotifications(): Promise<void> {
+  // ------------------------------------------------------------------------
+  // Una empresa que falla no puede dejar sin notificaciones a las demás.
+  //
+  // Antes este bucle no capturaba nada: la primera empresa cuya consulta
+  // agotaba `statement_timeout` abortaba la vuelta entera, y ninguna de las
+  // siguientes generaba sus avisos. En el registro solo salía «No se pudieron
+  // generar las notificaciones programadas» una vez, sin decir de quién, así
+  // que parecía un fallo global cuando era una sola empresa con muchas cuotas
+  // vencidas.
+  //
+  // Ahora cada empresa se aísla: la que falle se anota con su identificador y
+  // el recorrido sigue. Al final se resume cuántas fallaron, porque un error
+  // por empresa repetido cada ciclo se pierde entre el ruido.
+  // ------------------------------------------------------------------------
+  const fallidas: string[] = [];
+  for (const tenantId of await tenantIds()) {
+    // El cierre corta aquí: seguir pidiéndole conexiones a un pool cerrado
+    // llenaba el registro de errores que solo decían que ya cerró.
+    if (workersAreStopping()) break;
+    annotateWorkerContext({ tenantId, operation: 'schedule' });
+    try {
+      await repository.withTenant(tenantId, (client) =>
+        queueTenantScheduledEvents(client, tenantId)
+      );
+    } catch (error) {
+      if (isShutdownNoise(error)) break;
+      // Si la base no responde, seguir con la siguiente empresa solo suma
+      // esperas: se corta la pasada y el bucle vuelve más tarde.
+      if (isDatabaseUnavailable(error)) throw error;
+      fallidas.push(tenantId);
+      console.error(
+        `No se pudieron generar las notificaciones programadas de la empresa ${tenantId}.`,
+        error
+      );
+    }
+  }
+  if (fallidas.length > 0) {
+    console.error(
+      `Notificaciones programadas: ${fallidas.length} empresa(s) fallaron `
+      + 'en este ciclo. Las demás se generaron con normalidad.'
+    );
+  }
+}
+
+export function startNotificationWorkers(): () => Promise<void> {
+  // Dos bucles, cada uno sin solaparse consigo mismo: el despacho del outbox
+  // (y de las entregas push que genera) cada pocos segundos y la generación
+  // de avisos programados cada cuarto de hora. Si coinciden, comparten el
+  // pool como cualquier otro par de trabajos; el outbox reclama con
+  // `SKIP LOCKED`, así que no se pisan.
+  const dispatch = startWorkerLoop({
+    name: 'notifications-dispatch',
+    intervalMs: 5_000,
+    run: async () => {
+      await processNotificationOutbox();
+      await processPushDeliveries();
+    }
+  });
+  const schedule = startWorkerLoop({
+    name: 'notifications-schedule',
+    intervalMs: 15 * 60_000,
+    run: queueScheduledNotifications
+  });
+  return async () => {
+    await Promise.all([dispatch.stop(), schedule.stop()]);
+  };
+}

@@ -1,0 +1,13 @@
+/*
+  Nombre y dato secundario en líneas distintas.
+
+  Sin esto, `small` se dibuja en la misma línea que `strong` y la celda se
+  lee «juan joseSucursal principal» o «wilmeDOP», pegados y sin sentido.
+*/
+.cashiers-surface .data-table td strong { display: block; }
+.cashiers-surface .data-table td small { display: block; color: var(--text-soft); }
+
+.cashiers-surface { margin-top: 24px; }
+
+.row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.vigencia-note { display: block; margin-top: 2px; color: var(--text-warning-strong); }

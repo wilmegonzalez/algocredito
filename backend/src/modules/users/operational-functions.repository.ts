@@ -1,0 +1,158 @@
+import type { PoolClient } from 'pg';
+
+export type OperationalFunctionCode =
+  | 'GENERAL'
+  | 'CASHIER'
+  | 'CASH_OFFICER'
+  | 'BUSINESS_OFFICER';
+
+type AssignmentInput = {
+  tenantId: string;
+  userId: string;
+  functionCode: OperationalFunctionCode;
+  branchId?: string | null;
+  effectiveFrom: string;
+  effectiveUntil?: string | null;
+  reason: string;
+  actorId: string;
+};
+
+export class OperationalFunctionError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status = 422
+  ) {
+    super(message);
+  }
+}
+
+export async function active(client: PoolClient, tenantId: string, userId: string) {
+  const result = await client.query(
+    `SELECT id, function_code AS "functionCode", branch_id AS "branchId",
+            effective_from AS "effectiveFrom", effective_until AS "effectiveUntil"
+       FROM operational_function_assignments
+      WHERE tenant_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+      ORDER BY effective_from DESC, assigned_at DESC
+      LIMIT 1 FOR UPDATE`,
+    [tenantId, userId]
+  );
+  return result.rows[0] ?? null;
+}
+
+/** Canonical source for the effective operational function. RBAC is separate. */
+export async function assign(
+  client: PoolClient,
+  input: AssignmentInput
+) {
+  // GENERAL is the neutral projection. Retire it before specializing; the
+  // database trigger rejects every other overlapping effective function.
+  await client.query(
+    `UPDATE operational_function_assignments
+        SET status = 'INACTIVE', effective_until = LEAST(COALESCE(effective_until, $3::date), $3::date),
+            ended_by = $4, ended_at = CURRENT_TIMESTAMP, ended_reason = $5
+      WHERE tenant_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+        AND function_code = 'GENERAL'`,
+    [input.tenantId, input.userId, input.effectiveFrom, input.actorId,
+      `Cambio a ${input.functionCode}: ${input.reason}`]
+  );
+  const result = await client.query(
+    `INSERT INTO operational_function_assignments
+       (tenant_id, user_id, function_code, branch_id, effective_from, effective_until, reason, assigned_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     RETURNING id, tenant_id AS "tenantId", user_id AS "userId", function_code AS "functionCode",
+       branch_id AS "branchId", status, effective_from AS "effectiveFrom", effective_until AS "effectiveUntil"`,
+    [input.tenantId, input.userId, input.functionCode, input.branchId ?? null,
+      input.effectiveFrom, input.effectiveUntil ?? null, input.reason, input.actorId]
+  );
+  if (input.functionCode === 'CASHIER') {
+    await client.query(
+      `SELECT ensure_cashier_identity_132($1::uuid, $2::uuid)`,
+      [input.tenantId, input.userId]
+    );
+  }
+  await client.query(
+    `UPDATE memberships SET operational_type = $3
+      WHERE tenant_id = $1 AND user_id = $2`,
+    [input.tenantId, input.userId, input.functionCode]
+  );
+  return result.rows[0];
+}
+
+/**
+ * Cambia función efectiva dentro de transacción tenant. No toca Caja/Bóveda:
+ * esas asignaciones físicas conservan sus propios bloqueos y ciclos.
+ */
+export async function transition(client: PoolClient, input: AssignmentInput) {
+  const current = await active(client, input.tenantId, input.userId);
+  if (
+    current?.functionCode === input.functionCode
+    && current.branchId === (input.branchId ?? null)
+    && current.effectiveFrom === input.effectiveFrom
+    && current.effectiveUntil === (input.effectiveUntil ?? null)
+  ) {
+    if (input.functionCode === 'CASHIER') {
+      await client.query(`SELECT ensure_cashier_identity_132($1::uuid, $2::uuid)`, [input.tenantId, input.userId]);
+    }
+    return { assignment: current, previousFunction: current.functionCode, idempotent: true };
+  }
+
+  if (current) {
+    await client.query(
+      `UPDATE operational_function_assignments
+          SET status = 'INACTIVE', effective_until = LEAST(COALESCE(effective_until, $3::date), $3::date),
+              ended_by = $4, ended_at = CURRENT_TIMESTAMP, ended_reason = $5
+        WHERE id = $1 AND tenant_id = $2`,
+      [current.id, input.tenantId, input.effectiveFrom, input.actorId,
+        `Cambio de función a ${input.functionCode}: ${input.reason}`]
+    );
+  }
+  try {
+    const assignment = await assign(client, input);
+    return { assignment, previousFunction: current?.functionCode ?? 'GENERAL', idempotent: false };
+  } catch (error: any) {
+    if (error?.code === '23P01') {
+      throw new OperationalFunctionError(
+        'OPERATIONAL_FUNCTION_OVERLAP',
+        'Ya existe una función operativa vigente que se solapa con esta vigencia.',
+        409
+      );
+    }
+    throw error;
+  }
+}
+
+export async function finish(
+  client: PoolClient,
+  input: { tenantId: string; userId: string; functionCode: OperationalFunctionCode; actorId: string; reason: string }
+) {
+  const result = await client.query(
+    `UPDATE operational_function_assignments
+        SET status = 'INACTIVE', effective_until = COALESCE(effective_until, CURRENT_DATE),
+            ended_by = $4, ended_at = CURRENT_TIMESTAMP, ended_reason = $5
+      WHERE tenant_id = $1 AND user_id = $2 AND function_code = $3 AND status = 'ACTIVE'
+      RETURNING id`,
+    [input.tenantId, input.userId, input.functionCode, input.actorId, input.reason]
+  );
+  await client.query(
+    `UPDATE memberships SET operational_type = 'GENERAL'
+      WHERE tenant_id = $1 AND user_id = $2`,
+    [input.tenantId, input.userId]
+  );
+  if (result.rowCount) {
+    await assign(client, {
+      tenantId: input.tenantId, userId: input.userId, functionCode: 'GENERAL',
+      effectiveFrom: new Date().toISOString().slice(0, 10), reason: 'Función general tras finalizar: ' + input.reason,
+      actorId: input.actorId
+    });
+  }
+  return result.rowCount ?? 0;
+}
+
+export async function identityCode(client: PoolClient, tenantId: string, userId: string) {
+  const result = await client.query<{ cashierCode: string }>(
+    `SELECT cashier_code AS "cashierCode" FROM cashier_identities_132 WHERE tenant_id = $1 AND user_id = $2`,
+    [tenantId, userId]
+  );
+  return result.rows[0]?.cashierCode ?? null;
+}

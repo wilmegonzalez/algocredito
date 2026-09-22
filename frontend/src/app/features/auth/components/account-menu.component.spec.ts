@@ -1,0 +1,215 @@
+import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { DpopService } from '../../../core/dpop.service';
+import { SessionService } from '../../../core/session.service';
+import { ToastService } from '../../../core/toast.service';
+import type { Session } from '../../../shared/models/auth-session.models';
+import { AuthApiService } from '../data-access/auth-api.service';
+import type { MfaChallenge, OrganizationOption } from '../models/auth.models';
+import { AccountMenuComponent } from './account-menu.component';
+
+const currentSession: Session = {
+  accessToken: 'access-token',
+  accessTokenExpiresAt: '2026-08-01T22:00:00.000Z',
+  dpopNonce: 'nonce',
+  user: {
+    id: 'user-1',
+    name: 'Usuario Demo',
+    username: 'usuario.demo',
+    email: 'demo@example.com'
+  },
+  organization: {
+    id: 'tenant-1',
+    name: 'Finanzas Demo',
+    slug: 'finanzas-demo',
+    currency: 'DOP',
+    timezone: 'America/Santo_Domingo',
+    policies: {
+      requireClientDocument: false,
+      requireClientEmail: false,
+      requireClientAddress: false,
+      requireClientApproval: true,
+      ownerAutoApproveClients: true,
+      minimumLoanAmount: 1,
+      maximumLoanAmount: 1_000_000,
+      defaultInterestRate: 20,
+      defaultPaymentFrequency: 'MONTHLY',
+      allowPrincipalPrepayments: true,
+      requireLoanApproval: true,
+      ownerAutoApproveLoans: true,
+      minimumLoanApprovals: 1,
+      doubleApprovalAbove: null,
+      requireOwnerApprovalAbove: null,
+      maxSessionDurationMinutes: 240,
+      accessScheduleEnabled: false,
+      accessStartTime: '08:00',
+      accessEndTime: '17:00',
+      accessDays: [1, 2, 3, 4, 5],
+      requireMfaForAllUsers: false
+    }
+  },
+  membershipId: 'membership-1',
+  role: 'OWNER',
+  roleId: 'role-1',
+  roleCode: 'OWNER',
+  roleName: 'Propietario',
+  permissions: ['*'],
+  authVersion: 1,
+  requiresPasswordChange: false,
+  currentSessionId: 'session-1',
+  sessionDurationMinutes: 240,
+  sessionExpiresAt: '2026-08-01T22:00:00.000Z',
+  deployment: {
+    deploymentMode: 'CLOUD',
+    tenancyMode: 'MULTI_TENANT',
+    publicRegistrationEnabled: true,
+    organizationSelectionEnabled: true,
+    subscriptionsEnabled: true
+  }
+};
+
+describe('AccountMenuComponent', () => {
+  const organizations: OrganizationOption[] = [
+    {
+      id: 'tenant-1',
+      membershipId: 'membership-1',
+      name: 'Finanzas Demo',
+      slug: 'finanzas-demo',
+      currency: 'DOP',
+      role: 'OWNER'
+    },
+    {
+      id: 'tenant-2',
+      membershipId: 'membership-2',
+      name: 'Crédito Norte',
+      slug: 'credito-norte',
+      currency: 'DOP',
+      role: 'ADMIN'
+    }
+  ];
+  let sessionValue: Session;
+  let organizationsRequest: jasmine.Spy;
+  let switchOrganization: jasmine.Spy;
+  let logoutRequest: jasmine.Spy;
+  let clearSession: jasmine.Spy;
+  let saveSession: jasmine.Spy;
+  let setPendingMfaChallenge: jasmine.Spy;
+  let clearBranchSelection: jasmine.Spy;
+  let confirmationAsk: jasmine.Spy;
+  let removeKey: jasmine.Spy;
+  let toastSuccess: jasmine.Spy;
+  let toastError: jasmine.Spy;
+
+  beforeEach(async () => {
+    sessionValue = currentSession;
+    organizationsRequest = jasmine.createSpy('organizations').and.returnValue(of(organizations));
+    switchOrganization = jasmine.createSpy('switchOrganization');
+    logoutRequest = jasmine.createSpy('logout').and.returnValue(of(void 0));
+    clearSession = jasmine.createSpy('clear');
+    saveSession = jasmine.createSpy('save');
+    setPendingMfaChallenge = jasmine.createSpy('setPendingMfaChallenge');
+    clearBranchSelection = jasmine.createSpy('clearSelection');
+    confirmationAsk = jasmine.createSpy('ask').and.resolveTo(true);
+    removeKey = jasmine.createSpy('removeKey').and.resolveTo();
+    toastSuccess = jasmine.createSpy('success');
+    toastError = jasmine.createSpy('error');
+
+    await TestBed.configureTestingModule({
+      imports: [AccountMenuComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: SessionService,
+          useValue: {
+            session: () => sessionValue,
+            clear: clearSession,
+            save: saveSession,
+            setPendingMfaChallenge
+          }
+        },
+        {
+          provide: AuthApiService,
+          useValue: {
+            organizations: organizationsRequest,
+            switchOrganization,
+            logout: logoutRequest
+          }
+        },
+        { provide: BranchSelectionService, useValue: { clearSelection: clearBranchSelection } },
+        { provide: ConfirmationService, useValue: { ask: confirmationAsk } },
+        { provide: DpopService, useValue: { removeKey } },
+        { provide: ToastService, useValue: { success: toastSuccess, error: toastError } }
+      ]
+    }).compileComponents();
+  });
+
+  it('carga empresas habilitadas y muestra identidad actual', () => {
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.account-switch') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(organizationsRequest).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.userInitials).toBe('UD');
+    expect(fixture.componentInstance.organizationInitial).toBe('F');
+    expect(fixture.nativeElement.textContent).toContain('Usuario Demo');
+    expect(fixture.nativeElement.textContent).toContain('Crédito Norte');
+  });
+
+  it('cierra el menú con Escape y al hacer clic fuera', () => {
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.open = true;
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(fixture.componentInstance.open).toBeFalse();
+
+    fixture.componentInstance.open = true;
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(fixture.componentInstance.open).toBeFalse();
+  });
+
+  it('redirige al flujo MFA al cambiar hacia una empresa protegida', () => {
+    const challenge: MfaChallenge = {
+      requiresMfa: true,
+      requiresMfaEnrollment: false,
+      preAuthToken: 'pre-auth',
+      expiresAt: '2026-08-01T18:05:00.000Z',
+      organization: { id: 'tenant-2', name: 'Crédito Norte' }
+    };
+    switchOrganization.and.returnValue(of(challenge));
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    fixture.detectChanges();
+
+    fixture.componentInstance.switchTenant(organizations[1]);
+
+    expect(clearBranchSelection).toHaveBeenCalledTimes(1);
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(setPendingMfaChallenge).toHaveBeenCalledOnceWith(challenge);
+    expect(navigate).toHaveBeenCalledOnceWith(['/acceso']);
+    expect(fixture.componentInstance.switchingTenant).toBeFalse();
+  });
+
+  it('confirma cierre, revoca sesión local y elimina clave DPoP', fakeAsync(() => {
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    fixture.detectChanges();
+
+    void fixture.componentInstance.logout();
+    flushMicrotasks();
+
+    expect(confirmationAsk).toHaveBeenCalled();
+    expect(logoutRequest).toHaveBeenCalledTimes(1);
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(removeKey).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledOnceWith(['/acceso']);
+    expect(fixture.componentInstance.loggingOut).toBeFalse();
+  }));
+});

@@ -1,0 +1,53 @@
+# Testing — validación proporcional
+
+Usa primero tests del módulo afectado. Ejecuta suite completa solo para cambio
+transversal, release, migration crítica, seguridad, dinero o evidencia de
+regresión amplia.
+
+## Comandos reales
+
+```bash
+# Backend: unit/contrato sin DB real
+cd outputs/algocredito-backend
+npm run test:build
+npm run build
+
+# Backend/PostgreSQL real: aislado, obligatorio para RLS/concurrencia/migrations
+# APP_TEST_DATABASE_URL debe apuntar solo a algocredito_test y ser distinta a DATABASE_URL.
+APP_TEST_DATABASE_URL='postgresql://…/algocredito_test' npm run test:postgres
+
+# Frontend
+cd ../algocredito-frontend
+npm run typecheck
+npm test -- --watch=false --browsers=ChromeHeadless
+npm run build -- --configuration production
+npm run e2e
+
+# Deployment / baseline
+cd ../../
+bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/migration-matrix.test.sh
+```
+
+E2E requiere API `localhost:3000`, Angular `localhost:4200` y DB controlada.
+Detalle: [e2e/README.md](../outputs/algocredito-frontend/e2e/README.md).
+
+## Matriz
+
+| Cambio | Mínimo |
+| --- | --- |
+| Visual Angular | specs afectadas, typecheck, build |
+| API/contrato | backend unit/contrato, build, frontend afectado |
+| DB/migración | PostgreSQL, preflight/verify, fresh-install o matriz según alcance |
+| Financiero/Caja/Contabilidad | tests de dominio, PostgreSQL real, integración relacionada, concurrencia si aplica |
+| Tenant/RLS/permisos | PostgreSQL real multi-tenant/RLS + HTTP/servicio afectado |
+| Transversal/release | backend, PostgreSQL, frontend, E2E, deployment, fresh install y matriz |
+
+## Reglas
+
+- No usar DB de desarrollo para tests PostgreSQL.
+- `APP_TEST_DATABASE_URL` es obligatoria y distinta de `DATABASE_URL`.
+- Para invariante PostgreSQL, mocks/unit tests no son evidencia suficiente.
+- No ejecutar toda la matriz por cambio trivial sin dependencia transversal.
+- Documentar resultado real; no convertir suites no ejecutadas en PASS.

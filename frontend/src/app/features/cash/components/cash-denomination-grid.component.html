@@ -1,0 +1,39 @@
+<div class="denomination-grid">
+  <table class="data-table compact">
+    <thead>
+      <tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th></tr>
+    </thead>
+    <tbody>
+      @for (entry of entries; track entry.denominationId) {
+        <tr>
+          <td class="denomination-face"><span>{{ entry.faceValue | number:'1.0-0' }}</span> <small>×</small></td>
+          <td>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              name="qty-{{ entry.denominationId }}"
+              [attr.aria-label]="(entry.kind | label) + ' de ' + money(entry.faceValue, currency)"
+              [(ngModel)]="entry.quantity"
+              (ngModelChange)="quantityChanged()"
+            >
+          </td>
+          <td>{{ money(subtotal(entry), currency) }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <div class="denomination-total" [class.mismatch]="!matchesTarget || difference !== 0" aria-live="polite">
+    <span>Total contado</span>
+    <strong>{{ money(total, currency) }}</strong>
+    @if (expectedAmount !== null) {
+      <span class="target">Esperado {{ money(expectedAmount, currency) }}</span>
+      <span class="count-difference" [attr.data-kind]="difference === 0 ? 'BALANCED' : difference < 0 ? 'SHORTAGE' : 'OVERAGE'">
+        Diferencia {{ money(difference, currency) }} · {{ differenceLabel }}
+      </span>
+    } @else if (targetAmount !== null) {
+      <span class="target">de {{ money(targetAmount, currency) }}</span>
+    }
+  </div>
+</div>

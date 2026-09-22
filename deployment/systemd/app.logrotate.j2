@@ -1,0 +1,32 @@
+{{ app_log_root }}/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 {{ app_app_user }} {{ app_app_group }}
+    su {{ app_app_user }} {{ app_app_group }}
+}
+
+{{ app_log_root }}/deployments.jsonl {
+    monthly
+    rotate 24
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 root {{ app_app_group }}
+    su root {{ app_app_group }}
+}
+
+/var/log/{{ app_slug }}-migrations/migration-*.log {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 root root
+    su root root
+}

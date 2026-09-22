@@ -1,0 +1,543 @@
+---
+# ---------------------------------------------------------------------------
+# Las librerías van primero.
+#
+# Todos los scripts operativos empiezan con `source .../lib/identity.sh`: sin
+# ese archivo no arrancan, fallan en la primera línea. Antes se instalaban los
+# scripts y no la carpeta `lib/`, así que una instalación limpia dejaba diez
+# scripts que no podían ejecutarse. Se descubría al necesitarlos.
+#
+# Se copia el directorio entero y no una lista escrita a mano: una librería
+# nueva entra sola, sin que nadie tenga que acordarse de añadirla aquí.
+# ---------------------------------------------------------------------------
+- name: Crear carpeta de librerías de los scripts
+  ansible.builtin.file:
+    path: "{{ app_scripts_root }}/lib"
+    state: directory
+    owner: root
+    group: root
+    # Legible por todos, escribible solo por root.
+    #
+    # Antes era 0750 del grupo de la aplicación. Desde que compilar tiene su
+    # propia identidad —que a propósito no está en ese grupo— el usuario de
+    # build no podía leer la librería que `build-release.sh` necesita.
+    #
+    # Abrir la lectura no expone nada: estos archivos no contienen ninguna
+    # credencial. Los secretos viven en {{ app_config_root }}, que
+    # sigue siendo 0750, y el entorno dentro es 0640 y 0600. Un script que
+    # dice *dónde* está el secreto no es el secreto.
+    mode: "0755"
+
+- name: Instalar librerías de los scripts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/lib/"
+    dest: "{{ app_scripts_root }}/lib/"
+    owner: root
+    group: root
+    # Sin bit ejecutable: se sourcean, no se ejecutan. Dárselo sugeriría que
+    # se pueden invocar por su cuenta, y no es así.
+    mode: "0644"
+
+# ---------------------------------------------------------------------------
+# `build-release.sh` es el único script que ejecuta el usuario de compilación,
+# y por eso es el único que sale del grupo de la aplicación. Los demás
+# —respaldo, restauración, migraciones— siguen siendo 0750 de ese grupo: el
+# usuario de build no tiene por qué poder invocarlos.
+# ---------------------------------------------------------------------------
+- name: Instalar el script de compilación
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/build-release.sh"
+    dest: "{{ app_scripts_root }}/build-release.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Instalar scripts operativos
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/{{ item }}"
+    dest: "{{ app_scripts_root }}/{{ item }}"
+    owner: root
+    group: "{{ app_app_group }}"
+    mode: "0750"
+  # `deploy.sh` no está en la lista a propósito: deriva la raíz del proyecto de
+  # su propia ubicación y necesita `outputs/` como hermano de `deployment/`.
+  # Instalado aquí buscaría /usr/outputs y fallaría. Se ejecuta desde el árbol
+  # de fuentes: `sudo ./deployment/scripts/deploy.sh`.
+  loop:
+    - activate-release.sh
+    - backup.sh
+    - migrate.sh
+    - preflight.sh
+    - restore.sh
+    - rollback.sh
+    - status.sh
+    - verify.sh
+    - verify-backup-access.sh
+    - production-readiness.sh
+    - verify-installation.sh
+
+- name: Instalar rotación de logs
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../systemd/app.logrotate.j2"
+    dest: "/etc/logrotate.d/{{ app_slug }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Crear entorno runtime seguro
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../env/app.env.j2"
+    dest: "{{ app_env_file }}"
+    owner: root
+    group: "{{ app_app_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Reiniciar API de aplicación
+
+- name: Crear carpeta pública de configuración runtime
+  ansible.builtin.file:
+    path: "/var/www/{{ app_slug }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Crear configuración runtime pública del frontend
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../env/frontend-runtime-config.json.j2"
+    dest: "/var/www/{{ app_slug }}/runtime-config.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Crear entorno exclusivo del respaldo
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../env/backup.env.j2"
+    dest: "{{ app_config_root }}/backup.env"
+    owner: root
+    # Solo root.
+    #
+    # Dentro va la credencial del rol con BYPASSRLS, que lee las filas de todas
+    # las empresas. Con el grupo de la aplicación —como estaba— el proceso Node
+    # podía leerla, y ese proceso es el que está expuesto a internet: bastaba
+    # una lectura arbitraria de archivos para llevarse una credencial que
+    # atraviesa el aislamiento multiempresa.
+    #
+    # El respaldo corre como root y no necesita el grupo: tiene que leer los
+    # documentos privados, que la API escribe con UMask=0077 y quedan en 0600.
+    # Ninguna otra identidad puede leerlos sin aflojar esos permisos, y
+    # aflojarlos para poder respaldar sería peor que el problema que resuelve.
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Crear entorno exclusivo de migraciones
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../env/migration.env.j2"
+    dest: "{{ app_migration_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Registrar major de Node.js administrado
+  ansible.builtin.copy:
+    dest: "{{ app_config_root }}/node-major"
+    content: "{{ app_node_major }}\n"
+    owner: root
+    group: "{{ app_app_group }}"
+    mode: "0644"
+
+- name: Comprobar release existente
+  ansible.builtin.stat:
+    path: "{{ app_app_root }}/releases/{{ app_release_id }}/.ready"
+  register: app_release_ready
+
+- name: Crear staging de fuente
+  ansible.builtin.file:
+    path: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/{{ item }}"
+    state: directory
+    # Del usuario de compilación, que es quien trabaja aquí.
+    #
+    # Al mover el staging al área de compilación se quedó con la propiedad del
+    # usuario de la aplicación y modo 0700: el usuario de build no podía ni
+    # entrar en su propio directorio de trabajo, y `build-release.sh` fallaba
+    # con «No se encontró el backend en la fuente» habiendo copiado todo bien.
+    owner: "{{ app_build_user }}"
+    group: "{{ app_build_group }}"
+    mode: "0750"
+  loop:
+    - algocredito-backend
+    - algocredito-frontend
+    - algocredito-database
+  when: not app_release_ready.stat.exists
+
+- name: Copiar backend al staging Debian
+  ansible.posix.synchronize:
+    src: "{{ app_source_root }}/outputs/algocredito-backend/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-backend/"
+    archive: true
+    delete: true
+    rsync_opts:
+      - "--exclude=node_modules"
+      - "--exclude=dist"
+      - "--exclude=.env"
+      - "--exclude=var"
+  when: not app_release_ready.stat.exists
+
+- name: Copiar frontend al staging Debian
+  ansible.posix.synchronize:
+    src: "{{ app_source_root }}/outputs/algocredito-frontend/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-frontend/"
+    archive: true
+    delete: true
+    rsync_opts:
+      - "--exclude=node_modules"
+      - "--exclude=dist"
+      - "--exclude=.angular"
+      - "--exclude=.env"
+  when: not app_release_ready.stat.exists
+
+- name: Copiar migraciones al staging Debian
+  ansible.posix.synchronize:
+    src: "{{ app_source_root }}/outputs/algocredito-database/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-database/"
+    archive: true
+    delete: true
+    rsync_opts:
+      # `archive/` son volcados históricos de la base: no forman parte del
+      # esquema y no tienen por qué viajar al servidor.
+      - "--include=algocredito_baseline_v*.backup"
+      - "--exclude=*.backup"
+      - "--exclude=archive/"
+      - "--exclude=*.dump"
+      - "--exclude=.DS_Store"
+      - "--exclude=.git"
+  when: not app_release_ready.stat.exists
+
+# Varias pruebas del backend comprueban que el código y los scripts no se
+# contradigan: una lee `../../../deployment/scripts/migrate.sh`. Sin
+# `deployment/` en el staging, `npm test` falla con ENOENT y la instalación se
+# detiene sin que nada esté realmente mal.
+- name: Copiar deployment al staging Debian
+  ansible.posix.synchronize:
+    src: "{{ app_source_root }}/deployment/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/deployment/"
+    archive: true
+    delete: true
+    rsync_opts:
+      - "--exclude=.env"
+      - "--exclude=.env.*"
+      - "--exclude=*.backup"
+      - "--exclude=.DS_Store"
+      - "--exclude=.git"
+      - "--exclude=coverage"
+      - "--exclude=*.pem"
+      - "--exclude=*.key"
+  when: not app_release_ready.stat.exists
+
+- name: Asegurar propiedad del staging
+  ansible.builtin.file:
+    path: "{{ app_build_root }}/tmp/source-{{ app_release_id }}"
+    state: directory
+    owner: "{{ app_build_user }}"
+    group: "{{ app_build_group }}"
+    mode: "0750"
+    recurse: true
+  when: not app_release_ready.stat.exists
+
+- name: Crear carpeta del release
+  ansible.builtin.file:
+    path: "{{ app_app_root }}/releases/{{ app_release_id }}"
+    state: directory
+    # Nace del usuario de compilación y cambia de dueño al terminar, igual que
+    # en deploy.sh. Mientras se construye, el usuario de la aplicación no
+    # necesita —ni debe— poder escribir dentro.
+    owner: "{{ app_build_user }}"
+    group: "{{ app_build_group }}"
+    mode: "0750"
+  when: not app_release_ready.stat.exists
+
+- name: Compilar Angular y Node.js en Debian
+  ansible.builtin.command:
+    argv:
+      - "{{ app_scripts_root }}/build-release.sh"
+      - "{{ app_build_root }}/tmp/source-{{ app_release_id }}"
+      - "{{ app_app_root }}/releases/{{ app_release_id }}"
+  # `npm ci` ejecuta los scripts de las dependencias. Con la identidad de la
+  # aplicación, un paquete comprometido alcanzaba el entorno con la credencial
+  # de PostgreSQL y los documentos privados de los clientes. Esta identidad no
+  # está en el grupo de la aplicación y por eso no llega a ninguno de los dos.
+  become_user: "{{ app_build_user }}"
+  environment:
+    HOME: "{{ app_build_root }}"
+    npm_config_cache: "{{ app_build_root }}/npm-cache"
+  when: not app_release_ready.stat.exists
+
+- name: Transferir release a root
+  ansible.builtin.file:
+    path: "{{ app_app_root }}/releases/{{ app_release_id }}"
+    state: directory
+    owner: root
+    group: "{{ app_app_group }}"
+    recurse: true
+
+- name: Permitir atravesar la raíz del release
+  ansible.builtin.file:
+    path: "{{ app_app_root }}/releases/{{ app_release_id }}"
+    state: directory
+    owner: root
+    group: "{{ app_app_group }}"
+    mode: "0755"
+
+- name: Escribir la metadata del release
+  # Sin este archivo el backend no sabe qué versión es y responde «1.0.0» por
+  # defecto —lo dice `runtime-info.ts`—, así que una instalación limpia
+  # informaba una versión inventada hasta el primer despliegue. Los campos son
+  # los mismos que escribe deploy.sh, para que instalar y desplegar dejen la
+  # misma trazabilidad.
+  ansible.builtin.copy:
+    content: |
+      {
+        "version": {{ app_release_id | to_json }},
+        "releaseId": {{ app_release_id | to_json }},
+        "packageVersion": {{ app_package_version | to_json }},
+        "sourceHash": {{ app_release_id.split('-') | last | to_json }},
+        "builtAt": {{ ansible_date_time.iso8601 | to_json }},
+        "deployedBy": "install.sh",
+        "origin": "install"
+      }
+    dest: "{{ app_app_root }}/releases/{{ app_release_id }}/.release.json"
+    owner: root
+    group: "{{ app_app_group }}"
+    mode: "0640"
+
+- name: Ajustar permisos de backend y migraciones
+  ansible.builtin.shell: |
+    set -Eeuo pipefail
+    # node_modules queda fuera: `npm ci` deja binarios y scripts ejecutables a
+    # propósito, y un chmod 0640 recursivo se los quitaba. El aislamiento lo da
+    # el directorio que lo contiene, no el modo de cada archivo de dentro.
+    find {{ release | quote }}/backend -name node_modules -prune -o -type d -exec chmod 0750 {} +
+    find {{ release | quote }}/backend -name node_modules -prune -o -type f -exec chmod 0640 {} +
+    find {{ release | quote }}/database -type d -exec chmod 0750 {} +
+    find {{ release | quote }}/database -type f -exec chmod 0640 {} +
+    # node_modules: legible para el grupo, sin tocar los bits de ejecución.
+    #
+    # npm crea los directorios de cada paquete en 0700, y el usuario de la
+    # aplicación no está en el grupo de quien compila. Antes lo salvaba, por
+    # accidente, el chmod recursivo que se quitó arriba para no romper los
+    # binarios de npm. `g+rX` da lectura al grupo y ejecución solo donde ya
+    # la había o es un directorio: no quita nada de lo que npm puso.
+    if [ -d {{ release | quote }}/backend/node_modules ]; then
+      chmod 0750 {{ release | quote }}/backend/node_modules
+      chmod -R g+rX,o-rwx {{ release | quote }}/backend/node_modules
+    fi
+    # El grupo sale de la variable, no escrito a mano. Con un APP_SLUG
+    # distinto de "algocredito" ese grupo no existe y el chown falla, o peor,
+    # acierta con el grupo de otra instalación en la misma máquina.
+    chown -R root:{{ app_app_group }} {{ release | quote }}/backend {{ release | quote }}/database
+    # ------------------------------------------------------------------
+    # Y la carpeta del release en sí, que es la que se olvidaba.
+    #
+    # Nace del usuario de compilación —tiene que escribir dentro— y se
+    # quedaba suya, en 0750. El usuario de la aplicación no está en ese
+    # grupo a propósito, así que no podía ni atravesarla para llegar a
+    # dist/server.js: systemd fallaba al arrancar con el release ya
+    # activado, y el API quedaba caído.
+    #
+    # `deploy.sh` hacía este mismo paso desde el principio. Al playbook se
+    # le olvidó al separar compilar de ejecutar.
+    # ------------------------------------------------------------------
+    chown root:{{ app_app_group }} {{ release | quote }}
+    chmod 0755 {{ release | quote }}
+  args:
+    executable: /bin/bash
+  vars:
+    release: "{{ app_app_root }}/releases/{{ app_release_id }}"
+  changed_when: false
+
+- name: Ajustar permisos del frontend
+  ansible.builtin.shell: |
+    set -Eeuo pipefail
+    find {{ frontend | quote }} -type d -exec chmod 0755 {} +
+    find {{ frontend | quote }} -type f -exec chmod 0644 {} +
+    chown -R root:www-data {{ frontend | quote }}
+  args:
+    executable: /bin/bash
+  vars:
+    frontend: "{{ app_app_root }}/releases/{{ app_release_id }}/frontend"
+  changed_when: false
+
+# migrate.sh carga credenciales desde archivos root-only; argv y salida no las
+# contienen. Su resumen JSON permite diagnóstico sin blanket no_log.
+- name: Aplicar instalación o migraciones pendientes
+  block:
+    - name: Retirar resumen anterior de migraciones
+      ansible.builtin.file:
+        path: "/var/log/{{ app_slug }}-migrations/latest.json"
+        state: absent
+      changed_when: false
+
+    - name: Ejecutar migrate.sh
+      ansible.builtin.command:
+        argv:
+          - "{{ app_scripts_root }}/migrate.sh"
+          - "--summary-file"
+          - "/var/log/{{ app_slug }}-migrations/latest.json"
+          - "{{ app_app_root }}/releases/{{ app_release_id }}/database"
+      register: app_migration_result
+      changed_when: "'Migración confirmada:' in app_migration_result.stdout"
+
+    - name: Leer resumen sanitizado de migraciones
+      ansible.builtin.slurp:
+        src: "/var/log/{{ app_slug }}-migrations/latest.json"
+      register: app_migration_summary_raw
+      changed_when: false
+
+    - name: Interpretar resumen sanitizado de migraciones
+      ansible.builtin.set_fact:
+        app_migration_summary: >-
+          {{ app_migration_summary_raw.content | b64decode | from_json }}
+
+    - name: Mostrar resultado de migraciones
+      ansible.builtin.debug:
+        msg: >-
+          PostgreSQL: versión {{ app_migration_summary.beforeVersion }} a
+          {{ app_migration_summary.afterVersion }}; aplicadas
+          {{ app_migration_summary.appliedVersions }}; resultado
+          {{ app_migration_summary.outcome }}. Release todavía no activado.
+  rescue:
+    - name: Comprobar resumen del fallo de migraciones
+      ansible.builtin.stat:
+        path: "/var/log/{{ app_slug }}-migrations/latest.json"
+      register: app_migration_failed_summary_stat
+
+    - name: Leer resumen sanitizado del fallo
+      ansible.builtin.slurp:
+        src: "/var/log/{{ app_slug }}-migrations/latest.json"
+      register: app_migration_failed_summary_raw
+      when: app_migration_failed_summary_stat.stat.exists
+
+    - name: Interpretar resumen sanitizado del fallo
+      ansible.builtin.set_fact:
+        app_migration_failed_summary: >-
+          {{ app_migration_failed_summary_raw.content | b64decode | from_json }}
+      when: app_migration_failed_summary_stat.stat.exists
+
+    - name: Explicar estado verificable del fallo
+      ansible.builtin.fail:
+        msg: |
+          Migración fallida. Release no activado.
+          Versión antes: {{ (app_migration_failed_summary | default({})).beforeVersion | default('desconocida', true) }}
+          Versión después: {{ (app_migration_failed_summary | default({})).afterVersion | default('desconocida', true) }}
+          Migración intentada: {{ (app_migration_failed_summary | default({})).attemptedMigration | default('no determinada', true) }}
+          Versiones aplicadas: {{ (app_migration_failed_summary | default({})).appliedVersions | default([]) }}
+          Etapa fallida: {{ (app_migration_failed_summary | default({})).failedStage | default('migration_not_started', true) }}
+          Diagnóstico seguro: sudo {{ app_scripts_root }}/migrate.sh --diagnose {{ app_app_root }}/releases/{{ app_release_id }}/database
+
+# Reponer la lectura del respaldo DESPUÉS de migrar, no solo antes.
+#
+# `ALTER DEFAULT PRIVILEGES FOR ROLE <migrador>` solo alcanza a las tablas que
+# cree exactamente ese rol. Basta con que una tabla haya nacido por otra vía
+# —una base restaurada desde un volcado, un `psql` manual, una instalación
+# heredada de otro nombre— para que quede sin SELECT para el respaldo. Y el
+# volcado no falla en silencio: `pg_dump` se detiene con «permission denied
+# for table», que es como se descubrió, con dos días de respaldos perdidos.
+#
+# Conceder de nuevo sobre lo que existe ahora cierra ese hueco. Es SELECT, es
+# idempotente y no toca ni una fila.
+- name: Reponer lectura del respaldo sobre las tablas ya migradas
+  community.postgresql.postgresql_privs:
+    database: "{{ app_db_name }}"
+    login_db: postgres
+    roles: "{{ app_db_backup_user }}"
+    type: "{{ item.type }}"
+    objs: "{{ item.objs }}"
+    schema: "{{ item.schema | default(omit) }}"
+    privs: "{{ item.privs }}"
+    state: present
+  become_user: postgres
+  loop:
+    - { type: schema, objs: public, privs: USAGE }
+    - { type: table, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+    - { type: sequence, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+  when: app_database_mode == "local"
+
+- name: Verificar acceso real del rol de respaldo después de migrar
+  ansible.builtin.command:
+    argv:
+      - "{{ app_scripts_root }}/verify-backup-access.sh"
+  environment:
+    APP_BACKUP_ENV_FILE: "{{ app_config_root }}/backup.env"
+  register: app_backup_access_verification
+  changed_when: false
+
+- name: Activar release mediante symlink atómico
+  ansible.builtin.command:
+    argv:
+      - "{{ app_scripts_root }}/activate-release.sh"
+      - "{{ app_app_root }}/releases/{{ app_release_id }}"
+  register: app_activation
+  changed_when: "'Release activo:' in app_activation.stdout"
+  notify: Reiniciar API de aplicación
+
+- name: Instalar unidad systemd
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../systemd/app-api.service.j2"
+    dest: "/etc/systemd/system/{{ app_api_unit }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar API de aplicación
+
+# El respaldo nocturno no se instalaba: ni la unidad, ni el temporizador. Una
+# instalación por Ansible quedaba sin ningún respaldo automático, y nadie lo
+# notaba hasta necesitarlo.
+- name: Instalar unidad y temporizador de respaldo
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../systemd/app-backup.{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ app_backup_unit }}.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+
+- name: Recargar systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Habilitar temporizador de respaldo
+  ansible.builtin.service:
+    name: "{{ app_backup_unit }}.timer"
+    state: started
+    enabled: true
+
+- name: Habilitar y arrancar API
+  ansible.builtin.service:
+    name: "{{ app_api_unit }}"
+    state: started
+    enabled: true
+
+- name: Aplicar reinicio pendiente API
+  ansible.builtin.meta: flush_handlers
+
+- name: Esperar healthcheck backend
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/api/health"
+    method: GET
+    status_code: 200
+    return_content: true
+  register: app_backend_health
+  retries: 12
+  delay: 5
+  until:
+    - app_backend_health.status == 200
+    - app_backend_health.json.status == "ok"
+
+- name: Eliminar staging
+  ansible.builtin.file:
+    path: "{{ app_build_root }}/tmp/source-{{ app_release_id }}"
+    state: absent

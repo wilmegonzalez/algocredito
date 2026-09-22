@@ -1,0 +1,350 @@
+import type { PoolClient } from 'pg';
+import { randomUUID } from 'node:crypto';
+import { repository } from '../../../core/database/repository.js';
+import type { AlgoBackResponse } from './algoback.schemas.js';
+import type { RequestOperation } from './algoback.types.js';
+import { AlgoBackError } from './algoback.errors.js';
+import type { ExternalPlanCode } from './algoback-catalog.types.js';
+
+export const provisioningRepository = repository;
+
+export type TenantProvisioningStatus = 'PENDING' | 'WAITING_FISCAL_ID'
+  | 'TENANT_CREATING' | 'TENANT_CREATED' | 'SUBSCRIPTION_CREATING'
+  | 'PAYMENT_SETUP_PENDING' | 'READY' | 'FAILED_RETRYABLE'
+  | 'FAILED_TERMINAL' | 'RECONCILIATION_REQUIRED' | 'LINKED' | 'IN_PROGRESS';
+
+export interface ProvisioningTarget {
+  linkId: string;
+  tenantId: string;
+  tenantExternalReference: string;
+  externalTenantId: string | null;
+  provisioningStatus: TenantProvisioningStatus;
+  name: string;
+  entityType: 'PERSON' | 'COMPANY';
+  taxIdType: 'RNC' | 'CEDULA' | null;
+  taxId: string | null;
+  /** Cuándo el titular declaró su identidad (133); null en tenants anteriores. */
+  identityDeclaredAt: string | null;
+  notificationEmail: string | null;
+  subscriptionId: string;
+  lastStage: string | null;
+  lastErrorCode: string | null;
+}
+
+export interface SubscriptionLinkRow {
+  id: string;
+  tenantId: string;
+  tenantLinkId: string;
+  subscriptionId: string;
+  externalReference: string;
+  externalSubscriptionId: string | null;
+  provisioningStatus: 'PENDING' | 'SUBSCRIPTION_CREATING' | 'PAYMENT_SETUP_PENDING'
+    | 'READY' | 'FAILED_RETRYABLE' | 'FAILED_TERMINAL' | 'RECONCILIATION_REQUIRED';
+  requestedPlan: ExternalPlanCode | null;
+  requestedCycle: 'mensual' | 'anual' | null;
+  firstChargeOn: string | null;
+  pendingPlan: ExternalPlanCode | null;
+  pendingCycle: 'mensual' | 'anual' | null;
+  pendingApply: 'inmediato' | 'proximo_ciclo' | null;
+  externalStatus: string | null;
+  externalAmount: number | null;
+  externalCurrency: string | null;
+  nextBillingOn: string | null;
+  maskedRecurringCard: string | null;
+  lastSyncedAt: string | null;
+  paymentsLastSyncedAt: string | null;
+  lastErrorCode: string | null;
+  lastStage: string | null;
+}
+
+const SUBSCRIPTION_LINK_SELECT = `
+  SELECT id,tenant_id AS "tenantId",tenant_link_id AS "tenantLinkId",
+         subscription_id AS "subscriptionId",external_reference AS "externalReference",
+         algoback_subscription_id AS "externalSubscriptionId",
+         provisioning_status AS "provisioningStatus",requested_plan AS "requestedPlan",
+         requested_cycle AS "requestedCycle",first_charge_on AS "firstChargeOn",
+         pending_plan AS "pendingPlan",pending_cycle AS "pendingCycle",
+         pending_apply AS "pendingApply",external_status AS "externalStatus",
+         external_amount::float AS "externalAmount",external_currency AS "externalCurrency",
+         next_billing_on AS "nextBillingOn",masked_recurring_card AS "maskedRecurringCard",
+         last_synced_at AS "lastSyncedAt",payments_last_synced_at AS "paymentsLastSyncedAt",
+         last_error_code AS "lastErrorCode",last_stage AS "lastStage"
+    FROM algoback_subscription_links WHERE tenant_id=$1`;
+
+export async function ensureTenantLink(client: PoolClient, tenantId: string): Promise<ProvisioningTarget | null> {
+  const subscription = await client.query<{ id: string }>(
+    `SELECT id FROM subscriptions
+      WHERE tenant_id=$1 AND billing_authority='ALGOBACK' FOR UPDATE`, [tenantId]
+  );
+  if (!subscription.rows[0]) return null;
+  await client.query(
+    `INSERT INTO algoback_tenant_links(tenant_id,external_reference)
+     VALUES($1,$1) ON CONFLICT(tenant_id) DO NOTHING`, [tenantId]
+  );
+  const result = await client.query<ProvisioningTarget>(
+    `SELECT link.id AS "linkId",organization.id AS "tenantId",
+            link.external_reference AS "tenantExternalReference",
+            link.algoback_tenant_id AS "externalTenantId",
+            link.provisioning_status AS "provisioningStatus",
+            COALESCE(NULLIF(organization.legal_name,''),organization.name) AS name,
+            organization.entity_type AS "entityType",
+            organization.tax_id_type AS "taxIdType",organization.tax_id AS "taxId",
+            organization.identity_declared_at AS "identityDeclaredAt",
+            COALESCE(NULLIF(organization.contact_email,''),owner.email) AS "notificationEmail",
+            $2::uuid AS "subscriptionId",link.last_stage AS "lastStage",
+            link.last_error_code AS "lastErrorCode"
+       FROM algoback_tenant_links link
+       JOIN organizations organization ON organization.id=link.tenant_id
+       LEFT JOIN LATERAL (
+         SELECT users.email FROM memberships
+         JOIN users ON users.id=memberships.user_id
+         WHERE memberships.tenant_id=organization.id AND memberships.role='OWNER'
+           AND memberships.is_active=true ORDER BY memberships.created_at LIMIT 1
+       ) owner ON true
+      WHERE link.tenant_id=$1 FOR UPDATE OF link`,
+    [tenantId, subscription.rows[0].id]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function setTenantState(client: PoolClient, input: {
+  tenantId: string; status: TenantProvisioningStatus; stage: string;
+  code?: string | null; externalTenantId?: number; retryAfterMs?: number;
+  correlationId: string;
+}): Promise<void> {
+  await client.query(
+    `UPDATE algoback_tenant_links SET provisioning_status=$2::varchar,last_stage=$3,
+       last_error_code=$4,algoback_tenant_id=COALESCE($5,algoback_tenant_id),
+       attempt_count=attempt_count+CASE WHEN $2::varchar='TENANT_CREATING' THEN 1 ELSE 0 END,
+       last_attempt_at=CASE WHEN $2::varchar='TENANT_CREATING' THEN CURRENT_TIMESTAMP ELSE last_attempt_at END,
+       last_synced_at=CASE WHEN $2::varchar IN ('TENANT_CREATED','READY','PAYMENT_SETUP_PENDING')
+         THEN CURRENT_TIMESTAMP ELSE last_synced_at END,
+       next_retry_at=CASE WHEN $2::varchar='FAILED_RETRYABLE' THEN CURRENT_TIMESTAMP
+         + ($6::double precision * interval '1 millisecond') ELSE NULL END
+     WHERE tenant_id=$1`,
+    [input.tenantId,input.status,input.stage,input.code ?? null,
+      input.externalTenantId ?? null,input.retryAfterMs ?? 0]
+  );
+  await auditTransition(client,input.tenantId,input.correlationId,
+    'ALGOBACK_PROVISIONING_STATE',input.status,{stage:input.stage,code:input.code ?? null});
+}
+
+export async function ensureSubscriptionLink(client: PoolClient, target: ProvisioningTarget): Promise<SubscriptionLinkRow> {
+  await client.query(
+    `INSERT INTO algoback_subscription_links(
+       tenant_id,tenant_link_id,subscription_id,external_reference
+     ) VALUES($1,$2,$3,$3) ON CONFLICT(tenant_id,subscription_id) DO NOTHING`,
+    [target.tenantId,target.linkId,target.subscriptionId]
+  );
+  return (await readSubscriptionLink(client,target.tenantId))!;
+}
+
+export async function readSubscriptionLink(client: PoolClient, tenantId: string): Promise<SubscriptionLinkRow | null> {
+  const result=await client.query<SubscriptionLinkRow>(`${SUBSCRIPTION_LINK_SELECT} FOR UPDATE`,[tenantId]);
+  return result.rows[0] ?? null;
+}
+
+export async function planIntent(client: PoolClient, input: {
+  tenantId: string; localPlanId: string; cycle: 'MONTHLY' | 'YEARLY';
+}): Promise<{externalPlan:ExternalPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string}> {
+  const result=await client.query<{
+    externalPlan:ExternalPlanCode; trialEndsOn:string|null;
+  }>(
+    `SELECT mapping.external_plan_code AS "externalPlan",
+            TO_CHAR(subscription.trial_ends_at AT TIME ZONE organization.timezone,'YYYY-MM-DD') AS "trialEndsOn"
+       FROM subscriptions subscription
+       JOIN organizations organization ON organization.id=subscription.tenant_id
+       JOIN algoback_plan_mappings mapping ON mapping.local_plan_id=$2 AND mapping.status='ACTIVE'
+      WHERE subscription.tenant_id=$1 AND subscription.billing_authority='ALGOBACK'
+      FOR UPDATE OF subscription`,[input.tenantId,input.localPlanId]
+  );
+  const row=result.rows[0];
+  if (!row) throw new Error('ALGOBACK_PLAN_MAPPING_NOT_FOUND');
+  if (!row.trialEndsOn) throw new Error('ALGOBACK_FIRST_CHARGE_DATE_REQUIRED');
+  return {externalPlan:row.externalPlan,
+    externalCycle:input.cycle==='MONTHLY'?'mensual':'anual',firstChargeOn:row.trialEndsOn};
+}
+
+export async function markSubscriptionCreating(client:PoolClient,input:{
+  tenantId:string;plan:ExternalPlanCode;cycle:'mensual'|'anual';
+  firstChargeOn:string;correlationId:string;
+}):Promise<SubscriptionLinkRow> {
+  await client.query(
+    `UPDATE algoback_subscription_links SET provisioning_status='SUBSCRIPTION_CREATING',
+       requested_plan=$2,requested_cycle=$3,first_charge_on=$4,last_stage='CREATE_SUBSCRIPTION',
+       last_error_code=NULL,attempt_count=attempt_count+1 WHERE tenant_id=$1`,
+    [input.tenantId,input.plan,input.cycle,input.firstChargeOn]
+  );
+  await client.query(
+    `UPDATE algoback_tenant_links SET provisioning_status='SUBSCRIPTION_CREATING',
+       last_stage='CREATE_SUBSCRIPTION',last_error_code=NULL WHERE tenant_id=$1`,[input.tenantId]
+  );
+  await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_SUBSCRIPTION_CREATING',
+    'SUBSCRIPTION_CREATING',{plan:input.plan,cycle:input.cycle});
+  return (await readSubscriptionLink(client,input.tenantId))!;
+}
+
+export async function saveCreatedSubscription(client:PoolClient,input:{
+  tenantId:string;externalSubscriptionId:number;externalTenantId:number;
+  response:AlgoBackResponse<'CREATE_SUBSCRIPTION'>['data'];correlationId:string;
+}):Promise<void> {
+  const changed=await client.query(
+    `UPDATE algoback_subscription_links link SET
+       algoback_subscription_id=$2,provisioning_status='PAYMENT_SETUP_PENDING',
+       requested_plan=$4,requested_cycle=$5,external_status=$6,external_amount=$7,
+       external_currency=$8,next_billing_on=$9,last_synced_at=CURRENT_TIMESTAMP,
+       last_error_code=NULL,last_stage='SUBSCRIPTION_CREATED'
+     FROM algoback_tenant_links tenant_link
+     WHERE link.tenant_id=$1 AND tenant_link.tenant_id=link.tenant_id
+       AND tenant_link.id=link.tenant_link_id AND tenant_link.algoback_tenant_id=$3`,
+    [input.tenantId,input.externalSubscriptionId,input.externalTenantId,
+      input.response.plan,input.response.ciclo,input.response.estado,input.response.monto,
+      input.response.moneda,input.response.proximo_cobro]
+  );
+  if (!changed.rowCount) throw new Error('ALGOBACK_TENANT_ID_MISMATCH');
+  await client.query(
+    `UPDATE algoback_tenant_links SET provisioning_status='PAYMENT_SETUP_PENDING',
+       last_stage='SUBSCRIPTION_CREATED',last_error_code=NULL,last_synced_at=CURRENT_TIMESTAMP
+     WHERE tenant_id=$1`,[input.tenantId]
+  );
+  await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_SUBSCRIPTION_CREATED',
+    String(input.externalSubscriptionId),{plan:input.response.plan,cycle:input.response.ciclo});
+}
+
+export async function markSubscriptionFailure(client:PoolClient,input:{
+  tenantId:string;status:'FAILED_RETRYABLE'|'FAILED_TERMINAL'|'RECONCILIATION_REQUIRED';
+  stage:string;code:string;correlationId:string;
+}):Promise<void> {
+  await client.query(
+    `UPDATE algoback_subscription_links SET provisioning_status=$2,last_stage=$3,last_error_code=$4
+     WHERE tenant_id=$1`,[input.tenantId,input.status,input.stage,input.code]
+  );
+  await client.query(
+    `UPDATE algoback_tenant_links SET provisioning_status=$2,last_stage=$3,last_error_code=$4
+     WHERE tenant_id=$1`,[input.tenantId,input.status,input.stage,input.code]
+  );
+  await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_PROVISIONING_FAILED',
+    input.status,{stage:input.stage,code:input.code});
+}
+
+export async function saveSubscriptionProjection(client:PoolClient,input:{
+  tenantId:string;data:AlgoBackResponse<'GET_SUBSCRIPTION'>['data'];correlationId:string;
+}):Promise<SubscriptionLinkRow> {
+  const result=await client.query(
+    `UPDATE algoback_subscription_links SET external_status=$2,requested_plan=$3::varchar,
+       requested_cycle=$4::varchar,external_amount=$5,external_currency=$6,next_billing_on=$7,
+       masked_recurring_card=$8::varchar,last_synced_at=CURRENT_TIMESTAMP,last_error_code=NULL,
+       provisioning_status=CASE WHEN provisioning_status='PAYMENT_SETUP_PENDING'
+         AND $8::varchar IS NOT NULL THEN 'READY' ELSE provisioning_status END,
+       pending_plan=CASE WHEN pending_plan=$3::varchar AND pending_cycle=$4::varchar THEN NULL ELSE pending_plan END,
+       pending_cycle=CASE WHEN pending_plan=$3::varchar AND pending_cycle=$4::varchar THEN NULL ELSE pending_cycle END,
+       pending_apply=CASE WHEN pending_plan=$3::varchar AND pending_cycle=$4::varchar THEN NULL ELSE pending_apply END
+     WHERE tenant_id=$1 AND algoback_subscription_id=$9 RETURNING id`,
+    [input.tenantId,input.data.estado,input.data.plan,input.data.ciclo,input.data.monto,
+      input.data.moneda,input.data.proximo_cobro,input.data.tarjeta_recurrente ?? null,
+      input.data.suscripcion_id]
+  );
+  if (!result.rowCount) throw new Error('ALGOBACK_SUBSCRIPTION_ID_MISMATCH');
+  await client.query(
+    `UPDATE algoback_tenant_links SET provisioning_status=(
+       SELECT provisioning_status FROM algoback_subscription_links WHERE tenant_id=$1
+     ),last_stage='SUBSCRIPTION_SYNCED',last_error_code=NULL,last_synced_at=CURRENT_TIMESTAMP
+     WHERE tenant_id=$1`,[input.tenantId]
+  );
+  const link=(await readSubscriptionLink(client,input.tenantId))!;
+  // #4 confirma la suscripción; el ledger visible de pagos se proyecta
+  // exclusivamente desde #8 para conservar una sola procedencia auditable.
+  await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_SUBSCRIPTION_SYNCED',
+    String(input.data.suscripcion_id),{state:input.data.estado,plan:input.data.plan,cycle:input.data.ciclo});
+  return (await readSubscriptionLink(client,input.tenantId))!;
+}
+
+export async function markPendingCommand(client:PoolClient,input:{
+  tenantId:string;plan?:ExternalPlanCode;
+  cycle?:'mensual'|'anual';apply?:'inmediato'|'proximo_ciclo';stage:string;
+}):Promise<SubscriptionLinkRow> {
+  await client.query(
+    `UPDATE algoback_subscription_links SET pending_plan=COALESCE($2,pending_plan),
+       pending_cycle=COALESCE($3,pending_cycle),pending_apply=COALESCE($4,pending_apply),
+       last_stage=$5,last_error_code=NULL WHERE tenant_id=$1`,
+    [input.tenantId,input.plan ?? null,input.cycle ?? null,input.apply ?? null,input.stage]
+  );
+  return (await readSubscriptionLink(client,input.tenantId))!;
+}
+
+export async function unresolvedSubscriptionCommand(client:PoolClient,input:{
+  tenantId:string;subscriptionLinkId:string;
+}):Promise<{command:string;status:string}|null> {
+  const result=await client.query<{command:string;status:string}>(
+    `SELECT command,status FROM algoback_operations
+      WHERE tenant_id=$1 AND subscription_link_id=$2
+        AND command IN ('CHANGE_SUBSCRIPTION_PLAN','CHANGE_SUBSCRIPTION_STATE')
+        AND status IN ('PENDING','IN_FLIGHT','RECONCILIATION_REQUIRED')
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+    [input.tenantId,input.subscriptionLinkId]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function upsertPaymentMirrors(client:PoolClient,input:{
+  tenantId:string;subscriptionLinkId:string;
+  payments:AlgoBackResponse<'GET_PAYMENTS'>['data'];
+}):Promise<void> {
+  for (const payment of input.payments) {
+    const written=await client.query(
+      `INSERT INTO saas_billing_payment_mirrors(
+         tenant_id,subscription_link_id,external_payment_id,paid_at,amount,currency,
+         source_amount,source_currency,exchange_rate,payment_method,external_status,encf
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       ON CONFLICT(external_payment_id) DO UPDATE SET
+         paid_at=EXCLUDED.paid_at,amount=EXCLUDED.amount,currency=EXCLUDED.currency,
+         source_amount=EXCLUDED.source_amount,source_currency=EXCLUDED.source_currency,
+         exchange_rate=EXCLUDED.exchange_rate,payment_method=EXCLUDED.payment_method,
+         external_status=EXCLUDED.external_status,encf=EXCLUDED.encf,last_seen_at=CURRENT_TIMESTAMP
+       WHERE saas_billing_payment_mirrors.tenant_id=EXCLUDED.tenant_id
+         AND saas_billing_payment_mirrors.subscription_link_id=EXCLUDED.subscription_link_id`,
+      [input.tenantId,input.subscriptionLinkId,payment.pago_id,payment.fecha,payment.monto,
+        payment.moneda,payment.monto_origen ?? null,payment.moneda_origen ?? null,
+        payment.tasa ?? null,payment.metodo ?? null,payment.estado,payment.encf ?? null]
+    );
+    // external_payment_id es globalmente único. Si pertenece a otro tenant o
+    // vínculo, el WHERE del UPSERT afecta cero filas: eso es una colisión de
+    // identidad que exige reconciliación, nunca un sync exitoso silencioso.
+    if (written.rowCount!==1) {
+      throw new AlgoBackError('CONTRACT','ALGOBACK_PAYMENT_IDENTITY_COLLISION');
+    }
+  }
+  await client.query(
+    `UPDATE algoback_subscription_links SET payments_last_synced_at=CURRENT_TIMESTAMP
+     WHERE tenant_id=$1 AND id=$2`,[input.tenantId,input.subscriptionLinkId]
+  );
+}
+
+export async function readPaymentMirrors(client:PoolClient,input:{tenantId:string;page:number;limit:number}) {
+  const offset=(input.page-1)*input.limit;
+  const [items,total]=await Promise.all([
+    client.query(
+      `SELECT external_payment_id::float AS "paymentId",paid_at AS date,amount::float,
+              currency,source_amount::float AS "sourceAmount",source_currency AS "sourceCurrency",
+              exchange_rate::float AS "exchangeRate",payment_method AS method,
+              external_status AS status,encf
+         FROM saas_billing_payment_mirrors WHERE tenant_id=$1
+        ORDER BY paid_at DESC,external_payment_id DESC LIMIT $2 OFFSET $3`,
+      [input.tenantId,input.limit,offset]
+    ),
+    client.query<{count:number}>('SELECT COUNT(*)::int AS count FROM saas_billing_payment_mirrors WHERE tenant_id=$1',[input.tenantId])
+  ]);
+  return {items:items.rows,page:input.page,limit:input.limit,total:total.rows[0]?.count ?? 0};
+}
+
+export async function auditTransition(client:PoolClient,tenantId:string,correlationId:string,
+  action:string,_entityId:string,metadata:Record<string,unknown>):Promise<void> {
+  await client.query(
+    `INSERT INTO audit_logs(tenant_id,action,entity_type,entity_id,request_id,metadata)
+     VALUES($1,$2,'algoback_subscription',$3,$4,$5::jsonb)`,
+    [tenantId,action,tenantId,correlationId,JSON.stringify(metadata)]
+  );
+}
+
+export function newOperationId():string { return randomUUID(); }
+export type AlgoBackOperationResponse<O extends RequestOperation> = AlgoBackResponse<O>;

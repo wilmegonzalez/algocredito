@@ -1,0 +1,37 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="confirm-delivery-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="confirm-delivery-title">Confirmar recepción de fondo</h2>
+        <p>{{ delivery.officerName }} registró {{ money(delivery.amount, delivery.currency) }}. Cuenta el efectivo recibido e indica exactamente lo que tienes en mano.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar confirmación"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #confirmForm="ngForm" (ngSubmit)="submitted.emit(confirmForm)">
+      <div class="modal-body form-grid">
+        <div class="full form-note">
+          Las cantidades aparecen precargadas con lo registrado por el oficial; no se han verificado todavía.
+          Cuenta físicamente cada denominación y corrige cualquier diferencia.
+          La caja no podrá operar hasta que esta confirmación coincida exactamente con lo registrado por el oficial.
+          Si algo no coincide, la entrega quedará rechazada y el oficial deberá registrar una nueva.
+        </div>
+        <div class="full">
+          <app-cash-denomination-grid
+            [entries]="draft.denominationLines"
+            [currency]="delivery.currency"
+            [targetAmount]="delivery.amount"
+          />
+        </div>
+        <label class="full">Observación (opcional)
+          <textarea name="reason" [(ngModel)]="draft.reason" maxlength="1000" rows="2" placeholder="Cualquier detalle sobre el conteo"></textarea>
+        </label>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="quantitiesChanged.emit()">Recalcular</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Confirmando…' : 'Confirmar recepción' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

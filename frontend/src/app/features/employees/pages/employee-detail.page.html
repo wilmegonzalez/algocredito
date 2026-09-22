@@ -1,0 +1,394 @@
+<app-page-header
+  backLink="/empleados"
+  backLabel="Volver a empleados"
+  eyebrow="EQUIPO"
+  [title]="employee?.fullName || 'Empleado'">
+  @if (employee) {
+    <p slot="description">
+      {{ employee.position }}
+      @if (employee.department) { · {{ employee.department }} }
+      @if (employee.branchName) { · {{ employee.branchName }} }
+      · {{ employee.employeeCode }}
+    </p>
+  }
+  @if (employee) {
+    <div class="heading-actions">
+      <app-status-badge
+        [label]="statusLabel(employee.status)"
+        [tone]="employee.status === 'ACTIVE' ? 'POSITIVE' : 'NEUTRAL'"
+      />
+      @if (canEdit && employee.status !== 'TERMINATED') {
+        <button class="button secondary" type="button" (click)="showEdit = true">
+          <lucide-icon [img]="icons.Pencil" [size]="16" /> Editar
+        </button>
+      }
+      @if (canManageSalary && employee.status !== 'TERMINATED') {
+        <button class="button secondary" type="button" (click)="openSalary()">
+          <lucide-icon [img]="icons.Banknote" [size]="16" /> Cambiar salario
+        </button>
+      }
+      @if (canTerminate) {
+        @if (employee.status === 'TERMINATED') {
+          <button class="button secondary" type="button" (click)="reactivate()"
+            [disabled]="working">Reincorporar</button>
+        } @else {
+          <button class="button danger" type="button" (click)="openTermination()">
+            Dar de baja
+          </button>
+        }
+      }
+    </div>
+  }
+</app-page-header>
+
+@if (loadError) {
+  <section class="surface">
+    <div class="load-error">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  </section>
+} @else if (loading) {
+  <section class="surface"><div class="skeleton-rows" role="status" aria-label="Cargando expediente"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></section>
+} @else if (employee) {
+  @if (employee.status === 'TERMINATED') {
+    <section class="notice danger" role="status">
+      <div>
+        <strong>Dado de baja el {{ employee.terminatedOn }}</strong>
+        <p>{{ employee.terminationReason }}</p>
+        <p class="muted">
+          El expediente y sus nóminas se conservan: es lo que hace falta si
+          reclama una liquidación más adelante.
+        </p>
+      </div>
+    </section>
+  }
+
+  <nav class="workspace-navigation employee-workspace-navigation" aria-label="Secciones del expediente" role="tablist">
+    <button type="button" role="tab" id="employee-tab-record" aria-controls="employee-panel-record"
+      data-workspace-section="record" [attr.aria-selected]="tab === 'FICHA'"
+      [class.active]="tab === 'FICHA'" (click)="setTab('FICHA')">
+      <strong>Ficha</strong><small>Datos laborales y contractuales</small>
+    </button>
+    <button type="button" role="tab" id="employee-tab-history" aria-controls="employee-panel-history"
+      data-workspace-section="history" [attr.aria-selected]="tab === 'HISTORIAL'"
+      [class.active]="tab === 'HISTORIAL'" (click)="setTab('HISTORIAL')">
+      <strong>Historial ({{ history.length }})</strong><small>Cambios del expediente</small>
+    </button>
+    @if (canSeeDocuments) {
+      <button type="button" role="tab" id="employee-tab-documents" aria-controls="employee-panel-documents"
+        data-workspace-section="documents" [attr.aria-selected]="tab === 'DOCUMENTOS'"
+        [class.active]="tab === 'DOCUMENTOS'" (click)="setTab('DOCUMENTOS')">
+        <strong>Documentos ({{ documents.length }})</strong><small>Archivos y evidencias</small>
+      </button>
+    }
+    @if (canManageAdvances) {
+      <button type="button" role="tab" id="employee-tab-advances" aria-controls="employee-panel-advances"
+        data-workspace-section="advances" [attr.aria-selected]="tab === 'ADELANTOS'"
+        [class.active]="tab === 'ADELANTOS'" (click)="setTab('ADELANTOS')">
+        <strong>Adelantos ({{ advances.length }})</strong><small>Anticipos y descuentos</small>
+      </button>
+    }
+  </nav>
+
+  @if (tab === 'FICHA') {
+    <section class="surface detail-grid" role="tabpanel" id="employee-panel-record" aria-labelledby="employee-tab-record">
+      <div><span>Documento</span><strong>{{ employee.documentNumber || '—' }}</strong></div>
+      <div><span>Teléfono</span><strong>{{ employee.phone || '—' }}</strong></div>
+      <div><span>Correo</span><strong>{{ employee.email || '—' }}</strong></div>
+      <div><span>Dirección</span><strong>{{ employee.address || '—' }}</strong></div>
+      <div><span>Ingreso</span><strong>{{ employee.hiredOn }}</strong></div>
+      <div>
+        <span>Contrato</span>
+        <strong>{{ contractLabel(employee.contractType) }}</strong>
+        @if (employee.contractDaysRemaining !== null) {
+          <small [attr.data-tone]="contractBadge()">
+            @if (employee.contractDaysRemaining! < 0) {
+              Venció hace {{ -employee.contractDaysRemaining! }} días
+            } @else {
+              Vence en {{ employee.contractDaysRemaining }} días
+            }
+          </small>
+        }
+      </div>
+      <div>
+        <span>Usuario del sistema</span>
+        <strong>{{ employee.userName || 'Sin acceso' }}</strong>
+        @if (!employee.userId) {
+          <small class="muted">Cobra nómina sin usar la aplicación.</small>
+        }
+      </div>
+      @if (canSeeSalary) {
+        <div>
+          <span>Salario base</span>
+          <strong class="money">{{ money(employee.baseSalary) }}</strong>
+          <small class="muted">{{ frequencyLabel(employee.payFrequency) }}</small>
+        </div>
+        <div>
+          <span>Cuenta bancaria</span>
+          <strong>{{ employee.bankAccountNumber || '—' }}</strong>
+          @if (employee.bankName) { <small class="muted">{{ employee.bankName }}</small> }
+        </div>
+      } @else {
+        <div class="restricted">
+          <span>Salario y datos bancarios</span>
+          <strong>Sin acceso</strong>
+          <small class="muted">Requiere el permiso de ver salarios.</small>
+        </div>
+      }
+      @if (employee.notes) {
+        <div class="full"><span>Notas</span><strong>{{ employee.notes }}</strong></div>
+      }
+    </section>
+  }
+
+  @if (tab === 'HISTORIAL') {
+    <section class="surface" role="tabpanel" id="employee-panel-history" aria-labelledby="employee-tab-history">
+      @if (history.length) {
+        <ul class="timeline">
+          @for (entry of history; track entry.id) {
+            <li>
+              <div class="timeline-head">
+                <strong>{{ changeLabel(entry.changeType) }}</strong>
+                <span class="muted">{{ entry.effectiveOn }}</span>
+              </div>
+              <p>{{ entry.reason }}</p>
+              @if (entry.salaryHidden) {
+                <small class="muted">
+                  Los importes de este cambio requieren el permiso de ver salarios.
+                </small>
+              }
+              <small class="muted">Registrado por {{ entry.changedByName }}</small>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state title="Sin movimientos" message="Aquí quedan los cambios de cargo, salario, sucursal y estado." compact />
+      }
+    </section>
+  }
+
+  @if (tab === 'DOCUMENTOS' && canSeeDocuments) {
+    <div class="employee-panel-stack" role="tabpanel" id="employee-panel-documents" aria-labelledby="employee-tab-documents">
+      @if (canUpload && employee.status !== 'TERMINATED') {
+        <section class="surface upload-panel">
+        <div class="form-grid">
+          <label>Tipo
+            <select name="documentType" [(ngModel)]="documentForm.documentType">
+              @for (item of documentTypes; track item.value) {
+                <option [value]="item.value">{{ item.label }}</option>
+              }
+            </select>
+          </label>
+          <label>Título *
+            <input name="documentTitle" [(ngModel)]="documentForm.title" maxlength="180">
+          </label>
+          <label class="full">Archivo (PDF, JPG o PNG)
+            <input type="file" accept="application/pdf,image/jpeg,image/png"
+              (change)="pickFile($event)">
+          </label>
+        </div>
+        @if (documentError) { <div class="form-error">{{ documentError }}</div> }
+        <button class="button primary" type="button" (click)="upload()"
+          [disabled]="uploading || !selectedFile">
+          <lucide-icon [img]="icons.Upload" [size]="16" />
+          {{ uploading ? 'Subiendo…' : 'Subir documento' }}
+        </button>
+        </section>
+      }
+      <section class="surface">
+      @if (documents.length) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Documento</th><th>Tipo</th><th>Versión</th>
+                <th>Tamaño</th><th>Subido por</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (document of documents; track document.id) {
+                <tr>
+                  <td>
+                    <strong>{{ document.title }}</strong>
+                    <small class="muted">{{ document.originalName }}</small>
+                  </td>
+                  <td>{{ documentTypeLabel(document.documentType) }}</td>
+                  <td>v{{ document.version }}</td>
+                  <td>{{ fileSize(document.byteSize) }}</td>
+                  <td>
+                    {{ document.uploadedByName }}
+                    <small class="muted">{{ document.createdAt | appDate:'short' }}</small>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.FileText" title="Sin documentos" message="Contrato, identificación y certificados. Subir uno del mismo tipo no sustituye al anterior: lo sucede como versión nueva." compact />
+      }
+      </section>
+    </div>
+  }
+
+  @if (tab === 'ADELANTOS' && canManageAdvances) {
+    <section class="surface" role="tabpanel" id="employee-panel-advances" aria-labelledby="employee-tab-advances">
+      <div class="panel-head">
+        <p class="muted">
+          Se descuentan por nómina, nunca más que el saldo pendiente. No son
+          préstamos de cartera: no generan interés ni mora.
+        </p>
+        @if (employee.status === 'ACTIVE') {
+          <button class="button primary" type="button" (click)="openAdvance()">
+            <lucide-icon [img]="icons.HandCoins" [size]="16" /> Nuevo adelanto
+          </button>
+        }
+      </div>
+      @if (advances.length) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Fecha</th><th class="numeric">Importe</th>
+                <th class="numeric">Cuotas</th><th class="numeric">Pendiente</th>
+                <th>Motivo</th><th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (advance of advances; track advance.id) {
+                <tr>
+                  <td>{{ advance.grantedOn }}</td>
+                  <td class="numeric money">{{ money(advance.amount) }}</td>
+                  <td class="numeric">{{ advance.installments }}</td>
+                  <td class="numeric money"><strong>{{ money(advance.outstanding) }}</strong></td>
+                  <td>{{ advance.reason }}</td>
+                  <td>{{ advance.status === 'ACTIVE' ? 'Descontando' : 'Saldado' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state title="Sin adelantos" message="Cuando concedas uno, se descontará automáticamente en la nómina." compact />
+      }
+    </section>
+  }
+}
+
+@if (showEdit && employee) {
+  <app-employee-form-dialog
+    [employee]="employee"
+    (closed)="showEdit = false"
+    (saved)="onSaved($event)"
+  />
+}
+
+@if (showSalary) {
+  <div class="modal-backdrop form-modal" (mousedown)="$event.target === $event.currentTarget && (showSalary = false)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="salary-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="salary-title">Cambiar el salario</h2>
+          <p>Queda en el historial con su motivo. Las nóminas cerradas no cambian.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showSalary = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="form-grid">
+        <label>Nuevo salario base *
+          <input name="baseSalary" type="number" min="0" step="0.01"
+            [(ngModel)]="salaryForm.baseSalary">
+        </label>
+        <label>Desde *
+          <input name="effectiveOn" type="date" [(ngModel)]="salaryForm.effectiveOn">
+        </label>
+        <label class="full">Motivo *
+          <textarea name="salaryReason" [(ngModel)]="salaryForm.reason"
+            [attr.minlength]="reasonMin" maxlength="1000" rows="3"
+            placeholder="Ej.: Aumento anual"></textarea>
+        </label>
+      </div>
+      @if (salaryError) { <div class="form-error">{{ salaryError }}</div> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showSalary = false">Cancelar</button>
+        <button class="button primary" type="button" (click)="saveSalary()" [disabled]="working">
+          {{ working ? 'Guardando…' : 'Guardar salario' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (showTermination) {
+  <div class="modal-backdrop form-modal" (mousedown)="$event.target === $event.currentTarget && (showTermination = false)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="termination-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="termination-title">Dar de baja</h2>
+          <p>No se borra nada: el expediente y sus nóminas se conservan.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showTermination = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="form-grid">
+        <label>Fecha de salida *
+          <input name="terminatedOn" type="date" [(ngModel)]="terminationForm.terminatedOn">
+        </label>
+        <label class="full">Motivo *
+          <textarea name="terminationReason" [(ngModel)]="terminationForm.reason"
+            [attr.minlength]="reasonMin" maxlength="1000" rows="3"></textarea>
+        </label>
+      </div>
+      @if (terminationError) { <div class="form-error">{{ terminationError }}</div> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showTermination = false">Cancelar</button>
+        <button class="button danger" type="button" (click)="terminate()" [disabled]="working">
+          {{ working ? 'Registrando…' : 'Registrar baja' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (showAdvance) {
+  <div class="modal-backdrop form-modal" (mousedown)="$event.target === $event.currentTarget && (showAdvance = false)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="advance-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="advance-title">Nuevo adelanto</h2>
+          <p>Se descontará por nómina en las cuotas que indiques.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showAdvance = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="form-grid">
+        <label>Fecha *
+          <input name="grantedOn" type="date" [(ngModel)]="advanceForm.grantedOn">
+        </label>
+        <label>Importe *
+          <input name="advanceAmount" type="number" min="0" step="0.01"
+            [(ngModel)]="advanceForm.amount">
+        </label>
+        <label>Cuotas
+          <input name="installments" type="number" min="1" max="60"
+            [(ngModel)]="advanceForm.installments">
+        </label>
+        <label class="full">Motivo *
+          <textarea name="advanceReason" [(ngModel)]="advanceForm.reason"
+            [attr.minlength]="reasonMin" maxlength="1000" rows="2"></textarea>
+        </label>
+      </div>
+      @if (advanceError) { <div class="form-error">{{ advanceError }}</div> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showAdvance = false">Cancelar</button>
+        <button class="button primary" type="button" (click)="grantAdvance()" [disabled]="working">
+          {{ working ? 'Registrando…' : 'Conceder adelanto' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

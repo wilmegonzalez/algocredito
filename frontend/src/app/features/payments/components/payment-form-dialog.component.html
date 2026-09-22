@@ -1,0 +1,389 @@
+<!--
+  Formulario largo: ventana centrada que se ajusta a su contenido, con la
+  cabecera y las acciones fijas. Solo el cuerpo se desplaza.
+-->
+<div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" appAccessibleDialog>
+    <div class="modal-header">
+      <div>
+        <h2 id="payment-title">Registrar pago</h2>
+        <p>Elige si deseas pagar una cuota o reducir directamente el capital.</p>
+        <!--
+          Dos modos, no uno sustituyendo al otro. El completo sigue siendo
+          el único válido cuando hay separación de funciones; el rápido es
+          para quien atiende solo.
+        -->
+        <div class="form-mode" role="group" aria-label="Modo del formulario">
+          <button type="button" [class.active]="mode === 'QUICK'"
+            [disabled]="!quickModeAvailable"
+            [attr.title]="quickModeAvailable ? null : quickModeUnavailableReason"
+            (click)="selectMode('QUICK')">Cobro rápido</button>
+          <button type="button" [class.active]="mode === 'FULL'"
+            (click)="selectMode('FULL')">Formulario completo</button>
+        </div>
+        @if (!quickModeAvailable && quickModeUnavailableReason) {
+          <small class="mode-note">{{ quickModeUnavailableReason }}</small>
+        }
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <form #paymentForm="ngForm" #validation="validationFocus" appValidationFocus (ngSubmit)="submitted.emit(paymentForm)">
+      <div class="form-grid panel-body">
+              <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
+        <!--
+          Tres bloques con título en lugar de una lista plana de campos.
+          Registrar un cobro son tres preguntas distintas —a qué préstamo,
+          cuánto, y cómo queda anotado— y mezclarlas obliga a releer el
+          formulario entero para encontrar cada una.
+        -->
+        <p class="full form-section-title">
+          <span>1 · Préstamo</span>
+          <small>A qué crédito se aplica el dinero.</small>
+        </p>
+        <!--
+          El buscador pregunta al servidor.
+          En una empresa con miles de créditos vivos, un desplegable con todos
+          no es una lista: es un sitio donde no se encuentra nada. Llegan los
+          primeros que coincidan y, si hay más, se avisa en lugar de dejar
+          creer que no existen.
+        -->
+        <!--
+          Buscar y elegir eran dos pasos: se escribía arriba y luego había que
+          bajar a un desplegable a buscar la misma línea entre las opciones.
+          Ahora los resultados se eligen directamente, con el nombre, el
+          número y el saldo a la vista, que es lo que se mira para saber si es
+          el préstamo correcto.
+        -->
+        @if (selectedLoan; as loan) {
+          <div class="full selected-loan">
+            <span>
+              <small>PRÉSTAMO ELEGIDO</small>
+              <strong>{{ loan.clientName }}</strong>
+              <span class="selected-meta">
+                {{ loan.loanNumber }} · saldo {{ money(loan.balance, loan.currency) }}
+              </span>
+            </span>
+            <button type="button" class="change-loan" (click)="clearLoan()">Cambiar</button>
+          </div>
+        } @else {
+          <label class="full">Buscar préstamo
+            <!--
+              Teclado: el cursor entra aquí al abrir; Enter elige el primer
+              resultado cuando hay uno claro y pasa al monto sin tocar el ratón.
+            -->
+            <input
+              #loanSearchInput
+              type="search"
+              name="loanSearch"
+              [ngModel]="loanSearch"
+              (ngModelChange)="loanSearchChanged.emit($event)"
+              (keydown.enter)="pickFirstLoan($event)"
+              placeholder="Nombre, cédula/RNC, teléfono, n.º de préstamo o recibo"
+              aria-label="Buscar el préstamo al que se aplica el pago"
+              autocomplete="off"
+            >
+          </label>
+          <div class="full loan-results" role="listbox" aria-label="Préstamos que coinciden">
+            @for (loan of loans; track loan.id) {
+              <button type="button" role="option" [attr.aria-selected]="false"
+                (click)="pickLoan(loan.id)">
+                <span class="result-copy">
+                  <strong>{{ loan.clientName }}</strong>
+                  <small>{{ loan.loanNumber }}</small>
+                </span>
+                <span class="result-amount">
+                  <strong>{{ money(loan.balance, loan.currency) }}</strong>
+                  <small>SALDO</small>
+                </span>
+              </button>
+            } @empty {
+              <p class="loan-empty">
+                @if (loanSearch) {
+                  Ningún préstamo activo coincide con «{{ loanSearch }}».
+                } @else {
+                  No hay préstamos activos que cobrar.
+                }
+              </p>
+            }
+          </div>
+          @if (loanOptionsTruncated) {
+            <p class="full field-hint">
+              Se muestran los primeros {{ loans.length }}. Escribe el nombre del
+              cliente o el número de préstamo para acotar la lista.
+            </p>
+          }
+        }
+        <!-- El préstamo elegido viaja en el formulario, no en un desplegable. -->
+        <input type="hidden" name="loanId" [(ngModel)]="model.loanId" required>
+        @if (loadingLoanDetail) {
+          <div class="selection-loading full">Consultando cuotas y capital pendiente…</div>
+        }
+        @if (selectedLoanDetail && !loadingLoanDetail) {
+          <div class="payment-types full" [class.single]="!allowPrincipalPrepayments">
+            <button type="button" [class.active]="model.paymentType === 'INSTALLMENT'" (click)="paymentTypeChanged.emit('INSTALLMENT')">
+              <span><lucide-icon [img]="icons.ReceiptText" [size]="18" /></span>
+              <strong>Pagar cuota pendiente</strong>
+              <small>Aplica el dinero a la cuota más antigua.</small>
+            </button>
+            @if (allowPrincipalPrepayments) {
+              <button type="button" [class.active]="model.paymentType === 'PRINCIPAL'" (click)="paymentTypeChanged.emit('PRINCIPAL')">
+                <span><lucide-icon [img]="icons.HandCoins" [size]="18" /></span>
+                <strong>Abonar a capital</strong>
+                <small>Recalcula intereses y cuotas futuras.</small>
+              </button>
+            }
+          </div>
+          @if (!allowPrincipalPrepayments) {
+            <div class="capital-block full">La política de la empresa permite únicamente pagos de cuotas.</div>
+          }
+
+          @if (model.paymentType === 'INSTALLMENT' && dueContext?.amount) {
+            <div class="installment-due full">
+              <div>
+                <small>{{ dueInstallmentsLabel }}</small>
+                <strong>{{ money(dueContext!.amount!) }}</strong>
+                <span>{{ dueDateLabel }}</span>
+              </div>
+              <span>Importe calculado por el servidor</span>
+            </div>
+            <!--
+              El desglose solo aparece cuando hay algo que desglosar. Enseñar
+              «mora RD$0.00» en cada cobro al día es ruido; enseñarla cuando
+              existe evita que el cajero cobre de menos y le reaparezca un
+              resto de céntimos sin explicación.
+            -->
+            @if (hasDueBreakdown) {
+              <div class="due-breakdown full">
+                <div class="due-line">
+                  <span>Cuota{{ dueContext!.installments.length > 1 ? 's' : '' }} pendiente{{ dueContext!.installments.length > 1 ? 's' : '' }}</span>
+                  <strong>{{ money(dueContext!.breakdown.installmentsAmount) }}</strong>
+                </div>
+                @if (dueContext!.breakdown.chargesAmount > 0) {
+                  <div class="due-line soft">
+                    <span>· de los cuales, cargos</span>
+                    <strong>{{ money(dueContext!.breakdown.chargesAmount) }}</strong>
+                  </div>
+                }
+                @if (dueContext!.breakdown.lateFeeAmount > 0) {
+                  <div class="due-line late">
+                    <span>Mora acumulada al {{ dueContext!.operationalDate }}</span>
+                    <strong>{{ money(dueContext!.breakdown.lateFeeAmount) }}</strong>
+                  </div>
+                }
+                <div class="due-line total">
+                  <span>Total para poner al día</span>
+                  <strong>{{ money(dueContext!.amount!) }}</strong>
+                </div>
+                @if (dueContext!.breakdown.lateFeeAmount > 0) {
+                  <p class="due-note">
+                    La mora se cobra antes que la cuota. Si recibes solo
+                    {{ money(dueContext!.breakdown.installmentsAmount) }}, la cuota
+                    queda con {{ money(dueContext!.breakdown.lateFeeAmount) }}
+                    pendiente.
+                  </p>
+                }
+              </div>
+            }
+          } @else if (model.paymentType === 'INSTALLMENT' && dueContext) {
+            <div class="capital-block full">Este préstamo no tiene cuotas pendientes.</div>
+          }
+
+          @if (model.paymentType === 'PRINCIPAL') {
+            @if (principalBlockMessage) {
+              <div class="capital-block full">{{ principalBlockMessage }}</div>
+            } @else {
+              <div class="capital-summary full">
+                <span><small>CAPITAL PENDIENTE</small><strong>{{ money(principalRemaining) }}</strong></span>
+                <span><small>CUOTAS FUTURAS</small><strong>{{ pendingInstallments.length }}</strong></span>
+              </div>
+              <div class="strategy-title full">¿Qué deseas reducir?</div>
+              <div class="strategy-options full">
+                <button type="button" [class.active]="model.principalStrategy === 'REDUCE_TERM'" (click)="principalStrategyChanged.emit('REDUCE_TERM')">
+                  <strong>Reducir cantidad de cuotas</strong>
+                  <small>Mantiene una cuota parecida y terminas antes.</small>
+                </button>
+                <button type="button" [class.active]="model.principalStrategy === 'REDUCE_PAYMENT'" (click)="principalStrategyChanged.emit('REDUCE_PAYMENT')">
+                  <strong>Reducir monto de la cuota</strong>
+                  <small>Mantiene el plazo y baja cada pago futuro.</small>
+                </button>
+              </div>
+              <div class="server-calculation full">El servidor calculará y confirmará el nuevo capital, interés y cronograma de forma segura.</div>
+            }
+          }
+        }
+        <p class="full form-section-title">
+          <span>2 · Cobro</span>
+          <small>Cuánto se recibe y cómo se reparte.</small>
+        </p>
+        <label>{{ model.paymentType === 'PRINCIPAL' ? 'Monto a capital' : 'Monto recibido' }} *
+          <app-money-input
+            #amount="ngModel"
+            name="amount"
+            [(ngModel)]="model.amount"
+            required
+            [symbol]="amountSymbol"
+            placeholder="0.00"
+            ariaLabel="Monto del pago"
+            (ngModelChange)="amountChanged.emit()"
+          />
+          @if (amountExceedsLimit) {
+            <small class="field-error">
+              El máximo para este cobro es {{ money(amountLimit, selectedCurrency) }}.
+            </small>
+          } @else if (amount.invalid && amount.touched) {
+            <small class="field-error">Escribe un monto mayor que cero.</small>
+          }
+        </label>
+        @if (!compact) {
+        <label>Método *
+          <select name="method" [(ngModel)]="model.method" (ngModelChange)="paymentMethodChanged.emit()" required>
+            <option value="CASH">Efectivo</option>
+            <option value="TRANSFER">Transferencia</option>
+            <option value="BANK_DEPOSIT">Depósito bancario</option>
+            <option value="CARD">Tarjeta</option>
+            <option value="CHECK">Cheque</option>
+            <option value="DIRECT_DEBIT">Débito automático</option>
+            <option value="DIGITAL">Pago digital</option>
+            <option value="OTHER">Otro</option>
+          </select>
+        </label>
+        }
+        @if (compact) {
+          <!-- Efectivo y "yo recibí el pago" son los valores por defecto
+               del modo rápido; se muestran para que nadie cobre a ciegas. -->
+          <p class="quick-defaults full">
+            Efectivo · recibido por ti · fecha de hoy.
+            <button type="button" class="link" (click)="showAdvanced = true">
+              Cambiar
+            </button>
+          </p>
+        }
+        <!--
+          Resumen calculado en el servidor, en los dos modos: quien cobra debe ver a
+          dónde va el dinero antes de confirmar.
+        -->
+        <div class="full">
+          <app-payment-preview-panel [preview]="preview" [loading]="previewLoading" [methodLabel]="methodLabel" />
+        </div>
+
+        @if (!compact) {
+        <p class="full form-section-title">
+          <span>3 · Registro</span>
+          <small>Quién lo recibió, cuándo y con qué respaldo.</small>
+        </p>
+        @if (loadingCashContext) {
+          <div class="selection-loading full">Consultando jornadas autorizadas…</div>
+        } @else if (eligibleCash) {
+          <label class="full">Jornada de caja {{ eligibleCash.sessionRequired ? '*' : '' }}
+            <select
+              name="cashSessionId"
+              [(ngModel)]="model.cashSessionId"
+              (ngModelChange)="cashSessionChanged.emit()"
+              [required]="eligibleCash.sessionRequired"
+            >
+              @if (eligibleCash.canOperateDirect) {
+                <option value="">Operación directa · sin jornada</option>
+              } @else {
+                <option value="">Selecciona una jornada abierta</option>
+              }
+              @for (cashSession of eligibleCash.items; track cashSession.id) {
+                <option [value]="cashSession.id">
+                  {{ cashSession.cashRegisterName }} · {{ cashSession.branchName }} · {{ cashSession.operationalDate | appDate:'medium':true }}
+                </option>
+              }
+            </select>
+            @if (eligibleCash.sessionRequired && !eligibleCash.items.length) {
+              <small class="field-error">Debes abrir una jornada de caja antes de registrar este cobro.</small>
+            } @else if (eligibleCash.canOperateDirect) {
+              <small>Puedes operar directamente o vincular una jornada abierta.</small>
+            }
+          </label>
+        }
+        <label class="full collector-check">
+          <span>
+            <input name="collectorIsRecorder" type="checkbox" [(ngModel)]="model.collectorIsRecorder" (change)="collectorModeChanged.emit()">
+            Yo recibí este pago
+          </span>
+          <small>Si solo estás registrando el cobro de otra persona, desmarca esta opción y selecciónala abajo.</small>
+        </label>
+        @if (!model.collectorIsRecorder) {
+          <label class="full">Cobrado por *
+            <select name="collectedByUserId" [(ngModel)]="model.collectedByUserId" required>
+              <option value="">Selecciona quién recibió el pago</option>
+              @for (collector of collectors; track collector.id) {
+                <option [value]="collector.id">{{ collector.name }} · {{ collector.roleName }}</option>
+              }
+            </select>
+          </label>
+        }
+        <!--
+          La fecha y hora del cobro las pone el servidor al registrarlo. Antes
+          era un campo editable: se podía escribir el año pasado y el recibo
+          salía con esa fecha. Un instante que se puede escribir no prueba
+          cuándo se recibió el dinero, y de él cuelgan el recibo, la
+          conciliación y la auditoría.
+        -->
+        <div class="server-stamp">
+          <small>FECHA DEL COBRO</small>
+          <strong>La registra el servidor al confirmar</strong>
+          <span>No se puede escribir a mano; queda igual en el recibo y en la auditoría.</span>
+        </div>
+        <label>Referencia {{ eligibleCash?.method?.requiresReference ? '*' : '' }}
+          <input
+            name="reference"
+            [(ngModel)]="model.reference"
+            [required]="eligibleCash?.method?.requiresReference === true"
+            placeholder="Número de transferencia, cheque u operación"
+          >
+          @if (eligibleCash?.method?.requiresReference) {
+            <small>Este método necesita una referencia verificable.</small>
+          }
+        </label>
+        @if (eligibleCash?.method?.requiresEvidence) {
+          <label class="full">Evidencia *
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              (change)="evidenceSelected.emit($event)"
+              [disabled]="uploadingEvidence || (eligibleCash.sessionRequired && !model.cashSessionId)"
+              required
+            >
+            @if (uploadingEvidence) {
+              <small>Validando contenido y analizando el archivo…</small>
+            } @else if (model.evidenceIds.length) {
+              <small>{{ model.evidenceIds.length }} evidencia cargada y validada.</small>
+            } @else {
+              <small>Adjunta PDF, JPEG o PNG. Se analiza el contenido y se revisa con antivirus.</small>
+            }
+          </label>
+        }
+        <label class="full">Notas<textarea name="notes" [(ngModel)]="model.notes" placeholder="Comentario opcional…"></textarea></label>
+        }
+
+        @if (!loans.length) {
+          <div class="form-error">No hay préstamos activos con saldo pendiente.</div>
+        }
+        @if (loans.length && !model.loanId) {
+          <div class="submit-guidance full">Debes seleccionar un préstamo antes de registrar el pago.</div>
+        }
+        @if (model.paymentType === 'PRINCIPAL' && !principalBlockMessage && !model.principalStrategy) {
+          <div class="submit-guidance full">Selecciona si deseas reducir la cantidad de cuotas o el monto de cada cuota.</div>
+        }
+        @if (error) {
+          <app-api-error class="form-error-block" [error]="error" />
+        }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="closed.emit()">Cancelar</button>
+        <button
+          class="button primary"
+          [disabled]="saving || uploadingEvidence || paymentForm.invalid || !amountIsValid || !model.loanId || loadingLoanDetail || !!principalBlockMessage || (model.paymentType === 'PRINCIPAL' && (!selectedLoanDetail || !model.principalStrategy))"
+        >
+          {{ saving ? 'Registrando…' : (model.paymentType === 'PRINCIPAL' ? 'Confirmar abono a capital' : 'Confirmar pago') }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

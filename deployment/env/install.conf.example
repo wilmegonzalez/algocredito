@@ -1,0 +1,45 @@
+# Copia este archivo como install.conf. No guardes secretos aquí.
+APP_SLUG=algocredito
+APP_DISPLAY_NAME=AlgoCredito
+DEPLOYMENT_MODE=ON_PREMISES
+DOMAIN=algocredito.example.com
+# Origen público del API, sin /api. Puede cambiarse después sin recompilar Angular.
+FRONTEND_API_BASE_URL=https://api.algocredito.example.com
+# CLOUD usa ALGOBACK. ON_PREMISES usa LOCAL con suscripciones SaaS inactivas.
+# API key y secreto HMAC se solicitan ocultos o se pasan solo por entorno.
+SUBSCRIPTION_BILLING_AUTHORITY=LOCAL
+ALGOBACK_BILLING_API_BASE_URL=
+ALGOBACK_BILLING_MODAL_BASE_URL=
+NODE_MAJOR=24
+
+# local: Ansible instala y limita PostgreSQL a localhost.
+# remote: install.sh solicitará las dos URLs de conexión de forma oculta.
+DATABASE_MODE=local
+# Para DATABASE_MODE=remote, usuario runtime que recibirá privilegios mínimos.
+REMOTE_APP_DB_ROLE=algocredito_app
+
+# Solo CLOUD. install.sh genera y conserva una credencial M2M independiente.
+# En automatización puede fijarse una sola vez mediante
+# APP_INTERNAL_PLATFORM_SECRET (32 bytes Base64URL).
+INTERNAL_PLATFORM_API_ENABLED=false
+INTERNAL_PLATFORM_CLIENT_ID=algocredito-control-plane
+
+# true: Certbot emite y renueva el certificado.
+# false: TLS_CERTIFICATE_PATH y TLS_PRIVATE_KEY_PATH son obligatorios.
+CERTBOT_ENABLED=true
+CERTBOT_EMAIL=admin@example.com
+CERTBOT_STAGING=false
+TLS_CERTIFICATE_PATH=
+TLS_PRIVATE_KEY_PATH=
+
+# Solo ON_PREMISES.
+# Si queda vacío, install.sh genera un UUID estable durante la primera instalación.
+SINGLE_TENANT_ID=
+SINGLE_TENANT_NAME=Finanzas Local
+
+# Firewall UFW. Define el puerto SSH real antes de activarlo.
+MANAGE_FIREWALL=true
+SSH_PORT=22
+
+# En máquinas con menos de 8 GB, crea 4 GB de swap antes del build.
+MANAGE_SWAP=true

@@ -1,0 +1,78 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true"
+    aria-labelledby="difference-dialog-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="difference-dialog-title">{{ title }}</h2>
+        <p>
+          {{ originLabel(difference.origin) }} · {{ difference.operationalDate }} ·
+          {{ statusLabel(difference.status) }}
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+        aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <form (ngSubmit)="submitted.emit()">
+      <div class="modal-body form-grid">
+        <dl class="full count-summary">
+          <div>
+            <dt>Esperado</dt>
+            <dd>{{ +difference.expectedAmount | money:difference.currency }}</dd>
+          </div>
+          <div>
+            <dt>Declarado</dt>
+            <dd>{{ +difference.declaredAmount | money:difference.currency }}</dd>
+          </div>
+          <div class="mismatch">
+            <dt>{{ difference.differenceType | label }}</dt>
+            <dd>{{ +difference.amount | money:difference.currency }}</dd>
+          </div>
+        </dl>
+
+        @if (mode === 'EXPLAIN') {
+          <label class="full">Clasificación *
+            <select name="classification" [ngModel]="classification"
+              (ngModelChange)="classificationChange.emit($event)" required>
+              <option value="COUNTING_ERROR">Error de conteo</option>
+              <option value="REGISTRATION_ERROR">Error de registro</option>
+              <option value="PENDING_DEPOSIT">Depósito pendiente</option>
+              <option value="ROUNDING">Redondeo</option>
+              <option value="SYSTEM_ERROR">Error del sistema</option>
+              <option value="CASH_LOSS">Pérdida de efectivo</option>
+              <option value="UNDER_INVESTIGATION">En investigación</option>
+              <option value="OTHER">Otro</option>
+            </select>
+          </label>
+        }
+
+        <label class="full">
+          {{ mode === 'CLOSE' ? 'Resolución *' : 'Motivo *' }}
+          <textarea name="text" [ngModel]="text" (ngModelChange)="onTextChange($event)"
+            required [attr.minlength]="notesMin" maxlength="2000" rows="3"
+            placeholder="Deja constancia de lo ocurrido"></textarea>
+        </label>
+
+        @if (mode === 'CLOSE') {
+          <p class="full form-note">
+            Cerrar el expediente registra el compensatorio en el libro donde ocurrió
+            la diferencia —bóveda, gaveta del cajero o custodia del oficial— y su
+            asiento. La diferencia nunca se corrige editando el movimiento original.
+          </p>
+        }
+
+        @if (validationError) {
+          <p class="full form-error">{{ validationError }}</p>
+        }
+        @if (error) {
+          <p class="full form-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="!canSubmit">Confirmar</button>
+      </div>
+    </form>
+  </section>
+</div>

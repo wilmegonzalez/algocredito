@@ -1,0 +1,38 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="action-title">
+    <div class="modal-header">
+      <div><h2 id="action-title">{{ title }}</h2><p>La decisión quedará registrada en auditoría.</p></div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar acción"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #actionForm="ngForm" (ngSubmit)="submitted.emit(actionForm)">
+      <div class="modal-body">
+        <label>Motivo *
+          <textarea
+            name="reason"
+            [ngModel]="reason"
+            (ngModelChange)="reasonChange.emit($event)"
+            minlength="3"
+            required
+            placeholder="Explica la decisión…"
+          ></textarea>
+        </label>
+        @if (kind === 'APPROVE' && latestDifference !== 0) {
+          <label class="check-row">
+            <input
+              type="checkbox"
+              name="exception"
+              [ngModel]="allowDifferenceException"
+              (ngModelChange)="allowDifferenceExceptionChange.emit($event)"
+            >
+            Aprobar la diferencia como excepción autorizada
+          </label>
+        }
+        @if (error) { <app-api-error class="form-error-block" [error]="error" /> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Procesando…' : title }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

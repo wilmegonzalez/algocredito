@@ -1,0 +1,263 @@
+<app-page-header
+  eyebrow="Configuración"
+  title="Plantillas y documentos"
+  description="El texto y el formato de todo lo que la empresa imprime o entrega." />
+
+@if (loading) {
+  <div class="surface"><div class="skeleton" style="height:320px"></div></div>
+} @else if (error) {
+  <div class="surface error-state">
+    <span>{{ error }}</span>
+    <button class="button secondary" (click)="load()">Reintentar</button>
+  </div>
+} @else {
+  <!--
+    Un documento a la vez. Con dos ya conviene elegir, y la lista crece sola
+    conforme la empresa pueda ajustar más documentos.
+  -->
+  <nav class="workspace-navigation document-picker" aria-label="Documentos de la empresa" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="selected === 'CONTRACT'" [class.active]="selected === 'CONTRACT'"
+      (click)="selected = 'CONTRACT'">
+        <strong><lucide-icon [img]="icons.FileCheck2" [size]="17" /> Contrato de préstamo</strong>
+        <small>
+          @if (activeTemplate) {
+            {{ activeTemplate.name }} · versión {{ activeTemplate.version }}
+          } @else {
+            Sin publicar
+          }
+        </small>
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="selected === 'RECEIPT'" [class.active]="selected === 'RECEIPT'"
+      (click)="selected = 'RECEIPT'">
+        <strong><lucide-icon [img]="icons.Receipt" [size]="17" /> Recibo de pago</strong>
+        <small>
+          {{ settingsForm.receiptPaperSize === 'LETTER' ? 'Carta' : 'A4' }}
+          · impresión y PDF
+        </small>
+    </button>
+  </nav>
+
+  @if (selected === 'CONTRACT') {
+    <!--
+      Dos columnas: el texto del contrato es lo que se trabaja y ocupa el
+      ancho; el pie y el historial son apoyo y van al lado. Apiladas, las
+      tres tarjetas pesaban igual y no se sabía cuál era la principal.
+    -->
+    <div class="templates-layout">
+    <section class="surface settings-card">
+      <div class="card-heading">
+        <span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span>
+        <div>
+          <h2>Texto del contrato</h2>
+          <p>Se sustituyen los marcadores con los datos reales de cada préstamo.</p>
+        </div>
+      </div>
+
+      @if (!activeTemplate) {
+        <p class="template-status template-missing">
+          Todavía no hay plantilla. Sin ella no se puede generar el contrato de
+          ningún préstamo.
+        </p>
+      }
+
+      <div class="form-grid template-form">
+        <label class="full">Nombre de la plantilla *
+          <input name="templateName" [(ngModel)]="templateForm.name"
+            maxlength="140" [disabled]="!canManageTemplate"
+            placeholder="Contrato de préstamo personal">
+        </label>
+
+        <div class="full editor-head">
+          <span>Texto del contrato *</span>
+          <!--
+            La vista previa usa la misma sustitución que el servidor: lo que
+            se ve aquí es lo que se firma.
+          -->
+          <button type="button" class="link" (click)="showPreview = !showPreview">
+            {{ showPreview ? 'Volver a editar' : 'Ver vista previa' }}
+          </button>
+        </div>
+
+        @if (showPreview) {
+          <pre class="full template-preview">{{ preview }}</pre>
+          <small class="full template-note">
+            Vista previa con datos de ejemplo. Los importes reales los calcula
+            el sistema al generar cada contrato.
+          </small>
+        } @else {
+          <label class="full sr-label">
+            <span class="sr-only">Texto del contrato</span>
+            <textarea name="templateBody" rows="16"
+              [(ngModel)]="templateForm.templateBody" [disabled]="!canManageTemplate"
+              placeholder="Escribe el contrato y usa los marcadores de abajo."></textarea>
+          </label>
+
+          @if (unknownTemplateFields.length) {
+            <p class="full field-warning">
+              Estos marcadores no existen y saldrán vacíos:
+              {{ unknownTemplateFields.join(', ') }}
+            </p>
+          }
+
+          <div class="full placeholder-help">
+            <p>Marcadores disponibles. Pulsa uno para insertarlo.</p>
+            <div class="placeholder-chips">
+              @for (field of placeholders; track field.key) {
+                <button type="button" class="placeholder-chip"
+                  [class.used]="isPlaceholderUsed(field.key)"
+                  [disabled]="!canManageTemplate"
+                  [attr.title]="field.label"
+                  (click)="insertPlaceholder(field.key)">
+                  {{ field.label }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <label class="full">Motivo del cambio *
+          <input name="templateReason" [(ngModel)]="templateForm.reason"
+            maxlength="500" [disabled]="!canManageTemplate"
+            placeholder="Revisión legal de agosto de 2026">
+        </label>
+      </div>
+
+      @if (canManageTemplate) {
+        <div class="template-actions">
+          <button type="button" class="button secondary"
+            [disabled]="savingTemplate" (click)="loadStarterTemplate()">
+            Usar texto de ejemplo
+          </button>
+          <button type="button" class="button primary"
+            [disabled]="savingTemplate || !templateReady" (click)="publishTemplate()">
+            {{ savingTemplate
+              ? 'Publicando…'
+              : (activeTemplate ? 'Publicar versión nueva' : 'Publicar plantilla') }}
+          </button>
+        </div>
+      }
+      <small class="template-note">
+        Las plantillas no se editan: publicar reemplaza la vigente y sube la
+        versión. Los contratos ya generados conservan el texto exacto con el
+        que se firmaron.
+      </small>
+    </section>
+
+    <div class="templates-side">
+
+    <section class="surface settings-card">
+      <div class="card-heading">
+        <span class="heading-icon gold"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span>
+        <div>
+          <h2>Pie de página del contrato</h2>
+          <p>Se imprime al final de cada contrato generado.</p>
+        </div>
+      </div>
+      <div class="form-grid">
+        <label class="full">Texto del pie
+          <textarea name="contractFooter" rows="3"
+            [(ngModel)]="settingsForm.contractFooter"
+            maxlength="1000" [disabled]="!canManageSettings"></textarea>
+          <small class="field-hint">
+            La empresa es responsable de aprobar sus propios textos legales.
+          </small>
+        </label>
+      </div>
+      @if (canManageSettings) {
+        <div class="template-actions">
+          <button type="button" class="button primary"
+            [disabled]="savingSettings" (click)="saveSettings()">
+            {{ savingSettings ? 'Guardando…' : 'Guardar' }}
+          </button>
+        </div>
+      }
+    </section>
+
+    <!--
+      Historial: permite saber con qué texto se firmó cada contrato, que es
+      lo que hace falta cuando alguien discute una cláusula meses después.
+    -->
+    <section class="surface settings-card">
+      <div class="card-heading">
+        <span class="heading-icon violet"><lucide-icon [img]="icons.History" [size]="20" /></span>
+        <div>
+          <h2>Versiones publicadas</h2>
+          <p>Cada contrato firmado conserva la versión con la que se generó.</p>
+        </div>
+      </div>
+      @if (history.length) {
+        <ul class="version-list">
+          @for (version of history; track version.id) {
+            <li [class.current]="version.isActive">
+              <span class="version-copy">
+                <strong>Versión {{ version.version }} · {{ version.name }}</strong>
+                <small>
+                  Publicada {{ version.createdAt | appDate:'medium':true }}
+                  @if (version.isActive) { · vigente }
+                  @else if (version.deactivatedAt) {
+                    · retirada {{ version.deactivatedAt | appDate:'medium':true }}
+                  }
+                </small>
+              </span>
+              @if (version.isActive) {
+                <span class="version-badge">Vigente</span>
+              } @else if (canManageTemplate) {
+                <button type="button" class="button secondary small"
+                  (click)="restoreVersion(version)">
+                  Partir de esta versión
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state compact title="Sin versiones publicadas"
+          message="Publica la primera plantilla para empezar a generar contratos." />
+      }
+    </section>
+
+    </div>
+    </div>
+  }
+
+  @if (selected === 'RECEIPT') {
+    <section class="surface settings-card">
+      <div class="card-heading">
+        <span class="heading-icon blue"><lucide-icon [img]="icons.Receipt" [size]="20" /></span>
+        <div>
+          <h2>Recibo de pago</h2>
+          <p>La impresión y el PDF descargable salen de la misma definición.</p>
+        </div>
+      </div>
+      <div class="form-grid">
+        <label>Tamaño de papel
+          <select name="receiptPaperSize" [(ngModel)]="settingsForm.receiptPaperSize"
+            [disabled]="!canManageSettings">
+            <option value="A4">A4 (210 × 297 mm)</option>
+            <option value="LETTER">Carta (216 × 279 mm)</option>
+          </select>
+          <small class="field-hint">
+            A4 es el estándar en República Dominicana.
+          </small>
+        </label>
+        <label class="full">Pie de página del recibo
+          <input name="receiptFooter" [(ngModel)]="settingsForm.receiptFooter"
+            maxlength="500" [disabled]="!canManageSettings"
+            placeholder="Gracias por su pago puntual">
+        </label>
+      </div>
+      @if (canManageSettings) {
+        <div class="template-actions">
+          <button type="button" class="button primary"
+            [disabled]="savingSettings" (click)="saveSettings()">
+            {{ savingSettings ? 'Guardando…' : 'Guardar' }}
+          </button>
+        </div>
+      }
+      <small class="template-note">
+        El diseño del recibo —logotipo, identidad fiscal y desglose— lo toma
+        de la ficha de la empresa. Se ve completo al emitir cualquier recibo.
+      </small>
+    </section>
+  }
+}

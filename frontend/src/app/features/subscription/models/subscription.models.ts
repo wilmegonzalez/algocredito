@@ -1,0 +1,168 @@
+export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+
+export type SubscriptionReadOnlyReason =
+  | 'TRIAL_EXPIRED'
+  | 'PERIOD_EXPIRED'
+  | 'SUBSCRIPTION_INACTIVE'
+  | null;
+
+export interface TrialLoanUsage {
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface MinimumPaidPlan {
+  code: string;
+  name: string;
+  priceMonthly: number;
+}
+
+/** Cómo se factura un plan. El precio anual se paga por adelantado. */
+export type BillingCycle = 'MONTHLY' | 'YEARLY';
+
+/** Cupos de un plan. `null` es sin límite. */
+export interface PlanQuotas {
+  maxUsers: number | null;
+  maxActiveLoans: number | null;
+  maxClients: number | null;
+  maxLoanProducts: number | null;
+  maxBranches: number | null;
+}
+
+export interface SubscriptionDetails {
+  status: SubscriptionStatus;
+  trialStartsAt: string;
+  trialEndsAt: string | null;
+  currentPeriodEndsAt: string | null;
+  planCode: string;
+  planName: string;
+  priceMonthly: number;
+  priceYearly: number | null;
+  currency: string;
+  canWrite: boolean;
+  readOnlyReason: SubscriptionReadOnlyReason;
+  daysRemaining: number;
+  trialLoanUsage: TrialLoanUsage;
+  minimumPaidPlan: MinimumPaidPlan | null;
+  maxUsers: number | null;
+  maxActiveLoans: number | null;
+  maxClients: number | null;
+  maxLoanProducts: number | null;
+  maxBranches: number | null;
+  includedModules: readonly string[];
+  features: string[];
+  userCount: number;
+  activeLoanCount: number;
+  clientCount: number;
+  branchCount: number;
+  loanProductCount: number;
+  /** El plan más barato que activa cada módulo bloqueado, por clave. */
+  moduleUpgrades?: Readonly<Record<string, { code: string; name: string }>>;
+  /**
+   * Lo que el plan contratado no incluye y hasta dónde llega, decidido por el
+   * backend. En `limits`, `null` es sin límite.
+   */
+  planRestrictions?: {
+    active: boolean;
+    blockedModules: readonly string[];
+    scope?: 'TRIAL' | 'PLAN';
+    limits: {
+      loans: number | null;
+      clients: number | null;
+      branches: number | null;
+      users: number | null;
+      loanProducts?: number | null;
+    };
+    usage?: {
+      loans: number; clients: number; branches: number;
+      users: number; loanProducts: number;
+    };
+  };
+}
+
+export interface SubscriptionPlan extends PlanQuotas {
+  id: string;
+  code: string;
+  name: string;
+  currency: string;
+  priceMonthly: number;
+  /** Total de un año por adelantado, o `null` si el plan no lo ofrece. */
+  priceYearly: number | null;
+  includedModules: readonly string[];
+  features: string[];
+}
+
+export interface AlgoBackBillingOverview {
+  authority: 'ALGOBACK';
+  provisioningStatus: string;
+  /** Falta la identificación del titular (RNC) para provisionar. */
+  requiresFiscalId?: boolean;
+  /** Identidad completa (cédula) pero AlgoBack aún no acepta persona física. */
+  personContractPending?: boolean;
+  identityDeclared?: boolean;
+  state?: string | null;
+  plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | null;
+  cycle?: 'mensual' | 'anual' | null;
+  amount?: number | null;
+  currency?: string | null;
+  nextBillingOn?: string | null;
+  recurringCard?: string | null;
+  pendingChange?: {
+    plan: string;
+    cycle: string | null;
+    apply: string | null;
+  } | null;
+  freshness: 'ABSENT' | 'FRESH' | 'STALE' | 'EXPIRED';
+  lastConfirmedAt?: string | null;
+}
+
+export type BillingUiState = 'AVAILABLE' | 'LOCAL_DISABLED' | 'LOCAL_DEV_SIMULATION' | 'ON_PREMISES_DISABLED' | 'CONFIGURATION_ERROR' | 'REMOTE_ERROR' | 'LOADING';
+export interface DevSimulationInput {
+  plan: 'ESSENTIAL' | 'PROFESSIONAL' | 'ADVANCED' | 'ENTERPRISE';
+  cycle: 'MONTHLY' | 'YEARLY';
+  status: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' | 'PAST_DUE';
+  usage: { users: number; clients: number; loans: number; branches: number; loanProducts: number };
+}
+export interface LocalBillingOverview {
+  authority: 'LOCAL';
+  state: 'LOCAL_DISABLED' | 'LOCAL_DEV_SIMULATION' | 'ON_PREMISES_DISABLED';
+  simulation: DevSimulationInput | null;
+}
+export type BillingOverview = AlgoBackBillingOverview | LocalBillingOverview;
+
+export type PaymentSessionPurpose = 'agregar_tarjeta' | 'elegir_tarjeta';
+
+export interface AlgoBackPaymentSession {
+  token: string;
+  expiresAt: string;
+  modalBaseUrl: string;
+}
+
+export interface AlgoBackPaymentMethod {
+  id: number;
+  brand: string;
+  last4: string;
+  isDefault: boolean;
+}
+
+export interface AlgoBackPaymentMirror {
+  paymentId: number;
+  date: string;
+  amount: number;
+  currency: string;
+  sourceAmount: number | null;
+  sourceCurrency: string | null;
+  exchangeRate: number | null;
+  method: string | null;
+  status: string;
+  encf: string | null;
+}
+
+export interface AlgoBackPaymentHistory {
+  items: AlgoBackPaymentMirror[];
+  page: number;
+  limit: number;
+  total: number;
+  stale: boolean;
+}

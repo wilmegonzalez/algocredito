@@ -1,0 +1,83 @@
+/*
+ * El puesto se lee de arriba abajo en el orden en que se trabaja: dónde
+ * estoy, cuánto tengo, qué hago, qué me espera, qué acabo de hacer. En
+ * escritorio la gaveta y los pendientes van lado a lado; en tableta se
+ * apilan con la gaveta (y su acción principal) primero.
+ */
+:host { display: grid; gap: 14px; }
+
+/* --- 1. Contexto y jornada --------------------------------------------------- */
+.cashier-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px 24px; padding: 18px 20px; }
+.context-who { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.context-who strong { font: 700 17px var(--font-display); letter-spacing: -.01em; color: var(--text-neutral-strong); }
+.context-who span { font-size: 13px; font-weight: 600; color: var(--text-neutral-strong); }
+.context-who small { color: var(--text-neutral-muted); font-size: 12px; }
+.context-session { display: grid; gap: 6px; align-content: start; padding-left: 20px; border-left: 1px solid var(--border-neutral-subtle); }
+.session-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.session-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-neutral-muted); }
+.session-note { font-size: 12px; color: var(--text-neutral-muted); }
+.session-next { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-neutral-strong); }
+.context-session[data-tone="NEGATIVE"] .session-next { color: var(--text-danger-muted); font-weight: 600; }
+
+/* --- Rejilla central --------------------------------------------------------- */
+.cashier-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+
+/* --- 2. Mi caja -------------------------------------------------------------- */
+.cash-facts { margin: 0; padding: 16px 20px 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.cash-facts > div { display: grid; gap: 3px; }
+.cash-facts dt { font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--text-neutral-muted); }
+.cash-facts dd { margin: 0; font: 700 18px var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text-neutral-strong); }
+.cash-facts dd.in { color: var(--text-accent-strong); }
+.cash-facts dd.out { color: var(--text-danger-muted); }
+.cash-facts .expected { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed var(--border-neutral-border); }
+.cash-facts .expected dd { font-size: 26px; color: var(--text-accent-deep); }
+.cash-note { margin: 0; padding: 0 20px 4px; font-size: 12px; color: var(--text-warning-strong); }
+.cash-blocked { display: grid; gap: 4px; padding: 18px 20px 8px; }
+.cash-blocked strong { font-size: 14px; color: var(--text-neutral-strong); }
+.cash-blocked span { font-size: 12px; color: var(--text-neutral-muted); }
+
+/* --- 3. Acción principal ----------------------------------------------------- */
+.cash-actions { display: grid; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid var(--border-neutral-subtle); margin-top: 8px; }
+.main-action { justify-self: start; min-height: 46px; padding: 0 26px; font-size: 14px; }
+.main-blocked { font-size: 12px; color: var(--text-neutral-muted); }
+.secondary-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* --- 4. Pendientes ----------------------------------------------------------- */
+.cashier-pending.has-attention { border-color: var(--border-danger-border); }
+.pending-list { list-style: none; margin: 0; padding: 6px 8px 8px; display: grid; gap: 2px; }
+.pending-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; }
+.pending-item[data-severity="CRITICAL"] { box-shadow: inset 3px 0 var(--bg-danger-muted); }
+.pending-item[data-severity="WARNING"] { box-shadow: inset 3px 0 var(--bg-warning-muted); }
+.pending-copy { display: grid; gap: 2px; min-width: 0; }
+.pending-copy strong { font-size: 13px; font-weight: 600; color: var(--text-neutral-strong); }
+.pending-copy small { color: var(--text-neutral-muted); font-variant-numeric: tabular-nums; }
+
+/* --- 5. Actividad reciente --------------------------------------------------- */
+.activity-list { list-style: none; margin: 0; padding: 4px 0 6px; }
+.activity-item { display: grid; grid-template-columns: 64px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--border-neutral-subtle); }
+.activity-item:first-child { border-top: 0; }
+.activity-time { font-size: 12px; color: var(--text-neutral-muted); font-variant-numeric: tabular-nums; }
+.activity-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); }
+.activity-item[data-direction="IN"] .activity-icon { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+.activity-item[data-kind="PAYMENT_VOID"] .activity-icon { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+.activity-copy { display: grid; gap: 2px; min-width: 0; }
+.activity-copy strong { font-size: 13px; font-weight: 600; color: var(--text-neutral-strong); display: flex; flex-wrap: wrap; gap: 0 8px; }
+.activity-copy em { font-style: normal; font-variant-numeric: tabular-nums; }
+.activity-meta { font-size: 12px; color: var(--text-neutral-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-ref { font-variant-numeric: tabular-nums; }
+.activity-link { white-space: nowrap; }
+
+/* --- Tableta y pantallas de caja estrechas ----------------------------------- */
+@media (max-width: 1100px) {
+  .cashier-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .cashier-context { grid-template-columns: 1fr; }
+  .context-session { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--border-neutral-subtle); }
+  .main-action { justify-self: stretch; text-align: center; }
+  .secondary-actions .button { flex: 1 1 45%; }
+  .pending-item { grid-template-columns: auto minmax(0, 1fr); }
+  .pending-item .button { grid-column: 2; justify-self: start; }
+  .activity-item { grid-template-columns: 56px auto minmax(0, 1fr); }
+  .activity-link { grid-column: 3; justify-self: start; }
+}

@@ -1,0 +1,271 @@
+    <app-page-header
+      eyebrow="FACTURACIÓN"
+      title="Suscripción"
+      description="Revisa tu plan, consumo y opciones para acompañar tu crecimiento." />
+
+    @if (error) {
+      <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary" (click)="load()">Reintentar</button> }</div>
+    }
+
+    @if (uiState === 'LOCAL_DISABLED' || uiState === 'ON_PREMISES_DISABLED') {
+      <section class="local-notice" role="status">
+        <strong>{{ uiState === 'ON_PREMISES_DISABLED' ? 'Instalación propia' : 'Configuración local' }}</strong>
+        <p>Este entorno utiliza configuración local. La facturación con AlgoBack no está habilitada.</p>
+      </section>
+    }
+    @if (uiState === 'LOCAL_DEV_SIMULATION') {
+      <section class="local-notice">
+        <strong>Simulador de planes · Solo desarrollo</strong>
+        <p>Selección temporal por empresa. Se restablece al reiniciar el backend o tras 8 horas. El consumo simulado nunca reduce el real.</p>
+        @if (canManageSubscription) {
+          <form class="simulation-grid" (ngSubmit)="applySimulation()">
+            <label>Plan<select name="devPlan" [(ngModel)]="simulation.plan"><option value="ESSENTIAL">Esencial</option><option value="PROFESSIONAL">Profesional</option><option value="ADVANCED">Avanzado</option><option value="ENTERPRISE">Empresarial</option></select></label>
+            <label>Ciclo<select name="devCycle" [(ngModel)]="simulation.cycle"><option value="MONTHLY">Mensual</option><option value="YEARLY">Anual</option></select></label>
+            <label>Estado<select name="devStatus" [(ngModel)]="simulation.status"><option value="ACTIVE">Activa</option><option value="SUSPENDED">Suspendida</option><option value="CANCELLED">Cancelada</option><option value="PAST_DUE">Vencida</option></select></label>
+            @for (field of usageFields; track field.key) {
+              <label>{{ field.label }}<input type="number" min="0" max="10000000" step="1" required [name]="field.key" [(ngModel)]="simulation.usage[field.key]"></label>
+            }
+            <button class="button primary" type="submit" [disabled]="billingBusy">Aplicar simulación</button>
+            <button class="button secondary" type="button" [disabled]="billingBusy" (click)="applySimulation(true)">Restablecer</button>
+          </form>
+        }
+      </section>
+    }
+
+    @if (loading) {
+      <div class="skeleton" style="height: 340px"></div>
+    } @else if (subscription) {
+      @if (!subscription.canWrite && uiState !== 'LOCAL_DISABLED') {
+        <section class="expired-notice">
+          <span><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span>
+          <div>
+            <strong>Tu espacio está en modo de solo consulta</strong>
+            <p>{{ uiState === 'LOCAL_DEV_SIMULATION' ? 'El estado simulado bloquea cambios. Puedes seleccionar Activa o restablecer la simulación.' : 'La suscripción no permite cambios. Puedes revisar la información y gestionar tu plan.' }}</p>
+            @if (subscription.minimumPaidPlan) {
+              <small>Plan mínimo disponible: {{ subscription.minimumPaidPlan.name }} · {{ money(subscription.minimumPaidPlan.priceMonthly) }}/mes.</small>
+            }
+          </div>
+        </section>
+      }
+      <section class="current-plan">
+        <div class="plan-copy">
+          <!--
+            Durante la prueba no es «tu plan»: es la prueba. Llamarla plan la
+            confundía con Emprendedor, que es otra cosa y cuesta dinero.
+          -->
+          <span class="eyebrow light">{{
+            subscription.status === 'TRIALING'
+              ? 'TU PERÍODO DE PRUEBA' : 'TU PLAN ACTUAL'
+          }}</span>
+          <h2>{{ subscription.planName }}</h2>
+          <p>{{ subscriptionCopy }}</p>
+          <app-status-badge [value]="subscription.status" />
+        </div>
+        <div class="plan-price">
+          @if (subscription.priceMonthly > 0) {
+            <div class="amount">
+              <strong>{{ money(subscription.priceMonthly) }}</strong><span>/ mes</span>
+            </div>
+            @if (subscription.priceYearly) {
+              <small>o {{ money(subscription.priceYearly) }} al año</small>
+            }
+            <small>Precio final</small>
+          } @else {
+            <!-- La prueba no tiene precio, y un «US$ 0.00 / mes» la haría
+                 parecer un plan gratuito permanente. -->
+            <div class="amount"><strong>Gratis</strong></div>
+            <small>Durante {{ subscription.daysRemaining }}
+              {{ subscription.daysRemaining === 1 ? 'día más' : 'días más' }}</small>
+          }
+        </div>
+        @if (billingFacts.length) {
+          <div class="renewal-facts">
+            @for (dato of billingFacts; track dato.label) {
+              <div>
+                <small>{{ dato.label }}</small>
+                <strong>{{ dato.value }}</strong>
+                @if (dato.hint) { <span>{{ dato.hint }}</span> }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="usage">
+          <!--
+            Los cupos se pintan igual dentro y fuera de la prueba: cambian los
+            números, no la pantalla. Antes fuera de la prueba solo se veían
+            usuarios y préstamos, y clientes o productos se descubrían al
+            chocar con ellos.
+          -->
+          @for (cupo of quotas; track cupo.label) {
+            <div>
+              <span><lucide-icon [img]="icons.CircleGauge" [size]="16" /> {{ cupo.label }}</span>
+              <strong>
+                {{ cupo.used }} <small>/ {{ cupo.limit === null ? '∞' : cupo.limit }}</small>
+              </strong>
+              <div class="usage-line"><i [style.width.%]="usage(cupo.used, cupo.limit)"></i></div>
+              @if (cupo.limit !== null && cupo.used >= cupo.limit) {
+                <small class="usage-detail full">Cupo agotado</small>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!--
+        Qué pasa a los siete días.
+        
+        La pantalla decía cuántos días quedaban pero no qué venía después, así
+        que había que probarlo para saberlo. Se responden las dos cosas que
+        importan: no se pierde nada, y hasta contratar no se registran cambios.
+      -->
+      @if (subscription.status === 'TRIALING' && subscription.canWrite) {
+        <section class="trial-notice surface">
+          <span><lucide-icon [img]="icons.CircleGauge" [size]="18" /></span>
+          <div>
+            <strong>Al terminar la prueba</strong>
+            <p>
+              El {{ formatDate(subscription.trialEndsAt) }} la cuenta pasa a
+              modo de solo consulta: tus clientes, préstamos, pagos y recibos
+              se conservan y se pueden seguir revisando, pero no se registran
+              cambios nuevos hasta contratar un plan. No se borra nada, y al
+              contratar todo sigue donde lo dejaste.
+            </p>
+            @if (subscription.minimumPaidPlan) {
+              <small>
+                El plan más económico es {{ subscription.minimumPaidPlan.name }},
+                desde {{ money(subscription.minimumPaidPlan.priceMonthly) }} al mes.
+              </small>
+            }
+          </div>
+        </section>
+      }
+
+      @if (blockedModules.length) {
+        <section class="locked-modules surface">
+          <div class="locked-heading">
+            <span><lucide-icon [img]="icons.Lock" [size]="18" /></span>
+            <div>
+              <strong>No incluido en tu plan actual</strong>
+              <p>
+                Estos módulos siguen en el menú con un candado y puedes
+                entrar a mirarlos con tus propios datos. Lo que no puedes es
+                registrar cambios hasta contratar el plan que los incluye; lo
+                que ya tengas dentro se conserva.
+              </p>
+            </div>
+          </div>
+          <ul>
+            @for (modulo of blockedModules; track modulo.key) {
+              <li>
+                <lucide-icon [img]="icons.Lock" [size]="13" />
+                <span>{{ modulo.label }}</span>
+                @if (modulo.requiredPlan) {
+                  <em>desde {{ modulo.requiredPlan.name }}</em>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!--
+        Método de pago.
+        
+        Va antes de los planes a propósito: quien entra aquí con una factura
+        abierta viene a pagarla, no a comparar precios.
+      -->
+      @if (algoBackBilling; as billing) {
+        <!--
+          Sin identidad del titular no hay contratación: se dice qué falta y a
+          dónde ir, antes de enseñar métodos de pago o planes.
+        -->
+        @if (billing.personContractPending) {
+          <div class="notice warning identity-gate" role="status">
+            <strong>Contratación para persona física pendiente.</strong>
+            Tu identidad (cédula) quedó registrada, pero la facturación de personas físicas todavía no está habilitada con AlgoBack. Te avisaremos cuando puedas contratar.
+          </div>
+        } @else if (billing.requiresFiscalId) {
+          <div class="notice warning identity-gate" role="status">
+            <strong>Completa la identificación del titular.</strong>
+            Para contratar, la empresa necesita su RNC registrado en Configuración → Empresa.
+            <a class="button secondary small" routerLink="/configuracion/empresa">Completar identificación</a>
+          </div>
+        }
+        <app-algoback-payment-methods [billing]="billing"
+          (billingChanged)="load()" />
+        <div class="subscription-actions surface">
+          @if (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida') {
+            <button class="button secondary" type="button" [disabled]="billingBusy"
+              (click)="resumePlan()">Reactivar suscripción</button>
+          } @else {
+            <button class="button secondary danger" type="button" [disabled]="billingBusy"
+              (click)="cancelPlan()">Cancelar renovación</button>
+          }
+        </div>
+      }
+
+      <div class="section-heading">
+        <div>
+          <h2>Planes disponibles</h2>
+          <p>Precios finales en dólares estadounidenses.</p>
+        </div>
+        @if (anyPlanHasYearly) {
+          <!--
+            El ciclo solo cambia lo que se muestra. Contratar sigue pasando por
+            el administrador de la plataforma, así que pulsar aquí no
+            compromete ningún cobro.
+          -->
+          <div class="cycle-switch" role="group" aria-label="Ciclo de facturación">
+            <button type="button" [class.on]="billingCycle === 'MONTHLY'"
+              (click)="billingCycle = 'MONTHLY'"
+              [attr.aria-pressed]="billingCycle === 'MONTHLY'">Mensual</button>
+            <button type="button" [class.on]="billingCycle === 'YEARLY'"
+              (click)="billingCycle = 'YEARLY'"
+              [attr.aria-pressed]="billingCycle === 'YEARLY'">Anual</button>
+          </div>
+        }
+        @if (algoBackBilling) { <span><lucide-icon [img]="icons.ShieldCheck" [size]="15" /> Cancela cuando quieras</span> }
+      </div>
+      <section class="plans-grid">
+        @for (plan of plans; track plan.code) {
+          <article class="plan-card" [class.featured]="plan.code === 'PROFESSIONAL'" [class.current]="plan.code === subscription.planCode">
+            @if (plan.code === 'PROFESSIONAL') { <span class="popular"><lucide-icon [img]="icons.Sparkles" [size]="12" /> MÁS ELEGIDO</span> }
+            <!--
+              Durante la prueba ninguna tarjeta se marca como «la tuya»: la
+              prueba es su propio plan y no está aquí. Antes se etiquetaba
+              Emprendedor, y su tarjeta anunciaba 2 usuarios y 100 préstamos
+              mientras el panel de arriba decía 1 y 5.
+            -->
+            <div class="plan-title"><h3>{{ plan.name }}</h3>@if(plan.code === subscription.planCode){<span>PLAN ACTUAL</span>}</div>
+            <div class="price">
+              <strong>{{ money(monthlyEquivalent(plan), plan.currency) }}</strong>
+              <span>/ mes</span>
+            </div>
+            <!--
+              El ahorro solo se anuncia con el ciclo anual elegido. En mensual
+              decía «ahorras US$ 24.00» junto a un precio que no ahorra nada.
+            -->
+            @if (billingCycle === 'YEARLY' && plan.priceYearly) {
+              <p class="cycle-detail">
+                <span>{{ money(plan.priceYearly, plan.currency) }} / año</span>
+                <span>{{ money(monthlyEquivalent(plan), plan.currency) }} / mes equivalente</span>
+                @if (yearlySavings(plan) > 0) { <b>Ahorras {{ money(yearlySavings(plan), plan.currency) }} al año</b> }
+              </p>
+            } @else if (plan.priceYearly) {
+              <p class="cycle-detail">
+                Pagando el año: {{ money(plan.priceYearly, plan.currency) }}
+              </p>
+            }
+            <p>{{ planSummary(plan) }}</p>
+            <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
+            @if (algoBackBilling) { <button class="button secondary" type="button"
+              [disabled]="billingBusy || plan.code === subscription.planCode"
+              (click)="changePlan(plan)">
+              {{ plan.code === subscription.planCode ? 'Plan seleccionado' : 'Elegir plan' }}
+            </button> }
+          </article>
+        }
+      </section>
+
+    }

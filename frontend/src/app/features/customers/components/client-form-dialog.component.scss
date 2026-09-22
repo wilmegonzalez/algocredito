@@ -1,0 +1,48 @@
+:host { display: contents; }
+.field-error { color: var(--text-danger-muted); font-size: 11px; line-height: 1.35; font-weight: 650; }
+.form-grid input.ng-invalid.ng-touched { border-color: var(--border-danger-soft); background: var(--bg-danger-surface); }
+
+/* Aviso de borrador recuperado: informa sin robar protagonismo al formulario. */
+.draft-notice {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 0 0 14px; padding: 10px 14px; border-radius: 9px;
+  background: var(--bg-accent-subtle); border: 1px solid var(--border-accent-border);
+  font-size: 12px; color: var(--text-neutral-strong); line-height: 1.45;
+}
+.draft-notice .link {
+  border: 0; background: transparent; padding: 0; cursor: pointer;
+  color: var(--text-accent-strong); font-weight: 700; font-size: 12px; text-decoration: underline;
+  white-space: nowrap;
+}
+
+/* El aviso de duplicado informa sin impedir: se distingue del error de
+   formato, que sí bloquea el envío. */
+.field-warning {
+  display: block; margin-top: 4px; color: var(--text-warning-strong); font-size: 11px;
+  line-height: 1.45; font-weight: 600;
+}
+.field-hint {
+  display: block; margin-top: 4px; color: var(--text-neutral-muted); font-size: 11px;
+}
+
+/* Bloque plegable de información adicional. */
+.progressive-section { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.progressive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  padding: 0.4rem 0.7rem;
+  border: 1px dashed var(--border, var(--border-info-border));
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-muted, var(--text-neutral-muted));
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.progressive-toggle:hover {
+  color: var(--text, var(--text-info-deep));
+  border-style: solid;
+}

@@ -1,0 +1,202 @@
+{
+  "measuredAt": "2026-09-22T03:49:44.776Z",
+  "tenantId": "5704cb5b-c0b3-43d9-a868-cc357ab580b8",
+  "volume": {
+    "clientes": 20000,
+    "prestamos": 30000,
+    "cuotas": 360000,
+    "pagos": 168000,
+    "distribuciones": 168000,
+    "auditoria": 504001
+  },
+  "iterations": 10,
+  "serial": [
+    {
+      "name": "clientes: listado página 1",
+      "p50": 33.821833,
+      "p95": 35.863208,
+      "p99": 35.863208,
+      "max": 35.863208
+    },
+    {
+      "name": "clientes: búsqueda por nombre",
+      "p50": 26.377291,
+      "p95": 27.332709,
+      "p99": 27.332709,
+      "max": 27.332709
+    },
+    {
+      "name": "clientes: ficha",
+      "p50": 2.366083,
+      "p95": 2.618167,
+      "p99": 2.618167,
+      "max": 2.618167
+    },
+    {
+      "name": "préstamos: listado página 1",
+      "p50": 14.712666,
+      "p95": 14.8635,
+      "p99": 14.8635,
+      "max": 14.8635
+    },
+    {
+      "name": "préstamos: listado página 40",
+      "p50": 24.764792,
+      "p95": 25.157375,
+      "p99": 25.157375,
+      "max": 25.157375
+    },
+    {
+      "name": "préstamos: búsqueda por número",
+      "p50": 17.921541,
+      "p95": 18.119625,
+      "p99": 18.119625,
+      "max": 18.119625
+    },
+    {
+      "name": "préstamos: ficha 360°",
+      "p50": 5.093416,
+      "p95": 6.262875,
+      "p99": 6.262875,
+      "max": 6.262875
+    },
+    {
+      "name": "pagos: listado página 1",
+      "p50": 75.558333,
+      "p95": 82.604292,
+      "p99": 82.604292,
+      "max": 82.604292
+    },
+    {
+      "name": "pagos: cuota exigible",
+      "p50": 2.182375,
+      "p95": 2.32675,
+      "p99": 2.32675,
+      "max": 2.32675
+    },
+    {
+      "name": "pagos: previsualización",
+      "p50": 2.252584,
+      "p95": 2.5745,
+      "p99": 2.5745,
+      "max": 2.5745
+    },
+    {
+      "name": "cobranza: cartera en mora página 1",
+      "p50": 213.337625,
+      "p95": 217.206709,
+      "p99": 217.206709,
+      "max": 217.206709
+    },
+    {
+      "name": "cobranza: resumen diario",
+      "p50": 189.026792,
+      "p95": 208.480875,
+      "p99": 208.480875,
+      "max": 208.480875
+    },
+    {
+      "name": "cobranza: banco de mora",
+      "p50": 2028.473208,
+      "p95": 2051.523667,
+      "p99": 2051.523667,
+      "max": 2051.523667
+    },
+    {
+      "name": "panel: dashboard",
+      "p50": 177.665666,
+      "p95": 186.8215,
+      "p99": 186.8215,
+      "max": 186.8215
+    },
+    {
+      "name": "panel: contadores de trabajo",
+      "p50": 35.713333,
+      "p95": 36.263292,
+      "p99": 36.263292,
+      "max": 36.263292
+    },
+    {
+      "name": "tareas: resumen",
+      "p50": 27.306834,
+      "p95": 29.925625,
+      "p99": 29.925625,
+      "max": 29.925625
+    },
+    {
+      "name": "tareas: listado",
+      "p50": 26.357708,
+      "p95": 26.908584,
+      "p99": 26.908584,
+      "max": 26.908584
+    },
+    {
+      "name": "bandeja: cuotas vencidas",
+      "p50": 0.955625,
+      "p95": 1.047291,
+      "p99": 1.047291,
+      "max": 1.047291
+    },
+    {
+      "name": "búsqueda global",
+      "p50": 259.394917,
+      "p95": 260.767708,
+      "p99": 260.767708,
+      "max": 260.767708
+    },
+    {
+      "name": "auditoría: listado",
+      "p50": 4.375208,
+      "p95": 4.598667,
+      "p99": 4.598667,
+      "max": 4.598667
+    },
+    {
+      "name": "cartera: resumen de antigüedad",
+      "p50": 1536.948291,
+      "p95": 1618.906416,
+      "p99": 1618.906416,
+      "max": 1618.906416
+    },
+    {
+      "name": "cartera: préstamos por tramo",
+      "p50": 1553.444709,
+      "p95": 1651.321375,
+      "p99": 1651.321375,
+      "max": 1651.321375
+    },
+    {
+      "name": "reportes: resumen",
+      "p50": 848.398834,
+      "p95": 863.177875,
+      "p99": 863.177875,
+      "max": 863.177875
+    }
+  ],
+  "concurrent": {
+    "concurrency": 8,
+    "seconds": 9.274,
+    "requests": 86,
+    "errors": 0,
+    "requestsPerSecond": 9.273237006685358,
+    "p50": 86.333167,
+    "p95": 5307.569541,
+    "p99": 7388.064375
+  },
+  "database": {
+    "before": {
+      "connections": 1,
+      "deadlocks": "0",
+      "temp_files": "741",
+      "temp_bytes": "6436309235",
+      "cache_hit_percent": "98.87"
+    },
+    "after": {
+      "connections": 8,
+      "deadlocks": "0",
+      "temp_files": "741",
+      "temp_bytes": "6436309235",
+      "cache_hit_percent": "98.89"
+    }
+  }
+}

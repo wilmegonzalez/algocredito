@@ -1,0 +1,1028 @@
+/*
+ * Paleta por rol, en dos temas.
+ *
+ * Cada token dice QUÉ es —texto, fondo, borde, sombra— y de qué familia y
+ * peso. Esa separación es lo que hace posible el modo oscuro: un blanco de
+ * fondo y un blanco de texto sobre barra oscura son el mismo número y no se
+ * invierten igual. Antes había 915 colores escritos a mano en 86 hojas, casi
+ * todos casi-duplicados del mismo puñado de roles.
+ *
+ * El tema se resuelve en tres capas, y el orden importa:
+ *   1. `:root` es el tema claro, siempre definido. Ningún color vive solo
+ *      dentro de una media query.
+ *   2. `prefers-color-scheme: dark` cubre a quien no ha elegido nada.
+ *   3. `[data-theme]` gana sobre las dos: es la elección explícita.
+ */
+:root {
+  --bg-accent-border: #dff3e7;
+  --bg-accent-deep: #17261e;
+  --bg-accent-muted: #59c986;
+  --bg-accent-soft: #72e5a0;
+  --bg-accent-strong: #197447;
+  --bg-accent-subtle: #edf1ee;
+  --bg-accent-surface: #fbfcfb;
+  --bg-danger-muted: #a7463b;
+  --bg-danger-soft: #e76851;
+  --bg-danger-strong: #91382e;
+  --bg-danger-subtle: #fff0ed;
+  --bg-danger-surface: #fff7f5;
+  --bg-info-muted: #3c5c8b;
+  --bg-info-subtle: #eaf2f6;
+  --bg-info-surface: #f6f7f9;
+  --bg-neutral-border: #d4dbd7;
+  --bg-neutral-muted: #6f7c75;
+  --bg-neutral-soft: #aab3ae;
+  --bg-neutral-subtle: #f5f7f5;
+  --bg-neutral-surface: #fff;
+  --bg-violet-subtle: #f0edf7;
+  --bg-warning-border: #faf0d8;
+  --bg-warning-muted: #b7791f;
+  --bg-warning-strong: #8b681f;
+  --bg-warning-subtle: #f7f0df;
+  --bg-warning-surface: #fffbf2;
+  --border-accent-border: #dfe7e1;
+  --border-accent-deep: #17261e;
+  --border-accent-muted: #62c88c;
+  --border-accent-soft: #acdaba;
+  --border-accent-strong: #197447;
+  --border-accent-subtle: #edf1ee;
+  --border-danger-border: #f0d0ca;
+  --border-danger-muted: #b3261e;
+  --border-danger-soft: #d98477;
+  --border-danger-strong: #91382e;
+  --border-info-border: #e3e6ec;
+  --border-neutral-border: #dce3df;
+  --border-neutral-soft: #bdc9c1;
+  --border-neutral-subtle: #edf0ee;
+  --border-warning-border: #efdfb8;
+  --border-warning-muted: #c88a1e;
+  --border-warning-soft: #f0d9a6;
+  --shadow-accent-soft: #64df98;
+  --shadow-accent-strong: #2f7d5a;
+  --shadow-danger-muted: #c75b4b;
+  --shadow-neutral-muted: #829087;
+  --shadow-warning-muted: #c58a2a;
+  --text-accent-border: #d9e3dd;
+  --text-accent-deep: #18221d;
+  --text-accent-muted: #197447;
+  --text-accent-soft: #9deabb;
+  --text-accent-strong: #197447;
+  --text-accent-subtle: #edf3ef;
+  --text-danger-muted: #a44336;
+  --text-danger-strong: #8c3f35;
+  --text-info-deep: #111827;
+  --text-info-muted: #3c5c8b;
+  --text-info-strong: #416579;
+  --text-neutral-muted: #5f6d66;
+  --text-neutral-soft: #98a19c;
+  --text-neutral-strong: #56635c;
+  --text-neutral-surface: #fff;
+  --text-violet-muted: #75638f;
+  --text-warning-muted: #95722f;
+  --text-warning-strong: #8b681f;
+
+  --font-display: "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+
+  /* --- Capa inversa: panel oscuro sobre fondo claro ---
+     La tarjeta destacada del panel y otros bloques de énfasis son oscuros en
+     AMBOS temas. Llevaban tokens de texto pensados para fondo claro, así que
+     en modo claro su etiqueta daba 2.9 sobre el panel. Un panel invertido es
+     una capa, no un nivel del acento: se declara con sus propios textos. */
+  --inverse-surface: #17261e;
+  --inverse-border: #223026;
+  --inverse-chip: #22352b;
+  --inverse-text: #ffffff;
+  --inverse-text-soft: #a3b3aa;
+  --inverse-accent: #a8f1c6;
+
+  /* --- Barra lateral: capa propia, no un nivel del verde de acento ---
+     Sus tres fondos —barra, hover, activo— eran tres colores distintos del
+     diseño original. Al clasificarlos por luminancia cayeron en el mismo
+     nivel «deep» y quedaron idénticos: la píldora del elemento activo y el
+     hover se volvieron invisibles. Una jerarquía de capas no se deduce de la
+     luminancia; se declara. */
+  --nav-surface: #19261f;
+  /* Sube de #98a79f (6.25) a 8.44. El activo sigue por encima (10.01), así
+     que la jerarquía la marca el mint y la píldora, no un texto apagado. */
+  --nav-item: #aec3b7;
+  --nav-item-hover-bg: #22352b;
+  --nav-item-hover: #ffffff;
+  --nav-active-bg: #20352a;
+  --nav-active: #a8f1c6;
+  --nav-active-bar: #64df98;
+  /* El original era #5d6c64, y sobre la barra daba 2.84: por debajo de AA
+     incluso para una etiqueta decorativa de 9px. Se sube dentro de la misma
+     familia —mismo tono, solo más claro— hasta 4.57. */
+  --nav-label: #8a9a91;
+  --nav-locked: #6b7a72;
+  --nav-brand: #ffffff;
+  /* Tarjeta dentro de la barra: un peldaño por encima de su fondo, o
+     desaparece contra él. */
+  --nav-card-bg: #20352a;
+  --nav-card-border: #2b473a;
+  --nav-card-text: #ffffff;
+  --nav-card-soft: #aec3b7;
+
+  /* Nombres cortos heredados: valores del diseño original, literales.
+     Antes colgaban de tokens de nivel, y esos se habían desplazado al
+     agrupar 915 colores: el texto principal pasó de #18221d a #2c3932 y el
+     lienzo de #f7f8f5 a #f5f7f5. Perdieron contraste sin que nadie lo
+     pidiera. Aquí el valor es el del diseño, no una referencia que derive. */
+  --accent: #72e5a0;
+  --accent-dark: #197447;
+  --accent-soft: #e7f8ed;
+  --canvas: #f7f8f5;
+  --surface: #ffffff;
+  --text: #18221d;
+  /* #6f7c75 daba 4.36 sobre blanco. Mismo tono, un paso más oscuro: 5.43. */
+  --text-soft: #5f6d66;
+  --muted: #5f6d66;
+  --border: #e2e7e3;
+  --danger: #c84d3c;
+  --warning: #b7791f;
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .05);
+}
+
+/*
+ * Modo oscuro: la misma identidad, no otro tema.
+ *
+ * La base es el verde profundo que la barra lateral y el login ya usaban
+ * (#17261e, #19261f). No se invierte el claro ni se recalcula por
+ * luminancia: eso producía grises fríos y negro casi puro, que es otro
+ * producto. Aquí las superficies son verdes desaturados, los textos tiran
+ * a mint, y el verde corporativo sube de luminancia lo justo para leerse
+ * sobre fondo oscuro sin cambiar de tono.
+ *
+ * Las alertas conservan su tono —rojo es rojo— pero su fondo se apoya en
+ * la misma base verde, para que no parezcan pegadas de otra aplicación.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    /* --- Superficies: la familia del verde profundo de la barra lateral --- */
+    /* Los mismos nombres cortos, con su valor oscuro. Sin esto se quedaban
+     con el literal claro: `--canvas` mantenía #f7f8f5 y el rebote del scroll
+     enseñaba blanco bajo el tema oscuro. */
+  --accent: #72e5a0;
+  --accent-dark: #1c7f4a;
+  --accent-soft: #1b2c23;
+  --canvas: #14211b;
+  --surface: #17251e;
+  --text: #e2f1e8;
+  --text-soft: #93aa9d;
+  --muted: #93aa9d;
+  --border: #2a3f34;
+  --danger: #ea9284;
+  --warning: #dcb264;
+
+  --inverse-surface: #1b2c23;
+  --inverse-border: #2a4234;
+  --inverse-chip: #22382c;
+  --inverse-text: #f2f8f4;
+  --inverse-text-soft: #9fb5a8;
+  --inverse-accent: #a8f1c6;
+
+  --nav-surface: #101c16;
+  --nav-item: #aec3b7;
+  --nav-item-hover-bg: #1b2c23;
+  --nav-item-hover: #f2f8f4;
+  --nav-active-bg: #22382c;
+  --nav-active: #a8f1c6;
+  --nav-active-bar: #6fdc9c;
+  --nav-label: #869a8e;
+  --nav-locked: #75897e;
+  --nav-brand: #f2f8f4;
+  --nav-card-bg: #1b2c23;
+  --nav-card-border: #2a4234;
+  --nav-card-text: #f2f8f4;
+  --nav-card-soft: #aec3b7;
+
+  --bg-neutral-surface: #17251e;
+    --bg-neutral-subtle: #14211b;
+    --bg-neutral-border: #24382e;
+    --bg-neutral-soft: #35503f;
+    --bg-neutral-muted: #7d9689;
+    --bg-accent-surface: #18271f;
+    --bg-accent-subtle: #1b2c23;
+    --bg-accent-border: #22382c;
+    --bg-accent-deep: #101c16;
+    --bg-accent-soft: #2a5f42;
+    --bg-accent-muted: #2f8f57;
+    --bg-accent-strong: #1c7f4a;
+
+    /* --- Texto: mint y verdes claros, nunca gris frío --- */
+    --text-neutral-surface: #f2f8f4;
+    --text-neutral-strong: #dcece3;
+    --text-neutral-muted: #93aa9d;
+    --text-neutral-soft: #7e9689;
+    --text-soft: #93aa9d;
+    --text-accent-deep: #e2f1e8;
+    --text-accent-strong: #6fdc9c;
+    --text-accent-muted: #58cf8b;
+    --text-accent-soft: #a8f1c6;
+    --text-accent-border: #c4e2d1;
+    --text-accent-subtle: #dcefe4;
+
+    /* --- Bordes: verdes desaturados, un peldaño sobre la superficie --- */
+    --border-neutral-subtle: #223429;
+    --border-neutral-border: #2a3f34;
+    --border-neutral-soft: #3a5546;
+    --border-accent-subtle: #223429;
+    --border-accent-border: #2a4234;
+    --border-accent-soft: #3d6b50;
+    --border-accent-muted: #3f9d64;
+    --border-accent-strong: #2f9e63;
+    --border-accent-deep: #101c16;
+
+    /* --- Alertas: se conserva el tono, la base va al verde de fondo --- */
+    --bg-danger-surface: #2a1c19;
+    --bg-danger-subtle: #33201d;
+    --bg-danger-muted: #b3554a;
+    --bg-danger-soft: #8a4136;
+    --bg-danger-strong: #a04437;
+    --border-danger-border: #4a2b26;
+    --border-danger-soft: #6b3a31;
+    --border-danger-muted: #a04437;
+    --border-danger-strong: #a04437;
+    --text-danger-muted: #ea9284;
+    --text-danger-strong: #f0a99d;
+
+    --bg-warning-surface: #2a2413;
+    --bg-warning-subtle: #322a16;
+    --bg-warning-border: #40351b;
+    --bg-warning-muted: #a57c2a;
+    --bg-warning-strong: #8b681f;
+    --border-warning-border: #46381d;
+    --border-warning-soft: #5c4a26;
+    --border-warning-muted: #a57c2a;
+    --text-warning-muted: #dcb264;
+    --text-warning-strong: #e3bd75;
+
+    --bg-info-surface: #182530;
+    --bg-info-subtle: #1c2b36;
+    --bg-info-muted: #4d7d99;
+    --border-info-border: #2b3f4d;
+    --text-info-muted: #93bcd6;
+    --text-info-strong: #a6c9df;
+    --text-info-deep: #c3dcec;
+
+    --bg-violet-subtle: #241f30;
+    --text-violet-muted: #b3a4d0;
+
+    /* --- Sombras: en oscuro pesan menos y tiran a verde, no a negro --- */
+    --shadow-neutral-muted: #0d1712;
+    --shadow-accent-soft: #1f6b45;
+    --shadow-accent-strong: #155238;
+    --shadow-danger-muted: #6b322a;
+    --shadow-warning-muted: #6b5326;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / .45), 0 8px 24px rgb(0 0 0 / .38);
+  }
+}
+
+:root[data-theme="dark"] {
+  /* --- Superficies: la familia del verde profundo de la barra lateral --- */
+  /* Los mismos nombres cortos, con su valor oscuro. Sin esto se quedaban
+     con el literal claro: `--canvas` mantenía #f7f8f5 y el rebote del scroll
+     enseñaba blanco bajo el tema oscuro. */
+  --accent: #72e5a0;
+  --accent-dark: #1c7f4a;
+  --accent-soft: #1b2c23;
+  --canvas: #14211b;
+  --surface: #17251e;
+  --text: #e2f1e8;
+  --text-soft: #93aa9d;
+  --muted: #93aa9d;
+  --border: #2a3f34;
+  --danger: #ea9284;
+  --warning: #dcb264;
+
+  --inverse-surface: #1b2c23;
+  --inverse-border: #2a4234;
+  --inverse-chip: #22382c;
+  --inverse-text: #f2f8f4;
+  --inverse-text-soft: #9fb5a8;
+  --inverse-accent: #a8f1c6;
+
+  --nav-surface: #101c16;
+  --nav-item: #aec3b7;
+  --nav-item-hover-bg: #1b2c23;
+  --nav-item-hover: #f2f8f4;
+  --nav-active-bg: #22382c;
+  --nav-active: #a8f1c6;
+  --nav-active-bar: #6fdc9c;
+  --nav-label: #869a8e;
+  --nav-locked: #75897e;
+  --nav-brand: #f2f8f4;
+  --nav-card-bg: #1b2c23;
+  --nav-card-border: #2a4234;
+  --nav-card-text: #f2f8f4;
+  --nav-card-soft: #aec3b7;
+
+  --bg-neutral-surface: #17251e;
+  --bg-neutral-subtle: #14211b;
+  --bg-neutral-border: #24382e;
+  --bg-neutral-soft: #35503f;
+  --bg-neutral-muted: #7d9689;
+  --bg-accent-surface: #18271f;
+  --bg-accent-subtle: #1b2c23;
+  --bg-accent-border: #22382c;
+  --bg-accent-deep: #101c16;
+  --bg-accent-soft: #2a5f42;
+  --bg-accent-muted: #2f8f57;
+  --bg-accent-strong: #1c7f4a;
+
+  /* --- Texto: mint y verdes claros, nunca gris frío --- */
+  --text-neutral-surface: #f2f8f4;
+  --text-neutral-strong: #dcece3;
+  --text-neutral-muted: #93aa9d;
+  --text-neutral-soft: #7e9689;
+  --text-soft: #93aa9d;
+  --text-accent-deep: #e2f1e8;
+  --text-accent-strong: #6fdc9c;
+  --text-accent-muted: #58cf8b;
+  --text-accent-soft: #a8f1c6;
+  --text-accent-border: #c4e2d1;
+  --text-accent-subtle: #dcefe4;
+
+  /* --- Bordes: verdes desaturados, un peldaño sobre la superficie --- */
+  --border-neutral-subtle: #223429;
+  --border-neutral-border: #2a3f34;
+  --border-neutral-soft: #3a5546;
+  --border-accent-subtle: #223429;
+  --border-accent-border: #2a4234;
+  --border-accent-soft: #3d6b50;
+  --border-accent-muted: #3f9d64;
+  --border-accent-strong: #2f9e63;
+  --border-accent-deep: #101c16;
+
+  /* --- Alertas: se conserva el tono, la base va al verde de fondo --- */
+  --bg-danger-surface: #2a1c19;
+  --bg-danger-subtle: #33201d;
+  --bg-danger-muted: #b3554a;
+  --bg-danger-soft: #8a4136;
+  --bg-danger-strong: #a04437;
+  --border-danger-border: #4a2b26;
+  --border-danger-soft: #6b3a31;
+  --border-danger-muted: #a04437;
+  --border-danger-strong: #a04437;
+  --text-danger-muted: #ea9284;
+  --text-danger-strong: #f0a99d;
+
+  --bg-warning-surface: #2a2413;
+  --bg-warning-subtle: #322a16;
+  --bg-warning-border: #40351b;
+  --bg-warning-muted: #a57c2a;
+  --bg-warning-strong: #8b681f;
+  --border-warning-border: #46381d;
+  --border-warning-soft: #5c4a26;
+  --border-warning-muted: #a57c2a;
+  --text-warning-muted: #dcb264;
+  --text-warning-strong: #e3bd75;
+
+  --bg-info-surface: #182530;
+  --bg-info-subtle: #1c2b36;
+  --bg-info-muted: #4d7d99;
+  --border-info-border: #2b3f4d;
+  --text-info-muted: #93bcd6;
+  --text-info-strong: #a6c9df;
+  --text-info-deep: #c3dcec;
+
+  --bg-violet-subtle: #241f30;
+  --text-violet-muted: #b3a4d0;
+
+  /* --- Sombras: en oscuro pesan menos y tiran a verde, no a negro --- */
+  --shadow-neutral-muted: #0d1712;
+  --shadow-accent-soft: #1f6b45;
+  --shadow-accent-strong: #155238;
+  --shadow-danger-muted: #6b322a;
+  --shadow-warning-muted: #6b5326;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / .45), 0 8px 24px rgb(0 0 0 / .38);
+}
+
+/* El lienzo lo pinta la raíz, no solo el body: sin esto el rebote del
+   scroll enseña el blanco del navegador debajo del tema oscuro. */
+html { background: var(--canvas); }
+html, body { color-scheme: light; }
+:root[data-theme="dark"], :root[data-theme="dark"] body { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]), :root:not([data-theme="light"]) body { color-scheme: dark; }
+}
+
+/* Texto solo para lectores de pantalla: una sola definición para toda la
+   aplicación en vez de una copia por página. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Nómina: estilos globales y aislados por clase de pantalla.
+   El bundle principal los entrega aun cuando la ruta se carga de forma lazy. */
+app-payroll-page { display: grid; gap: 18px; }
+.payroll-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.payroll-overview-card { display: grid; align-content: start; min-height: 122px; gap: 7px; padding: 20px; border: 1px solid var(--border-accent-border); border-radius: 16px; background: var(--bg-neutral-surface); }
+.payroll-overview-card.primary { border-color: var(--border-accent-soft); background: linear-gradient(135deg, var(--bg-accent-subtle), var(--bg-neutral-surface)); }
+.payroll-overview-card span { color: var(--text-neutral-muted); font-size: 10px; letter-spacing: .12em; font-weight: 850; }
+.payroll-overview-card strong { color: var(--text-accent-deep); font: 700 23px var(--font-display); }
+.payroll-overview-card small { color: var(--text-neutral-muted); font-size: 13px; line-height: 1.45; }
+.payroll-periods { overflow: hidden; }
+.payroll-periods-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px 14px; }
+.payroll-periods-heading h2 { margin: 0 0 4px; color: var(--text-accent-deep); font: 700 19px var(--font-display); }
+.payroll-periods-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 13px; }
+.payroll-status-tabs { display: flex; gap: 5px; overflow-x: auto; padding: 7px; border-top: 1px solid var(--border-accent-subtle); border-bottom: 1px solid var(--border-accent-border); background: var(--bg-accent-subtle); }
+.payroll-status-tabs button { flex: 0 0 auto; min-height: 42px; padding: 0 14px; border: 1px solid transparent; border-radius: 10px; color: var(--text-neutral-muted); background: transparent; font: 700 13px var(--font-display); cursor: pointer; }
+.payroll-status-tabs button:hover, .payroll-status-tabs button:focus-visible { border-color: var(--border-accent-soft); color: var(--text-accent-strong); background: var(--bg-neutral-surface); outline: 0; }
+.payroll-status-tabs button:focus-visible { box-shadow: 0 0 0 3px rgba(63, 180, 109, .2); }
+.payroll-status-tabs button.active { border-color: var(--border-accent-soft); color: var(--text-accent-strong); background: var(--bg-neutral-surface); box-shadow: 0 1px 5px rgba(42, 85, 58, .08); }
+.payroll-periods .table-wrapper { overflow-x: auto; }
+.payroll-periods .data-table { min-width: 940px; }
+.payroll-periods .data-table tbody tr { transition: background .15s ease; }
+.payroll-periods .data-table tbody tr:hover { background: var(--bg-accent-surface); }
+.payroll-periods .data-table td { padding-top: 19px; padding-bottom: 19px; }
+.payroll-periods .data-table td:first-child { min-width: 230px; }
+.payroll-periods .data-table a { color: var(--text-accent-deep); font-size: 15px; text-decoration: none; }
+.payroll-periods .data-table a:hover, .payroll-periods .data-table a:focus-visible { color: var(--text-accent-strong); text-decoration: underline; outline: 0; }
+.payroll-periods .muted, .payroll-periods .period-branch { display: block; margin-top: 4px; font-size: 11px; color: var(--text-neutral-muted); }
+.payroll-periods .period-branch { color: var(--text-neutral-muted); }
+
+@media (max-width: 780px) {
+  .payroll-overview { grid-template-columns: 1fr; }
+  .payroll-periods-heading { padding: 17px 16px 12px; }
+  .payroll-periods-heading p { line-height: 1.45; }
+  .payroll-status-tabs { padding-inline: 8px; }
+  .payroll-periods .table-wrapper { overflow: visible; }
+  .payroll-periods .data-table, .payroll-periods .data-table tbody, .payroll-periods .data-table tr, .payroll-periods .data-table td { display: block; min-width: 0; width: 100%; }
+  .payroll-periods .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .payroll-periods .data-table tbody { display: grid; gap: 10px; padding: 12px; }
+  .payroll-periods .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+  .payroll-periods .data-table td { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.2fr); gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border-accent-subtle); text-align: right; }
+  .payroll-periods .data-table td:first-child { padding-top: 15px; text-align: left; }
+  .payroll-periods .data-table td:last-child { padding-bottom: 15px; border-bottom: 0; }
+  .payroll-periods .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 10px; letter-spacing: .09em; font-weight: 850; text-align: left; }
+  .payroll-periods .data-table td:first-child::before { display: none; }
+  .payroll-periods .data-table td:first-child, .payroll-periods .data-table td:nth-child(2), .payroll-periods .data-table td:nth-child(3) { text-align: left; }
+  .payroll-periods .data-table app-status-badge { justify-self: end; }
+}
+
+@media (max-width: 460px) {
+  .payroll-overview-card { min-height: 0; }
+  .payroll-status-tabs button { padding-inline: 12px; }
+  .payroll-periods .data-table td { grid-template-columns: 100px minmax(0, 1fr); }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; min-width: 0; min-height: 100%; }
+body { color: var(--text); background: var(--canvas); font-family: var(--font-body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+app-root { display: block; width: 100%; min-width: 0; min-height: 100vh; }
+button, input, select, textarea { font: inherit; }
+body { line-height: 1.5; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(67, 177, 112, .28);
+  outline-offset: 2px;
+}
+
+.page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
+.page-heading h1 { font: 650 30px/1.12 var(--font-display); letter-spacing: -.035em; margin: 0 0 5px; }
+.page-heading p { color: var(--text-soft); font-size: 12px; margin: 0; }
+.heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; align-items: center; }
+.eyebrow { font-size: 9px; letter-spacing: .14em; font-weight: 800; color: var(--text-accent-muted); }
+.page-heading-copy { min-width: 0; }
+.page-heading-copy p { max-width: 70ch; }
+/* Enlace de vuelta de las fichas: encima del encabezado, discreto, con flecha. */
+.back-link { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; margin-bottom: 12px; color: var(--text-neutral-muted); text-decoration: none; font-size: 12px; font-weight: 750; border: 0; background: none; padding: 0; cursor: pointer; }
+.back-link:hover, .back-link:focus-visible { color: var(--text-accent-strong); }
+
+/* Navegación interna reutilizable. Caja, Contabilidad y módulos futuros
+   comparten este patrón sin depender del CSS encapsulado de cada ruta lazy. */
+.workspace-navigation {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 7px;
+  margin: 0 0 18px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--bg-accent-subtle);
+}
+.workspace-navigation :is(button, a) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  min-height: 61px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-neutral-strong);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, color .16s ease;
+}
+.workspace-navigation :is(button, a):hover { background: var(--bg-neutral-surface); color: var(--text-accent-strong); }
+.workspace-navigation :is(button, a).active {
+  border-color: var(--border-accent-border);
+  background: var(--bg-neutral-surface);
+  color: var(--text-accent-strong);
+  box-shadow: 0 4px 12px rgba(36, 84, 58, .07);
+}
+.workspace-navigation button:disabled { opacity: .48; cursor: not-allowed; }
+.workspace-navigation :is(button, a):focus-visible { outline: 3px solid rgba(46, 139, 87, .28); outline-offset: 2px; }
+.workspace-navigation strong { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.2; }
+.workspace-navigation small { color: var(--text-neutral-muted); font-size: 9px; line-height: 1.35; }
+.workspace-navigation :is(button, a).active small { color: var(--text-neutral-muted); }
+
+/* Paneles de consulta reutilizables. La página decide cuándo consulta; estas
+   clases solamente ordenan formularios, resultados y jerarquía visual. */
+.workspace-filter-panel { margin-bottom: 18px; }
+.workspace-filter-panel .workspace-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.workspace-filter-panel .workspace-filter-heading h2 { margin: 0; font: 700 14px var(--font-display); }
+.workspace-filter-panel .workspace-filter-heading p { margin: 3px 0 0; color: var(--text-soft); font-size: 11px; }
+
+/* Resumen reusable de lectura. Nunca calcula dinero ni permisos: cada página
+   entrega únicamente métricas ya autorizadas por su facade. */
+.workspace-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.workspace-summary-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  min-height: 112px;
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-neutral-surface);
+  box-shadow: 0 10px 28px rgba(35, 50, 42, .035);
+}
+.workspace-summary-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--text-accent-strong);
+  background: var(--bg-accent-subtle);
+}
+.workspace-summary-icon.mappings { color: var(--text-info-muted); background: var(--bg-info-subtle); }
+.workspace-summary-icon.periods { color: var(--text-warning-strong); background: var(--bg-warning-subtle); }
+.workspace-summary-icon.attention { color: var(--text-neutral-muted); background: var(--bg-neutral-subtle); }
+.workspace-summary-card.requires-attention .workspace-summary-icon.attention { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+.workspace-summary-card small { display: block; color: var(--text-neutral-muted); font-size: 10px; font-weight: 850; letter-spacing: .1em; }
+.workspace-summary-card strong { display: block; margin-top: 3px; color: var(--text-accent-deep); font-family: var(--font-display); font-size: 24px; line-height: 1.1; }
+.workspace-summary-card p { margin: 4px 0 0; color: var(--text-soft); font-size: 12px; }
+
+/*
+ * ============================================================
+ *  Sistema de componentes compartido
+ *
+ *  Cada pantalla compone estas piezas; ninguna redefine su
+ *  aspecto. Si una pantalla necesita algo que no existe aquí,
+ *  se añade aquí, no en su hoja.
+ * ============================================================
+ */
+
+/* ---------- Botones: tres pesos y un tono de peligro ----------
+ *
+ *   primary    — la acción principal de la pantalla o del diálogo. Una por
+ *                contexto: Guardar, Confirmar, Registrar pago, Aprobar.
+ *   secondary  — acciones frecuentes de menor peso: Cancelar, Volver,
+ *                Ver detalle, Descargar.
+ *   ghost      — acciones terciarias en línea (dentro de tablas, notas,
+ *                pies). Sin borde ni fondo hasta pasar por encima.
+ *   danger     — destructivas o irreversibles: Eliminar, Anular, Revertir.
+ *                Siempre rellenas para que no se confundan con un
+ *                secundario; van detrás de una confirmación.
+ */
+.button {
+  min-height: 42px; border: 1px solid transparent; border-radius: 10px; padding: 0 16px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; font-size: 12px; font-weight: 750; line-height: 1.2; cursor: pointer; white-space: nowrap;
+  text-decoration: none; transition: background .16s, border-color .16s, color .16s, box-shadow .16s, transform .16s;
+}
+.button.primary { background: var(--bg-accent-strong); border-color: var(--bg-accent-strong); color: var(--text-neutral-surface); box-shadow: 0 7px 16px rgba(29, 134, 81, .14); }
+.button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-accent-strong) 88%, black); border-color: color-mix(in srgb, var(--bg-accent-strong) 88%, black); transform: translateY(-1px); }
+.button.secondary { background: var(--bg-neutral-surface); border-color: var(--border); color: var(--text-neutral-strong); }
+.button.secondary:hover:not(:disabled) { border-color: var(--border-neutral-soft); background: var(--bg-neutral-subtle); }
+.button.ghost, .button.text { background: transparent; border-color: transparent; color: var(--text-accent-strong); padding: 0 10px; }
+.button.ghost:hover:not(:disabled), .button.text:hover:not(:disabled) { background: var(--bg-accent-subtle); }
+.button.danger { background: var(--bg-danger-muted); border-color: var(--bg-danger-muted); color: var(--text-neutral-surface); }
+.button.danger:hover:not(:disabled) { background: var(--bg-danger-strong); border-color: var(--bg-danger-strong); }
+/* Peligro en versión ligera, para filas y tarjetas donde una masa roja pesaría demasiado. */
+.button.danger.ghost, .button.danger.text { background: transparent; border-color: transparent; color: var(--text-danger-muted); }
+.button.danger.ghost:hover:not(:disabled), .button.danger.text:hover:not(:disabled) { background: var(--bg-danger-subtle); }
+.button:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.button.small { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.button.small.ghost { padding: 0 8px; }
+.icon-only { width: 38px; padding: 0; }
+/* Botón que espera al servidor: se atenúa sin cambiar de tamaño. */
+.button[aria-busy="true"] { opacity: .7; cursor: progress; }
+
+/* Grupo de acciones: la primaria al final, las secundarias delante. */
+.action-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; }
+
+/* ---------- Barra de herramientas de página ----------
+ * Fila propia bajo el encabezado: búsqueda, filtros y selector de vista.
+ * Antes cada pantalla tenía la suya con un margen distinto.
+ */
+.page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+.page-toolbar .search-box { flex: 1 1 260px; max-width: 420px; }
+.page-toolbar .toolbar-spacer { flex: 1 1 auto; }
+.page-toolbar :is(.filter-tabs, .segmented-control) { flex: 0 1 auto; min-width: 0; }
+
+/* ---------- Superficies ---------- */
+.surface { background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 10px 28px rgba(35, 50, 42, .035); }
+.surface-header { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.surface-header h2 { font: 700 14px var(--font-display); margin: 0; }
+.surface-header p { margin: 3px 0 0; color: var(--text-soft); font-size: 10px; }
+.surface-body { padding: 20px; }
+
+/* ---------- Tablas ----------
+ * Densidad operativa: filas de 44–48 px, números a la derecha en cifras
+ * tabulares, acciones a la derecha y sin partir. `.table-wrap` (o
+ * `.table-wrapper`) da el desplazamiento horizontal en pantallas estrechas.
+ */
+.table-wrap, .table-wrapper { overflow-x: auto; overscroll-behavior-inline: contain; }
+.data-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+.data-table th {
+  color: var(--text-neutral-muted); font-size: 9px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase;
+  text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: bottom;
+}
+.data-table td { padding: 12px 16px; border-bottom: 1px solid var(--border-neutral-subtle); font-size: 12px; line-height: 1.4; vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: var(--bg-accent-surface); }
+.data-table tbody tr[tabindex]:focus-visible { outline: 2px solid var(--border-accent-muted); outline-offset: -2px; }
+.data-table td > small { display: block; color: var(--text-neutral-muted); }
+/* Columnas numéricas: importes, cantidades, porcentajes. */
+.data-table :is(th, td):is(.numeric, .amount, .money, .right) { text-align: right; font-variant-numeric: tabular-nums; }
+/* Columna de acciones: pegada a la derecha, sin saltos, lo estrecha que pueda. */
+.data-table :is(th, td):is(.row-actions, .row-action, .row-action-cell, .sticky-actions) { text-align: right; white-space: nowrap; width: 1%; }
+.data-table td:is(.row-actions, .row-action, .row-action-cell, .sticky-actions) { padding-top: 6px; padding-bottom: 6px; }
+.data-table td:is(.row-actions, .row-action, .row-action-cell) .button { vertical-align: middle; }
+.data-table tfoot td { font-weight: 750; color: var(--text-accent-deep); border-top: 1px solid var(--border); background: var(--bg-neutral-subtle); }
+.data-table td.empty, .data-table td.empty-cell { padding: 0; }
+/* Tabla densa dentro de un diálogo (denominaciones, desglose): sin ancho mínimo. */
+.data-table.compact { min-width: 0; }
+.data-table.compact th, .data-table.compact td { padding: 6px 10px; }
+.cell-main { display: flex; align-items: center; gap: 11px; }
+.cell-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+.cell-copy { display: grid; gap: 2px; }
+.cell-copy strong { font-size: 11px; color: var(--text-accent-deep); }
+.cell-copy small { color: var(--text-neutral-muted); font-size: 9px; }
+.money { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--text-accent-deep); }
+.money.negative, .data-table td.negative { color: var(--text-danger-muted); }
+.money.positive, .data-table td.positive { color: var(--text-accent-strong); }
+
+/* ---------- Estados ----------
+ * Un solo sistema para todo el dominio. El código del estado se pinta con
+ * su familia semántica; el punto y el texto acompañan al color para que
+ * este nunca sea la única señal.
+ *
+ *   positive  — vigente, aprobado, pagado, confirmado, recibido…
+ *   warning   — pendiente de alguien: revisión, aprobación, fondos…
+ *   negative  — mora, rechazo, reversión, fallo, vencido…
+ *   info      — en curso sin alarma: borrador, en tránsito, justificado…
+ *   neutral   — terminal sin conflicto: cerrado, cancelado, archivado…
+ *
+ * Los tonos `tone-*` los usa `app-status-badge` para indicadores derivados
+ * que no son un estado guardado.
+ */
+.status { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 5px 9px; font-size: 9px; font-weight: 800; letter-spacing: .035em; white-space: nowrap; line-height: 1.2; color: var(--text-neutral-muted); background: var(--bg-neutral-subtle); }
+.status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.status:is(.tone-positive, .ACTIVE, .APPROVED, .PAID, .CONFIRMED, .DISBURSED, .APPLIED, .VALIDATED, .RESOLVED, .RECEIVED, .RECONCILED,
+  .SUCCESS, .POSTED, .COMPLETED, .ENABLED, .OPEN, .REOPENED, .SIGNED, .OK, .VIGENTE) { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.status:is(.tone-warning, .PENDING, .PENDING_APPROVAL, .PENDING_FUNDING, .PENDING_EXPLANATION, .PENDING_SIGNATURE, .PENDING_REVIEW, .SUBMITTED, .UNDER_REVIEW,
+  .APPROVED_PENDING_DOCUMENTS, .READY_FOR_DISBURSEMENT, .READY_TO_APPLY, .PARTIAL, .TRIALING, .REQUESTED, .DECLARED, .QUEUED, .RUNNING,
+  .RETURNED_FOR_CORRECTION, .REQUIRES_ACTION, .SURPLUS, .UPCOMING, .DUE_TODAY) { color: var(--text-warning-strong); background: var(--bg-warning-subtle); }
+.status:is(.tone-negative, .OVERDUE, .PAST_DUE, .DEFAULTED, .REJECTED, .VOIDED, .REVERSED, .DENIED, .FAILED, .SHORTAGE, .EXPIRED, .REVOKED,
+  .SUSPENDED, .LOCKED, .ESCALATED, .ERROR, .MISMATCH) { color: var(--text-danger-muted); background: var(--bg-danger-subtle); }
+.status:is(.tone-info, .DRAFT, .DISPATCHED, .IN_TRANSIT, .JUSTIFIED, .GENERATED, .CONSUMED, .HISTORICAL, .RESTRUCTURED) { color: var(--text-info-muted); background: var(--bg-info-subtle); }
+.status:is(.tone-neutral, .INACTIVE, .CANCELED, .CANCELLED, .ARCHIVED, .ANONYMIZED, .CLOSED, .CLOSED_DIRECT, .DISABLED, .SUPERSEDED, .SETTLED, .RETIRED) { color: var(--text-neutral-muted); background: var(--bg-neutral-subtle); }
+
+/* ---------- Avisos en línea ----------
+ * Una franja con borde a la izquierda; el tono dice si informa, avisa o
+ * bloquea. El icono o el texto en negrita llevan el significado, no solo
+ * el color.
+ */
+.notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 11px 14px; border: 1px solid var(--border-accent-border); border-left-width: 4px; border-radius: 10px; background: var(--bg-accent-subtle); color: var(--text-neutral-strong); font-size: 12px; line-height: 1.45; }
+.notice strong { display: block; margin-bottom: 2px; }
+.notice.info { border-color: var(--border-info-border, var(--border)); border-left-color: var(--text-info-muted); background: var(--bg-info-subtle); }
+.notice.warning, .notice-warning { border-color: var(--border-warning-border); border-left-color: var(--bg-warning-muted); background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
+.notice.error, .notice.danger { border-color: var(--border-danger-border); border-left-color: var(--bg-danger-muted); background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+.notice .button { margin-left: auto; flex: 0 0 auto; }
+
+.search-box { width: 270px; height: 42px; display: flex; align-items: center; gap: 9px; padding: 0 12px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text-neutral-muted); }
+.search-box input { width: 100%; border: 0; background: transparent; outline: 0; font-size: 11px; color: var(--text); }
+/* Selector compacto reutilizable para estados, monedas y vistas simples.
+   No compite con la navegación principal, pero usa el mismo lenguaje visual. */
+:is(.filter-tabs, .segmented-control) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-accent-subtle);
+  scrollbar-width: thin;
+}
+:is(.filter-tabs, .segmented-control) button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-neutral-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+:is(.filter-tabs, .segmented-control) button:hover { color: var(--text-accent-strong); background: color-mix(in srgb, var(--bg-neutral-surface) 70%, transparent); }
+:is(.filter-tabs, .segmented-control) button.active,
+:is(.filter-tabs, .segmented-control) button[aria-pressed="true"],
+:is(.filter-tabs, .segmented-control) button[aria-selected="true"] {
+  border-color: var(--border-accent-border);
+  background: var(--bg-neutral-surface);
+  color: var(--text-accent-strong);
+  font-weight: 750;
+  box-shadow: 0 2px 6px rgba(27, 40, 33, .08);
+}
+
+.empty-state { padding: 60px 20px; display: grid; place-items: center; text-align: center; }
+.empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--accent-soft); color: var(--accent-dark); margin-bottom: 15px; }
+.empty-state h3 { font: 700 16px var(--font-display); margin: 0 0 6px; }
+.empty-state p { color: var(--text-soft); font-size: 11px; margin: 0 0 18px; max-width: 340px; }
+/* Dentro de una tarjeta o pestaña el vacío no necesita ocupar media pantalla. */
+.empty-state.compact { padding: 30px 18px; }
+.empty-state.compact .empty-icon { width: 40px; height: 40px; border-radius: 12px; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(11, 19, 15, .58); display: grid; place-items: center; padding: 20px; }
+
+/*
+  Ventana para formularios largos.
+
+  Centrada y ajustada a su contenido, no un panel a toda altura: un
+  formulario de diez campos dentro de un bloque que ocupa toda la pantalla
+  deja medio lienzo vacío y se ve desequilibrado. Aquí la altura la marca el
+  contenido y solo se topa al llegar al límite de la ventana.
+
+  Tres franjas fijas: cabecera, cuerpo y acciones. Únicamente el cuerpo se
+  desplaza, así que guardar y cancelar nunca se pierden de vista por largo
+  que sea el formulario.
+
+  Se marca con `form-modal` en el respaldo y `panel-body` en el bloque que
+  debe desplazarse. Las ventanas normales siguen sirviendo para acciones
+  simples y confirmaciones.
+*/
+.modal-backdrop.form-modal { padding: 28px 20px; }
+.modal-backdrop.form-modal > .modal {
+  width: min(100%, 880px);
+  /* La altura la pone el contenido; el tope evita que se salga de pantalla. */
+  height: auto;
+  max-height: min(88vh, 940px);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/*
+  El formulario no debe crear una caja intermedia: sus hijos tienen que ser
+  hermanos de la cabecera para que el reparto vertical funcione.
+*/
+.modal-backdrop.form-modal > .modal > form { display: contents; }
+.modal-backdrop.form-modal .modal-header { flex: 0 0 auto; }
+/*
+  Solo el bloque marcado como `panel-body` se desplaza. No vale un selector
+  por descendencia sobre `.form-grid`: los formularios largos anidan rejillas
+  dentro de sus secciones y acabarían con su propia barra de desplazamiento.
+*/
+.modal-backdrop.form-modal .panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+.modal-backdrop.form-modal :is(.modal-actions, .modal-footer) {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg-neutral-surface);
+}
+/*
+  Red de seguridad para el bloque de campos.
+
+  La regla de arriba solo alcanza a quien lleve `panel-body`. Un formulario al
+  que se le olvide esa clase queda dentro de un modal con `overflow: hidden`:
+  ni se desplaza, ni aparece barra, y los últimos campos y los botones quedan
+  fuera de alcance. Como el contenedor recorta por diseño, la ausencia de la
+  clase no se nota al escribir la plantilla, solo al usarla en una pantalla
+  baja.
+
+  El selector es de hijo directo a propósito: los formularios largos anidan
+  rejillas dentro de sus secciones, y con un selector por descendencia cada una
+  tendría su propia barra de desplazamiento. El `form` aparece en la ruta
+  porque usa `display: contents` y no crea caja propia.
+*/
+.modal-backdrop.form-modal > .modal > .form-grid,
+.modal-backdrop.form-modal > .modal > form > .form-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.modal { width: min(100%, 620px); max-height: min(90vh, 800px); overflow: auto; background: var(--bg-neutral-surface); border-radius: 18px; box-shadow: 0 30px 80px rgba(5, 14, 9, .25); }
+.modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 24px 26px 18px; border-bottom: 1px solid var(--border); }
+.modal-header h2 { font: 700 21px var(--font-display); letter-spacing: -.025em; margin: 0 0 4px; }
+.modal-header p { color: var(--text-soft); font-size: 11px; margin: 0; }
+.close-button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); cursor: pointer; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 17px; padding: 22px 26px; }
+.form-grid .full { grid-column: 1 / -1; }
+/*
+  Título de bloque dentro de un formulario largo.
+
+  Un formulario de veinte campos seguidos obliga a releerlo entero para
+  encontrar una respuesta concreta. Agrupado y titulado se recorre por
+  bloques. Es un `<p>` y no un encabezado: no abre una sección del documento,
+  solo separa campos dentro de uno.
+*/
+.form-grid .form-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin: 6px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+/* El primero no lleva línea: ya la trae la cabecera de la ventana. */
+.form-grid .form-section-title:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.form-grid .form-section-title span {
+  font: 750 11px var(--font-body);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-accent-strong);
+}
+.form-grid .form-section-title small { font-size: 11px; color: var(--text-soft); }
+/*
+  Campos de formulario.
+
+  La etiqueta va encima del control; una ayuda opcional (`.field-help` o un
+  `<small>` directo) debajo, en gris; el asterisco marca lo obligatorio y el
+  mensaje de error se escribe en castellano, nunca «Required».
+*/
+.form-grid label, .modal-body label { display: grid; gap: 7px; align-content: start; color: var(--text-neutral-strong); font-size: 10px; font-weight: 750; }
+.form-grid label > small, .form-grid .field-help, .form-grid .hint { color: var(--text-neutral-muted); font-weight: 500; line-height: 1.45; }
+.form-grid label.checkbox, .form-grid label.check { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; cursor: pointer; }
+.form-grid label.checkbox input, .form-grid label.check input { width: 18px; height: 18px; margin: 1px 0 0; padding: 0; flex: 0 0 auto; accent-color: var(--text-accent-strong); }
+.field-error { color: var(--text-danger-muted); font-weight: 600; }
+:is(.form-grid, .modal-body) :is(input, select, textarea) {
+  width: 100%; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text); padding: 0 12px; outline: 0;
+}
+:is(.form-grid, .modal-body) :is(input, select) { height: 43px; }
+:is(.form-grid, .modal-body) textarea { min-height: 78px; resize: vertical; padding-top: 11px; }
+:is(.form-grid, .modal-body) input:is([type="checkbox"], [type="radio"]) { width: 18px; height: 18px; padding: 0; accent-color: var(--text-accent-strong); }
+:is(.form-grid, .modal-body) :is(input, select, textarea):focus { border-color: var(--border-accent-muted); box-shadow: 0 0 0 3px rgba(64, 182, 112, .1); }
+:is(.form-grid, .modal-body) :is(input, select, textarea):user-invalid:not(:focus) {
+  border-color: var(--border-danger-soft);
+  background: var(--bg-danger-surface);
+}
+:is(.form-grid, .modal-body) :is(input, select, textarea):disabled { background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); }
+:is(.form-grid, .modal-body) :is(input, textarea)::placeholder { color: var(--text-neutral-soft); }
+/*
+  Las acciones se quedan pegadas al fondo de la ventana.
+
+  `.modal` se desplaza cuando el contenido no cabe, y hasta ahora el pie se
+  iba con él: en cualquier formulario un poco largo, «Guardar» y «Cancelar»
+  quedaban por debajo del borde y había que desplazar para encontrarlos.
+  Adherido al contenedor que se desplaza, están siempre a la vista sin
+  reestructurar ninguna plantilla.
+*/
+.modal-body { display: grid; gap: 15px; padding: 22px 26px; }
+.modal-body > .form-grid { padding: 0; }
+.modal-backdrop.form-modal .modal-body.panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; }
+.modal-actions, .modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 16px 26px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-neutral-surface);
+}
+.form-error-block { display: block; grid-column: 1 / -1; }
+.form-error { grid-column: 1 / -1; color: var(--text-danger-muted); background: var(--bg-danger-subtle); padding: 10px 12px; border-radius: 9px; font-size: 11px; }
+.load-error { margin: 0 0 14px; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 10px 8px 15px; border: 1px solid var(--border-danger-border); border-radius: 11px; background: var(--bg-danger-surface); color: var(--text-danger-muted); font-size: 11px; }
+.surface > .load-error { margin: 14px 18px 0; }
+
+.skeleton { background: var(--bg-neutral-subtle); border-radius: 8px; min-height: 16px; animation: pulse 1.35s ease-in-out infinite; }
+/* Esqueletos con forma: una fila de tabla, una tarjeta, una línea de texto. */
+.skeleton-rows { display: grid; gap: 10px; padding: 16px; }
+.skeleton-rows .skeleton { min-height: 40px; }
+.skeleton-text { display: grid; gap: 8px; }
+.skeleton-text .skeleton { min-height: 12px; }
+.skeleton-text .skeleton:last-child { width: 60%; }
+@keyframes pulse { 50% { opacity: .52; } }
+
+/* Piso de legibilidad. Varias pantallas antiguas usaban texto de 7–10 px. */
+small { font-size: .75rem !important; line-height: 1.4; }
+.eyebrow { font-size: .6875rem; }
+.page-heading p { font-size: .875rem; }
+.surface-header h2 { font-size: 1rem; }
+.surface-header p { font-size: .75rem; }
+.data-table th { font-size: .6875rem; }
+.data-table td { font-size: .8125rem; }
+.cell-copy strong { font-size: .8125rem; }
+.status { font-size: .6875rem; }
+.search-box input { font-size: .8125rem; }
+.form-grid label { font-size: .8125rem; }
+.form-error, .load-error { font-size: .8125rem; line-height: 1.45; }
+.button { font-size: .8125rem; }
+.unavailable-copy { display: block; margin-top: 8px; color: var(--text-neutral-muted); line-height: 1.45; text-align: center; }
+.submit-guidance {
+  width: 100%; margin: 0; color: var(--text-warning-strong); background: var(--bg-warning-subtle);
+  border: 1px solid var(--border-warning-border); border-radius: 9px; padding: 9px 11px;
+  font-size: .75rem; line-height: 1.45;
+}
+.modal-actions:has(.submit-guidance) { flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 1024px) {
+  .page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .page-heading > .heading-actions { flex: 1 0 100%; justify-content: flex-start; }
+  .data-table th, .data-table td { padding-left: 12px; padding-right: 12px; }
+}
+
+@media (max-width: 700px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .heading-actions { width: 100%; flex-wrap: wrap; }
+  .workspace-navigation { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
+  .workspace-navigation button { min-width: 155px; scroll-snap-align: start; }
+  .workspace-summary { grid-template-columns: 1fr; gap: 10px; }
+  .workspace-summary-card { min-height: 0; padding: 15px; }
+  .heading-actions .search-box { flex: 1; width: auto; min-width: 190px; }
+  .heading-actions { justify-content: flex-start; }
+  /* En móvil la búsqueda ocupa su fila y los filtros se desplazan en la suya. */
+  .page-toolbar .search-box { flex-basis: 100%; max-width: none; }
+  .page-toolbar :is(.filter-tabs, .segmented-control) { width: 100%; }
+  .modal-actions, .modal-footer { flex-wrap: wrap; }
+  :is(.modal-actions, .modal-footer) .button { flex: 1 1 auto; }
+  .action-row { justify-content: stretch; }
+  .action-row .button { flex: 1 1 auto; }
+  .notice { flex-wrap: wrap; }
+  .notice .button { margin-left: 0; width: 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-grid .full { grid-column: auto; }
+  .modal-backdrop { align-items: end; padding: 0; }
+  /* En móvil no hay lateral: el panel ocupa la pantalla completa. */
+  /* En móvil ocupa el ancho completo y se apoya abajo, como el resto. */
+  .modal-backdrop.form-modal { padding: 0; }
+  .modal-backdrop.form-modal > .modal {
+    width: 100%;
+    max-height: 94vh;
+    border-radius: 18px 18px 0 0;
+  }
+  .modal { width: 100%; max-height: 94vh; border-radius: 18px 18px 0 0; }
+  .modal-header { padding: 20px 18px 15px; }
+  .form-grid { padding: 19px 18px; }
+  .modal-actions, .modal-footer { padding: 14px 18px 20px; }
+  .modal-body { padding: 19px 18px; }
+  .button, .close-button, .icon-only { min-height: 44px; }
+  .close-button, .icon-only { min-width: 44px; }
+  .table-wrap { overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+  .data-table { min-width: 640px; }
+}
+/* Una acción bloqueada por entitlement nunca conserva apariencia primaria. */
+.entitlement-write-blocked,
+.button.entitlement-write-blocked {
+  cursor: not-allowed !important;
+  opacity: .52;
+  box-shadow: none !important;
+  filter: grayscale(.35);
+}

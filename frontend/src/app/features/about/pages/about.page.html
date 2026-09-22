@@ -1,0 +1,118 @@
+<app-page-header
+  eyebrow="CONFIGURACIÓN"
+  [title]="'Acerca de ' + appName()"
+  description="Información del producto, soporte y aspectos legales" />
+
+<!--
+  Producto: lo primero que se busca al abrir esta pantalla es qué versión se
+  está usando, así que va arriba y junto al nombre.
+-->
+<section class="surface product-card">
+  <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="26" /></span>
+  <div class="product-copy">
+    <h2>{{ appName() }}</h2>
+    <p>{{ tagline }}</p>
+    @if (vendorName()) {
+      <small>Desarrollado por {{ vendorName() }}</small>
+    }
+  </div>
+  <span class="product-version">
+    <small>VERSIÓN</small>
+    <strong>{{ productVersion() }}</strong>
+  </span>
+</section>
+
+<section class="surface about-card">
+  <h3>Sobre {{ appName() }}</h3>
+  <p>{{ description() }}</p>
+</section>
+
+<div class="about-columns">
+  <section class="surface about-card">
+    <h3>Soporte</h3>
+    @if (support().length) {
+      <ul class="link-list">
+        @for (entry of support(); track entry.href) {
+          <li>
+            <!--
+              `rel` va siempre en los enlaces que abren pestaña: sin
+              `noopener`, la página de destino puede manipular la nuestra a
+              través de `window.opener`.
+            -->
+            <a [href]="entry.href"
+              [attr.target]="entry.external ? '_blank' : null"
+              [attr.rel]="entry.external ? 'noopener noreferrer' : null">
+              <span class="link-icon"><lucide-icon [img]="$any(icon(entry.icon))" [size]="16" /></span>
+              <span class="link-copy">
+                <strong>{{ entry.label }}</strong>
+                <small>{{ entry.hint }}</small>
+              </span>
+              @if (entry.external) {
+                <lucide-icon class="link-out" [img]="icons.ExternalLink" [size]="14" />
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty-note">Los canales de soporte todavía no están configurados en esta instalación.</p>
+    }
+  </section>
+
+  <section class="surface about-card">
+    <h3>Legal y privacidad</h3>
+    @if (legal().length) {
+      <ul class="link-list">
+        @for (entry of legal(); track entry.href) {
+          <li>
+            <a [href]="entry.href" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon"><lucide-icon [img]="$any(icon(entry.icon))" [size]="16" /></span>
+              <span class="link-copy">
+                <strong>{{ entry.label }}</strong>
+                <small>{{ entry.hint }}</small>
+              </span>
+              <lucide-icon class="link-out" [img]="icons.ExternalLink" [size]="14" />
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty-note">Los documentos legales todavía no están configurados en esta instalación.</p>
+    }
+  </section>
+</div>
+
+<!--
+  Información técnica: secundaria en peso visual, pero es lo que se pide en el
+  primer mensaje de cualquier caso de soporte, así que se puede copiar de una vez.
+-->
+<section class="surface about-card technical-card">
+  <div class="technical-heading">
+    <div>
+      <h3>Información técnica</h3>
+      <p>Estos datos ayudan a resolver un caso de soporte. No incluyen sesión, credenciales ni datos de la empresa.</p>
+    </div>
+    <button type="button" class="button secondary" (click)="copyForSupport()">
+      <lucide-icon [img]="icons.Copy" [size]="15" /> Copiar información para soporte
+    </button>
+  </div>
+  <dl class="technical-grid">
+    @for (fact of technical(); track fact.label) {
+      <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+    }
+  </dl>
+</section>
+
+@if (vendorName()) {
+  <footer class="vendor-footer">
+    <p>
+      {{ appName() }} es desarrollado y mantenido por
+      @if (vendorUrl()) {
+        <a [href]="vendorUrl()" target="_blank" rel="noopener noreferrer">{{ vendorName() }}</a>
+      } @else {
+        <strong>{{ vendorName() }}</strong>
+      }.
+    </p>
+    <small>© {{ currentYear }} {{ vendorName() }}. Todos los derechos reservados.</small>
+  </footer>
+}

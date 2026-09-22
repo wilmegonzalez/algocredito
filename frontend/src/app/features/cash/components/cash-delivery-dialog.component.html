@@ -1,0 +1,31 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="delivery-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="delivery-title">{{ draft.deliveryType === 'OPENING' ? 'Entregar fondo inicial' : 'Entregar fondo adicional' }}</h2>
+        <p>{{ cashierName }} · {{ registerName }} · queda pendiente hasta que el cajero confirme.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar entrega"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #deliveryForm="ngForm" (ngSubmit)="submitted.emit(deliveryForm)">
+      <div class="modal-body form-grid">
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Fondo inicial de apertura de caja"></textarea>
+        </label>
+        <div class="full">
+          <app-cash-denomination-grid
+            [entries]="draft.denominationLines"
+            [currency]="currency"
+            [targetAmount]="draft.amount || 0"
+          />
+        </div>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="quantitiesChanged.emit()">Recalcular monto</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Registrando…' : 'Registrar entrega' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

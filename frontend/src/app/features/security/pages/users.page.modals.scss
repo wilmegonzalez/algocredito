@@ -1,0 +1,155 @@
+/*
+  Ventanas de Usuarios: alta y edición de usuario, perfil, asignación de
+  sucursales, transferencia de propiedad y nombramiento de oficial.
+  Van en su propio archivo porque no tienen nada que ver con el listado y
+  porque juntas pasaban del presupuesto de estilos de un componente.
+*/
+    /*
+      El formulario de usuario es el más largo de la aplicación: se le deja
+      el ancho completo de la ventana de formulario para que los campos
+      quepan en dos columnas sin estrecharse. La transferencia de cartera es
+      corta y se queda estrecha.
+    */
+    .transfer-modal { width: min(100%, 650px); }
+    .edit-modal { width: min(96vw, 940px); }
+    .member-summary { display: flex; align-items: center; gap: 12px; margin: 22px 26px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-accent-surface); }
+    .member-summary > span:last-child { display: grid; gap: 3px; }
+    .member-summary strong { color: var(--text-accent-deep); font-size: 13px; }
+    .member-summary small { color: var(--text-neutral-muted); font-size: 11px; }
+    .checkbox-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-accent-surface); cursor: pointer; }
+    .checkbox-option input { width: 16px; height: 16px; flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--text-accent-strong); }
+    .checkbox-option span { display: grid; gap: 3px; }
+    .checkbox-option strong { color: var(--text-neutral-strong); font-size: 13px; }
+    .checkbox-option small { color: var(--text-neutral-muted); font-size: 11px; font-weight: 500; line-height: 1.4; }
+    .password-panel { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--border-accent-border); border-radius: 11px; background: var(--bg-accent-surface); }
+    .password-panel > span { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--text-accent-strong); background: var(--bg-accent-border); }
+    .password-panel > div { display: grid; gap: 3px; }
+    .password-panel strong { color: var(--text-accent-strong); font-size: 13px; }
+    .password-panel small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.4; }
+    .password-panel button { white-space: nowrap; }
+    .create-password-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .create-password-field .button { min-height: 44px; }
+    .branch-assignment { display:grid; gap:12px; padding:14px; border:1px solid var(--border-accent-border); border-radius:11px; background:var(--bg-accent-surface); }
+    .branch-assignment>div:first-child { display:grid; gap:3px; }
+    .branch-assignment strong { color:var(--text-accent-strong); font-size:12px; }
+    .branch-assignment small { color:var(--text-neutral-muted); font-size:11px; line-height:1.45; }
+    .branch-additional { display:grid; gap:8px; padding-top:10px; border-top:1px dashed var(--border-accent-border); }
+    .branch-additional strong { color:var(--text-accent-strong); font-size:12px; }
+    .branch-additional small { color:var(--text-neutral-muted); font-size:11px; }
+    .branch-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .branch-options>label {
+      min-height:46px; display:grid; grid-template-columns:18px 1fr;
+      align-items:center; gap:10px; padding:10px 12px;
+      border:1px solid var(--border-accent-border); border-radius:9px; background:var(--bg-neutral-surface);
+      cursor:pointer; transition:border-color .15s ease, background .15s ease;
+    }
+    .branch-options>label:hover { border-color:var(--border-accent-soft); background:var(--bg-accent-surface); }
+    .branch-options>label:has(input:checked) { border-color:var(--border-accent-strong); background:var(--bg-accent-subtle); }
+    .branch-options>label:focus-within { outline:2px solid var(--border-accent-strong); outline-offset:2px; }
+    /* Sin tamaño explícito el control nativo se encoge y queda descolgado
+       del texto, que era lo que rompía la alineación de la tarjeta. */
+    .branch-options input[type="checkbox"] {
+      width:18px; height:18px; margin:0; justify-self:center;
+      accent-color:var(--text-accent-strong); cursor:pointer;
+    }
+    .branch-options span { display:grid; gap:3px; color:var(--text-neutral-strong); font-size:12px; line-height:1.35; }
+    .branch-options span small { color:var(--text-neutral-muted); font-size:11px; letter-spacing:.04em; }
+    .branch-assignment textarea { min-height:66px; resize:vertical; padding:9px; border:1px solid var(--border-neutral-border); border-radius:9px; }
+    .branch-history { margin-top:2px; border-top:1px dashed var(--border-accent-border); padding-top:10px; }
+    .branch-history summary {
+      cursor:pointer; color:var(--text-accent-strong); font-size:12px; font-weight:750;
+      padding:4px 0; list-style:none;
+    }
+    .branch-history summary::-webkit-details-marker { display:none; }
+    .branch-history summary::before {
+      content:'▸'; display:inline-block; width:14px;
+      color:var(--text-neutral-muted); font-size:11px; transition:transform .15s ease;
+    }
+    .branch-history[open] summary::before { transform:rotate(90deg); }
+    .branch-history>p { margin:6px 0 10px; color:var(--text-neutral-muted); font-size:11px; line-height:1.5; }
+    .branch-history ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+    .branch-history li {
+      display:flex; flex-wrap:wrap; align-items:baseline;
+      justify-content:space-between; gap:6px 12px;
+      padding:9px 11px; border:1px solid var(--border-accent-border); border-radius:9px; background:var(--bg-neutral-surface);
+    }
+    .history-branch { display:flex; flex-wrap:wrap; align-items:baseline; gap:7px; }
+    .history-branch strong { color:var(--text-accent-strong); font-size:12px; }
+    .history-branch code {
+      font-family:inherit; font-size:11px; font-weight:700; letter-spacing:.05em;
+      color:var(--text-neutral-muted); background:var(--bg-accent-subtle); padding:2px 6px; border-radius:5px;
+    }
+    .history-branch em { font-style:normal; font-size:11px; color:var(--text-warning-strong); }
+    .branch-history time { color:var(--text-neutral-muted); font-size:11px; white-space:nowrap; }
+    .transfer-warning { display: flex; gap: 11px; align-items: flex-start; padding: 13px; border-radius: 10px; background: var(--bg-warning-subtle); color: var(--text-warning-strong); font-size: 12px; line-height: 1.55; }
+    .transfer-warning lucide-icon { flex: 0 0 auto; }
+    .transfer-warning strong { display: block; color: var(--text-warning-strong); margin-bottom: 2px; }
+
+.profile-section {
+  display:grid; gap:12px; padding:16px; border:1px solid var(--border-accent-border);
+  border-radius:12px; background:var(--bg-accent-surface);
+}
+.profile-section > header { display:grid; gap:2px; }
+.profile-section > header strong { font-size:13px; }
+.profile-section > header small { color:var(--text-neutral-muted); }
+.profile-section.operational { border-color:var(--border-accent-border); background:var(--bg-accent-surface); }
+.profile-section.roles { border-color:var(--border-info-border); background:var(--bg-info-surface); }
+
+.profile-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.profile-facts dt { color:var(--text-neutral-muted); font-size:11px; font-weight:850; letter-spacing:.1em; }
+.profile-facts dd { margin:2px 0 0; font-size:13px; font-weight:650; }
+.profile-note { margin:0; color:var(--text-neutral-muted); font-size:12px; }
+.profile-actions { display:grid; gap:8px; justify-items:start; }
+.form-grid.nested { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.form-grid.nested .full { grid-column:1/-1; }
+.form-warning {
+  padding:10px 12px; color:var(--text-warning-strong); background:var(--bg-warning-subtle);
+  border:1px solid var(--border-warning-soft); border-radius:10px; font-size:12px;
+}
+.role-options { display:grid; gap:6px; }
+.role-options > small { color:var(--text-neutral-muted); }
+.role-options label { display:flex; align-items:center; gap:8px; font-weight:650; }
+.role-options input[type="checkbox"] { width:17px; min-height:auto; }
+@media (max-width: 700px) {
+  .profile-facts, .form-grid.nested { grid-template-columns:1fr; }
+}
+
+.current-type { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; color:var(--text-neutral-muted); }
+
+.workplace-card {
+  display:grid; gap:12px; padding:14px; border:1px solid var(--border-accent-border);
+  border-radius:11px; background:var(--bg-neutral-surface);
+}
+.workplace-card label small { color:var(--text-neutral-muted); font-weight:500; }
+.workplace-readonly, .assignment-destination {
+  margin:0; display:grid; gap:3px; padding:11px 13px;
+  border:1px solid var(--border-accent-border); border-radius:10px; background:var(--bg-neutral-surface);
+}
+.workplace-readonly span, .assignment-destination span {
+  color:var(--text-neutral-muted); font-size:11px; font-weight:800; text-transform:uppercase;
+  letter-spacing:.08em;
+}
+.workplace-readonly strong, .assignment-destination strong { color:var(--text-accent-deep); font-size:13px; }
+.assignment-destination small { color:var(--text-neutral-muted); font-size:11px; }
+.assignment-settings { padding:0; }
+.branch-additional summary {
+  cursor:pointer; color:var(--text-accent-strong); font-size:12px; font-weight:750;
+  padding:4px 0;
+}
+.branch-additional[open] summary { margin-bottom:8px; }
+.workplace-reason textarea { background:var(--bg-neutral-surface); }
+
+/* --- Oficial de negocios ---------------------------------------------- */
+.business-officer-block {
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-neutral-border);
+  display: grid; gap: 10px;
+}
+.business-officer-block > header { display: grid; gap: 4px; }
+.business-officer-block > header strong { font-size: 13px; }
+.business-officer-block > header small { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
+.officer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.officer-actions .button { min-height: 34px; text-decoration: none; }
+.officer-history { font-size: 12px; color: var(--text-neutral-muted); }
+.officer-history summary { cursor: pointer; font-weight: 700; }
+.officer-history ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.officer-history small { display: block; color: var(--text-neutral-muted); }

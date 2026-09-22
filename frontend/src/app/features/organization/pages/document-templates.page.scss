@@ -1,0 +1,222 @@
+@use '../../../shared/styles/settings-card' as *;
+
+:host { display: block; }
+
+/*
+  Las tres secciones dejan de ser tres tarjetas idénticas apiladas.
+  «Texto del contrato» es la que se trabaja; el pie y el historial son apoyo,
+  así que van juntos en una columna lateral cuando hay ancho para ello.
+*/
+.templates-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.templates-side { display: grid; gap: 14px; }
+
+@media (max-width: 1024px) {
+  .templates-layout { grid-template-columns: 1fr; }
+}
+
+/* --- Selector de documento ------------------------------------------- */
+.document-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.document-picker button {
+  display: grid;
+  gap: 3px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface, var(--bg-neutral-surface));
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.document-picker button:hover { border-color: var(--border-accent-soft); }
+
+.document-picker button.active {
+  border-color: var(--border-accent-muted);
+  box-shadow: 0 0 0 3px rgba(63, 180, 109, .1);
+}
+
+.document-picker strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-accent-deep);
+  font-size: 13px;
+}
+
+.document-picker button.active strong { color: var(--text-accent-strong); }
+.document-picker small { color: var(--text-soft); font-size: 11px; }
+
+/* --- Estado de la plantilla ------------------------------------------ */
+.template-status {
+  margin: 16px 0 0;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.template-missing {
+  color: var(--text-warning-strong);
+  background: var(--bg-warning-subtle);
+  border: 1px solid var(--border-warning-soft);
+}
+
+.template-form { padding-top: 16px; }
+
+/* --- Editor ----------------------------------------------------------- */
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: -2px;
+  color: var(--text-neutral-strong);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editor-head .link {
+  border: 0;
+  background: none;
+  color: var(--text-accent-strong);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.editor-head .link:hover { text-decoration: underline; }
+
+.template-form textarea[name="templateBody"] {
+  min-height: 260px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-accent-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/*
+  La vista previa conserva los saltos de línea del texto: un contrato es un
+  documento, no un párrafo continuo.
+*/
+.template-preview {
+  margin: 0;
+  padding: 18px 20px;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-accent-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* --- Marcadores ------------------------------------------------------- */
+.placeholder-help {
+  padding: 13px 14px;
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 12px;
+  background: var(--bg-neutral-surface);
+}
+
+.placeholder-help p {
+  margin: 0 0 9px;
+  color: var(--text-neutral-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.placeholder-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.placeholder-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-neutral-surface);
+  color: var(--text-neutral-strong);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color .12s, color .12s;
+}
+
+.placeholder-chip:hover:not(:disabled) { border-color: var(--border-accent-muted); color: var(--text-accent-strong); }
+.placeholder-chip.used { background: var(--bg-accent-subtle); border-color: var(--border-accent-muted); color: var(--text-accent-strong); }
+.placeholder-chip:disabled { opacity: .5; cursor: not-allowed; }
+
+/* --- Acciones y notas -------------------------------------------------- */
+.template-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-neutral-subtle);
+}
+
+.template-note {
+  display: block;
+  margin-top: 12px;
+  color: var(--text-neutral-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* --- Historial de versiones -------------------------------------------- */
+.version-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+
+.version-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.version-list li.current { border-color: var(--border-accent-soft); background: var(--bg-accent-surface); }
+
+.version-copy { display: grid; gap: 3px; min-width: 0; }
+.version-copy strong { font-size: 12px; color: var(--text-accent-deep); }
+.version-copy small { font-size: 11px; color: var(--text-soft); }
+
+.version-badge {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-accent-strong);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sr-label { display: grid; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

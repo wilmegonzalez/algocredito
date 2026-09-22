@@ -1,0 +1,10 @@
+.action-modal { width: min(560px, calc(100vw - 28px)); }
+.action-copy { display: grid; gap: 15px; padding: 23px; color: var(--text-neutral-strong); }
+.action-copy > p { margin: 0; line-height: 1.55; }
+.action-copy label { display: grid; gap: 7px; }
+.action-copy label > span { color: var(--text-neutral-strong); font-size: 11px; font-weight: 800; letter-spacing: .05em; }
+.action-copy textarea,
+.action-copy select { min-height: 42px; padding: 11px 12px; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); font: inherit; }
+.action-copy .form-error { margin: 0; }
+.check-filter { display: flex !important; align-items: center; align-self: center; gap: 8px; min-height: 40px; }
+.check-filter input { width: 16px !important; min-height: auto !important; flex: 0 0 16px; }

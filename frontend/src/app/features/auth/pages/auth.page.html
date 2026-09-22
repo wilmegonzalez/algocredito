@@ -1,0 +1,223 @@
+    <main class="auth-shell">
+      <section class="auth-story">
+        <a class="brand brand-light" href="/" [attr.aria-label]="appName()">
+          <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="22" /></span>
+          <span>{{ appName() }}</span>
+        </a>
+        <div class="story-copy">
+          <span class="eyebrow">GESTIÓN FINANCIERA SIMPLE</span>
+          <h1>Tu cartera de préstamos, bajo control.</h1>
+          <p>Administra clientes, cuotas y cobros desde un espacio claro, seguro y hecho para crecer contigo.</p>
+          <div class="benefit-list">
+            <div><span><lucide-icon [img]="icons.Check" [size]="14" /></span> Calendarios de pago automáticos</div>
+            <div><span><lucide-icon [img]="icons.Check" [size]="14" /></span> Seguimiento de mora y cobros</div>
+            <div><span><lucide-icon [img]="icons.Check" [size]="14" /></span> Datos separados por cada empresa</div>
+          </div>
+        </div>
+        <div class="story-orbit orbit-one"></div>
+        <div class="story-orbit orbit-two"></div>
+        <p class="story-foot">Información protegida · Acceso por roles · Historial auditable</p>
+      </section>
+
+      <section class="auth-form-pane">
+        <div class="auth-card">
+          <div class="mobile-brand">
+            <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="20" /></span>
+            <strong>{{ appName() }}</strong>
+          </div>
+          <div>
+            <span class="eyebrow dark">{{ setupMode ? 'CONFIGURACIÓN INICIAL' : (registerMode ? 'CREA TU ESPACIO' : 'BIENVENIDO DE NUEVO') }}</span>
+            <h2>{{ setupMode ? 'Crea el primer propietario' : (registerMode ? 'Empieza gratis hoy' : 'Inicia sesión') }}</h2>
+            <p>{{ setupMode ? 'Inicializa de forma segura la empresa local.' : (registerMode ? '7 días para organizar y probar tu operación.' : 'Ingresa para ver el estado de tu cartera.') }}</p>
+          </div>
+
+          @if (recoveryCodes.length) {
+            <section class="mfa-panel">
+              <h3>Guarda tus códigos de recuperación</h3>
+              <p>Esta es la única vez que se mostrarán. Cada código funciona una sola vez.</p>
+              <div class="recovery-grid">
+                @for (code of recoveryCodes; track code) { <code>{{ code }}</code> }
+              </div>
+              <div class="mfa-actions">
+                <button type="button" class="button secondary" (click)="copyRecoveryCodes()">Copiar</button>
+                <button type="button" class="button secondary" (click)="downloadRecoveryCodes()">Descargar</button>
+              </div>
+              <button type="button" class="button primary wide" (click)="finishMfaEnrollment()">
+                Ya guardé mis códigos
+              </button>
+            </section>
+          } @else if (mfaChallenge) {
+            <section class="mfa-panel">
+              <h3>{{ mfaChallenge.requiresMfaEnrollment ? 'Protege tu cuenta' : 'Verificación en dos pasos' }}</h3>
+              <p>
+                {{ mfaChallenge.requiresMfaEnrollment
+                  ? 'La empresa exige autenticación multifactor. Escanea el código QR y confirma el código para continuar.'
+                  : 'Introduce el código de tu aplicación autenticadora.' }}
+              </p>
+              @if (mfaSetup) {
+                <img class="mfa-qr" [src]="mfaSetup.qrCodeDataUrl" alt="Código QR para configurar MFA">
+                <small class="manual-key">Clave manual: <code>{{ mfaSetup.manualKey }}</code></small>
+              }
+              <form #mfaForm="ngForm" (ngSubmit)="verifyMfa(mfaForm)">
+                <label>{{ useRecoveryCode ? 'Código de recuperación' : 'Código de 6 dígitos' }}
+                  <input name="mfaCode" [(ngModel)]="mfaCode" required
+                    [attr.inputmode]="useRecoveryCode ? 'text' : 'numeric'"
+                    [attr.pattern]="useRecoveryCode ? null : '[0-9]{6}'"
+                    [maxlength]="useRecoveryCode ? 32 : 6"
+                    autocomplete="one-time-code"
+                    [placeholder]="useRecoveryCode ? 'XXXX-XXXX-XXXX' : '000000'">
+                </label>
+                @if (error) { <div class="form-error">{{ error }}</div> }
+                <button class="button primary wide" [disabled]="loading || !mfaCode">
+                  {{ loading ? 'Verificando…' : 'Verificar y continuar' }}
+                </button>
+              </form>
+              @if (!mfaChallenge.requiresMfaEnrollment) {
+                <button type="button" class="back-link" (click)="useRecoveryCode = !useRecoveryCode; mfaCode = ''; error = ''">
+                  {{ useRecoveryCode ? 'Usar aplicación autenticadora' : 'Usar un código de recuperación' }}
+                </button>
+              }
+              <button type="button" class="back-link" (click)="backToLogin()">Cancelar e iniciar nuevamente</button>
+            </section>
+          } @else if (selection) {
+            <div class="organization-picker">
+              <p>Tu cuenta pertenece a varias empresas. Elige el espacio que quieres abrir.</p>
+              @for (organization of selection.organizations; track organization.membershipId) {
+                <button type="button" class="organization-option"
+                  [disabled]="selectingTenantId === organization.id"
+                  (click)="selectOrganization(organization)">
+                  <span>{{ organization.name.slice(0, 1).toUpperCase() }}</span>
+                  <span><strong>{{ organization.name }}</strong><small>{{ roleLabel(organization.role) }}</small></span>
+                  <lucide-icon [img]="icons.ArrowRight" [size]="17" />
+                </button>
+              }
+              @if (error) { <div class="form-error">{{ error }}</div> }
+              <button type="button" class="back-link" (click)="backToLogin()">Volver al inicio de sesión</button>
+            </div>
+          } @else {
+          <form #form="ngForm" (ngSubmit)="submit(form)">
+            @if (registerMode || setupMode) {
+              @if (registerMode) {
+              <!--
+                Tipo de cliente: quién será el titular de la cuenta y de la
+                suscripción. Dos tarjetas, no un desplegable, porque la
+                elección cambia los datos que se piden a continuación.
+              -->
+              <fieldset class="customer-type" [class.invalid]="identityErrors['customerType']">
+                <legend>Tipo de cliente</legend>
+                <p class="field-help">Selecciona quién será el titular de la cuenta y de la suscripción.</p>
+                <div class="customer-type-options" role="radiogroup" aria-label="Tipo de cliente">
+                  @for (option of customerTypes; track option.value) {
+                    <button type="button" class="customer-type-card" role="radio"
+                      [attr.aria-checked]="identity.customerType === option.value"
+                      [class.active]="identity.customerType === option.value"
+                      (click)="selectCustomerType(option.value)">
+                      <span class="radio-dot" aria-hidden="true"></span>
+                      <span class="card-copy"><strong>{{ option.label }}</strong><small>{{ option.hint }}</small></span>
+                    </button>
+                  }
+                </div>
+                @if (identityErrors['customerType']) { <small class="field-error">{{ identityErrors['customerType'] }}</small> }
+              </fieldset>
+
+              @if (identity.customerType === 'PERSON') {
+                <label>Nombre *
+                  <input name="firstName" [(ngModel)]="identity.firstName" required maxlength="80" placeholder="María" autocomplete="given-name">
+                  @if (identityErrors['firstName']) { <small class="field-error">{{ identityErrors['firstName'] }}</small> }
+                </label>
+                <label>Apellidos *
+                  <input name="lastName" [(ngModel)]="identity.lastName" required maxlength="80" placeholder="Pérez Gómez" autocomplete="family-name">
+                  @if (identityErrors['lastName']) { <small class="field-error">{{ identityErrors['lastName'] }}</small> }
+                </label>
+                <label>Cédula *
+                  <input name="documentNumber" [(ngModel)]="identity.documentNumber" required appInputMask="CEDULA"
+                    inputmode="numeric" maxlength="13" placeholder="000-0000000-0" autocomplete="off">
+                  @if (identityErrors['documentNumber']) { <small class="field-error">{{ identityErrors['documentNumber'] }}</small> }
+                </label>
+              } @else if (identity.customerType === 'COMPANY') {
+                <label>Razón social *
+                  <input name="legalName" [(ngModel)]="identity.legalName" required maxlength="180" placeholder="Inversiones Ejemplo, S.R.L." autocomplete="organization">
+                  @if (identityErrors['legalName']) { <small class="field-error">{{ identityErrors['legalName'] }}</small> }
+                </label>
+                <label>Nombre comercial
+                  <input name="tradeName" [(ngModel)]="identity.tradeName" maxlength="140" placeholder="Si es distinto de la razón social">
+                </label>
+                <label>RNC *
+                  <input name="documentNumber" [(ngModel)]="identity.documentNumber" required appInputMask="RNC"
+                    inputmode="numeric" maxlength="11" placeholder="000-00000-0" autocomplete="off">
+                  @if (identityErrors['documentNumber']) { <small class="field-error">{{ identityErrors['documentNumber'] }}</small> }
+                </label>
+                <label>Persona de contacto *
+                  <input name="name" [(ngModel)]="model.name" required minlength="2" placeholder="Nombre y apellido de quien administra la cuenta">
+                </label>
+              }
+              }
+              @if (setupMode) {
+              <label>Tu nombre
+                <input name="name" [(ngModel)]="model.name" required minlength="2" placeholder="Nombre y apellido">
+              </label>
+              }
+              <label>Nombre de usuario
+                <input name="username" [(ngModel)]="model.username" required
+                  minlength="3" maxlength="64" pattern="[A-Za-z0-9._-]+"
+                  placeholder="algoback" autocomplete="username">
+                <small>Usa letras, números, puntos, guiones o guion bajo.</small>
+              </label>
+              <label>Correo electrónico *
+                <input name="email" type="email" [(ngModel)]="model.email" required email
+                  placeholder="tu@empresa.com" autocomplete="email">
+              </label>
+              @if (registerMode) {
+                <label>Teléfono
+                  <input name="phone" [(ngModel)]="identity.phone" appInputMask="PHONE" inputmode="tel" maxlength="14"
+                    placeholder="(809) 000-0000" autocomplete="tel">
+                </label>
+              }
+              @if (setupMode) {
+                <label>Token de configuración
+                  <input name="setupToken" type="password" [(ngModel)]="model.setupToken"
+                    required minlength="32" autocomplete="off"
+                    placeholder="Token definido durante la instalación">
+                  <small>Solo se usa una vez. Nunca se guarda en el navegador.</small>
+                </label>
+              }
+            } @else {
+              <label>Correo electrónico o usuario
+                <input name="identifier" [(ngModel)]="model.identifier" required
+                  placeholder="tu@empresa.com o algoback" autocomplete="username">
+              </label>
+            }
+            <label>Contraseña
+              <span class="password-field">
+                <input name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="model.password"
+                  required [minlength]="registerMode || setupMode ? 12 : 1" [placeholder]="registerMode || setupMode ? 'Mínimo 12 caracteres' : 'Tu contraseña'"
+                  [autocomplete]="registerMode || setupMode ? 'new-password' : 'current-password'">
+                <button type="button" class="icon-button" (click)="showPassword = !showPassword"
+                  [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                  <lucide-icon [img]="showPassword ? icons.EyeOff : icons.Eye" [size]="18" />
+                </button>
+              </span>
+            </label>
+
+            @if (error) { <div class="form-error">{{ error }}</div> }
+
+            <button class="button primary wide" type="submit" [disabled]="loading">
+              {{ loading ? 'Procesando…' : (setupMode ? 'Inicializar empresa' : (registerMode ? 'Crear mi cuenta' : 'Entrar a mi cuenta')) }}
+              @if (!loading) { <lucide-icon [img]="icons.ArrowRight" [size]="18" /> }
+            </button>
+          </form>
+
+          @if (!setupMode && deployment.publicRegistrationEnabled) {
+          <p class="switch-mode">
+            {{ registerMode ? '¿Ya tienes una cuenta?' : '¿Aún no usas ' + appName() + '?' }}
+            <button type="button" (click)="toggleMode()">
+              {{ registerMode ? 'Inicia sesión' : 'Crea tu cuenta gratis' }}
+            </button>
+          </p>
+          }
+          }
+        </div>
+      </section>
+    </main>
+
+<app-confirmation-outlet />

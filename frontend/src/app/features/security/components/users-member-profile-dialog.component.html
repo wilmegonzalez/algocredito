@@ -1,0 +1,110 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal member-profile-modal" role="dialog" aria-modal="true"
+    aria-labelledby="member-profile-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="member-profile-title">{{ member.name }}</h2>
+        <p>{{ member.email }} · {{ member.roleName }}</p>
+      </div>
+      <button class="close-button" type="button" (click)="closeDialog.emit()"
+        aria-label="Cerrar perfil del usuario">
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <nav class="member-tabs segmented-control" aria-label="Secciones del usuario" role="tablist">
+      <button type="button" role="tab" [attr.aria-selected]="tab === 'profile'"
+        [class.active]="tab === 'profile'" (click)="tab = 'profile'">
+        <lucide-icon [img]="icons.UserRound" [size]="16" /> Perfil
+      </button>
+      @if (canViewAudit) {
+        <button type="button" role="tab" [attr.aria-selected]="tab === 'audit'"
+          [class.active]="tab === 'audit'" (click)="tab = 'audit'">
+          <lucide-icon [img]="icons.History" [size]="16" /> Auditoría
+        </button>
+      }
+    </nav>
+    @if (tab === 'profile') {
+      <div class="profile-sections">
+        @if (cashModuleEnabled) {
+        <section class="profile-section">
+          <h3 class="section-title">Información operativa</h3>
+          <div class="profile-detail-grid">
+            <article><small>TIPO DE USUARIO</small><strong>{{ operationalTypeLabel(member.operationalType) }}</strong></article>
+            @if (operationalLoading) {
+              <article class="full"><div class="skeleton" style="height:52px"></div></article>
+            } @else if (operationalError) {
+              <article class="full"><small>ASIGNACIÓN</small><strong class="operational-error">{{ operationalError }}</strong></article>
+            } @else if (member.operationalType === 'CASHIER' && activeCashierAssignment) {
+              <article><small>SUCURSAL</small><strong>{{ activeCashierAssignment.branchName }}</strong></article>
+              <article><small>BÓVEDA / MONEDA</small><strong>{{ activeCashierAssignment.currency }}</strong></article>
+              <article><small>CAJA</small><strong>{{ activeCashierAssignment.cashRegisterName }}</strong></article>
+              <article><small>ESTADO</small><strong>{{ activeCashierAssignment.status === 'ACTIVE' ? 'Habilitado' : 'Deshabilitado' }}</strong></article>
+              <article>
+                <small>VIGENCIA</small>
+                <strong>Desde {{ activeCashierAssignment.effectiveFrom }}@if (activeCashierAssignment.effectiveUntil) { hasta {{ activeCashierAssignment.effectiveUntil }} }</strong>
+              </article>
+              @if (cashierProfile?.sequence; as sequence) {
+                <article><small>SECUENCIA DE INGRESOS</small><strong>{{ sequence.prefixIncome }}-{{ sequence.nextIncomeValue.toString().padStart(4, '0') }}</strong></article>
+                <article><small>SECUENCIA DE EGRESOS</small><strong>{{ sequence.prefixEgress }}-{{ sequence.nextEgressValue.toString().padStart(4, '0') }}</strong></article>
+              }
+            } @else if (member.operationalType === 'CASH_OFFICER' && activeOfficerAssignment) {
+              <article><small>SUCURSAL</small><strong>{{ activeOfficerAssignment.branchName }}</strong></article>
+              <article><small>BÓVEDA / MONEDA</small><strong>{{ activeOfficerAssignment.currency }}</strong></article>
+              <article><small>ESTADO</small><strong>{{ activeOfficerAssignment.status === 'ACTIVE' ? 'Habilitado' : 'Deshabilitado' }}</strong></article>
+              <article>
+                <small>VIGENCIA</small>
+                <strong>Desde {{ activeOfficerAssignment.effectiveFrom }}@if (activeOfficerAssignment.effectiveUntil) { hasta {{ activeOfficerAssignment.effectiveUntil }} }</strong>
+              </article>
+            } @else {
+              <article class="full"><strong>Sin asignación operativa activa en Caja.</strong></article>
+            }
+          </div>
+        </section>
+        }
+
+        <section class="profile-section">
+          <h3 class="section-title">Seguridad y accesos</h3>
+          <div class="profile-detail-grid">
+            <article><small>NOMBRE</small><strong>{{ member.name }}</strong></article>
+            <article><small>CORREO</small><strong>{{ member.email }}</strong></article>
+            <article><small>NOMBRE DE USUARIO</small><strong>@{{ member.username }}</strong></article>
+            <article><small>ROL</small><strong>{{ member.roleName }}</strong></article>
+            <article class="full">
+              <small>PERMISOS</small>
+              @if (member.permissions.includes('*')) {
+                <strong>Todos los permisos (rol con acceso total)</strong>
+              } @else if (member.permissions.length) {
+                <div class="permission-chips">
+                  @for (permission of member.permissions; track permission) {
+                    <span class="chip">{{ permission }}</span>
+                  }
+                </div>
+              } @else {
+                <strong>Sin permisos adicionales asignados.</strong>
+              }
+            </article>
+            <article><small>HORARIO DE ACCESO</small><strong>{{ member.accessScheduleName ?? member.defaultAccessScheduleName ?? 'Predeterminado' }}</strong></article>
+            <article><small>RESTRICCIONES</small><strong>{{ member.bypassScheduleRestrictions ? 'Sin restricciones de horario' : 'Sujeto al horario asignado' }}</strong></article>
+            <article><small>ESTADO</small><strong>{{ member.isActive ? 'Activo' : 'Inactivo' }}</strong></article>
+            <article>
+              <small>FECHA DE INGRESO</small>
+              <strong>{{ member.createdAt | appDate:'mediumDateTime' }}</strong>
+            </article>
+            <article>
+              <small>SEGURIDAD</small>
+              <strong>{{ member.mfaEnabled ? 'MFA activo' : 'MFA no configurado' }}</strong>
+              <strong>{{ member.mustChangePassword ? 'Cambio de clave pendiente' : 'Contraseña establecida' }}</strong>
+              @if (canResetMfa) {
+                <button type="button" class="button danger compact" (click)="resetMfa.emit(member)">
+                  Restablecer MFA
+                </button>
+              }
+            </article>
+          </div>
+        </section>
+      </div>
+    } @else {
+      <app-audit-log-view [embedded]="true" [actorId]="member.userId" [actorName]="member.name" />
+    }
+  </section>
+</div>

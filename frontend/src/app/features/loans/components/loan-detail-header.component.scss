@@ -1,0 +1,10 @@
+:host { display: block; }
+.detail-heading { display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:22px }
+.title-line { display:flex;align-items:center;gap:12px;margin:3px 0 5px }
+.title-line h1 { font:650 30px/1.1 var(--font-display);letter-spacing:-.035em;margin:0 }
+.detail-heading p { color:var(--text-soft);font-size:11px;margin:0 }
+.detail-heading .button { text-decoration:none }
+.heading-buttons { display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap }
+@media (max-width: 700px){.detail-heading{align-items:flex-start;flex-direction:column}.title-line{align-items:flex-start;flex-direction:column}}
+
+.loan-workflow { display: block; margin: 12px 0 18px; }

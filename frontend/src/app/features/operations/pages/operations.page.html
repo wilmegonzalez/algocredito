@@ -1,0 +1,126 @@
+<app-page-header eyebrow="OPERACIÓN" title="Centro operativo" [description]="activeSectionDescription">
+  <button class="button secondary" type="button" (click)="refreshActiveSection()" [disabled]="activeLoading">
+    <lucide-icon [img]="icons.RefreshCw" [size]="16" />{{ activeLoading ? 'Actualizando…' : 'Actualizar' }}
+  </button>
+</app-page-header>
+
+@if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+
+<nav class="workspace-navigation operations-navigation" aria-label="Secciones del centro operativo" role="tablist">
+  @for (section of sections; track section.id) {
+    <button type="button" role="tab" [id]="'operations-tab-' + section.id"
+      [attr.aria-controls]="'operations-panel-' + section.id"
+      [attr.aria-selected]="activeSection === section.id"
+      [attr.data-workspace-section]="section.id"
+      [class.active]="activeSection === section.id" (click)="selectSection(section.id)">
+      <strong>{{ section.label }}</strong><small>{{ section.description }}</small>
+    </button>
+  }
+</nav>
+
+<main class="operations-workspace" role="tabpanel" [id]="'operations-panel-' + activeSection" [attr.aria-labelledby]="'operations-tab-' + activeSection">
+  @if (activeSection === 'today') {
+    <section class="today-summary">
+      <article class="today-card primary">
+        <span>PENDIENTES</span>
+        <strong>{{ work?.total ?? '—' }}</strong>
+        <small>{{ work ? (work.total === 1 ? 'acción requiere atención.' : 'acciones requieren atención.') : 'Cargando pendientes…' }}</small>
+      </article>
+      @if (canSeeReconciliation) {
+        <article class="today-card">
+          <span>FECHA OPERATIVA</span>
+          <strong>{{ day?.operationalDate || '—' }}</strong>
+          <small>{{ day ? (dayIsClosed ? 'Cerrada. No admite nuevas operaciones.' : 'Abierta para operaciones confirmadas.') : 'Cargando estado…' }}</small>
+        </article>
+        <article class="today-card attention">
+          <span>REQUIERE ATENCIÓN</span>
+          <strong>{{ day?.blockers?.length ?? '—' }}</strong>
+          <small>{{ day?.blockers?.length ? 'Pendientes antes del cierre.' : 'Sin bloqueos de cierre.' }}</small>
+        </article>
+      }
+    </section>
+
+    <section class="surface">
+      <div class="surface-header">
+        <div><h2><lucide-icon [img]="icons.ListChecks" [size]="18" /> Tus pendientes</h2><p>@if (work) { {{ work.total | quantity }} elementos para fecha operativa {{ work.operationalDate }} } @else { Cargando… }</p></div>
+      </div>
+      @if (loadingWork) {
+        <div class="surface-body"><div class="skeleton" style="height:180px"></div></div>
+      } @else if (work && work.items.length) {
+        <ul class="work-list">
+          @for (item of work.items; track item.code) {
+            <li [attr.data-severity]="item.severity"><button type="button" (click)="openWorkItem(item.route)"><span class="work-count">{{ item.count }}</span><span class="work-label">{{ item.label }}</span></button></li>
+          }
+        </ul>
+      } @else {
+        <div class="surface-body empty"><p>No tienes pendientes. Todo al día.</p></div>
+      }
+    </section>
+  }
+
+  @if (activeSection === 'reconciliation' && canSeeReconciliation) {
+    <section class="surface">
+      <div class="surface-header">
+        <div><h2><lucide-icon [img]="icons.Scale" [size]="18" /> Conciliación financiera</h2><p>@if (findings) { {{ findings.summary.pending }} sin revisar · {{ findings.summary.critical }} críticas } @else { Cargando… }</p></div>
+        @if (canRunDetection) { <button class="button secondary" type="button" (click)="runDetection()" [disabled]="detecting">{{ detecting ? 'Analizando…' : 'Ejecutar detección' }}</button> }
+      </div>
+      <div class="filter-row">
+        <label>Severidad<select name="severity" [(ngModel)]="severityFilter" (change)="loadFindings()"><option value="">Todas</option><option value="CRITICAL">Crítica</option><option value="WARNING">Advertencia</option><option value="INFO">Informativa</option></select></label>
+        <p class="hint">Detectar no corrige importes confirmados. Correcciones requieren reverso o movimiento compensatorio.</p>
+      </div>
+      @if (loadingFindings) {
+        <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+      } @else if (findings && findings.items.length) {
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>HALLAZGO</th><th>SEVERIDAD</th><th>PRÉSTAMO</th><th>CLIENTE</th><th>DIFERENCIA</th><th>ESTADO</th></tr></thead><tbody>
+          @for (finding of findings.items; track finding.id) {
+            <tr><td><strong>{{ findingLabel(finding.findingType) }}</strong></td><td><span class="severity-pill" [attr.data-severity]="finding.severity">{{ finding.severity }}</span></td><td>{{ finding.loanNumber || '—' }}</td><td>{{ finding.clientName || '—' }}</td><td class="amount">{{ finding.differenceAmount ? ('RD$ ' + finding.differenceAmount) : '—' }}</td><td>{{ finding.reviewStatus }}</td></tr>
+          }
+        </tbody></table></div>
+      } @else {
+        <div class="surface-body empty"><p>Sin inconsistencias detectadas.</p></div>
+      }
+    </section>
+  }
+
+  @if (activeSection === 'operational-day' && canSeeReconciliation) {
+    <section class="surface">
+      <div class="surface-header"><div><h2><lucide-icon [img]="icons.CalendarCheck" [size]="18" /> Fecha operativa</h2><p>@if (day) { {{ day.operationalDate }} · {{ dayIsClosed ? 'Cerrada' : 'Abierta' }} } @else { Cargando… }</p></div></div>
+      @if (loadingDay) {
+        <div class="surface-body"><div class="skeleton" style="height:210px"></div></div>
+      } @else if (day) {
+        <dl class="day-facts"><div><dt>Pagos confirmados</dt><dd>{{ day.activity['confirmedPayments'] }}</dd></div><div><dt>Cobrado</dt><dd>RD$ {{ day.activity['collectedAmount'] }}</dd></div><div><dt>Reversos</dt><dd>{{ day.activity['voidedPayments'] }}</dd></div><div><dt>Desembolsos</dt><dd>{{ day.activity['confirmedDisbursements'] }}</dd></div><div><dt>Jornadas de caja</dt><dd>{{ day.activity['cashSessions'] }}</dd></div></dl>
+        @if (day.blockers.length) {
+          <div class="blockers"><strong><lucide-icon [img]="icons.CircleAlert" [size]="15" /> Pendientes de esta fecha</strong><ul>@for (blocker of day.blockers; track blocker.code) { <li>{{ blocker.message }}</li> }</ul></div>
+        }
+        @if (dayIsClosed) {
+          <div class="day-closed"><p>Cerrada el {{ day.closure?.closedAt | appDate:'dateTime' }}.</p>@if (canReopenDay) { <label class="full">Motivo de reapertura *<textarea name="reopenReason" [(ngModel)]="reopenReason" rows="2" minlength="10" maxlength="1000" placeholder="Explica por qué hay que reabrir fecha"></textarea></label><button class="button secondary" type="button" (click)="reopenDay()" [disabled]="closing">{{ closing ? 'Reabriendo…' : 'Reabrir fecha' }}</button> }</div>
+        } @else if (canCloseDay) {
+          <div class="day-close"><label class="full">Observaciones<textarea name="closingNotes" [(ngModel)]="closingNotes" rows="2" maxlength="1000" placeholder="Opcional"></textarea></label>@if (day.blockers.length) { <label class="acknowledge"><input type="checkbox" name="acknowledgePending" [(ngModel)]="acknowledgePending"><span>Cerrar de todos modos, dejando constancia de pendientes.</span></label> }<button class="button primary" type="button" (click)="closeDay()" [disabled]="closing || (day.blockers.length > 0 && !acknowledgePending)">{{ closing ? 'Cerrando…' : 'Cerrar fecha operativa' }}</button></div>
+        }
+      }
+    </section>
+  }
+
+  @if (activeSection === 'supervision' && canSeeOperations) {
+    <section class="surface">
+      <div class="surface-header"><div><h2><lucide-icon [img]="icons.CircleAlert" [size]="18" /> Alertas operativas</h2><p>{{ alerts.length }} abiertas</p></div></div>
+      @if (loadingAlerts) {
+        <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+      } @else if (alerts.length) {
+        <ul class="alert-list">@for (alert of alerts; track alert.id) { <li [attr.data-severity]="alert.severity"><div><strong>{{ alert.title }}</strong><small>{{ alert.occurrences }} veces · última {{ alert.lastSeenAt | appDate:'dateTime' }}</small></div>@if (canManageOperations) { <div class="alert-actions"><button class="button secondary" type="button" (click)="decideAlert(alert.id, false)">Reconocer</button><button class="button secondary" type="button" (click)="decideAlert(alert.id, true)">Resolver</button></div> }</li> }</ul>
+      } @else {
+        <div class="surface-body empty"><p>Sin alertas abiertas.</p></div>
+      }
+    </section>
+    <section class="surface">
+      <div class="surface-header"><div><h2>Trabajos en segundo plano</h2><p>@if (jobs) { {{ jobs.summary.pending }} en cola · {{ jobs.summary.failed }} fallidos } @else { Cargando… }</p></div></div>
+      @if (loadingJobs) {
+        <div class="surface-body"><div class="skeleton" style="height:180px"></div></div>
+      } @else if (jobs && jobs.items.length) {
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>TRABAJO</th><th>ESTADO</th><th>INTENTOS</th><th>ÚLTIMO ERROR</th><th>CREADO</th></tr></thead><tbody>@for (job of jobs.items; track job.id) { <tr><td><strong>{{ job.jobType | label }}</strong></td><td>{{ job.status | label:'status' }}</td><td>{{ job.attempts }} / {{ job.maxAttempts }}</td><td class="job-error">{{ job.lastError || '—' }}</td><td>{{ job.createdAt | appDate:'dateTime' }}</td></tr> }</tbody></table></div>
+      } @else {
+        <div class="surface-body empty"><p>Sin trabajos registrados.</p></div>
+      }
+    </section>
+  }
+</main>

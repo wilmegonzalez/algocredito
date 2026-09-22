@@ -1,0 +1,56 @@
+{
+  "name": "algocredito-frontend",
+  "version": "1.2.0",
+  "author": "Wilme Gonzalez",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve --proxy-config proxy.conf.json",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters",
+    "typecheck:spec": "tsc --noEmit -p tsconfig.spec.json --noUnusedLocals --noUnusedParameters",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "check:navigation": "node scripts/check-architecture.mjs --workspace-navigation-only",
+    "verify": "npm run typecheck && npm run typecheck:spec && npm run check:architecture",
+    "verify:full": "npm run verify && npm test -- --watch=false --browsers=ChromeHeadless && npm run build -- --configuration production",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "e2e": "playwright test",
+    "e2e:headed": "playwright test --headed",
+    "prebuild": "node scripts/write-build-info.mjs",
+    "prestart": "node scripts/write-build-info.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/common": "22.1.7",
+    "@angular/compiler": "22.1.7",
+    "@angular/core": "22.1.7",
+    "@angular/forms": "22.1.7",
+    "@angular/platform-browser": "22.1.7",
+    "@angular/router": "22.1.7",
+    "@lucide/angular": "1.26.0",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.16.0"
+  },
+  "devDependencies": {
+    "@angular/build": "22.1.7",
+    "@angular/cli": "22.1.7",
+    "@angular/compiler-cli": "22.1.7",
+    "@playwright/test": "^1.62.1",
+    "@types/jasmine": "~5.1.0",
+    "@types/pg": "^8.20.4",
+    "bcryptjs": "^2.4.3",
+    "jasmine-core": "~5.2.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "pg": "^8.16.3",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

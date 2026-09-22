@@ -1,0 +1,32 @@
+<section class="surface form-card">
+  <div class="card-heading">
+    <span class="heading-icon"><lucide-icon [img]="icons.UserRound" [size]="20" /></span>
+    <div>
+      <h2>Información personal</h2>
+      <p>Así te identifica la empresa. Los cambia un usuario autorizado desde Usuarios.</p>
+    </div>
+  </div>
+
+  <!--
+    Nombre, correo y usuario se enseñan, no se editan.
+
+    Son datos institucionales: firman préstamos, recibos y cada línea de la
+    auditoría. Si cada quien pudiera cambiarlos, la identidad con la que se
+    operó dejaría de corresponder con la que quedó registrada.
+  -->
+  <div class="managed-identity">
+    <span><small>NOMBRE COMPLETO</small><strong>{{ profile.name }}</strong></span>
+    <span><small>CORREO DE ACCESO</small><strong>{{ profile.email }}</strong></span>
+    <span><small>USUARIO</small><strong>&#64;{{ profile.username }}</strong></span>
+    <p>
+      Estos datos, el rol, el estado y el horario solo se modifican desde Usuarios
+      por un usuario con permiso para administrarlo. Si alguno está mal,
+      pídeselo a quien administra los usuarios.
+    </p>
+  </div>
+
+  <div class="account-context">
+    <span><lucide-icon [img]="icons.Building2" [size]="16" /><strong>{{ profile.organizationName }}</strong><small>Empresa actual</small></span>
+    <span><lucide-icon [img]="icons.ShieldCheck" [size]="16" /><strong>{{ profile.roleName }}</strong><small>Rol efectivo</small></span>
+  </div>
+</section>

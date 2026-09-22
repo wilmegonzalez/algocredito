@@ -1,0 +1,53 @@
+    /*
+      Mismo lenguaje visual que el resto de Configuración: superficies, bordes y
+      tipografías del sistema. Nada nuevo salvo la disposición.
+    */
+    .product-card { display: flex; align-items: center; gap: 16px; padding: 20px 22px; margin-bottom: 14px; }
+    .brand-mark { width: 52px; height: 52px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 14px; background: var(--accent); color: var(--text-accent-deep); }
+    .product-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+    .product-copy h2 { margin: 0; font: 650 20px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--text-accent-deep); }
+    .product-copy p { margin: 0; color: var(--text-neutral-muted); font-size: 13px; }
+    .product-copy small { color: var(--text-neutral-muted); font-size: 12px; }
+    .product-version { display: grid; gap: 3px; justify-items: end; text-align: right; }
+    .product-version small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+    .product-version strong { font: 700 18px var(--font-display); color: var(--text-accent-strong); font-variant-numeric: tabular-nums; }
+
+    .about-card { padding: 20px 22px; margin-bottom: 14px; }
+    .about-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--text-accent-deep); }
+    .about-card > p { margin: 0; color: var(--text-neutral-muted); font-size: 13px; line-height: 1.6; max-width: 78ch; }
+    .about-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .about-columns .about-card { margin-bottom: 14px; }
+
+    .link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .link-list a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 11px 10px; border-radius: 10px; color: inherit; text-decoration: none; transition: background .15s ease; }
+    .link-list a:hover, .link-list a:focus-visible { background: var(--bg-accent-subtle); outline: none; }
+    .link-list a:focus-visible { box-shadow: 0 0 0 2px var(--border-accent-border); }
+    .link-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .link-copy { display: grid; gap: 3px; min-width: 0; }
+    .link-copy strong { font-size: 13px; color: var(--text-neutral-strong); }
+    .link-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .link-out { color: var(--text-neutral-muted); }
+    .empty-note { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.55; }
+
+    .technical-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+    .technical-heading > div { display: grid; gap: 4px; }
+    .technical-heading h3 { margin: 0; }
+    .technical-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; max-width: 62ch; }
+    .technical-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 22px; }
+    .technical-grid > div { display: grid; grid-template-columns: minmax(120px, 45%) 1fr; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border-neutral-subtle); }
+    .technical-grid dt { color: var(--text-neutral-muted); font-size: 12px; }
+    .technical-grid dd { margin: 0; color: var(--text-neutral-strong); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+
+    .vendor-footer { display: grid; gap: 4px; padding: 18px 4px 6px; text-align: center; }
+    .vendor-footer p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; }
+    .vendor-footer a { color: var(--text-accent-strong); font-weight: 700; }
+    .vendor-footer small { color: var(--text-neutral-soft); font-size: 11px; }
+
+    @media (max-width: 760px) {
+      .about-columns { grid-template-columns: 1fr; }
+      .product-card { flex-wrap: wrap; }
+      .product-version { justify-items: start; text-align: left; }
+      .technical-heading { flex-direction: column; }
+      .technical-heading .button { width: 100%; justify-content: center; }
+      .technical-grid > div { grid-template-columns: 1fr; gap: 2px; }
+    }

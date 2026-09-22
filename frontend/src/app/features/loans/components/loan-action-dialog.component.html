@@ -1,0 +1,80 @@
+<div class="modal-backdrop">
+  <section class="modal action-modal" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div><h2>{{ title }}</h2><p>La operación será validada y registrada en la auditoría.</p></div>
+      <button class="close-button" type="button" (click)="closeRequested.emit()" aria-label="Cerrar">×</button>
+    </div>
+    <form #actionForm="ngForm" (ngSubmit)="submit(actionForm)">
+      <div class="form-grid">
+        @if (mode === 'EDIT') {
+          <label>Capital<input type="number" name="principal" [(ngModel)]="editModel.principal" min="0.01" step="0.01" required></label>
+          <label>Tasa anual (%)<input type="number" name="rate" [(ngModel)]="editModel.annualInterestRate" min="0" max="500" step="0.01" required></label>
+          <label>Cuotas<input type="number" name="count" [(ngModel)]="editModel.installmentCount" min="1" max="520" required></label>
+          <label>Frecuencia<select name="frequency" [(ngModel)]="editModel.frequency"><option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Quincenal</option><option value="MONTHLY">Mensual</option></select></label>
+          <label>Primera cuota<input type="date" name="firstPaymentDate" [(ngModel)]="editModel.firstPaymentDate" required></label>
+          <label class="full">Propósito<input name="purpose" [(ngModel)]="editModel.purpose" maxlength="500"></label>
+          <label class="full">Garantías
+            <textarea name="guarantees" [(ngModel)]="editModel.guaranteesText"
+              maxlength="3000" placeholder="Una garantía por línea"></textarea>
+          </label>
+        }
+        @if (mode === 'SIGN') {
+          <label>Firmado por<input name="signedByName" [(ngModel)]="signedByName" minlength="3" maxlength="180" required></label>
+          <label>Método<select name="signatureMethod" [(ngModel)]="signatureMethod" required><option value="PHYSICAL">Firma física</option><option value="ELECTRONIC">Electrónica</option><option value="BIOMETRIC">Biométrica</option><option value="OTHER">Otro</option></select></label>
+        }
+        @if (mode === 'DISBURSE') {
+          <label class="full">Cómo se entrega *
+            <select name="disbursementMethod" [(ngModel)]="disbursementMethod" required>
+              <option value="TRANSFER">Transferencia bancaria</option>
+              <option value="CHECK">Cheque</option>
+              <option value="CASH" [disabled]="!denominationEntries.length">Efectivo desde caja</option>
+            </select>
+          </label>
+          @if (disbursementMethod === 'CASH') {
+            <div class="full denomination-block">
+              <p class="hint">
+                El efectivo sale de tu jornada de caja abierta. Cuenta los
+                billetes que entregas: tienen que sumar el capital del préstamo.
+              </p>
+              <div class="table-wrap">
+              <table class="denomination-table">
+                <thead><tr><th>Denominación</th><th>Cantidad</th></tr></thead>
+                <tbody>
+                  @for (entry of denominationEntries; track entry.denominationId) {
+                    <tr>
+                      <td>{{ money(entry.faceValue) }}</td>
+                      <td>
+                        <input
+                          type="number" min="0" step="1" inputmode="numeric"
+                          name="den-{{ entry.denominationId }}"
+                          [(ngModel)]="entry.quantity"
+                        >
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              </div>
+              <p class="denomination-total"
+                 [class.mismatch]="denominationTotal !== loan.principal">
+                Total a entregar: <strong>{{ money(denominationTotal) }}</strong>
+                de {{ money(loan.principal) }}
+              </p>
+            </div>
+          }
+        }
+        <label class="full">Motivo {{ mode === 'DISBURSE' ? '(opcional)' : '*' }}
+          <textarea name="actionReason" [(ngModel)]="reason" [required]="mode !== 'DISBURSE'"
+            [minlength]="mode === 'DISBURSE' ? 0 : 5" maxlength="1000"></textarea>
+        </label>
+        @if (actionError || validationError) {
+          <app-api-error class="form-error-block" [error]="actionError || validationError" />
+        }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="closeRequested.emit()">Cancelar</button>
+        <button class="button primary" [disabled]="acting || actionForm.invalid">{{ acting ? 'Procesando…' : 'Confirmar' }}</button>
+      </div>
+    </form>
+  </section>
+</div>

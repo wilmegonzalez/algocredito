@@ -1,0 +1,276 @@
+    <app-page-header
+      eyebrow="CONFIGURACIÓN CREDITICIA"
+      title="Productos de préstamo"
+      description="Reglas versionadas. Cambios nuevos nunca alteran préstamos históricos.">
+      @if (canManage) {
+        <button class="button primary" type="button" (click)="openCreate()">
+          <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo producto
+        </button>
+      }
+    </app-page-header>
+
+    @if (error) { <div class="load-error">{{ error }}</div> }
+    @if (loading) {
+      <section class="product-grid">
+        @for (_ of [1,2,3]; track _) { <article class="product-card skeleton"></article> }
+      </section>
+    } @else {
+      <section class="product-grid">
+        @for (product of products; track product.id) {
+          <article class="product-card" [class.inactive]="!product.isActive">
+            <header>
+              <span class="product-icon"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+              <div><h2>{{ product.name }}</h2><small>Versión {{ product.version }}</small></div>
+              <span class="status">{{ product.isActive ? 'ACTIVO' : 'INACTIVO' }}</span>
+            </header>
+            <p>{{ product.description || 'Sin descripción.' }}</p>
+            <div class="limits">
+              <span><small>MONTOS</small><strong>{{ money(product.minimumAmount) }} – {{ money(product.maximumAmount) }}</strong></span>
+              <span><small>TASA</small><strong>
+                @if (product.minimumInterestRate !== null && product.maximumInterestRate !== null) {
+                  {{ product.minimumInterestRate }}%–{{ product.maximumInterestRate }}%
+                } @else {
+                  {{ product.annualInterestRate }}%
+                }
+              </strong></span>
+              <span><small>CUOTAS</small><strong>{{ product.minimumInstallments }} – {{ product.maximumInstallments }}</strong></span>
+              <span><small>MÉTODO</small><strong>{{ product.calculationMethod === 'FLAT_INTEREST' ? 'Interés plano' : 'Amortización francesa' }}</strong></span>
+            </div>
+            <div class="tags">
+              @for (frequency of product.allowedFrequencies; track frequency) {
+                <span>{{ frequencyLabel(frequency) }}</span>
+              }
+              @if (product.requiredGuarantees.length) {
+                <span>{{ product.requiredGuarantees.length }} requisitos de garantía</span>
+              }
+              @if (product.requiredDocuments.length) {
+                <span>{{ product.requiredDocuments.length }} documentos</span>
+              }
+            </div>
+            @if (canManage) {
+              <footer>
+                <button class="button secondary" type="button" (click)="openEdit(product)">
+                  <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
+                </button>
+                @if (product.isActive) {
+                  <button class="button ghost-danger" type="button" (click)="deactivate(product)">
+                    Desactivar
+                  </button>
+                }
+              </footer>
+            }
+          </article>
+        }
+      </section>
+    }
+
+    @if (showForm) {
+      <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="product-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="product-title">{{ editing ? 'Editar producto' : 'Nuevo producto' }}</h2>
+              <p>Backend aplicará estas reglas y guardará snapshot en cada préstamo.</p>
+            </div>
+            <button class="close-button" type="button" (click)="close()" aria-label="Cerrar">
+              <lucide-icon [img]="icons.X" [size]="18" />
+            </button>
+          </div>
+          <form #productForm="ngForm" appUnsavedChanges (ngSubmit)="save(productForm)">
+            <div class="form-grid panel-body">
+              <label class="full">Nombre *
+                <input name="name" [(ngModel)]="model.name" required minlength="3" maxlength="120">
+              </label>
+              <label class="full">Descripción
+                <textarea name="description" [(ngModel)]="model.description" maxlength="1000"></textarea>
+              </label>
+              <label>Monto mínimo *
+                <input name="minimumAmount" type="number" [(ngModel)]="model.minimumAmount" required min="0.01" step="0.01">
+              </label>
+              <label>Monto máximo *
+                <input name="maximumAmount" type="number" [(ngModel)]="model.maximumAmount" required min="0.01" step="0.01">
+              </label>
+              <label>Tasa anual (%) *
+                <input name="annualInterestRate" type="number" [(ngModel)]="model.annualInterestRate" required min="0" max="500" step="0.01">
+                <small class="hint">
+                  @if (model.minimumInterestRate !== null && model.maximumInterestRate !== null) {
+                    Tasa sugerida al registrar. Se podrá ajustar dentro del rango.
+                  } @else {
+                    Tasa fija: todos los préstamos de este producto la usarán.
+                  }
+                </small>
+              </label>
+              <label>Tasa mínima (%)
+                <input name="minimumInterestRate" type="number" [(ngModel)]="model.minimumInterestRate" min="0" max="500" step="0.01" placeholder="Sin rango">
+              </label>
+              <label>Tasa máxima (%)
+                <input name="maximumInterestRate" type="number" [(ngModel)]="model.maximumInterestRate" min="0" max="500" step="0.01" placeholder="Sin rango">
+              </label>
+              @if (rateRangeError) {
+                <p class="field-error" role="alert">{{ rateRangeError }}</p>
+              } @else {
+                <p class="field-note">
+                  Deja las dos vacías para tasa fija. Con rango, quien registre
+                  el préstamo elige la tasa dentro de esos límites; salirse de
+                  ellos exige el permiso de excepción.
+                </p>
+              }
+              <label>Método *
+                <select name="calculationMethod" [(ngModel)]="model.calculationMethod" required>
+                  <option value="FRENCH_AMORTIZATION">Amortización francesa</option>
+                  <option value="FLAT_INTEREST">Interés plano</option>
+                </select>
+              </label>
+              <label>Cuotas mínimas *
+                <input name="minimumInstallments" type="number" [(ngModel)]="model.minimumInstallments" required min="1" max="520">
+              </label>
+              <label>Cuotas máximas *
+                <input name="maximumInstallments" type="number" [(ngModel)]="model.maximumInstallments" required min="1" max="520">
+              </label>
+              <fieldset class="full">
+                <legend>Frecuencias permitidas *</legend>
+                @for (frequency of frequencies; track frequency.value) {
+                  <label class="check">
+                    <input type="checkbox" [name]="'frequency-' + frequency.value"
+                      [checked]="model.allowedFrequencies.includes(frequency.value)"
+                      (change)="toggleFrequency(frequency.value, $any($event.target).checked)">
+                    {{ frequency.label }}
+                  </label>
+                }
+              </fieldset>
+              <label>Días de gracia
+                <input name="gracePeriodDays" type="number" [(ngModel)]="model.gracePeriodDays" min="0" max="365">
+                <small class="hint">
+                  Días que se perdonan antes de que empiece a correr la mora.
+                </small>
+              </label>
+              <label>Cómo corre la mora
+                <select name="lateFeeMode" [(ngModel)]="model.lateFeeMode">
+                  <option value="FLAT">Una sola vez</option>
+                  <option value="DAILY">Por día de atraso</option>
+                </select>
+              </label>
+              <label>
+                @if (model.lateFeeMode === 'DAILY') {
+                  Mora anual (%)
+                } @else {
+                  Mora (%)
+                }
+                <input name="lateFeePercent" type="number" [(ngModel)]="model.lateFeePercent" min="0" max="500" step="0.01">
+                <small class="hint">
+                  @if (model.lateFeeMode === 'DAILY') {
+                    Tasa anual que se prorratea por los días de atraso, pasada
+                    la gracia. Un 24% son unas 0,066 diarias sobre lo vencido.
+                  } @else {
+                    Porcentaje del saldo vencido que se cobra una vez, sin
+                    crecer con los días.
+                  }
+                </small>
+              </label>
+              <label>Penalidad fija
+                <input name="fixedPenalty" type="number" [(ngModel)]="model.fixedPenalty" min="0" step="0.01">
+                <small class="hint">
+                  Se cobra una sola vez, sobre la cuota vencida más antigua.
+                </small>
+              </label>
+              <label>Aprobaciones mínimas
+                <input name="minimumApprovals" type="number" [(ngModel)]="model.minimumApprovals" min="1" max="5">
+              </label>
+              <div class="full row-editor">
+                <div class="row-editor-head">
+                  <span>Cargos</span>
+                  <button class="button secondary small" type="button" (click)="addCharge()">
+                    Añadir cargo
+                  </button>
+                </div>
+                @for (charge of model.charges; track $index) {
+                  <div class="editor-row charge-row">
+                    <label>Nombre
+                      <input [name]="'charge-name-' + $index" [(ngModel)]="charge.name"
+                        maxlength="120" placeholder="Apertura">
+                    </label>
+                    <label>Tipo
+                      <select [name]="'charge-kind-' + $index" [(ngModel)]="charge.kind">
+                        @for (kind of chargeKinds; track kind.value) {
+                          <option [value]="kind.value">{{ kind.label }}</option>
+                        }
+                      </select>
+                    </label>
+                    <label>Valor
+                      <input [name]="'charge-value-' + $index" type="number"
+                        [(ngModel)]="charge.value" min="0" step="0.01">
+                    </label>
+                    <button class="button secondary small" type="button"
+                      (click)="removeCharge($index)" aria-label="Quitar cargo">Quitar</button>
+                  </div>
+                } @empty {
+                  <p class="editor-empty">Sin cargos. El préstamo no suma nada al capital.</p>
+                }
+              </div>
+
+              <div class="full row-editor">
+                <div class="row-editor-head">
+                  <span>Garantías requeridas</span>
+                  <button class="button secondary small" type="button" (click)="addGuarantee()">
+                    Añadir garantía
+                  </button>
+                </div>
+                @for (item of model.guarantees; track $index) {
+                  <div class="editor-row requirement-row">
+                    <label>Nombre
+                      <input [name]="'guarantee-label-' + $index" [(ngModel)]="item.label"
+                        maxlength="160" placeholder="Fiador personal">
+                    </label>
+                    <label>Cantidad mínima
+                      <input [name]="'guarantee-min-' + $index" type="number"
+                        [(ngModel)]="item.minimum" min="1" max="20">
+                    </label>
+                    <button class="button secondary small" type="button"
+                      (click)="removeGuarantee($index)" aria-label="Quitar garantía">Quitar</button>
+                  </div>
+                } @empty {
+                  <p class="editor-empty">Sin garantías. El préstamo puede desembolsarse sin respaldo.</p>
+                }
+              </div>
+
+              <div class="full row-editor">
+                <div class="row-editor-head">
+                  <span>Documentos requeridos</span>
+                  <button class="button secondary small" type="button" (click)="addDocument()">
+                    Añadir documento
+                  </button>
+                </div>
+                @for (item of model.documents; track $index) {
+                  <div class="editor-row requirement-row">
+                    <label>Nombre
+                      <input [name]="'document-label-' + $index" [(ngModel)]="item.label"
+                        maxlength="160" placeholder="Comprobante de ingresos">
+                    </label>
+                    <label>Cantidad mínima
+                      <input [name]="'document-min-' + $index" type="number"
+                        [(ngModel)]="item.minimum" min="1" max="20">
+                    </label>
+                    <button class="button secondary small" type="button"
+                      (click)="removeDocument($index)" aria-label="Quitar documento">Quitar</button>
+                  </div>
+                } @empty {
+                  <p class="editor-empty">Sin documentos. No se exigirá ningún expediente.</p>
+                }
+              </div>
+              @if (editing) {
+                <label class="full">Motivo del cambio *
+                  <textarea name="reason" [(ngModel)]="model.reason" required minlength="3"></textarea>
+                </label>
+              }
+              @if (formError) { <div class="form-error">{{ formError }}</div> }
+            </div>
+            <div class="modal-actions">
+              <button class="button secondary" type="button" (click)="close()">Cancelar</button>
+              <button class="button primary" [disabled]="saving || productForm.invalid">
+                {{ saving ? 'Guardando…' : 'Guardar producto' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }

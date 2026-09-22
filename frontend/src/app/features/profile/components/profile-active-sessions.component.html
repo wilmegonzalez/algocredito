@@ -1,0 +1,44 @@
+<section class="surface active-sessions-card">
+  <div class="card-heading sessions-heading">
+    <span class="heading-icon devices"><lucide-icon [img]="icons.MonitorSmartphone" [size]="20" /></span>
+    <div><h2>Dispositivos y sesiones activas</h2><p>Cada sesión está vinculada criptográficamente a la clave de ese navegador.</p></div>
+    <span class="session-actions">
+      @if (otherCount > 0) {
+        <button type="button" class="button secondary compact" [disabled]="closingOthers || closingAll"
+          (click)="closeOthersRequested.emit()">{{ closingOthers ? 'Cerrando…' : 'Cerrar las demás' }}</button>
+      }
+      <button type="button" class="button danger compact" [disabled]="closingAll"
+        (click)="closeAllRequested.emit()">{{ closingAll ? 'Cerrando…' : 'Cerrar todas' }}</button>
+    </span>
+  </div>
+  @if (loading) {
+    <div class="session-list"><div class="device-session skeleton"></div><div class="device-session skeleton"></div></div>
+  } @else if (error) {
+    <div class="load-error compact-error"><span>{{ error }}</span><button class="button secondary" (click)="retryRequested.emit()">Reintentar</button></div>
+  } @else {
+    <div class="session-list">
+      @for (activeSession of sessions; track activeSession.id) {
+        <article class="device-session" [class.current]="activeSession.isCurrent">
+          <span class="device-icon"><lucide-icon [img]="icons.MonitorSmartphone" [size]="19" /></span>
+          <div class="device-main">
+            <span><strong>{{ activeSession.deviceName || browserLabel(activeSession.userAgent) }}</strong>@if (activeSession.isCurrent) { <em>Sesión actual</em> }</span>
+            <small>{{ deviceLabel(activeSession.userAgent) }} · IP {{ activeSession.lastIpAddress || activeSession.ipAddress || 'no disponible' }} · {{ activeSession.keyBound ? 'Clave vinculada' : 'Sesión antigua' }}</small>
+          </div>
+          <div class="device-dates">
+            <span><small>ÚLTIMA ACTIVIDAD</small><strong>{{ activeSession.lastSeenAt | appDate:'mediumDateTime' }}</strong></span>
+            <span><small>VENCE</small><strong>{{ activeSession.expiresAt | appDate:'mediumDateTime' }}</strong></span>
+          </div>
+          @if (!activeSession.isCurrent) {
+            <button type="button" class="revoke-session" [disabled]="revokingSessionId === activeSession.id"
+              (click)="closeSessionRequested.emit(activeSession)">
+              <lucide-icon [img]="icons.ShieldAlert" [size]="15" />
+              {{ revokingSessionId === activeSession.id ? 'Cerrando…' : 'Cerrar sesión' }}
+            </button>
+          }
+        </article>
+      } @empty {
+        <div class="empty-sessions">No hay sesiones activas para esta empresa.</div>
+      }
+    </div>
+  }
+</section>

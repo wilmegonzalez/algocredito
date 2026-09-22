@@ -1,0 +1,191 @@
+/**
+ * Un renglón del resumen operativo, agrupado por moneda.
+ *
+ * Las métricas concretas dependen del bloque —cartera, cobros, reversiones—
+ * y por eso el índice es abierto: cada bloque aporta las suyas y la pantalla
+ * las lee por nombre.
+ */
+export interface ReportCurrencySummary {
+  currency: string;
+  [metric: string]: string | number;
+}
+
+/** Un día del flujo de caja: lo que entró, lo que salió y la diferencia. */
+export interface ReportCashFlowRow {
+  date: string;
+  currency: string;
+  inflow: number;
+  outflow: number;
+  net: number;
+}
+
+/** Anulaciones y reversiones del período, por tipo y moneda. */
+export interface ReportReversalRow {
+  type: string;
+  currency: string;
+  count: number;
+  amount: number;
+}
+
+/** Préstamos agrupados por estado, con su importe por moneda. */
+export interface ReportLoansByStatusRow {
+  status: string;
+  currency: string;
+  count: number;
+  amount: number;
+}
+
+/** Carga de trabajo de cada cobrador dentro del período. */
+export interface ReportCollectorRow {
+  id: string;
+  name: string;
+  currency: string;
+  assignedClients: number;
+  assignedLoans: number;
+  payments: number;
+  collected: number;
+  overdue: number;
+}
+
+/** Cliente en mora, con lo vencido y cuánto lleva atrasado. */
+export interface ReportDelinquentRow {
+  name: string;
+  loanId: string;
+  loanNumber: string;
+  currency: string;
+  overdue: number;
+  daysOverdue: number;
+}
+
+/** Cuota o compromiso que vence dentro del período consultado. */
+export interface ReportUpcomingRow {
+  id: string;
+  type: string;
+  clientName: string;
+  installmentNumber: number;
+  dueDate: string;
+  currency: string;
+  amount: number;
+}
+
+export interface OperationalReport {
+  organization: { name: string; currency: string; timezone: string };
+  period: { from: string; to: string; operationalDate: string };
+  dateBasis: { metric: string; basis: string }[];
+  portfolio: ReportCurrencySummary[];
+  collections: ReportCurrencySummary[];
+  cashFlow: ReportCashFlowRow[];
+  reversals: ReportReversalRow[];
+  loansByStatus: ReportLoansByStatusRow[];
+  collectors: ReportCollectorRow[];
+  delinquentClients: ReportDelinquentRow[];
+  upcoming: ReportUpcomingRow[];
+  /* Catálogos para los desplegables de filtro; el servidor los envía ya
+     recortados al alcance de quien consulta. */
+  options: ReportFilterOptions;
+}
+
+/** Cómo se pinta y se alinea una columna del reporte. */
+export type ReportColumnType =
+  | 'text' | 'money' | 'number' | 'date' | 'percent' | 'status';
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: ReportColumnType;
+}
+
+export interface ReportCategory {
+  code: string;
+  name: string;
+}
+
+/**
+ * Metadatos de un reporte, no sus datos.
+ *
+ * El backend publica este catálogo aparte de la ejecución, así que la
+ * pantalla sabe qué reportes existen, qué filtros admite cada uno y si esta
+ * persona puede exportarlo **sin ejecutar ninguno**. Es lo que permite pintar
+ * el catálogo entero de golpe y barato.
+ */
+export interface ReportDefinition {
+  code: string;
+  category: string;
+  title: string;
+  description: string;
+  /** Nombre del icono de Lucide, en kebab-case. */
+  icon: string;
+  columns: ReportColumn[];
+  supportsDateRange: boolean;
+  supportsBranch: boolean;
+  supportsProduct: boolean;
+  supportsStatus: boolean;
+  supportsUser: boolean;
+  supportsClient?: boolean;
+  supportsSearch?: boolean;
+  exportFormats: string[];
+  canExport: boolean;
+}
+
+export interface ReportCatalog {
+  categories: ReportCategory[];
+  reports: ReportDefinition[];
+}
+
+export interface ReportSummaryValue {
+  label: string;
+  value: string | number | null;
+  type: ReportColumnType;
+  currency?: string;
+}
+
+export interface ReportPagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface ReportOption {
+  id: string;
+  name: string;
+}
+
+export interface ReportFilterOptions {
+  branches: ReportOption[];
+  products: ReportOption[];
+  users: ReportOption[];
+  clients: ReportOption[];
+  statuses?: string[];
+}
+
+export interface DetailedReport {
+  report: ReportDefinition;
+  organization: { name: string; currency: string; timezone: string };
+  period: { from: string; to: string; operationalDate: string };
+  summary: ReportSummaryValue[];
+  rows: Record<string, unknown>[];
+  pagination: ReportPagination;
+  options: ReportFilterOptions;
+}
+
+/** Lo que la pantalla envía; el servidor ignora lo que el reporte no admite. */
+export interface DetailedReportFilters {
+  from: string;
+  to: string;
+  productId: string;
+  status: string;
+  userId: string;
+  clientId: string;
+  branchId: string;
+  search: string;
+  page: number;
+  pageSize: number;
+}
+
+export function emptyDetailedReportFilters(): DetailedReportFilters {
+  return {
+    from: '', to: '', productId: '', status: '', userId: '', clientId: '',
+    branchId: '', search: '', page: 1, pageSize: 25
+  };
+}

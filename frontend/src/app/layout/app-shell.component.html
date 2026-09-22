@@ -1,0 +1,277 @@
+    <div class="app-frame">
+      <app-toast-outlet />
+      <app-confirmation-outlet />
+      <app-undo-bar />
+      @if (mobileOpen) { <button class="nav-scrim" (click)="mobileOpen = false" aria-label="Cerrar menú"></button> }
+      <aside class="sidebar" [class.mobile-open]="mobileOpen">
+        <div class="side-brand">
+          <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="20" /></span>
+          <span>{{ appName() }}</span>
+          <button class="close-nav" (click)="mobileOpen = false" aria-label="Cerrar menú">
+            <lucide-icon [img]="icons.X" [size]="20" />
+          </button>
+        </div>
+
+        <!-- En el teléfono la barra superior no tiene sitio: el contexto va aquí. -->
+        @if (contextParts.length) {
+          <div class="side-context" aria-label="Contexto operativo">
+            @for (part of contextParts; track part.label) {
+              <span><small>{{ part.label }}</small>{{ part.value }}</span>
+            }
+          </div>
+        }
+        <nav>
+          <!--
+            Un solo bucle sobre los grupos: antes había tres bloques casi
+            idénticos y añadir una sección obligaba a copiar el tercero.
+          -->
+          @for (group of visibleNavGroups; track group.label) {
+            @if (group.pinned) {
+              <!-- «Mi trabajo»: encabezado fijo, siempre abierto. Es el menú del día. -->
+              <span class="nav-label nav-pinned" [class.nav-section]="!$first">{{ group.label }} <small>{{ operational.functionLabel() }}</small></span>
+            } @else if (group.label) {
+              <!--
+                El encabezado es el botón que pliega la sección. Es un
+                <button> de verdad, no un <span> con (click): así se llega con
+                el tabulador y el lector de pantalla anuncia si está abierta.
+              -->
+              <button type="button" class="nav-label nav-toggle"
+                      [class.nav-section]="!$first"
+                      [class.collapsed]="!isGroupOpen(group.label)"
+                      [class.has-active]="hasActiveItem(group)"
+                      [attr.aria-expanded]="isGroupOpen(group.label)"
+                      [attr.aria-controls]="'nav-group-' + $index"
+                      (click)="toggleGroup(group.label)">
+                <span class="nav-toggle-text">{{ group.label }}</span>
+                @if (hasActiveItem(group) && !isGroupOpen(group.label)) {
+                  <!-- Cerrada pero con la pantalla actual dentro: un punto lo dice sin abrirla. -->
+                  <span class="nav-here" aria-label="Sección de la pantalla actual"></span>
+                }
+                @if (!isGroupOpen(group.label)) {
+                  <span class="nav-count" aria-hidden="true">{{ hiddenCount(group) }}</span>
+                }
+                <lucide-icon class="nav-chevron" [img]="icons.ChevronDown" [size]="14" />
+              </button>
+            }
+            <!--
+              Dos capas a propósito: la de fuera es la rejilla que anima la
+              altura y la de dentro agrupa los enlaces en una sola fila. Con
+              los enlaces sueltos, cada uno sería su propia fila y solo la
+              primera se plegaría.
+            -->
+            <div class="nav-items" [id]="'nav-group-' + $index"
+                 [class.open]="group.pinned || isGroupOpen(group.label)"
+                 [attr.inert]="group.pinned || isGroupOpen(group.label) ? null : ''">
+            <div class="nav-items-inner">
+            @for (item of group.items; track item.path) {
+              @if (item.locked) {
+                <!--
+                  El módulo se abre, con candado y en modo consulta.
+                  
+                  Antes el enlace llevaba a Suscripción: la persona veía el
+                  candado, no podía mirar nada detrás y tenía que decidir si
+                  pagar sin haber visto qué compraba. Ahora entra, recorre la
+                  pantalla con sus propios datos y encuentra dentro qué plan
+                  la activa. El servidor deja leer y rechaza toda escritura.
+                -->
+                <a class="locked" [routerLink]="item.path" [queryParams]="item.query ?? {}" [class.active]="isItemActive(item)"
+                   (click)="mobileOpen = false"
+                   [attr.aria-label]="item.label + ': solo consulta, no incluido en tu plan.'"
+                   title="Solo consulta: no incluido en tu plan actual">
+                  <lucide-icon [img]="item.icon" [size]="18" />
+                  <span>{{ item.label }}</span>
+                  <lucide-icon class="lock" [img]="icons.Lock" [size]="14" />
+                </a>
+              } @else {
+                <div class="nav-row">
+                <a [routerLink]="item.path" [queryParams]="item.query ?? {}" [class.active]="isItemActive(item)"
+                   [attr.aria-current]="isItemActive(item) ? 'page' : null" (click)="mobileOpen = false">
+                  <lucide-icon [img]="item.icon" [size]="18" />
+                  <span>{{ item.label }}</span>
+
+                  <!--
+                    Solo Mis tareas lleva contador, y solo cuenta lo que pide
+                    acción: un número aquí significa «hay algo que hacer».
+                  -->
+                  @if (item.path === '/mis-tareas' && tasksBadge.actionable() > 0) {
+                    <span class="nav-badge" [class.urgent]="tasksBadge.urgent() > 0"
+                      [attr.aria-label]="tasksBadge.actionable() + ' tareas requieren tu acción'">
+                      {{ tasksBadge.actionable() > 99 ? '99+' : tasksBadge.actionable() }}
+                    </span>
+                  }
+                </a>
+                  <!-- Fijar a los accesos rápidos de arriba: máximo cinco, lo decide el servicio. -->
+                  <button type="button" class="nav-star" [class.pinned]="isFavoriteScreen(item)"
+                    [attr.aria-label]="(isFavoriteScreen(item) ? 'Quitar de favoritos: ' : 'Añadir a favoritos: ') + item.label"
+                    [attr.aria-pressed]="isFavoriteScreen(item)"
+                    (click)="toggleFavoriteScreen($event, item)">
+                    <lucide-icon [img]="icons.Star" [size]="13" />
+                  </button>
+                </div>
+              }
+            }
+            </div>
+            </div>
+          }
+        </nav>
+
+        <!--
+          La tarjeta del plan solo aparece cuando hay algo que hacer: una
+          prueba corriendo o la operación en solo consulta. «Tu plan está
+          activo · Tu operación está habilitada» ocupaba sitio permanente en el
+          menú para no decir nada; quien quiera revisar su plan lo tiene en
+          Suscripción, que es su sitio.
+        -->
+        @if (showPlanCard) {
+        <div class="trial-card">
+          <span>{{ session.session()?.subscription?.planName || 'SUSCRIPCIÓN' }}</span>
+          @if (session.canWrite()) {
+            <strong>{{ session.session()?.subscription?.status === 'TRIALING' ? 'Tu prueba está activa' : 'Tu plan está activo' }}</strong>
+            <p>
+              {{ session.session()?.subscription?.status === 'TRIALING'
+                ? (trialDaysRemaining + ' día' + (trialDaysRemaining === 1 ? '' : 's')
+                  + ' restante' + (trialDaysRemaining === 1 ? '' : 's') + '. '
+                  + (session.session()?.subscription?.trialLoanUsage?.used ?? 0)
+                  + ' de '
+                  + (session.session()?.subscription?.trialLoanUsage?.limit ?? 100)
+                  + ' préstamos utilizados.')
+                : 'Tu operación está habilitada.' }}
+            </p>
+          } @else {
+            <strong>Modo de solo consulta</strong>
+            <p>La prueba o suscripción finalizó. Tus datos siguen disponibles sin cambios.</p>
+          }
+          <a routerLink="/suscripcion">{{ session.canWrite() ? 'Ver mi plan' : 'Reactivar operación' }}</a>
+        </div>
+        }
+
+        <a class="user-card" routerLink="/perfil" (click)="mobileOpen = false">
+          <span class="avatar">{{ initials }}</span>
+          <span class="user-meta"><strong>{{ session.session()?.user?.name }}</strong><small>{{ roleLabel }}</small></span>
+          <lucide-icon [img]="icons.UserRound" [size]="17" />
+        </a>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <button class="menu-button" (click)="mobileOpen = true" aria-label="Abrir menú">
+            <lucide-icon [img]="icons.Menu" [size]="21" />
+          </button>
+          <app-global-search />
+          <div class="top-actions">
+            <!--
+              Accesos rápidos junto a la búsqueda: las dos formas de llegar a
+              un expediente conocido viven ahora en el mismo sitio.
+            -->
+            <app-quick-access-menu />
+            <!--
+              Dónde y como quién se trabaja, en una línea: sucursal, fecha
+              operativa, caja y código de cajero. Compacto a propósito; el
+              detalle completo vive en Inicio.
+            -->
+            @if (contextParts.length) {
+              <div class="context-chip" aria-label="Contexto operativo">
+                <lucide-icon [img]="icons.CalendarDays" [size]="14" />
+                @for (part of contextParts; track part.label) {
+                  <span class="context-part"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
+                }
+              </div>
+            }
+            @if (branchContext && branchContext.branches.length > 1) {
+              <label class="branch-picker">
+                <span>SUCURSAL</span>
+                <select [value]="branchStore.selected() ?? ''"
+                  (change)="changeBranch($event)"
+                  aria-label="Sucursal activa">
+                  @if (branchContext.canViewAll) {
+                    <option value="ALL">Todas las sucursales</option>
+                  }
+                  @for (branch of branchContext.branches; track branch.id) {
+                    <option [value]="branch.id">
+                      {{ branch.name }}{{ branch.isMain ? ' · Principal' : '' }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+            <!--
+              Un solo botón que alterna, no un desplegable de tres opciones.
+              Lo que la persona quiere casi siempre es «ponlo al revés»; el
+              modo «como el sistema» sigue existiendo y es el de partida, pero
+              no merece ocupar sitio permanente en la barra.
+            -->
+            <button type="button" class="theme-toggle"
+                    (click)="theme.toggle()"
+                    [attr.aria-label]="theme.resolved() === 'dark'
+                      ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+                    [title]="theme.resolved() === 'dark'
+                      ? 'Modo claro' : 'Modo oscuro'">
+              <lucide-icon
+                [img]="theme.resolved() === 'dark' ? icons.Sun : icons.Moon"
+                [size]="18" />
+            </button>
+            @if (session.hasPermission('notifications.view')) {
+              <app-notification-bell />
+            }
+            <app-account-menu />
+          </div>
+        </header>
+        @if (session.session()?.deployment?.subscriptionsEnabled && !session.canWrite()) {
+          <div class="read-only-banner" role="status">
+            <span><lucide-icon [img]="icons.ShieldCheck" [size]="17" /></span>
+            <div>
+              <strong>Modo de solo consulta</strong>
+              <small>El período de prueba terminó. No se permiten cambios desde la web ni desde la API hasta activar un plan.</small>
+            </div>
+            <!--
+              El enlace solo a quien puede abrirlo. Ofrecer «Ver planes» a
+              alguien sin permiso lo mandaba al inicio sin explicación: la
+              pantalla existe, pero no para esa cuenta.
+            -->
+            @if (canSeeSubscription) {
+              <a routerLink="/suscripcion">Ver planes</a>
+            } @else {
+              <span class="banner-note">Pide a un administrador que active el plan.</span>
+            }
+          </div>
+        }
+        <!--
+          El aviso del módulo va aquí y no dentro de cada pantalla: cubre
+          las ocho rutas bloqueables sin tocar ocho componentes, y una ruta
+          nueva de un módulo de pago queda cubierta sola.
+        -->
+        @if (lockedModule; as bloqueado) {
+          <div class="module-locked-banner" role="status">
+            <span><lucide-icon [img]="icons.Lock" [size]="17" /></span>
+            <div>
+              <strong>{{ bloqueado.label }}: solo consulta</strong>
+              <small>
+                @if (bloqueado.requiredPlan) {
+                  Puedes revisar esta pantalla, pero registrar cambios necesita
+                  el plan {{ bloqueado.requiredPlan.name }}.
+                } @else {
+                  Puedes revisar esta pantalla, pero registrar cambios necesita
+                  un plan que incluya este módulo.
+                }
+              </small>
+            </div>
+            @if (canSeeSubscription) {
+              <a routerLink="/suscripcion">
+                {{ bloqueado.requiredPlan
+                    ? 'Subir a ' + bloqueado.requiredPlan.name
+                    : 'Ver planes' }}
+              </a>
+            } @else {
+              <span class="banner-note">
+                {{ bloqueado.requiredPlan
+                    ? 'Pide a un administrador el plan ' + bloqueado.requiredPlan.name + '.'
+                    : 'Pide a un administrador un plan que lo incluya.' }}
+              </span>
+            }
+          </div>
+        }
+        <main class="page">
+          @if (routedViewVisible) { <router-outlet /> }
+        </main>
+      </section>
+    </div>

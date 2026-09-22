@@ -1,0 +1,126 @@
+<section class="surface contract-section">
+  <div class="surface-header">
+    <div><h2>Contratos</h2><p>Versiones inmutables de los términos del préstamo</p></div>
+    @if (canManage && ['APPROVED_PENDING_DOCUMENTS', 'READY_FOR_DISBURSEMENT'].includes(loanStatus)) {
+      <button class="button secondary"
+        [disabled]="hasContractTemplate === false"
+        [attr.title]="hasContractTemplate === false
+          ? 'La empresa aún no tiene una plantilla de contrato publicada.'
+          : null"
+        (click)="generateRequested.emit()">
+        <lucide-icon [img]="icons.FileText" [size]="16" /> Generar nueva versión
+      </button>
+    }
+  </div>
+  @if (contracts.length) {
+    <div class="contract-list">
+      @for (contract of contracts; track contract.id) {
+        <article>
+          <span class="contract-icon"><lucide-icon [img]="icons.FileText" [size]="19" /></span>
+          <div>
+            <strong>{{ contract.contractNumber }} · v{{ contract.contractVersion }}</strong>
+            <p>{{ contract.status === 'SIGNED' ? 'Firmado' : contract.status === 'SUPERSEDED' ? 'Reemplazado' : 'Pendiente de firma' }} · plantilla v{{ contract.templateVersion }} · {{ dateTime(contract.generatedAt) }}</p>
+          </div>
+          <div class="contract-actions">
+            <button (click)="contractFileRequested.emit({ contract, download: false })">Ver PDF</button>
+            <button (click)="contractFileRequested.emit({ contract, download: true })">Descargar</button>
+            <button (click)="contractPrintRequested.emit(contract)">Imprimir</button>
+            @if (contract.hasSignedCopy) {
+              <button (click)="signedFileRequested.emit({ contract, download: false })">Ver firmado</button>
+              <button (click)="signedFileRequested.emit({ contract, download: true })">Descargar firmado</button>
+            }
+            @if (canManage && contract.status === 'GENERATED') {
+              <button (click)="signRequested.emit(contract)">Registrar firma</button>
+            }
+            @if (canManage && contract.status === 'SIGNED' && !contract.hasSignedCopy) {
+              <label class="copy-upload">
+                <lucide-icon [img]="icons.Upload" [size]="14" /> Copia firmada
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png"
+                  (change)="signedCopySelected.emit({ contract, event: $event })">
+              </label>
+            }
+            @if (canArchive && !contract.isArchived) {
+              <button class="archive" (click)="archiveRequested.emit({ kind: 'CONTRACT', id: contract.id, label: contract.contractNumber })">Archivar</button>
+            }
+          </div>
+          @if (contract.isArchived) {
+            <small class="archived-note">Archivado por {{ contract.archivedBy || 'usuario autorizado' }} · {{ contract.archiveReason }}</small>
+          }
+        </article>
+      }
+    </div>
+  } @else {
+    <!--
+      El vacío se explica por su causa real. Antes decía siempre «genera el
+      contrato después de aprobar el crédito», también cuando el problema era
+      que la empresa no tenía plantilla: el botón fallaba y no había pista de
+      dónde crearla.
+    -->
+    <div class="empty-state compact">
+      @if (hasContractTemplate === false) {
+        <h3>Falta la plantilla del contrato</h3>
+        <p>
+          No se puede generar ningún contrato hasta publicar la plantilla de
+          la empresa.
+        </p>
+        @if (canManage) {
+          <a class="button secondary" routerLink="/configuracion/plantillas">
+            Ir a Plantillas y documentos
+          </a>
+        }
+      } @else {
+        <h3>Sin contrato generado</h3>
+        <p>Genera el contrato después de aprobar el crédito.</p>
+      }
+    </div>
+  }
+
+  @if (canManage) {
+    <div class="support-upload">
+      <label>Tipo
+        <select [(ngModel)]="documentType" (ngModelChange)="documentTypeChange.emit($event)">
+          <option value="ADDENDUM">Adenda</option>
+          <option value="ADDITIONAL">Documento adicional</option>
+        </select>
+      </label>
+      <label class="grow">Título
+        <input [(ngModel)]="documentTitle" (ngModelChange)="documentTitleChange.emit($event)"
+          maxlength="180" placeholder="Ej. Anexo de garantía">
+      </label>
+      <label class="copy-upload">
+        <lucide-icon [img]="icons.Upload" [size]="14" />
+        {{ documentFile?.name || 'Seleccionar archivo' }}
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="supportingFileSelected.emit($event)">
+      </label>
+      <button class="button secondary"
+        [disabled]="uploadingDocument || !documentFile || documentTitle.trim().length < 3"
+        (click)="supportingUploadRequested.emit()">
+        {{ uploadingDocument ? 'Subiendo…' : 'Adjuntar' }}
+      </button>
+    </div>
+  }
+
+  @if (documents.length) {
+    <div class="document-list">
+      @for (document of documents; track document.source + document.id) {
+        <article [class.archived]="document.isArchived">
+          <span class="contract-icon"><lucide-icon [img]="icons.FileText" [size]="18" /></span>
+          <div>
+            <strong>{{ document.title }} · v{{ document.version }}</strong>
+            <p>{{ documentTypeLabel(document.source) }} · {{ document.originalName }} · {{ dateTime(document.createdAt) }}</p>
+            <small>SHA-256: {{ document.integritySha256 }}</small>
+            @if (document.isArchived) { <em>Archivado · {{ document.archiveReason }}</em> }
+          </div>
+          <div class="contract-actions">
+            <button (click)="documentFileRequested.emit({ document, download: false })">Ver</button>
+            <button (click)="documentFileRequested.emit({ document, download: true })">Descargar</button>
+            <button (click)="documentPrintRequested.emit(document)">Imprimir</button>
+            @if (canArchive && !document.isArchived && (document.source === 'ADDENDUM' || document.source === 'ADDITIONAL')) {
+              <button class="archive" (click)="archiveRequested.emit({ kind: 'DOCUMENT', id: document.id, label: document.title })">Archivar</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

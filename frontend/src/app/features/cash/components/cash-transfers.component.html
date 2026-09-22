@@ -1,0 +1,173 @@
+<section class="surface transfers-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Transferencias de efectivo</h2>
+      <p>
+        Bóveda, oficial y cajero. Cada traslado pasa por solicitud, aprobación, despacho,
+        confirmación de recepción y conciliación. El efectivo no está disponible para quien
+        recibe hasta que confirma el monto y las denominaciones exactas.
+      </p>
+    </div>
+    @if (canRequest) {
+      <button class="button secondary" type="button" (click)="requestCreationRequested.emit()">
+        <lucide-icon [img]="icons.Plus" [size]="16" /> Nueva transferencia
+      </button>
+    }
+  </div>
+
+  @if (error) {
+    <app-api-error class="form-error-block" [error]="error" />
+  }
+
+  <div class="transfers-filters">
+    <label>
+      <span>Estado</span>
+      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
+        <option value="">Todas</option>
+        <option value="REQUESTED">Solicitadas</option>
+        <option value="APPROVED">Aprobadas</option>
+        <option value="DISPATCHED">En tránsito</option>
+        <option value="RECEIVED">Recibidas</option>
+        <option value="RECONCILED">Conciliadas</option>
+        <option value="REJECTED">Rechazadas</option>
+        <option value="CANCELLED">Canceladas</option>
+        <option value="REVERSED">Reversadas</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (transfers.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>CÓDIGO</th>
+            <th>FLUJO</th>
+            <th>RUTA</th>
+            <th>MONTO</th>
+            <th>FECHA OPERATIVA</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (transfer of transfers; track transfer.id) {
+            <tr>
+              <td>
+                <strong>{{ transfer.transferCode }}</strong>
+                @if (transfer.sequenceCode) {
+                  <small class="cell-subtle">{{ transfer.sequenceCode }}</small>
+                }
+                @if (transfer.isExtraordinary) {
+                  <small class="extraordinary-flag">Extraordinaria autorizada</small>
+                }
+              </td>
+              <td>{{ typeLabel(transfer.transferType) }}</td>
+              <td>
+                {{ route(transfer) }}
+                <small class="cell-subtle">{{ transfer.reason }}</small>
+              </td>
+              <td class="amount">
+                {{ +transfer.amount | money:transfer.currency }}
+                @if (transfer.confirmedAmount) {
+                  <small class="cell-subtle">Confirmado: {{ +transfer.confirmedAmount | moneyAmount }}</small>
+                }
+              </td>
+              <td>{{ transfer.operationalDate }}</td>
+              <td>
+                <app-status-badge [value]="transfer.status" />
+                @if (waiting(transfer); as note) {
+                  <small class="in-transit-note">{{ note }}</small>
+                }
+              </td>
+              <td class="row-actions">
+                @if (needsApproval(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="beginDecision(transfer, 'APPROVE')">Aprobar</button>
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="beginDecision(transfer, 'REJECT')">Rechazar</button>
+                }
+                @if (canDispatch(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="countRequested.emit({ transfer, mode: 'DISPATCH' })">Despachar</button>
+                }
+                @if (canReceive(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="countRequested.emit({ transfer, mode: 'RECEIVE' })">Confirmar recepción</button>
+                }
+                @if (canReconcile(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="reconcileRequested.emit(transfer)">Conciliar</button>
+                }
+                @if (canReverse(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="beginReversal(transfer)">Reversar</button>
+                }
+                @if (canCancel(transfer)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="cancelRequested.emit(transfer)">Cancelar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body">
+      <p class="empty-note">
+        <lucide-icon [img]="icons.ArrowLeftRight" [size]="16" />
+        No hay transferencias registradas.
+      </p>
+    </div>
+  }
+
+  @if (decidingTransfer) {
+    <div class="decision-panel">
+      <h3>
+        {{ decision === 'APPROVE' ? 'Aprobar' : 'Rechazar' }}
+        la transferencia {{ decidingTransfer.transferCode }}
+      </h3>
+      <p>
+        No puedes resolver una transferencia que tú mismo solicitaste; el servidor lo verifica
+        de nuevo.
+      </p>
+      <label>
+        <span>Motivo (mínimo 5 caracteres)</span>
+        <input type="text" [(ngModel)]="decisionReason" maxlength="1000">
+      </label>
+      <div class="panel-actions">
+        <button class="button secondary" type="button" (click)="cancelDecision()">
+          <lucide-icon [img]="icons.X" [size]="16" /> Cancelar
+        </button>
+        <button class="button primary" type="button"
+          [disabled]="saving || decisionReason.trim().length < reasonMin"
+          (click)="confirmDecision()">Confirmar decisión</button>
+      </div>
+    </div>
+  }
+
+  @if (reversingTransfer) {
+    <div class="decision-panel">
+      <h3>Reversar la transferencia {{ reversingTransfer.transferCode }}</h3>
+      <p>
+        La transferencia original no se borra ni se edita: queda marcada como reversada y se
+        crea una nueva en sentido contrario, que sigue el mismo circuito de control.
+      </p>
+      <label>
+        <span>Motivo del reverso (mínimo 5 caracteres)</span>
+        <input type="text" [(ngModel)]="reversalReason" maxlength="1000">
+      </label>
+      <div class="panel-actions">
+        <button class="button secondary" type="button" (click)="cancelReversal()">
+          <lucide-icon [img]="icons.X" [size]="16" /> Cancelar
+        </button>
+        <button class="button primary" type="button"
+          [disabled]="saving || reversalReason.trim().length < reasonMin"
+          (click)="confirmReversal()">Registrar reverso</button>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,60 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="custody-action-title">
+    <div class="modal-header">
+      <div><h2 id="custody-action-title">{{ title }}</h2><p>La decisión quedará registrada en auditoría.</p></div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar acción"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #actionForm="ngForm" (ngSubmit)="submitted.emit(actionForm)">
+      <div class="modal-body form-grid">
+        @if (kind === 'SUBMIT') {
+          <div class="full form-note">
+            Fondo bajo custodia esperado (efectivo restante + fondos entregados a cajeros pendientes/confirmados + movimientos justificados): <strong>{{ expectedTotal | number:'1.2-2' }} {{ currency }}</strong>
+          </div>
+          <label class="full">Total declarado por conteo físico *
+            <input
+              type="number"
+              name="declaredTotal"
+              step="0.01"
+              min="0"
+              required
+              [ngModel]="declaredTotal"
+              (ngModelChange)="declaredTotalChange.emit($event)"
+            >
+          </label>
+          @if (difference !== 0) {
+            <div class="full form-error">
+              Diferencia: {{ difference > 0 ? '+' : '' }}{{ difference | number:'1.2-2' }} {{ currency }}
+            </div>
+          }
+        }
+        <label class="full">{{ kind === 'SUBMIT' ? 'Observaciones' : 'Motivo *' }}
+          <textarea
+            name="reason"
+            [ngModel]="reason"
+            (ngModelChange)="reasonChange.emit($event)"
+            [required]="kind !== 'SUBMIT'"
+            minlength="3"
+            rows="2"
+            placeholder="Explica la decisión…"
+          ></textarea>
+        </label>
+        @if (kind === 'APPROVE' && difference !== 0) {
+          <label class="check-row full">
+            <input
+              type="checkbox"
+              name="exception"
+              [ngModel]="allowDifferenceException"
+              (ngModelChange)="allowDifferenceExceptionChange.emit($event)"
+            >
+            Aprobar la diferencia como excepción autorizada
+          </label>
+        }
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Procesando…' : title }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

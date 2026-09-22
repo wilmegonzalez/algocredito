@@ -1,0 +1,125 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="transfer-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="transfer-title">Nueva transferencia de efectivo</h2>
+        <p>
+          Queda solicitada y sigue el circuito de control: aprobación cuando corresponde,
+          despacho con denominaciones y confirmación de recepción antes de estar disponible.
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+        aria-label="Cerrar transferencia"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <form #transferForm="ngForm" (ngSubmit)="submitted.emit()">
+      <div class="modal-body form-grid">
+        <label class="full">Flujo *
+          <select name="transferType" [(ngModel)]="draft.transferType" required
+            (ngModelChange)="onTypeChange()">
+            @for (type of transferTypes; track type) {
+              <option [value]="type">{{ typeLabel(type) }}</option>
+            }
+          </select>
+        </label>
+
+        <label>Sucursal de origen *
+          <select name="sourceBranchId" [(ngModel)]="draft.sourceBranchId" required
+            (ngModelChange)="onSourceBranchChange()">
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branchContext?.branches ?? []; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }} ({{ branch.currency }})</option>
+            }
+          </select>
+        </label>
+
+        <label>Sucursal de destino *
+          <select name="destinationBranchId" [(ngModel)]="draft.destinationBranchId" required
+            [disabled]="!isBranchToBranch">
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branchContext?.branches ?? []; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }} ({{ branch.currency }})</option>
+            }
+          </select>
+          @if (!isBranchToBranch) {
+            <small>Solo el traslado entre bóvedas cruza de sucursal.</small>
+          }
+        </label>
+
+        @if (needsSender) {
+          <label class="full">Quién entrega *
+            <select name="senderUserId" [(ngModel)]="draft.senderUserId" required>
+              <option value="">Selecciona una persona</option>
+              @for (member of teamMembers; track member.userId) {
+                <option [value]="member.userId">{{ member.name }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (needsReceiver) {
+          <label class="full">Quién recibe *
+            <select name="receiverUserId" [(ngModel)]="draft.receiverUserId" required>
+              <option value="">Selecciona una persona</option>
+              @for (member of teamMembers; track member.userId) {
+                <option [value]="member.userId">{{ member.name }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (needsRegister) {
+          <label class="full">Caja involucrada *
+            <select name="cashRegisterId" [(ngModel)]="draft.cashRegisterId" required>
+              <option value="">Selecciona una caja</option>
+              @for (register of registers; track register.id) {
+                <option [value]="register.id">{{ register.name }} ({{ register.currency }})</option>
+              }
+            </select>
+          </label>
+        }
+
+        <label>Monto *
+          <input type="number" name="amount" [(ngModel)]="draft.amount" required
+            min="0.01" step="0.01">
+        </label>
+
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3"
+            maxlength="1000" rows="2"
+            placeholder="Explica el propósito de la transferencia"></textarea>
+        </label>
+
+        @if (canAuthorizeExtraordinary) {
+          <label class="full check-row">
+            <input type="checkbox" name="isExtraordinary" [(ngModel)]="draft.isExtraordinary">
+            <span>Transferencia extraordinaria autorizada</span>
+          </label>
+          @if (draft.isExtraordinary) {
+            <p class="full form-warning">
+              Una transferencia extraordinaria rompe el circuito habitual (por ejemplo entre
+              cajeros). Queda registrada como tal y exige aprobación de otro usuario.
+            </p>
+            <label class="full">Justificación de la excepción *
+              <textarea name="extraordinaryReason" [(ngModel)]="draft.extraordinaryReason"
+                minlength="3" maxlength="1000" rows="2"
+                placeholder="Por qué se autoriza fuera del circuito habitual"></textarea>
+            </label>
+          }
+        }
+
+        @if (validationError) {
+          <p class="full form-error">{{ validationError }}</p>
+        }
+        @if (error) {
+          <p class="full form-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="!canSubmit">Solicitar transferencia</button>
+      </div>
+    </form>
+  </section>
+</div>

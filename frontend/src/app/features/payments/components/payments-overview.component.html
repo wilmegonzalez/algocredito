@@ -1,0 +1,337 @@
+<app-page-header
+  eyebrow="MOVIMIENTOS"
+  title="Pagos y cobros"
+  description="Registra ingresos y consulta el historial de recibos.">
+  @if (canCreate) {
+    <button class="button primary" type="button" (click)="createRequested.emit()">
+      <lucide-icon [img]="icons.Plus" [size]="17" /> Registrar pago
+    </button>
+  }
+</app-page-header>
+
+<section class="payment-summary">
+  <article>
+    <span class="summary-icon"><lucide-icon [img]="icons.HandCoins" [size]="20" /></span>
+    <span><small>TOTAL REGISTRADO</small><strong class="multi-money">{{ moneyBreakdown(totalByCurrency) }}</strong></span>
+  </article>
+  <article>
+    <span class="summary-icon soft"><lucide-icon [img]="icons.ReceiptText" [size]="20" /></span>
+    <span><small>RECIBOS DISPONIBLES</small><strong>{{ availableReceiptCount }}</strong></span>
+  </article>
+  <article>
+    <span class="summary-icon pale"><lucide-icon [img]="icons.CheckCircle2" [size]="20" /></span>
+    <span><small>COBRADO HOY</small><strong class="multi-money">{{ moneyBreakdown(todayTotalByCurrency) }}</strong></span>
+  </article>
+</section>
+
+<!--
+  Buscar, filtrar y elegir vista en una fila propia, igual que Préstamos,
+  Clientes, Usuarios y Cobranza. La búsqueda y el estado viajan al servidor: el
+  historial se pagina, y filtrar aquí lo ya descargado escondería los pagos que
+  están en otra página.
+-->
+<div class="page-toolbar payments-toolbar">
+  <label class="search-box payments-search">
+    <lucide-icon [img]="icons.Search" [size]="16" />
+    <input
+      [ngModel]="search"
+      (ngModelChange)="searchChange.emit($event)"
+      placeholder="Buscar recibo, cliente o préstamo…"
+      aria-label="Buscar recibo, cliente o préstamo"
+    >
+  </label>
+  <!-- Mis recibos / Todos: lo que atendió quien entra, o el historial completo del alcance. -->
+  <div class="scope-tabs segmented-control" role="group" aria-label="Alcance de los recibos">
+    <button type="button" [attr.aria-pressed]="mine" [class.active]="mine" (click)="mineChange.emit(true)">Mis recibos</button>
+    <button type="button" [attr.aria-pressed]="!mine" [class.active]="!mine" (click)="mineChange.emit(false)">Todos</button>
+  </div>
+  <div class="date-filter" role="group" aria-label="Filtrar por fecha">
+    <button type="button" class="button small" [class.primary]="isToday" [class.secondary]="!isToday"
+      (click)="dateChange.emit(isToday ? '' : today)" [disabled]="!today">Hoy</button>
+    <input type="date" [ngModel]="date" (ngModelChange)="dateChange.emit($event)" aria-label="Fecha operativa">
+  </div>
+  <div class="filter-tabs segmented-control" role="group"
+    aria-label="Filtrar pagos por estado">
+    @for (item of statusFilters; track item.value) {
+      <button type="button" [attr.aria-pressed]="status === item.value"
+        [class.active]="status === item.value"
+        (click)="statusChange.emit(item.value)">{{ item.label }}</button>
+    }
+  </div>
+  <div class="view-switch segmented-control" role="group"
+    aria-label="Forma de ver el historial">
+    @for (view of listViews; track view.value) {
+      <button type="button" class="view-button"
+        [attr.aria-pressed]="listView === view.value"
+        [attr.aria-label]="view.hint"
+        [attr.title]="view.hint"
+        [class.active]="listView === view.value"
+        (click)="setListView(view.value)">
+        <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+        <span>{{ view.label }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>{{ mine ? 'Mis recibos' : 'Historial de pagos' }}</h2>
+      <p>{{ mine ? (isToday ? 'Lo que atendiste hoy' : date ? 'Lo que atendiste ese día' : 'Todo lo que atendiste') : 'Todos los ingresos registrados' }}</p>
+    </div>
+    <button
+      class="button secondary small"
+      type="button"
+      (click)="exportRequested.emit()"
+      [disabled]="!payments.length"
+      [title]="payments.length ? 'Exportar los pagos visibles' : 'No hay pagos visibles para exportar'"
+    >
+      <lucide-icon [img]="icons.Download" [size]="14" /> Exportar CSV
+    </button>
+  </div>
+  @if (loadError) {
+    <div class="load-error" role="alert">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="retryRequested.emit()">Reintentar</button>
+    </div>
+  }
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height: 260px"></div></div>
+  } @else if (payments.length && mine) {
+    <!--
+      Vista simple del cajero: número, cliente, importe, hora, estado y las
+      dos acciones que usa —ver y reimprimir—. Sin columnas de atribución:
+      aquí todo lo atendió quien mira.
+    -->
+    <div class="table-wrap">
+      <table class="data-table my-receipts">
+        <thead><tr><th>NÚMERO</th><th>CLIENTE</th><th class="money">IMPORTE</th><th>HORA</th><th>ESTADO</th><th></th></tr></thead>
+        <tbody>
+          @for (payment of payments; track payment.id) {
+            <tr [class.voided-row]="payment.status === 'VOIDED'">
+              <td><span class="receipt">{{ payment.receiptNumber }}</span></td>
+              <td><strong>{{ payment.clientName }}</strong><small class="cell-subtle">{{ payment.loanNumber }}</small></td>
+              <td class="money" [class.positive]="payment.status === 'CONFIRMED'">{{ money(payment.amount, payment.currency) }}</td>
+              <td>{{ payment.paymentDate | appDate:(isToday ? 'time' : 'mediumDateTime') }}</td>
+              <td><app-status-badge class="payment-status" [value]="payment.status" /></td>
+              <td>
+                <div class="row-actions receipt-actions">
+                  <button class="button secondary small" type="button" (click)="receiptRequested.emit(payment)" [disabled]="!payment.hasReceipt">
+                    <lucide-icon [img]="icons.Eye" [size]="14" /> Ver
+                  </button>
+                  <button class="button secondary small" type="button" (click)="printRequested.emit(payment)" [disabled]="!payment.hasReceipt">
+                    <lucide-icon [img]="icons.Printer" [size]="14" /> Imprimir
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (payments.length) {
+    @switch (listView) {
+
+      @case ('TABLE') {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <!--
+              El número de préstamo va bajo el cliente: era una columna entera
+              para un código, mientras la celda del cliente gastaba su línea
+              secundaria en repetir «Sin referencia».
+            -->
+            <tr><th>RECIBO</th><th>CLIENTE</th><th>TIPO</th><th>FECHA</th><th>MÉTODO</th><th>COBRADO POR</th><th>ESTADO</th><th class="money">MONTO</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (payment of payments; track payment.id) {
+              <tr [class.voided-row]="payment.status === 'VOIDED'">
+                <td><span class="receipt">{{ payment.receiptNumber }}</span></td>
+                <td>
+                  <div class="cell-main">
+                    <span class="cell-avatar">{{ initials(payment.clientName) }}</span>
+                    <span class="cell-copy">
+                      <strong>{{ payment.clientName }}</strong>
+                      <small>{{ payment.loanNumber }}</small>
+                      @if (payment.reference) {
+                        <small class="cell-subtle">Ref. {{ payment.reference }}</small>
+                      }
+                    </span>
+                  </div>
+                </td>
+                <td><span class="payment-kind {{ kindTone(payment) }}">{{ paymentTypeLabel(payment) }}</span></td>
+                <td>{{ payment.paymentDate | appDate:'mediumDateTime' }}</td>
+                <td><span class="method">{{ methodLabel(payment.method) }}</span></td>
+                <!--
+                  Siempre la misma forma: quién cobró, quién registró y dónde.
+                  Antes, un cobro sin cobrador atribuido enseñaba un guion suelto
+                  donde los demás enseñan un nombre, y dos filas del mismo día se
+                  leían como si les faltara información distinta.
+                -->
+                <td class="attribution">
+                  @if (collectorName(payment); as cobrador) {
+                    <strong>{{ cobrador }}</strong>
+                  } @else {
+                    <strong class="unattributed"
+                      title="Nadie declaró haber recibido el dinero al registrarlo; el sistema no lo atribuye por su cuenta.">
+                      Sin cobrador confirmado
+                    </strong>
+                  }
+                  <small>{{ attributionNote(payment) }}</small>
+                  @if (payment.collectionBranchName) {
+                    <small>Recibido en {{ payment.collectionBranchName }}</small>
+                  }
+                </td>
+                <td>
+                  <app-status-badge class="payment-status" [value]="payment.status" />
+                </td>
+                <td class="money" [class.positive]="payment.status === 'CONFIRMED'">
+                  {{ payment.status === 'CONFIRMED' ? '+' : '—' }} {{ money(payment.amount, payment.currency) }}
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button
+                      class="icon-action"
+                      type="button"
+                      (click)="receiptRequested.emit(payment)"
+                      [disabled]="!payment.hasReceipt"
+                      [title]="payment.hasReceipt ? 'Ver, imprimir o descargar recibo' : 'Este pago todavía no tiene un recibo disponible'"
+                      aria-label="Ver recibo"
+                    ><lucide-icon [img]="icons.Eye" [size]="15" /></button>
+                    @if (canVoid && payment.status === 'CONFIRMED') {
+                      <button class="icon-action danger" type="button" (click)="voidRequested.emit(payment)" title="Anular este pago" aria-label="Anular pago">
+                        <lucide-icon [img]="icons.Ban" [size]="15" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+
+      @case ('CARDS') {
+        <div class="payment-grid">
+          @for (payment of payments; track payment.id) {
+            <article class="payment-card" [class.voided-row]="payment.status === 'VOIDED'">
+              <div class="card-top">
+                <span class="cell-avatar">{{ initials(payment.clientName) }}</span>
+                <span class="card-title">
+                  <strong>{{ payment.clientName }}</strong>
+                  <small>{{ payment.loanNumber }}</small>
+                </span>
+                <span class="payment-kind {{ kindTone(payment) }}">{{ paymentTypeLabel(payment) }}</span>
+              </div>
+              <div class="card-amount">
+                <span>MONTO</span>
+                <strong class="money" [class.positive]="payment.status === 'CONFIRMED'">
+                  {{ payment.status === 'CONFIRMED' ? '+' : '—' }} {{ money(payment.amount, payment.currency) }}
+                </strong>
+                <small>{{ payment.paymentDate | appDate:'mediumDateTime' }}</small>
+              </div>
+              <div class="card-facts">
+                <span><small>RECIBO</small><strong class="receipt">{{ payment.receiptNumber }}</strong></span>
+                <span><small>MÉTODO</small><strong>{{ methodLabel(payment.method) }}</strong></span>
+              </div>
+              <p class="card-attribution attribution">
+                @if (collectorName(payment); as cobrador) {
+                  <strong>{{ cobrador }}</strong>
+                } @else {
+                  <strong class="unattributed"
+                    title="Nadie declaró haber recibido el dinero al registrarlo; el sistema no lo atribuye por su cuenta.">
+                    Sin cobrador confirmado
+                  </strong>
+                }
+                <small>{{ attributionNote(payment) }}</small>
+              </p>
+              <div class="card-foot">
+                <app-status-badge class="payment-status" [value]="payment.status" />
+                <div class="row-actions">
+                  <button class="icon-action" type="button"
+                    (click)="receiptRequested.emit(payment)"
+                    [disabled]="!payment.hasReceipt"
+                    [title]="payment.hasReceipt ? 'Ver, imprimir o descargar recibo' : 'Este pago todavía no tiene un recibo disponible'"
+                    aria-label="Ver recibo"><lucide-icon [img]="icons.Eye" [size]="15" /></button>
+                  @if (canVoid && payment.status === 'CONFIRMED') {
+                    <button class="icon-action danger" type="button" (click)="voidRequested.emit(payment)"
+                      title="Anular este pago" aria-label="Anular pago">
+                      <lucide-icon [img]="icons.Ban" [size]="15" />
+                    </button>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      @case ('COMPACT') {
+        <div class="payment-list">
+          @for (payment of payments; track payment.id) {
+            <div class="payment-row" [class.voided-row]="payment.status === 'VOIDED'">
+              <span class="cell-avatar">{{ initials(payment.clientName) }}</span>
+              <span class="row-copy">
+                <strong>{{ payment.clientName }}</strong>
+                <small>{{ payment.receiptNumber }} · {{ payment.paymentDate | appDate:'medium' }}</small>
+              </span>
+              <span class="payment-kind {{ kindTone(payment) }}">{{ paymentTypeLabel(payment) }}</span>
+              <span class="row-amount money" [class.positive]="payment.status === 'CONFIRMED'">
+                {{ payment.status === 'CONFIRMED' ? '+' : '—' }} {{ money(payment.amount, payment.currency) }}
+              </span>
+              <app-status-badge class="payment-status" [value]="payment.status" />
+              <div class="row-actions">
+                <button class="icon-action" type="button"
+                  (click)="receiptRequested.emit(payment)"
+                  [disabled]="!payment.hasReceipt"
+                  [title]="payment.hasReceipt ? 'Ver, imprimir o descargar recibo' : 'Este pago todavía no tiene un recibo disponible'"
+                  aria-label="Ver recibo"><lucide-icon [img]="icons.Eye" [size]="15" /></button>
+                @if (canVoid && payment.status === 'CONFIRMED') {
+                  <button class="icon-action danger" type="button" (click)="voidRequested.emit(payment)"
+                    title="Anular este pago" aria-label="Anular pago">
+                    <lucide-icon [img]="icons.Ban" [size]="15" />
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+    <app-pagination-bar
+      [page]="page"
+      [totalPages]="totalPages"
+      [total]="total"
+      [pageSize]="pageSize"
+      noun="pagos"
+      (pageChange)="pageChange.emit($event)"
+    />
+    <!--
+      Cuántos pagos por página. Con doscientos recibos, verlos de veinticinco
+      en veinticinco son ocho viajes; el tope de cien lo impone el backend.
+    -->
+    <div class="page-size">
+      <span id="payment-page-size">Pagos por página</span>
+      <div class="segmented-control" role="group" aria-labelledby="payment-page-size">
+        @for (size of pageSizes; track size) {
+          <button type="button" [class.active]="pageSize === size"
+            [attr.aria-pressed]="pageSize === size"
+            (click)="pageSizeChange.emit(size)">{{ size }}</button>
+        }
+      </div>
+    </div>
+  } @else if (search) {
+    <app-empty-state [icon]="icons.HandCoins" title="No encontramos pagos con esa búsqueda" message="Prueba con otro nombre, número de recibo o número de préstamo." />
+  } @else {
+    <div class="empty-state">
+      <span class="empty-icon"><lucide-icon [img]="icons.HandCoins" [size]="25" /></span>
+      <h3>Aún no hay pagos</h3>
+      <p>Cuando recibas un cobro, regístralo aquí para aplicarlo automáticamente a las cuotas pendientes.</p>
+      @if (canCreate) {
+        <button class="button primary" type="button" (click)="createRequested.emit()">Registrar primer pago</button>
+      }
+    </div>
+  }
+</section>

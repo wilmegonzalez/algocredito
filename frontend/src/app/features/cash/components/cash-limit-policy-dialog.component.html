@@ -1,0 +1,173 @@
+<!--
+  Formulario largo: ventana centrada con cabecera y acciones fijas.
+-->
+<div class="modal-backdrop form-modal">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="limit-policy-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="limit-policy-title">Nueva política de límite</h2>
+        <p>
+          Guardar retira la política vigente de este alcance y crea la versión siguiente. El
+          historial completo se conserva con su motivo y autor.
+        </p>
+      </div>
+      <button
+        class="close-button"
+        data-dialog-close
+        type="button"
+        (click)="dismissed.emit()"
+        aria-label="Cerrar política de límite"
+      ><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <form #policyForm="ngForm" (ngSubmit)="submitted.emit()">
+      <div class="modal-body form-grid panel-body">
+        <label class="full">Alcance *
+          <select
+            name="scopeType"
+            [(ngModel)]="draft.scopeType"
+            required
+            (ngModelChange)="onScopeChange()"
+          >
+            @for (scope of scopes; track scope) {
+              <option [value]="scope">{{ scopeLabel(scope) }}</option>
+            }
+          </select>
+        </label>
+
+        @if (needsBranch) {
+          <label class="full">Sucursal *
+            <select
+              name="branchId"
+              [(ngModel)]="draft.branchId"
+              required
+              (ngModelChange)="onBranchChange()"
+            >
+              <option value="">Selecciona una sucursal</option>
+              @for (branch of branchContext?.branches ?? []; track branch.id) {
+                <option [value]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (needsVault) {
+          <label class="full">Bóveda *
+            <select name="vaultId" [(ngModel)]="draft.vaultId" required>
+              <option value="">Selecciona una bóveda</option>
+              @for (vault of branchVaults; track vault.id) {
+                <option [value]="vault.id">{{ vault.branchName }} · {{ vault.currency }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (needsSubject) {
+          <label class="full">Persona *
+            <select name="subjectUserId" [(ngModel)]="draft.subjectUserId" required>
+              <option value="">Selecciona un usuario</option>
+              @for (member of teamMembers; track member.userId) {
+                <option [value]="member.userId">{{ member.name }} · {{ member.roleName }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        <label>Moneda *
+          <input
+            type="text"
+            name="currency"
+            [(ngModel)]="draft.currency"
+            required
+            pattern="[A-Za-z]{3}"
+            maxlength="3"
+            placeholder="DOP"
+          >
+        </label>
+
+        <label>Tipo de operación *
+          <select name="operationType" [(ngModel)]="draft.operationType" required>
+            @for (operation of operations; track operation) {
+              <option [value]="operation">{{ operationLabel(operation) }}</option>
+            }
+          </select>
+        </label>
+
+        <p class="full field-note">
+          Configura al menos un tope. Los montos se envían tal cual se escriben, con hasta dos
+          decimales.
+        </p>
+
+        <label>Máximo por operación
+          <input
+            type="text"
+            inputmode="decimal"
+            name="maxSingleAmount"
+            [(ngModel)]="draft.maxSingleAmount"
+            [pattern]="amountPattern"
+            placeholder="50000.00"
+          >
+        </label>
+
+        <label>Máximo total diario
+          <input
+            type="text"
+            inputmode="decimal"
+            name="maxDailyTotal"
+            [(ngModel)]="draft.maxDailyTotal"
+            [pattern]="amountPattern"
+            placeholder="200000.00"
+          >
+        </label>
+
+        @if (allowsCustodyCash) {
+          <label class="full">Efectivo máximo bajo custodia
+            <input
+              type="text"
+              inputmode="decimal"
+              name="maxCustodyCash"
+              [(ngModel)]="draft.maxCustodyCash"
+              [pattern]="amountPattern"
+              placeholder="1000000.00"
+            >
+            <small>Solo aplica a empresa, sucursal, bóveda u oficial de caja.</small>
+          </label>
+        }
+
+        <label>Vigencia desde
+          <input type="date" name="effectiveFrom" [(ngModel)]="draft.effectiveFrom">
+        </label>
+
+        <label>Vigencia hasta
+          <input type="date" name="effectiveUntil" [(ngModel)]="draft.effectiveUntil">
+        </label>
+
+        <label class="full">Motivo del cambio *
+          <textarea
+            name="changeReason"
+            [(ngModel)]="draft.changeReason"
+            required
+            minlength="3"
+            maxlength="1000"
+            rows="2"
+            placeholder="Ajuste del tope de salidas de caja aprobado por tesorería"
+          ></textarea>
+        </label>
+
+        @if (validationError) {
+          <p class="full form-error">{{ validationError }}</p>
+        }
+        @if (error) {
+          <p class="full form-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="!canSubmit">
+          Guardar política
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

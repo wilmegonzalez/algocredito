@@ -1,0 +1,999 @@
+<app-page-header
+  eyebrow="CONTABILIDAD"
+  title="Integración contable"
+  description="Catálogo, reglas de contabilización, períodos y control de asientos.">
+  <button class="button secondary" type="button" (click)="refresh()" [disabled]="loadingOverview">
+    <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+    {{ loadingOverview ? 'Actualizando…' : 'Actualizar' }}
+  </button>
+</app-page-header>
+
+<nav class="workspace-navigation accounting-navigation" aria-label="Secciones de contabilidad">
+  <button type="button" [class.active]="activeTab==='CUENTAS'" [attr.aria-current]="activeTab==='CUENTAS' ? 'page' : null" (click)="setTab('CUENTAS')">
+    <strong><lucide-icon [img]="icons.Landmark" [size]="16" /> Cuentas</strong>
+    <small>Catálogo y estructura</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='MAPEO'" [attr.aria-current]="activeTab==='MAPEO' ? 'page' : null" (click)="setTab('MAPEO')">
+    <strong><lucide-icon [img]="icons.ArrowLeftRight" [size]="16" /> Mapeo</strong>
+    <small>Operaciones y reglas</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='PERIODOS'" [attr.aria-current]="activeTab==='PERIODOS' ? 'page' : null" (click)="setTab('PERIODOS')">
+    <strong><lucide-icon [img]="icons.CalendarClock" [size]="16" /> Períodos</strong>
+    <small>Apertura y cierre</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='LIBRO'" [attr.aria-current]="activeTab==='LIBRO' ? 'page' : null" (click)="setTab('LIBRO')">
+    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Libro diario</strong>
+    <small>Asientos y trazabilidad</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='SIN_CONTABILIZAR'"
+    [attr.aria-current]="activeTab==='SIN_CONTABILIZAR' ? 'page' : null" (click)="setTab('SIN_CONTABILIZAR')">
+    <strong><lucide-icon [img]="icons.CircleAlert" [size]="16" /> Requiere atención
+      @if (overview.unmapped.length) { <span class="tab-badge">{{ overview.unmapped.length }}</span> }
+    </strong>
+    <small>Operaciones pendientes</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='CONTROL'" [attr.aria-current]="activeTab==='CONTROL' ? 'page' : null" (click)="setTab('CONTROL')">
+    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Control</strong>
+    <small>Cobertura y conciliaciones</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='REPORTES'" [attr.aria-current]="activeTab==='REPORTES' ? 'page' : null" (click)="setTab('REPORTES')">
+    <strong><lucide-icon [img]="icons.FileDown" [size]="16" /> Reportes</strong>
+    <small>Resumen y exportación</small>
+  </button>
+</nav>
+
+<section class="workspace-summary accounting-overview" aria-label="Estado contable actual">
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon accounts"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+    <div><small>CUENTAS ACTIVAS</small><strong>{{ activeAccounts }}</strong><p>Catálogo disponible</p></div>
+  </article>
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon mappings"><lucide-icon [img]="icons.ArrowLeftRight" [size]="19" /></span>
+    <div><small>MAPEOS VIGENTES</small><strong>{{ activeMappings }}</strong><p>Reglas configuradas</p></div>
+  </article>
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon periods"><lucide-icon [img]="icons.CalendarClock" [size]="19" /></span>
+    <div><small>PERÍODOS ABIERTOS</small><strong>{{ openPeriods }}</strong><p>Disponibles para asientos</p></div>
+  </article>
+  <article class="workspace-summary-card" [class.requires-attention]="overview.unmapped.length > 0">
+    <span class="workspace-summary-icon attention"><lucide-icon [img]="icons.CircleAlert" [size]="19" /></span>
+    <div><small>REQUIERE ATENCIÓN</small><strong>{{ overview.unmapped.length }}</strong><p>{{ overview.unmapped.length ? 'Operaciones por resolver' : 'Todo contabilizado' }}</p></div>
+  </article>
+</section>
+
+<!-- ==================== CUENTAS ==================== -->
+@if (activeTab === 'CUENTAS') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Catálogo de cuentas</h2>
+        <p>Configurable por tenant. Una cuenta usada en un asiento nunca se puede eliminar.</p>
+      </div>
+      @if (overview.mayManageAccounts) {
+        <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+          (click)="openAccountCreate()">Nueva cuenta</button>
+      }
+    </div>
+    @if (overview.accountsError) { <p class="form-error" role="alert">{{ overview.accountsError }}</p> }
+    @if (overview.loadingAccounts) {
+      <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>CÓDIGO</th><th>NOMBRE</th><th>TIPO</th><th>SALDO NORMAL</th><th>ESTADO</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (account of overview.accounts; track account.id) {
+              <tr>
+                <td><strong>{{ account.code }}</strong></td>
+                <td>{{ account.name }}<small class="cell-subtle">{{ account.description }}</small></td>
+                <td>{{ accountTypeLabel(account.accountType) }}</td>
+                <td>{{ account.normalBalance | label }}</td>
+                <td>
+                  <app-status-badge [value]="account.isActive ? 'ACTIVE' : 'INACTIVE'" [label]="account.isActive ? 'Activa' : 'Inactiva'" />
+                </td>
+                <td class="row-actions">
+                  @if (overview.mayManageAccounts) {
+                    <button class="button secondary small" type="button"
+                      appModuleWriteAccess="accounting"
+                      (click)="openAccountEdit(account)">Editar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== MAPEO ==================== -->
+@if (activeTab === 'MAPEO') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Mapeo entre operaciones y cuentas</h2>
+        <p>
+          Una fila por tipo de operación, moneda y, opcionalmente, sucursal. Gana la más
+          específica; guardar una nueva conserva el historial de la anterior.
+        </p>
+      </div>
+      @if (overview.mayManageMappings) {
+        <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+          (click)="openMappingCreate()">Nuevo mapeo</button>
+      }
+    </div>
+    @if (overview.mappingsError) { <p class="form-error" role="alert">{{ overview.mappingsError }}</p> }
+    @if (overview.loadingMappings) {
+      <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>TIPO DE OPERACIÓN</th><th>SUCURSAL</th><th>MONEDA</th>
+              <th>DÉBITO</th><th>CRÉDITO</th><th>ESTADO</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (mapping of overview.mappings; track mapping.id) {
+              <tr [class.inactive-row]="mapping.status === 'INACTIVE'">
+                <td>{{ operationTypeLabel(mapping.operationType) }}</td>
+                <td>{{ mapping.branchName ?? 'Todas' }}</td>
+                <td>{{ mapping.currency }}</td>
+                <td>{{ mapping.debitAccountCode }} · {{ mapping.debitAccountName }}</td>
+                <td>{{ mapping.creditAccountCode }} · {{ mapping.creditAccountName }}</td>
+                <td>
+                  <app-status-badge [value]="mapping.status" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Roles de cuenta del reparto de cobros</h2>
+        <p>
+          Qué cuenta representa el capital, el interés, la mora, los cargos y cada medio de
+          cobro. Un cobro se asienta por su reparto real: si falta la cuenta de algún rol, el
+          hecho entero queda en Pendientes, nunca un asiento parcial. La tarjeta no tiene
+          cuenta por defecto.
+        </p>
+      </div>
+      @if (overview.mayManageMappings) {
+        <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+          (click)="openRoleCreate()">Asignar cuenta a rol</button>
+      }
+    </div>
+    @if (overview.rolesError) { <p class="form-error" role="alert">{{ overview.rolesError }}</p> }
+    @if (overview.loadingRoles) {
+      <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>ROL</th><th>SUCURSAL</th><th>MONEDA</th><th>CUENTA</th><th>ESTADO</th></tr>
+          </thead>
+          <tbody>
+            @for (role of overview.accountRoles; track role.id) {
+              <tr [class.inactive-row]="role.status === 'INACTIVE'">
+                <td>{{ accountRoleLabel(role.roleCode) }}</td>
+                <td>{{ role.branchName ?? 'Todas' }}</td>
+                <td>{{ role.currency }}</td>
+                <td>{{ role.accountCode }} · {{ role.accountName }}</td>
+                <td>
+                  <app-status-badge [value]="role.status" />
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">Sin roles configurados: los cobros quedarán en Pendientes.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== PERIODOS ==================== -->
+@if (activeTab === 'PERIODOS') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Períodos contables</h2>
+        <p>Un asiento solo se postea dentro de un período abierto o reabierto. El cierre lo decide el backend:
+          sin hechos pendientes, sin huérfanos y con la cartera y la caja cuadradas. Reabrir exige motivo y queda registrado.</p>
+      </div>
+    </div>
+    @if (overview.periodsError) { <p class="form-error" role="alert">{{ overview.periodsError }}</p> }
+    @if (overview.loadingPeriods) {
+      <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>PERÍODO</th><th>ESTADO</th><th>CERRADO POR</th><th>REABIERTO</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (period of overview.periods; track period.id) {
+              <tr>
+                <td>{{ period.periodStart }} — {{ period.periodEnd }}</td>
+                <td>
+                  <app-status-badge [value]="period.status" [label]="periodStatusLabel(period.status)" />
+                </td>
+                <td>
+                  {{ period.closedBy ?? '—' }}
+                  @if (period.closedReason) { <small class="cell-subtle">{{ period.closedReason }}</small> }
+                </td>
+                <td>
+                  @if (period.reopenCount) {
+                    {{ period.reopenedBy ?? '—' }} · {{ period.reopenCount }} {{ period.reopenCount === 1 ? 'vez' : 'veces' }}
+                    @if (period.reopenedReason) { <small class="cell-subtle">{{ period.reopenedReason }}</small> }
+                  } @else { — }
+                </td>
+                <td class="row-actions">
+                  @if (overview.mayManagePeriods && (period.status === 'OPEN' || period.status === 'REOPENED')) {
+                    <button class="button secondary small" type="button"
+                      appModuleWriteAccess="accounting"
+                      (click)="startClosePeriod(period)">Cerrar</button>
+                  }
+                  @if (overview.mayManagePeriods && period.status === 'CLOSED') {
+                    <button class="button secondary small" type="button"
+                      appModuleWriteAccess="accounting"
+                      (click)="startReopenPeriod(period)">Reabrir</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== LIBRO DIARIO ==================== -->
+@if (activeTab === 'LIBRO') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Libro diario</h2>
+        <p>Cada asiento confirmado queda balanceado y es inmutable; un reverso crea uno nuevo.</p>
+      </div>
+    </div>
+    @if (overview.entriesError) { <p class="form-error" role="alert">{{ overview.entriesError }}</p> }
+    <div class="acct-filters">
+      <label>
+        <span>Tipo de operación</span>
+        <select [(ngModel)]="overview.entryOperationTypeFilter" (ngModelChange)="onEntryFilterChange()">
+          <option value="">Todos</option>
+          @for (type of entryOperationTypes; track type) {
+            <option [value]="type">{{ operationTypeLabel(type) }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>Estado</span>
+        <select [(ngModel)]="overview.entryStatusFilter" (ngModelChange)="onEntryFilterChange()">
+          <option value="">Todos</option>
+          <option value="POSTED">Vigente</option>
+          <option value="REVERSED">Reversado</option>
+        </select>
+      </label>
+    </div>
+    @if (overview.loadingEntries) {
+      <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+    } @else if (overview.entries.length) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>FECHA</th><th>SUCURSAL</th><th>TIPO</th><th>ORIGEN</th>
+              <th>MONTO</th><th>ESTADO</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of overview.entries; track entry.id) {
+              <tr>
+                <td>{{ entry.operationalDate }}</td>
+                <td>{{ entry.branchName }}</td>
+                <td>{{ operationTypeLabel(entry.operationType) }}</td>
+                <td>
+                  {{ sourceTypeLabel(entry.sourceType) }}
+                  <small class="cell-subtle">{{ entry.entryKind | label }}</small>
+                </td>
+                <td class="amount">{{ +entry.amount | money:entry.currency }}</td>
+                <td>
+                  <app-status-badge [value]="entry.status" />
+                </td>
+                <td class="row-actions">
+                  <button class="button secondary small" type="button"
+                    (click)="openEntry(entry)">Ver</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="surface-body"><p class="empty-note">No hay asientos con estos filtros.</p></div>
+    }
+
+    @if (overview.loadingEntryDetail) {
+      <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+    } @else if (overview.entryDetail; as detail) {
+      <div class="acct-detail">
+        <div class="detail-header">
+          <h3>{{ operationTypeLabel(detail.operationType) }} · {{ detail.operationalDate }}</h3>
+          <button class="button secondary small" type="button" (click)="overview.closeEntryDetail()">
+            <lucide-icon [img]="icons.X" [size]="14" /> Cerrar
+          </button>
+        </div>
+        <p class="detail-note">{{ detail.description }}</p>
+        @if (detail.lines.length) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>CUENTA</th><th>DIRECCIÓN</th><th>MONTO</th></tr></thead>
+              <tbody>
+                @for (line of detail.lines; track line.accountId) {
+                  <tr>
+                    <td>{{ line.accountCode }} · {{ line.accountName }}</td>
+                    <td>{{ line.direction | label }}</td>
+                    <td class="amount">{{ +line.amount | money:detail.currency }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-note">Constancia de cierre: no mueve cuentas por sí misma.</p>
+        }
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== SIN CONTABILIZAR ==================== -->
+@if (activeTab === 'SIN_CONTABILIZAR') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Operaciones sin cuenta configurada</h2>
+        <p>
+          No bloquean Caja: quedan aquí hasta que configures el mapeo correspondiente y las
+          reproceses.
+        </p>
+      </div>
+    </div>
+    @if (overview.unmappedError) { <p class="form-error" role="alert">{{ overview.unmappedError }}</p> }
+    @if (overview.loadingUnmapped) {
+      <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+    } @else if (overview.unmapped.length) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>FECHA</th><th>SUCURSAL</th><th>TIPO</th><th>MONTO</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (row of overview.unmapped; track row.id) {
+              <tr>
+                <td>{{ row.operationalDate }}</td>
+                <td>{{ row.branchName }}</td>
+                <td>
+                  {{ operationTypeLabel(row.operationType) }}
+                  <small class="cell-subtle">{{ row.description }}</small>
+                </td>
+                <td class="amount">{{ +row.amount | money:row.currency }}</td>
+                <td class="row-actions">
+                  @if (overview.mayResolveUnmapped) {
+                    <button class="button secondary small" type="button" [disabled]="overview.saving"
+                      appModuleWriteAccess="accounting"
+                      (click)="overview.resolveUnmapped(row)">Reprocesar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="surface-body">
+        <p class="empty-note">Todo lo confirmado tiene su cuenta configurada.</p>
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== CONTROL CONTABLE ==================== -->
+@if (activeTab === 'CONTROL') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Control contable</h2>
+        <p>
+          Lo que una auditoría preguntaría primero: ¿todo hecho de negocio tiene su asiento?, ¿la cartera del
+          subledger cuadra con el mayor?, ¿la caja física cuadra con sus cuentas? Nada se ajusta solo: un descuadre se muestra.
+        </p>
+      </div>
+      <app-status-badge
+        [label]="controlStatus === 'OK' ? 'OK' : controlStatus === 'ATTENTION' ? 'Requiere atención' : 'Sin comprobar'"
+        [tone]="controlStatus === 'OK' ? 'POSITIVE' : controlStatus === 'ATTENTION' ? 'NEGATIVE' : 'NEUTRAL'" />
+    </div>
+    <div class="acct-filters">
+      <label><span>Desde</span><input type="date" [(ngModel)]="controlFrom"></label>
+      <label><span>Hasta</span><input type="date" [(ngModel)]="controlTo"></label>
+      <button class="button secondary small" type="button" (click)="runControl()">Comprobar</button>
+    </div>
+    @if (overview.controlError) { <p class="form-error" role="alert">{{ overview.controlError }}</p> }
+    @if (overview.loadingControl) {
+      <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+    } @else {
+      <div class="surface-body">
+        <dl class="count-summary">
+          <div [class.mismatch]="overview.unmapped.length > 0">
+            <dt>Sin cuenta (pendientes)</dt><dd>{{ overview.unmapped.length }}</dd>
+          </div>
+          <div [class.mismatch]="overview.unaccounted.length > 0">
+            <dt>Hechos sin contabilizar</dt><dd>{{ overview.unaccounted.length }}</dd>
+          </div>
+          <div [class.mismatch]="(overview.loanReconciliation?.exceptions?.length ?? 0) > 0">
+            <dt>Cartera</dt>
+            <dd>{{ overview.loanReconciliation ? (overview.loanReconciliation.exceptions.length ? 'Descuadre' : 'OK') : '—' }}</dd>
+          </div>
+          <div [class.mismatch]="!!overview.cashReconciliation?.cashModuleEnabled && overview.cashReconciliation.exceptions.length > 0">
+            <dt>Caja física</dt>
+            <dd>{{ overview.cashReconciliation ? (!overview.cashReconciliation.cashModuleEnabled ? 'Módulo apagado' : overview.cashReconciliation.exceptions.length ? 'Descuadre' : 'OK') : '—' }}</dd>
+          </div>
+          <div [class.mismatch]="overview.trialBalance?.totals?.length && !overview.trialBalance!.totals.every(t => t.balanced)">
+            <dt>Balance de comprobación</dt>
+            <dd>{{ overview.trialBalance ? (overview.trialBalance.totals.every(t => t.balanced) ? 'Cuadra' : 'No cuadra') : '—' }}</dd>
+          </div>
+        </dl>
+      </div>
+    }
+  </section>
+
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Hechos de negocio sin contabilizar</h2>
+        <p>Cada cobro, desembolso, reestructuración, nómina o movimiento de caja debe tener su hecho contable en el estado que le corresponde.</p>
+      </div>
+    </div>
+    @if (overview.unaccounted.length) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>FECHA</th><th>ORIGEN</th><th>ESTADO DEL HECHO</th><th>PROBLEMA</th><th>MONTO</th></tr></thead>
+          <tbody>
+            @for (row of overview.unaccounted; track row.sourceId) {
+              <tr>
+                <td>{{ row.operationalDate }}</td>
+                <td>{{ sourceTypeLabel(row.sourceType) }} <small class="cell-subtle">{{ row.businessStatus }}</small></td>
+                <td>{{ row.eventStatus ?? 'Sin hecho' }}</td>
+                <td><app-status-badge [label]="controlStatusLabel(row.problem)" tone="NEGATIVE" /></td>
+                <td class="amount">{{ +row.amount | money:row.currency }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!overview.loadingControl) {
+      <div class="surface-body"><p class="empty-note">Todos los hechos del rango tienen su contabilidad.</p></div>
+    }
+  </section>
+
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Conciliación de cartera</h2>
+        <p>Capital vivo del subledger de préstamos contra la cuenta del rol «Cartera por cobrar», por sucursal y en total.</p>
+      </div>
+    </div>
+    @if (overview.loanReconciliation; as loans) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>SUCURSAL</th><th>MONEDA</th><th>CUENTA</th><th>SUBLEDGER</th><th>MAYOR</th><th>DIFERENCIA</th><th>ESTADO</th></tr></thead>
+          <tbody>
+            @for (row of loans.branches; track row.branchId + row.currency) {
+              <tr>
+                <td>{{ row.branchName }}</td>
+                <td>{{ row.currency }}</td>
+                <td>{{ row.accountCode ?? '—' }}</td>
+                <td class="amount">{{ +row.subledgerBalance | moneyAmount }}</td>
+                <td class="amount">{{ +row.ledgerBalance | moneyAmount }}</td>
+                <td class="amount">{{ +row.difference | moneyAmount }}</td>
+                <td>
+                  <app-status-badge
+                    [label]="row.matches ? 'OK' : row.accountId ? (row.pendingEvents ? 'Pendiente' : 'Descuadre') : 'Sin cuenta'"
+                    [tone]="row.matches ? 'POSITIVE' : (row.accountId && row.pendingEvents) ? 'WARNING' : 'NEGATIVE'" />
+                </td>
+              </tr>
+            }
+            @for (total of loans.totals; track total.currency) {
+              <tr class="total-row">
+                <td>Total</td>
+                <td>{{ total.currency }}</td>
+                <td></td>
+                <td class="amount">{{ +total.subledgerBalance | moneyAmount }}</td>
+                <td class="amount">{{ +total.ledgerBalance | moneyAmount }}</td>
+                <td class="amount">{{ +total.difference | moneyAmount }}</td>
+                <td><app-status-badge [label]="total.matches ? 'OK' : total.pendingEvents ? 'Pendiente' : 'Descuadre'" [tone]="total.matches ? 'POSITIVE' : total.pendingEvents ? 'WARNING' : 'NEGATIVE'" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Conciliación de caja física</h2>
+        <p>Bóveda, gavetas y oficiales contra sus cuentas del mayor, resueltas por roles técnicos, por sucursal y moneda.</p>
+      </div>
+    </div>
+    @if (overview.cashReconciliation; as cash) {
+      @if (!cash.cashModuleEnabled) {
+        <div class="surface-body"><p class="empty-note">El módulo de Caja está apagado: no hay libro físico que conciliar.</p></div>
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>SUCURSAL</th><th>MONEDA</th><th>CUSTODIA</th><th>CUENTA</th><th>FÍSICO</th><th>MAYOR</th><th>DIFERENCIA</th><th>ESTADO</th></tr></thead>
+            <tbody>
+              @for (row of cash.custodies; track row.branchId + row.currency + row.custody) {
+                <tr>
+                  <td>{{ row.branchName }}</td>
+                  <td>{{ row.currency }}</td>
+                  <td>{{ custodyLabel(row.custody) }}</td>
+                  <td>{{ row.accountCode ?? '—' }}</td>
+                  <td class="amount">{{ +row.subledgerBalance | moneyAmount }}</td>
+                  <td class="amount">{{ +row.ledgerBalance | moneyAmount }}</td>
+                  <td class="amount">{{ +row.difference | moneyAmount }}</td>
+                  <td><app-status-badge [label]="controlStatusLabel(row.status)" [tone]="row.status === 'OK' ? 'POSITIVE' : 'NEGATIVE'" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Balance de comprobación</h2>
+        <p>Saldo inicial, débitos y créditos del rango y saldo final por cuenta, solo desde asientos válidos. Los débitos y los créditos del rango tienen que ser iguales.</p>
+      </div>
+    </div>
+    @if (overview.trialBalance; as trial) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>CUENTA</th><th>MONEDA</th><th>SALDO INICIAL</th><th>DÉBITOS</th><th>CRÉDITOS</th><th>SALDO FINAL</th></tr></thead>
+          <tbody>
+            @for (row of trial.accounts; track row.accountId + row.currency) {
+              <tr>
+                <td>{{ row.accountCode }} · {{ row.accountName }}</td>
+                <td>{{ row.currency }}</td>
+                <td class="amount">{{ +row.openingBalance | moneyAmount }}</td>
+                <td class="amount">{{ +row.periodDebits | moneyAmount }}</td>
+                <td class="amount">{{ +row.periodCredits | moneyAmount }}</td>
+                <td class="amount">{{ +row.closingBalance | moneyAmount }}</td>
+              </tr>
+            }
+            @for (total of trial.totals; track total.currency) {
+              <tr class="total-row" [class.mismatch]="!total.balanced">
+                <td>Total</td>
+                <td>{{ total.currency }}</td>
+                <td class="amount">{{ +total.openingBalance | moneyAmount }}</td>
+                <td class="amount">{{ +total.periodDebits | moneyAmount }}</td>
+                <td class="amount">{{ +total.periodCredits | moneyAmount }}</td>
+                <td>{{ total.balanced ? 'Cuadra' : 'No cuadra' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<!-- ==================== REPORTES Y EXPORTACIÓN ==================== -->
+@if (activeTab === 'REPORTES') {
+  <section class="surface">
+    <div class="surface-header">
+      <div>
+        <h2>Resumen por período</h2>
+        <p>Bruto = todos los asientos; reversos = los que anulan otro; neto = actividad vigente. Un cobro anulado suma al bruto y al reverso, y cero al neto.</p>
+      </div>
+    </div>
+    <div class="acct-filters">
+      <label><span>Desde</span><input type="date" [(ngModel)]="reportFrom"></label>
+      <label><span>Hasta</span><input type="date" [(ngModel)]="reportTo"></label>
+      <label>
+        <span>Agrupar por</span>
+        <select [(ngModel)]="reportGroupBy">
+          <option value="BRANCH">Sucursal</option>
+          <option value="OPERATION_TYPE">Tipo de operación</option>
+          <option value="CURRENCY">Moneda</option>
+        </select>
+      </label>
+      <button class="button secondary small" type="button" (click)="runReport()">Generar</button>
+    </div>
+    @if (overview.report; as report) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>GRUPO</th><th>MONEDA</th><th>ASIENTOS</th><th>VIGENTES</th>
+              <th>ACTIVIDAD DEL PERÍODO</th><th>REVERSOS DEL PERÍODO</th>
+              <th>REVERSADO DESPUÉS</th><th>NETO VIGENTE</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of report.rows; track row.label + row.currency) {
+              <tr>
+                <td>{{ row.label }}</td>
+                <td>{{ row.currency }}</td>
+                <td>{{ row.entries }}</td>
+                <td>{{ row.effectiveEntries }}</td>
+                <td class="amount">{{ +row.activityInPeriod | moneyAmount }}</td>
+                <td class="amount">{{ +row.reversalsInPeriod | moneyAmount }}</td>
+                <td class="amount">{{ +row.subsequentReversals | moneyAmount }}</td>
+                <td class="amount">{{ +row.currentNetEffect | moneyAmount }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="detail-note">
+        La actividad y los reversos del período son cifras históricas: un reverso
+        asentado en un período posterior no las cambia (aparece en «Reversado
+        después»). «Neto vigente» es lo que sigue en pie hoy.
+      </p>
+    }
+  </section>
+
+  @if (overview.mayExport) {
+    <section class="surface">
+      <div class="surface-header">
+        <div>
+          <h2>Exportación hacia sistemas contables externos</h2>
+          <p>Un lote marca los asientos incluidos como exportados; no se pueden exportar dos veces.</p>
+        </div>
+        <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+          (click)="openExportCreate()">Nuevo lote</button>
+      </div>
+      @if (overview.loadingExports) {
+        <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+      } @else if (overview.exportBatches.length) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>RANGO</th><th>FORMATO</th><th>ASIENTOS</th><th>TOTAL</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for (batch of overview.exportBatches; track batch.id) {
+                <tr>
+                  <td>{{ batch.fromDate }} — {{ batch.toDate }}</td>
+                  <td>{{ batch.format }}</td>
+                  <td>{{ batch.entryCount }}</td>
+                  <td class="amount">{{ batch.totalDebit }}</td>
+                  <td class="row-actions">
+                    <button class="button secondary small" type="button"
+                      (click)="overview.downloadExport(batch)">Descargar</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="surface-body"><p class="empty-note">Sin lotes de exportación todavía.</p></div>
+      }
+    </section>
+  }
+}
+
+<!-- ==================== DIÁLOGOS ==================== -->
+@if (showAccountDialog) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div><h2>{{ editingAccount ? 'Editar cuenta' : 'Nueva cuenta' }}</h2></div>
+        <button class="close-button" type="button" (click)="closeAccountDialog()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitAccount()">
+        <div class="modal-body form-grid">
+          @if (!editingAccount) {
+            <label class="full">Código *
+              <input type="text" name="code" [(ngModel)]="accountForm.code" required maxlength="20">
+            </label>
+          }
+          <label class="full">Nombre *
+            <input type="text" name="name" [(ngModel)]="accountForm.name" required maxlength="140">
+          </label>
+          @if (!editingAccount) {
+            <label>Tipo *
+              <select name="accountType" [(ngModel)]="accountForm.accountType" required>
+                <option value="ASSET">Activo</option>
+                <option value="LIABILITY">Pasivo</option>
+                <option value="EQUITY">Patrimonio</option>
+                <option value="INCOME">Ingreso</option>
+                <option value="EXPENSE">Gasto</option>
+              </select>
+            </label>
+            <label>Saldo normal *
+              <select name="normalBalance" [(ngModel)]="accountForm.normalBalance" required>
+                <option value="DEBIT">Débito</option>
+                <option value="CREDIT">Crédito</option>
+              </select>
+            </label>
+          }
+          <label class="full">Descripción
+            <textarea name="description" [(ngModel)]="accountForm.description" maxlength="500"></textarea>
+          </label>
+          @if (editingAccount) {
+            <label class="full checkbox">
+              <input type="checkbox" name="isActive" [(ngModel)]="accountForm.isActive">
+              <span>Cuenta activa</span>
+            </label>
+          }
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeAccountDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManageAccounts">Guardar</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showRoleDialog) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div><h2>Asignar cuenta a un rol</h2></div>
+        <button class="close-button" type="button" (click)="closeRoleDialog()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitRole()">
+        <div class="modal-body form-grid">
+          <label class="full">Rol *
+            <select name="roleCode" [(ngModel)]="roleForm.roleCode" required>
+              @for (role of accountRoles; track role) {
+                <option [value]="role">{{ accountRoleLabel(role) }}</option>
+              }
+            </select>
+          </label>
+          <label>Sucursal
+            <select name="branchId" [(ngModel)]="roleForm.branchId">
+              <option value="">Todas las sucursales</option>
+              @for (branch of overview.branches; track branch.id) {
+                <option [value]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Moneda *
+            <input type="text" name="currency" [(ngModel)]="roleForm.currency" required maxlength="3">
+          </label>
+          <label class="full">Cuenta *
+            <select name="accountId" [(ngModel)]="roleForm.accountId" required>
+              <option value="">Elige una cuenta</option>
+              @for (account of postableAccounts; track account.id) {
+                <option [value]="account.id">{{ account.code }} · {{ account.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="full">Motivo del cambio *
+            <textarea name="changeReason" [(ngModel)]="roleForm.changeReason" required minlength="3" maxlength="500"></textarea>
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeRoleDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManageMappings">Guardar</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showMappingDialog) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div><h2>Nuevo mapeo</h2></div>
+        <button class="close-button" type="button" (click)="closeMappingDialog()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitMapping()">
+        <div class="modal-body form-grid">
+          <label class="full">Tipo de operación *
+            <select name="operationType" [(ngModel)]="mappingForm.operationType" required>
+              @for (type of postingOperationTypes; track type) {
+                <option [value]="type">{{ operationTypeLabel(type) }}</option>
+              }
+            </select>
+          </label>
+          <label>Sucursal
+            <select name="branchId" [(ngModel)]="mappingForm.branchId">
+              <option value="">Todas las sucursales</option>
+              @for (branch of overview.branches; track branch.id) {
+                <option [value]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Moneda *
+            <input type="text" name="currency" [(ngModel)]="mappingForm.currency" required maxlength="3">
+          </label>
+          <label>Cuenta débito *
+            <select name="debitAccountId" [(ngModel)]="mappingForm.debitAccountId" required>
+              <option value="">Elige una cuenta</option>
+              @for (account of postableAccounts; track account.id) {
+                <option [value]="account.id">{{ account.code }} · {{ account.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Cuenta crédito *
+            <select name="creditAccountId" [(ngModel)]="mappingForm.creditAccountId" required>
+              <option value="">Elige una cuenta</option>
+              @for (account of postableAccounts; track account.id) {
+                <option [value]="account.id">{{ account.code }} · {{ account.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="full">Motivo del cambio *
+            <textarea name="changeReason" [(ngModel)]="mappingForm.changeReason" required minlength="3" maxlength="500"></textarea>
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeMappingDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManageMappings">Guardar</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (closingPeriod) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2>Cerrar el período {{ closingPeriod.periodStart }} — {{ closingPeriod.periodEnd }}</h2>
+          <p>Ningún asiento nuevo entrará a este período hasta que se reabra.</p>
+        </div>
+        <button class="close-button" type="button" (click)="cancelClosePeriod()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitClosePeriod()">
+        <div class="modal-body form-grid">
+          @if (overview.loadingPreflight) {
+            <div class="full skeleton" style="height:60px"></div>
+          } @else if (overview.preflight; as check) {
+            <div class="full">
+              @if (check.blockers.length) {
+                <p class="form-error" role="alert">No se puede cerrar todavía: hay {{ check.blockers.length }} bloqueador(es).</p>
+                <ul class="acct-blockers">
+                  @for (blocker of check.blockers; track blocker.code) {
+                    <li>
+                      <strong>{{ blockerLabel(blocker.code) }}</strong> · {{ blocker.count }}
+                      <small class="cell-subtle">{{ blocker.message }}</small>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-note">Sin bloqueadores: hechos completos, cartera y caja cuadradas.</p>
+              }
+              @for (warning of check.warnings; track warning.code) {
+                <small class="cell-subtle">Aviso: {{ blockerLabel(warning.code) }} — {{ warning.message }}</small>
+              }
+            </div>
+          }
+          <label class="full">Motivo *
+            <textarea name="reason" [(ngModel)]="closePeriodReason" required minlength="3" maxlength="500"></textarea>
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="cancelClosePeriod()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManagePeriods || overview.loadingPreflight || !overview.preflight?.canClose">Cerrar período</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (reopeningPeriod) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2>Reabrir el período {{ reopeningPeriod.periodStart }} — {{ reopeningPeriod.periodEnd }}</h2>
+          <p>Reabrir permite asentar de nuevo en ese período. Queda registrado con tu nombre y el motivo.</p>
+        </div>
+        <button class="close-button" type="button" (click)="cancelReopenPeriod()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitReopenPeriod()">
+        <div class="modal-body form-grid">
+          <label class="full">Motivo *
+            <textarea name="reopenReason" [(ngModel)]="reopenPeriodReason" required minlength="3" maxlength="500"></textarea>
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="cancelReopenPeriod()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManagePeriods || reopenPeriodReason.trim().length < 3">Reabrir período</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showExportDialog) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div><h2>Nuevo lote de exportación</h2></div>
+        <button class="close-button" type="button" (click)="closeExportDialog()">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitExport()">
+        <div class="modal-body form-grid">
+          <label>Desde *
+            <input type="date" name="from" [(ngModel)]="exportForm.from" required>
+          </label>
+          <label>Hasta *
+            <input type="date" name="to" [(ngModel)]="exportForm.to" required>
+          </label>
+          <label>Sucursal (vacío = todas)
+            <select name="branchId" [(ngModel)]="exportForm.branchId">
+              <option value="">Todas las sucursales</option>
+              @for (branch of overview.branches; track branch.id) {
+                <option [value]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Moneda (vacío = todas)
+            <input type="text" name="currency" maxlength="3" [(ngModel)]="exportForm.currency">
+          </label>
+          <label class="full">Formato *
+            <select name="format" [(ngModel)]="exportForm.format" required>
+              <option value="CSV">CSV</option>
+              <option value="JSON">JSON</option>
+            </select>
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeExportDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canExport">Generar lote</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

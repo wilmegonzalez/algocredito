@@ -1,0 +1,7 @@
+:host { display: contents; }
+.void-modal { width: min(590px, calc(100vw - 28px)); }
+.void-summary { display: grid; gap: 4px; border: 1px solid var(--border-danger-border); border-radius: 11px; padding: 13px; background: var(--bg-danger-surface); }
+.void-summary span { color: var(--text-neutral-strong); font-size: 12px; font-weight: 750; }
+.void-summary strong { color: var(--text-danger-muted); font: 700 17px var(--font-display); }
+.void-summary small { color: var(--text-neutral-muted); font-size: 11px; }
+.field-error { color: var(--text-danger-muted); font-size: 12px; line-height: 1.35; }

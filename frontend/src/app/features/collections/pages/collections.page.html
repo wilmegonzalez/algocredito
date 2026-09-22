@@ -1,0 +1,291 @@
+    <app-page-header
+      eyebrow="GESTIÓN DE CARTERA"
+      title="Mora y cobranza"
+      description="Seguimientos calculados con la fecha operativa de la empresa.">
+    </app-page-header>
+
+    <!--
+      Buscar, filtrar y elegir vista en su propia fila, igual que Préstamos,
+      Roles y Usuarios. La búsqueda va al servidor: la cartera se pagina, y
+      filtrar aquí lo ya descargado escondería a quien esté en otra página.
+    -->
+    <div class="page-toolbar collections-toolbar">
+      <label class="search-box collections-search">
+        <lucide-icon [img]="icons.Search" [size]="16" />
+        <input
+          name="collectionSearch"
+          [ngModel]="search"
+          (ngModelChange)="onSearch($event)"
+          placeholder="Buscar por cliente, préstamo o teléfono…"
+          aria-label="Buscar por cliente, número de préstamo o teléfono"
+        >
+      </label>
+      <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar cobranza por estado">
+        @for (option of filters; track option.value) {
+          <button type="button" [attr.aria-pressed]="status === option.value" [class.active]="status === option.value"
+            (click)="setStatus(option.value)">{{ option.label }}</button>
+        }
+      </div>
+      <div class="view-switch segmented-control" role="group" aria-label="Forma de ver la cartera">
+        @for (view of listViews; track view.value) {
+          <button type="button" class="view-button"
+            [attr.aria-pressed]="listView === view.value"
+            [attr.aria-label]="view.hint"
+            [attr.title]="view.hint"
+            [class.active]="listView === view.value"
+            (click)="setListView(view.value)">
+            <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+            <span>{{ view.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- El esqueleto imita la vista elegida para que la pantalla no salte. -->
+    @if (loading) {
+      @if (listView === 'CARDS') {
+        <div class="collections-grid">@for (_ of [1,2,3]; track _){<div class="skeleton collection-skeleton"></div>}</div>
+      } @else {
+        <div class="surface collections-list">@for (_ of [1,2,3,4]; track _){<div class="collection-row skeleton"></div>}</div>
+      }
+    } @else if (items.length) {
+      <p class="list-caption">
+        {{ total | quantity }} préstamos en seguimiento · ordenados por prioridad
+      </p>
+      @if (error) {
+        <div class="load-error">
+          <span>{{ error }}</span>
+          <button class="button secondary" (click)="load()">Reintentar</button>
+        </div>
+      }
+      @switch (listView) {
+
+        @case ('CARDS') {
+          <section class="collections-grid">
+            @for (item of items; track item.id) {
+              <article class="collection-card" [attr.data-risk]="item.riskLevel">
+                <div class="card-top">
+                  <span class="card-title">
+                    <strong>{{ item.clientName }}</strong>
+                    <small>{{ item.loanNumber }} · {{ item.phone }}</small>
+                  </span>
+                  <span class="risk {{ item.riskLevel }}" [title]="riskHint(item.riskLevel)">
+                    {{ risk(item.riskLevel) }}
+                  </span>
+                </div>
+                <!--
+                  Lo que hay que cobrar hoy, en una sola cifra. Antes estaba
+                  repartido en capital, interés y cargos, y quien llama tenía
+                  que sumar tres números de cabeza.
+                -->
+                <div class="card-amount">
+                  <span>TOTAL VENCIDO HOY</span>
+                  <strong>{{ money(totalDue(item), item.currency) }}</strong>
+                  <small>{{ overdue(item.daysOverdue) }}</small>
+                </div>
+                <div class="card-facts">
+                  <span><small>CAPITAL</small><strong>{{ money(item.principalOverdue, item.currency) }}</strong></span>
+                  <span><small>INTERÉS</small><strong>{{ money(item.interestOverdue, item.currency) }}</strong></span>
+                  <span><small>MORA Y CARGOS</small><strong>{{ money(charges(item), item.currency) }}</strong></span>
+                </div>
+                <p class="card-next" [class.past-due]="pastDue(item)">
+                  Próxima cuota: {{ item.nextDueDate || 'Sin cuota futura' }}
+                </p>
+                <div class="card-foot">
+                  <a [routerLink]="['/prestamos', item.id]">Ver préstamo</a>
+                  @if (canCreate) {
+                    <button class="button primary small" type="button" (click)="openAction(item)">
+                      <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+          <app-pagination-bar
+            [page]="page" [totalPages]="totalPages" [total]="total"
+            [pageSize]="pageSize" noun="préstamos" (pageChange)="go($event)" />
+        }
+
+        @case ('TABLE') {
+          <section class="surface table-wrapper collections-table">
+            <table class="data-table">
+              <caption class="visually-hidden">Cartera en seguimiento</caption>
+              <thead>
+                <tr>
+                  <th scope="col">CLIENTE</th>
+                  <th scope="col">RIESGO</th>
+                  <th scope="col" class="numeric">ATRASO</th>
+                  <th scope="col" class="numeric">CAPITAL</th>
+                  <th scope="col" class="numeric">INTERÉS</th>
+                  <th scope="col" class="numeric">MORA Y CARGOS</th>
+                  <th scope="col" class="numeric">TOTAL VENCIDO</th>
+                  <th scope="col">PRÓXIMA CUOTA</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of items; track item.id) {
+                  <tr>
+                    <td data-label="Cliente">
+                      <a class="row-link" [routerLink]="['/prestamos', item.id]">
+                        <span class="cell-copy">
+                          <strong>{{ item.clientName }}</strong>
+                          <small>{{ item.loanNumber }} · {{ item.phone }}</small>
+                        </span>
+                      </a>
+                    </td>
+                    <td data-label="Riesgo">
+                      <span class="risk {{ item.riskLevel }}" [title]="riskHint(item.riskLevel)">
+                        {{ risk(item.riskLevel) }}
+                      </span>
+                    </td>
+                    <td data-label="Atraso" class="numeric">{{ overdue(item.daysOverdue) }}</td>
+                    <td data-label="Capital" class="numeric">{{ money(item.principalOverdue, item.currency) }}</td>
+                    <td data-label="Interés" class="numeric">{{ money(item.interestOverdue, item.currency) }}</td>
+                    <td data-label="Mora y cargos" class="numeric">{{ money(charges(item), item.currency) }}</td>
+                    <td data-label="Total vencido" class="numeric">
+                      <strong>{{ money(totalDue(item), item.currency) }}</strong>
+                    </td>
+                    <td data-label="Próxima cuota">
+                      <span [class.past-due]="pastDue(item)">
+                        {{ item.nextDueDate || 'Sin cuota futura' }}
+                      </span>
+                    </td>
+                    <td class="row-action">
+                      @if (canCreate) {
+                        <button class="button primary small" type="button" (click)="openAction(item)">
+                          <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
+                        </button>
+                      } @else {
+                        <a class="row-open" [routerLink]="['/prestamos', item.id]">Ver préstamo</a>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+          <app-pagination-bar
+            [page]="page" [totalPages]="totalPages" [total]="total"
+            [pageSize]="pageSize" noun="préstamos" (pageChange)="go($event)" />
+        }
+
+        @case ('COMPACT') {
+          <section class="surface collections-list">
+            @for (item of items; track item.id) {
+              <div class="collection-row">
+                <span class="risk-dot {{ item.riskLevel }}" [title]="riskHint(item.riskLevel)"></span>
+                <a class="row-copy" [routerLink]="['/prestamos', item.id]">
+                  <strong>{{ item.clientName }}</strong>
+                  <small>{{ item.loanNumber }} · {{ overdue(item.daysOverdue) }}</small>
+                </a>
+                <span class="row-amount">
+                  <strong>{{ money(totalDue(item), item.currency) }}</strong>
+                  <small>TOTAL VENCIDO</small>
+                </span>
+                <a class="icon-button" [routerLink]="['/prestamos', item.id]"
+                  [attr.aria-label]="'Abrir el préstamo de ' + item.clientName">
+                  <lucide-icon [img]="icons.CalendarClock" [size]="16" />
+                </a>
+                @if (canCreate) {
+                  <button class="button primary small" type="button" (click)="openAction(item)">
+                    <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
+                  </button>
+                }
+              </div>
+            }
+          </section>
+          <app-pagination-bar
+            [page]="page" [totalPages]="totalPages" [total]="total"
+            [pageSize]="pageSize" noun="préstamos" (pageChange)="go($event)" />
+        }
+      }
+
+      <!--
+        Cuántos préstamos por página. Con cien morosos, verlos de veinticinco
+        en veinticinco son cuatro viajes; el tope de cien lo impone el backend.
+      -->
+      <div class="page-size">
+        <span id="page-size-label">Préstamos por página</span>
+        <div class="segmented-control" role="group" aria-labelledby="page-size-label">
+          @for (size of pageSizes; track size) {
+            <button type="button" [class.active]="pageSize === size"
+              [attr.aria-pressed]="pageSize === size"
+              (click)="setPageSize(size)">{{ size }}</button>
+          }
+        </div>
+      </div>
+    } @else if (error) {
+      <!--
+        Con la carga fallida se enseña el fallo, no el estado vacío: decirle
+        «no hay morosos» a una empresa que los tiene es una respuesta falsa, y
+        en cobranza esa respuesta se traduce en llamadas que no se hacen.
+      -->
+      <section class="surface empty-state load-failed">
+        <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
+        <h3>No pudimos cargar la cartera</h3>
+        <p>{{ error }}</p>
+        <button class="button primary" (click)="load()">
+          <lucide-icon [img]="icons.RefreshCw" [size]="16" /> Reintentar
+        </button>
+      </section>
+    } @else {
+      <section class="surface empty-state">
+        <span class="empty-icon"><lucide-icon [img]="icons.PhoneCall" [size]="24" /></span>
+        <h3>{{ hasFilters ? 'No hay préstamos con estos filtros' : 'No hay préstamos en seguimiento' }}</h3>
+        <p>La clasificación se actualiza con la fecha operativa del servidor.</p>
+        @if (hasFilters) {
+          <button class="button secondary" (click)="resetFilters()">Limpiar filtros</button>
+        }
+      </section>
+    }
+
+    @if (selected) {
+      <div class="modal-backdrop" (mousedown)="backdrop($event)">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="collection-title">
+          <div class="modal-header">
+            <div><h2 id="collection-title">Registrar gestión</h2><p>{{ selected.clientName }} · {{ selected.loanNumber }}</p></div>
+            <button class="close-button" type="button" (click)="close()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+          </div>
+          <form #actionForm="ngForm" (ngSubmit)="saveAction(actionForm)">
+            <div class="form-grid">
+              <label>Tipo *
+                <select name="actionType" [(ngModel)]="model.actionType" required>
+                  <option value="CALL">Llamada</option><option value="VISIT">Visita</option>
+                  <option value="MESSAGE">Mensaje</option><option value="COMMENT">Comentario</option>
+                  <option value="OTHER">Otro</option>
+                </select>
+              </label>
+              <label>Resultado *
+                <input name="outcome" [(ngModel)]="model.outcome" required minlength="2" maxlength="80">
+              </label>
+              <label>Próximo seguimiento
+                <input name="nextFollowUpDate" type="date" [(ngModel)]="model.nextFollowUpDate">
+              </label>
+              <label>Identificador offline
+                <input name="offlineId" [(ngModel)]="model.offlineId" readonly>
+                <small>Evita duplicados al reintentar o sincronizar.</small>
+              </label>
+              <label class="full">Comentarios
+                <textarea name="notes" [(ngModel)]="model.notes" maxlength="2000"></textarea>
+              </label>
+              @if (model.actionType === 'VISIT' && canCaptureGeolocation) {
+                <div class="full">
+                  <app-geolocation-capture
+                    locationType="COLLECTION_VISIT"
+                    label="Ubicación puntual de la visita"
+                    [compact]="true"
+                    (captured)="model.location = $event" />
+                </div>
+              }
+              @if (formError) { <div class="form-error">{{ formError }}</div> }
+            </div>
+            <div class="modal-actions">
+              <button class="button secondary" type="button" (click)="close()">Cancelar</button>
+              <button class="button primary" [disabled]="saving || actionForm.invalid">{{ saving ? 'Guardando…' : 'Registrar gestión' }}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }

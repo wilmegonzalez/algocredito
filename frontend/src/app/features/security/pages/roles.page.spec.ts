@@ -1,0 +1,299 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { RolesPage } from './roles.page';
+import { SecurityApiService } from '../data-access/security-api.service';
+import { SessionService } from '../../../core/session.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { ToastService } from '../../../core/toast.service';
+import { ROLE_LIST_VIEW_STORAGE_KEY } from '../domain/roles-page.logic';
+import type { PermissionGroup, RoleDefinition, TeamMember } from '../models/security.models';
+
+/*
+ * La pantalla de roles, con el mismo comportamiento que la cartera de
+ * préstamos —buscar, filtrar, tres vistas— y con el catálogo de permisos
+ * buscable: eran ciento cuarenta y seis repartidos en diecisiete grupos y la
+ * única forma de encontrar uno era bajar leyendo.
+ */
+
+const CATALOGO: PermissionGroup[] = [
+  {
+    group: 'Clientes',
+    permissions: [
+      { key: 'clients.view', label: 'Ver clientes' },
+      { key: 'clients.create', label: 'Crear clientes' },
+      { key: 'clients.anonymize', label: 'Anonimizar clientes elegibles' }
+    ]
+  },
+  {
+    group: 'Pagos',
+    permissions: [
+      { key: 'payments.view', label: 'Ver pagos' },
+      { key: 'payments.void', label: 'Anular pagos confirmados' }
+    ]
+  }
+];
+
+function rol(patch: Partial<RoleDefinition> = {}): RoleDefinition {
+  return {
+    id: 'rol-1',
+    code: 'ADMIN',
+    name: 'Administrador',
+    description: 'Administra clientes y cobros.',
+    permissions: ['clients.view', 'payments.void'],
+    isSystem: true,
+    isOwner: false,
+    userCount: 2,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...patch
+  } as RoleDefinition;
+}
+
+const ROLES: RoleDefinition[] = [
+  rol({ id: 'propietario', name: 'Propietario', isOwner: true, permissions: [], userCount: 1 }),
+  rol(),
+  rol({ id: 'personalizado', name: 'Supervisor de cobros', isSystem: false, userCount: 0, permissions: ['payments.view'] })
+];
+
+const MEMBERS: TeamMember[] = [{
+  id: 'membership-1', userId: 'user-1', name: 'Ana Pérez', firstName: 'Ana', lastName: 'Pérez',
+  username: 'ana', email: 'ana@example.com', role: 'COLLECTOR', roleId: 'role-primary',
+  roleCode: 'COLLECTOR', roleName: 'Cobrador', permissions: [], createdAt: '2026-01-01T00:00:00Z',
+  isActive: true, mustChangePassword: false, mfaEnabled: false,
+  bypassScheduleRestrictions: false, operationalType: 'GENERAL',
+  roles: [
+    { roleId: 'role-primary', roleCode: 'COLLECTOR', roleName: 'Cobrador', isPrimary: true },
+    { roleId: 'existing-extra', roleCode: 'AUDITOR', roleName: 'Auditor', isPrimary: false }
+  ]
+} as TeamMember];
+
+async function montar(): Promise<ComponentFixture<RolesPage>> {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    imports: [RolesPage],
+    providers: [
+      {
+        provide: SecurityApiService,
+        useValue: {
+          roles: () => of({ roles: ROLES, permissionCatalog: CATALOGO }),
+          users: jasmine.createSpy('users').and.returnValue(of(MEMBERS)),
+          updateMember: jasmine.createSpy('updateMember').and.returnValue(of(MEMBERS[0]))
+        }
+      },
+      {
+        provide: SessionService,
+        useValue: {
+          hasPermission: () => true,
+          hasRolePermission: () => true,
+          session: () => ({ roleCode: 'OWNER' })
+        }
+      },
+      { provide: ConfirmationService, useValue: { ask: async () => false } },
+      { provide: ToastService, useValue: { success: () => {}, error: () => {} } }
+    ]
+  });
+  const fixture = TestBed.createComponent(RolesPage);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return fixture;
+}
+
+function apiOf(): jasmine.SpyObj<SecurityApiService> {
+  return TestBed.inject(SecurityApiService) as jasmine.SpyObj<SecurityApiService>;
+}
+
+function texto(fixture: ComponentFixture<RolesPage>): string {
+  return ((fixture.nativeElement as HTMLElement).textContent ?? '')
+    .replace(/\s+/g, ' ');
+}
+
+/** Escribe en un campo como lo haría quien usa la pantalla. */
+function escribir(
+  fixture: ComponentFixture<RolesPage>, selector: string, valor: string
+): void {
+  const campo = (fixture.nativeElement as HTMLElement)
+    .querySelector<HTMLInputElement>(selector)!;
+  campo.value = valor;
+  campo.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+function pulsar(fixture: ComponentFixture<RolesPage>, selector: string, contiene: string): void {
+  const botones = (fixture.nativeElement as HTMLElement)
+    .querySelectorAll<HTMLButtonElement>(selector);
+  const boton = [...botones].find((item) => item.textContent?.includes(contiene));
+  if (!boton) throw new Error(`No existe el botón ${contiene}`);
+  boton.click();
+  fixture.detectChanges();
+}
+
+describe('roles y permisos', () => {
+  beforeEach(() => localStorage.removeItem(ROLE_LIST_VIEW_STORAGE_KEY));
+  afterAll(() => localStorage.removeItem(ROLE_LIST_VIEW_STORAGE_KEY));
+
+  it('ofrece las mismas tres vistas que la cartera de préstamos', async () => {
+    const fixture = await montar();
+    const vistas = [...(fixture.nativeElement as HTMLElement)
+      .querySelectorAll('.view-switch button')].map((b) => b.textContent?.trim());
+    expect(vistas).toEqual(['Fichas', 'Tabla', 'Lista']);
+    expect((fixture.nativeElement as HTMLElement)
+      .querySelectorAll('.role-card').length).toBe(3);
+  });
+
+  it('la tabla y la lista enseñan los mismos roles', async () => {
+    const fixture = await montar();
+    pulsar(fixture, '.view-switch button', 'Tabla');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.roles-table tbody tr').length).toBe(3);
+    expect(element.querySelectorAll('.role-card').length).toBe(0);
+
+    pulsar(fixture, '.view-switch button', 'Lista');
+    expect(element.querySelectorAll('.role-row').length).toBe(3);
+  });
+
+  it('permite iniciar la asignación del rol desde la propia sección', async () => {
+    const fixture = await montar();
+    pulsar(fixture, '.role-card-footer button', 'Asignar usuario');
+    expect(apiOf().users).toHaveBeenCalled();
+    expect(texto(fixture)).toContain('Asignar Administrador');
+    expect(texto(fixture)).toContain('Ana Pérez');
+
+    fixture.componentInstance.selectedMembershipId = 'membership-1';
+    fixture.componentInstance.saveAssignment();
+    expect(apiOf().updateMember).toHaveBeenCalledWith('membership-1', {
+      additionalRoleIds: ['existing-extra', 'rol-1']
+    });
+    expect(fixture.componentInstance.roles.find((item) => item.id === 'rol-1')?.userCount).toBe(3);
+  });
+
+  it('el propietario puede asignar todo rol no protegido sin filtros del plan', async () => {
+    const fixture = await montar();
+    const component = fixture.componentInstance;
+    expect(ROLES.filter((role) => !role.isOwner).every((role) => component.canAssignRole(role)))
+      .toBeTrue();
+    expect(component.canManageRole(ROLES[1])).toBeTrue();
+  });
+
+  it('filtra usuarios dentro del modal de asignación', async () => {
+    const fixture = await montar();
+    fixture.componentInstance.assignUser(ROLES[1]);
+    await fixture.whenStable();
+    fixture.componentInstance.assignmentSearch = 'ana@';
+    expect(fixture.componentInstance.filteredAssignableMembers.map((item) => item.id))
+      .toEqual(['membership-1']);
+    fixture.componentInstance.assignmentSearch = 'no existe';
+    expect(fixture.componentInstance.filteredAssignableMembers).toEqual([]);
+  });
+
+  it('la vista elegida se recuerda para la próxima visita', async () => {
+    const primera = await montar();
+    pulsar(primera, '.view-switch button', 'Lista');
+    expect(localStorage.getItem(ROLE_LIST_VIEW_STORAGE_KEY)).toBe('COMPACT');
+    const segunda = await montar();
+    expect(segunda.componentInstance.listView).toBe('COMPACT');
+  });
+
+  /*
+   * La pregunta real de esta pantalla: quién puede anular pagos. Antes había
+   * que abrir los roles uno por uno.
+   */
+  it('busca roles por el permiso que tienen', async () => {
+    const fixture = await montar();
+    escribir(fixture, 'input[name="roleSearch"]', 'anular pagos');
+    expect(fixture.componentInstance.visibleRoles.map((item) => item.id))
+      .toEqual(['rol-1']);
+  });
+
+  it('filtra por rol base, personalizado y con usuarios', async () => {
+    const fixture = await montar();
+    pulsar(fixture, '.filter-tabs button', 'Personalizados');
+    expect(fixture.componentInstance.visibleRoles.map((item) => item.id))
+      .toEqual(['personalizado']);
+    pulsar(fixture, '.filter-tabs button', 'Con usuarios');
+    expect(fixture.componentInstance.visibleRoles.map((item) => item.id))
+      .toEqual(['propietario', 'rol-1']);
+  });
+
+  it('sin coincidencias explica que son los filtros, no la falta de roles', async () => {
+    const fixture = await montar();
+    escribir(fixture, 'input[name="roleSearch"]', 'no existe nada así');
+    expect(texto(fixture)).toContain('No hay roles con estos filtros');
+  });
+
+  // -------------------------------------------------------------------------
+
+  it('el formulario busca permisos por nombre y por clave', async () => {
+    const fixture = await montar();
+    const componente = fixture.componentInstance;
+    componente.openEdit(ROLES[1]);
+    fixture.detectChanges();
+
+    componente.permissionSearch = 'anonimizar';
+    fixture.detectChanges();
+    expect(componente.visiblePermissionCount).toBe(1);
+
+    componente.permissionSearch = 'payments.void';
+    fixture.detectChanges();
+    expect(componente.visiblePermissionCount).toBe(1);
+  });
+
+  it('se puede ver solo lo que falta por asignar', async () => {
+    const fixture = await montar();
+    const componente = fixture.componentInstance;
+    componente.openEdit(ROLES[1]);
+    componente.permissionScope = 'UNSELECTED';
+    fixture.detectChanges();
+    // El rol tiene dos de cinco: faltan tres.
+    expect(componente.visiblePermissionCount).toBe(3);
+  });
+
+  /*
+   * Doce permisos de caja dados uno a uno son doce clics y una oportunidad de
+   * saltarse uno sin notarlo.
+   */
+  it('un grupo entero se marca de una vez, arrastrando dependencias', async () => {
+    const fixture = await montar();
+    const componente = fixture.componentInstance;
+    componente.openCreate();
+    fixture.detectChanges();
+
+    const pagos = componente.catalogSummary.find((g) => g.group === 'Pagos')!;
+    expect(componente.groupState(pagos)).toBe('NONE');
+    componente.toggleGroup(pagos, true);
+    fixture.detectChanges();
+
+    expect(componente.hasPermission('payments.view')).toBeTrue();
+    expect(componente.hasPermission('payments.void')).toBeTrue();
+    // `payments.void` depende de ver préstamos: se arrastra sola.
+    expect(componente.hasPermission('loans.view')).toBeTrue();
+  });
+
+  it('la navegación por grupos acota a uno solo', async () => {
+    const fixture = await montar();
+    const componente = fixture.componentInstance;
+    componente.openCreate();
+    componente.openGroup('Pagos');
+    fixture.detectChanges();
+    expect(componente.filteredCatalog.map((g) => g.group)).toEqual(['Pagos']);
+    // Volver a pulsarlo lo suelta: nadie queda atrapado en un grupo.
+    componente.openGroup('Pagos');
+    expect(componente.filteredCatalog.length).toBe(2);
+  });
+
+  it('abrir el formulario no arrastra la búsqueda anterior', async () => {
+    const fixture = await montar();
+    const componente = fixture.componentInstance;
+    componente.openEdit(ROLES[1]);
+    componente.permissionSearch = 'anonimizar';
+    componente.permissionScope = 'SELECTED';
+    componente.openGroup('Pagos');
+    componente.closeForm();
+
+    componente.openCreate();
+    fixture.detectChanges();
+    expect(componente.permissionSearch).toBe('');
+    expect(componente.permissionScope).toBe('ALL');
+    expect(componente.activeGroup).toBe('');
+  });
+});

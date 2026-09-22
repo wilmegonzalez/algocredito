@@ -1,0 +1,356 @@
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { money } from '../../../shared/format/number-format';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { finalize, forkJoin, of, switchMap } from 'rxjs';
+import {
+  LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
+  LucideShieldCheck as ShieldCheck, LucideSparkles as Sparkles,
+  LucideLock as Lock
+} from '@lucide/angular';
+import { IconComponent } from '../../../shared/ui/icon.component';
+import { SessionService } from '../../../core/session.service';
+import { NOMBRE_MODULO } from '../../../core/plan-modules';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { SubscriptionApiService } from '../data-access/subscription-api.service';
+import type {
+  AlgoBackBillingOverview, BillingCycle, BillingOverview, SubscriptionDetails, SubscriptionPlan, BillingUiState, DevSimulationInput
+} from '../models/subscription.models';
+import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { ToastService } from '../../../core/toast.service';
+import { AlgoBackPaymentMethodsComponent } from '../components/algoback-payment-methods.component';
+
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AlgoBackPaymentMethodsComponent],
+  templateUrl: './subscription.page.html',
+  styleUrl: './subscription.page.scss'
+})
+export class SubscriptionPage implements OnInit {
+  private readonly subscriptionApi = inject(SubscriptionApiService);
+  private readonly session = inject(SessionService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toast = inject(ToastService);
+  readonly icons = { Check, CreditCard, CircleGauge, ShieldCheck, Sparkles, Lock };
+  loading = true;
+  subscription: SubscriptionDetails | null = null;
+  plans: SubscriptionPlan[] = [];
+  error = '';
+  /**
+   * Mensual o anual. Solo cambia lo que se muestra: contratar todavía pasa por
+   * el administrador de la plataforma, así que aquí no se compromete nada.
+   */
+  billingCycle: BillingCycle = 'MONTHLY';
+  billing: BillingOverview | null = null;
+  billingBusy = false;
+  get canManageSubscription(): boolean { return this.session.hasPermission('subscription.manage'); }
+  uiState: BillingUiState = 'LOADING';
+  simulation: DevSimulationInput = { plan: 'ESSENTIAL', cycle: 'MONTHLY', status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } };
+  readonly usageFields = [ { key: 'users', label: 'Usuarios' }, { key: 'clients', label: 'Clientes' }, { key: 'loans', label: 'Préstamos activos' }, { key: 'branches', label: 'Sucursales' }, { key: 'loanProducts', label: 'Productos' } ] as const;
+
+  applySimulation(reset = false): void {
+    if (this.billingBusy || this.uiState !== 'LOCAL_DEV_SIMULATION' || !this.canManageSubscription) return;
+    this.billingBusy = true;
+    this.subscriptionApi.simulate(reset ? { reset: true } : this.simulation).pipe(finalize(() => { this.billingBusy = false; this.cdr.detectChanges(); })).subscribe({
+      next: () => this.load(), error: error => { this.toast.error(apiErrorMessage(error, 'No se pudo aplicar la simulación.')); }
+    });
+  }
+
+  get algoBackBilling(): AlgoBackBillingOverview | null {
+    return this.billing?.authority === 'ALGOBACK' ? this.billing : null;
+  }
+
+  ngOnInit(): void {
+    this.load();
+  }
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.uiState = 'LOADING';
+    this.subscriptionApi.billing().pipe(switchMap(billing => {
+      this.billing = billing;
+      this.uiState = billing.authority === 'ALGOBACK' ? 'AVAILABLE' : billing.state;
+      if (billing.authority === 'LOCAL' && billing.simulation) {
+        const { plan, cycle, status, usage } = billing.simulation;
+        this.simulation = { plan, cycle, status, usage: { ...usage } };
+      }
+      return billing.authority === 'LOCAL' && billing.state === 'ON_PREMISES_DISABLED'
+        ? of({ subscription: null, plans: [] as SubscriptionPlan[], billing })
+        : forkJoin({ subscription: this.subscriptionApi.subscription(), plans: this.subscriptionApi.plans(), billing: of(billing) });
+    }),
+      finalize(() => {
+        this.loading = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: ({ subscription, plans, billing }) => {
+        this.subscription = subscription;
+        this.plans = plans;
+        this.billing = billing;
+        const current = this.session.session();
+        if (current && subscription) this.session.save({ ...current, subscription });
+      },
+      error: (error) => {
+        this.uiState = (this.billing?.authority === 'ALGOBACK' || error?.error?.code?.startsWith('ALGOBACK_'))
+          && (error.status === 0 || error.status === 429 || error.status >= 500) ? 'REMOTE_ERROR' : 'CONFIGURATION_ERROR';
+        this.error = apiErrorMessage(error, 'No pudimos cargar la suscripción.');
+      }
+    });
+  }
+  /**
+   * Los cupos que aplican ahora mismo: los de la prueba durante la prueba, los
+   * del plan fuera de ella.
+   *
+   * Antes esto solo devolvía algo durante la prueba, porque fuera de ella el
+   * backend mandaba ceros y la pantalla no podía distinguir «no cabe ninguno»
+   * de «sin tope». Ahora `null` significa sin límite y se pinta como tal.
+   */
+  get quotas(): {
+    label: string; used: number; limit: number | null;
+  }[] {
+    const suscripcion = this.subscription;
+    const limites = suscripcion?.planRestrictions?.limits;
+    if (!suscripcion || !limites) return [];
+    const enPrueba = suscripcion.planRestrictions?.scope === 'TRIAL';
+    // Las sucursales salen siempre: desde la 099 también los planes de pago
+    // tienen techo, y antes solo se veían durante la prueba.
+    return [
+      {
+        label: 'USUARIOS',
+        used: suscripcion.userCount,
+        limit: limites.users
+      },
+      {
+        label: enPrueba ? 'PRÉSTAMOS ACTIVOS EN LA PRUEBA' : 'PRÉSTAMOS ACTIVOS',
+        used: suscripcion.activeLoanCount,
+        limit: limites.loans
+      },
+      {
+        label: 'CLIENTES',
+        used: suscripcion.clientCount,
+        limit: limites.clients
+      },
+      {
+        label: 'SUCURSALES',
+        used: suscripcion.branchCount,
+        limit: limites.branches
+      },
+      {
+        label: 'PRODUCTOS DE PRÉSTAMO',
+        used: suscripcion.loanProductCount,
+        limit: limites.loanProducts ?? null
+      }
+    ];
+  }
+
+  /*
+   * Los módulos bloqueados, con el nombre del menú y el plan que los activa.
+   *
+   * El backend manda claves (`accounting`), no etiquetas: es él quien decide
+   * qué está bloqueado, y esta pantalla solo lo nombra. El plan que hace falta
+   * también viene del backend, porque el catálogo vive en la base de datos.
+   * Una clave sin traducción se omite en vez de enseñarse cruda.
+   */
+  get blockedModules(): {
+    key: string; label: string; requiredPlan: { code: string; name: string } | null;
+  }[] {
+    const ascensos = this.subscription?.moduleUpgrades ?? {};
+    return (this.subscription?.planRestrictions?.blockedModules ?? [])
+      .filter((clave) => Boolean(NOMBRE_MODULO[clave]))
+      .map((clave) => ({
+        key: clave,
+        label: NOMBRE_MODULO[clave]!,
+        requiredPlan: ascensos[clave] ?? null
+      }));
+  }
+
+  /**
+   * Qué ofrece un plan, en una línea: usuarios, cartera y clientes.
+   *
+   * Se dice «préstamos activos», no «préstamos»: el cupo es de cartera viva y
+   * liquidar uno libera sitio. Llamarlo «préstamos» a secas hacía pensar que
+   * era un total histórico.
+   */
+  planSummary(plan: SubscriptionPlan): string {
+    const usuarios = plan.maxUsers
+      ? `${plan.maxUsers} usuario${plan.maxUsers === 1 ? '' : 's'}`
+      : 'Usuarios ilimitados';
+    const prestamos = plan.maxActiveLoans
+      ? `${plan.maxActiveLoans} préstamos activos`
+      : 'Préstamos ilimitados';
+    const clientes = plan.maxClients
+      ? `${plan.maxClients} clientes`
+      : 'Clientes ilimitados';
+    const sucursales = plan.maxBranches
+      ? `${plan.maxBranches} sucursal${plan.maxBranches === 1 ? '' : 'es'}`
+      : 'Sucursales ilimitadas';
+    return `${usuarios} · ${prestamos} · ${clientes} · ${sucursales}`;
+  }
+
+  /**
+   * Lo que se paga cada mes con el ciclo elegido.
+   *
+   * El anual se guarda como total del año y aquí se divide, en vez de guardar
+   * los dos números: guardar ambos deja que se contradigan, y la pantalla
+   * mostraría un ahorro que no cuadra con el precio de al lado.
+   */
+  monthlyEquivalent(plan: SubscriptionPlan): number {
+    if (this.billingCycle === 'MONTHLY' || !plan.priceYearly) {
+      return plan.priceMonthly;
+    }
+    return plan.priceYearly / 12;
+  }
+
+  /** Lo que se ahorra al año pagando por adelantado, o cero si no aplica. */
+  yearlySavings(plan: SubscriptionPlan): number {
+    if (!plan.priceYearly) return 0;
+    return Math.max(0, plan.priceMonthly * 12 - plan.priceYearly);
+  }
+
+  get anyPlanHasYearly(): boolean {
+    return this.plans.some((plan) => Boolean(plan.priceYearly));
+  }
+
+  async changePlan(plan: SubscriptionPlan): Promise<void> {
+    if (!this.algoBackBilling || this.billingBusy || plan.code === this.subscription?.planCode) return;
+    const confirmed = await this.confirmation.ask({
+      title: 'Cambiar plan',
+      message: `Cambiarás a ${plan.name} con ciclo ${
+        this.billingCycle === 'YEARLY' ? 'anual' : 'mensual'
+      }.`,
+      detail: 'AlgoBack confirmará el cambio antes de ampliar o reducir tus límites.',
+      confirmLabel: 'Confirmar cambio'
+    });
+    if (!confirmed) return;
+    this.runBillingCommand(
+      this.subscriptionApi.changePlan(plan.id, this.billingCycle),
+      'Cambio de plan solicitado.',
+      'No pudimos cambiar el plan.'
+    );
+  }
+
+  async cancelPlan(): Promise<void> {
+    if (!this.algoBackBilling || this.billingBusy) return;
+    const confirmed = await this.confirmation.ask({
+      title: 'Cancelar renovación',
+      message: 'Se solicitará a AlgoBack cancelar la suscripción.',
+      detail: 'Si queda cancelada pendiente, conservarás acceso hasta el corte confirmado.',
+      confirmLabel: 'Solicitar cancelación',
+      tone: 'danger'
+    });
+    if (!confirmed) return;
+    this.runBillingCommand(
+      this.subscriptionApi.cancelPlan(),
+      'Cancelación solicitada.',
+      'No pudimos solicitar la cancelación.'
+    );
+  }
+
+  async resumePlan(): Promise<void> {
+    if (!this.algoBackBilling || this.billingBusy) return;
+    const confirmed = await this.confirmation.ask({
+      title: 'Reactivar suscripción',
+      message: 'Se solicitará a AlgoBack reactivar la suscripción.',
+      confirmLabel: 'Reactivar'
+    });
+    if (!confirmed) return;
+    this.runBillingCommand(
+      this.subscriptionApi.resumePlan(),
+      'Reactivación solicitada.',
+      'No pudimos reactivar la suscripción.'
+    );
+  }
+
+  private runBillingCommand(
+    request: ReturnType<SubscriptionApiService['changePlan']>,
+    success: string,
+    failure: string
+  ): void {
+    this.billingBusy = true;
+    request.pipe(finalize(() => {
+      this.billingBusy = false;
+      this.cdr.detectChanges();
+    })).subscribe({
+      next: () => { this.toast.success(success); this.load(); },
+      error: (error) => this.toast.error(apiErrorMessage(error, failure))
+    });
+  }
+
+  get billingFacts(): { label: string; value: string; hint?: string }[] {
+    const suscripcion = this.subscription;
+    if (!suscripcion) return [];
+    const billing = this.algoBackBilling;
+    const facts: { label: string; value: string; hint?: string }[] = [];
+    if (suscripcion.status === 'TRIALING') {
+      facts.push({
+        label: 'La prueba vence',
+        value: this.formatDate(suscripcion.trialEndsAt),
+        hint: 'Fecha administrada por la aplicación durante la prueba.'
+      });
+    }
+    if (billing?.nextBillingOn) {
+      facts.push({
+        label: 'Próximo cobro',
+        value: this.formatDate(billing.nextBillingOn),
+        hint: 'Fecha confirmada por AlgoBack.'
+      });
+    }
+    if (billing?.cycle) {
+      facts.push({
+        label: 'Ciclo',
+        value: billing.cycle === 'anual' ? 'Anual' : 'Mensual'
+      });
+    }
+    if (billing?.recurringCard) {
+      facts.push({ label: 'Método recurrente', value: billing.recurringCard });
+    }
+    return facts;
+  }
+
+  usage(value: number, max: number | null): number { return max ? Math.min(100, value / max * 100) : Math.min(30, value * 2); }
+  get subscriptionCopy(): string {
+    const subscription = this.subscription;
+    if (!subscription) return '';
+    if (subscription.status === 'TRIALING' && subscription.canWrite) {
+      return `Prueba activa hasta el ${this.formatDate(subscription.trialEndsAt)} · ${subscription.daysRemaining} día${subscription.daysRemaining === 1 ? '' : 's'} restante${subscription.daysRemaining === 1 ? '' : 's'}`;
+    }
+    if (!subscription.canWrite) {
+      return subscription.readOnlyReason === 'TRIAL_EXPIRED'
+        ? `La prueba finalizó el ${this.formatDate(subscription.trialEndsAt)}`
+        : 'La suscripción necesita reactivación';
+    }
+    return 'Suscripción activa';
+  }
+  formatDate(value: string | null): string {
+    if (!value) return 'fecha no disponible';
+    /*
+     * Una fecha sin hora se lee como fecha, no como instante.
+     *
+     * `new Date('2026-10-03')` la interpreta como medianoche UTC, y al
+     * imprimirla en la zona del navegador —cuatro horas por detrás— sale el 2
+     * de octubre. La fecha de corte de una suscripción no puede correrse un
+     * día por el huso de quien mira: se arma con las partes tal cual vienen.
+     */
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const fecha = soloFecha
+      ? new Date(
+          Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3])
+        )
+      : new Date(value);
+    return fecha.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  /**
+   * El precio va en la moneda del PLAN, que es dólares desde la migración 097.
+   *
+   * No es la moneda de la cartera de la empresa: un prestamista dominicano
+   * cobra en pesos y paga la suscripción en dólares, y confundirlas mostraba
+   * «RD$ 12.00» donde había doce dólares.
+   */
+  money(value: number, currency?: string): string {
+    return money(value ?? 0, currency ?? this.subscription?.currency ?? 'USD');
+  }
+}

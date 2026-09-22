@@ -1,0 +1,199 @@
+<section class="surface differences-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Sobrantes y faltantes</h2>
+      <p>
+        Cada diferencia abre un expediente con su origen, monto esperado, monto declarado y
+        desglose por denominación. Se resuelve explicando, decidiendo y cerrando con un registro
+        compensatorio: nunca editando ni borrando el movimiento que la originó.
+      </p>
+    </div>
+  </div>
+
+  @if (error) {
+    <app-api-error class="form-error-block" [error]="error" />
+  }
+
+  <div class="differences-filters">
+    <label>
+      <span>Estado</span>
+      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
+        <option value="">Todos</option>
+        <option value="PENDING_EXPLANATION">Pendiente de explicación</option>
+        <option value="UNDER_REVIEW">En revisión</option>
+        <option value="JUSTIFIED">Justificada</option>
+        <option value="APPROVED">Aprobada</option>
+        <option value="REJECTED">Rechazada</option>
+        <option value="ESCALATED">Escalada</option>
+        <option value="CLOSED">Cerrada</option>
+      </select>
+    </label>
+    <label>
+      <span>Origen</span>
+      <select [ngModel]="originFilter" (ngModelChange)="originFilterChanged.emit($event)">
+        <option value="">Todos</option>
+        <option value="CASHIER_CLOSURE">Cuadre del cajero</option>
+        <option value="OFFICER_CLOSURE">Cuadre del oficial</option>
+        <option value="VAULT_CLOSURE">Cierre de bóveda</option>
+        <option value="SURPRISE_AUDIT">Arqueo sorpresa</option>
+        <option value="CASH_TRANSFER">Transferencia de efectivo</option>
+        <option value="DENOMINATION_COUNT">Conteo de denominaciones</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (differences.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>FECHA</th>
+            <th>ORIGEN</th>
+            <th>RESPONSABLE</th>
+            <th>ESPERADO</th>
+            <th>DECLARADO</th>
+            <th>DIFERENCIA</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (difference of differences; track difference.id) {
+            <tr>
+              <td>
+                <strong>{{ difference.operationalDate }}</strong>
+                <small class="cell-subtle">{{ difference.branchName }}</small>
+              </td>
+              <td>
+                {{ originLabel(difference.origin) }}
+                <small class="cell-subtle">
+                  {{ classificationLabel(difference.classification) }}
+                </small>
+              </td>
+              <td>{{ difference.responsibleName }}</td>
+              <td class="amount">{{ difference.expectedAmount }}</td>
+              <td class="amount">{{ difference.declaredAmount }}</td>
+              <td class="amount" [attr.data-kind]="difference.differenceType">
+                {{ difference.differenceType === 'SHORTAGE' ? '−' : '+' }}{{ difference.amount }}
+                <small class="cell-subtle">{{ difference.currency }}</small>
+              </td>
+              <td>
+                <app-status-badge [value]="difference.status" />
+                @if (difference.withinTolerance) {
+                  <small class="cell-subtle">Dentro de tolerancia</small>
+                }
+                @if (awaitingAdditionalApproval(difference)) {
+                  <small class="approval-note">
+                    <lucide-icon [img]="icons.ShieldAlert" [size]="12" />
+                    Requiere aprobación adicional
+                  </small>
+                }
+              </td>
+              <td class="row-actions">
+                <button class="button secondary small" type="button"
+                  (click)="detailRequested.emit(difference)">Ver</button>
+                @if (rowActions(difference).length) {
+                  <app-row-actions-menu
+                    label="Más acciones sobre la diferencia"
+                    [actions]="rowActions(difference)"
+                    (selected)="onRowAction(difference, $event)" />
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body">
+      <p class="empty-note">
+        <lucide-icon [img]="icons.Scale" [size]="16" />
+        No hay sobrantes ni faltantes registrados.
+      </p>
+    </div>
+  }
+
+  @if (loadingDetail) {
+    <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+  } @else if (detail) {
+    <div class="difference-detail">
+      <div class="detail-header">
+        <h3>
+          {{ originLabel(detail.origin) }} · {{ detail.operationalDate }}
+        </h3>
+        <button class="button secondary small" type="button" (click)="detailClosed.emit()">
+          <lucide-icon [img]="icons.X" [size]="14" /> Cerrar
+        </button>
+      </div>
+
+      <dl class="detail-grid">
+        <div>
+          <dt>Responsable</dt>
+          <dd>{{ detail.responsibleName }}</dd>
+        </div>
+        <div>
+          <dt>Revisor</dt>
+          <dd>{{ detail.reviewerName ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>Clasificación</dt>
+          <dd>{{ classificationLabel(detail.classification) }}</dd>
+        </div>
+        <div>
+          <dt>Cuenta contable</dt>
+          <dd>{{ detail.accountingAccountCode ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>Movimiento compensatorio</dt>
+          <dd>{{ detail.compensationVaultMovementId ?? '—' }}</dd>
+        </div>
+      </dl>
+
+      @if (detail.explanation) {
+        <p class="detail-note"><strong>Explicación:</strong> {{ detail.explanation }}</p>
+      }
+      @if (detail.resolution) {
+        <p class="detail-note"><strong>Resolución:</strong> {{ detail.resolution }}</p>
+      }
+
+      @if (detail.lines.length) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>DENOMINACIÓN</th>
+                <th>ESPERADO</th>
+                <th>DECLARADO</th>
+                <th>DIFERENCIA</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of detail.lines; track line.denominationId) {
+                <tr>
+                  <td>{{ +line.faceValue | money:line.currency }}</td>
+                  <td class="amount">{{ line.expectedQuantity }}</td>
+                  <td class="amount">{{ line.declaredQuantity }}</td>
+                  <td class="amount" [class.mismatch]="line.differenceQuantity !== 0">
+                    {{ line.differenceQuantity }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <ol class="difference-timeline">
+        @for (event of detail.events; track event.createdAt) {
+          <li>
+            <strong>{{ statusLabel(event.nextStatus ?? event.eventType) }}</strong>
+            <span>{{ event.actorName }} · {{ event.createdAt | appDate:'dateTime' }}</span>
+            @if (event.notes) { <p>{{ event.notes }}</p> }
+          </li>
+        }
+      </ol>
+    </div>
+  }
+</section>

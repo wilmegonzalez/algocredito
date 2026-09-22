@@ -1,0 +1,330 @@
+---
+- name: Instalar ClamAV, daemon, actualizador y clamdscan
+  ansible.builtin.apt:
+    name:
+      - clamav
+      - clamav-daemon
+      - clamav-freshclam
+      - clamdscan
+    state: present
+
+- name: Confirmar binarios ClamAV instalados
+  ansible.builtin.command:
+    argv: [/usr/bin/test, -x, "{{ item }}"]
+  loop:
+    - /usr/bin/freshclam
+    - /usr/bin/clamdscan
+  changed_when: false
+
+- name: Permitir acceso del servicio al socket ClamAV
+  ansible.builtin.user:
+    name: "{{ app_app_user }}"
+    groups: clamav
+    append: true
+
+- name: Configurar permisos, límites y timeouts de clamd
+  ansible.builtin.lineinfile:
+    path: "{{ app_clamav_config_path }}"
+    regexp: "^{{ item.key }}\\s"
+    line: "{{ item.key }} {{ item.value }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { key: "LocalSocketGroup", value: "clamav" }
+    - { key: "LocalSocketMode", value: "660" }
+    - { key: "MaxFileSize", value: "{{ app_max_upload_bytes }}" }
+    - { key: "StreamMaxLength", value: "{{ app_max_upload_bytes }}" }
+    - { key: "MaxScanSize", value: "{{ (app_max_upload_bytes | int) * 2 }}" }
+    - { key: "CommandReadTimeout", value: "30" }
+    - { key: "ReadTimeout", value: "120" }
+    - { key: "SendBufTimeout", value: "5000" }
+    - { key: "SelfCheck", value: "3600" }
+  register: app_clamav_config_changes
+
+- name: Detectar LocalSocket real configurado por Debian
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/awk
+      - '$1 == "LocalSocket" { print $2; exit }'
+      - "{{ app_clamav_config_path }}"
+  register: app_clamav_socket_result
+  changed_when: false
+
+- name: Validar LocalSocket detectado
+  ansible.builtin.assert:
+    that:
+      - app_clamav_socket_result.stdout | length > 1
+      - app_clamav_socket_result.stdout is match("^/")
+    fail_msg: LocalSocket no existe o no es una ruta absoluta en clamd.conf.
+
+- name: Guardar LocalSocket detectado
+  ansible.builtin.set_fact:
+    app_clamav_socket: "{{ app_clamav_socket_result.stdout }}"
+    app_clamav_config_changed: >-
+      {{ app_clamav_config_changes.results
+         | selectattr('changed') | list | length > 0 }}
+
+- name: Instalar bootstrap idempotente de firmas ClamAV
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/clamav-signature-bootstrap.sh"
+    dest: "{{ app_scripts_root }}/clamav-signature-bootstrap.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Comprobar bases main y daily antes de iniciar daemon
+  ansible.builtin.command:
+    argv:
+      - "{{ app_scripts_root }}/clamav-signature-bootstrap.sh"
+      - --database
+      - "{{ app_clamav_database_path }}"
+      - --check-only
+  register: app_clamav_signatures_before
+  changed_when: false
+  failed_when: app_clamav_signatures_before.rc not in [0, 1]
+
+- name: Recuperar firmas iniciales incompletas
+  when: app_clamav_signatures_before.rc != 0
+  block:
+    - name: Detener freshclam para evitar lock durante descarga inicial
+      ansible.builtin.service:
+        name: clamav-freshclam
+        state: stopped
+
+    - name: Descargar main y daily con reintentos controlados
+      ansible.builtin.command:
+        argv:
+          - "{{ app_scripts_root }}/clamav-signature-bootstrap.sh"
+          - --database
+          - "{{ app_clamav_database_path }}"
+          - --freshclam
+          - /usr/bin/freshclam
+          - --attempts
+          - "{{ app_clamav_freshclam_attempts | default(6) | string }}"
+          - --delay-seconds
+          - "{{ app_clamav_freshclam_retry_delay_seconds | default(10) | string }}"
+      register: app_freshclam_initial
+      changed_when: true
+  always:
+    - name: Restaurar actualización continua de firmas
+      ansible.builtin.service:
+        name: clamav-freshclam
+        state: started
+        enabled: true
+
+- name: Mantener freshclam habilitado en ejecuciones sanas
+  ansible.builtin.service:
+    name: clamav-freshclam
+    state: started
+    enabled: true
+
+- name: Confirmar main y daily legibles y no vacías para usuario clamav
+  ansible.builtin.shell: |
+    set -Eeuo pipefail
+    valid_family() {
+      local family="$1" candidate
+      for candidate in \
+        {{ app_clamav_database_path | quote }}/"$family".cvd \
+        {{ app_clamav_database_path | quote }}/"$family".cld; do
+        if [[ -f "$candidate" && -s "$candidate" && -r "$candidate" ]]; then
+          printf '%s\n' "$candidate"
+          return 0
+        fi
+      done
+      echo "Base $family ausente, vacía o ilegible para clamav." >&2
+      return 1
+    }
+    valid_family main
+    valid_family daily
+  args:
+    executable: /bin/bash
+  become_user: clamav
+  register: app_clamav_signature_files
+  changed_when: false
+
+- name: Consultar antigüedad de firmas daily
+  ansible.builtin.find:
+    paths: "{{ app_clamav_database_path }}"
+    patterns: [daily.cvd, daily.cld]
+    file_type: file
+  register: app_clamav_daily_signatures
+
+- name: Validar vigencia de firmas daily
+  ansible.builtin.assert:
+    that:
+      - app_clamav_daily_signatures.matched | int > 0
+      - >-
+        (ansible_date_time.epoch | int)
+        - ((app_clamav_daily_signatures.files
+            | map(attribute='mtime') | max) | int)
+        <= (app_clamav_max_signature_age_hours | int) * 3600
+    fail_msg: >-
+      Las firmas daily de ClamAV están ausentes o superan
+      {{ app_clamav_max_signature_age_hours }} horas.
+
+- name: Iniciar daemon solo después de validar firmas
+  block:
+    - name: Habilitar o reiniciar clamav-daemon
+      ansible.builtin.service:
+        name: clamav-daemon
+        state: "{{ app_clamav_config_changed | ternary('restarted', 'started') }}"
+        enabled: true
+
+    - name: Esperar LocalSocket detectado
+      ansible.builtin.wait_for:
+        path: "{{ app_clamav_socket }}"
+        state: present
+        timeout: "{{ app_clamav_socket_timeout_seconds | default(30) }}"
+
+    - name: Confirmar que LocalSocket es un socket Unix
+      ansible.builtin.stat:
+        path: "{{ app_clamav_socket }}"
+      register: app_clamav_socket_stat
+
+    - name: Validar tipo de LocalSocket
+      ansible.builtin.assert:
+        that:
+          - app_clamav_socket_stat.stat.exists
+          - app_clamav_socket_stat.stat.issock | default(false)
+        fail_msg: La ruta LocalSocket existe, pero no es un socket Unix.
+  rescue:
+    - name: Recoger estado completo de clamav-daemon
+      ansible.builtin.command:
+        argv: [systemctl, status, clamav-daemon, --no-pager, --full]
+      register: app_clamav_daemon_status
+      changed_when: false
+      failed_when: false
+
+    - name: Recoger resultado y condiciones systemd
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - show
+          - clamav-daemon
+          - --property=LoadState,ActiveState,SubState,Result,ExecMainStatus,ConditionResult,AssertResult
+          - --no-pager
+      register: app_clamav_daemon_conditions
+      changed_when: false
+      failed_when: false
+
+    - name: Recoger últimas líneas del journal ClamAV
+      ansible.builtin.command:
+        argv: [journalctl, -u, clamav-daemon, -n, "80", --no-pager]
+      register: app_clamav_daemon_journal
+      changed_when: false
+      failed_when: false
+
+    - name: Recoger estado de main y daily
+      ansible.builtin.shell: |
+        set -o pipefail
+        for family in main daily; do
+          for extension in cvd cld; do
+            file={{ app_clamav_database_path | quote }}/"$family.$extension"
+            if [[ -e "$file" ]]; then
+              stat -c '%n tamaño=%s permisos=%A propietario=%U:%G' "$file"
+            fi
+          done
+        done
+      args:
+        executable: /bin/bash
+      register: app_clamav_database_diagnostic
+      changed_when: false
+      failed_when: false
+
+    - name: Mostrar diagnóstico de clamav-daemon
+      ansible.builtin.debug:
+        msg:
+          - "LocalSocket detectado: {{ app_clamav_socket }}"
+          - "Condiciones systemd: {{ app_clamav_daemon_conditions.stdout | default('sin salida') }}"
+          - "Estado: {{ app_clamav_daemon_status.stdout | default('sin salida') }}"
+          - "Firmas: {{ app_clamav_database_diagnostic.stdout | default('sin salida') }}"
+          - "Journal: {{ app_clamav_daemon_journal.stdout | default('sin salida') }}"
+
+    - name: Detener instalación con causa visible de ClamAV
+      ansible.builtin.fail:
+        msg: >-
+          clamav-daemon no creó {{ app_clamav_socket }}.
+          Revisa arriba ConditionResult, main/daily, systemctl status y journal.
+
+- name: Validar acceso del servicio a carpetas privadas
+  ansible.builtin.command:
+    argv: [/usr/bin/test, "-{{ item.permission }}", "{{ item.path }}"]
+  become_user: "{{ app_app_user }}"
+  changed_when: false
+  loop:
+    - { path: "{{ app_storage_root }}/tmp", permission: "r" }
+    - { path: "{{ app_storage_root }}/tmp", permission: "w" }
+    - { path: "{{ app_storage_root }}/tmp", permission: "x" }
+    - { path: "{{ app_storage_root }}/private-files", permission: "r" }
+    - { path: "{{ app_storage_root }}/private-files", permission: "w" }
+    - { path: "{{ app_storage_root }}/private-files", permission: "x" }
+
+- name: Confirmar acceso del usuario de aplicación al socket
+  ansible.builtin.command:
+    argv: [/usr/bin/test, "-{{ item }}", "{{ app_clamav_socket }}"]
+  become_user: "{{ app_app_user }}"
+  changed_when: false
+  loop: [r, w]
+
+- name: Probar ClamAV como usuario de aplicación
+  block:
+    - name: Crear archivo limpio controlado
+      ansible.builtin.copy:
+        dest: "{{ app_storage_root }}/tmp/clamav-clean-check.txt"
+        content: "AlgoCredito ClamAV clean health check\n"
+        owner: "{{ app_app_user }}"
+        group: "{{ app_app_group }}"
+        mode: "0600"
+
+    - name: Crear archivo EICAR controlado
+      ansible.builtin.shell: |
+        set -Eeuo pipefail
+        printf '%s%s' \
+          'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' \
+          'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
+          > {{ app_storage_root | quote }}/tmp/clamav-eicar-check.txt
+        chmod 0600 {{ app_storage_root | quote }}/tmp/clamav-eicar-check.txt
+      args:
+        executable: /bin/bash
+      become_user: "{{ app_app_user }}"
+      changed_when: true
+
+    - name: Confirmar archivo limpio mediante socket real
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/clamdscan
+          - "--config-file={{ app_clamav_config_path }}"
+          - --no-summary
+          - --stream
+          - "{{ app_storage_root }}/tmp/clamav-clean-check.txt"
+      become_user: "{{ app_app_user }}"
+      changed_when: false
+
+    - name: Analizar archivo EICAR mediante socket real
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/clamdscan
+          - "--config-file={{ app_clamav_config_path }}"
+          - --no-summary
+          - --stream
+          - "{{ app_storage_root }}/tmp/clamav-eicar-check.txt"
+      become_user: "{{ app_app_user }}"
+      register: app_eicar_result
+      changed_when: false
+      failed_when: false
+
+    - name: Confirmar detección EICAR
+      ansible.builtin.assert:
+        that:
+          - app_eicar_result.rc == 1
+          - "'FOUND' in app_eicar_result.stdout"
+        fail_msg: ClamAV no detectó correctamente el archivo EICAR.
+  always:
+    - name: Eliminar archivos de prueba ClamAV
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ app_storage_root }}/tmp/clamav-clean-check.txt"
+        - "{{ app_storage_root }}/tmp/clamav-eicar-check.txt"

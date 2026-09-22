@@ -1,0 +1,9 @@
+<section class="identity-banner surface">
+  <span class="profile-avatar">{{ initials }}</span>
+  <div>
+    <span class="eyebrow">PERFIL ACTIVO</span>
+    <h2>{{ profile.name }}</h2>
+    <p>@{{ profile.username }} · {{ profile.email }}</p>
+  </div>
+  <span class="role-badge"><lucide-icon [img]="shieldCheck" [size]="15" /> {{ profile.roleName }}</span>
+</section>

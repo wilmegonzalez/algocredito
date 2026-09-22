@@ -1,0 +1,38 @@
+.audits-surface { margin-top: 24px; }
+
+.audits-filters {
+  display: flex;
+  gap: 12px;
+  padding: 0 20px 12px;
+
+  label { display: flex; flex-direction: column; gap: 4px; }
+  label > span { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
+  select { min-width: 200px; }
+}
+
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.amount.mismatch { color: var(--text-danger-muted); font-weight: 850; }
+.cell-subtle { display: block; color: var(--text-neutral-muted); }
+.locked-note { display: flex; align-items: center; gap: 4px; color: var(--text-warning-strong); }
+.empty-note { display: flex; align-items: center; gap: 8px; color: var(--text-neutral-muted); }
+
+.signature-panel {
+  margin: 0 20px 20px;
+  padding: 16px;
+  border: 1px solid var(--border-accent-border);
+  border-radius: 12px;
+  background: var(--bg-accent-surface);
+
+  h3 { margin: 0 0 6px; font-size: 13px; }
+  p { margin: 0 0 12px; color: var(--text-neutral-muted); }
+  label { display: flex; flex-direction: column; gap: 4px; }
+  label > span { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
+}
+
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

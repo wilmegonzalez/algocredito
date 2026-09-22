@@ -1,0 +1,115 @@
+/*
+  Filtros plegados.
+
+  Desplegados ocupan media pantalla antes de que se vea un dato. La mayoría
+  de las consultas salen con el período por omisión que ya trae el servidor,
+  así que el estado normal es cerrado, con el resumen del período a la vista
+  para que nadie tenga que abrirlos solo para saber qué está mirando.
+*/
+.report-filters { margin-bottom: 14px; }
+
+.filters-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 700 12px var(--font-display);
+  cursor: pointer;
+  text-align: left;
+}
+.filters-toggle:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: -2px; }
+/* Cuántos filtros hay puestos: sin esto, cerrado no se distingue de sin filtrar. */
+.filters-toggle em {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-accent-strong);
+  color: var(--text-neutral-surface);
+  font: 700 11px var(--font-body);
+  font-style: normal;
+}
+.filters-toggle small {
+  margin-left: auto;
+  color: var(--text-soft);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.filters-body { border-top: 1px solid var(--border); }
+.filters-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 26px 20px;
+}
+
+.report-search { width: 100%; max-width: 420px; margin: 0 0 14px; }
+
+/*
+  Resumen antes que la tabla: responde de un vistazo y quien solo quería la
+  cifra no baja a leer trescientas filas.
+*/
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  background: var(--bg-neutral-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.kpi-card small {
+  color: var(--text-soft);
+  font-size: 11px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.kpi-card strong {
+  font: 750 17px var(--font-display);
+  color: var(--text);
+  /* Cifras tabulares: las columnas de importes alinean al comparar. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Importes y cantidades a la derecha: así se comparan en vertical, que es
+   para lo que sirve una tabla de cifras. */
+.data-table th.numeric,
+.data-table td.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-skeleton { display: grid; gap: 9px; }
+.skeleton-row {
+  height: 34px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--bg-accent-subtle) 25%, var(--bg-accent-subtle) 37%, var(--bg-accent-subtle) 63%);
+  background-size: 400% 100%;
+  animation: report-row-shimmer 1.3s ease infinite;
+}
+@keyframes report-row-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row { animation: none; }
+}
+
+@media (max-width: 700px) {
+  .filters-toggle small { display: none; }
+  .filters-actions { padding: 0 18px 18px; }
+}

@@ -1,0 +1,46 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="open-title">
+    <div class="modal-header">
+      <div><h2 id="open-title">Abrir jornada</h2><p>El fondo inicial no se contabiliza como ingreso.</p></div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar apertura"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #openForm="ngForm" (ngSubmit)="submit(openForm)">
+      <div class="modal-body form-grid">
+        @if (fundingForCashierName) {
+          <div class="full form-note">Vas a entregar el fondo inicial a <strong>{{ fundingForCashierName }}</strong>. Esta caja queda a su cargo.</div>
+        }
+        <label class="full">Sucursal *
+          <select name="branchId" [(ngModel)]="opening.branchId" required>
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branches; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }} · {{ branch.currency }}</option>
+            }
+          </select>
+          <small>La caja la administra el sistema: no hace falta elegirla.</small>
+        </label>
+        @if (assignedCashier; as cashier) {
+          <div class="full form-note">
+            <strong>{{ cashier.cashierName }}</strong> tiene asignada {{ cashier.cashRegisterName }}.
+            Fondo inicial debe registrarse por denominaciones y confirmarse al recibirlo.
+          </div>
+          @if (!canFund) {
+            <div class="full form-warning">Un oficial autorizado debe preparar y entregar el fondo inicial.</div>
+          }
+        } @else {
+          <div class="full form-note">
+            La jornada abre sin fondo. El efectivo con el que arrancas se registra
+            después como movimiento «Fondo adicional» con sus denominaciones, para
+            que cada peso de la gaveta tenga origen y billetes.
+          </div>
+        }
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving || (!!assignedCashier && !canFund)">
+          {{ saving ? 'Preparando…' : (assignedCashier ? 'Preparar entrega' : 'Abrir jornada') }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>

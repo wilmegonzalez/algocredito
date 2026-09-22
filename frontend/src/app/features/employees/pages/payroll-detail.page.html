@@ -1,0 +1,244 @@
+<app-page-header
+  backLink="/nomina"
+  backLabel="Volver a nómina"
+  eyebrow="NÓMINA"
+  [title]="detail?.period?.name || 'Nómina'">
+  @if (detail) {
+    <p slot="description">
+      {{ detail.period.startsOn }} — {{ detail.period.endsOn }} ·
+      Pago el {{ detail.period.payDate }} · {{ detail.period.code }}
+    </p>
+  }
+  @if (detail) {
+    <div class="heading-actions">
+      <app-status-badge
+        [label]="statusLabel(detail.period.status)"
+        [tone]="detail.period.status === 'CLOSED' ? 'POSITIVE' : 'NEUTRAL'"
+      />
+      <!--
+        Los botones salen de `allowed`, que decide el servidor. Calcularlo
+        aquí dejaría ofrecer «Cerrar» sobre algo sin aprobar.
+      -->
+      @if (detail.allowed.calculate) {
+        <button class="button secondary" type="button" appModuleWriteAccess="payroll"
+          (click)="calculate()" [disabled]="working === 'calculate' || !canWrite">
+          <lucide-icon [img]="icons.Calculator" [size]="16" />
+          {{ working === 'calculate' ? 'Calculando…' : 'Calcular' }}
+        </button>
+      }
+      @if (detail.allowed.review) {
+        <button class="button secondary" type="button" appModuleWriteAccess="payroll"
+          (click)="review()" [disabled]="working === 'review' || !canWrite">Enviar a revisión</button>
+      }
+      @if (detail.allowed.approve) {
+        <button class="button primary" type="button" appModuleWriteAccess="payroll"
+          (click)="approve()" [disabled]="working === 'approve' || !canWrite">
+          <lucide-icon [img]="icons.CircleCheck" [size]="16" /> Aprobar
+        </button>
+      }
+      @if (detail.allowed.close) {
+        <button class="button primary" type="button" appModuleWriteAccess="payroll"
+          (click)="close()" [disabled]="working === 'close' || !canWrite">
+          <lucide-icon [img]="icons.Lock" [size]="16" /> Cerrar
+        </button>
+      }
+      @if (detail.items.length) {
+        <button class="button secondary" type="button" (click)="exportXlsx()"
+          [disabled]="downloading === 'xlsx'">
+          <lucide-icon [img]="icons.Download" [size]="16" />
+          {{ downloading === 'xlsx' ? 'Generando…' : 'Excel' }}
+        </button>
+      }
+      @if (detail.allowed.cancel) {
+        <button class="button danger" type="button" appModuleWriteAccess="payroll"
+          (click)="showCancel = true">
+          Anular
+        </button>
+      }
+    </div>
+  }
+</app-page-header>
+
+@if (loadError) {
+  <section class="surface">
+    <div class="load-error">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  </section>
+} @else if (loading) {
+  <section class="surface"><div class="skeleton-rows" role="status" aria-label="Cargando nómina"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></section>
+} @else if (detail) {
+  @if (detail.period.status === 'CLOSED') {
+    <section class="surface closed-note">
+      <lucide-icon [img]="icons.Lock" [size]="17" />
+      <div>
+        <strong>Nómina cerrada</strong>
+        <p>
+          Sus cifras quedaron fijas el {{ detail.period.closedAt | appDate:'short' }}
+          @if (detail.period.closedByName) { por {{ detail.period.closedByName }} }.
+          Un cambio de sueldo posterior no la altera. Para corregirla, anúlala
+          y crea otra. Cerrarla no registra su pago: el sistema no contabiliza
+          todavía el pago de nóminas, así que la obligación sigue pendiente en
+          Contabilidad hasta que ese flujo exista.
+        </p>
+      </div>
+    </section>
+  }
+  @if (detail.period.status === 'CANCELED') {
+    <section class="surface closed-note" data-tone="danger">
+      <lucide-icon [img]="icons.X" [size]="17" />
+      <div>
+        <strong>Nómina anulada</strong>
+        <p>{{ detail.period.cancelReason }}</p>
+      </div>
+    </section>
+  }
+
+  <section class="kpi-grid">
+    <article class="kpi-card">
+      <span>EMPLEADOS</span>
+      <strong>{{ detail.period.employeeCount }}</strong>
+    </article>
+    <article class="kpi-card">
+      <span>SALARIO BRUTO</span>
+      <strong>{{ money(detail.period.totalGross) }}</strong>
+    </article>
+    <article class="kpi-card">
+      <span>DEDUCCIONES</span>
+      <strong>{{ money(detail.period.totalDeductions) }}</strong>
+    </article>
+    <article class="kpi-card highlight">
+      <span>NETO A PAGAR</span>
+      <strong>{{ money(detail.period.totalNet) }}</strong>
+    </article>
+  </section>
+
+  <section class="surface">
+    @if (detail.items.length) {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Cargo</th>
+              <th class="numeric">Salario base</th>
+              <th class="numeric">Bruto</th>
+              <th class="numeric">Deducciones</th>
+              <th class="numeric">Neto</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of detail.items; track item.id) {
+              <tr>
+                <td>
+                  <strong>{{ employeeName(item) }}</strong>
+                  <small class="muted">{{ employeeCode(item) }}</small>
+                </td>
+                <td>{{ position(item) }}</td>
+                <td class="numeric money">{{ money(item.baseSalary) }}</td>
+                <td class="numeric money">{{ money(item.grossAmount) }}</td>
+                <td class="numeric money">{{ money(item.deductionsAmount) }}</td>
+                <td class="numeric money"><strong>{{ money(item.netAmount) }}</strong></td>
+                <td class="numeric">
+                  <button class="button ghost small" type="button" (click)="toggle(item.id)">
+                    {{ isExpanded(item.id) ? 'Ocultar' : 'Ver desglose' }}
+                  </button>
+                  <button class="button ghost small" type="button"
+                    (click)="downloadPayslip(item)"
+                    [disabled]="downloading === item.id"
+                    [title]="'Volante de pago de ' + employeeName(item)">
+                    {{ downloading === item.id ? 'Generando…' : 'Volante' }}
+                  </button>
+                </td>
+              </tr>
+              @if (isExpanded(item.id)) {
+                <tr class="breakdown-row">
+                  <td colspan="7">
+                    <div class="breakdown">
+                      <div>
+                        <h4>Ingresos</h4>
+                        <ul>
+                          @for (line of earnings(item); track line.id) {
+                            <li>
+                              <span>{{ line.label }}</span>
+                              <span class="money">{{ money(line.amount) }}</span>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                      <div>
+                        <h4>Deducciones</h4>
+                        @if (deductions(item).length) {
+                          <ul>
+                            @for (line of deductions(item); track line.id) {
+                              <li>
+                                <span>{{ line.label }}</span>
+                                <span class="money">{{ money(line.amount) }}</span>
+                              </li>
+                            }
+                          </ul>
+                        } @else {
+                          <p class="muted">Sin deducciones en este período.</p>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty-state">
+        <span class="empty-icon"><lucide-icon [img]="icons.Calculator" [size]="25" /></span>
+        <h3>Todavía no se ha calculado</h3>
+        <p>
+          Al calcular se toma el sueldo vigente de cada empleado activo y se
+          guarda una copia: lo que se pague aquí no cambiará aunque después
+          suba un salario.
+        </p>
+        @if (detail.allowed.calculate) {
+          <button class="button primary" type="button" appModuleWriteAccess="payroll"
+            (click)="calculate()" [disabled]="working === 'calculate' || !canWrite">
+            <lucide-icon [img]="icons.Calculator" [size]="16" /> Calcular nómina
+          </button>
+        }
+      </div>
+    }
+  </section>
+}
+
+@if (showCancel) {
+  <div class="modal-backdrop form-modal" (mousedown)="$event.target === $event.currentTarget && (showCancel = false)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="cancel-title">Anular la nómina</h2>
+          <p>Queda registrada como anulada, con el motivo. No se borra.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showCancel = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="form-grid">
+        <label class="full">Motivo *
+          <textarea name="cancelReason" [(ngModel)]="cancelReason"
+            [attr.minlength]="reasonMin" maxlength="1000" rows="3"
+            placeholder="Por qué se anula este período"></textarea>
+        </label>
+      </div>
+      @if (cancelError) { <div class="form-error">{{ cancelError }}</div> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showCancel = false">Cancelar</button>
+        <button class="button danger" type="button" appModuleWriteAccess="payroll"
+          (click)="cancel()"
+          [disabled]="!canWrite || working === 'cancel' || cancelReason.trim().length < reasonMin">
+          {{ working === 'cancel' ? 'Anulando…' : 'Anular nómina' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

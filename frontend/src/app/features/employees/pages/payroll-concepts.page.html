@@ -1,0 +1,342 @@
+<app-page-header
+  eyebrow="NÓMINA"
+  title="Conceptos de nómina"
+  description="Ingresos y deducciones que aplica tu empresa."
+>
+  @if (mayManage) {
+    <button class="button primary" type="button" appModuleWriteAccess="payroll" (click)="openCreate()">
+      <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo concepto
+    </button>
+  }
+</app-page-header>
+
+<!--
+  El aviso es deliberado: quien llega aquí esperando encontrar TSS y AFP ya
+  configurados tiene que saber por qué no están, o pensará que falta algo.
+-->
+<section class="notice">
+  <lucide-icon [img]="icons.Settings2" [size]="18" />
+  <div>
+    <strong>Los define tu empresa, no el sistema</strong>
+    <p>
+      El sistema no trae porcentajes de retención escritos. Cambian por ley,
+      difieren según el contrato y no son iguales en cada país: un número
+      fijado en el programa se vuelve un error silencioso el día que cambia.
+      Aquí defines los tuyos y el sistema los aplica.
+    </p>
+    @if (mayManage) {
+      <p>
+        ¿Empiezas de cero? Podemos crear los tres conceptos habituales de
+        República Dominicana —AFP, SFS e ISR— con sus porcentajes, topes y
+        tramos, para que los revises en vez de teclearlos. No toca ningún
+        concepto que ya exista.
+      </p>
+      <button class="button secondary" type="button" appModuleWriteAccess="payroll"
+        [disabled]="saving" (click)="applyPreset()">
+        <lucide-icon [img]="icons.Settings2" [size]="15" />
+        Crear los de República Dominicana
+      </button>
+      <p class="notice-warning">
+        <strong>Antes de liquidar la primera nómina, confirma las cifras.</strong>
+        La escala del ISR la publica la DGII y se reindexa; los topes de
+        cotización dependen del salario mínimo que fija el CNS. Son un punto de
+        partida, no una fuente oficial.
+      </p>
+    }
+  </div>
+</section>
+
+@if (loadError) {
+  <section class="surface">
+    <div class="load-error">
+      <span>{{ loadError }}</span>
+      <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  </section>
+} @else if (loading) {
+  <section class="surface"><div class="skeleton-rows" role="status" aria-label="Cargando conceptos"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></section>
+} @else if (concepts.length) {
+  @for (group of [
+    { title: 'Ingresos', items: earnings, hint: 'Se suman al bruto.' },
+    { title: 'Deducciones', items: deductions, hint: 'Se restan del bruto.' }
+  ]; track group.title) {
+    <section class="surface">
+      <div class="group-head">
+        <h2>{{ group.title }}</h2>
+        <span class="muted">{{ group.hint }}</span>
+      </div>
+      @if (group.items.length) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Concepto</th><th>Cálculo</th>
+                <th class="numeric">Valor</th><th class="numeric">Tope</th>
+                <th>Por omisión</th><th>Estado</th>
+                @if (mayManage) { <th></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (concept of group.items; track concept.id) {
+                <tr [class.inactive]="!concept.isActive">
+                  <td>
+                    <strong>{{ concept.name }}</strong>
+                    <small class="muted">{{ concept.code }}</small>
+                  </td>
+                  <td>{{ calculationLabel(concept.calculation) }}</td>
+                  <td class="numeric">{{ valueLabel(concept) }}</td>
+                  <td class="numeric">{{ capLabel(concept) }}</td>
+                  <td>{{ concept.appliesByDefault ? 'A todos' : 'Solo si se añade' }}</td>
+                  <td>{{ concept.isActive ? 'Activo' : 'Inactivo' }}</td>
+                  @if (mayManage) {
+                    <td class="numeric row-actions">
+                      <button class="button ghost small" type="button" appModuleWriteAccess="payroll"
+                        (click)="openEdit(concept)">Editar</button>
+                      <!--
+                        No hay «Eliminar» a propósito: las nóminas ya
+                        calculadas guardan una copia del concepto y borrarlo
+                        dejaría sin explicación una retención pasada.
+                        Desactivarlo deja de aplicarlo de aquí en adelante.
+                      -->
+                      <button class="button ghost small" type="button" appModuleWriteAccess="payroll"
+                        [disabled]="saving"
+                        (click)="toggleActive(concept)">
+                        {{ concept.isActive ? 'Desactivar' : 'Reactivar' }}
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">Todavía no hay conceptos de este tipo.</p>
+      }
+    </section>
+  }
+} @else {
+  <section class="surface">
+    <div class="empty-state">
+      <span class="empty-icon"><lucide-icon [img]="icons.Settings2" [size]="25" /></span>
+      <h3>Aún no has definido conceptos</h3>
+      <p>
+        Sin conceptos, la nómina paga el salario ordinario y nada más. Añade
+        los que use tu empresa: retenciones de ley, bonos, horas extras.
+      </p>
+      @if (mayManage) {
+        <button class="button primary" type="button" appModuleWriteAccess="payroll" (click)="openCreate()">
+          <lucide-icon [img]="icons.Plus" [size]="16" /> Nuevo concepto
+        </button>
+      }
+    </div>
+  </section>
+}
+
+@if (showForm) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="concept-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="concept-title">{{ editing ? 'Editar concepto' : 'Nuevo concepto' }}</h2>
+          <p>Cambiarlo no altera las nóminas ya calculadas: guardan su copia.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showForm = false" aria-label="Cerrar" data-dialog-close>
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <!--
+        Los campos y la escala van dentro del mismo bloque
+        desplazable. Cuando la escala era hermana del formulario
+        quedaba fuera de la única región con scroll, y el modal
+        —que recorta por diseño— se comía la calculadora y los
+        botones en cualquier pantalla baja.
+      -->
+      <div class="panel-body concept-body">
+      <div class="form-grid">
+        <label>Código *
+          <input name="code" [(ngModel)]="form.code" maxlength="40"
+            placeholder="Ej.: TSS_SALUD">
+        </label>
+        <label>Nombre *
+          <input name="name" [(ngModel)]="form.name" maxlength="120"
+            placeholder="Ej.: Seguro de salud">
+        </label>
+        <label>Tipo
+          <select name="kind" [(ngModel)]="form.kind">
+            <option value="EARNING">Ingreso (suma)</option>
+            <option value="DEDUCTION">Deducción (resta)</option>
+          </select>
+        </label>
+        <label>Cómo se calcula
+          <select name="calculation" [(ngModel)]="form.calculation"
+            (ngModelChange)="onCalculationChange()">
+            @for (item of calculations; track item.value) {
+              <option [value]="item.value">{{ item.label }}</option>
+            }
+          </select>
+        </label>
+        @if (!isScale) {
+          <label>Valor *
+            <input name="value" type="number" min="0" step="0.0001" [(ngModel)]="form.value">
+          </label>
+        }
+        <label>
+          Tope del resultado
+          <input name="capAmount" type="number" min="0" step="0.01" [(ngModel)]="form.capAmount">
+          <small class="muted">Opcional. Limita el importe que sale del cálculo.</small>
+        </label>
+        @if (hasBaseCap) {
+          <label>
+            Tope del salario que cotiza
+            <input name="baseCapAmount" type="number" min="0" step="0.01"
+              [(ngModel)]="form.baseCapAmount">
+            <small class="muted">
+              Mensual. Es el techo que fija la ley sobre el salario, no sobre
+              el resultado. Se ajusta solo si la nómina es quincenal o semanal.
+            </small>
+          </label>
+          <label class="full">
+            Descontar de la base
+            <input name="baseExcludeCodesText" [(ngModel)]="form.baseExcludeCodesText"
+              placeholder="Ej.: AFP, SFS">
+            <small class="muted">
+              Códigos de deducciones que se restan antes de calcular. El
+              impuesto sobre la renta no grava el bruto, sino el bruto menos
+              la seguridad social.
+            </small>
+          </label>
+        }
+        <label class="checkbox">
+          <input type="checkbox" name="appliesByDefault" [(ngModel)]="form.appliesByDefault">
+          Aplicar a todos los empleados
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" name="isActive" [(ngModel)]="form.isActive">
+          Activo
+        </label>
+        <label class="full">Notas
+          <textarea name="notes" [(ngModel)]="form.notes" maxlength="1000" rows="2"></textarea>
+        </label>
+      </div>
+      @if (isScale) {
+        <section class="brackets">
+          <header class="brackets-header">
+            <div>
+              <h3>Tramos de la escala</h3>
+              <p class="muted">
+                Cada tramo dice desde qué monto aplica, qué porcentaje se cobra
+                sobre el excedente, y qué importe fijo arrastran los anteriores.
+              </p>
+            </div>
+            <label class="period">
+              Escrita al
+              <select name="bracketPeriod" [(ngModel)]="form.bracketPeriod">
+                <option value="ANNUAL">Año</option>
+                <option value="MONTHLY">Mes</option>
+              </select>
+            </label>
+          </header>
+
+          <div class="tscroll">
+            <table class="brackets-table">
+              <thead>
+                <tr>
+                  <th>Desde</th>
+                  <th>% sobre el excedente</th>
+                  <th>Importe fijo acumulado</th>
+                  <th class="right">Quitar</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (bracket of form.brackets; track $index) {
+                  <tr>
+                    <td>
+                      <input type="number" min="0" step="0.01"
+                        [name]="'bracketFrom' + $index"
+                        [(ngModel)]="bracket.from">
+                    </td>
+                    <td>
+                      <input type="number" min="0" max="100" step="0.01"
+                        [name]="'bracketRate' + $index"
+                        [(ngModel)]="bracket.rate">
+                    </td>
+                    <td>
+                      <input type="number" min="0" step="0.01"
+                        [name]="'bracketFixed' + $index"
+                        [(ngModel)]="bracket.fixed">
+                      @if (fixedMismatch($index); as aviso) {
+                        <small class="field-hint">{{ aviso }}</small>
+                      }
+                    </td>
+                    <td class="right">
+                      <button type="button" class="button ghost"
+                        [disabled]="form.brackets.length <= 1"
+                        (click)="removeBracket($index)"
+                        [attr.aria-label]="'Quitar el tramo ' + ($index + 1)">
+                        <lucide-icon [img]="icons.X" [size]="14" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <button type="button" class="button secondary" (click)="addBracket()">
+            <lucide-icon [img]="icons.Plus" [size]="14" /> Agregar tramo
+          </button>
+
+          @for (warning of bracketWarnings; track warning) {
+            <p class="field-warning">{{ warning }}</p>
+          }
+
+          <div class="preview">
+            <label>
+              Comprobar con un sueldo mensual de
+              <input name="previewBase" type="number" min="0" step="0.01"
+                [(ngModel)]="previewBase" placeholder="Ej.: 110000">
+            </label>
+            @if (preview.bracket) {
+              <p class="preview-result">
+                Retendría <strong>{{ money(preview.monthlyAmount) }}</strong> al mes
+                <span class="muted">({{ money(preview.amount) }} al año)</span>.
+              </p>
+              <p class="muted">
+                @if (form.bracketPeriod === 'ANNUAL') {
+                  La escala es anual, así que ese sueldo se multiplica por 12
+                  ({{ money(preview.base) }}) antes de aplicarla.
+                }
+                Cae en el tramo desde {{ money(preview.bracket.from) }},
+                que cobra {{ preview.bracket.rate }} % sobre el excedente.
+              </p>
+              <p class="muted">
+                Es una comprobación de la tabla, no la retención real. La real
+                se calcula sobre el sueldo menos las cotizaciones que hayas
+                marcado como excluidas, así que saldrá algo menor.
+              </p>
+            } @else if (previewBase !== null && previewBase > 0) {
+              <p class="preview-result">No retendría nada.</p>
+              <p class="muted">
+                Ese sueldo
+                @if (form.bracketPeriod === 'ANNUAL') {
+                  ({{ money(preview.base) }} al año)
+                }
+                queda por debajo del primer tramo que cobra algo.
+              </p>
+            }
+          </div>
+        </section>
+      }
+      </div>
+      @if (formError) { <div class="form-error">{{ formError }}</div> }
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showForm = false">Cancelar</button>
+        <button class="button primary" type="button" appModuleWriteAccess="payroll"
+          (click)="save()" [disabled]="saving || !canManage">
+          {{ saving ? 'Guardando…' : 'Guardar concepto' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,40 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal reset-modal" role="dialog" aria-modal="true" aria-labelledby="mfa-reset-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="mfa-reset-title">Restablecer autenticación multifactor</h2>
+        <p>Invalidará el autenticador, los códigos de recuperación y las sesiones de {{ member.name }}.</p>
+      </div>
+      <button class="close-button" type="button" (click)="close()" aria-label="Cerrar restablecimiento MFA">
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <form #mfaResetForm="ngForm" (ngSubmit)="submit(mfaResetForm)">
+      <div class="form-grid">
+        <label class="full">Motivo obligatorio *
+          <textarea name="mfaResetReason" [(ngModel)]="model.reason"
+            required minlength="10" maxlength="500"></textarea>
+        </label>
+        <label>Tu contraseña *
+          <input name="mfaResetPassword" type="password" [(ngModel)]="model.currentPassword"
+            required autocomplete="current-password">
+        </label>
+        <label>Tu código de autenticación
+          <input name="mfaResetCode" [(ngModel)]="model.code" pattern="[0-9]{6}"
+            maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+        </label>
+        <div class="reset-warning full">
+          <lucide-icon [img]="icons.ShieldCheck" [size]="17" />
+          <span>Si la empresa exige autenticación multifactor, deberá registrarla nuevamente en el próximo inicio.</span>
+        </div>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="close()">Cancelar</button>
+        <button class="button danger" [disabled]="resetting || mfaResetForm.invalid">
+          {{ resetting ? 'Restableciendo…' : 'Restablecer autenticación' }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

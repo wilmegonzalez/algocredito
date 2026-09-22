@@ -1,0 +1,33 @@
+    <section class="coordinate-view" aria-label="Vista de ubicación">
+      <div class="coordinate-map" aria-hidden="true">
+        <span class="grid-lines"></span>
+        <lucide-icon [img]="icons.MapPin" [size]="24" />
+      </div>
+      <div class="coordinate-info">
+        <strong>{{ record.locationLabel }}</strong>
+        <small>{{ address }}</small>
+        <code>{{ coordinates }}</code>
+        @if (record.coordinatesRestricted) {
+          <em>Coordenada aproximada según tus permisos.</em>
+        }
+      </div>
+      <div class="coordinate-actions">
+        <button type="button" [disabled]="!hasCoordinates" (click)="copyCoordinates()">
+          <lucide-icon [img]="icons.Copy" [size]="14" />
+          {{ copied ? 'Copiada' : 'Copiar' }}
+        </button>
+        @if (canOpenExternalMap) {
+          <a [href]="externalMapUrl" target="_blank" rel="noopener noreferrer"
+            aria-label="Abrir esta ubicación en OpenStreetMap">
+            <lucide-icon [img]="icons.ExternalLink" [size]="14" />
+            Abrir mapa
+          </a>
+        }
+      </div>
+      @if (!canOpenExternalMap) {
+        <p class="privacy-note">
+          El mapa externo está deshabilitado. Un propietario puede habilitar
+          OpenStreetMap en Configuración de geolocalización.
+        </p>
+      }
+    </section>

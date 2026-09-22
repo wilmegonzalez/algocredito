@@ -1,0 +1,79 @@
+<div class="modal-backdrop" (mousedown)="backdrop($event)">
+  <section class="modal receipt-modal" role="dialog" aria-modal="true"
+    aria-labelledby="receipt-title" appAccessibleDialog>
+    <div class="modal-header">
+      <div>
+        @if (justRegistered; as payment) {
+          <span class="eyebrow success"><lucide-icon [img]="icons.CircleCheck" [size]="14" /> PAGO REGISTRADO CORRECTAMENTE</span>
+          <h2 id="receipt-title">{{ payment.receiptNumber }} · {{ registeredAmount }}</h2>
+          <p>{{ payment.clientName }} · {{ payment.loanNumber }}. El recibo ya es inmutable: solo podrá anularse.</p>
+        } @else {
+          <span class="eyebrow">COMPROBANTE INMUTABLE</span>
+          <h2 id="receipt-title">Recibo {{ receipt?.receiptNumber }}</h2>
+          <p>Así se verá impreso y descargado en PDF.</p>
+        }
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()"
+        aria-label="Cerrar" data-dialog-close>
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+
+    @if (loading) {
+      <div class="receipt-loading">Cargando recibo…</div>
+    } @else if (error) {
+      <div class="form-error receipt-error" role="alert">{{ error }}</div>
+    } @else if (documentUrl) {
+      <!--
+        El mismo documento que se imprime y se descarga.
+        
+        `allow-same-origin` es imprescindible, no un permiso de más: un
+        `blob:` pertenece al origen que lo creó, y un `sandbox` vacío da al
+        iframe un origen opaco que no puede leerlo. El resultado era un marco
+        en blanco mientras imprimir y descargar sí funcionaban, porque esos
+        dos no pasan por el iframe.
+        
+        Sigue sin `allow-scripts`, que es lo que importa: sin él no se ejecuta
+        nada dentro del marco. Combinar ambos sería lo peligroso —un documento
+        podría salirse de su propio aislamiento—; por separado, `allow-same-origin`
+        solo permite leer el blob. Tampoco hay formularios, ventanas emergentes
+        ni navegación del documento principal.
+      -->
+      <iframe class="receipt-frame" title="Vista previa del recibo"
+        sandbox="allow-same-origin" [src]="documentUrl"></iframe>
+    }
+
+    @if (justRegistered) {
+      <!-- Resultado con siguiente paso: nadie se queda mirando un recibo sin saber qué hacer. -->
+      <div class="modal-actions result-actions">
+        <button type="button" class="button primary" (click)="printRequested.emit()" [disabled]="!receiptHtml">
+          <lucide-icon [img]="icons.Printer" [size]="15" /> Imprimir recibo
+        </button>
+        <button type="button" class="button secondary" (click)="showDocument()" [disabled]="!receiptHtml">Ver recibo</button>
+        <button type="button" class="button secondary" (click)="downloadRequested.emit()" [disabled]="!receipt || downloading">
+          <lucide-icon [img]="icons.FileDown" [size]="15" /> {{ downloading ? 'Descargando…' : 'PDF' }}
+        </button>
+        @if (canCreate) {
+          <button type="button" class="button secondary" (click)="anotherRequested.emit()">
+            <lucide-icon [img]="icons.Plus" [size]="15" /> Registrar otro pago
+          </button>
+        }
+        <button type="button" class="button ghost" (click)="homeRequested.emit()">
+          <lucide-icon [img]="icons.House" [size]="15" /> Volver al inicio
+        </button>
+      </div>
+    } @else {
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="printRequested.emit()"
+          [disabled]="!receiptHtml">
+          <lucide-icon [img]="icons.Printer" [size]="15" /> Imprimir
+        </button>
+        <button type="button" class="button primary" (click)="downloadRequested.emit()"
+          [disabled]="!receipt || downloading">
+          <lucide-icon [img]="icons.FileDown" [size]="15" />
+          {{ downloading ? 'Descargando…' : 'Descargar PDF' }}
+        </button>
+      </div>
+    }
+  </section>
+</div>

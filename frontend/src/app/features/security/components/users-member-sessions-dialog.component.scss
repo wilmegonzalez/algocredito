@@ -1,0 +1,11 @@
+.sessions-modal { width: min(100%, 650px); }
+.member-session-list { display: grid; gap: 9px; padding: 22px 26px 26px; }
+.member-session { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 13px; border: 1px solid var(--border); border-radius: 11px; }
+.member-session > span { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.member-session > div { display: grid; gap: 3px; min-width: 0; }
+.member-session strong { color: var(--text-accent-strong); font-size: 13px; }
+.member-session small { color: var(--text-neutral-muted); font-size: 11px; }
+@media (max-width: 700px) {
+  .member-session { grid-template-columns: auto 1fr; }
+  .member-session .button { grid-column: 1 / -1; }
+}

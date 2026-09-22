@@ -1,0 +1,156 @@
+@if (error) {
+  <div class="load-error" role="alert">
+    <span>{{ error }}</span>
+    <button class="button secondary" type="button" (click)="refreshRequested.emit()">Reintentar</button>
+  </div>
+}
+
+@if (view === 'operation') {
+  <section class="summary-toolbar" aria-label="Fecha del resumen de caja">
+    <div>
+      <strong>Operación diaria</strong>
+      @if (isOwner) {<small>Operación directa habilitada, sin autoaprobación.</small>}
+      @else {<small>Solo datos y acciones autorizados para tu función.</small>}
+    </div>
+    <label>
+      Fecha operativa
+      <input type="date" [(ngModel)]="summaryDate" [max]="summary?.currentOperationalDate || null" (change)="changeSummaryDate()">
+    </label>
+  </section>
+
+  @if (loading && !summary && !myActiveSession) {
+    <div class="skeleton" style="height:180px"></div>
+  } @else {
+    <section class="cash-console" aria-label="Estado operativo de caja">
+      <article class="cash-state" [class.needs-attention]="attentionCount > 0">
+        <div class="cash-state-heading">
+          <span class="summary-icon"><lucide-icon [img]="icons.BadgeDollarSign" [size]="21" /></span>
+          <div>
+            <small>MI CAJA</small>
+            @if (myActiveSession; as activeSession) {
+              <strong>{{ statusLabel(activeSession.status) }}</strong>
+              <p>{{ activeSession.cashRegisterName }} · {{ activeSession.currency }}</p>
+            } @else if (isOwner) {
+              <strong>Operación directa</strong><p>Puedes recibir cobros sin abrir jornada.</p>
+            } @else {
+              <strong>Sin jornada abierta</strong><p>{{ assignedRegister ? 'Confirma el fondo del oficial para comenzar.' : 'Abre una jornada para comenzar.' }}</p>
+            }
+          </div>
+        </div>
+        @if (myActiveSession; as activeSession) {
+          <button class="text-action" type="button" (click)="sessionSelected.emit(activeSession.id)">Ver jornada completa</button>
+        }
+      </article>
+
+      @if (!myActiveSession && !isOwner && (assignedRegister || openingDelivery)) {
+        <!--
+          Apertura: caja, sucursal, fecha y el fondo que espera recuento. Con
+          cajero asignado la caja se abre confirmando la entrega del oficial;
+          no hay apertura directa (regla de custodia, sin cambios).
+        -->
+        <article class="cash-opening" aria-label="Apertura de caja">
+          <dl>
+            <div><dt>Caja asignada</dt><dd>{{ assignedRegister?.name || 'Sin caja asignada' }}</dd></div>
+            <div><dt>Sucursal</dt><dd>{{ assignedRegister?.branchName || '—' }}</dd></div>
+            <div><dt>Fecha operativa</dt><dd>{{ (operationalDate || summary?.currentOperationalDate) ? ((operationalDate || summary!.currentOperationalDate) | appDate:'medium':true) : '—' }}</dd></div>
+            <div><dt>{{ openingDelivery ? 'Fondo entregado' : 'Fondo inicial' }}</dt>
+              <dd>{{ openingDelivery ? money(openingDelivery.amount, openingDelivery.currency) : 'Pendiente de entrega' }}</dd></div>
+          </dl>
+          @if (openingDelivery; as delivery) {
+            <p class="opening-step"><strong>Paso 1 de 1:</strong> cuenta el fondo {{ delivery.deliveryCode }} entregado por {{ delivery.officerName }} y confírmalo. La caja abre al confirmar.</p>
+            <button class="button primary opening-action" type="button" (click)="deliveryConfirmRequested.emit(delivery.id)">Abrir caja: confirmar fondo</button>
+          } @else if (assignedRegister) {
+            <p class="opening-step">Tu oficial de caja registra la entrega del fondo inicial. Cuando llegue, aparecerá aquí para contarla y abrir la caja.</p>
+          } @else {
+            <p class="opening-step">Pídele a tu oficial de caja que te asigne una caja; sin caja no se puede abrir la jornada.</p>
+          }
+        </article>
+      }
+
+      @if (cashSummary; as cash) {
+        <div class="cash-equation" aria-label="Efectivo esperado en gaveta">
+          <article><small>SALDO INICIAL</small><strong>{{ money(cash.opening, cash.currency) }}</strong></article>
+          <span class="operator" aria-hidden="true">+</span>
+          <article><small>ENTRADAS</small><strong class="positive">{{ money(cash.entries, cash.currency) }}</strong><p>Cobros en efectivo, fondos recibidos y otras entradas.</p></article>
+          <span class="operator" aria-hidden="true">−</span>
+          <article><small>SALIDAS</small><strong>{{ money(cash.outflows, cash.currency) }}</strong><p>Devoluciones, retiros y gastos.</p></article>
+          <span class="operator" aria-hidden="true">=</span>
+          <article class="result"><small>SALDO ESPERADO</small><strong>{{ money(cash.expected, cash.currency) }}</strong><p>Lo que debe haber en la gaveta.</p></article>
+        </div>
+      } @else {
+        <div class="cash-metrics">
+          <article><small>SALDO ACTUAL</small><strong>{{ money(cashBalance, myActiveSession?.currency || 'DOP') }}</strong><p>Efectivo esperado en caja.</p></article>
+          <article><small>ENTRADAS DE HOY</small><strong class="positive">{{ money(dayEntries, myActiveSession?.currency || 'DOP') }}</strong><p>Cobros y entradas confirmadas.</p></article>
+          <article><small>SALIDAS DE HOY</small><strong>{{ money(dayOutflows, myActiveSession?.currency || 'DOP') }}</strong><p>Retiros y egresos registrados.</p></article>
+          <article [class.needs-attention]="attentionCount > 0"><small>REQUIERE ATENCIÓN</small><strong>{{ attentionCount }}</strong><p>{{ attentionCount ? 'Hay diferencias o revisiones pendientes.' : 'Todo en orden.' }}</p></article>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="action-strip" aria-label="Acciones principales de caja">
+    @if (canCreatePayments) {<button class="button primary" type="button" (click)="paymentRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.ArrowDownLeft" [size]="17" /> Recibir</button>}
+    @if (myActiveSession && activeSessionOperable && canCreateMovements) {<button class="button secondary" type="button" (click)="movementRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.ArrowUpRight" [size]="17" /> Pagar / salida</button>}
+    @if (canRequestTransfers) {<button class="button secondary" type="button" (click)="transferRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.ArrowLeftRight" [size]="17" /> Transferir</button>}
+    @if (canRequestAudits) {<button class="button secondary" type="button" (click)="auditRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.Calculator" [size]="17" /> Arqueo</button>}
+    @if (myActiveSession && activeSessionOperable && canOperateSessions) {<button class="button secondary danger-action" type="button" (click)="closureRequested.emit()" [disabled]="loading">Cerrar caja</button>}
+    @if (canOpen && !myActiveSession) {<button class="button secondary" type="button" (click)="openingRequested.emit()" [disabled]="loading">Abrir jornada</button>}
+  </section>
+
+  <article class="surface recent-activity">
+    <div class="surface-header compact"><div><h2>Últimos movimientos</h2><p>Actividad reciente de tu jornada actual.</p></div><button class="text-action" type="button" (click)="myActiveSession && sessionSelected.emit(myActiveSession.id)" [disabled]="!myActiveSession">Ver todos</button></div>
+    <div class="movement-list">
+      @for (item of recentOperations; track item.id) {
+        <div class="movement-row">
+          <span class="movement-direction" [class.outflow]="item.direction === 'OUTFLOW'"><lucide-icon [img]="item.direction === 'OUTFLOW' ? icons.ArrowUpRight : icons.ArrowDownLeft" [size]="16" /></span>
+          <span><strong>{{ item.title }}</strong><small>{{ item.detail }}</small></span>
+          <strong [class.negative]="item.direction === 'OUTFLOW'">{{ item.direction === 'OUTFLOW' ? '−' : '+' }} {{ money(item.amount, item.currency) }}</strong>
+        </div>
+      } @empty {
+        <div class="compact-empty">@if (myActiveSession) {Todavía no hay movimientos en esta jornada.} @else {Abre una jornada para ver sus movimientos aquí.}</div>
+      }
+    </div>
+  </article>
+
+  @if (isOwner && summary && (summary.breakdown.branches.length || summary.breakdown.users.length || summary.breakdown.methods.length)) {
+    <details class="breakdown-details">
+      <summary>Reporte diario por sucursal, persona y método</summary>
+      <section class="breakdown-grid" aria-label="Distribución del cobro diario">
+        <article><h2>Por sucursal</h2>@for (item of summary.breakdown.branches; track item.key + item.currency) {<div><span>{{ item.name }} · {{ item.paymentCount }} pagos</span><strong>{{ money(item.total, item.currency) }}</strong></div>}</article>
+        <article><h2>Por persona</h2>@for (item of summary.breakdown.users; track item.key + item.currency) {<div><span>{{ item.name }} · {{ item.paymentCount }} pagos</span><strong>{{ money(item.total, item.currency) }}</strong></div>}</article>
+        <article><h2>Por método</h2>@for (item of summary.breakdown.methods; track item.key + item.currency) {<div><span>{{ item.name }} · {{ item.paymentCount }} pagos</span><strong>{{ money(item.total, item.currency) }}</strong></div>}</article>
+      </section>
+    </details>
+  }
+}
+
+@if (view === 'sessions') {
+  <section class="surface">
+    <div class="surface-header">
+      <div><h2>Jornadas e historial</h2><p>{{ sessions.length }} {{ sessions.length === 1 ? 'jornada encontrada' : 'jornadas encontradas' }}</p></div>
+      <label>Estado<select [(ngModel)]="statusFilter" (change)="changeStatusFilter()"><option value="">Todos</option>@for (status of statuses; track status) {<option [value]="status">{{ statusLabel(status) }}</option>}</select></label>
+    </div>
+    @if (loadingSessions) {<div class="surface-body"><div class="skeleton" style="height:210px"></div></div>}
+    @else if (sessions.length) {
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>SUCURSAL</th><th>CAJA</th><th>RESPONSABLE</th><th>FECHA OPERATIVA</th><th>FONDO INICIAL</th><th>ESTADO</th><th></th></tr></thead><tbody>
+        @for (item of sessions; track item.id) {
+          <tr tabindex="0" (click)="sessionSelected.emit(item.id)" (keydown.enter)="sessionSelected.emit(item.id)"><td><strong>{{ item.branchName }}</strong><small>{{ item.id.slice(0, 8) }}</small></td><td>{{ item.cashRegisterName }}<small>{{ item.currency }}</small></td><td>{{ item.responsibleUser }}</td><td>{{ item.operationalDate | appDate:'medium':true }}</td><td>{{ money(item.openingAmount, item.currency) }}</td><td><app-status-badge [value]="item.status" /></td><td><button class="button secondary small" type="button" (click)="$event.stopPropagation(); sessionSelected.emit(item.id)">Ver detalle</button></td></tr>
+        }
+      </tbody></table></div>
+    } @else {<app-empty-state [icon]="icons.BadgeDollarSign" title="No hay jornadas con estos filtros" message="Abre una jornada o cambia el estado seleccionado." />}
+  </section>
+}
+
+@if (view === 'administration') {
+  <section class="surface register-surface">
+    <div class="surface-header">
+      <div><h2>Cajas de las sucursales</h2><p>Administra ventanillas y monedas sin mezclar esta configuración con la operación diaria.</p></div>
+      @if (canManage) {<button class="button secondary" type="button" (click)="registerCreationRequested.emit()"><lucide-icon [img]="icons.Plus" [size]="16" /> Nueva caja</button>}
+    </div>
+    <div class="register-grid">
+      @for (register of registers; track register.id) {
+        <article><span class="status-dot" [class.inactive]="register.status !== 'ACTIVE'"></span><div><strong>{{ register.name }}</strong><p>{{ register.branchName }} · {{ register.currency }} · {{ register.registerType === 'PHYSICAL' ? 'Física' : 'Virtual' }}@if (register.status !== 'ACTIVE') { · {{ register.status === 'ARCHIVED' ? 'Archivada' : 'Inactiva' }}}</p></div>@if (register.isDefault) {<small>Predeterminada</small>}@if (canManage) {<app-row-actions-menu [actions]="registerActions(register)" [label]="'Acciones de ' + register.name" (selected)="registerActionSelected.emit({ action: $event, register })" />}</article>
+      } @empty {<div class="compact-empty">No hay cajas disponibles para tu alcance.</div>}
+    </div>
+  </section>
+}

@@ -1,0 +1,286 @@
+import type { ErrorRequestHandler } from 'express';
+import { ZodError } from 'zod';
+import { config } from '../config/environment.js';
+import { isDatabaseUnavailable } from '../database/connection.js';
+import type { AuthenticatedRequest } from '../../shared/types.js';
+import { databaseGuardMessage, isDomainGuardCode } from './database-guard-catalog.js';
+
+export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
+  if (error instanceof ZodError) {
+    const flattened = error.flatten();
+    res.status(400).json({
+      code: 'VALIDATION_ERROR',
+      message: 'Revisa los datos enviados.',
+      errors: flattened.fieldErrors,
+      globalErrors: flattened.formErrors
+    });
+    return;
+  }
+
+  const bodyError = error as {
+    status?: number;
+    type?: string;
+    code?: string;
+    message?: string;
+    details?: Record<string, unknown>;
+  };
+  if (bodyError.status === 400 && bodyError.type === 'entity.parse.failed') {
+    res.status(400).json({ message: 'El cuerpo JSON no es válido.' });
+    return;
+  }
+  /**
+   * Error controlado: lo construye el propio código con un `code` y un
+   * mensaje pensados para leerse.
+   *
+   * Incluye el rango 5xx a propósito. Un fallo de una dependencia externa
+   * —el servidor de correo de la empresa, por ejemplo— es un 502 y sigue
+   * siendo un mensaje que la persona necesita ver: antes caía al 500
+   * genérico y la pantalla solo decía "Ocurrió un error inesperado", con lo
+   * que nadie podía saber si era el host, el puerto o las credenciales.
+   */
+  if (
+    bodyError.status
+    && bodyError.status >= 400
+    && bodyError.status < 600
+    && bodyError.code
+    && bodyError.message
+  ) {
+    res.status(bodyError.status).json({
+      code: bodyError.code,
+      message: bodyError.message,
+      ...(bodyError.details ? { details: bodyError.details } : {}),
+      ...(bodyError.status >= 500
+        ? { requestId: String(res.locals.requestId ?? 'sin-id') }
+        : {})
+    });
+    return;
+  }
+  // Los errores del antivirus (503/504) ya los cubre el bloque anterior:
+  // son errores controlados con código y mensaje propios.
+
+  const pgError = error as {
+    code?: string;
+    constraint?: string;
+    routine?: string;
+    schema?: string;
+    table?: string;
+    column?: string;
+  };
+
+  /**
+   * La base no está disponible ahora mismo.
+   *
+   * Es distinto de un error de la aplicación: la petición no tenía nada
+   * malo y volver a intentarla tiene sentido. Decirlo como 503 con
+   * `Retry-After` permite que el cliente lo distinga de un fallo suyo y que
+   * un balanceador retire la instancia en vez de servir errores.
+   */
+  if (isDatabaseUnavailable(error)) {
+    console.error(
+      `[${String(res.locals.requestId ?? 'sin-id')}] PostgreSQL no disponible: `
+      + `${pgError.code ?? 'sin código'}`
+    );
+    res.setHeader('Retry-After', '5');
+    res.status(503).json({
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'El servicio no está disponible en este momento. '
+        + 'Vuelve a intentarlo en unos segundos.',
+      requestId: String(res.locals.requestId ?? 'sin-id')
+    });
+    return;
+  }
+  if (pgError.code === '23505') {
+    const conflicts: Record<string, { code: string; message: string; }> = {
+      users_normalized_email_key: {
+        code: 'EMAIL_ALREADY_REGISTERED',
+        message: 'Este correo electrónico ya está registrado.'
+      },
+      users_normalized_username_key: {
+        code: 'USERNAME_ALREADY_REGISTERED',
+        message: 'Este nombre de usuario ya está registrado.'
+      },
+      clients_tenant_normalized_email_key: {
+        code: 'CLIENT_EMAIL_ALREADY_REGISTERED',
+        message: 'Ya existe un cliente con este correo electrónico.'
+      },
+      clients_tenant_document_key: {
+        code: 'CLIENT_DOCUMENT_ALREADY_REGISTERED',
+        message: 'Ya existe un cliente con este número de documento.'
+      },
+      clients_tenant_passport_key: {
+        code: 'CLIENT_DOCUMENT_ALREADY_REGISTERED',
+        message: 'Ya existe un cliente con este número de documento.'
+      },
+      geolocation_current_client_label_key: {
+        code: 'GEOLOCATION_NAME_ALREADY_EXISTS',
+        message: 'Ya existe una ubicación vigente con ese nombre y tipo.'
+      }
+    };
+    const conflict = pgError.constraint ? conflicts[pgError.constraint] : undefined;
+    res.status(409).json(conflict ?? {
+      code: 'UNIQUE_CONSTRAINT_VIOLATION',
+      message: 'El valor indicado ya está registrado.'
+    });
+    return;
+  }
+  /*
+   * Exclusión (23P01): dos filas que no pueden convivir en el mismo rango.
+   *
+   * La restricción lleva el nombre de la regla —`OPERATIONAL_FUNCTION_OVERLAP_132`,
+   * una persona con dos funciones operativas vigentes a la vez— y ese nombre
+   * es el código que la pantalla ya sabe traducir. Sin esto caía al 500
+   * «Ocurrió un error inesperado» y nombrar a un Cajero que ya tenía otra
+   * función parecía una avería del servicio en vez de un conflicto que la
+   * persona puede resolver.
+   */
+  if (pgError.code === '23P01') {
+    const guard = pgError.constraint && isDomainGuardCode(pgError.constraint)
+      ? pgError.constraint
+      : '';
+    res.status(409).json({
+      code: guard || 'CONFLICTING_RANGE',
+      message: guard
+        ? databaseGuardMessage(guard)
+        : 'Ya existe un registro vigente que se solapa con el indicado.'
+    });
+    return;
+  }
+  if (pgError.code === '23503') {
+    res.status(400).json({
+      code: 'RELATED_DATA_EXISTS',
+      message: 'Hay datos relacionados que impiden esta operación.'
+    });
+    return;
+  }
+  if (pgError.code === '57014') {
+    res.status(504).json({
+      code: 'DATABASE_TIMEOUT',
+      message: 'La base de datos tardó demasiado en responder. Intenta nuevamente.'
+    });
+    return;
+  }
+  /*
+   * Contención: otra operación tiene el mismo préstamo, caja o cierre
+   * (lock_timeout, 55P03), dos transacciones se bloquearon mutuamente y
+   * PostgreSQL deshizo una (40P01) o falló la serialización (40001). Ninguna
+   * dejó nada a medias; la respuesta es «vuelve a intentarlo», no un 500.
+   */
+  if (pgError.code === '55P03' || pgError.code === '40P01' || pgError.code === '40001') {
+    res.status(409).json({
+      code: 'DATABASE_CONTENTION',
+      message: 'Otra operación está usando este mismo registro. Intenta nuevamente en unos segundos.'
+    });
+    return;
+  }
+  if (
+    pgError.code === 'P0001'
+    && error instanceof Error
+    && error.message === 'PORTFOLIO_OFFICER_NOT_ELIGIBLE'
+  ) {
+    res.status(409).json({
+      code: 'PORTFOLIO_OFFICER_NOT_ELIGIBLE',
+      message: 'El usuario seleccionado no es un Oficial de negocios activo y '
+        + 'autorizado para la sucursal de este expediente. Su rol no basta: la '
+        + 'elegibilidad la da la función operativa.'
+    });
+    return;
+  }
+  /*
+   * Guardas contables de PostgreSQL (120–122). Son la última línea de defensa
+   * y a veces la primera que responde (un asiento en período cerrado lo
+   * rechaza la base antes que nadie). No se devuelven crudas: cada código se
+   * traduce a un error de dominio con mensaje legible; el resto de códigos
+   * contables no listados caen en un 409 genérico sin detalles internos.
+   */
+  if (pgError.code === 'P0001' && error instanceof Error && error.message.startsWith('ACCOUNTING_')) {
+    const accountingGuards: Record<string, string> = {
+      ACCOUNTING_PERIOD_CLOSED: 'El período contable de esa fecha está cerrado o en cierre: no admite asientos nuevos.',
+      ACCOUNTING_PERIOD_WORKFLOW_REQUIRED: 'El estado de un período contable solo cambia por el flujo formal de cierre o reapertura.',
+      ACCOUNTING_PERIOD_INVALID_TRANSITION: 'Esa transición del período contable no está permitida.',
+      ACCOUNTING_PERIOD_REOPEN_REASON_REQUIRED: 'Reabrir un período contable exige un motivo.',
+      ACCOUNTING_PERIOD_REASON_REQUIRED: 'Indica el motivo de la transición del período contable.',
+      ACCOUNTING_PERIOD_IMMUTABLE: 'Las fechas y el rastro de un período contable no se editan.',
+      ACCOUNTING_PERIOD_NOT_FOUND: 'Período contable no encontrado.',
+      ACCOUNTING_ENTRY_REVERSAL_REQUIRED: 'Un asiento solo se marca reversado con su reverso registrado.',
+      ACCOUNTING_ENTRY_REQUIRES_LINES: 'Un asiento necesita al menos dos líneas.',
+      ACCOUNTING_ENTRY_NOT_BALANCED: 'El asiento no cuadra: débitos y créditos difieren.',
+      ACCOUNTING_ENTRY_AMOUNT_MISMATCH: 'Las líneas del asiento no suman su importe.',
+      ACCOUNTING_ACCOUNT_INACTIVE: 'La cuenta contable está inactiva.',
+      ACCOUNTING_ACCOUNT_NOT_POSTABLE: 'La cuenta contable no admite líneas.',
+      ACCOUNTING_ACCOUNT_SYSTEM_CONTROLLED: 'Esa cuenta la administra un subledger: solo sus hechos la mueven.',
+      ACCOUNTING_ACCOUNT_HISTORY_LOCKED: 'La cuenta tiene asientos: su código, tipo y naturaleza ya no cambian.',
+      ACCOUNTING_ACCOUNT_IN_USE: 'La cuenta la usa un mapeo o un rol activo.',
+      ACCOUNTING_EVENT_INVALID_TRANSITION: 'El hecho contable no admite ese cambio de estado.',
+      ACCOUNTING_EVENT_IMMUTABLE: 'El hecho contable no se edita.',
+      // 124
+      ACCOUNTING_PERIOD_ALREADY_CLOSED: 'Este período ya está cerrado.',
+      ACCOUNTING_PERIOD_CLOSING: 'Este período está en proceso de cierre.',
+      ACCOUNTING_PERIOD_NOT_CLOSED: 'Este período no está cerrado.',
+      ACCOUNTING_SOURCE_NOT_FOUND: 'El hecho contable no tiene un hecho de negocio que lo respalde.',
+      ACCOUNTING_ENTRY_PERIOD_MISMATCH: 'La fecha del asiento no pertenece a su período contable.',
+      ACCOUNTING_ENTRY_REVERSAL_INVALID: 'El reverso no corresponde a su asiento original.',
+      ACCOUNTING_ENTRY_ALREADY_REVERSED: 'El asiento ya fue reversado.',
+      ACCOUNTING_ENTRY_NOT_FOUND: 'Asiento contable no encontrado.',
+      ACCOUNTING_ENTRY_IMMUTABLE: 'Un asiento confirmado no se edita.',
+      ACCOUNTING_COMPONENT_IMMUTABLE: 'El reparto de un hecho contable asentado no cambia.',
+      ACCOUNTING_CONFIGURATION_IMMUTABLE: 'Un rol o mapeo contable no se edita: se retira y se crea uno nuevo.',
+      ACCOUNTING_CONFIGURATION_CANNOT_BE_DELETED: 'Los roles y mapeos contables se retiran, no se borran.'
+    };
+    const code = error.message;
+    res.status(409).json({
+      code,
+      message: accountingGuards[code] ?? 'La contabilidad rechazó la operación.'
+    });
+    return;
+  }
+  /*
+   * Cualquier otra guarda de dominio de PostgreSQL (`RAISE EXCEPTION
+   * 'CÓDIGO'`): se traduce por catálogo al mismo contrato `{ code, message }`.
+   * Antes caía al 500 «Ocurrió un error inesperado» y la persona no sabía
+   * si reintentar, corregir o pedir ayuda.
+   */
+  if (pgError.code === 'P0001' && error instanceof Error && isDomainGuardCode(error.message)) {
+    res.status(409).json({
+      code: error.message,
+      message: databaseGuardMessage(error.message)
+    });
+    return;
+  }
+
+  const requestId = String(res.locals.requestId ?? 'sin-id');
+  const safeError = error instanceof Error
+    ? { name: error.name, message: error.message }
+    : { name: 'UnknownError', message: 'Error sin tipo' };
+  const startedAt = Number(res.locals.requestStartedAt);
+  const auth = (req as Partial<AuthenticatedRequest>).auth;
+  const diagnosticContext = (
+    req as typeof req & {
+      diagnosticContext?: Record<string, unknown>;
+    }
+  ).diagnosticContext;
+  console.error(
+    `[${requestId}]`,
+    config.NODE_ENV === 'development'
+      ? {
+          ...safeError,
+          endpoint: `${req.method} ${req.originalUrl.split('?')[0]}`,
+          tenantId: auth?.tenantId ?? null,
+          userId: auth?.userId ?? null,
+          pgCode: pgError.code ?? null,
+          pgRoutine: pgError.routine ?? null,
+          pgSchema: pgError.schema ?? null,
+          pgTable: pgError.table ?? null,
+          pgColumn: pgError.column ?? null,
+          durationMs: Number.isFinite(startedAt)
+            ? Math.round((performance.now() - startedAt) * 100) / 100
+            : null,
+          diagnosticContext: diagnosticContext ?? null,
+          stack: error instanceof Error ? error.stack : null
+        }
+      : safeError
+  );
+  res.status(500).json({
+    message: 'Ocurrió un error inesperado.',
+    requestId
+  });
+};

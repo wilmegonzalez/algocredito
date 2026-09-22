@@ -1,0 +1,77 @@
+<div class="detail-grid">
+  <section class="surface history">
+    <div class="surface-header">
+      <div><h2>Historial dentro del préstamo</h2><p>Cada abono, fecha, recibo y cuota afectada</p></div>
+      <span class="history-count">{{ loan.payments.length }} pago{{ loan.payments.length === 1 ? '' : 's' }}</span>
+    </div>
+    @if (loan.payments.length) {
+      <div class="timeline">
+        @for (payment of loan.payments; track payment.id; let last = $last) {
+          <article class="timeline-entry" [class.last]="last" [class.voided]="payment.status === 'VOIDED'">
+            <div class="timeline-marker"><lucide-icon [img]="icons.ReceiptText" [size]="16" /></div>
+            <div class="payment-card">
+              <div class="payment-top">
+                <div>
+                  <strong>{{ money(payment.amount, payment.currency) }}</strong>
+                  <span>{{ paymentDate(payment.paymentDate) }}</span>
+                </div>
+                <div class="payment-badges">
+                  <span class="application {{ payment.paymentType }}">{{ paymentTypeLabel(payment) }}</span>
+                  <span class="payment-state {{ payment.status }}">{{ payment.status | label:'status' }}</span>
+                  <span class="receipt">{{ payment.receiptNumber }}</span>
+                </div>
+              </div>
+              <div class="payment-facts">
+                <span><small>MÉTODO</small><strong>{{ methodLabel(payment.method) }}</strong></span>
+                <span><small>REFERENCIA</small><strong>{{ payment.reference || 'Sin referencia' }}</strong></span>
+                <span><small>REGISTRADO POR</small><strong>{{ payment.receivedBy }}</strong></span>
+                <span><small>DISPOSITIVO</small><strong>{{ payment.deviceId || 'Web / no identificado' }}</strong></span>
+              </div>
+              @if (payment.latitude != null && payment.longitude != null) {
+                <div class="mobile-evidence">Ubicación: {{ payment.latitude }}, {{ payment.longitude }}</div>
+              }
+              @if (payment.evidenceUrls?.length) {
+                <div class="mobile-evidence">{{ payment.evidenceUrls.length }} evidencia{{ payment.evidenceUrls.length === 1 ? '' : 's' }} asociada{{ payment.evidenceUrls.length === 1 ? '' : 's' }}</div>
+              }
+              @if (payment.allocations.length) {
+                <div class="allocations">
+                  <small>APLICADO A</small>
+                  <div>
+                    @for (allocation of payment.allocations; track $index) {
+                      <span>Cuota #{{ allocation.installmentNumber }} · {{ money(allocation.amount) }}</span>
+                    }
+                  </div>
+                </div>
+              }
+              @if (payment.paymentType === 'PRINCIPAL') {
+                <div class="capital-note">
+                  Este abono redujo {{ payment.principalStrategy === 'REDUCE_TERM' ? 'la cantidad de cuotas restantes' : 'el monto de las cuotas futuras' }}.
+                </div>
+              }
+              @if (payment.notes) { <p class="payment-note">{{ payment.notes }}</p> }
+              @if (payment.status === 'VOIDED') {
+                <p class="void-note"><strong>Pago anulado:</strong> {{ payment.voidReason || 'Sin motivo disponible' }}@if (payment.voidedBy) { · por {{ payment.voidedBy }}}</p>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <app-empty-state [icon]="icons.ReceiptText" title="Este préstamo aún no tiene pagos" message="El primer abono aparecerá aquí con todos sus datos." compact />
+    }
+  </section>
+
+  <aside class="surface terms">
+    <div class="surface-header"><div><h2>Condiciones</h2><p>Información original del crédito</p></div></div>
+    <div class="term-list">
+      <span><small>CLIENTE</small><strong>{{ loan.clientName }}</strong><em>{{ loan.phone || 'Sin teléfono' }}</em></span>
+      <span><small>CAPITAL</small><strong>{{ money(loan.principal) }}</strong></span>
+      <span><small>INTERÉS ANUAL</small><strong>{{ loan.annualInterestRate | number:'1.0-2' }}%</strong></span>
+      <span><small>INTERÉS TOTAL</small><strong>{{ money(loan.totalInterest) }}</strong></span>
+      <span><small>TOTAL A COBRAR</small><strong>{{ money(loan.totalPayable) }}</strong></span>
+      <span><small>FRECUENCIA</small><strong>{{ frequencyLabel(loan.frequency) }}</strong></span>
+      <span><small>PRIMERA CUOTA</small><strong>{{ dateOnly(loan.firstPaymentDate) }}</strong></span>
+      <span><small>PROPÓSITO</small><strong>{{ loan.purpose || 'No especificado' }}</strong></span>
+    </div>
+  </aside>
+</div>

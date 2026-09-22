@@ -1,0 +1,113 @@
+:host { display: block; }
+.payment-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+.payment-summary article { display: flex; align-items: center; gap: 13px; min-height: 84px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 13px; padding: 15px 17px; }
+.summary-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; background: var(--bg-accent-border); color: var(--text-accent-strong); }
+.summary-icon.soft { background: var(--bg-info-subtle); color: var(--text-info-muted); }
+.summary-icon.pale { background: var(--bg-warning-subtle); color: var(--text-warning-muted); }
+.payment-summary article > span:last-child { display: grid; gap: 4px; }
+.payment-summary small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+.payment-summary strong { font: 700 19px var(--font-display); }
+.payment-summary strong.multi-money { font-size: 13px; line-height: 1.35; }
+.receipt { color: var(--text-accent-strong); background: var(--bg-accent-subtle); padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 750; }
+.method { color: var(--text-neutral-muted); font-size: 12px; font-weight: 700; }
+.payment-kind { display: inline-flex; border-radius: 99px; padding: 5px 8px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+/*
+  El color lo decide la clasificación, igual que el texto. Antes lo decía
+  `paymentType`, así que dos liquidaciones con la misma palabra salían de
+  distinto color según cómo se hubieran cobrado.
+*/
+.payment-kind.INSTALLMENT { color: var(--text-neutral-strong); background: var(--bg-accent-subtle); }
+.payment-kind.PRINCIPAL { color: var(--text-warning-strong); background: var(--bg-warning-subtle); }
+.payment-kind.PAYOFF { color: var(--text-info-strong); background: var(--bg-info-subtle); }
+
+/*
+  Ni el importe ni el número de recibo se parten en dos líneas: partidos, las
+  filas cambian de alto entre sí y comparar cifras en columna obliga a leer
+  cada una en vez de recorrerlas de un vistazo.
+*/
+.money { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.receipt { white-space: nowrap; }
+.positive { color: var(--text-accent-strong); }
+.voided-row { color: var(--text-neutral-muted); background: var(--bg-neutral-surface); }
+.voided-row .money { text-decoration: line-through; }
+.row-actions { display: flex; gap: 5px; }
+.icon-action { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; color: var(--text-accent-muted); background: var(--bg-neutral-surface); cursor: pointer; }
+.icon-action:hover { border-color: var(--border-accent-soft); color: var(--accent-dark); background: var(--bg-accent-surface); }
+.icon-action.danger { color: var(--text-danger-muted); }
+.icon-action.danger:hover { border-color: var(--border-danger-soft); background: var(--bg-danger-surface); }
+.icon-action:disabled { opacity: .4; cursor: not-allowed; }
+td > strong, td > small { display: block; }
+td > small { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
+@media (max-width: 760px) { .payment-summary { grid-template-columns: 1fr; } }
+
+/* La columna de atribución mantiene la misma forma en todas las filas. */
+.attribution { display: grid; gap: 3px; align-content: center; }
+.attribution strong { font-size: 12px; }
+.attribution small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
+.attribution .unattributed { color: var(--text-neutral-muted); font-weight: 700; cursor: help; }
+
+/*
+  Buscar, filtrar y elegir vista en una fila propia, con la búsqueda llevándose
+  el espacio sobrante. La misma disposición del resto de listados.
+*/
+.payments-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+.view-switch { flex: 0 0 auto; margin-left: auto; }
+.view-button { display: inline-flex; align-items: center; gap: 6px; }
+.page-size { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin: 10px 18px 16px; color: var(--text-neutral-muted); font-size: 12px; }
+
+/* Fichas: un recibo por tarjeta, con el importe en grande. */
+.payment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding: 14px 18px 4px; }
+.payment-card { min-width: 0; display: flex; flex-direction: column; padding: 17px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); }
+.payment-card:hover { border-color: var(--border-accent-border); }
+.card-top { display: flex; align-items: center; gap: 10px; }
+.card-title { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.card-title strong { color: var(--text-accent-deep); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-title small { color: var(--text-neutral-muted); font-size: 11px; }
+.card-amount { display: grid; gap: 4px; margin: 16px 0 13px; }
+.card-amount span { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+.card-amount strong { font: 700 22px var(--font-display); letter-spacing: -.03em; }
+.card-amount small { color: var(--text-neutral-muted); font-size: 12px; }
+.card-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.card-facts > span { display: grid; gap: 3px; padding: 9px 10px; border-radius: 9px; background: var(--bg-accent-surface); min-width: 0; }
+.card-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .06em; font-weight: 800; }
+.card-facts strong { color: var(--text-neutral-strong); font-size: 12px; overflow-wrap: anywhere; }
+.card-attribution { display: grid; gap: 3px; margin: 13px 0 0; }
+.card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border); }
+
+/* Lista: una línea por recibo, para recorrer el historial deprisa. */
+.payment-list { padding: 7px 11px 4px; display: grid; gap: 2px; }
+.payment-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; align-items: center; gap: 12px; min-height: 58px; padding: 10px 12px; border-radius: 11px; }
+.payment-row + .payment-row { border-top: 1px solid var(--border-neutral-subtle); }
+.payment-row:hover { background: var(--bg-accent-surface); }
+.payment-row .row-copy { display: grid; gap: 3px; min-width: 0; }
+.payment-row .row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+.payment-row .row-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+.row-amount { font-size: 13px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .view-switch { margin-left: 0; }
+  /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+  .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .payment-grid { grid-template-columns: 1fr; }
+  .card-facts { grid-template-columns: 1fr; }
+  .page-size { justify-content: flex-start; }
+  .payment-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'avatar copy kind' 'avatar amount amount' 'status status actions'; row-gap: 9px; }
+  .payment-row .cell-avatar { grid-area: avatar; align-self: start; }
+  .payment-row .row-copy { grid-area: copy; }
+  .payment-row .payment-kind { grid-area: kind; }
+  .payment-row .row-amount { grid-area: amount; }
+  .payment-row .payment-status { grid-area: status; }
+  .payment-row .row-actions { grid-area: actions; justify-content: flex-end; }
+}
+
+/* --- Mis recibos ------------------------------------------------------------- */
+.date-filter { display:flex; align-items:center; gap:6px; }
+.date-filter input[type="date"] { min-height:36px; padding:4px 8px; border:1px solid var(--border-neutral-border); border-radius:9px; font:inherit; background:var(--bg-neutral-surface); color:var(--text-neutral-strong); }
+.my-receipts td small { display:block; color:var(--text-neutral-muted); }
+.receipt-actions { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+@media (max-width: 700px) {
+  .payments-toolbar .date-filter { width:100%; }
+  .receipt-actions { justify-content:flex-start; }
+}

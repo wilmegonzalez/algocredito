@@ -1,0 +1,91 @@
+# Billing web final: AlgoCredito y AlgoBack
+
+## Autoridad y fronteras
+
+En producción `CLOUD`, la única configuración admitida es:
+
+```ini
+SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK
+BILLING_PROVIDER=NONE
+```
+
+AlgoBack es autoridad de catálogo, precios, suscripción, tarjetas, recurrencia,
+conversión USD/DOP y e-CF. AlgoCredito posee el tenant de negocio, la UI, la
+proyección de catálogo y estado, los entitlements, el enforcement de límites,
+el cliente S2S y la reconciliación.
+
+Las llamadas servidor a servidor usan exclusivamente `/api/w/*`, con API key,
+timestamp y firma HMAC. Las credenciales viven únicamente en el entorno
+root-only del backend. Sin API URL, modal URL, API key o secreto HMAC, un
+arranque `CLOUD` falla; no existe fallback a billing local.
+
+El navegador solicita a AlgoCredito solo una sesión efímera y después consume
+`/pago-externo/*` directamente en el origen HTTPS exacto de AlgoBack, con
+`Authorization: Bearer` y `credentials: omit`. PAN, expiración y CVC no pasan
+por el backend, logs, storage ni base de datos de AlgoCredito.
+
+No hay webhooks AlgoBack. Los comandos, lecturas bajo demanda y jobs existentes
+reconcilian catálogo, suscripción, entitlements e historial. Una indisponibilidad
+de AlgoBack no interrumpe préstamos, pagos de préstamos, caja ni contabilidad.
+
+## Modos soportados
+
+| Entorno | Autoridad | Proveedor web local | Comportamiento |
+|---|---|---|---|
+| `CLOUD` producción | `ALGOBACK` | `NONE` | Billing web completo mediante AlgoBack |
+| `ON_PREMISES` | `LOCAL` | `NONE` | Suscripciones SaaS remotas deshabilitadas; sin motor de cobro web local |
+| desarrollo/pruebas | `LOCAL` o `ALGOBACK` | `NONE` | Fixtures locales o bridge AlgoBack; nunca provider directo |
+
+`LOCAL` se conserva como modo de producto sin integración remota, no como
+`LOCAL_LEGACY` ni como motor recurrente. Apple App Store y Google Play conservan
+sus verificadores, notificaciones y ledger propios, separados de la autoridad
+web. Los pagos de cuotas de préstamos usan el módulo `payments` y tampoco
+pertenecen a billing SaaS.
+
+## Inventario y decisión final
+
+| Categoría | Piezas | Decisión |
+|---|---|---|
+| A. Reemplazadas por AlgoBack | Adaptador Azul, bootstrap de provider, cifrado/token local, calendario y worker recurrente, invoices/intentos locales, alta y selección local de tarjetas, `card-return` | Código, rutas, configuración y tablas retirados |
+| B. Compartidas con móvil | Intenciones/eventos de compra, verificadores y notificaciones Apple App Store y Google Play | Conservados; no dependen de `BILLING_PROVIDER` ni del motor web retirado |
+| C. Históricas/auditables | Migraciones 101–103/106, nombres de alertas históricas y verificadores compatibles con schema 112 | Conservados como historia inmutable; no crean camino ejecutable en schema actual |
+| D. Negocio de préstamos | `payments`, métodos de pago de Caja, recibos, conciliación y contabilidad | Fuera de alcance; conservados sin cambios de semántica |
+
+`BILLING_PROVIDER` permanece como detector fail-closed: solo acepta `NONE` en
+ejecución. Los valores históricos `AZUL`/`STRIPE` producen fallo de arranque y
+nunca inicializan un provider. Los comandos monetarios conocidos por el bridge
+AlgoBack no están expuestos por rutas, jobs ni workers de AlgoCredito.
+
+Endpoints web eliminados: métodos de pago locales, sesiones de registro local,
+auto-renovación, invoices y `card-return`. Endpoints conservados: estado,
+catálogo, entitlement, lifecycle, reconciliación, historial mirror y creación de
+sesión efímera; el navegador usa después `/pago-externo/*` directo contra
+AlgoBack. Las rutas de compras y notificaciones Apple/Google permanecen.
+
+## Esquema
+
+Schema 109 eliminó `billing_payment_methods`, `billing_invoices`,
+`billing_charge_attempts`, `billing_card_registrations` y funciones/columnas
+exclusivas del antiguo motor web. Schema 110 añade el catálogo comercial
+definitivo de cuatro planes y conserva los códigos anteriores solo como historia
+inactiva. Se mantienen las tablas Apple/Google, las tablas
+AlgoBack, `saas_billing_payment_mirrors` como mirror de solo proyección y todas
+las tablas financieras de préstamos.
+
+Las migraciones 101–103 y 106 permanecen inmutables como historial. Sus verify
+reconocen que, desde 109, las estructuras antiguas deben estar ausentes.
+
+## CSP y CORS
+
+Nginx agrega el origen HTTPS exacto configurado de AlgoBack solamente a
+`connect-src` y `frame-src`; no usa comodines ni amplía `script-src`. AlgoBack
+debe autorizar en CORS el origen exacto del frontend y permitir el framing
+contractual. El CORS del backend AlgoCredito no se amplía para tarjetas.
+
+## Operaciones excluidas
+
+La aplicación no ejecuta directamente Azul, Stripe, renovaciones recurrentes,
+tokenización ni verificación local de tarjeta. Los contratos todavía ambiguos
+de marcar pagada, reverso/reembolso de tarjeta, PERSON sin RNC y recuperación
+automática de un `POST /api/w/clientes` incierto siguen bloqueados; no se
+inventan APIs ni reintentos.

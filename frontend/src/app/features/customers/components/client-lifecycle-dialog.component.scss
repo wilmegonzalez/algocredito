@@ -1,0 +1,13 @@
+:host { display: contents; }
+.lifecycle-modal { max-width:650px }
+.lifecycle-body { display:grid;gap:14px;padding:20px }
+.lifecycle-actions,.destructive-actions { display:flex;gap:9px;flex-wrap:wrap }
+.eligibility-box { display:grid;gap:6px;padding:13px;border:1px solid var(--border-accent-border);border-radius:10px;background:var(--bg-accent-surface) }
+.eligibility-box small,.eligibility-box p,.eligibility-box li { color:var(--text-neutral-muted);font-size:11px;line-height:1.45 }
+.eligibility-box ul { margin:2px 0 0;padding-left:18px }
+.destructive-form { display:grid;gap:12px;padding-top:4px }
+.destructive-form label { display:grid;gap:6px;color:var(--text-neutral-strong);font-size:11px;font-weight:800 }
+.destructive-form input,.destructive-form textarea { width:100%;padding:10px;border:1px solid var(--border-neutral-border);border-radius:9px }
+.destructive-form textarea { min-height:76px;resize:vertical }
+.danger-note { padding:11px;border-radius:9px;color:var(--text-danger-strong);background:var(--bg-danger-subtle);font-size:11px;line-height:1.45 }
+.button.warning { color:var(--text-warning-strong);background:var(--bg-warning-border) }

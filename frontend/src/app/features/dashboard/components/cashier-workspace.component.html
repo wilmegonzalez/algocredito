@@ -1,0 +1,147 @@
+<!-- ================= 1. Contexto y jornada ================= -->
+<section class="surface cashier-context" aria-label="Tu puesto de caja">
+  <div class="context-who">
+    <strong>{{ identity }}</strong>
+    <span>{{ place }}</span>
+    <small>Fecha operativa: {{ home.operationalDate | appDate:'medium':true }}</small>
+  </div>
+  <div class="context-session" [attr.data-tone]="state.tone">
+    <div class="session-line">
+      <span class="session-label">Jornada</span>
+      <app-status-badge [value]="cashier.state" [label]="state.label" [tone]="state.tone" />
+      @if (cashier.session; as session) {
+        @if (session.openedAt && (cashier.state === 'OPEN' || cashier.state === 'CLOSURE_OVERDUE')) {
+          <span class="session-note">Abierta a las {{ session.openedAt | appDate:'time' }}
+            @if (cashier.state === 'CLOSURE_OVERDUE') { del {{ session.operationalDate | appDate:'medium':true }} }
+          </span>
+        } @else {
+          <span class="session-note">{{ session.sessionCode }}</span>
+        }
+      }
+    </div>
+    <p class="session-next">{{ state.nextStep }}</p>
+  </div>
+</section>
+
+<div class="cashier-grid">
+  <!-- ================= 2. Estado de caja + 3. Acción principal ================= -->
+  <section class="surface cash-box" aria-labelledby="cash-box-title">
+    <div class="surface-header">
+      <div>
+        <h2 id="cash-box-title">Mi caja</h2>
+        <p>
+          @if (cashier.session?.cashFlows; as flows) {{{ paymentsSummary(flows) }}} @else {Importes de tu jornada}
+        </p>
+      </div>
+      <lucide-icon [img]="icons.Wallet" [size]="19" />
+    </div>
+
+    @if (showCash && cashier.session; as session) {
+      @if (session.cashFlows; as flows) {
+      <dl class="cash-facts">
+        <div><dt>Saldo inicial</dt><dd>{{ money(flows.opening) }}</dd></div>
+        <div><dt>Cobros en efectivo</dt><dd class="in">{{ money(flows.cashPayments) }}</dd></div>
+        <div><dt>Otras entradas</dt><dd class="in">{{ money(flows.inflows) }}</dd></div>
+        <div><dt>Salidas</dt><dd class="out">{{ money(flows.outflows) }}</dd></div>
+        <div class="expected"><dt>Saldo esperado en gaveta</dt><dd>{{ money(session.expectedCash ?? flows.expected) }}</dd></div>
+      </dl>
+      }
+      @if (cashier.differencesInReview) {
+        <p class="cash-note">
+          {{ cashier.differencesInReview === 1 ? 'Una diferencia tuya está en revisión del oficial.' : cashier.differencesInReview + ' diferencias tuyas están en revisión del oficial.' }}
+        </p>
+      }
+    } @else {
+      <div class="cash-blocked">
+        @if (cashier.openingDelivery; as delivery) {
+          <strong>Fondo inicial por confirmar: {{ money(delivery.amount, delivery.currency) }}</strong>
+          <span>{{ delivery.reference }}{{ delivery.officerName ? ' · entregado por ' + delivery.officerName : '' }}</span>
+        } @else {
+          <strong>{{ state.blockedReason }}</strong>
+          <span>{{ state.nextStep }}</span>
+        }
+      </div>
+    }
+
+    <div class="cash-actions">
+      @if (primary; as action) {
+        <a class="button primary main-action" [routerLink]="action.route" [queryParams]="action.query ?? {}">{{ action.label }}</a>
+      } @else if (state.blockedReason) {
+        <span class="main-blocked">{{ state.blockedReason }}</span>
+      }
+      @if (secondary.length) {
+        <div class="secondary-actions">
+          @for (action of secondary; track action.code) {
+            <a class="button secondary small" [routerLink]="action.route" [queryParams]="action.query ?? {}">{{ action.label }}</a>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- ================= 4. Pendientes del cajero ================= -->
+  <section class="surface cashier-pending" [class.has-attention]="attention > 0" aria-labelledby="cashier-pending-title">
+    <div class="surface-header">
+      <div>
+        <h2 id="cashier-pending-title">Pendientes</h2>
+        <p>
+          @if (!pending.length) { Nada te espera ahora mismo. }
+          @else if (attention) { {{ attention === 1 ? 'Un asunto requiere atención.' : attention + ' asuntos requieren atención.' }} }
+          @else { Lo que tienes por hacer. }
+        </p>
+      </div>
+      <lucide-icon [img]="icons.ClipboardCheck" [size]="19" />
+    </div>
+    @if (pending.length) {
+      <ul class="pending-list">
+        @for (item of pending; track item.code + (item.reference ?? '') + $index) {
+          <li class="pending-item" [attr.data-severity]="item.severity">
+            <app-status-badge [label]="severityLabel(item.severity)" [tone]="severityTone(item.severity)" />
+            <span class="pending-copy">
+              <strong>{{ item.label }}</strong>
+              @if (item.reference || item.amount) {
+                <small>{{ pendingDetail(item) }}</small>
+              }
+            </span>
+            <a class="button small" [class.primary]="item.severity === 'CRITICAL'" [class.secondary]="item.severity !== 'CRITICAL'"
+              [routerLink]="item.route" [queryParams]="item.query ?? {}">{{ item.actionLabel ?? 'Revisar' }}</a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-empty-state compact tone="POSITIVE" title="Todo al día" message="No tienes entregas, diferencias ni cierres esperándote." />
+    }
+  </section>
+</div>
+
+<!-- ================= 5. Actividad reciente ================= -->
+<section class="surface cashier-activity" aria-labelledby="cashier-activity-title">
+  <div class="surface-header">
+    <div><h2 id="cashier-activity-title">Actividad reciente</h2><p>Lo último de tu jornada. Los reportes formales siguen en Recibos y Caja.</p></div>
+    <lucide-icon [img]="icons.History" [size]="19" />
+  </div>
+  @if (activity.length) {
+    <ol class="activity-list">
+      @for (item of activity; track item.kind + item.id) {
+        <li class="activity-item" [attr.data-direction]="item.direction" [attr.data-kind]="item.kind">
+          <time class="activity-time" [attr.datetime]="item.at">{{ item.at | appDate:'time' }}</time>
+          <span class="activity-icon" aria-hidden="true">
+            <lucide-icon [img]="item.direction === 'IN' ? icons.ArrowDownLeft : icons.ArrowUpRight" [size]="15" />
+          </span>
+          <span class="activity-copy">
+            <strong>{{ label(item) }} <em>{{ sign(item) }}{{ money(item.amount, item.currency) }}</em></strong>
+            <span class="activity-meta">{{ item.subject ? item.subject + ' · ' : '' }}<span class="activity-ref">{{ item.reference }}</span></span>
+          </span>
+          @if (link(item); as link) {
+            <a class="button ghost small activity-link" [routerLink]="link.route" [queryParams]="link.query">
+              {{ link.label }} <lucide-icon [img]="icons.ChevronRight" [size]="14" />
+            </a>
+          }
+        </li>
+      }
+    </ol>
+  } @else {
+    <app-empty-state compact [icon]="icons.History" title="Aún no hay movimientos en esta jornada"
+      message="Cada pago, entrega o movimiento que hagas aparecerá aquí con su referencia." />
+  }
+</section>

@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+
+/**
+ * Las migraciones deben poder reejecutarse y aplicarse en cualquier orden.
+ *
+ * Las dos cosas fallaron de verdad el 22 de agosto: la `080` se registró a
+ * las 18:07 y la `079` a las 18:08, y el segundo intento de aplicar la `079`
+ * murió en su `CREATE TABLE`. Como todo va en una sola transacción, ese
+ * aborto arrastró la relajación de los `CHECK` de notificaciones que ya
+ * había funcionado, y el worker quedó fallando en bucle.
+ *
+ * Nada de esto lo detecta una prueba de comportamiento: la aplicación
+ * arranca, sirve peticiones y el panel dice que el esquema está al día.
+ */
+
+const databaseRoot = new URL('../../algocredito-database/', import.meta.url).pathname;
+
+function upgradeFiles(): string[] {
+  return readdirSync(databaseRoot)
+    .filter((name) => /^algocredito_upgrade_\d+.*\.sql$/.test(name))
+    .sort();
+}
+
+// 106 ya fue publicada antes de introducir esta regla y es inmutable. Toda
+// migración nueva desde 107 debe poder reanudarse sin repetir efectos.
+const REPEATABLE_GUARD_FROM = 107;
+
+/** Quita comentarios y literales para no confundirlos con sentencias. */
+function statements(sql: string): string {
+  return sql
+    .replace(/--[^\n]*/g, '')
+    .replace(/'(?:[^']|'')*'/g, "''");
+}
+
+test('ninguna migración crea objetos sin poder repetirse', () => {
+  /*
+   * `CREATE TABLE`, `CREATE INDEX` y `CREATE POLICY` fallan si el objeto ya
+   * existe. Hay dos formas válidas de evitarlo: `IF NOT EXISTS`, o un `DROP
+   * ... IF EXISTS` del **mismo nombre** justo antes. La segunda es la única
+   * disponible para las políticas, que no admiten `IF NOT EXISTS`, y varias
+   * migraciones antiguas ya la usan para índices.
+   */
+  const offenders: string[] = [];
+  for (const file of upgradeFiles()) {
+    const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
+    if (version < REPEATABLE_GUARD_FROM) continue;
+    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    // `CONCURRENTLY` puede aparecer entre el tipo de objeto y la guarda, en
+    // el CREATE y en el DROP. Sin contemplarlo, el patrón tomaba esa palabra
+    // por el nombre del índice y daba por infractora una migración correcta.
+    //
+    // La palabra también va repetida en el lookahead: sin eso el motor
+    // deshace el grupo opcional al fallar la guarda y vuelve a capturarla.
+    const dropped = (kind: string, name: string) => new RegExp(
+      `DROP\\s+${kind}\\s+(?:CONCURRENTLY\\s+)?IF\\s+EXISTS\\s+${name}\\b`, 'i'
+    ).test(sql);
+    for (const match of sql.matchAll(
+      /\bCREATE\s+(?:UNIQUE\s+)?(TABLE|INDEX)\s+(?:CONCURRENTLY\s+)?(?!IF\s+NOT\s+EXISTS|CONCURRENTLY\b)([A-Za-z_][\w]*)/gi
+    )) {
+      const kind = match[1]!.toUpperCase();
+      if (dropped(kind, match[2]!)) continue;
+      offenders.push(`${file}: CREATE ${kind} ${match[2]} sin IF NOT EXISTS`);
+    }
+    const policies = [...sql.matchAll(/\bCREATE\s+POLICY\s+([A-Za-z_][\w]*)/gi)];
+    for (const policy of policies) {
+      const guarded = new RegExp(
+        `DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+${policy[1]}\\b`, 'i'
+      ).test(sql);
+      if (!guarded) {
+        offenders.push(`${file}: CREATE POLICY ${policy[1]} sin DROP POLICY IF EXISTS previo`);
+      }
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    'una migración no se puede reejecutar:\n' + offenders.join('\n')
+  );
+});
+
+/**
+ * Desde la 079 en adelante, `ADD CONSTRAINT` también va con su retirada.
+ *
+ * Las migraciones anteriores acumulan 96 sin guardar, repartidas en 29
+ * archivos que llevan meses aplicados en producción. Reescribirlas en masa
+ * arriesga más de lo que arregla: son historia, ya corrieron, y solo estorban
+ * si alguien reejecuta una vieja. Lo que sí importa es que la cuenta no
+ * crezca, así que la regla se aplica a lo nuevo y lo viejo queda anotado.
+ */
+const CONSTRAINT_GUARD_FROM = 79;
+
+test('las migraciones nuevas pueden reejecutarse añadiendo restricciones', () => {
+  const offenders: string[] = [];
+  for (const file of upgradeFiles()) {
+    const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
+    if (version < REPEATABLE_GUARD_FROM) continue;
+    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    for (const match of sql.matchAll(/\bADD\s+CONSTRAINT\s+([A-Za-z_][\w]*)/gi)) {
+      const guarded = new RegExp(
+        `DROP\\s+CONSTRAINT\\s+IF\\s+EXISTS\\s+${match[1]}\\b`, 'i'
+      ).test(sql);
+      if (!guarded) {
+        offenders.push(`${file}: ADD CONSTRAINT ${match[1]} sin DROP previo`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], offenders.join('\n'));
+});
+
+test('la deuda de migraciones antiguas no crece', () => {
+  /*
+   * Cuenta las restricciones sin guardar en lo ya publicado. Si alguien toca
+   * una migración vieja y añade otra, esta cifra sube y la prueba lo dice.
+   * Bajarla es bienvenido; subirla, no.
+   */
+  let unguarded = 0;
+  for (const file of upgradeFiles()) {
+    const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
+    if (version >= CONSTRAINT_GUARD_FROM) continue;
+    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    for (const match of sql.matchAll(/\bADD\s+CONSTRAINT\s+([A-Za-z_][\w]*)/gi)) {
+      const guarded = new RegExp(
+        `DROP\\s+CONSTRAINT\\s+IF\\s+EXISTS\\s+${match[1]}\\b`, 'i'
+      ).test(sql);
+      if (!guarded) unguarded += 1;
+    }
+  }
+  assert.ok(
+    unguarded <= 96,
+    `la deuda de migraciones antiguas subió a ${unguarded}; el tope era 96`
+  );
+});
+
+test('cada migración registra su propia versión sin romper si ya está', () => {
+  // Sin `ON CONFLICT`, reejecutar aborta en el `INSERT` final y deshace todo
+  // lo anterior de la misma transacción.
+  const offenders: string[] = [];
+  for (const file of upgradeFiles()) {
+    const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
+    if (version < REPEATABLE_GUARD_FROM) continue;
+    const sql = readFileSync(`${databaseRoot}${file}`, 'utf8');
+    if (!/INSERT\s+INTO\s+schema_migrations/i.test(sql)) continue;
+    if (!/ON\s+CONFLICT\s*\(\s*version\s*\)\s*DO/i.test(sql)) {
+      offenders.push(`${file}: INSERT en schema_migrations sin ON CONFLICT`);
+    }
+  }
+  assert.deepEqual(offenders, [], offenders.join('\n'));
+});
+
+test('la comprobación de esquema mira los huecos, no solo el máximo', () => {
+  /*
+   * Con `max(version)` a secas, aplicar la 080 antes que la 079 deja el
+   * máximo en 80 y la comprobación responde «listo» mientras las tablas de la
+   * 079 no existen. Pasó, y duró 59 segundos sin que nada lo indicara.
+   */
+  const app = readFileSync(new URL('../src/app.ts', import.meta.url).pathname, 'utf8');
+  assert.match(app, /generate_series/, 'la consulta debe recorrer el rango completo');
+  assert.match(
+    app,
+    /missingMigrations === 0/,
+    'un hueco en el historial tiene que dejar el esquema en error'
+  );
+});
+
+/**
+ * `migrate.sh` decide por número de versión y nunca reejecuta lo aplicado.
+ *
+ * Sin huella del archivo, editar una migración ya aplicada deja la corrección
+ * en el repositorio sin que llegue nunca a la base, en silencio. Pasó con la
+ * 079: se aplicó, se le añadió un evento al `CHECK` de notificaciones, y la
+ * base se quedó con la versión anterior mientras el código esperaba la nueva.
+ */
+test('el script de migración compara la huella del archivo aplicado', () => {
+  const script = readFileSync(
+    new URL('../../../deployment/scripts/migrate.sh', import.meta.url).pathname,
+    'utf8'
+  );
+  assert.match(script, /sha256sum/, 'la huella se calcula con sha256');
+  assert.match(
+    script,
+    /verify_checksum\s+"\$version"/,
+    'toda migración ya aplicada tiene que compararse antes de saltarla'
+  );
+  assert.match(
+    script,
+    /return 65/,
+    'una huella distinta debe detener el despliegue'
+  );
+  // Ni una variable de entorno puede volver a sellar texto que la base nunca
+  // ejecutó. Corrección válida: restaurar archivo y crear migración nueva.
+  assert.doesNotMatch(script, /APP_ALLOW_MIGRATION_EDITS/);
+  // El sellado va después del bucle: la 082 —la que crea la columna— corre
+  // detrás de la 079, la 080 y la 081.
+  const sealIndex = script.indexOf('for entry in "${applied_now[@]');
+  const loopEnd = script.indexOf('applied_any=true\ndone');
+  assert.ok(sealIndex > loopEnd && loopEnd > 0,
+    'el sellado tiene que ocurrir después de recorrer todas las migraciones');
+});
+
+test('el migrador local no repite upgrades cubiertos por un baseline', () => {
+  const script = readFileSync(
+    new URL('../../algocredito-database/migrate-local.sh', import.meta.url).pathname,
+    'utf8'
+  );
+  assert.match(script, /baseline_cutoff/);
+  assert.match(script, /name ~ '\^baseline_v\[0-9\]\{3,\}\$'/);
+  assert.match(script, /version <= baseline_cutoff/);
+});
+
+test('la migración que añade la huella admite bases ya pobladas', () => {
+  // La columna es opcional: las migraciones aplicadas antes de la 082 no
+  // tienen huella y no se puede inventar cuál era su texto.
+  const sql = readFileSync(
+    `${databaseRoot}algocredito_upgrade_082_migration_checksums.sql`,
+    'utf8'
+  );
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS checksum char\(64\)/);
+  // Obligatoria sería `char(64) NOT NULL` o un `SET NOT NULL` posterior. El
+  // `IS NOT NULL` de las restricciones es otra cosa y sí debe estar.
+  assert.doesNotMatch(sql, /checksum\s+char\(64\)\s+NOT\s+NULL/i,
+    'la columna no puede declararse obligatoria: rompería toda base existente');
+  assert.doesNotMatch(sql, /ALTER\s+COLUMN\s+checksum\s+SET\s+NOT\s+NULL/i,
+    'volver obligatoria la columna rompería toda base existente');
+});

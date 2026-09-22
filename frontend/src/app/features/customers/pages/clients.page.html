@@ -1,0 +1,93 @@
+<app-clients-overview
+  [clients]="visible"
+  [assignees]="assignees"
+  [search]="search"
+  [includeArchived]="includeArchived"
+  [loading]="loading"
+  [loadError]="loadError"
+  [canCreate]="canCreate"
+  [canEdit]="canEdit"
+  [canApprove]="canApprove"
+  [canReopenPermission]="hasReopenPermission"
+  [canManageLifecycle]="canManageLifecycle"
+  [canAssign]="canAssign"
+  [canCreateLoan]="canCreateLoan"
+  [currentRole]="currentRole"
+  [currentUserId]="currentUserId"
+  [loanPolicies]="loanPolicies"
+  [organizationCurrency]="organizationCurrency"
+  [page]="page"
+  [totalPages]="totalPages"
+  [total]="total"
+  [pageSize]="pageSize"
+  [approval]="approval"
+  (pageChange)="goToPage($event)"
+  (approvalFilterChange)="updateApproval($event)"
+  (pageSizeChange)="updatePageSize($event)"
+  (searchChange)="updateSearch($event)"
+  (includeArchivedChange)="updateArchived($event)"
+  (createRequested)="openForm()"
+  (retryRequested)="load()"
+  (editRequested)="openEdit($event)"
+  (approvalRequested)="approve($event)"
+  (reviewRequested)="requestReview($event)"
+  (lifecycleRequested)="openLifecycle($event)"
+  (assignmentRequested)="requestAssignment($event)"
+/>
+
+@if (showForm) {
+  <app-client-form-dialog
+    [model]="model"
+    [editingClient]="editingClient"
+    [saving]="saving"
+    [error]="error"
+    [requireClientDocument]="requireClientDocument"
+    [requireClientEmail]="requireClientEmail"
+    [requireClientAddress]="requireClientAddress"
+    [recoveredDraftAge]="recoveredDraftAge"
+    [documentWarning]="documentWarning"
+    [checkingDocument]="checkingDocument"
+    (documentBlurred)="checkDocument()"
+    (draftChanged)="saveDraft()"
+    (draftDiscarded)="discardDraft()"
+    (closed)="closeForm()"
+    (submitted)="save($event)"
+    (documentTypeChanged)="documentTypeChanged()"
+  />
+}
+
+@if (reviewingClient && reviewAction) {
+  <app-client-review-dialog
+    [client]="reviewingClient"
+    [action]="reviewAction"
+    [notes]="reviewNotes"
+    [error]="reviewError"
+    [saving]="reviewing"
+    (notesChange)="reviewNotes = $event"
+    (closed)="closeReview()"
+    (submitted)="submitReview($event)"
+  />
+}
+
+@if (lifecycleClient) {
+  <app-client-lifecycle-dialog
+    [client]="lifecycleClient"
+    [lifecycle]="lifecycle"
+    [loading]="lifecycleLoading"
+    [working]="lifecycleWorking"
+    [reason]="lifecycleReason"
+    [password]="lifecyclePassword"
+    [confirmation]="lifecycleConfirmation"
+    [error]="lifecycleError"
+    [canArchive]="canArchive"
+    [canAnonymize]="canAnonymize"
+    [canPurge]="canPurge"
+    (reasonChange)="lifecycleReason = $event"
+    (passwordChange)="lifecyclePassword = $event"
+    (confirmationChange)="lifecycleConfirmation = $event"
+    (closed)="closeLifecycle()"
+    (archiveRequested)="archiveSelected()"
+    (restoreRequested)="restoreSelected()"
+    (destructiveRequested)="runDestructive($event)"
+  />
+}

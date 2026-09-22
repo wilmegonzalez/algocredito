@@ -1,0 +1,202 @@
+    <app-page-header
+      eyebrow="OPERACIÓN Y PRIVACIDAD"
+      title="Ubicaciones"
+      description="Evidencia complementaria de capturas presenciales, garantías y visitas.">
+      <button class="button secondary" type="button" [disabled]="loading" (click)="load()">
+        <lucide-icon [img]="icons.RefreshCcw" [size]="17" /> Actualizar
+      </button>
+    </app-page-header>
+
+    <div class="disclaimer">
+      <lucide-icon [img]="icons.ShieldCheck" [size]="19" />
+      <div>
+        <strong>Una coordenada no prueba residencia</strong>
+        <span>Indica dónde se encontraba el dispositivo durante una captura autorizada.</span>
+      </div>
+    </div>
+
+    @if (error) {
+      <div class="load-error"><span>{{ error }}</span><button class="button secondary" (click)="load()">Reintentar</button></div>
+    }
+
+    @if (settings) {
+      <section class="surface settings">
+        <div class="surface-header">
+          <div><h2>Configuración de empresa</h2><p>Deshabilitada por defecto y aislada por empresa.</p></div>
+          <lucide-icon [img]="icons.Settings2" [size]="20" />
+        </div>
+        <form #settingsForm="ngForm" (ngSubmit)="saveSettings(settingsForm)">
+          <div class="settings-grid">
+            <label class="toggle">
+              <span><strong>Habilitar geolocalización</strong><small>Permite capturas puntuales con consentimiento.</small></span>
+              <input type="checkbox" name="isEnabled" [(ngModel)]="settings.isEnabled" [disabled]="!canManage">
+            </label>
+            <label class="full">Finalidad informada *
+              <textarea name="purpose" [(ngModel)]="settings.purpose" required minlength="10" maxlength="1000" [disabled]="!canManage"></textarea>
+            </label>
+            <label>Retención en días *
+              <input type="number" name="retentionDays" [(ngModel)]="settings.retentionDays" required min="1" max="3650" [disabled]="!canManage">
+            </label>
+            <label>Advertir desde *
+              <span class="suffix"><input type="number" name="warnAccuracyMeters" [(ngModel)]="settings.warnAccuracyMeters" required min="1" [disabled]="!canManage"><i>m</i></span>
+            </label>
+            <label>Rechazar desde *
+              <span class="suffix"><input type="number" name="rejectAccuracyMeters" [(ngModel)]="settings.rejectAccuracyMeters" required [min]="settings.warnAccuracyMeters" [disabled]="!canManage"><i>m</i></span>
+            </label>
+            <label class="toggle">
+              <span><strong>Exigir consentimiento</strong><small>Obliga a registrar base y momento.</small></span>
+              <input type="checkbox" name="requireConsent" [(ngModel)]="settings.requireConsent" [disabled]="!canManage">
+            </label>
+            <label>Proveedor de mapas
+              <select name="mapProvider" [(ngModel)]="settings.mapProvider" [disabled]="!canManage">
+                <option value="NONE">Ninguno — máxima privacidad</option>
+                <option value="OPENSTREETMAP">OpenStreetMap — apertura manual</option>
+              </select>
+            </label>
+          </div>
+          <div class="provider-note">
+            Proveedor de mapas: {{ settings.mapProvider === 'NONE' ? 'Ninguno' : settings.mapProvider }}.
+            {{ settings.map?.message || 'La integración externa requiere configuración separada.' }}
+          </div>
+          @if (canManage) {
+            <div class="form-actions">
+              <button class="button primary" [disabled]="saving || settingsForm.invalid">
+                {{ saving ? 'Guardando…' : 'Guardar configuración' }}
+              </button>
+            </div>
+          }
+        </form>
+      </section>
+    }
+
+    <section class="surface records">
+      <div class="surface-header">
+        <div>
+          <h2>Mapa operativo y registros</h2>
+          <p>{{ response?.pagination?.total || 0 }} capturas · coordenadas {{ response?.coordinatePrecision === 'EXACT' ? 'exactas' : 'aproximadas' }}</p>
+        </div>
+        <lucide-icon [img]="icons.MapPinned" [size]="21" />
+      </div>
+      <form class="filters" (ngSubmit)="applyFilters()">
+        <label>Tipo
+          <select name="locationType" [(ngModel)]="filters.locationType">
+            <option value="">Todos</option>
+            <option value="PRIMARY_ADDRESS">Dirección principal</option>
+            <option value="WORK_ADDRESS">Dirección laboral</option>
+            <option value="GUARANTEE">Garantía</option>
+            <option value="VEHICLE">Vehículo</option>
+            <option value="COLLECTION_VISIT">Visita de cobranza</option>
+            <option value="DOCUMENT_DELIVERY">Entrega de documentos</option>
+            <option value="IN_PERSON_VERIFICATION">Verificación presencial</option>
+          </select>
+        </label>
+        <label>Estado
+          <select name="verificationStatus" [(ngModel)]="filters.verificationStatus">
+            <option value="">Todos</option>
+            <option value="RECORDED_BY_USER">Registrada por usuario</option>
+            <option value="CAPTURED_DURING_VISIT">Capturada durante visita</option>
+            <option value="PENDING_VERIFICATION">Pendiente de verificación</option>
+            <option value="VERIFIED_IN_PERSON">Verificada presencialmente</option>
+            <option value="INCONSISTENT">Inconsistente</option>
+            <option value="REQUIRES_REVIEW">Requiere revisión</option>
+          </select>
+        </label>
+        <label>Provincia<input name="province" [(ngModel)]="filters.province"></label>
+        <label>Municipio<input name="municipality" [(ngModel)]="filters.municipality"></label>
+        <label>Sector<input name="sector" [(ngModel)]="filters.sector"></label>
+        <div class="filter-actions">
+          <button class="button primary" [disabled]="loading">Aplicar filtros</button>
+          <button class="button secondary" type="button" [disabled]="loading" (click)="clearFilters()">Limpiar</button>
+        </div>
+        <!--
+          La forma de ver va con los filtros, no dentro del formulario: cambiar
+          de fichas a lista no debe enviar una consulta al servidor.
+        -->
+        <div class="view-switch segmented-control" role="group"
+          aria-label="Forma de ver las capturas">
+          @for (view of listViews; track view.value) {
+            <button type="button" class="view-button"
+              [attr.aria-pressed]="listView === view.value"
+              [attr.aria-label]="view.hint"
+              [attr.title]="view.hint"
+              [class.active]="listView === view.value"
+              (click)="setListView(view.value)">
+              <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+              <span>{{ view.label }}</span>
+            </button>
+          }
+        </div>
+      </form>
+
+      @if (loading) {
+        <div class="skeleton-list">@for (_ of [1,2,3]; track _){<div class="skeleton"></div>}</div>
+      } @else if (response?.items?.length) {
+        <div class="record-grid" [class.compact-list]="listView === 'COMPACT'">
+          @for (record of response!.items; track record.id) {
+            <article>
+              <div class="record-head">
+                <span>{{ locationLabel(record.locationType) }}</span>
+                <em class="{{ record.verificationStatus }}">{{ statusLabel(record.verificationStatus) }}</em>
+              </div>
+              <strong>{{ record.locationLabel }} · {{ record.clientName }}</strong>
+              <small>{{ record.loanNumber || 'Sin préstamo relacionado' }} · {{ record.capturedAt | appDate:'mediumDateTime' }}</small>
+              <p>{{ record.writtenAddress || geographicLabel(record) }}</p>
+              <dl>
+                <div><dt>Coordenadas</dt><dd>{{ coordinate(record.latitude) }}, {{ coordinate(record.longitude) }}</dd></div>
+                <div><dt>Precisión</dt><dd>{{ record.accuracyMeters == null ? 'Restringida' : (record.accuracyMeters | number:'1.0-0') + ' m' }}</dd></div>
+                <div><dt>Capturada por</dt><dd>{{ record.capturedBy }}</dd></div>
+              </dl>
+              @if (record.riskFlags.length) {
+                <div class="flags">{{ riskLabels(record.riskFlags) }}</div>
+              }
+              @if (listView === 'CARDS') {
+                <app-geolocation-viewer [record]="record" [map]="response!.map" />
+              }
+              <div class="record-actions">
+                <a [routerLink]="['/clientes', record.clientId]">Abrir cliente</a>
+                @if (record.loanId) { <a [routerLink]="['/prestamos', record.loanId]">Abrir préstamo</a> }
+                @if (canVerify) { <button type="button" (click)="openReview(record)">Revisar</button> }
+              </div>
+            </article>
+          }
+        </div>
+        <app-pagination-bar
+          [page]="response!.pagination.page"
+          [totalPages]="response!.pagination.totalPages"
+          [total]="response!.pagination.total"
+          [pageSize]="response!.pagination.limit"
+          noun="capturas"
+          (pageChange)="go($event)" />
+      } @else {
+        <app-empty-state title="Sin ubicaciones visibles" message="Las capturas autorizadas aparecerán aquí. No se realiza seguimiento continuo." compact />
+      }
+    </section>
+
+    @if (reviewTarget) {
+      <div class="modal-backdrop">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="review-location-title">
+          <header>
+            <div><h2 id="review-location-title">Revisar ubicación</h2><p>{{ reviewTarget.clientName }}</p></div>
+            <button type="button" (click)="reviewTarget = null" aria-label="Cerrar revisión"><lucide-icon [img]="icons.X" [size]="19" /></button>
+          </header>
+          <form #reviewForm="ngForm" (ngSubmit)="saveReview(reviewForm)">
+            <label>Resultado *
+              <select name="reviewStatus" [(ngModel)]="reviewStatus" required>
+                <option value="VERIFIED_IN_PERSON">Verificada presencialmente</option>
+                <option value="PENDING_VERIFICATION">Pendiente de verificación</option>
+                <option value="INCONSISTENT">Inconsistente</option>
+                <option value="REQUIRES_REVIEW">Requiere revisión</option>
+              </select>
+            </label>
+            <label>Notas y evidencia de la decisión *
+              <textarea name="reviewNotes" [(ngModel)]="reviewNotes" required minlength="3" maxlength="2000"></textarea>
+            </label>
+            <p class="modal-note">Verificada presencialmente no significa residencia confirmada únicamente por GPS.</p>
+            <div class="form-actions">
+              <button class="button secondary" type="button" (click)="reviewTarget = null">Cancelar</button>
+              <button class="button primary" [disabled]="saving || reviewForm.invalid">Guardar revisión</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }

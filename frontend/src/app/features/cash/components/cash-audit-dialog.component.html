@@ -1,0 +1,89 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="audit-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="audit-title">Iniciar arqueo sorpresa</h2>
+        <p>
+          El arqueo empieza en el momento en que se registra: la hora la fija el servidor y la
+          caja o bóveda queda bloqueada de inmediato. No cierra la jornada.
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+        aria-label="Cerrar arqueo"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <form #auditForm="ngForm" (ngSubmit)="submitted.emit()">
+      <div class="modal-body form-grid">
+        <label class="full">Tipo de arqueo *
+          <select name="auditType" [(ngModel)]="draft.auditType" required
+            (ngModelChange)="onTypeChange()">
+            @for (type of auditTypes; track type) {
+              <option [value]="type">{{ typeLabel(type) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="full">Sucursal *
+          <select name="branchId" [(ngModel)]="draft.branchId" required>
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branchContext?.branches ?? []; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }} ({{ branch.currency }})</option>
+            }
+          </select>
+        </label>
+
+        @if (needsRegister) {
+          <label class="full">Caja a arquear *
+            <select name="cashRegisterId" [(ngModel)]="draft.cashRegisterId" required>
+              <option value="">Selecciona una caja</option>
+              @for (register of registers; track register.id) {
+                <option [value]="register.id">{{ register.name }} ({{ register.currency }})</option>
+              }
+            </select>
+            <small>El custodio es el cajero habilitado y vigente de esa caja.</small>
+          </label>
+        }
+
+        @if (needsCustodian) {
+          <label class="full">Oficial de caja a arquear *
+            <select name="custodianUserId" [(ngModel)]="draft.custodianUserId" required>
+              <option value="">Selecciona una persona</option>
+              @for (member of teamMembers; track member.userId) {
+                <option [value]="member.userId">{{ member.name }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        <p class="full form-warning">
+          No puedes arquearte a ti mismo: el supervisor debe ser otra persona.
+        </p>
+
+        <label class="full">Tu contraseña *
+          <input type="password" name="password" autocomplete="current-password"
+            [(ngModel)]="draft.password" required maxlength="200">
+        </label>
+
+        @if (mfaEnabled) {
+          <label class="full">Código de verificación *
+            <input type="text" inputmode="numeric" name="totpCode" autocomplete="one-time-code"
+              [(ngModel)]="draft.totpCode" required pattern="\d{6}" maxlength="6"
+              placeholder="123456">
+          </label>
+        }
+
+        @if (validationError) {
+          <p class="full form-error">{{ validationError }}</p>
+        }
+        @if (error) {
+          <p class="full form-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="!canSubmit">Iniciar arqueo</button>
+      </div>
+    </form>
+  </section>
+</div>

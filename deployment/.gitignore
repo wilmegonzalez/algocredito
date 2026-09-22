@@ -1,0 +1,4 @@
+env/install.conf
+ansible/group_vars/all.yml
+ansible/*.retry
+.e2e-cache/

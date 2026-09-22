@@ -1,0 +1,184 @@
+<!--
+  Formulario largo: ventana centrada que se ajusta a su contenido, con la
+  cabecera y las acciones fijas. Solo el cuerpo se desplaza.
+-->
+<div class="modal-backdrop form-modal" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal goal-modal" role="dialog" aria-modal="true"
+    aria-labelledby="goal-form-title">
+    <header class="modal-header">
+      <div>
+        <span class="eyebrow">META MENSUAL</span>
+        <h2 id="goal-form-title">{{ editing ? 'Editar meta' : 'Nueva meta' }}</h2>
+        <p>El servidor conservará la cartera y el responsable del corte inicial.</p>
+      </div>
+      <button class="icon-button" data-dialog-close type="button"
+        (click)="requestClose()" aria-label="Cerrar formulario">
+        <lucide-icon [img]="icons.X" [size]="22" />
+      </button>
+    </header>
+
+    <form (ngSubmit)="submit()">
+      <div class="form-grid panel-body">
+        <label class="wide"><span>Nombre *</span>
+          <input name="name" [(ngModel)]="model.name" required minlength="2"
+            maxlength="140" placeholder="Ej. Recuperación julio zona norte">
+        </label>
+        <label><span>Mes *</span>
+          <app-month-picker
+            name="goal-month"
+            ariaLabel="Mes de la meta"
+            [required]="true"
+            [value]="model.month"
+            (valueChange)="monthChanged($event)" />
+        </label>
+        <label><span>Moneda *</span>
+          <select name="currency" [(ngModel)]="model.currency" required>
+            @for (currency of options?.currencies || []; track currency) {
+              <option [value]="currency">{{ currency | currencyName }}</option>
+            }
+          </select>
+        </label>
+        <label class="wide"><span>Tipo de meta *</span>
+          <select name="metricType" [(ngModel)]="model.metricType" required
+            (change)="metricChanged()">
+            @for (metric of metrics; track metric) {
+              <option [value]="metric">{{ metricName(metric) }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Objetivo *</span>
+          <input name="targetValue" type="number" min="0.01"
+            [step]="isCount(model.metricType) ? 1 : 0.01"
+            [(ngModel)]="model.targetValue" required>
+        </label>
+        <label><span>Alcance *</span>
+          <select name="scopeType" [(ngModel)]="model.scopeType"
+            (change)="scopeChanged()" required>
+            @for (scope of scopes; track scope) {
+              <option [value]="scope">{{ scopeLabel(scope) }}</option>
+            }
+          </select>
+        </label>
+
+        @if (model.scopeType === 'COLLECTOR' || model.scopeType === 'USER') {
+          <label class="wide"><span>
+            {{ model.scopeType === 'COLLECTOR' ? 'Cobrador' : 'Usuario' }} *
+          </span>
+            <select name="scopeUserId" [(ngModel)]="model.scopeUserId" required>
+              <option value="">Selecciona una persona</option>
+              @for (user of scopeUsers; track user.id) {
+                <option [value]="user.id">{{ user.name }} · {{ user.roleName }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (model.scopeType === 'TEAM') {
+          <label class="wide"><span>Equipo *</span>
+            <select name="scopeTargetId" [(ngModel)]="model.scopeTargetId" required>
+              <option value="">Selecciona una opción</option>
+              @for (target of scopeTargets; track target.id) {
+                <option [value]="target.id">{{ target.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (model.scopeType === 'BRANCH') {
+          <fieldset class="wide branch-scope">
+            <legend>Sucursales incluidas *</legend>
+            @for (branch of options?.branches || []; track branch.id) {
+              <label>
+                <input type="checkbox" name="branch-{{ branch.id }}"
+                  [checked]="model.branchIds.includes(branch.id)"
+                  (change)="toggleBranch(branch.id, $any($event.target).checked)">
+                <span>{{ branch.name }}{{ branch.isMain ? ' · Principal' : '' }}</span>
+              </label>
+            }
+            <small>La meta conservará estas sucursales en su corte inicial.</small>
+          </fieldset>
+        }
+        @if (model.scopeType === 'SEGMENT') {
+          <label class="wide"><span>Segmento guardado *</span>
+            <select name="segmentId" [(ngModel)]="model.segmentId" required>
+              <option value="">Selecciona un segmento</option>
+              @for (segment of options?.segments || []; track segment.id) {
+                <option [value]="segment.id">{{ segment.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (model.scopeType === 'PRODUCT') {
+          <label class="wide"><span>Producto *</span>
+            <select name="productId" [(ngModel)]="model.productId" required>
+              <option value="">Selecciona un producto</option>
+              @for (product of options?.products || []; track product.id) {
+                <option [value]="product.id">{{ product.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (model.scopeType === 'GEOGRAPHY') {
+          <label><span>Provincia</span>
+            <input name="province" [(ngModel)]="model.province" maxlength="120">
+          </label>
+          <label><span>Municipio</span>
+            <input name="municipality" [(ngModel)]="model.municipality" maxlength="120">
+          </label>
+          <label class="wide"><span>Sector</span>
+            <input name="sector" [(ngModel)]="model.sector" maxlength="160">
+          </label>
+        }
+        @if (model.metricType === 'AGING_BALANCE_REDUCTION') {
+          <label class="wide"><span>Rangos de antigüedad incluidos *</span>
+            <select name="agingBucketCodes" multiple
+              [(ngModel)]="model.agingBucketCodes" required>
+              @for (bucket of options?.agingBuckets || []; track bucket.code) {
+                <option [value]="bucket.code">{{ bucket.name }}</option>
+              }
+            </select>
+            <small>Usa Cmd/Ctrl para elegir varios rangos.</small>
+          </label>
+        }
+
+        <label><span>Fecha inicial *</span>
+          <input name="startsOn" [value]="dateLabel(model.startsOn)"
+            readonly aria-readonly="true">
+          <small>Se calcula automáticamente desde el mes seleccionado.</small>
+        </label>
+        <label><span>Fecha final *</span>
+          <input name="endsOn" [value]="dateLabel(model.endsOn)"
+            readonly aria-readonly="true">
+          <small>Incluye el último día real del mes.</small>
+        </label>
+        <label class="wide"><span>Observaciones</span>
+          <textarea name="observations" [(ngModel)]="model.observations"
+            maxlength="2000" rows="3"></textarea>
+        </label>
+        @if (!editing) {
+          <label class="wide"><span>Estado inicial</span>
+            <select name="status" [(ngModel)]="model.status">
+              <option value="DRAFT">Guardar como borrador</option>
+              <option value="ACTIVE">Guardar y activar</option>
+            </select>
+            <small>La activación solo es posible durante el período de la meta.</small>
+          </label>
+        }
+      </div>
+
+      @if (error) {
+        <div class="form-error" role="alert">{{ error }}</div>
+      }
+      <footer class="modal-actions">
+        <button class="button secondary" type="button" (click)="requestClose()">
+          Cancelar
+        </button>
+        <button class="button primary" type="submit"
+          [disabled]="saving || !!requirementMessage()">
+          {{ saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear meta' }}
+        </button>
+      </footer>
+      @if (!saving && requirementMessage()) {
+        <p class="disabled-reason" role="status">{{ requirementMessage() }}</p>
+      }
+    </form>
+  </section>
+</div>

@@ -1,0 +1,237 @@
+    <app-page-header
+      eyebrow="INTELIGENCIA OPERATIVA"
+      title="Reportes"
+      description="Resultados financieros calculados con operaciones válidas y confirmadas.">
+      @if (canExport) {
+        <div class="heading-actions">
+          <button class="button secondary" type="button" (click)="export('csv')" [disabled]="exporting">
+            <lucide-icon [img]="icons.FileSpreadsheet" [size]="16" /> Exportar tabular
+          </button>
+          <button class="button primary" type="button" (click)="export('pdf')" [disabled]="exporting">
+            <lucide-icon [img]="icons.Download" [size]="16" /> Exportar PDF
+          </button>
+        </div>
+      }
+    </app-page-header>
+
+    <section class="surface report-filters">
+      <form (ngSubmit)="load()">
+        <label>Desde<input name="from" type="date" [(ngModel)]="filters.from"></label>
+        <label>Hasta<input name="to" type="date" [(ngModel)]="filters.to"></label>
+        <label>Producto
+          <select name="productId" [(ngModel)]="filters.productId">
+            <option value="">Todos</option>
+            @for (option of report?.options?.products ?? []; track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Estado
+          <select name="status" [(ngModel)]="filters.status">
+            <option value="">Todos</option>
+            @for (status of loanStatuses; track status) {
+              <option [value]="status">{{ statusLabel(status) }}</option>
+            }
+          </select>
+        </label>
+        <label>Usuario
+          <select name="userId" [(ngModel)]="filters.userId">
+            <option value="">Todos</option>
+            @for (option of report?.options?.users ?? []; track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Cliente
+          <select name="clientId" [(ngModel)]="filters.clientId">
+            <option value="">Todos</option>
+            @for (option of report?.options?.clients ?? []; track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button class="button secondary icon-only" type="button" (click)="reset()" aria-label="Limpiar filtros">
+            <lucide-icon [img]="icons.RotateCcw" [size]="16" />
+          </button>
+          <button class="button primary" [disabled]="loading">Aplicar filtros</button>
+        </div>
+      </form>
+    </section>
+
+    @if (loading) {
+      <div class="summary-grid">
+        @for (_ of [1,2,3,4]; track _) { <div class="summary-card skeleton" style="height:130px"></div> }
+      </div>
+      <div class="surface skeleton report-skeleton"></div>
+    } @else if (error) {
+      <div class="surface empty"><strong>No pudimos construir el reporte</strong><p>{{ error }}</p><button class="button secondary" (click)="load()">Reintentar</button></div>
+    } @else if (report) {
+      <div class="report-context">
+        <span>Período: <strong>{{ report.period.from | appDate:'medium' }} — {{ report.period.to | appDate:'medium' }}</strong></span>
+        <span>Fecha operativa: <strong>{{ report.period.operationalDate | appDate:'medium' }}</strong></span>
+        <span>Zona horaria: <strong>{{ report.organization.timezone }}</strong></span>
+      </div>
+
+      <section class="summary-grid">
+        <article class="summary-card">
+          <span class="summary-icon blue"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+          <small>CARTERA TOTAL HISTÓRICA</small>
+          <strong>{{ summary('totalPortfolio') }}</strong>
+          <p>Valor contractual de préstamos desembolsados.</p>
+        </article>
+        <article class="summary-card dark">
+          <span class="summary-icon"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+          <small>CARTERA ACTIVA</small>
+          <strong>{{ summary('activePortfolio') }}</strong>
+          <p>Saldo vigente de préstamos desembolsados.</p>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon green"><lucide-icon [img]="icons.TrendingUp" [size]="19" /></span>
+          <small>CARTERA PAGADA</small>
+          <strong>{{ summary('paidPortfolio') }}</strong>
+          <p>Préstamos desembolsados que ya fueron saldados.</p>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon green"><lucide-icon [img]="icons.Banknote" [size]="19" /></span>
+          <small>COBROS DEL PERÍODO</small>
+          <strong>{{ collectionSummary('collections') }}</strong>
+          <p>Pagos con estado confirmado.</p>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
+          <small>CAPITAL PENDIENTE</small>
+          <strong>{{ summary('principalPending') }}</strong>
+          <p>Capital pendiente según el cronograma vigente.</p>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon red"><lucide-icon [img]="icons.TriangleAlert" [size]="19" /></span>
+          <small>CARTERA VENCIDA</small>
+          <strong>{{ summary('overduePortfolio') }}</strong>
+          <p>Cuotas con saldo después del vencimiento.</p>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon blue"><lucide-icon [img]="icons.TrendingUp" [size]="19" /></span>
+          <small>INTERESES GENERADOS</small>
+          <strong>{{ summary('interestGenerated') }}</strong>
+          <p>Interés exigible a la fecha operativa.</p>
+        </article>
+      </section>
+
+      <section class="report-grid">
+        <article class="surface">
+          <div class="surface-header"><div><h2>Flujo de caja</h2><p>Entradas confirmadas y desembolsos confirmados</p></div></div>
+          <div class="table-wrap compact-table">
+            <table class="data-table">
+              <thead><tr><th>FECHA</th><th>MONEDA</th><th>ENTRADAS</th><th>SALIDAS</th><th>NETO</th></tr></thead>
+              <tbody>
+                @for (row of report.cashFlow; track row.date + row.currency) {
+                  <tr>
+                    <td>{{ row.date | appDate:'medium' }}</td>
+                    <td>{{ row.currency }}</td>
+                    <td class="positive">{{ money(row.inflow, row.currency) }}</td>
+                    <td class="negative">{{ money(row.outflow, row.currency) }}</td>
+                    <td class="money">{{ money(row.net, row.currency) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5"><div class="table-empty">Sin movimientos en este período.</div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="surface">
+          <div class="surface-header"><div><h2>Préstamos por estado</h2><p>Volumen y monto registrados</p></div></div>
+          <div class="status-list">
+            @for (row of report.loansByStatus; track row.status + row.currency) {
+              <div>
+                <app-status-badge [value]="row.status" />
+                <span><strong>{{ row.count }}</strong><small> préstamos</small></span>
+                <strong>{{ money(row.amount, row.currency) }}</strong>
+              </div>
+            } @empty {
+              <div class="table-empty">No hay préstamos para los filtros seleccionados.</div>
+            }
+          </div>
+        </article>
+      </section>
+
+      <section class="surface section-gap">
+        <div class="surface-header">
+          <div><h2>Desempeño por cobrador</h2><p>Cartera asignada, cobros confirmados y mora actual</p></div>
+          <lucide-icon [img]="icons.Users" [size]="19" />
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>USUARIO</th><th>PRÉSTAMOS</th><th>CLIENTES</th><th>COBROS</th><th>OPERACIONES</th><th>MORA</th></tr></thead>
+            <tbody>
+              @for (row of report.collectors; track row.id + row.currency) {
+                <tr>
+                  <td><strong>{{ row.name }}</strong></td>
+                  <td>{{ row.assignedLoans }}</td><td>{{ row.assignedClients }}</td>
+                  <td class="positive">{{ money(row.collected, row.currency || report.organization.currency) }}</td>
+                  <td>{{ row.payments }}</td>
+                  <td class="negative">{{ money(row.overdue, row.currency || report.organization.currency) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="table-empty">Sin actividad de cobradores.</div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="report-grid section-gap">
+        <article class="surface">
+          <div class="surface-header"><div><h2>Clientes con mayor atraso</h2><p>Ordenados por saldo vencido</p></div><lucide-icon [img]="icons.TrendingDown" [size]="18" /></div>
+          <div class="table-wrap compact-table">
+            <table class="data-table">
+              <thead><tr><th>CLIENTE</th><th>PRÉSTAMO</th><th>DÍAS</th><th>VENCIDO</th></tr></thead>
+              <tbody>
+                @for (row of report.delinquentClients; track row.loanId) {
+                  <tr><td>{{ row.name }}</td><td>{{ row.loanNumber }}</td><td>{{ row.daysOverdue }}</td><td class="negative">{{ money(row.overdue, row.currency) }}</td></tr>
+                } @empty {
+                  <tr><td colspan="4"><div class="table-empty">No hay clientes con atraso.</div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+        <article class="surface">
+          <div class="surface-header"><div><h2>Próximos vencimientos</h2><p>Siguientes 30 días desde la fecha operativa</p></div><lucide-icon [img]="icons.CalendarClock" [size]="18" /></div>
+          <div class="table-wrap compact-table">
+            <table class="data-table">
+              <thead><tr><th>FECHA</th><th>CLIENTE</th><th>CUOTA</th><th>MONTO</th></tr></thead>
+              <tbody>
+                @for (row of report.upcoming.slice(0, 20); track row.id) {
+                  <tr><td>{{ row.dueDate | appDate:'medium' }}</td><td>{{ row.clientName }}</td><td>#{{ row.installmentNumber }}</td><td class="money">{{ money(row.amount, row.currency) }}</td></tr>
+                } @empty {
+                  <tr><td colspan="4"><div class="table-empty">No hay vencimientos próximos.</div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="surface section-gap">
+        <div class="surface-header"><div><h2>Anulaciones y diferencias</h2><p>Operaciones financieras reversadas durante el período</p></div></div>
+        <div class="reversal-list">
+          @for (row of report.reversals; track row.type + row.currency) {
+            <div><span>{{ row.type === 'PAYMENT' ? 'Pagos anulados' : 'Desembolsos revertidos' }}</span><strong>{{ row.count }}</strong><em>{{ money(row.amount, row.currency) }}</em></div>
+          } @empty {
+            <div class="clean-state">No se registraron anulaciones ni reversiones en el período.</div>
+          }
+        </div>
+      </section>
+
+      <details class="surface date-basis section-gap">
+        <summary>Definiciones de fecha utilizadas en este reporte</summary>
+        <div>
+          @for (definition of report.dateBasis; track definition.metric) {
+            <p><strong>{{ definition.metric | label }}</strong><span>{{ definition.basis | label }}</span></p>
+          }
+        </div>
+      </details>
+    }

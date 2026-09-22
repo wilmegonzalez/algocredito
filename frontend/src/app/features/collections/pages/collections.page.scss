@@ -1,0 +1,118 @@
+
+    /*
+      Buscar, filtrar y elegir vista en una fila propia, con los filtros
+      llevándose el espacio sobrante. La misma disposición de Préstamos, Roles
+      y Equipo: cuatro pantallas que listan deben moverse igual.
+    */
+        .collections-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+        .view-switch { flex: 0 0 auto; margin-left: auto; }
+    .view-button { display: inline-flex; align-items: center; gap: 6px; }
+    .list-caption { margin: 0 0 10px; color: var(--text-neutral-muted); font-size: 12px; }
+
+    /* El riesgo, con el mismo tratamiento en las tres vistas. */
+    .risk { display: inline-flex; width: max-content; padding: 5px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .risk.CURRENT, .risk.LOW { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+    .risk.MEDIUM { background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
+    .risk.HIGH, .risk.CRITICAL { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
+    .risk-dot { width: 10px; height: 10px; flex: 0 0 auto; border-radius: 99px; background: var(--bg-accent-muted); }
+    .risk-dot.MEDIUM { background: var(--text-warning-strong); }
+    .risk-dot.HIGH, .risk-dot.CRITICAL { background: var(--text-danger-muted); }
+    /* Una cuota ya vencida no puede leerse igual que una futura. */
+    .past-due { color: var(--text-danger-muted); font-weight: 750; }
+
+    /* Fichas: un préstamo por tarjeta, con lo que se cobra hoy en grande. */
+    .collections-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .collection-skeleton { height: 250px; border-radius: 14px; }
+    .collection-card { min-width: 0; display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); box-shadow: 0 10px 28px rgba(28, 47, 37, .04); }
+    .collection-card:hover { border-color: var(--border-accent-border); box-shadow: 0 15px 35px rgba(28, 48, 37, .07); }
+    /* El borde superior dice de un vistazo cuán grave es, sin leer nada. */
+    .collection-card[data-risk="MEDIUM"] { border-top: 3px solid var(--text-warning-strong); }
+    .collection-card[data-risk="HIGH"], .collection-card[data-risk="CRITICAL"] { border-top: 3px solid var(--text-danger-muted); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-title { min-width: 0; display: grid; gap: 3px; }
+    .card-title strong { color: var(--text-accent-deep); font-size: 13px; }
+    .card-title small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .card-amount { display: grid; gap: 4px; margin: 18px 0 14px; }
+    .card-amount span { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
+    .card-amount strong { font: 700 24px var(--font-display); letter-spacing: -.03em; }
+    .card-amount small { color: var(--text-neutral-muted); font-size: 12px; }
+    .card-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .card-facts > span { display: grid; gap: 3px; padding: 9px 8px; border-radius: 9px; background: var(--bg-accent-surface); min-width: 0; }
+    .card-facts small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .06em; font-weight: 800; }
+    .card-facts strong { color: var(--text-neutral-strong); font-size: 12px; overflow-wrap: anywhere; }
+    .card-next { margin: 13px 0 0; color: var(--text-neutral-muted); font-size: 12px; }
+    .card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .card-foot a { color: var(--text-accent-strong); font-size: 12px; font-weight: 750; text-decoration: none; }
+    .card-foot a:hover, .card-foot a:focus-visible { text-decoration: underline; outline: none; }
+
+    /* Tabla: la vista de partida, para comparar atrasos y saldos. */
+    .collections-table .data-table td { vertical-align: middle; }
+    .collections-table tbody tr { transition: background .15s ease; }
+    .collections-table tbody tr:hover, .collections-table tbody tr:focus-within { background: var(--bg-accent-surface); }
+    .collections-table td.numeric, .collections-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+    .collections-table .row-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+    .collections-table .row-link:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 8px; }
+    .cell-copy { display: grid; gap: 3px; min-width: 0; }
+    .cell-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+    .cell-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .row-action { text-align: right; white-space: nowrap; }
+    .row-open { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid var(--border-accent-border); border-radius: 9px; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; text-decoration: none; }
+    .row-open:hover, .row-open:focus-visible { background: var(--bg-accent-subtle); outline: none; }
+
+    /* Lista: una línea por préstamo, para recorrer muchos deprisa. */
+    .collections-list { padding: 7px; display: grid; gap: 2px; }
+    .collection-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 11px; }
+    .collection-row + .collection-row { border-top: 1px solid var(--border-neutral-subtle); }
+    .collection-row:hover, .collection-row:focus-within { background: var(--bg-accent-surface); }
+    .collection-row.skeleton { display: block; min-height: 56px; }
+    .row-copy { display: grid; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+    .row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+    .row-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .row-copy:hover strong, .row-copy:focus-visible strong { text-decoration: underline; }
+    .row-amount { display: grid; gap: 3px; justify-items: end; text-align: right; }
+    .row-amount strong { font-size: 14px; color: var(--text-neutral-strong); font-variant-numeric: tabular-nums; }
+    .row-amount small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .06em; font-weight: 800; }
+
+    .small { padding: 9px 11px; }
+    /* Cuántos préstamos por página, debajo de la barra que los recorre. */
+    .page-size { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 10px; color: var(--text-neutral-muted); font-size: 12px; }
+    .empty-icon.error { background: var(--bg-danger-surface); color: var(--text-danger-muted); }
+    .load-failed p { max-width: 46ch; color: var(--text-neutral-muted); }
+    .modal { width: min(680px, calc(100vw - 28px)); }
+
+    @media (max-width: 900px) {
+      .view-switch { margin-left: 0; }
+      /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+      .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    }
+    @media (max-width: 700px) {
+      .collections-grid { grid-template-columns: 1fr; }
+      .card-facts { grid-template-columns: 1fr; }
+      .page-size { justify-content: flex-start; }
+      /*
+        La tabla se apila en tarjetas de una columna. Dejarla desplazándose de
+        lado en el teléfono esconde el total vencido, que es justo el número
+        por el que se llama.
+      */
+      .collections-table.table-wrapper { overflow: visible; }
+      .collections-table .data-table,
+      .collections-table .data-table tbody,
+      .collections-table .data-table tr,
+      .collections-table .data-table td { display: block; min-width: 0; width: 100%; }
+      .collections-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .collections-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+      .collections-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+      .collections-table .data-table td { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+      .collections-table .data-table td:first-child { padding-top: 14px; text-align: left; }
+      .collections-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
+      .collections-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+      .collections-table .data-table td:first-child::before { display: none; }
+      .collections-table .data-table td.row-action { grid-template-columns: 1fr; text-align: left; }
+      .collections-table .data-table td.row-action::before { display: none; }
+      .collection-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'dot copy open' 'dot amount amount' 'dot action action'; row-gap: 9px; }
+      .collection-row .risk-dot { grid-area: dot; align-self: start; margin-top: 6px; }
+      .collection-row .row-copy { grid-area: copy; }
+      .collection-row .row-amount { grid-area: amount; justify-items: start; text-align: left; }
+      .collection-row .icon-button { grid-area: open; }
+      .collection-row .button { grid-area: action; justify-self: start; }
+    }

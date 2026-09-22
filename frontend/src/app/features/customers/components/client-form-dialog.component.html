@@ -1,0 +1,165 @@
+<!--
+  Formulario largo: ventana centrada que se ajusta a su contenido, con la
+  cabecera y las acciones fijas. Solo el cuerpo se desplaza.
+-->
+<div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="client-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="client-title">{{ editingClient ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
+        <p>{{ editingClient ? 'Actualiza la información y el estado del cliente.' : 'Registra la información esencial. Podrás actualizarla luego.' }}</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+    <!--
+      Se avisa de lo recuperado, con su antigüedad y la salida para
+      descartarlo: encontrarse el formulario lleno sin explicación
+      desconcierta más de lo que ayuda.
+    -->
+    @if (recoveredDraftAge && !editingClient) {
+      <div class="draft-notice">
+        <span>Recuperamos lo que estabas capturando {{ recoveredDraftAge }}.</span>
+        <button type="button" class="link" (click)="draftDiscarded.emit()">
+          Empezar de cero
+        </button>
+      </div>
+    }
+    <!--
+      El aviso de cambio no se pone aquí. `ngModelChange` es una salida de
+      la directiva `ngModel`, no un evento del DOM: puesta en el formulario
+      no se emite nunca y el autoguardado no llegaba a ejecutarse. Se
+      escucha `valueChanges` del formulario desde el componente.
+    -->
+    <form #clientForm="ngForm" #validation="validationFocus" appValidationFocus appUnsavedChanges (ngSubmit)="submitted.emit(clientForm)">
+      <div class="form-grid panel-body">
+              <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
+        <label>Nombre *
+          <input #firstName="ngModel" name="firstName" [(ngModel)]="model.firstName" required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+" autocomplete="given-name" placeholder="Ana">
+          @if (firstName.invalid && firstName.touched) {
+            <small class="field-error">{{ firstName.errors?.['required'] ? 'El nombre es obligatorio.' : 'Usa al menos 2 caracteres y solamente letras.' }}</small>
+          }
+        </label>
+        <label>Apellido *
+          <input #lastName="ngModel" name="lastName" [(ngModel)]="model.lastName" required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+" autocomplete="family-name" placeholder="Martínez">
+          @if (lastName.invalid && lastName.touched) {
+            <small class="field-error">{{ lastName.errors?.['required'] ? 'El apellido es obligatorio.' : 'Usa al menos 2 caracteres y solamente letras.' }}</small>
+          }
+        </label>
+        <label>Tipo de documento *
+          <select name="documentType" [(ngModel)]="model.documentType" (ngModelChange)="documentTypeChanged.emit()" required>
+            <option value="CEDULA">Cédula</option>
+            <option value="PASSPORT">Pasaporte</option>
+          </select>
+        </label>
+        <label>Número de {{ model.documentType === 'PASSPORT' ? 'pasaporte' : 'cédula' }}{{ requireClientDocument ? ' *' : '' }}
+          <input
+            #documentNumber="ngModel"
+            name="documentNumber"
+            [(ngModel)]="model.documentNumber"
+            [appInputFilter]="model.documentType === 'PASSPORT' ? 'passport' : 'document'"
+            [required]="requireClientDocument"
+            [attr.inputmode]="model.documentType === 'PASSPORT' ? 'text' : 'numeric'"
+            maxlength="40"
+            [pattern]="model.documentType === 'PASSPORT' ? '[A-Za-z0-9 -]+' : '[0-9 -]+'"
+            autocomplete="off"
+            [placeholder]="model.documentType === 'PASSPORT' ? 'AB1234567' : '000-0000000-0'"
+            (blur)="documentBlurred.emit()"
+          >
+          @if (checkingDocument) {
+            <small class="field-hint">Comprobando la identificación…</small>
+          }
+          @if (documentNumber.invalid && documentNumber.touched) {
+            <small class="field-error">
+              {{ documentNumber.errors?.['required']
+                ? 'La empresa requiere el documento.'
+                : model.documentType === 'PASSPORT'
+                  ? 'El pasaporte solo admite letras, números, espacios y guiones.'
+                  : 'La cédula solo admite números, espacios y guiones.' }}
+            </small>
+          }
+          <!--
+            Aviso, no bloqueo: la restricción única de PostgreSQL sigue
+            siendo la que decide al crear. Esto solo evita capturar quince
+            campos para descubrir el duplicado al final.
+          -->
+          @if (documentWarning) {
+            <small class="field-warning">{{ documentWarning }}</small>
+          }
+        </label>
+        @if (model.documentType === 'PASSPORT') {
+          <label>País emisor *
+            <input #issuingCountry="ngModel" name="issuingCountry" [(ngModel)]="model.issuingCountry" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="country" placeholder="DO">
+            @if (issuingCountry.invalid && issuingCountry.touched) {
+              <small class="field-error">Usa el código ISO de dos letras, por ejemplo DO o US.</small>
+            }
+          </label>
+        }
+        <label>Teléfono *
+          <input #phone="ngModel" name="phone" type="tel" [(ngModel)]="model.phone" appInputFilter="phone" required minlength="7" maxlength="40" pattern="[0-9+() .-]+" inputmode="tel" autocomplete="tel" placeholder="(809) 555-0101">
+          @if (phone.invalid && phone.touched) {
+            <small class="field-error">{{ phone.errors?.['required'] ? 'El teléfono es obligatorio.' : 'Escribe entre 7 y 20 números; no se permiten letras.' }}</small>
+          }
+        </label>
+        <label>Correo electrónico{{ requireClientEmail ? ' *' : '' }}
+          <input #email="ngModel" name="email" type="email" [(ngModel)]="model.email" email [required]="requireClientEmail" maxlength="254" autocomplete="email" placeholder="cliente@correo.com">
+          @if (email.invalid && email.touched) {
+            <small class="field-error">{{ email.errors?.['required'] ? 'La empresa requiere el correo electrónico.' : 'Escribe un correo electrónico válido.' }}</small>
+          }
+        </label>
+        @if (editingClient?.approvalStatus === 'APPROVED') {
+          <label>Estado
+            <select name="status" [(ngModel)]="model.status" required>
+              <option value="ACTIVE">Activo</option>
+              <option value="INACTIVE">Inactivo</option>
+            </select>
+          </label>
+        }
+        <!--
+          La dirección se queda arriba cuando la empresa la exige: un campo
+          obligatorio escondido en un bloque plegado deja el formulario
+          inválido sin que se vea por qué.
+        -->
+        @if (requireClientAddress) {
+          <label class="full">Dirección *
+            <input #address="ngModel" name="address" [(ngModel)]="model.address" required maxlength="500" placeholder="Calle, sector, ciudad">
+            @if (address.invalid && address.touched) {
+              <small class="field-error">La empresa requiere la dirección del cliente.</small>
+            }
+          </label>
+        }
+        <div class="full progressive-section">
+          <button type="button" class="progressive-toggle"
+            [attr.aria-expanded]="detailsExpanded"
+            aria-controls="client-extra-details"
+            (click)="detailsExpanded = !detailsExpanded">
+            <lucide-icon [img]="detailsExpanded ? icons.ChevronUp : icons.ChevronDown" [size]="16" />
+            {{ detailsToggleLabel }}
+          </button>
+          @if (detailsExpanded) {
+            <div class="form-grid" id="client-extra-details">
+              @if (!requireClientAddress) {
+                <label class="full">Dirección
+                  <input name="address" [(ngModel)]="model.address" maxlength="500" placeholder="Calle, sector, ciudad">
+                </label>
+              }
+              <label>Ocupación<input name="occupation" [(ngModel)]="model.occupation" placeholder="Comerciante"></label>
+              <label>Provincia<input name="province" [(ngModel)]="model.province" maxlength="120" placeholder="Provincia"></label>
+              <label>Municipio<input name="municipality" [(ngModel)]="model.municipality" maxlength="120" placeholder="Municipio"></label>
+              <label>Sector<input name="sector" [(ngModel)]="model.sector" maxlength="160" placeholder="Sector o localidad"></label>
+              <label class="full">Notas<textarea name="notes" [(ngModel)]="model.notes" placeholder="Información adicional o referencias…"></textarea></label>
+            </div>
+          }
+        </div>
+        @if (error) {
+          <app-api-error class="form-error-block" [error]="error" />
+        }
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" [disabled]="saving || clientForm.invalid">{{ saving ? 'Guardando…' : (editingClient ? 'Guardar cambios' : 'Guardar cliente') }}</button>
+      </div>
+    </form>
+  </section>
+</div>

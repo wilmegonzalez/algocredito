@@ -1,0 +1,267 @@
+<app-page-header
+  eyebrow="ARCHIVO"
+  title="Centro de documentos"
+  description="Consulta, revisa y comparte documentos autorizados desde un solo lugar.">
+  <button class="button secondary" type="button" [disabled]="loading" (click)="load()">
+    <lucide-icon [img]="icons.RotateCcw" [size]="16" />
+    {{ loading ? 'Actualizando…' : 'Actualizar' }}
+  </button>
+</app-page-header>
+
+<nav class="workspace-navigation document-navigation" aria-label="Vistas del archivo">
+  <button type="button" data-document-status="ALL" [class.active]="filters.status === ''"
+    [attr.aria-current]="filters.status === '' ? 'page' : null" (click)="applySignatureFilter('')">
+    <strong><lucide-icon [img]="icons.FileText" [size]="16" /> Documentos</strong>
+    <small>Archivo disponible</small>
+  </button>
+  <button type="button" data-document-status="PENDING_SIGNATURE"
+    [class.active]="filters.status === 'PENDING_SIGNATURE'"
+    [attr.aria-current]="filters.status === 'PENDING_SIGNATURE' ? 'page' : null"
+    (click)="applySignatureFilter('PENDING_SIGNATURE')">
+    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Pendientes</strong>
+    <small>Requieren firma</small>
+  </button>
+  <button type="button" data-document-status="SIGNED" [class.active]="filters.status === 'SIGNED'"
+    [attr.aria-current]="filters.status === 'SIGNED' ? 'page' : null" (click)="applySignatureFilter('SIGNED')">
+    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Firmados</strong>
+    <small>Documentos completados</small>
+  </button>
+  <button type="button" data-document-status="REJECTED" [class.active]="filters.status === 'REJECTED'"
+    [attr.aria-current]="filters.status === 'REJECTED' ? 'page' : null"
+    (click)="applySignatureFilter('REJECTED')">
+    <strong><lucide-icon [img]="icons.XCircle" [size]="16" /> Rechazados</strong>
+    <small>Documentos no firmados</small>
+  </button>
+</nav>
+
+<section class="workspace-summary document-summary" aria-label="Resumen del archivo">
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon"><lucide-icon [img]="icons.FileText" [size]="19" /></span>
+    <div><small>DOCUMENTOS</small><strong>{{ pagination.total }}</strong><p>Con los filtros actuales</p></div>
+  </article>
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon periods"><lucide-icon [img]="icons.ShieldCheck" [size]="19" /></span>
+    <div><small>PENDIENTES</small><strong>{{ pendingSignatureCount }}</strong><p>En esta página</p></div>
+  </article>
+  <article class="workspace-summary-card">
+    <span class="workspace-summary-icon mappings"><lucide-icon [img]="icons.ShieldCheck" [size]="19" /></span>
+    <div><small>FIRMADOS</small><strong>{{ signedDocumentCount }}</strong><p>En esta página</p></div>
+  </article>
+  <article class="workspace-summary-card" [class.requires-attention]="attentionDocumentCount > 0">
+    <span class="workspace-summary-icon attention"><lucide-icon [img]="icons.XCircle" [size]="19" /></span>
+    <div><small>REQUIEREN ATENCIÓN</small><strong>{{ attentionDocumentCount }}</strong><p>Rechazados o vencidos</p></div>
+  </article>
+</section>
+
+<section class="surface filters-card workspace-filter-panel">
+  <div class="workspace-filter-heading">
+    <div>
+      <h2>Buscar en el archivo</h2>
+      <p>Filtra por texto, tipo o estado de firma.</p>
+    </div>
+  </div>
+  <form class="filters" (ngSubmit)="applyFilters()">
+    <label class="search-wide">
+      <span>Buscar</span>
+      <span class="search-input">
+        <lucide-icon [img]="icons.Search" [size]="15" />
+        <input
+          type="search"
+          name="q"
+          [(ngModel)]="filters.q"
+          placeholder="Cliente, préstamo, número de recibo o cédula"
+          maxlength="120" />
+      </span>
+    </label>
+
+    <label>
+      <span>Tipo</span>
+      <select name="kind" [(ngModel)]="filters.kind" (change)="applyFilters()">
+        @for (option of kinds; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Estado de firma</span>
+      <select name="status" [(ngModel)]="filters.status" (change)="applyFilters()">
+        @for (option of signatureStates; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="filter-actions">
+      <button class="button primary" type="submit">Buscar</button>
+      <button class="button secondary" type="button" (click)="resetFilters()">
+        <lucide-icon [img]="icons.RotateCcw" [size]="15" />
+        Limpiar
+      </button>
+    </div>
+  </form>
+</section>
+
+@if (loadError) {
+  <div class="load-error">
+    <span>{{ loadError }}</span>
+    <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<section class="surface documents-card">
+  <div class="surface-header">
+    <div>
+      <h2>Documentos</h2>
+      <p>
+        {{ pagination.total | quantity }}
+        {{ pagination.total === 1 ? 'documento encontrado' : 'documentos encontrados' }}
+      </p>
+    </div>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height: 260px"></div></div>
+  } @else if (!items.length) {
+    <p class="empty-copy">
+      No hay documentos para estos filtros. Prueba a quitar el tipo o el estado.
+    </p>
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table documents-table">
+        <thead>
+          <tr>
+            <th>DOCUMENTO</th>
+            <th>TIPO</th>
+            <th>CLIENTE / PRÉSTAMO</th>
+            <th>FECHA</th>
+            <th>ESTADO DE FIRMA</th>
+            <th class="sticky-actions"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items; track item.id) {
+            <tr>
+              <td>
+                <span class="cell-main">
+                  <span class="cell-avatar">
+                    <lucide-icon [img]="icons.FileText" [size]="16" />
+                  </span>
+                  <span class="cell-copy">
+                    <strong>{{ item.title }}</strong>
+                    <small>
+                      {{ item.originalName }} · {{ sizeLabel(item.byteSize) }}
+                      @if (item.version > 1) { · versión {{ item.version }} }
+                    </small>
+                  </span>
+                </span>
+              </td>
+
+              <td><span class="chip">{{ kindLabel(item.kind) }}</span></td>
+
+              <td class="owner">
+                <span>{{ ownerLabel(item) }}</span>
+                @if (item.loanId) {
+                  <a [routerLink]="['/prestamos', item.loanId]">Ver préstamo</a>
+                } @else if (item.clientId) {
+                  <a [routerLink]="['/clientes', item.clientId]">Ver cliente</a>
+                }
+              </td>
+
+              <td>
+                <span>{{ item.createdAt | appDate:'short' }}</span>
+                @if (item.createdByName) { <small>{{ item.createdByName }}</small> }
+              </td>
+
+              <td class="signature">
+                <app-status-badge [value]="item.status" [label]="signatureLabel(item.status)" />
+                @if (item.status === 'PENDING_SIGNATURE' && item.signatureDueOn) {
+                  <small>Vence el {{ item.signatureDueOn | appDate:'short' }}</small>
+                }
+                @if (item.status === 'REJECTED' && item.rejectedReason) {
+                  <small class="rejection">
+                    {{ item.rejectedReason }}
+                    @if (item.rejectedByName) { — {{ item.rejectedByName }} }
+                  </small>
+                }
+              </td>
+
+              <td class="sticky-actions">
+                <div class="row-actions">
+                  <button class="button secondary small" type="button"
+                    [disabled]="busyId === item.id" (click)="view(item)">
+                    <lucide-icon [img]="icons.Eye" [size]="15" /> Ver
+                  </button>
+                  <app-row-actions-menu
+                    label="Más acciones sobre el documento"
+                    [actions]="rowActions(item)"
+                    (selected)="onRowAction(item, $event)" />
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination-bar
+      [page]="pagination.page"
+      [totalPages]="pagination.totalPages"
+      [total]="pagination.total"
+      [pageSize]="pagination.limit"
+      noun="documentos"
+      (pageChange)="goToPage($event)" />
+  }
+</section>
+
+@if (rejecting) {
+  <div class="modal-backdrop form-modal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="reject-title">Rechazar la firma</h2>
+          <p>{{ rejecting.title }} — {{ ownerLabel(rejecting) }}</p>
+        </div>
+        <button
+          class="close-button"
+          type="button"
+          aria-label="Cerrar"
+          (click)="cancelRejection()">
+          <lucide-icon [img]="icons.XCircle" [size]="18" />
+        </button>
+      </div>
+
+      <div class="form-grid panel-body">
+        <p class="notice full">
+          El documento no se borra. Queda constancia de que no se firmó, con el
+          motivo, quién lo registró y cuándo. Después de esto no podrá firmarse:
+          si hace falta, se genera un contrato nuevo.
+        </p>
+        <label class="full">
+          Motivo *
+          <textarea
+            name="rejectReason"
+            [(ngModel)]="rejectReason"
+            rows="4"
+            [attr.minlength]="minimumReasonLength"
+            maxlength="1000"
+            placeholder="Por qué no se firmó"></textarea>
+          <small>Mínimo {{ minimumReasonLength }} caracteres.</small>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="cancelRejection()">
+          Cancelar
+        </button>
+        <button
+          class="button danger"
+          type="button"
+          [disabled]="rejectReasonTooShort || busyId === rejecting.id"
+          (click)="confirmRejection()">
+          Rechazar firma
+        </button>
+      </div>
+    </section>
+  </div>
+}

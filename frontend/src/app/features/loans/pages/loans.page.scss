@@ -1,0 +1,149 @@
+
+    /*
+      Buscar, filtrar y elegir vista en una fila propia. Los filtros se llevan
+      el espacio sobrante y se desplazan solos cuando no caben, en vez de
+      cortar el último estado.
+    */
+        .loan-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+        .view-switch { flex: 0 0 auto; margin-left: auto; }
+    .view-button { display: inline-flex; align-items: center; gap: 6px; }
+
+    .loan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+    /*
+      La tarjeta entera es el enlace. Antes solo se podía entrar por una línea
+      al pie: el objetivo real era la tarjeta, y apuntar a cuatro palabras
+      pequeñas para abrir un crédito no es lo que espera nadie.
+    */
+    .loan-card { display: flex; flex-direction: column; min-height: 268px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 15px; padding: 18px; color: inherit; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    .loan-card:not(.skeleton):hover, .loan-card:not(.skeleton):focus-visible { transform: translateY(-2px); border-color: var(--border-accent-border); box-shadow: 0 15px 35px rgba(28, 48, 37, .07); outline: none; }
+    .loan-card:focus-visible { box-shadow: 0 0 0 2px var(--bg-neutral-surface), 0 0 0 4px var(--border-accent-border); }
+    .loan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .loan-balance { display: grid; gap: 5px; margin: 22px 0 14px; }
+    .loan-balance span { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; text-transform: uppercase; }
+    .loan-balance strong { font: 700 26px var(--font-display); letter-spacing: -.035em; }
+    .loan-step { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.4; }
+    .progress-copy { display: flex; justify-content: space-between; color: var(--text-neutral-muted); font-size: 12px; margin-bottom: 7px; }
+    .progress-line { height: 5px; background: var(--bg-neutral-subtle); border-radius: 99px; overflow: hidden; }
+    .progress-line span { display: block; height: 100%; background: var(--bg-accent-muted); border-radius: inherit; }
+    .loan-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 18px 0 14px; }
+    .loan-meta > span { display: grid; grid-template-columns: 17px 1fr; align-items: center; gap: 2px 4px; padding: 9px 8px; border-radius: 8px; background: var(--bg-accent-surface); color: var(--text-neutral-muted); }
+    /*
+      Los rótulos estaban a 7px: por debajo de lo que se lee sin acercarse a
+      la pantalla, y son justamente lo que dice qué significa cada número.
+    */
+    .loan-meta small { grid-column: 2; font-size: 11px; letter-spacing: .07em; font-weight: 800; }
+    .loan-meta strong { grid-column: 2; font-size: 13px; color: var(--text-neutral-strong); }
+    .loan-detail { margin-top: auto; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 2px 0; border-top: 1px solid var(--border); color: var(--text-accent-strong); font-size: 12px; font-weight: 750; }
+
+    /*
+      La fila se abre por sus enlaces —el nombre y la flecha del final—, no por
+      una capa invisible estirada sobre ella.
+
+      Ese truco depende de que `position: relative` en un `<tr>` cree bloque
+      contenedor, y cuando no lo crea la capa se estira hasta el primer
+      antecesor posicionado: se come la pantalla entera y cualquier clic, en el
+      buscador o en el menú, acaba abriendo el mismo préstamo. Un objetivo algo
+      más pequeño no vale ese riesgo.
+    */
+    .loan-table .data-table td { vertical-align: middle; }
+    .loan-table tbody tr { transition: background .15s ease; }
+    .loan-table .row-link { display: inline-flex; align-items: center; gap: 11px; color: inherit; text-decoration: none; }
+    .loan-table tbody tr:hover, .loan-table tbody tr:focus-within { background: var(--bg-accent-surface); }
+    .loan-table .row-open { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid var(--border-accent-border); border-radius: 9px; color: var(--text-accent-strong); font-size: 12px; font-weight: 750; text-decoration: none; white-space: nowrap; }
+    .loan-table .row-open:hover, .loan-table .row-open:focus-visible { background: var(--bg-accent-subtle); outline: none; }
+    .loan-table td.row-action { text-align: right; }
+    .loan-table .row-link:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 8px; }
+    .loan-table td.numeric { text-align: right; }
+    .loan-table th.numeric { text-align: right; }
+    .loan-table td strong { display: block; font-size: 13px; color: var(--text-neutral-strong); }
+    .loan-table td small { display: block; margin-top: 3px; color: var(--text-neutral-muted); font-size: 11px; }
+
+    /* Lista: una línea por préstamo, para encontrar uno entre muchos. */
+    .loan-list { padding: 7px; display: grid; gap: 2px; }
+    .loan-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, auto) 16px; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 11px; color: inherit; text-decoration: none; transition: background .15s ease; }
+    .loan-row + .loan-row { border-top: 1px solid var(--border-neutral-subtle); }
+    .loan-row:hover, .loan-row:focus-visible { background: var(--bg-accent-surface); outline: none; }
+    .loan-row:focus-visible { box-shadow: 0 0 0 2px var(--border-accent-border); }
+    .row-copy { display: grid; gap: 3px; min-width: 0; }
+    .row-copy strong { font-size: 13px; color: var(--text-accent-deep); }
+    .row-copy small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .row-amount { display: grid; gap: 3px; justify-items: end; text-align: right; }
+    .row-amount strong { font-size: 14px; color: var(--text-neutral-strong); }
+    .row-amount small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .06em; font-weight: 800; text-transform: uppercase; }
+    .row-arrow { color: var(--text-accent-strong); }
+    .loan-row.skeleton { display: block; min-height: 56px; }
+
+    /* Fallo de carga: mismo formato que el estado vacío, en tono de error. */
+    .empty-icon.error { background: var(--bg-danger-surface); color: var(--text-danger-muted); }
+    .load-failed p { max-width: 46ch; color: var(--text-neutral-muted); }
+
+    .loan-modal { width: min(100%, 720px); }
+    .client-field { display: grid; gap: 7px; }
+    .client-field > label { font-weight: 700; color: var(--text-neutral-strong); }
+    .client-picker { position: relative; }
+    .client-picker > input { width: 100%; padding-left: 42px; padding-right: 42px; }
+    .picker-search, .picker-chevron { position: absolute; top: 17px; color: var(--text-neutral-muted); pointer-events: none; z-index: 2; }
+    .picker-search { left: 15px; }
+    .picker-chevron { right: 15px; }
+    .client-results { position: absolute; z-index: 12; top: calc(100% + 6px); left: 0; right: 0; max-height: 285px; overflow-y: auto; padding: 7px; border: 1px solid var(--border-neutral-border); border-radius: 12px; background: var(--bg-neutral-surface); box-shadow: 0 18px 45px rgba(23, 38, 30, .16); }
+    .client-results > button:not(.load-more) { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; }
+    .client-results > button:not(.load-more):hover, .client-results > button:not(.load-more):focus-visible { background: var(--bg-accent-subtle); outline: none; }
+    .client-results button span:not(.cell-avatar), .selected-client > span:not(.cell-avatar) { min-width: 0; display: grid; gap: 3px; }
+    .client-results strong, .selected-client strong { font-size: 13px; color: var(--text-accent-deep); }
+    .client-results small, .selected-client small { color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .picker-message { padding: 14px 11px; color: var(--text-neutral-muted); font-size: 12px; }
+    .load-more { width: 100%; min-height: 44px; border: 1px solid var(--border-accent-border); border-radius: 8px; background: var(--bg-accent-surface); color: var(--text-accent-strong); font-size: 12px; font-weight: 800; cursor: pointer; }
+    .selected-client { min-height: 62px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--border-accent-soft); border-radius: 12px; background: var(--bg-accent-subtle); }
+    .selected-client > button { min-height: 44px; padding: 0 12px; border: 1px solid var(--border-accent-border); border-radius: 8px; background: var(--bg-neutral-surface); color: var(--text-accent-strong); font-size: 12px; font-weight: 800; cursor: pointer; }
+    .field-help { color: var(--text-neutral-muted); font-size: 12px; font-weight: 500; }
+    .server-date { display: grid; gap: 4px; align-content: center; min-height: 58px; padding: 10px 13px; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-accent-surface); }
+    .server-date small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 800; }
+    .server-date strong { color: var(--text-accent-strong); font-size: 11px; }
+    .server-date span { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.35; }
+    .estimate { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--inverse-surface); color: var(--inverse-text); border-radius: 12px; padding: 15px 17px; gap: 10px; }
+    .estimate span { display: grid; gap: 5px; }
+    .estimate small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; }
+    .estimate strong { color: var(--text-accent-border); font-size: 13px; }
+    @media (max-width: 900px) {
+      .view-switch { margin-left: 0; }
+      /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
+      .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    }
+    @media (max-width: 700px) {
+      .loan-grid { grid-template-columns: 1fr; }
+      .estimate { grid-template-columns: 1fr; }
+      /*
+        La tabla se apila en tarjetas de una columna. Dejarla desplazándose de
+        lado en el teléfono esconde el saldo, que es lo que se viene a mirar.
+      */
+      .loan-table.table-wrapper { overflow: visible; }
+      .loan-table .data-table,
+      .loan-table .data-table tbody,
+      .loan-table .data-table tr,
+      .loan-table .data-table td { display: block; min-width: 0; width: 100%; }
+      .loan-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .loan-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
+      .loan-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
+      .loan-table .data-table td { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
+      .loan-table .data-table td:first-child { padding-top: 14px; text-align: left; }
+      .loan-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
+      .loan-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
+      .loan-table .data-table td:first-child::before { display: none; }
+      .loan-table .data-table td.numeric { text-align: right; }
+      /*
+        Importe y aclaración van los dos en la columna del valor. Sin esto la
+        aclaración cae bajo el rótulo y parece pertenecer a la fila siguiente.
+      */
+      .loan-table .data-table td strong,
+      .loan-table .data-table td small { grid-column: 2; }
+      .loan-table .data-table td app-status-badge { justify-self: end; }
+      .loan-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'avatar copy badge' 'avatar amount amount'; row-gap: 8px; }
+      .loan-row .cell-avatar { grid-area: avatar; }
+      .row-copy { grid-area: copy; }
+      .loan-row app-status-badge { grid-area: badge; }
+      .row-amount { grid-area: amount; justify-items: start; text-align: left; }
+      .row-arrow { display: none; }
+      .selected-client { grid-template-columns: auto 1fr; }
+      .selected-client > button { grid-column: 1 / -1; width: 100%; }
+      .client-results { max-height: 240px; }
+    }

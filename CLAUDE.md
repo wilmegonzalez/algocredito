@@ -1,0 +1,36 @@
+# AlgoCrédito — contexto compartido para Claude Code
+
+@docs/PROJECT_STATE.md
+@docs/AI_CONTEXT.md
+@docs/INVARIANTS.md
+@docs/DECISIONS.md
+@docs/TESTING.md
+
+## Inicio obligatorio
+
+1. Lee este archivo y `PROJECT_STATE.md`.
+2. Identifica módulo afectado.
+3. Lee solo documentación específica y los documentos importados que apliquen.
+4. Inspecciona solo código afectado y dependencias inmediatas.
+
+Lee `docs/ARCHITECTURE.md` antes de cambio arquitectónico, no por rutina.
+
+No reconstruyas conocimiento completo del repositorio por tarea. Para cambio
+local revisa módulo y dependencias directas. Análisis global solo si usuario lo
+solicita, tests contradicen documentación, existe defecto transversal
+reproducible o se modifica invariante arquitectónica/financiera.
+
+`PROJECT_STATE.md` define estado vigente; `INVARIANTS.md` restricciones;
+`DECISIONS.md` decisiones ya resueltas; `TESTING.md` validación proporcional.
+No revalides estados READY por defecto. Solo amplía análisis ante defecto
+reproducible, test fallando, contradicción real o solicitud explícita.
+
+## Cierre obligatorio
+
+Antes de responder, comprueba versión, schema, baseline, API, arquitectura,
+invariantes, reglas de negocio, testing, pendientes y estado READY/BLOCKED.
+Si no cambiaron, no edites docs. Si cambiaron, actualiza documento correcto:
+`PROJECT_STATE` para presente/versión/schema/baseline/estado; `ARCHITECTURE` y
+contrato para API; `DECISIONS` para por qué; `INVARIANTS` para regla permanente;
+`TESTING` para validación. Incluye actualización necesaria en mismo commit
+funcional; nunca commit de contexto aislado. Nunca incluyas secretos.

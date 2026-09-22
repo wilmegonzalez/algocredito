@@ -1,0 +1,29 @@
+import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
+import { LucideX as X } from '@lucide/angular';
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
+import { IconComponent } from '../../../shared/ui/icon.component';
+import type { CashActionKind } from '../domain/cash-page.types';
+
+@Component({
+  selector: 'app-cash-action-dialog',
+  standalone: true,
+  imports: [ApiErrorComponent, FormsModule, IconComponent, AccessibleDialogDirective],
+  templateUrl: './cash-action-dialog.component.html',
+  styleUrl: './cash-form-dialogs.scss'
+})
+export class CashActionDialogComponent {
+  @Input({ required: true }) kind!: CashActionKind;
+  @Input({ required: true }) title = '';
+  @Input({ required: true }) reason = '';
+  @Input({ required: true }) allowDifferenceException = false;
+  @Input({ required: true }) latestDifference = 0;
+  @Input({ required: true }) saving = false;
+  @Input({ required: true }) error = '';
+  @Output() readonly reasonChange = new EventEmitter<string>();
+  @Output() readonly allowDifferenceExceptionChange = new EventEmitter<boolean>();
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly submitted = new EventEmitter<NgForm>();
+  readonly icons = { X };
+}

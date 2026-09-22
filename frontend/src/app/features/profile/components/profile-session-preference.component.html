@@ -1,0 +1,44 @@
+<section class="surface session-card">
+  <div class="card-heading">
+    <span class="heading-icon session"><lucide-icon [img]="timerReset" [size]="20" /></span>
+    <div><h2>Duración de mi sesión</h2><p>Elige cuánto puede permanecer abierta tu sesión dentro del límite definido por la empresa.</p></div>
+  </div>
+  <div class="session-layout">
+    <form #sessionForm="ngForm" (ngSubmit)="saveRequested.emit(sessionForm)">
+      <label>Duración preferida *
+        <select name="sessionDurationMinutes" [(ngModel)]="model.sessionDurationMinutes" required>
+          @for (minutes of availableDurations; track minutes) {
+            <option [ngValue]="minutes">{{ durationLabel(minutes) }}</option>
+          }
+        </select>
+      </label>
+      <button class="button primary" [disabled]="saving || sessionForm.invalid">
+        {{ saving ? 'Guardando…' : 'Guardar duración' }}
+      </button>
+      <!--
+        La ayuda va fuera de la etiqueta: dentro estiraba la columna y el botón,
+        alineado al pie de la fila, caía a la altura del texto y no del campo.
+      -->
+      <small class="field-help">La empresa permite hasta {{ durationLabel(profile.maxSessionDurationMinutes) }}.</small>
+      @if (error) { <div class="form-error">{{ error }}</div> }
+    </form>
+    <div class="schedule-summary">
+      <span class="summary-label">HORARIO DE ACCESO</span>
+      @if (profile.scheduleBypassed) {
+        <strong>Sin restricciones · {{ profile.roleCode === 'OWNER' ? 'Propietario' : 'Bypass autorizado' }}</strong>
+        <small>Esta excepción omite solamente el horario; no modifica tus demás permisos.</small>
+      } @else if (profile.accessScheduleEnabled) {
+        @if (profile.accessExceptionName) {
+          <span class="summary-label">EXCEPCIÓN: {{ profile.accessExceptionName }}</span>
+        } @else if (profile.accessScheduleName) {
+          <span class="summary-label">{{ profile.accessScheduleName }}</span>
+        }
+        <strong>{{ accessDaysLabel }} · {{ profile.accessStartTime }}–{{ profile.accessEndTime }}</strong>
+        <small>Zona horaria: {{ profile.timezone }}. Al llegar la hora final, la próxima solicitud cerrará la sesión.</small>
+      } @else {
+        <strong>Sin restricción horaria</strong>
+        <small>La sesión termina únicamente al alcanzar la duración seleccionada.</small>
+      }
+    </div>
+  </div>
+</section>

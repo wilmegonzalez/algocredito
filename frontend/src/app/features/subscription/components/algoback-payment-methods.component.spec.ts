@@ -1,0 +1,172 @@
+import { TestBed } from '@angular/core/testing';
+import { of, Subject } from 'rxjs';
+import { AlgoBackPaymentMethodsComponent } from './algoback-payment-methods.component';
+import { SubscriptionApiService } from '../data-access/subscription-api.service';
+import { AlgoBackPaymentApiService } from '../data-access/algoback-payment-api.service';
+import type { AlgoBackBillingOverview } from '../models/subscription.models';
+
+const billing: AlgoBackBillingOverview = {
+  authority: 'ALGOBACK', provisioningStatus: 'PAYMENT_SETUP_PENDING',
+  state: 'activa', plan: 'profesional', cycle: 'mensual', amount: 25,
+  currency: 'USD', nextBillingOn: '2026-10-01', recurringCard: null,
+  freshness: 'FRESH', lastConfirmedAt: '2026-09-08T12:00:00Z'
+};
+const session = {
+  token: 'sp_ephemeral_test_token_never_real',
+  expiresAt: new Date(Date.now() + 600_000).toISOString(),
+  modalBaseUrl: 'https://billing.example.test'
+};
+
+describe('AlgoBackPaymentMethodsComponent', () => {
+  let remote: jasmine.SpyObj<AlgoBackPaymentApiService>;
+  let api: jasmine.SpyObj<SubscriptionApiService>;
+
+  beforeEach(() => {
+    remote = jasmine.createSpyObj<AlgoBackPaymentApiService>('AlgoBackPaymentApiService', [
+      'setSession', 'clear', 'listPaymentMethods', 'addPaymentMethod', 'threeDsStatus',
+      'continueThreeDs', 'makeDefault'
+    ]);
+    remote.listPaymentMethods.and.resolveTo([]);
+    api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', [
+      'paymentSession', 'algoBackPayments', 'reconcileAlgoBackBilling'
+    ]);
+    api.paymentSession.and.returnValue(of(session));
+    api.algoBackPayments.and.returnValue(of({ items: [], page: 1, limit: 25, total: 0, stale: false }));
+    api.reconcileAlgoBackBilling.and.returnValue(of(billing));
+    TestBed.configureTestingModule({
+      imports: [AlgoBackPaymentMethodsComponent],
+      providers: [
+        { provide: AlgoBackPaymentApiService, useValue: remote },
+        { provide: SubscriptionApiService, useValue: api }
+      ]
+    });
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  function mount() {
+    const fixture = TestBed.createComponent(AlgoBackPaymentMethodsComponent);
+    fixture.componentRef.setInput('billing', billing);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('solicita sesión con propósito y la descarta al cerrar', async () => {
+    const page = mount().componentInstance;
+    await page.open();
+    expect(api.paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    expect(remote.setSession).toHaveBeenCalledOnceWith(session);
+    page.cardNumber = '4111111111111111'; page.cvc = '123'; page.expiration = '12/29';
+    page.close();
+    expect(page.cardNumber).toBe(''); expect(page.cvc).toBe(''); expect(page.expiration).toBe('');
+    expect(remote.clear).toHaveBeenCalled();
+  });
+
+  it('descarta una sesión que llega después de cerrar el modal', async () => {
+    const pending = new Subject<typeof session>();
+    api.paymentSession.and.returnValue(pending);
+    const page = mount().componentInstance;
+    const opening = page.open();
+    page.close();
+    pending.next(session); pending.complete();
+    await opening;
+    expect(remote.setSession).not.toHaveBeenCalled();
+  });
+
+  it('PAN/CVC van solo al cliente directo y se limpian tras enviar', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: false,
+      paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: true } });
+    const page = mount().componentInstance;
+    await page.open();
+    page.state = 'add'; page.cardNumber = '4111111111111111'; page.expiration = '12/29';
+    page.cvc = '123'; page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    const sent = remote.addPaymentMethod.calls.mostRecent().args[0];
+    expect(sent.cardNumber).toBe('4111111111111111'); expect(sent.cvc).toBe('123');
+    expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('4111111111111111');
+    expect(page.cardNumber).toBe(''); expect(page.cvc).toBe('');
+    expect(api.reconcileAlgoBackBilling).toHaveBeenCalled();
+    expect(page.state).toBe('approved');
+  });
+
+  it('modela method/challenge y no duplica continuar', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
+      step: 'method', frameUrl: 'https://billing.example.test/3ds/method/sid_test_123' });
+    remote.continueThreeDs.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
+      step: 'challenge', frameUrl: 'https://billing.example.test/3ds/challenge/sid_test_123' });
+    const page = mount().componentInstance;
+    await page.open();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
+    page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    // Karma carga el iframe `method` inmediatamente; ese evento realiza una
+    // sola continuación y deja visible el challenge.
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    expect(page.state).toBe('challenge');
+    await Promise.all([page.onThreeDsFrameLoad(), page.onThreeDsFrameLoad()]);
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    page.close();
+  });
+
+  it('doble submit se bloquea y destroy cancela transporte/polling', async () => {
+    let resolve!: (value: { requiresThreeDs: false; paymentMethod: { id: number; brand: string; last4: string; isDefault: boolean } }) => void;
+    remote.addPaymentMethod.and.returnValue(new Promise((done) => { resolve = done; }));
+    const fixture = mount(); const page = fixture.componentInstance;
+    await page.open();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
+    page.cardholderName = 'Persona Prueba';
+    const first = page.submitCard(); const second = page.submitCard();
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);
+    resolve({ requiresThreeDs: false, paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: true } });
+    await Promise.all([first, second]);
+    fixture.destroy();
+    expect(remote.clear).toHaveBeenCalled();
+  });
+
+  it('muestra origen USD, cobro DOP, tasa y e-CF con formato monetario', () => {
+    api.algoBackPayments.and.returnValue(of({
+      items: [{
+        paymentId: 91, date: '2026-09-08T12:00:00Z', amount: 1234.5,
+        currency: 'DOP', sourceAmount: 20, sourceCurrency: 'USD',
+        exchangeRate: 61.725, method: 'tarjeta', status: 'completado',
+        encf: 'E310000000001'
+      }],
+      page: 1, limit: 25, total: 1, stale: false
+    }));
+
+    const fixture = mount();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Importe del plan/origen');
+    expect(text).toContain('US$ 20.00');
+    expect(text).toContain('Tasa aplicada');
+    expect(text).toContain('RD$ 61.73 / US$1');
+    expect(text).toContain('Importe cobrado');
+    expect(text).toContain('RD$ 1,234.50');
+    expect(text).toContain('Método');
+    expect(text).toContain('tarjeta');
+    expect(text).toContain('2026-09-08T12:00:00Z');
+    expect(text).toContain('completado');
+    expect(text).toContain('e-CF');
+    expect(text).toContain('E310000000001');
+  });
+
+  it('oculta conversión y e-CF cuando datos opcionales no vienen', () => {
+    api.algoBackPayments.and.returnValue(of({
+      items: [{
+        paymentId: 92, date: '2026-09-09T12:00:00Z', amount: 35,
+        currency: 'USD', sourceAmount: null, sourceCurrency: null,
+        exchangeRate: null, method: null, status: 'pendiente', encf: null
+      }],
+      page: 1, limit: 25, total: 1, stale: false
+    }));
+
+    const fixture = mount();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('US$ 35.00');
+    expect(text).toContain('No informado');
+    expect(text).not.toContain('Importe del plan/origen');
+    expect(text).not.toContain('Tasa aplicada');
+    expect(text).not.toContain('e-CF');
+    expect(text).not.toContain('No disponible');
+  });
+});

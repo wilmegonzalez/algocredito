@@ -1,0 +1,149 @@
+<section class="algoback-billing surface">
+  <header class="billing-heading">
+    <div>
+      <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Método de pago</h2>
+      <p>La tarjeta se administra directamente en AlgoBack. La aplicación solo recibe la confirmación enmascarada.</p>
+    </div>
+    <button class="button secondary" type="button" [disabled]="busy" (click)="open()">
+      <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar método de pago
+    </button>
+  </header>
+
+  <div class="billing-summary">
+    <div><small>PLAN Y CICLO</small><strong>{{ billing.plan || 'Pendiente' }} · {{ billing.cycle || 'sin ciclo' }}</strong></div>
+    <div><small>PRÓXIMO COBRO</small><strong>{{ billing.nextBillingOn || 'Sin fecha confirmada' }}</strong></div>
+    <div><small>TARJETA RECURRENTE</small><strong>{{ billing.recurringCard || 'Sin tarjeta confirmada' }}</strong></div>
+    <div><small>ESTADO</small><strong>{{ billing.state || billing.provisioningStatus }}</strong></div>
+  </div>
+
+  @if (history?.items?.length) {
+    <details class="payment-history">
+      <summary>Historial de pagos</summary>
+      <div class="history-table">
+        @for (payment of history!.items; track payment.paymentId) {
+          <article class="history-payment">
+            <header>
+              <span>
+                <small>Importe cobrado</small>
+                <strong>{{ formatMoney(payment.amount, payment.currency) }}</strong>
+              </span>
+              <span class="payment-status">Estado · {{ payment.status }}</span>
+            </header>
+
+            @if (payment.sourceAmount != null && payment.sourceCurrency) {
+              <div class="history-line">
+                <small>Importe del plan/origen</small>
+                <strong>{{ formatMoney(payment.sourceAmount, payment.sourceCurrency) }}</strong>
+              </div>
+            }
+            @if (payment.exchangeRate != null && payment.sourceCurrency) {
+              <div class="history-line">
+                <small>Tasa aplicada</small>
+                <strong>{{ formatExchangeRate(payment.exchangeRate, payment.currency, payment.sourceCurrency) }}</strong>
+              </div>
+            }
+
+            <div class="history-meta">
+              <span><small>Método</small><strong>{{ payment.method || 'No informado' }}</strong></span>
+              <span><small>Fecha</small><strong>{{ payment.date }}</strong></span>
+              @if (payment.encf) {
+                <span><small>e-CF</small><strong>{{ payment.encf }}</strong></span>
+              }
+            </div>
+          </article>
+        }
+      </div>
+      @if (history.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
+    </details>
+  }
+</section>
+
+@if (modalOpen) {
+  <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
+    <section class="payment-modal">
+      <header>
+        <div>
+          <h2 id="payment-title">Métodos de pago</h2>
+          <p>La información sensible se envía directamente a AlgoBack y se elimina al cerrar.</p>
+        </div>
+        <button type="button" class="icon-button" aria-label="Cerrar" (click)="close()">
+          <lucide-icon [img]="icons.X" [size]="20" />
+        </button>
+      </header>
+
+      <div class="modal-body">
+        @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
+
+        @if (state === 'list') {
+          @if (busy) { <p class="muted">Cargando métodos de pago…</p> }
+          @else {
+            @if (methods.length) {
+              <ul class="method-list">
+                @for (method of methods; track method.id) {
+                  <li>
+                    <span class="card-mark"><lucide-icon [img]="icons.CreditCard" [size]="17" /></span>
+                    <span><strong>{{ method.brand }} · •••• {{ method.last4 }}</strong><small>{{ method.isDefault ? 'Predeterminada' : 'Disponible' }}</small></span>
+                    @if (!method.isDefault) {
+                      <button type="button" class="link" [disabled]="busy" (click)="makeDefault(method)">Usar esta</button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else { <p class="muted">No hay tarjetas registradas.</p> }
+            <button class="button primary" type="button" [disabled]="busy" (click)="showAddForm()">
+              <lucide-icon [img]="icons.Plus" [size]="15" /> Agregar tarjeta
+            </button>
+          }
+        }
+
+        @if (state === 'add') {
+          <form (ngSubmit)="submitCard()" autocomplete="off">
+            <label>Número de tarjeta
+              <input name="cardNumber" inputmode="numeric" autocomplete="cc-number" maxlength="23"
+                [(ngModel)]="cardNumber" [disabled]="busy" />
+            </label>
+            <div class="card-fields">
+              <label>Expiración
+                <input name="expiration" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5"
+                  [(ngModel)]="expiration" [disabled]="busy" />
+              </label>
+              <label>CVC
+                <input name="cvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4"
+                  [(ngModel)]="cvc" [disabled]="busy" />
+              </label>
+            </div>
+            <label>Nombre del tarjetahabiente
+              <input name="cardholderName" autocomplete="cc-name" maxlength="120"
+                [(ngModel)]="cardholderName" [disabled]="busy" />
+            </label>
+            <label class="default-check"><input name="makeDefault" type="checkbox" [(ngModel)]="markDefault" /> Usar para renovaciones</label>
+            <button class="button primary" type="submit" [disabled]="busy || !validCardForm">
+              {{ busy ? 'Verificando…' : 'Verificar tarjeta' }}
+            </button>
+          </form>
+        }
+
+        @if (state === 'method' || state === 'challenge') {
+          <div class="three-ds-heading">
+            <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
+            <span><strong>Verificación 3DS</strong><small>Completa la validación de tu banco sin cerrar esta ventana.</small></span>
+          </div>
+          @if (frameUrl) {
+            <iframe [src]="frameUrl" title="Verificación bancaria 3DS"
+              sandbox="allow-forms allow-scripts allow-same-origin" (load)="onThreeDsFrameLoad()"></iframe>
+          }
+        }
+
+        @if (state === 'processing') { <p class="muted">El banco está procesando la verificación…</p> }
+        @if (state === 'approved') {
+          <div class="terminal success"><strong>Tarjeta verificada</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
+        }
+        @if (state === 'rejected' || state === 'expired' || state === 'error') {
+          <div class="terminal"><strong>No se completó la verificación</strong><p>{{ error }}</p></div>
+        }
+      </div>
+
+      <footer><button type="button" class="button secondary" (click)="close()">Cerrar</button></footer>
+    </section>
+  </div>
+}

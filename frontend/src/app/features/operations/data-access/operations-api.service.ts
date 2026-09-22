@@ -1,0 +1,112 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type {
+  JobPage,
+  OperationalAlert,
+  OperationalDay,
+  PendingWork,
+  WorkInbox,
+  ReconciliationPage,
+  TaskFilter,
+  TasksSummary,
+  UnifiedTasks
+} from '../models/operations.models';
+
+@Injectable({ providedIn: 'root' })
+export class OperationsApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api';
+
+  pendingWork() {
+    return this.http.get<PendingWork>(`${this.base}/operations/pending-work`);
+  }
+
+  /**
+   * «Mis tareas»: los expedientes concretos. `mine` acota a la cartera
+   * propia; el resto del alcance lo decide el backend por permiso y
+   * sucursal.
+   */
+  workInbox(options: { mine: boolean; branchId?: string } = { mine: false }) {
+    const params = new URLSearchParams({ mine: String(options.mine) });
+    if (options.branchId) params.set('branchId', options.branchId);
+    return this.http.get<WorkInbox>(
+      `${this.base}/operations/work-inbox?${params.toString()}`
+    );
+  }
+
+  /** Centro único de tareas: cartera, aprobaciones, Caja y agenda en una lista. */
+  tasks(options: { filter?: TaskFilter; mine?: boolean; branchId?: string } = {}) {
+    const params = new URLSearchParams({
+      filter: options.filter ?? 'ALL',
+      mine: String(options.mine ?? false)
+    });
+    if (options.branchId) params.set('branchId', options.branchId);
+    return this.http.get<UnifiedTasks>(`${this.base}/operations/tasks?${params.toString()}`);
+  }
+
+  /** Contador global: solo lo que pide acción. */
+  tasksSummary() {
+    return this.http.get<TasksSummary>(`${this.base}/operations/tasks/summary`);
+  }
+
+  /** Completa una tarea de agenda por su flujo canónico. */
+  completeAgendaTask(taskId: string) {
+    return this.http.post<unknown>(`${this.base}/operations/agenda/tasks/${taskId}/complete`, {});
+  }
+
+  findings(params: Record<string, string>) {
+    return this.http.get<ReconciliationPage>(
+      `${this.base}/reconciliation/findings`, { params }
+    );
+  }
+
+  runDetection() {
+    return this.http.post<{ detected: number; created: number }>(
+      `${this.base}/reconciliation/detect`, {}
+    );
+  }
+
+  reviewFinding(findingId: string, body: {
+    reviewStatus: string;
+    notes: string;
+    resolutionReference?: string;
+  }) {
+    return this.http.post(
+      `${this.base}/reconciliation/findings/${findingId}/review`, body
+    );
+  }
+
+  operationalDay(operationalDate?: string) {
+    return this.http.get<OperationalDay>(`${this.base}/operational-day`, {
+      params: operationalDate ? { operationalDate } : {}
+    });
+  }
+
+  closeDay(body: {
+    operationalDate: string;
+    notes?: string;
+    acknowledgePending: boolean;
+  }) {
+    return this.http.post(`${this.base}/operational-day/close`, body);
+  }
+
+  reopenDay(body: { operationalDate: string; reason: string }) {
+    return this.http.post(`${this.base}/operational-day/reopen`, body);
+  }
+
+  jobs(params: Record<string, string> = {}) {
+    return this.http.get<JobPage>(`${this.base}/operations/jobs`, { params });
+  }
+
+  alerts(params: Record<string, string> = {}) {
+    return this.http.get<OperationalAlert[]>(
+      `${this.base}/operations/alerts`, { params }
+    );
+  }
+
+  decideAlert(alertId: string, resolve: boolean) {
+    return this.http.post(
+      `${this.base}/operations/alerts/${alertId}/decision`, { resolve }
+    );
+  }
+}

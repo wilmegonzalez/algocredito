@@ -1,0 +1,238 @@
+import {
+  HttpErrorResponse,
+  HttpEvent,
+  HttpHandlerFn,
+  HttpRequest,
+  HttpResponse
+} from '@angular/common/http';
+import { NgZone } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { firstValueFrom, Observable, of, tap, throwError } from 'rxjs';
+import { authInterceptor } from './auth.interceptor';
+import { BranchSelectionService } from './branch-selection.service';
+import { DpopService } from './dpop.service';
+import { SessionService } from './session.service';
+import { TokenRefreshService } from './token-refresh.service';
+
+describe('authInterceptor', () => {
+  let session: jasmine.SpyObj<SessionService>;
+  let dpop: jasmine.SpyObj<DpopService>;
+  let refresh: jasmine.SpyObj<TokenRefreshService>;
+  let router: jasmine.SpyObj<Router>;
+  let branches: jasmine.SpyObj<BranchSelectionService>;
+
+  beforeEach(() => {
+    session = jasmine.createSpyObj<SessionService>('SessionService', [
+      'accessToken',
+      'accessTokenNeedsRefresh',
+      'clear',
+      'session',
+      'canWriteModule',
+      'moduleWriteMessage',
+      'markPasswordChangeRequired',
+      'markSubscriptionReadOnly'
+    ]);
+    session.accessToken.and.returnValue('access-token');
+    session.accessTokenNeedsRefresh.and.returnValue(false);
+    session.session.and.returnValue(null);
+    session.canWriteModule.and.returnValue(true);
+    session.moduleWriteMessage.and.returnValue('Disponible a partir del plan Avanzado');
+
+    dpop = jasmine.createSpyObj<DpopService>('DpopService', [
+      'rotateKey',
+      'publicJwk',
+      'deviceName',
+      'createProof',
+      'setNonce',
+      'removeKey'
+    ]);
+    dpop.rotateKey.and.resolveTo({} as Awaited<ReturnType<DpopService['rotateKey']>>);
+    dpop.publicJwk.and.resolveTo({ kty: 'EC', crv: 'P-256', x: 'x', y: 'y' });
+    dpop.deviceName.and.returnValue('Navegador de prueba');
+    dpop.createProof.and.resolveTo('signed-proof');
+    dpop.setNonce.and.resolveTo();
+    dpop.removeKey.and.resolveTo();
+
+    refresh = jasmine.createSpyObj<TokenRefreshService>('TokenRefreshService', ['refresh']);
+    refresh.refresh.and.resolveTo({} as Awaited<ReturnType<TokenRefreshService['refresh']>>);
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.resolveTo(true);
+    branches = jasmine.createSpyObj<BranchSelectionService>('BranchSelectionService', ['headerValue']);
+    branches.headerValue.and.returnValue('branch-123');
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SessionService, useValue: session },
+        { provide: DpopService, useValue: dpop },
+        { provide: TokenRefreshService, useValue: refresh },
+        { provide: Router, useValue: router },
+        { provide: BranchSelectionService, useValue: branches }
+      ]
+    });
+  });
+
+  it('permite consultas pero bloquea mutaciones de módulos READ_ONLY antes de HTTP', async () => {
+    session.canWriteModule.and.callFake((module) => module !== 'employees');
+    const next = jasmine.createSpy('next').and.returnValue(
+      of(new HttpResponse({ status: 200 }))
+    );
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/employees'), next
+    )));
+    await expectAsync(TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', '/api/employees', { fullName: 'Prueba' }), next
+    )))).toBeRejectedWith(jasmine.objectContaining({
+      status: 403,
+      error: jasmine.objectContaining({ code: 'MODULE_READ_ONLY', module: 'employees' })
+    }));
+
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('mantiene las mutaciones habilitadas cuando el módulo está ALLOWED', async () => {
+    const next: HttpHandlerFn = () => of(new HttpResponse({ status: 200 }));
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', '/api/accounting/accounts', { code: '1100' }), next
+    )));
+    expect(session.canWriteModule).toHaveBeenCalledWith('accounting');
+  });
+
+  /*
+   * Una escritura sin respuesta no «falló»: pudo procesarse y perderse la
+   * respuesta. El mensaje lo dice y no invita a repetirla a ciegas.
+   */
+  it('marca como incierta una escritura sin respuesta y como error de red una lectura', async () => {
+    const offline: HttpHandlerFn = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+
+    const failure = (request: HttpRequest<unknown>) => TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, offline)))
+      .then(() => { throw new Error('debía fallar'); }, (error: unknown) => error as HttpErrorResponse);
+
+    const writeError = await failure(new HttpRequest('POST', '/api/payments', { amount: 1 }));
+    expect(writeError.error.code).toBe('OPERATION_UNCERTAIN');
+    expect(writeError.error.message).toContain('no sabemos si la operación se procesó');
+
+    const readError = await failure(new HttpRequest('GET', '/api/clients'));
+    expect(readError.error.code).toBeUndefined();
+    expect(readError.error.message).toContain('Revisa tu conexión');
+  });
+
+  it('preserva X-Branch-Id al reintentar una solicitud protegida después de 401', async () => {
+    const requests: HttpRequest<unknown>[] = [];
+    const next: HttpHandlerFn = (request) => {
+      requests.push(request);
+      return requests.length === 1
+        ? throwError(() => new HttpErrorResponse({ status: 401 }))
+        : of(new HttpResponse({ status: 200 }));
+    };
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/clients'),
+      next
+    )));
+
+    expect(requests.length).toBe(2);
+    expect(requests[0].headers.get('X-Branch-Id')).toBe('branch-123');
+    expect(requests[1].headers.get('X-Branch-Id')).toBe('branch-123');
+    expect(requests[1].headers.get('Authorization')).toBe('DPoP access-token');
+    expect(refresh.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('no clasifica como inicial una ruta protegida con ruta auth dentro del query', async () => {
+    let captured: HttpRequest<unknown> | undefined;
+    const next: HttpHandlerFn = (request) => {
+      captured = request;
+      return of(new HttpResponse({ status: 200 }));
+    };
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/clients?continue=/api/auth/login'),
+      next
+    )));
+
+    expect(captured?.headers.get('Authorization')).toBe('DPoP access-token');
+    expect(captured?.headers.get('X-Branch-Id')).toBe('branch-123');
+    expect(dpop.rotateKey).not.toHaveBeenCalled();
+  });
+
+  it('no clasifica como pública una ruta cuyo pathname solo contiene el nombre público', async () => {
+    let captured: HttpRequest<unknown> | undefined;
+    const next: HttpHandlerFn = (request) => {
+      captured = request;
+      return of(new HttpResponse({ status: 200 }));
+    };
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/plans-export?source=/api/platform/config'),
+      next
+    )));
+
+    expect(captured?.headers.get('Authorization')).toBe('DPoP access-token');
+    expect(captured?.headers.get('X-Branch-Id')).toBe('branch-123');
+  });
+
+  it('no adjunta credenciales a una URL de otro origen con el mismo pathname', async () => {
+    let captured: HttpRequest<unknown> | undefined;
+    const next: HttpHandlerFn = (request) => {
+      captured = request;
+      return of(new HttpResponse({ status: 200 }));
+    };
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', 'https://example.invalid/api/plans'),
+      next
+    )));
+
+    expect(captured?.headers.has('Authorization')).toBeFalse();
+    expect(captured?.headers.has('DPoP')).toBeFalse();
+    expect(captured?.headers.has('X-Branch-Id')).toBeFalse();
+    expect(dpop.createProof).not.toHaveBeenCalled();
+  });
+
+  it('reconoce rutas públicas e iniciales por pathname exacto aunque tengan query', async () => {
+    const requests: HttpRequest<unknown>[] = [];
+    const next: HttpHandlerFn = (request) => {
+      requests.push(request);
+      return of(new HttpResponse({ status: 200 }));
+    };
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/plans?currency=DOP'),
+      next
+    )));
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', '/api/auth/login?returnTo=/inicio', { identifier: 'demo' }),
+      next
+    )));
+
+    expect(requests[0].headers.has('Authorization')).toBeFalse();
+    expect(requests[0].headers.has('X-Branch-Id')).toBeFalse();
+    expect(requests[1].headers.has('Authorization')).toBeFalse();
+    expect(requests[1].headers.has('X-Branch-Id')).toBeFalse();
+    expect(requests[1].headers.get('DPoP')).toBe('signed-proof');
+    expect(dpop.rotateKey).toHaveBeenCalledTimes(1);
+  });
+
+  it('entrega respuestas protegidas dentro de la zona Angular', async () => {
+    const zone = TestBed.inject(NgZone);
+    let deliveredInsideAngular = false;
+    const next: HttpHandlerFn = () => new Observable<HttpEvent<unknown>>(
+      (subscriber) => {
+        zone.runOutsideAngular(() => {
+          subscriber.next(new HttpResponse({ status: 200 }));
+          subscriber.complete();
+        });
+      }
+    );
+
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/cash/daily-summary'),
+      next
+    ).pipe(tap(() => {
+      deliveredInsideAngular = NgZone.isInAngularZone();
+    }))));
+
+    expect(deliveredInsideAngular).toBeTrue();
+  });
+});

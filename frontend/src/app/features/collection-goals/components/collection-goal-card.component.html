@@ -1,0 +1,168 @@
+<article class="goal-card navigable"
+  role="button"
+  tabindex="0"
+  [attr.aria-label]="'Abrir detalle de la meta ' + goal.name"
+  (click)="open($event)"
+  (keydown.enter)="open($event)"
+  (keydown.space)="open($event); $event.preventDefault()">
+  <header>
+    <div class="goal-title">
+      <span class="metric-icon">
+        <lucide-icon [img]="icons.Target" [size]="20" />
+      </span>
+      <div>
+        <span class="metric-label">{{ metricLabel() }}</span>
+        <h2>{{ goal.name }}</h2>
+      </div>
+    </div>
+    <span class="status" [class]="goal.status">{{ statusLabel() }}</span>
+  </header>
+
+  <div class="goal-meta">
+    <span><lucide-icon [img]="icons.CalendarDays" [size]="15" />
+      {{ monthLabel() }}</span>
+    <span>{{ scopeLabel() }}</span>
+    <span>{{ goal.currency }}</span>
+    <span>{{ paymentsLabel(goal.progress.paymentCount || 0) }}</span>
+    <span>{{ loansLabel(goal.progress.loanCount || 0) }}</span>
+  </div>
+
+  <div class="values">
+    <div>
+      <small>RESULTADO ACTUAL</small>
+      <strong>{{ value(goal.progress.actualValue) }}</strong>
+    </div>
+    <div>
+      <small>OBJETIVO</small>
+      <strong>{{ value(goal.progress.targetValue) }}</strong>
+    </div>
+  </div>
+
+  <div class="progress-copy">
+    <strong>{{ goal.progress.percentage | number:'1.0-1' }} % alcanzado</strong>
+    @if (goalExceeded()) {
+      <span class="goal-exceeded">
+        Meta superada en {{ value(exceededValue()) }}
+      </span>
+    } @else {
+      <span>{{ value(goal.progress.remainingValue) }} restante</span>
+    }
+  </div>
+  <div class="progress-track"
+    role="progressbar"
+    [attr.aria-valuenow]="goal.progress.percentage"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="progressAriaMaximum()"
+    [attr.aria-valuetext]="(goal.progress.percentage | number:'1.0-1') + ' por ciento alcanzado'"
+    [attr.aria-label]="'Avance de ' + goal.name">
+    <i [style.width.%]="progressWidth()"></i>
+  </div>
+
+  <div class="forecast">
+    <div><small>DÍAS RESTANTES</small>
+      <strong>{{ goal.progress.daysRemaining ?? '—' }}</strong></div>
+    <div title="Monto restante dividido entre los días posteriores disponibles.">
+      <small>PROMEDIO REQUERIDO</small>
+      <strong>{{ value(goal.progress.dailyRequired || 0) }}/día</strong></div>
+    <div title="Resultado acumulado dividido entre los días transcurridos.">
+      <small>PROMEDIO ALCANZADO</small>
+      <strong>{{ value(goal.progress.dailyAchieved || 0) }}/día</strong></div>
+    <div title="Promedio diario alcanzado multiplicado por todos los días del período.">
+      <small>PROYECCIÓN</small>
+      <strong>{{ value(goal.progress.projectedValue || 0) }}</strong></div>
+    <div><small>MES ANTERIOR</small>
+      <strong>
+        @if (goal.progress.previousMonthValue !== null
+          && goal.progress.previousMonthValue !== undefined) {
+          {{ value(goal.progress.previousMonthValue) }}
+        } @else { No existe una meta equivalente }
+      </strong>
+    </div>
+  </div>
+
+  @if (goal.progress.breakdown.length) {
+    <details class="breakdown" (click)="$event.stopPropagation()">
+      <summary>Distribución por responsable</summary>
+      <div>
+        @for (item of goal.progress.breakdown; track item.responsibleUserId) {
+          <p>
+            <span>
+              {{ item.responsibleName }}
+              @if (item.responsibleRoleName) {
+                <small> · {{ friendlyRole(item.responsibleRoleName) }}</small>
+              }
+              <small>
+                · {{ paymentsLabel(item.paymentCount || 0) }}
+                · {{ loansLabel(item.loanCount || 0) }}
+              </small>
+            </span>
+            <strong>
+              {{ value(item.actualValue) }}
+              · {{ breakdownPercentage(item.actualValue, goal.progress.actualValue) | number:'1.0-1' }} %
+            </strong>
+          </p>
+        }
+      </div>
+    </details>
+  }
+
+  @if (hasAdjustments()) {
+    <div class="adjustment-note">
+      <lucide-icon [img]="icons.CircleAlert" [size]="16" />
+      <span>Hay registros tardíos o reversos posteriores al cierre.
+        El resultado final permanece congelado.</span>
+    </div>
+  }
+
+  <footer>
+    <span>
+      {{ dateLabel(goal.startsOn) }} al {{ dateLabel(goal.endsOn) }}
+      @if (goal.scopeSnapshot['baselineLoanCount'] !== undefined) {
+        · {{ loansLabel(goal.scopeSnapshot['baselineLoanCount']) }}
+      }
+      @if (goal.progress.lastUpdatedAt) {
+        · Actualizada {{ goal.progress.lastUpdatedAt | appDate:'dateTime' }}
+      }
+    </span>
+    @if (canManage) {
+      <div class="actions">
+        @if (goal.status === 'DRAFT') {
+          <button class="icon-button" type="button"
+            (click)="$event.stopPropagation(); editGoal.emit()"
+            aria-label="Editar meta" title="Editar meta">
+            <lucide-icon [img]="icons.Pencil" [size]="16" />
+          </button>
+          <button class="button secondary small" type="button"
+            [disabled]="busy || !canActivate()"
+            [title]="activationReason()"
+            (click)="$event.stopPropagation(); activateGoal.emit()">
+            Activar
+          </button>
+        }
+        @if (goal.status === 'ACTIVE') {
+          <button class="button secondary small" type="button"
+            [disabled]="busy || !canClose()"
+            [title]="closeReason()"
+            (click)="$event.stopPropagation(); requestAction.emit('CLOSE')">
+            Cerrar mes
+          </button>
+        }
+        @if (goal.status === 'DRAFT' || goal.status === 'ACTIVE') {
+          <button class="button text danger small" type="button"
+            [disabled]="busy"
+            (click)="$event.stopPropagation(); requestAction.emit('CANCEL')">
+            Cancelar meta
+          </button>
+        }
+        @if (goal.status === 'ACTIVE') {
+          <button class="button text small" type="button"
+            [disabled]="busy"
+            title="Recalcular con los pagos confirmados y reversos vigentes"
+            (click)="$event.stopPropagation(); refreshGoal.emit()">
+            Actualizar resultado
+          </button>
+        }
+      </div>
+    }
+  </footer>
+</article>

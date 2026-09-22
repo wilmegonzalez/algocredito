@@ -1,0 +1,100 @@
+# Sistema visual de AlgoCrédito
+
+Toda pantalla se compone con las mismas piezas. Las define `src/styles.scss`
+(sección «Sistema de componentes compartido») y un puñado de componentes en
+`src/app/shared/ui`. Una pantalla no redefine su aspecto: si le falta algo,
+se añade aquí.
+
+## Anatomía de una pantalla
+
+```
+← Volver a …                                   (solo fichas y detalles)
+ANTETÍTULO
+Título                                [secundarias] [primaria]
+Descripción breve
+
+[búsqueda]  [filtros]  [vista]                 (.page-toolbar)
+
+contenido (.surface / tabla / tarjetas)
+```
+
+* `app-page-header` — `eyebrow`, `title`, `description`, `backLink`/`backLabel`;
+  las acciones se proyectan dentro. Una descripción con partes condicionales va
+  en `<p slot="description">`.
+* `.page-toolbar` — fila de búsqueda (`.search-box`) y filtros
+  (`.filter-tabs` / `.segmented-control`). En móvil la búsqueda ocupa su fila.
+
+## Botones
+
+| Clase | Uso | Ejemplos |
+|---|---|---|
+| `.button.primary` | la acción principal del contexto, una sola | Guardar, Confirmar, Registrar pago, Aprobar, Crear |
+| `.button.secondary` | acciones frecuentes de menor peso | Cancelar, Volver, Ver detalle, Descargar |
+| `.button.ghost` | terciarias en línea (tablas, pies, notas) | Editar política, Reabrir |
+| `.button.danger` | destructivas o irreversibles; siempre tras confirmación | Eliminar, Anular, Revertir, Archivar |
+| `.button.danger.ghost` | peligro ligero dentro de filas | Rechazar, Archivar (fila) |
+
+`.small` reduce la altura para filas y tarjetas. Un `.button` sin variante no
+existe: se ve como texto suelto.
+
+Más de dos acciones secundarias en una fila van en `app-row-actions-menu`
+(una visible + menú «Más acciones»), nunca cuatro botones por fila.
+
+## Estados
+
+`app-status-badge [value]="codigo"` es la única forma de pintar un estado.
+La etiqueta sale de `statusLabel`; `label` solo cuando el módulo tiene una
+traducción más precisa («Vigente» para una política). Para indicadores que no
+son un estado guardado: `label` + `tone`.
+
+Familias (definidas en `styles.scss`, `.status:is(...)`):
+
+| Familia | Sentido | Códigos |
+|---|---|---|
+| positive | vigente, aprobado, hecho | ACTIVE, APPROVED, PAID, CONFIRMED, DISBURSED, RECEIVED, RECONCILED, RESOLVED, POSTED, OPEN… |
+| warning | pendiente de alguien | PENDING, PENDING_APPROVAL, UNDER_REVIEW, SUBMITTED, READY_FOR_DISBURSEMENT, PARTIAL, REQUESTED… |
+| negative | mora, rechazo, fallo | OVERDUE, PAST_DUE, DEFAULTED, REJECTED, VOIDED, REVERSED, EXPIRED, SUSPENDED, ESCALATED… |
+| info | en curso sin alarma | DRAFT, DISPATCHED (en tránsito), JUSTIFIED, RESTRUCTURED… |
+| neutral | terminal sin conflicto | INACTIVE, CANCELED, CLOSED, ARCHIVED, SETTLED… |
+
+El color nunca va solo: el punto y el texto acompañan.
+
+## Tablas
+
+`.table-wrap > table.data-table`. Filas de 44–48 px; cabeceras en mayúsculas
+pequeñas. Clases de celda:
+
+* `.numeric` / `.amount` / `.money` — a la derecha, cifras tabulares.
+* `.row-actions` — a la derecha, sin partir, lo estrecha que pueda.
+* `.compact` en la tabla — sin ancho mínimo, para diálogos.
+
+Paginación: `app-pagination-bar`. Vacío: `app-empty-state`. Carga:
+`.skeleton` (o `.skeleton-rows` para una lista).
+
+## Formularios
+
+`.form-grid` (dos columnas, una en móvil; `.full` ocupa las dos). Etiqueta
+encima, `*` en lo obligatorio, ayuda en `<small>` o `.field-help`, error en
+`.field-error` escrito en castellano. Casillas: `label.checkbox`.
+
+Diálogos: `.modal-backdrop.form-modal > .modal` con `.modal-header`, cuerpo
+`.form-grid.panel-body` (o `.modal-body`), y `.modal-actions` (o
+`.modal-footer`) con Cancelar a la izquierda y la primaria al final.
+
+## Avisos
+
+`.notice` con `.info`, `.warning` o `.error`: franja con borde a la izquierda.
+`.load-error` para fallos de carga con «Reintentar». `.form-error` dentro de
+un formulario.
+
+## Tipografía y fechas
+
+Piso de 11 px en toda la aplicación. Fechas siempre con `appDate`
+(`short`, `medium`, `long`, `dateTime`, `mediumDateTime`, `month`, `time`);
+nunca el `date` de Angular con un patrón escrito a mano. Importes con
+`money`/`moneyAmount`; entradas de importe con `appAmountInput`.
+
+## Puntos de quiebre
+
+Cinco y solo cinco: 1024 (tableta), 900 (desaparece la barra lateral),
+760, 700 (móvil) y 520 (móvil estrecho).

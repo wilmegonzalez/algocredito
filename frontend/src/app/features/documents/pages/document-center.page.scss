@@ -1,0 +1,164 @@
+.document-navigation { grid-template-columns: repeat(4, minmax(150px, 1fr)); }
+.document-summary { margin-bottom: 18px; }
+.filters-card { overflow: hidden; }
+
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  padding: 16px 20px 20px;
+}
+
+.filters label { display: grid; gap: 6px; font-size: 11px; font-weight: 750; color: var(--text-neutral-strong); }
+.filters select,
+.filters input {
+  height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 9px;
+  background: var(--bg-neutral-surface);
+  color: var(--text);
+}
+
+/* Lupa dentro del campo, sin empujar el texto por debajo del icono. */
+.search-input { position: relative; display: grid; }
+.search-input lucide-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-neutral-muted);
+  pointer-events: none;
+}
+.search-input input { padding-left: 34px; }
+
+.filter-actions { display: flex; gap: 8px; }
+
+.load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-danger-border);
+  border-radius: 12px;
+  background: var(--bg-danger-surface);
+  color: var(--text-danger-muted);
+  font-size: 12px;
+}
+
+/*
+  La tabla tiene seis columnas y las dos primeras llevan texto largo. Con el
+  ancho natural se apretaba hasta partir cada celda en tres líneas, así que se
+  le da un mínimo y se desplaza dentro de `.table-wrap`, que es el contenedor
+  con desplazamiento del resto de la aplicación.
+*/
+.documents-table { min-width: 1020px; }
+
+.cell-avatar { color: var(--text-accent-strong); }
+.cell-copy { display: grid; gap: 3px; min-width: 0; }
+.cell-copy small { color: var(--text-neutral-muted); font-size: 11px; }
+
+.owner { display: grid; gap: 3px; }
+.owner a { color: var(--text-accent-strong); font-size: 11px; font-weight: 800; text-decoration: none; }
+.owner a:hover { text-decoration: underline; }
+
+td small { display: block; margin-top: 3px; color: var(--text-neutral-muted); font-size: 11px; }
+
+.signature { display: grid; gap: 4px; }
+.signature .rejection { color: var(--text-danger-muted); }
+
+.chip {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 99px;
+  background: var(--bg-accent-subtle);
+  color: var(--text-accent-strong);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/*
+  Columna de acciones anclada al borde derecho, igual que en Equipo: la tabla
+  no cabe en un portátil y sin anclarla los botones solo se alcanzan
+  desplazando hasta el final.
+*/
+.data-table th.sticky-actions,
+.data-table td.sticky-actions {
+  position: sticky;
+  right: 0;
+  background: var(--bg-neutral-surface);
+  text-align: right;
+  box-shadow: -8px 0 12px -10px rgba(12, 26, 19, .3);
+}
+
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+.icon-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-neutral-surface);
+  color: var(--text-neutral-strong);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { border-color: var(--border-neutral-soft); }
+.icon-button:disabled { opacity: .45; cursor: wait; }
+.icon-button.danger { color: var(--text-danger-muted); border-color: var(--border-danger-border); background: var(--bg-danger-surface); }
+
+
+.empty-copy { padding: 34px 20px; color: var(--text-neutral-muted); font-size: 12px; text-align: center; }
+
+.notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-danger-border);
+  border-radius: 11px;
+  background: var(--bg-danger-surface);
+  color: var(--text-danger-strong);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modal textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px;
+  border: 1px solid var(--border-neutral-border);
+  border-radius: 9px;
+  background: var(--bg-neutral-surface);
+  color: var(--text);
+  resize: vertical;
+}
+.modal label { display: grid; gap: 6px; font-size: 11px; font-weight: 750; color: var(--text-neutral-strong); }
+.modal label small { color: var(--text-neutral-muted); font-weight: 500; }
+
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1024px) {
+  .document-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .search-wide { grid-column: 1 / -1; }
+  .filter-actions { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+  .document-navigation { grid-template-columns: 1fr; }
+  .filters { grid-template-columns: 1fr; }
+  .filter-actions .button { flex: 1; }
+}

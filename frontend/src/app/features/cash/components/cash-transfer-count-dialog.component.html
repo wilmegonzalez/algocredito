@@ -1,0 +1,63 @@
+<div class="modal-backdrop">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="transfer-count-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="transfer-count-title">
+          {{ mode === 'DISPATCH' ? 'Despachar' : 'Confirmar recepción de' }}
+          {{ transfer.transferCode }}
+        </h2>
+        <p>
+          @if (mode === 'DISPATCH') {
+            Declara las denominaciones exactas que entregas. El efectivo queda en tránsito
+            hasta que quien recibe lo confirme.
+          } @else {
+            Cuenta físicamente y declara tu propio desglose. Si el monto o alguna denominación
+            no coincide con lo despachado, la transferencia queda rechazada.
+          }
+        </p>
+      </div>
+      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+        aria-label="Cerrar conteo"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+
+    <div class="modal-body">
+      <app-cash-denomination-grid
+        [entries]="entries"
+        [currency]="transfer.currency"
+        [targetAmount]="expectedTotal"
+      />
+
+      <dl class="count-summary">
+        <div>
+          <dt>Monto de la transferencia</dt>
+          <dd>{{ expectedTotal | moneyAmount }} {{ transfer.currency }}</dd>
+        </div>
+        <div>
+          <dt>Contado</dt>
+          <dd>{{ countedTotal }} {{ transfer.currency }}</dd>
+        </div>
+        <div [class.mismatch]="difference !== 0">
+          <dt>Diferencia</dt>
+          <dd>{{ difference }} {{ transfer.currency }}</dd>
+        </div>
+      </dl>
+
+      @if (difference !== 0) {
+        <p class="form-warning">
+          El conteo no cuadra con el monto de la transferencia. El servidor rechaza cualquier
+          diferencia.
+        </p>
+      }
+      @if (error) {
+        <app-api-error class="form-error-block" [error]="error" />
+      }
+    </div>
+
+    <div class="modal-footer">
+      <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+      <button class="button primary" type="button" [disabled]="!canSubmit" (click)="submitted.emit()">
+        {{ mode === 'DISPATCH' ? 'Despachar efectivo' : 'Confirmar recepción' }}
+      </button>
+    </div>
+  </section>
+</div>

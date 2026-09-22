@@ -1,0 +1,880 @@
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { NgForm } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, catchError, debounceTime, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { BrandService } from '../../../core/brand.service';
+import { OperationalContextService } from '../../../core/operational-context.service';
+import { BrowserFileService } from '../../../shared/services/browser-file.service';
+import type { EligibleCashSessions } from '../../cash/models/cash.models';
+import type { Loan, LoanDetail } from '../../loans/models/loans.models';
+import type {
+  Payment,
+  PaymentDueContext,
+  PaymentPreview,
+  PaymentReceipt
+} from '../models/payments.models';
+import {
+  PAYMENT_FORM_MODE_STORAGE_KEY,
+  applyQuickModeDefaults,
+  canPreview,
+  quickModeAvailable,
+  quickModeUnavailableReason,
+  resolveInitialMode,
+  type PaymentFormMode
+} from '../domain/payment-form-mode';
+import { SessionService } from '../../../core/session.service';
+import { ToastService } from '../../../core/toast.service';
+import { formatMoney } from '../../../shared/utils/currency';
+import type { CurrencyAmount } from '../../../shared/models/common.models';
+import { CashApiService } from '../../cash/data-access/cash-api.service';
+import { CollectionGoalsApiService } from '../../collection-goals/data-access/collection-goals-api.service';
+import { LoansApiService } from '../../loans/data-access/loans-api.service';
+import { PaymentReceiptPrinterService } from '../application/payment-receipt-printer.service';
+import { PaymentFormDialogComponent } from '../components/payment-form-dialog.component';
+import { PaymentReceiptDialogComponent } from '../components/payment-receipt-dialog.component';
+import { PaymentVoidDialogComponent } from '../components/payment-void-dialog.component';
+import { PaymentsOverviewComponent } from '../components/payments-overview.component';
+import { PaymentsApiService } from '../data-access/payments-api.service';
+import {
+  PAYMENT_PAGE_SIZE_STORAGE_KEY,
+  readPaymentPageSize,
+  type PaymentStatusFilter
+} from '../domain/payments-list.logic';
+import {
+  apiErrorMessage,
+  confirmedPaymentTotals,
+  createEmptyPaymentForm,
+  createPaymentPayload,
+  loanCurrencyForPayment,
+  loansWithOutstandingBalance,
+  nextPendingLoanInstallment,
+  operationalTodayPaymentTotals,
+  paymentConfirmationSummary,
+  paymentErrorMessage,
+  paymentMethodLabel,
+  paymentReceiptCount,
+  paymentRequirementMessage,
+  principalPaymentBlockMessage
+} from '../domain/payments-page.logic';
+import type {
+  PaymentCollectorOption,
+  PaymentForm,
+  PaymentFormType,
+  PrincipalPaymentStrategy
+} from '../domain/payments-page.types';
+
+/*
+ * El almacenamiento del navegador puede fallar —modo privado, permisos del
+ * sitio— y perder una preferencia de presentación no es motivo para tumbar la
+ * pantalla.
+ */
+function leerPreferencia(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+}
+
+function guardarPreferencia(clave: string, valor: string): void {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    // Preferencia de presentación: perderla no cambia ningún dato.
+  }
+}
+
+@Component({
+  standalone: true,
+  imports: [
+    PaymentsOverviewComponent,
+    PaymentFormDialogComponent,
+    PaymentReceiptDialogComponent,
+    PaymentVoidDialogComponent
+  ],
+  templateUrl: './payments.page.html',
+  styleUrl: './payments.page.scss'
+})
+export class PaymentsPage implements OnInit {
+  private readonly cashApi = inject(CashApiService);
+  private readonly collectionGoalsApi = inject(CollectionGoalsApiService);
+  private readonly loansApi = inject(LoansApiService);
+  private readonly paymentsApi = inject(PaymentsApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly session = inject(SessionService);
+  private readonly toast = inject(ToastService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly browserFiles = inject(BrowserFileService);
+  private readonly brand = inject(BrandService);
+  private readonly receiptPrinter = inject(PaymentReceiptPrinterService);
+  private readonly operational = inject(OperationalContextService);
+  private readonly deviceId = this.resolveDeviceId();
+  payments: Payment[] = [];
+  loans: Loan[] = [];
+  page = 1;
+  pageSize = readPaymentPageSize(leerPreferencia(PAYMENT_PAGE_SIZE_STORAGE_KEY));
+  /** Confirmados, anulados o ambos. Viaja al servidor con cada consulta. */
+  statusFilter: PaymentStatusFilter = '';
+  /**
+   * «Mis recibos»: solo lo que atendió quien entra. El cajero entra aquí por
+   * defecto, en el día de hoy; cualquiera puede cambiarlo.
+   */
+  mine = false;
+  dateFilter = '';
+  get operationalToday(): string {
+    const context = this.operational.context()?.operationalDate;
+    if (context) return context;
+    const timeZone = this.session.session()?.organization.timezone ?? 'America/Santo_Domingo';
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+  totalPages = 1;
+  total = 0;
+  /** Cuántos préstamos caben en el desplegable del formulario. */
+  readonly loanOptionsLimit = 50;
+  loanSearch = '';
+  /** Hay más préstamos que los que caben: hay que afinar la búsqueda. */
+  loanOptionsTruncated = false;
+  exporting = false;
+  private readonly searchInput = new Subject<string>();
+  private readonly loanSearchInput = new Subject<string>();
+  collectors: PaymentCollectorOption[] = [];
+  selectedLoanDetail: LoanDetail | null = null;
+  paymentDueContext: PaymentDueContext | null = null;
+  eligibleCash: EligibleCashSessions | null = null;
+  loadingCashContext = false;
+  uploadingEvidence = false;
+  loading = true;
+  loadingLoanDetail = false;
+  search = '';
+  showForm = false;
+  showReceipt = false;
+  receiptLoading = false;
+  receiptDownloading = false;
+  receiptError = '';
+  activeReceipt: PaymentReceipt | null = null;
+  /**
+   * Recibo ya compuesto por el backend. Es el mismo documento que el PDF y
+   * alimenta tanto la vista previa como la impresión.
+   */
+  activeReceiptHtml = '';
+  activeReceiptPaymentId = '';
+  voidTarget: Payment | null = null;
+  voidReason = '';
+  voidError = '';
+  voidSaving = false;
+  saving = false;
+  /** Entre pulsar y confirmar: un segundo clic no abre otra confirmación. */
+  confirming = false;
+  /** Pago que se acaba de registrar; el recibo se abre en modo «resultado». */
+  justRegistered: Payment | null = null;
+  error = '';
+  loadError = '';
+  model: PaymentForm = this.emptyModel();
+  /**
+   * Modo del formulario. El completo es el de siempre; el rápido es un
+   * atajo para quien atiende solo. Se recuerda por navegador.
+   */
+  formMode: PaymentFormMode = 'FULL';
+  paymentPreview: PaymentPreview | null = null;
+  paymentPreviewLoading = false;
+  /** El monto se teclea: no se pide un resumen por cada pulsación. */
+  private readonly previewRequests = new Subject<void>();
+  private lastPaymentFingerprint = '';
+  private requestedLoanId = this.route.snapshot.queryParamMap.get('loanId') ?? '';
+  private requestedNewPayment = this.route.snapshot.queryParamMap.get('accion') === 'nuevo';
+
+  get quickModeAvailable(): boolean {
+    return quickModeAvailable({
+      eligibleCashSessionCount: this.eligibleCash?.items.length ?? 0,
+      collectorCount: this.collectors.length
+    });
+  }
+
+  get quickModeUnavailableReason(): string {
+    return quickModeUnavailableReason({
+      eligibleCashSessionCount: this.eligibleCash?.items.length ?? 0,
+      collectorCount: this.collectors.length
+    });
+  }
+
+  setFormMode(mode: PaymentFormMode): void {
+    this.formMode = mode;
+    localStorage.setItem(PAYMENT_FORM_MODE_STORAGE_KEY, mode);
+    if (mode === 'QUICK') {
+      // El modo rápido asume lo que deja de preguntar.
+      this.model = applyQuickModeDefaults(this.model);
+      this.paymentMethodChanged();
+    }
+    this.requestPreview();
+  }
+
+  /**
+   * Pide al backend el resumen del cobro.
+   *
+   * El cálculo es suyo: aquí no se reparte ni se redondea nada. Si el
+   * formulario todavía no tiene préstamo y monto, se limpia el resumen en
+   * vez de mostrar cifras de un estado anterior.
+   */
+  requestPreview(): void {
+    if (!canPreview(this.model)) {
+      this.paymentPreview = null;
+      this.paymentPreviewLoading = false;
+      return;
+    }
+    this.paymentPreviewLoading = true;
+    this.previewRequests.next();
+  }
+
+  ngOnInit(): void {
+    this.search = this.route.snapshot.queryParamMap.get('search') ?? '';
+    if (this.operational.functionCode() === 'CASHIER' && !this.search) {
+      this.mine = true;
+      this.dateFilter = this.operationalToday;
+    }
+    this.formMode = resolveInitialMode(
+      localStorage.getItem(PAYMENT_FORM_MODE_STORAGE_KEY),
+      true
+    );
+    // `switchMap` descarta la respuesta de un monto ya superado: si se
+    // teclean 1000 y luego 1500, nunca se muestra el resumen de 1000.
+    this.previewRequests.pipe(
+      debounceTime(300),
+      switchMap(() => this.paymentsApi.previewPayment({
+        loanId: this.model.loanId,
+        amount: Number(this.model.amount),
+        paymentType: this.model.paymentType
+      }).pipe(catchError(() => of(null)))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((preview) => {
+      this.paymentPreview = preview;
+      this.paymentPreviewLoading = false;
+      this.cdr.detectChanges();
+    });
+    this.searchInput.pipe(
+      debounceTime(350),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.page = 1;
+      this.load();
+    });
+    this.loanSearchInput.pipe(
+      debounceTime(350),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((term) => this.loadLoans(term));
+    this.loadInitial();
+  }
+  get canCreate(): boolean { return this.session.hasPermission('payments.create'); }
+  get canVoid(): boolean { return this.session.hasPermission('payments.void'); }
+  get allowPrincipalPrepayments(): boolean {
+    return this.session.session()?.organization.policies.allowPrincipalPrepayments ?? true;
+  }
+  /**
+   * La página que llegó, sin volver a filtrarla.
+   *
+   * El servidor buscó sobre los 120 000 pagos de la empresa y contó con ese
+   * mismo filtro. Repetir la búsqueda aquí solo podría enseñar menos filas de
+   * las que el contador anuncia.
+   */
+  get filtered(): Payment[] {
+    return this.payments;
+  }
+  get totalByCurrency(): CurrencyAmount[] {
+    return confirmedPaymentTotals(this.payments);
+  }
+
+  get availableReceiptCount(): number {
+    return paymentReceiptCount(this.payments);
+  }
+  get todayTotalByCurrency(): CurrencyAmount[] {
+    return operationalTodayPaymentTotals(this.payments);
+  }
+  loadInitial(): void {
+    this.loading = true;
+    this.loadError = '';
+    forkJoin({
+      payments: this.paymentsApi.payments(this.search, 1, this.pageSize, this.statusFilter, { date: this.dateFilter, mine: this.mine }),
+      loans: this.canCreate
+        ? this.loansApi.loans('DISBURSED', '', 1, this.loanOptionsLimit)
+        : of(null),
+      collectors: this.canCreate ? this.collectionGoalsApi.paymentCollectors() : of([])
+    }).pipe(
+      finalize(() => {
+        this.loading = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: ({ payments, loans, collectors }) => {
+        this.payments = payments.items;
+        this.total = payments.pagination.total;
+        this.totalPages = payments.pagination.totalPages;
+        this.loans = loansWithOutstandingBalance(loans?.items ?? []);
+        this.collectors = collectors;
+        if (this.canCreate && this.requestedNewPayment) {
+          // «Registrar pago» desde Inicio: el formulario ya abierto, sin
+          // buscar el botón. Solo una vez; recargar no lo vuelve a abrir.
+          this.requestedNewPayment = false;
+          this.openForm();
+        } else if (this.canCreate && this.requestedLoanId) {
+          const selected = this.loans.find((loan) => loan.id === this.requestedLoanId);
+          if (selected) {
+            this.model = { ...this.emptyModel(), loanId: selected.id };
+            this.error = '';
+            this.showForm = true;
+            this.selectLoan(selected.id);
+          } else {
+            this.toast.info('El préstamo ya no está activo o no tiene saldo pendiente.');
+          }
+          this.requestedLoanId = '';
+        }
+      },
+      error: (error: unknown) => {
+        this.loadError = apiErrorMessage(error, 'No pudimos cargar los pagos.');
+      }
+    });
+  }
+  load(): void {
+    this.loading = true;
+    this.loadError = '';
+    this.paymentsApi.payments(
+      this.search, this.page, this.pageSize, this.statusFilter, { date: this.dateFilter, mine: this.mine }
+    ).pipe(
+      finalize(() => {
+        this.loading = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (response) => {
+        this.payments = response.items;
+        this.total = response.pagination.total;
+        this.totalPages = response.pagination.totalPages;
+        if (this.page > this.totalPages) {
+          this.page = this.totalPages;
+          this.load();
+        }
+      },
+      error: (error: unknown) => {
+        this.loadError = apiErrorMessage(error, 'No pudimos cargar los pagos.');
+      }
+    });
+  }
+  updateSearch(term: string): void {
+    this.search = term;
+    this.searchInput.next(term);
+  }
+  goToPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.page) return;
+    this.page = page;
+    this.load();
+  }
+
+  /*
+   * El estado se resuelve en PostgreSQL. Recortarlo aquí solo acotaría la
+   * página descargada, y «qué se anuló este mes» es una pregunta sobre el
+   * historial entero.
+   */
+  updateStatus(status: PaymentStatusFilter): void {
+    if (status === this.statusFilter) return;
+    this.statusFilter = status;
+    this.page = 1;
+    this.load();
+  }
+
+  updateMine(mine: boolean): void {
+    if (mine === this.mine) return;
+    this.mine = mine;
+    this.page = 1;
+    this.load();
+  }
+
+  updateDate(date: string): void {
+    if (date === this.dateFilter) return;
+    this.dateFilter = date;
+    this.page = 1;
+    this.load();
+  }
+
+  /** Reimprimir desde la lista: mismo documento inmutable, sin abrir el diálogo. */
+  printing = '';
+  printPayment(payment: Payment): void {
+    if (!payment.hasReceipt || this.printing) return;
+    this.printing = payment.id;
+    this.paymentsApi.paymentReceiptHtml(payment.id).pipe(
+      finalize(() => { this.printing = ''; this.cdr.detectChanges(); })
+    ).subscribe({
+      next: (html) => {
+        if (!this.receiptPrinter.print(html)) this.toast.error('El navegador bloqueó la ventana de impresión.');
+      },
+      error: (error: unknown) => {
+        this.toast.error(apiErrorMessage(error, 'No pudimos cargar el recibo para imprimirlo.'));
+      }
+    });
+  }
+
+  updatePageSize(size: number): void {
+    if (size === this.pageSize) return;
+    this.pageSize = size;
+    guardarPreferencia(PAYMENT_PAGE_SIZE_STORAGE_KEY, String(size));
+    // Se vuelve a la primera: la página tres de 25 en 25 no es la de 50 en 50.
+    this.page = 1;
+    this.load();
+  }
+  /**
+   * Préstamos que puede elegir quien registra el cobro.
+   *
+   * Ya no llegan todos. En una empresa con 22 000 créditos vivos, un
+   * desplegable con 22 000 opciones no es una lista: es un sitio donde no se
+   * encuentra nada, y además obligaba al servidor a calcular 22 000 saldos
+   * para que la persona eligiera uno. Se busca por nombre, documento o
+   * número de préstamo y llegan los primeros que coincidan.
+   */
+  loadLoans(term = this.loanSearch): void {
+    this.loansApi.loans('DISBURSED', term, 1, this.loanOptionsLimit).subscribe({
+      next: (response) => {
+        this.loans = loansWithOutstandingBalance(response.items);
+        this.loanOptionsTruncated =
+          response.pagination.total > response.items.length;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+  updateLoanSearch(term: string): void {
+    this.loanSearch = term;
+    this.loanSearchInput.next(term);
+  }
+  openForm(): void {
+    if (!this.canCreate) return;
+    this.model = this.emptyModel();
+    this.lastPaymentFingerprint = '';
+    this.selectedLoanDetail = null;
+    this.paymentDueContext = null;
+    this.eligibleCash = null;
+    this.loadingLoanDetail = false;
+    this.error = '';
+    this.showForm = true;
+  }
+  async save(form: NgForm): Promise<void> {
+    if (form.invalid || this.saving || this.confirming) {
+      if (!this.saving && !this.confirming) {
+        form.control.markAllAsTouched();
+        this.error = 'Revisa los campos marcados antes de continuar.';
+      }
+      return;
+    }
+    const requirementMessage = paymentRequirementMessage(this.model, {
+      cashSessionRequired: this.eligibleCash?.sessionRequired ?? false,
+      evidenceRequired: this.eligibleCash?.method?.requiresEvidence ?? false,
+      principalBlockMessage: this.principalBlockMessage
+    });
+    if (requirementMessage) {
+      this.error = requirementMessage;
+      return;
+    }
+    if (this.paymentPreview?.blockers.length) {
+      this.error = this.paymentPreview.blockers[0];
+      return;
+    }
+    const loan = this.loans.find((item) => item.id === this.model.loanId);
+    const total = this.money(Number(this.model.amount));
+    const cashSession = this.eligibleCash?.items.find((item) => item.id === this.model.cashSessionId);
+    this.confirming = true;
+    let confirmed = false;
+    try {
+      confirmed = await this.confirmation.ask({
+        title: this.model.paymentType === 'PRINCIPAL' ? 'Registrar abono a capital' : 'Registrar pago',
+        message: this.paymentPreview
+          ? 'Revisa cómo se aplicará antes de registrarlo. Después solo podrá anularse, no editarse.'
+          : 'Revisa los datos antes de registrarlo. Después solo podrá anularse, no editarse.',
+        summary: paymentConfirmationSummary({
+          form: this.model,
+          preview: this.paymentPreview,
+          clientName: this.paymentPreview?.clientName ?? loan?.clientName ?? 'Cliente',
+          loanNumber: this.paymentPreview?.loanNumber ?? loan?.loanNumber ?? '',
+          currency: this.selectedCurrency,
+          dueContext: this.paymentDueContext,
+          cashSessionLabel: cashSession ? `${cashSession.cashRegisterName} · ${cashSession.branchName}` : ''
+        }),
+        confirmLabel: `${this.model.paymentType === 'PRINCIPAL' ? 'Abonar' : 'Registrar'} ${total}`
+      });
+    } finally {
+      this.confirming = false;
+    }
+    if (!confirmed) return;
+
+    this.saving = true;
+    let payload = createPaymentPayload(this.model);
+    const fingerprint = JSON.stringify({ ...payload, idempotencyKey: '' });
+    if (this.lastPaymentFingerprint && this.lastPaymentFingerprint !== fingerprint) {
+      this.model.idempotencyKey = crypto.randomUUID();
+      payload = createPaymentPayload(this.model);
+    }
+    this.lastPaymentFingerprint = JSON.stringify({ ...payload, idempotencyKey: '' });
+    this.paymentsApi.createPayment(payload).pipe(
+      finalize(() => {
+        this.saving = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (created) => {
+        this.payments = [created, ...this.payments];
+        this.showForm = false;
+        this.selectedLoanDetail = null;
+        this.paymentDueContext = null;
+        this.loadLoans();
+        if (created.idempotentReplay) {
+          this.toast.info(`El pago ${created.receiptNumber} ya estaba registrado; no se duplicó.`);
+        } else if (created.paymentType === 'PRINCIPAL' && created.scheduleChange) {
+          const change = created.scheduleChange;
+          const result = change.newRemainingInstallments === 0
+            ? 'El préstamo quedó saldado.'
+            : created.principalStrategy === 'REDUCE_TERM'
+              ? `Ahora quedan ${change.newRemainingInstallments} cuotas.`
+              : `La nueva cuota aproximada es ${this.money(change.newInstallmentAmount)}.`;
+          this.toast.success(`Abono ${created.receiptNumber} registrado. ${result}`);
+        }
+        // El resultado lleva su siguiente paso: imprimir, otro pago o volver.
+        this.justRegistered = created;
+        this.openReceipt(created);
+      },
+      error: (error: unknown) => {
+        this.error = paymentErrorMessage(error);
+      }
+    });
+  }
+
+  /** «Registrar otro pago» desde el resultado: formulario limpio, misma pantalla. */
+  registerAnother(): void {
+    this.closeReceipt();
+    this.openForm();
+  }
+
+  goHome(): void {
+    this.closeReceipt();
+    void this.router.navigate(['/inicio']);
+  }
+  methodLabel(value: string): string {
+    return paymentMethodLabel(value);
+  }
+  selectLoan(loanId: string): void {
+    this.selectedLoanDetail = null;
+    this.paymentDueContext = null;
+    this.error = '';
+    if (!loanId) return;
+    this.loadingLoanDetail = true;
+    forkJoin({
+      loan: this.loansApi.loanDetail(loanId),
+      due: this.paymentsApi.dueContext(loanId)
+    }).pipe(
+      finalize(() => {
+        this.loadingLoanDetail = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: ({ loan, due }) => {
+        this.selectedLoanDetail = loan;
+        this.paymentDueContext = due;
+        this.setPaymentType(this.model.paymentType);
+        this.loadEligibleCash();
+      },
+      error: (error: unknown) => {
+        this.error = apiErrorMessage(
+          error,
+          'No pudimos consultar las cuotas del préstamo.'
+        );
+      }
+    });
+  }
+  paymentMethodChanged(): void {
+    this.model.cashSessionId = '';
+    this.model.evidenceIds = [];
+    this.loadEligibleCash();
+  }
+  cashSessionChanged(): void {
+    this.model.evidenceIds = [];
+  }
+  uploadPaymentEvidence(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || this.uploadingEvidence) return;
+    if (this.eligibleCash?.sessionRequired && !this.model.cashSessionId) {
+      this.error = 'Selecciona una jornada antes de adjuntar la evidencia.';
+      input.value = '';
+      return;
+    }
+    this.uploadingEvidence = true;
+    this.error = '';
+    this.cashApi.uploadCashEvidence(file, {
+      cashSessionId: this.model.cashSessionId || undefined,
+      purpose: 'PAYMENT',
+      method: this.model.method
+    }).pipe(finalize(() => {
+      this.uploadingEvidence = false;
+      input.value = '';
+      this.cdr.detectChanges();
+    })).subscribe({
+      next: (evidence) => {
+        this.model.evidenceIds = [evidence.id];
+        this.toast.success('Evidencia validada y protegida correctamente.');
+      },
+      error: (error: unknown) => {
+        this.model.evidenceIds = [];
+        this.error = apiErrorMessage(
+          error,
+          'No pudimos validar la evidencia. Verifica el archivo.'
+        );
+      }
+    });
+  }
+  private loadEligibleCash(): void {
+    if (!this.model.loanId || !this.selectedCurrency || !this.model.method) {
+      this.eligibleCash = null;
+      return;
+    }
+    this.loadingCashContext = true;
+    this.cashApi.eligibleCashSessions(this.selectedCurrency, this.model.method).pipe(
+      finalize(() => {
+        this.loadingCashContext = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (context) => {
+        this.eligibleCash = context;
+        if (context.items.length === 1 && context.sessionRequired) {
+          this.model.cashSessionId = context.items[0].id;
+        }
+      },
+      error: (error: unknown) => {
+        this.eligibleCash = null;
+        this.error = apiErrorMessage(
+          error,
+          'No pudimos consultar las jornadas de caja.'
+        );
+      }
+    });
+  }
+  setPaymentType(type: PaymentFormType): void {
+    if (type === 'PRINCIPAL' && !this.allowPrincipalPrepayments) return;
+    this.model.paymentType = type;
+    this.error = '';
+    this.paymentPreview = null;
+    if (type === 'INSTALLMENT') {
+      this.model.principalStrategy = null;
+      this.usePendingInstallmentAmount();
+    } else {
+      this.model.principalStrategy = 'REDUCE_TERM';
+      this.model.amount = null;
+    }
+    this.requestPreview();
+  }
+  setPrincipalStrategy(strategy: PrincipalPaymentStrategy): void {
+    this.model.principalStrategy = strategy;
+  }
+  /** El monto cambió: el resumen deja de valer hasta que llegue el nuevo. */
+  amountChanged(): void {
+    this.requestPreview();
+  }
+  collectorModeChanged(): void {
+    this.model.collectedByUserId = '';
+  }
+  usePendingInstallmentAmount(): void {
+    this.model.amount = this.paymentDueContext?.amount ?? null;
+    this.requestPreview();
+  }
+  get nextInstallment() {
+    return nextPendingLoanInstallment(this.selectedLoanDetail);
+  }
+  get principalBlockMessage(): string {
+    return principalPaymentBlockMessage(
+      this.model.paymentType,
+      this.selectedLoanDetail
+    );
+  }
+  get selectedCurrency(): string {
+    return loanCurrencyForPayment(
+      this.selectedLoanDetail,
+      this.loans,
+      this.model.loanId,
+      this.session.session()?.organization.currency
+    );
+  }
+  money(value: number, currency = this.selectedCurrency): string {
+    return formatMoney(value, currency);
+  }
+  get defaultCurrency(): string {
+    return this.session.session()?.organization.currency ?? 'DOP';
+  }
+  /**
+   * Exporta **todos** los pagos, no los de la página.
+   *
+   * Cuando la pantalla traía 250 filas, armar el CSV con lo que había en
+   * memoria daba casi lo mismo. Con 25 por página no: sería un archivo de 25
+   * filas llamado «pagos», y nadie que lo abra sabe que le faltan los otros
+   * 119 975. El servidor ya sabe hacerlo con el mismo permiso y el mismo
+   * alcance de cartera.
+   */
+  exportCsv(): void {
+    if (this.exporting) return;
+    this.exporting = true;
+    this.paymentsApi.exportPayments().pipe(
+      finalize(() => {
+        this.exporting = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (blob) => {
+        this.browserFiles.download(
+          blob,
+          `${this.brand.fileSlug()}-pagos-${new Date().toISOString().slice(0, 10)}.csv`
+        );
+      },
+      error: (error: unknown) => {
+        this.toast.error(
+          apiErrorMessage(error, 'No pudimos exportar los pagos.')
+        );
+      }
+    });
+  }
+  closeForm(): void {
+    this.showForm = false;
+    this.paymentPreview = null;
+    this.paymentPreviewLoading = false;
+  }
+  private emptyModel(): PaymentForm {
+    return createEmptyPaymentForm({
+      idempotencyKey: crypto.randomUUID(),
+      deviceId: this.deviceId
+    });
+  }
+  private resolveDeviceId(): string {
+    const key = 'algocredito_device_id';
+    try {
+      const existing = localStorage.getItem(key);
+      if (existing) return existing;
+      const created = crypto.randomUUID();
+      localStorage.setItem(key, created);
+      return created;
+    } catch {
+      return crypto.randomUUID();
+    }
+  }
+  openVoid(payment: Payment): void {
+    if (!this.canVoid || payment.status !== 'CONFIRMED') return;
+    this.voidTarget = payment;
+    this.voidReason = '';
+    this.voidError = '';
+  }
+  closeVoid(): void {
+    if (this.voidSaving) return;
+    this.voidTarget = null;
+    this.voidReason = '';
+    this.voidError = '';
+  }
+  async confirmVoid(form: NgForm): Promise<void> {
+    if (!this.voidTarget || this.voidSaving || form.invalid) {
+      form.control.markAllAsTouched();
+      this.voidError = 'Indica un motivo válido para continuar.';
+      return;
+    }
+    const payment = this.voidTarget;
+    const confirmed = await this.confirmation.ask({
+      title: 'Confirmar anulación',
+      message: `Se anulará el recibo ${payment.receiptNumber} sin borrar su historial.`,
+      summary: [
+        { label: 'Cliente', value: payment.clientName },
+        { label: 'Préstamo', value: payment.loanNumber },
+        { label: 'Importe que vuelve al saldo', value: formatMoney(payment.amount, payment.currency), emphasis: true },
+        { label: 'Fecha del pago', value: payment.paymentDate.slice(0, 10) }
+      ],
+      detail: 'El saldo y el cronograma del préstamo se restaurarán dentro de una única transacción.',
+      confirmLabel: 'Anular pago',
+      tone: 'danger'
+    });
+    if (!confirmed || !this.voidTarget) return;
+
+    this.voidSaving = true;
+    this.voidError = '';
+    this.paymentsApi.voidPayment(payment.id, this.voidReason.trim()).pipe(
+      finalize(() => {
+        this.voidSaving = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: () => {
+        this.voidTarget = null;
+        this.voidReason = '';
+        this.toast.success(`El pago ${payment.receiptNumber} fue anulado y el préstamo fue recalculado.`);
+        this.loadInitial();
+      },
+      error: (error: unknown) => {
+        this.voidError = apiErrorMessage(error, 'No pudimos anular el pago.');
+      }
+    });
+  }
+  openReceipt(payment: Payment): void {
+    this.showReceipt = true;
+    this.activeReceipt = null;
+    this.activeReceiptPaymentId = payment.id;
+    this.receiptError = '';
+    this.receiptLoading = true;
+    this.activeReceiptHtml = '';
+    // Los datos alimentan las acciones de la pantalla; el HTML es el
+    // documento que se ve y se imprime. Los dos salen del mismo
+    // comprobante inmutable del backend.
+    forkJoin({
+      receipt: this.paymentsApi.paymentReceipt(payment.id),
+      html: this.paymentsApi.paymentReceiptHtml(payment.id)
+    }).pipe(
+      finalize(() => {
+        this.receiptLoading = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: ({ receipt, html }) => {
+        this.activeReceipt = receipt;
+        this.activeReceiptHtml = html;
+      },
+      error: (error: unknown) => {
+        this.receiptError = apiErrorMessage(
+          error,
+          'No pudimos cargar el recibo histórico.'
+        );
+      }
+    });
+  }
+  closeReceipt(): void {
+    this.justRegistered = null;
+    this.showReceipt = false;
+    this.activeReceipt = null;
+    this.activeReceiptHtml = '';
+    this.activeReceiptPaymentId = '';
+    this.receiptError = '';
+  }
+  downloadReceipt(): void {
+    if (!this.activeReceipt || !this.activeReceiptPaymentId || this.receiptDownloading) return;
+    this.receiptDownloading = true;
+    this.paymentsApi.paymentReceiptPdf(this.activeReceiptPaymentId).pipe(
+      finalize(() => {
+        this.receiptDownloading = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (blob) => {
+        this.browserFiles.download(
+          blob,
+          `${this.activeReceipt?.receiptNumber ?? 'recibo'}.pdf`
+        );
+      },
+      error: () => { this.receiptError = 'No pudimos descargar el PDF del recibo.'; }
+    });
+  }
+  printReceipt(): void {
+    if (!this.activeReceiptHtml) return;
+    if (!this.receiptPrinter.print(this.activeReceiptHtml)) {
+      this.receiptError = 'El navegador bloqueó la ventana de impresión.';
+    }
+  }
+}

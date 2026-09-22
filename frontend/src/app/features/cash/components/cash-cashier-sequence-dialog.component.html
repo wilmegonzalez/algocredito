@@ -1,0 +1,45 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="cashier-sequence-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="cashier-sequence-title">Secuencias de jornada</h2>
+        <p>{{ cashierName }} · ingresos y egresos usan una numeración independiente.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar configuración de secuencia"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #sequenceForm="ngForm" (ngSubmit)="submitted.emit(sequenceForm)">
+      <div class="modal-body form-grid">
+        <div class="full form-note sequence-summary">
+          <div>Ingresos (pagos, fondos recibidos, reintegros): <strong>{{ incomePrefix || 'CJ' }}-{{ (incomeNextValue ?? 1).toString().padStart(4, '0') }}</strong></div>
+          <div>Egresos (entregas de efectivo, devoluciones, retiros autorizados): <strong>{{ egressPrefix || 'EG' }}-{{ (egressNextValue ?? 1).toString().padStart(4, '0') }}</strong></div>
+        </div>
+        <label class="full">Secuencia a modificar *
+          <select name="kind" [(ngModel)]="draft.kind" required (ngModelChange)="onKindChange()">
+            <option value="INCOME">Ingresos</option>
+            <option value="EGRESS">Egresos</option>
+          </select>
+        </label>
+        <label class="full">Nuevo prefijo *
+          <input
+            type="text"
+            name="prefix"
+            [(ngModel)]="draft.prefix"
+            required
+            minlength="1"
+            maxlength="12"
+            pattern="[A-Za-z0-9]{1,12}"
+            placeholder="CJ"
+          >
+        </label>
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Explica por qué se cambia el prefijo"></textarea>
+        </label>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Guardando…' : 'Guardar secuencia' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

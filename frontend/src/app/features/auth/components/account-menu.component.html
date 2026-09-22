@@ -1,0 +1,50 @@
+<div #picker class="account-picker">
+  <button type="button" class="account-switch"
+    (click)="open = !open"
+    [attr.aria-expanded]="open" aria-label="Abrir cuenta y espacio de trabajo">
+    <span class="tenant-logo">{{ organizationInitial }}</span>
+    <span class="workspace-copy">
+      <small>ESPACIO DE TRABAJO</small>
+      <strong>{{ session.session()?.organization?.name }}</strong>
+    </span>
+    <span class="account-divider"></span>
+    <span class="avatar top-avatar">{{ userInitials }}</span>
+    <lucide-icon [img]="icons.ChevronDown" [size]="15" />
+  </button>
+  @if (open) {
+    <div class="account-menu">
+      <div class="account-menu-header">
+        <span class="avatar">{{ userInitials }}</span>
+        <span>
+          <strong>{{ session.session()?.user?.name }}</strong>
+          <small>{{ session.session()?.user?.email }}</small>
+          <em>{{ roleLabel }} en {{ session.session()?.organization?.name }}</em>
+        </span>
+      </div>
+      <a routerLink="/perfil" (click)="open = false">
+        <lucide-icon [img]="icons.UserRound" [size]="16" />
+        <span><strong>Mi perfil</strong><small>Información y contraseña</small></span>
+      </a>
+      @if (organizations.length > 1) {
+        <span class="account-menu-label">CAMBIAR DE EMPRESA</span>
+        @for (organization of organizations; track organization.membershipId) {
+          <button type="button" class="organization-option" (click)="switchTenant(organization)"
+            [disabled]="switchingTenant || organization.id === session.session()?.organization?.id">
+            <span class="tenant-logo small">{{ organization.name.slice(0, 1).toUpperCase() }}</span>
+            <span>
+              <strong>{{ organization.name }}</strong>
+              <small>{{ organization.id === session.session()?.organization?.id ? 'Empresa actual' : roleName(organization.role) }}</small>
+            </span>
+            @if (organization.id === session.session()?.organization?.id) {
+              <span class="current-dot"></span>
+            }
+          </button>
+        }
+      }
+      <button type="button" class="logout-option" (click)="open = false; logout()" [disabled]="loggingOut">
+        <lucide-icon [img]="icons.LogOut" [size]="16" />
+        <span><strong>Cerrar sesión</strong><small>Salir de este dispositivo</small></span>
+      </button>
+    </div>
+  }
+</div>

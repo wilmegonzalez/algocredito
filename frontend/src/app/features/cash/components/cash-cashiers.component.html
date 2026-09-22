@@ -1,0 +1,130 @@
+<section class="surface cashiers-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Cajeros de la sucursal</h2>
+      <p>Solo asignaciones activas. Cada cajero opera una única caja.</p>
+    </div>
+    <button class="button secondary" type="button" (click)="assignRequested.emit()">
+      <lucide-icon [img]="icons.UserPlus" [size]="16" /> Asignar caja
+    </button>
+  </div>
+
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (cashiers.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>CAJERO</th><th>CAJA</th><th>ESTADO ACTUAL</th>
+            <th>ÚLTIMA JORNADA</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of cashiers; track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.cashierName }}</strong><small>{{ item.branchName }}</small>
+                @if (vigenciaLabel(item)) { <small class="vigencia-note">{{ vigenciaLabel(item) }}</small> }
+              </td>
+              <!--
+                La caja se nombra igual que en la tarjeta de cajas de arriba:
+                nombre, sucursal y moneda. Antes solo salía el nombre y no se
+                podía relacionar una lista con la otra.
+              -->
+              <td>
+                <strong>{{ item.cashRegisterName }}</strong>
+                <small>{{ item.branchName }} · {{ item.currency }}</small>
+              </td>
+              <td><app-status-badge [value]="item.status" /></td>
+              <td>
+                @if (item.latestSession) {
+                  <app-status-badge [value]="item.latestSession.status" />
+                } @else {
+                  <small>Sin jornadas</small>
+                }
+              </td>
+              <td class="row-actions">
+                <!--
+                  Entregar fondo es la acción del día y se queda a la vista.
+                  El resto —trasladar, secuencia, habilitar— va al menú: son
+                  decisiones de administración, no del mostrador.
+                -->
+                @if (item.status === 'ACTIVE' && canFundCashier(item)) {
+                  <button class="button secondary small" type="button" [disabled]="saving"
+                    (click)="fundRequested.emit({ assignment: item, deliveryType: deliveryTypeFor(item) })">
+                    {{ fundLabel(item) }}
+                  </button>
+                }
+                <app-row-actions-menu
+                  [actions]="cashierActions(item)"
+                  [label]="'Acciones de ' + item.cashierName"
+                  (selected)="runCashierAction($event, item)" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <app-empty-state [icon]="icons.UserCog" title="No hay asignaciones activas" message="Asigna una caja disponible a un cajero de la sucursal." />
+  }
+</section>
+
+<section class="surface cashiers-surface history-surface">
+  <div class="surface-header">
+    <div>
+      <h2>Historial de asignaciones</h2>
+      <p>Registro de auditoría. Las asignaciones finalizadas no se reactivan.</p>
+    </div>
+  </div>
+  @if (loading) {
+    <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
+  } @else if (history.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>CAJERO</th><th>CAJA</th><th>SUCURSAL</th><th>INICIO</th><th>FIN</th><th>ACTOR</th><th>MOTIVO</th></tr></thead>
+        <tbody>
+          @for (item of history; track item.id) {
+            <tr>
+              <td><strong>{{ item.cashierName }}</strong></td>
+              <td>{{ item.cashRegisterName }}</td>
+              <td>{{ item.branchName }}</td>
+              <td>{{ item.assignedAt | appDate:'mediumDateTime' }}</td>
+              <td>{{ item.disabledAt | appDate:'mediumDateTime' }}</td>
+              <td><strong>{{ item.disabledBy || item.assignedBy }}</strong><small>Asignó: {{ item.assignedBy }}</small></td>
+              <td><strong>{{ item.disabledReason || item.reason }}</strong><small>Inicio: {{ item.reason }}</small></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="compact-empty">Todavía no hay asignaciones finalizadas.</div>
+  }
+</section>
+
+@if (pending) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="cashier-status-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="cashier-status-title">Finalizar asignación</h2>
+          <p>{{ pending.assignment.cashierName }} · {{ pending.assignment.cashRegisterName }}</p>
+        </div>
+        <button class="close-button" type="button" (click)="cancelStatusChange()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="full">Motivo *
+          <textarea [(ngModel)]="reason" name="statusReason" required minlength="3" maxlength="1000" rows="2" placeholder="Explica el motivo del cambio"></textarea>
+        </label>
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="cancelStatusChange()">Cancelar</button>
+        <button class="button primary" type="button" [disabled]="saving || reason.trim().length < reasonMin" (click)="confirmStatusChange()">
+          Finalizar asignación
+        </button>
+      </footer>
+    </section>
+  </div>
+}

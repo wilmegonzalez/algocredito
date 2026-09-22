@@ -1,0 +1,16 @@
+.branch-context-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:-8px 0 14px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--bg-neutral-surface)}
+.branch-context-card>div{display:grid;gap:3px}.branch-context-card span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-neutral-muted)}.branch-context-card strong{font-size:11px}.branch-context-card small{font-size:11px;color:var(--text-neutral-muted)}
+.branch-transfer{grid-column:1/-1;grid-template-columns:minmax(180px,1fr) minmax(240px,2fr) auto!important;align-items:end;gap:10px!important;padding-top:10px;border-top:1px solid var(--border)}
+.branch-transfer label{display:grid;gap:5px;font-size:11px;font-weight:750;color:var(--text-neutral-strong)}.branch-transfer select,.branch-transfer input{min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-neutral-surface)}
+.detail-skeleton{display:grid;gap:14px}.detail-skeleton .hero{height:190px}.detail-skeleton .panel{height:420px}.detail-error{margin-top:8px}
+@media (max-width: 700px){.branch-context-card{grid-template-columns:1fr}.branch-transfer{grid-template-columns:1fr!important}}
+
+/* Fijar el préstamo en favoritos: una fila discreta bajo la cabecera. */
+.favorite-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted, var(--text-neutral-muted));
+}

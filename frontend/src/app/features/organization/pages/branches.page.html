@@ -1,0 +1,193 @@
+    <app-page-header
+      eyebrow="ORGANIZACIÓN"
+      title="Sucursales"
+      description="Administra unidades operativas sin perder el aislamiento por empresa.">
+      @if (canManage) {
+        <button class="button primary" type="button" (click)="openCreate()">
+          <lucide-icon [img]="icons.Plus" [size]="17" /> Nueva sucursal
+        </button>
+      }
+    </app-page-header>
+
+    <section class="scope-note">
+      <lucide-icon [img]="icons.Users" [size]="18" />
+      <div>
+        <strong>El tenant continúa siendo la frontera principal.</strong>
+        <span>Los usuarios solo consultan las sucursales que tienen autorizadas. El propietario conserva acceso global.</span>
+      </div>
+    </section>
+
+    @if (error) {
+      <div class="load-error" role="alert">
+        {{ error }}
+        <button class="button secondary small" type="button" (click)="load()">Reintentar</button>
+      </div>
+    }
+
+    @if (loading) {
+      <section class="branch-grid">
+        @for (_ of [1,2,3]; track _) { <article class="branch-card skeleton"></article> }
+      </section>
+    } @else {
+      <section class="branch-grid">
+        @for (branch of branches; track branch.id) {
+          <article class="branch-card" [class.inactive]="branch.status !== 'ACTIVE'">
+            <header>
+              <span class="branch-icon"><lucide-icon [img]="icons.Building2" [size]="20" /></span>
+              <div>
+                <h2>{{ branch.name }}</h2>
+                <small>{{ branch.code }}</small>
+              </div>
+              @if (branch.isMain) {
+                <span class="main-badge"><lucide-icon [img]="icons.Crown" [size]="12" /> Principal</span>
+              } @else {
+                <app-status-badge [value]="branch.status" />
+              }
+            </header>
+            <p>{{ branch.description || 'Sin descripción.' }}</p>
+            @if (metricFor(branch); as metric) {
+              <div class="branch-metrics" aria-label="Resumen operativo de la sucursal">
+                <span><strong>{{ metric.clientCount }}</strong> clientes</span>
+                <span><strong>{{ metric.activeLoanCount }}</strong> préstamos activos</span>
+                @for (collection of metric.collectionsByCurrency; track collection.currency) {
+                  <span>
+                    <strong>{{ formatMoney(collection.amount, collection.currency) }}</strong>
+                    cobrado
+                  </span>
+                }
+              </div>
+            }
+            <dl>
+              <div><dt>Ubicación</dt><dd>{{ location(branch) }}</dd></div>
+              <div><dt>Moneda</dt><dd>{{ branch.currency }}</dd></div>
+              <div><dt>Zona horaria</dt><dd>{{ branch.timezone }}</dd></div>
+              <div><dt>Contacto</dt><dd>{{ branch.phone || branch.email || 'Sin registrar' }}</dd></div>
+            </dl>
+            @if (canManage && branch.status !== 'ARCHIVED') {
+              <footer>
+                <button class="button secondary" type="button" (click)="openEdit(branch)">
+                  <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
+                </button>
+                @if (!branch.isMain && branch.status === 'ACTIVE') {
+                  <button class="button secondary" type="button" (click)="openAction(branch, 'MAIN')">
+                    <lucide-icon [img]="icons.Crown" [size]="15" /> Hacer principal
+                  </button>
+                  <button class="button secondary" type="button" (click)="openAction(branch, 'DEACTIVATE')">
+                    <lucide-icon [img]="icons.Power" [size]="15" /> Desactivar
+                  </button>
+                  <button class="button danger" type="button" (click)="openAction(branch, 'ARCHIVE')">
+                    <lucide-icon [img]="icons.Archive" [size]="15" /> Archivar
+                  </button>
+                }
+                @if (branch.status === 'INACTIVE') {
+                  <button class="button secondary" type="button" (click)="openAction(branch, 'ACTIVATE')">
+                    <lucide-icon [img]="icons.RotateCcw" [size]="15" /> Activar
+                  </button>
+                }
+              </footer>
+            }
+          </article>
+        } @empty {
+          <app-empty-state
+            [icon]="icons.Building2"
+            title="No hay sucursales visibles"
+            message="Solicita acceso o crea la primera sucursal autorizada." />
+        }
+      </section>
+    }
+
+    @if (showForm) {
+      <!--
+        Formulario largo: ventana centrada con cabecera y acciones fijas.
+        Solo el cuerpo se desplaza.
+      -->
+      <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="branch-form-title">
+          <header class="modal-header">
+            <div>
+              <h2 id="branch-form-title">{{ editing ? 'Editar sucursal' : 'Nueva sucursal' }}</h2>
+              <p>El código será único dentro de esta empresa.</p>
+            </div>
+            <button class="close-button" data-dialog-close type="button" (click)="closeForm()" aria-label="Cerrar formulario">
+              <lucide-icon [img]="icons.X" [size]="18" />
+            </button>
+          </header>
+          <form #branchForm="ngForm" (ngSubmit)="save(branchForm)">
+            <div class="form-grid panel-body">
+              <label>Código *
+                <input name="code" [(ngModel)]="model.code" required minlength="2" maxlength="40"
+                  pattern="[A-Za-z0-9][A-Za-z0-9_-]+">
+              </label>
+              <label>Nombre *
+                <input name="name" [(ngModel)]="model.name" required minlength="2" maxlength="140">
+              </label>
+              <label class="full">Descripción
+                <textarea name="description" [(ngModel)]="model.description" maxlength="500"></textarea>
+              </label>
+              <label>Teléfono
+                <input name="phone" [(ngModel)]="model.phone" maxlength="40">
+              </label>
+              <label>Correo
+                <input name="email" type="email" [(ngModel)]="model.email" maxlength="254">
+              </label>
+              <label class="full">Dirección
+                <input name="address" [(ngModel)]="model.address" maxlength="500">
+              </label>
+              <label>Provincia
+                <input name="province" [(ngModel)]="model.province" maxlength="120">
+              </label>
+              <label>Municipio
+                <input name="municipality" [(ngModel)]="model.municipality" maxlength="120">
+              </label>
+              <label>Sector
+                <input name="sector" [(ngModel)]="model.sector" maxlength="160">
+              </label>
+              <label>Moneda de la sucursal *
+                <input name="currency" [(ngModel)]="model.currency" required
+                  pattern="[A-Za-z]{3}" maxlength="3" placeholder="DOP">
+                <small>Sus cajas y su bóveda operan en esta moneda.</small>
+              </label>
+              <label>Zona horaria *
+                <input name="timezone" [(ngModel)]="model.timezone" required maxlength="80">
+              </label>
+            </div>
+            @if (formError) { <div class="form-error" role="alert">{{ formError }}</div> }
+            <footer class="modal-actions">
+              <button class="button secondary" type="button" (click)="closeForm()">Cancelar</button>
+              <button class="button primary" type="submit" [disabled]="saving">
+                {{ saving ? 'Guardando…' : 'Guardar sucursal' }}
+              </button>
+            </footer>
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (pendingAction && actionBranch) {
+      <div class="modal-backdrop">
+        <section class="modal action-modal" role="alertdialog" aria-modal="true" aria-labelledby="branch-action-title">
+          <header class="modal-header">
+            <div>
+              <h2 id="branch-action-title">{{ actionTitle }}</h2>
+              <p>{{ actionBranch.name }}</p>
+            </div>
+            <button class="close-button" data-dialog-close type="button" (click)="closeAction()" aria-label="Cerrar confirmación">
+              <lucide-icon [img]="icons.X" [size]="18" />
+            </button>
+          </header>
+          <div class="action-copy">{{ actionExplanation }}</div>
+          <label class="reason">Motivo *
+            <textarea [(ngModel)]="actionReason" maxlength="1000"
+              placeholder="Explica por qué realizas este cambio."></textarea>
+          </label>
+          @if (formError) { <div class="form-error" role="alert">{{ formError }}</div> }
+          <footer class="modal-actions">
+            <button class="button secondary" type="button" (click)="closeAction()">Cancelar</button>
+            <button class="button" [class.danger]="pendingAction === 'ARCHIVE'" [class.primary]="pendingAction !== 'ARCHIVE'" type="button"
+              [disabled]="saving || actionReason.trim().length < reasonMin" (click)="confirmAction()">
+              {{ saving ? 'Procesando…' : actionTitle }}
+            </button>
+          </footer>
+        </section>
+      </div>
+    }

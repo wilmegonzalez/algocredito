@@ -1,0 +1,138 @@
+.notice p { margin: .25rem 0 0; max-width: 74ch; }
+
+.group-head {
+  display: flex; align-items: baseline; gap: .75rem; margin-bottom: .75rem;
+}
+.group-head h2 { margin: 0; font-size: 14px; }
+
+.muted { color: var(--text-neutral-muted); font-size: 11px; }
+small.muted { display: block; margin-top: 2px; }
+
+/* Un concepto inactivo sigue visible: se apagó a propósito y hay que poder
+   volver a encenderlo. */
+tr.inactive td { opacity: .55; }
+
+.form-grid .checkbox {
+  flex-direction: row; align-items: center; gap: .5rem; font-size: 12px;
+}
+
+/* ---- Editor de tramos ---------------------------------------------------
+   La tabla se desplaza dentro de su propio contenedor: con cuatro columnas
+   de números y un botón, en un teléfono no cabe, y sin este scroll propio
+   sería la página entera la que se desplazaría de lado. */
+.brackets {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line, var(--border-info-border));
+}
+
+.brackets-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brackets-header h3 { margin: 0 0 0.2rem; font-size: 0.98rem; }
+.brackets-header p { margin: 0; font-size: 0.85rem; }
+.brackets-header .period { flex: 0 0 auto; font-size: 0.85rem; }
+
+.brackets .tscroll {
+  overflow-x: auto;
+  margin: 0.9rem 0;
+}
+
+.brackets-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+}
+
+.brackets-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, var(--text-neutral-muted));
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+}
+
+.brackets-table td {
+  padding: 0.3rem 0.5rem;
+  vertical-align: top;
+}
+
+.brackets-table td.right, .brackets-table th.right { text-align: right; }
+.brackets-table input { width: 100%; min-width: 7rem; }
+
+.link-button {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--accent, var(--text-accent-strong));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Un aviso no impide guardar: una escala rara puede ser correcta. Se
+   distingue del error para que no parezca que bloquea. */
+.field-warning {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--warning-ink, var(--text-warning-strong));
+}
+
+.preview {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background: var(--surface-muted, var(--bg-info-subtle));
+}
+
+.preview label { display: block; font-size: 0.85rem; }
+.preview input { max-width: 16rem; }
+.preview-result { margin: 0.5rem 0 0.2rem; }
+.preview .muted { margin: 0; font-size: 0.8rem; }
+
+/*
+  El cuerpo del diálogo: campos y escala en la misma región desplazable.
+
+  Antes la escala era hermana del formulario y quedaba fuera del único bloque
+  con scroll. El modal recorta por diseño, así que la calculadora y los botones
+  desaparecían sin dejar barra ni aviso.
+*/
+.concept-body { display: block; }
+.concept-body > .form-grid { padding-bottom: 0; }
+.concept-body > .brackets { padding: 0 26px 22px; }
+
+/* Acciones de la fila: editar y desactivar caben juntas sin apretarse. */
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+/*
+  Aviso dentro del bloque explicativo. No es un error: es lo que hay que hacer
+  antes de liquidar la primera nómina, y por eso se distingue del texto.
+*/
+.notice-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-warning-subtle);
+  color: var(--text-warning-strong);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Aviso junto al importe fijo: informa, no corrige por su cuenta. */
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-warning-strong);
+  font-size: 11px;
+  line-height: 1.4;
+}

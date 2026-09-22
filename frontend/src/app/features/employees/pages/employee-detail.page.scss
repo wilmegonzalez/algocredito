@@ -1,0 +1,39 @@
+.muted { color: var(--text-neutral-muted); font-size: 11px; }
+small.muted { display: block; }
+
+.notice p { margin: .25rem 0 0; }
+.notice.danger p { color: inherit; }
+
+.detail-grid {
+  display: grid; gap: 1.1rem;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.detail-grid > div { display: grid; gap: 2px; align-content: start; }
+.detail-grid > div.full { grid-column: 1 / -1; }
+.detail-grid span {
+  font-size: 11px; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-neutral-muted);
+}
+.detail-grid strong { font-size: 13px; color: var(--text-accent-deep); }
+.detail-grid small[data-tone='WARNING'] { color: var(--text-warning-muted); }
+.detail-grid small[data-tone='DANGER'] { color: var(--text-danger-muted); font-weight: 600; }
+/* El salario reservado se ve distinto: no es un dato que falte, es uno que
+   no corresponde ver. */
+.detail-grid .restricted strong { color: var(--text-neutral-muted); font-style: italic; }
+
+.timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
+.timeline li {
+  padding-left: 1rem; border-left: 2px solid var(--border, var(--border-neutral-border));
+}
+.timeline-head {
+  display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
+}
+.timeline p { margin: .2rem 0; font-size: 12px; color: var(--text-neutral-strong); }
+
+.upload-panel { display: grid; gap: .75rem; }
+.panel-head {
+  display: flex; justify-content: space-between; gap: 1rem;
+  align-items: center; flex-wrap: wrap; margin-bottom: .75rem;
+}
+.panel-head .muted { max-width: 60ch; }
+.employee-panel-stack { display: grid; gap: 14px; }

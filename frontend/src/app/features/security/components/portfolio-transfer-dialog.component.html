@@ -1,0 +1,123 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal transfer-modal" role="dialog" aria-modal="true"
+    aria-labelledby="portfolio-transfer-title" appAccessibleDialog>
+    <div class="modal-header">
+      <div>
+        <h2 id="portfolio-transfer-title">Transferir cartera</h2>
+        <p>
+          Cambia el responsable actual de los clientes y préstamos vivos de
+          {{ member.name }}. No modifica el creador original, los pagos, las
+          gestiones históricas ni los préstamos liquidados.
+        </p>
+      </div>
+      <button class="close-button" type="button" (click)="close()"
+        aria-label="Cerrar transferencia de cartera">
+        <lucide-icon [img]="icons.X" [size]="18" />
+      </button>
+    </div>
+
+    <form #transferForm="ngForm" (ngSubmit)="submit(transferForm)">
+      <div class="form-grid">
+        <label class="full">Oficial de negocios de origen
+          <input type="text" name="sourceOfficer" [ngModel]="member.name" readonly disabled>
+        </label>
+
+        <label class="full">Oficial de negocios de destino *
+          <select name="targetUserId" [(ngModel)]="targetUserId" required
+            (ngModelChange)="refreshPreview()">
+            <option value="">Selecciona un Oficial de negocios</option>
+            @for (candidate of availableTargets; track candidate.id) {
+              <option [value]="candidate.id">{{ candidate.name }}</option>
+            }
+          </select>
+          @if (!availableTargets.length) {
+            <small>
+              No hay otro Oficial de negocios activo. Nombra uno antes de
+              transferir.
+            </small>
+          }
+        </label>
+
+        <label class="full">Alcance
+          <select name="scope" [(ngModel)]="scope" (ngModelChange)="onScopeChange()">
+            <option value="ALL">Toda la cartera</option>
+            <option value="BRANCH">Solo algunas sucursales</option>
+          </select>
+        </label>
+
+        @if (scope === 'BRANCH') {
+          <fieldset class="branch-picker full">
+            <legend>Sucursales a transferir</legend>
+            @for (branch of involvedBranches; track branch.branchId) {
+              <label class="branch-option">
+                <input type="checkbox"
+                  [checked]="selectedBranchIds.includes(branch.branchId)"
+                  (change)="toggleBranch(branch.branchId, $event)">
+                <span class="branch-name">{{ branch.branchName }}</span>
+                <span class="branch-counts">
+                  {{ branch.clients }} cliente(s) · {{ branch.activeLoans }} préstamo(s)
+                </span>
+              </label>
+            }
+            @if (!involvedBranches.length) {
+              <p class="profile-note">Este oficial no tiene cartera viva.</p>
+            }
+          </fieldset>
+        }
+
+        <!--
+          Resumen de lo que cambiará. Lo calcula el servidor con los mismos
+          criterios con los que después transfiere: si aquí dice 12, se
+          mueven 12.
+        -->
+        <section class="transfer-summary full" aria-live="polite">
+          <strong>Resumen de lo que cambiará</strong>
+          @if (loadingPreview) {
+            <div class="skeleton" style="height:64px"></div>
+          } @else if (preview) {
+            <dl class="summary-facts">
+              <div><dt>Clientes</dt><dd>{{ preview.clients }}</dd></div>
+              <div><dt>Préstamos activos</dt><dd>{{ preview.loans }}</dd></div>
+              <div><dt>Promesas abiertas</dt><dd>{{ preview.openPromises }}</dd></div>
+              <div><dt>Gestiones pendientes</dt><dd>{{ preview.pendingFollowUps }}</dd></div>
+              <div class="wide">
+                <dt>Sucursales involucradas</dt>
+                <dd>
+                  @if (involvedBranches.length) {
+                    @for (branch of involvedBranches; track branch.branchId) {
+                      <span class="branch-pill">{{ branch.branchName }}</span>
+                    }
+                  } @else { — }
+                </dd>
+              </div>
+            </dl>
+            <small>
+              Las promesas y gestiones siguen a su préstamo; quién las registró
+              no se modifica.
+            </small>
+          }
+        </section>
+
+        <label class="full">Motivo *
+          <textarea name="transferReason" [(ngModel)]="reason" required
+            minlength="3" maxlength="1000" rows="2"
+            placeholder="Explica por qué se transfiere la cartera"></textarea>
+        </label>
+
+        @if (blockedReason) {
+          <p class="form-warning full">{{ blockedReason }}</p>
+        }
+        @if (error) { <div class="form-error full" role="alert">{{ error }}</div> }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="close()">Cancelar</button>
+        <button class="button primary"
+          [disabled]="transferring || transferForm.invalid || !!blockedReason || loadingPreview">
+          <lucide-icon [img]="icons.ArrowRightLeft" [size]="16" />
+          {{ transferring ? 'Transfiriendo…' : 'Transferir cartera' }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

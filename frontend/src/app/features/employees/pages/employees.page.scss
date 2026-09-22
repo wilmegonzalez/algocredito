@@ -1,0 +1,27 @@
+/* Solo lo que la hoja global no cubre. El resto sale de `.data-table`,
+   `.filter-tabs` y `.empty-state`, para que esta pantalla no se vea distinta
+   del resto de la aplicación. */
+.expiring-toggle { display: inline-flex; align-items: center; gap: .4rem; }
+
+.contract-note {
+  display: block;
+  font-size: 11px;
+  color: var(--text-neutral-muted);
+}
+.contract-note[data-tone='WARNING'] { color: var(--text-warning-muted); }
+.contract-note[data-tone='DANGER'] { color: var(--text-danger-muted); font-weight: 600; }
+
+.muted { color: var(--text-neutral-muted); }
+
+.skeleton-row {
+  height: 18px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-accent-subtle) 25%, var(--bg-neutral-border) 50%, var(--bg-accent-subtle) 75%);
+  background-size: 200% 100%;
+  animation: employee-skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes employee-skeleton {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}

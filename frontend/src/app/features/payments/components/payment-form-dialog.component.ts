@@ -1,0 +1,263 @@
+import { ValidationFocusDirective } from '../../../shared/ui/validation-focus.directive';
+import { FormErrorSummaryComponent } from '../../../shared/ui/form-error-summary.component';
+import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
+import { AppDatePipe } from '../../../shared/format/format.pipes';
+import { CommonModule } from '@angular/common';
+import { AfterViewInit, Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
+import {
+  LucideHandCoins as HandCoins,
+  LucideReceiptText as ReceiptText,
+  LucideX as X
+} from '@lucide/angular';
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
+import { IconComponent } from '../../../shared/ui/icon.component';
+import { MoneyInputComponent } from '../../../shared/ui/money-input.component';
+import { currencySymbol } from '../../../shared/format/number-format';
+import { formatMoney } from '../../../shared/utils/currency';
+import type { EligibleCashSessions } from '../../cash/models/cash.models';
+import type { Installment, Loan, LoanDetail } from '../../loans/models/loans.models';
+import {
+  installmentPaymentStatusLabel,
+  loanBalanceForPayment,
+  loanCurrencyForPayment,
+  nextPendingLoanInstallment,
+  paymentMethodLabel,
+  pendingLoanInstallments
+} from '../domain/payments-page.logic';
+import type {
+  PaymentCollectorOption,
+  PaymentForm,
+  PaymentFormType,
+  PrincipalPaymentStrategy
+} from '../domain/payments-page.types';
+import type { PaymentFormMode } from '../domain/payment-form-mode';
+import type { PaymentDueContext, PaymentPreview } from '../models/payments.models';
+import { PaymentPreviewPanelComponent } from './payment-preview-panel.component';
+
+@Component({
+  selector: 'app-payment-form-dialog',
+  standalone: true,
+  imports: [ValidationFocusDirective, FormErrorSummaryComponent, ApiErrorComponent, AppDatePipe, 
+    CommonModule,
+    FormsModule,
+    IconComponent,
+    MoneyInputComponent,
+    AccessibleDialogDirective,
+    PaymentPreviewPanelComponent
+  ],
+  templateUrl: './payment-form-dialog.component.html',
+  styleUrl: './payment-form-dialog.component.scss'
+})
+export class PaymentFormDialogComponent implements AfterViewInit {
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  @ViewChild('loanSearchInput') private loanSearchInput?: ElementRef<HTMLInputElement>;
+
+  @Input({ required: true }) model!: PaymentForm;
+  @Input({ required: true }) loans: readonly Loan[] = [];
+  @Input() loanSearch = '';
+  /** Hay más préstamos que los que caben en el desplegable. */
+  @Input() loanOptionsTruncated = false;
+  @Input({ required: true }) collectors: readonly PaymentCollectorOption[] = [];
+  @Input({ required: true }) selectedLoanDetail: LoanDetail | null = null;
+  @Input({ required: true }) dueContext: PaymentDueContext | null = null;
+  @Input({ required: true }) eligibleCash: EligibleCashSessions | null = null;
+  @Input({ required: true }) loadingLoanDetail = false;
+  @Input({ required: true }) loadingCashContext = false;
+  @Input({ required: true }) uploadingEvidence = false;
+  @Input({ required: true }) saving = false;
+  @Input({ required: true }) error = '';
+  @Input({ required: true }) allowPrincipalPrepayments = true;
+  @Input({ required: true }) principalBlockMessage = '';
+  @Input({ required: true }) defaultCurrency = 'DOP';
+  /**
+   * Modo del formulario. `FULL` es el de siempre y sigue siendo el único
+   * válido cuando hay separación de funciones; `QUICK` es para quien
+   * atiende solo.
+   */
+  @Input({ required: true }) mode: PaymentFormMode = 'FULL';
+  @Input({ required: true }) quickModeAvailable = false;
+  @Input({ required: true }) quickModeUnavailableReason = '';
+  /** Resumen calculado por el backend. Nunca se recalcula aquí. */
+  @Input({ required: true }) preview: PaymentPreview | null = null;
+  @Input({ required: true }) previewLoading = false;
+  /** En modo rápido, los campos avanzados se revelan bajo demanda. */
+  showAdvanced = false;
+
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly submitted = new EventEmitter<NgForm>();
+  @Output() readonly loanChanged = new EventEmitter<string>();
+  @Output() readonly loanSearchChanged = new EventEmitter<string>();
+  @Output() readonly paymentTypeChanged = new EventEmitter<PaymentFormType>();
+  @Output() readonly principalStrategyChanged = new EventEmitter<PrincipalPaymentStrategy>();
+  @Output() readonly pendingAmountRequested = new EventEmitter<void>();
+  @Output() readonly paymentMethodChanged = new EventEmitter<void>();
+  @Output() readonly cashSessionChanged = new EventEmitter<void>();
+  @Output() readonly collectorModeChanged = new EventEmitter<void>();
+  @Output() readonly evidenceSelected = new EventEmitter<Event>();
+  @Output() readonly modeChanged = new EventEmitter<PaymentFormMode>();
+  @Output() readonly amountChanged = new EventEmitter<void>();
+
+  readonly icons = { HandCoins, ReceiptText, X };
+
+  get pendingInstallments(): Installment[] {
+    return pendingLoanInstallments(this.selectedLoanDetail);
+  }
+
+  get nextInstallment(): Installment | undefined {
+    return nextPendingLoanInstallment(this.selectedLoanDetail);
+  }
+
+  /**
+   * Si hay algo que explicar además del importe.
+   *
+   * Con una cuota corriente y sin mora, el desglose repetiría el mismo número
+   * tres veces. Solo aparece cuando hay mora, cargos o varias cuotas.
+   */
+  get hasDueBreakdown(): boolean {
+    const d = this.dueContext;
+    if (!d?.amount) return false;
+    return d.breakdown.lateFeeAmount > 0
+      || d.breakdown.chargesAmount > 0
+      || d.installments.length > 1;
+  }
+
+  get dueInstallmentsLabel(): string {
+    const count = this.dueContext?.installments.length ?? 0;
+    if (count > 1) return `${count} cuotas exigibles`;
+    const installment = this.dueContext?.installments[0];
+    return installment ? `Cuota #${installment.installmentNumber}` : 'Sin cuota exigible';
+  }
+
+  get dueDateLabel(): string {
+    const installment = this.dueContext?.installments[0];
+    if (!installment) return 'No hay cuotas pendientes.';
+    return this.dueContext?.kind === 'OVERDUE'
+      ? `Vencida desde ${installment.dueDate.slice(0, 10)}`
+      : `Vence ${installment.dueDate.slice(0, 10)}`;
+  }
+
+  get selectedLoanBalance(): number {
+    return loanBalanceForPayment(
+      this.selectedLoanDetail,
+      [...this.loans],
+      this.model.loanId
+    );
+  }
+
+  ngAfterViewInit(): void {
+    // El primer gesto es buscar: el cursor ya está en el buscador.
+    setTimeout(() => this.loanSearchInput?.nativeElement.focus());
+  }
+
+  /** Elegir un préstamo de los resultados. */
+  pickLoan(loanId: string): void {
+    this.model.loanId = loanId;
+    this.loanChanged.emit(loanId);
+    this.focusAmount();
+  }
+
+  /**
+   * Enter en el buscador: si hay un solo resultado, o un término escrito y
+   * un primer resultado, se elige. Con la lista vacía no hace nada; con
+   * varios resultados y sin término tampoco, para no cobrar al equivocado.
+   */
+  pickFirstLoan(event: Event): void {
+    event.preventDefault();
+    const first = this.loans[0];
+    if (!first) return;
+    if (this.loans.length === 1 || this.loanSearch.trim().length >= 3) this.pickLoan(first.id);
+  }
+
+  /** Tras elegir el préstamo, el cursor pasa al monto en cuanto se pinta. */
+  private focusAmount(): void {
+    setTimeout(() => {
+      this.host.nativeElement.querySelector<HTMLInputElement>('app-money-input input')?.focus();
+    }, 50);
+  }
+
+  /** Volver a buscar: se limpia la elección, no el término escrito. */
+  clearLoan(): void {
+    this.model.loanId = '';
+    this.loanChanged.emit('');
+  }
+
+  /** El préstamo elegido, tal como llegó en la lista. */
+  get selectedLoan(): Loan | undefined {
+    return this.loans.find((loan) => loan.id === this.model.loanId);
+  }
+
+  /** El símbolo que va dentro del campo de importe: «RD$», «US$». */
+  get amountSymbol(): string {
+    return currencySymbol(this.selectedCurrency);
+  }
+
+  /**
+   * El tope del cobro: el saldo del préstamo, o el capital pendiente cuando es
+   * un abono a capital.
+   *
+   * Antes lo comprobaba el atributo `max` del campo numérico del navegador.
+   * Ahora el importe se escribe con separador de miles y el navegador ya no
+   * puede validarlo solo, así que la regla se dice aquí, con su mensaje, y
+   * bloquea el botón. El servidor la vuelve a comprobar igual: esto evita el
+   * viaje, no lo sustituye.
+   */
+  get amountLimit(): number {
+    return this.model.paymentType === 'PRINCIPAL'
+      ? this.principalRemaining
+      : this.selectedLoanBalance;
+  }
+
+  get amountExceedsLimit(): boolean {
+    const importe = Number(this.model.amount ?? 0);
+    return this.amountLimit > 0 && importe > this.amountLimit;
+  }
+
+  get amountIsValid(): boolean {
+    const importe = Number(this.model.amount ?? 0);
+    return importe > 0 && !this.amountExceedsLimit;
+  }
+
+  get principalRemaining(): number {
+    return this.selectedLoanDetail?.principalRemaining ?? 0;
+  }
+
+  get selectedCurrency(): string {
+    return loanCurrencyForPayment(
+      this.selectedLoanDetail,
+      [...this.loans],
+      this.model.loanId,
+      this.defaultCurrency
+    );
+  }
+
+  money(value: number, currency = this.selectedCurrency): string {
+    return formatMoney(value, currency);
+  }
+
+  installmentStatusLabel(item: Installment): string {
+    return installmentPaymentStatusLabel(
+      item,
+      this.selectedLoanDetail?.operationalDate
+    );
+  }
+
+  get methodLabel(): string { return paymentMethodLabel(this.model.method); }
+
+  /** En modo rápido solo se piden préstamo y monto. */
+  get compact(): boolean {
+    return this.mode === 'QUICK' && !this.showAdvanced;
+  }
+
+  selectMode(mode: PaymentFormMode): void {
+    if (mode === this.mode) return;
+    this.showAdvanced = false;
+    this.modeChanged.emit(mode);
+  }
+
+  backdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal-backdrop')) {
+      this.closed.emit();
+    }
+  }
+}

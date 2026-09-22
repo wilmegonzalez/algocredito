@@ -1,0 +1,274 @@
+<app-page-header
+  eyebrow="COBRANZA Y RECUPERACIÓN"
+  title="Metas mensuales"
+  description="Define objetivos auditables y mide resultados sin mezclar monedas.">
+  <div class="heading-actions">
+    <button class="button secondary" type="button" [disabled]="loading"
+      (click)="load()">
+      <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+      Actualizar
+    </button>
+    @if (canManage) {
+      <button id="new-goal-button" class="button primary" type="button"
+        (click)="openCreate()">
+        <lucide-icon [img]="icons.Plus" [size]="17" />
+        Nueva meta
+      </button>
+    }
+</div>
+</app-page-header>
+
+@if (operationalDate) {
+  <div class="basis-note">
+    <lucide-icon [img]="icons.CircleAlert" [size]="17" />
+    <span>
+      <strong>Fecha operativa: {{ operationalDate }}</strong>
+      · Los cobros se calculan por fecha operativa y se atribuyen al
+      cobrador explícito o al responsable histórico del día del pago.
+    </span>
+  </div>
+}
+
+<!--
+  Mes, estado y forma de ver, en una fila propia como en el resto de la
+  aplicación. El estado deja de ser un desplegable: son cinco opciones y una
+  de ellas —«Activas»— es la que se mira todos los días, así que estar a un
+  clic y a la vista vale más que ahorrar el ancho.
+-->
+<div class="page-toolbar goals-toolbar">
+  <!--
+    Sin rótulo visible ni eco debajo: los dos desplegables ya dicen el mes y el
+    año, y ambos añadidos sacaban esta fila de la altura de los demás
+    controles. El nombre sigue anunciado para lectores de pantalla.
+  -->
+  <app-month-picker
+    class="month-field"
+    name="goal-filter-month"
+    ariaLabel="Filtrar metas por mes"
+    [showCaption]="false"
+    [value]="filters.month"
+    (valueChange)="filterMonthChanged($event)" />
+  <div class="filter-tabs segmented-control" role="group"
+    aria-label="Filtrar metas por estado">
+    @for (item of statusFilters; track item.value) {
+      <button type="button" [attr.aria-pressed]="filters.status === item.value"
+        [class.active]="filters.status === item.value"
+        (click)="setStatus(item.value)">{{ item.label }}</button>
+    }
+  </div>
+  <div class="view-switch segmented-control" role="group"
+    aria-label="Forma de ver las metas">
+    @for (view of listViews; track view.value) {
+      <button type="button" class="view-button"
+        [attr.aria-pressed]="listView === view.value"
+        [attr.aria-label]="view.hint"
+        [attr.title]="view.hint"
+        [class.active]="listView === view.value"
+        (click)="setListView(view.value)">
+        <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+        <span>{{ view.label }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<p class="list-caption">
+  <span>{{ goalsFoundLabel() }}</span>
+  @if (filters.month || filters.status) {
+    <button type="button" (click)="clearFilters()">Limpiar filtros</button>
+  }
+</p>
+
+@if (error) {
+  <div class="load-error" role="alert">
+    <span>{{ error }}</span>
+    <button class="button secondary small" type="button" (click)="load()">
+      Reintentar
+    </button>
+  </div>
+}
+
+@if (loading) {
+  @if (listView === 'CARDS') {
+    <div class="goal-grid" aria-label="Cargando metas">
+      @for (_ of [1,2,3]; track _) {
+        <article class="goal-card skeleton-card">
+          <div class="skeleton"></div><div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </article>
+      }
+    </div>
+  } @else {
+    <div class="surface goals-list" aria-label="Cargando metas">
+      @for (_ of [1,2,3,4]; track _) { <div class="goal-row skeleton"></div> }
+    </div>
+  }
+} @else if (goals.length) {
+  @switch (listView) {
+
+    @case ('CARDS') {
+      <section class="goal-grid" aria-label="Metas mensuales">
+        @for (goal of goals; track goal.id) {
+          <app-collection-goal-card
+            [goal]="goal"
+            [operationalDate]="operationalDate"
+            [canManage]="canManage"
+            [busy]="busyId === goal.id"
+            (viewDetails)="openDetails(goal)"
+            (editGoal)="openEdit(goal)"
+            (activateGoal)="activate(goal)"
+            (requestAction)="openAction(goal, $event)"
+            (refreshGoal)="refreshGoal(goal)" />
+        }
+      </section>
+    }
+
+    @case ('TABLE') {
+      <!--
+        La tabla existe para comparar metas entre sí: con fichas de trescientos
+        píxeles de alto, ver cuál va atrasada obligaba a recorrer la pantalla
+        entera. El ritmo se dice con palabras porque el porcentaje solo no
+        distingue el 40 % de mitad de mes del 40 % del día 28.
+      -->
+      <section class="surface table-wrapper goals-table" aria-label="Metas mensuales">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">META</th>
+              <th scope="col">ALCANCE</th>
+              <th scope="col" class="numeric">OBJETIVO</th>
+              <th scope="col" class="numeric">LOGRADO</th>
+              <th scope="col">AVANCE</th>
+              <th scope="col">ESTADO</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (goal of goals; track goal.id) {
+              <tr>
+                <td data-label="Meta">
+                  <span class="cell-copy">
+                    <strong>{{ goal.name }}</strong>
+                    <small>{{ goal.month }} · {{ metricText(goal.metricType) }}</small>
+                  </span>
+                </td>
+                <td data-label="Alcance">{{ scopeText(goal) }}</td>
+                <td data-label="Objetivo" class="numeric">
+                  {{ money(goal.targetValue, goal.currency) }}
+                </td>
+                <td data-label="Logrado" class="numeric">
+                  {{ money(goal.progress.actualValue, goal.currency) }}
+                </td>
+                <td data-label="Avance">
+                  <span class="goal-progress">
+                    <span class="goal-bar"><i [style.width.%]="goalPercentage(goal)"></i></span>
+                    <small>{{ goalPercentage(goal) }}% ·
+                      <em class="goal-pace {{ goalPace(goal) }}">{{ goalPaceLabel(goal) }}</em>
+                    </small>
+                  </span>
+                </td>
+                <td data-label="Estado">
+                  <app-status-badge class="goal-status" [value]="goal.status" />
+                </td>
+                <td class="row-action">
+                  <button class="row-open" type="button" (click)="openDetails(goal)">
+                    Ver detalle
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    @case ('COMPACT') {
+      <section class="surface goals-list" aria-label="Metas mensuales">
+        @for (goal of goals; track goal.id) {
+          <div class="goal-row">
+            <button class="row-copy" type="button" (click)="openDetails(goal)">
+              <strong>{{ goal.name }}</strong>
+              <small>{{ goal.month }} · {{ scopeText(goal) }}</small>
+            </button>
+            <span class="row-amount">
+              <strong>{{ money(goal.progress.actualValue, goal.currency) }}</strong>
+              <small>de {{ money(goal.targetValue, goal.currency) }}</small>
+            </span>
+            <span class="goal-progress compact">
+              <span class="goal-bar"><i [style.width.%]="goalPercentage(goal)"></i></span>
+              <small>{{ goalPercentage(goal) }}%</small>
+            </span>
+            <span class="goal-pace {{ goalPace(goal) }}">{{ goalPaceLabel(goal) }}</span>
+            <app-status-badge class="goal-status" [value]="goal.status" />
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <app-pagination-bar
+    [page]="page" [totalPages]="totalPages" [total]="total"
+    noun="metas" (pageChange)="go($event)" />
+} @else {
+  <section class="empty-state">
+    <span class="empty-icon"><lucide-icon [img]="icons.Flag" [size]="26" /></span>
+    <h2>No hay metas para estos filtros</h2>
+    <p>Define una meta mensual o prueba otro mes y estado.</p>
+    @if (canManage) {
+      <button class="button primary" type="button" (click)="openCreate()">
+        Crear primera meta
+      </button>
+    }
+  </section>
+}
+
+@if (showForm) {
+  <app-collection-goal-form-dialog
+    [initialForm]="form"
+    [options]="options"
+    [operationalDate]="operationalDate"
+    [editing]="!!editingId"
+    [saving]="saving"
+    [error]="formError"
+    (closeDialog)="closeForm()"
+    (saveForm)="save($event)" />
+}
+
+@if (detailGoal) {
+  <app-collection-goal-details-dialog
+    [goal]="detailGoal"
+    [detail]="detail"
+    [options]="options"
+    [filters]="detailFilters"
+    [loading]="detailLoading"
+    [error]="detailError"
+    [filterError]="detailFilterError"
+    [page]="detailPage"
+    [canManage]="canManage"
+    (closeDialog)="closeDetails()"
+    (applyFilters)="applyDetailFilters()"
+    (clearFilters)="clearDetailFilters()"
+    (retry)="retryDetails()"
+    (pageChange)="goDetail($event)"
+    (regularize)="openAttribution($event)" />
+}
+
+@if (attributionPayment) {
+  <app-collection-goal-attribution-dialog
+    [payment]="attributionPayment"
+    [users]="options?.users || []"
+    [saving]="attributionSaving"
+    [error]="attributionError"
+    (closeDialog)="closeAttribution()"
+    (confirmAttribution)="confirmAttribution($event)" />
+}
+
+@if (actionGoal) {
+  <app-collection-goal-action-dialog
+    [goal]="actionGoal"
+    [mode]="actionMode"
+    [saving]="saving"
+    [error]="actionError"
+    (closeDialog)="closeAction()"
+    (confirmAction)="confirmAction($event)" />
+}

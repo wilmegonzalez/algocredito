@@ -1,0 +1,47 @@
+<div class="modal-backdrop" (mousedown)="closeOnBackdrop($event)">
+  <section class="modal action-modal" role="dialog" aria-modal="true"
+    aria-labelledby="goal-action-title">
+    <header class="modal-header">
+      <div>
+        <span class="eyebrow">{{ mode === 'CLOSE' ? 'CIERRE' : 'CANCELACIÓN' }}</span>
+        <h2 id="goal-action-title">
+          {{ mode === 'CLOSE' ? 'Cerrar meta mensual' : 'Cancelar meta' }}
+        </h2>
+      </div>
+      <button class="icon-button" data-dialog-close type="button" (click)="close()"
+        aria-label="Cerrar confirmación">
+        <lucide-icon [img]="icons.X" [size]="22" />
+      </button>
+    </header>
+    <div class="action-copy">
+      @if (mode === 'CLOSE') {
+        <lucide-icon [img]="icons.CheckCircle2" [size]="24" />
+        <p>Se congelará el resultado de <strong>{{ goal.name }}</strong>.
+          Los registros tardíos y reversos posteriores se mostrarán como
+          ajustes, sin reescribir el cierre.</p>
+      } @else {
+        <lucide-icon [img]="icons.CircleAlert" [size]="24" />
+        <p>La meta dejará de participar en el seguimiento. Su historial y
+          auditoría se conservarán.</p>
+      }
+      <label><span>Motivo obligatorio *</span>
+        <textarea [(ngModel)]="reason" rows="4" maxlength="1000"
+          placeholder="Explica la razón de esta decisión"></textarea>
+      </label>
+      @if (error) {
+        <div class="form-error" role="alert">{{ error }}</div>
+      }
+    </div>
+    <footer class="modal-actions">
+      <button class="button secondary" type="button" (click)="close()">
+        Volver
+      </button>
+      <button class="button primary" [class.danger]="mode === 'CANCEL'" [class.primary]="mode !== 'CANCEL'"
+        type="button" [disabled]="reason.trim().length < reasonMin || saving"
+        (click)="confirm()">
+        {{ saving ? 'Procesando…' : mode === 'CLOSE'
+          ? 'Confirmar cierre' : 'Confirmar cancelación' }}
+      </button>
+    </footer>
+  </section>
+</div>

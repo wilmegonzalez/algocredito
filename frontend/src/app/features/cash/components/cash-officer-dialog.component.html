@@ -1,0 +1,46 @@
+<div class="modal-backdrop">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="officer-assign-title">
+    <div class="modal-header">
+      <div><h2 id="officer-assign-title">Habilitar oficial de caja</h2><p>El oficial queda a cargo de la bóveda de la sucursal y moneda seleccionadas, por separado de cualquier caja de cajero.</p></div>
+      <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar habilitación de oficial"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #assignForm="ngForm" (ngSubmit)="submitted.emit(assignForm)">
+      <div class="modal-body form-grid">
+        <label class="full">Sucursal *
+          <select name="branchId" [(ngModel)]="draft.branchId" required (ngModelChange)="onBranchChange()">
+            <option value="">Selecciona una sucursal</option>
+            @for (branch of branchContext?.branches ?? []; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="full">Moneda de la bóveda
+          <input type="text" name="currency" [ngModel]="branchCurrency" readonly disabled>
+          <small>La define la sucursal, no se elige por usuario.</small>
+        </label>
+        <label class="full">Oficial de caja *
+          <select name="officerUserId" [(ngModel)]="draft.officerUserId" required>
+            <option value="">Selecciona un usuario</option>
+            @for (member of teamMembers; track member.userId) {
+              <option [value]="member.userId">{{ member.name }} · {{ member.roleName }}</option>
+            }
+          </select>
+        </label>
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Habilitación inicial del oficial de la bóveda"></textarea>
+        </label>
+        <label>Vigente desde (opcional)
+          <input type="date" name="effectiveFrom" [(ngModel)]="draft.effectiveFrom">
+        </label>
+        <label>Vigente hasta (opcional)
+          <input type="date" name="effectiveUntil" [(ngModel)]="draft.effectiveUntil">
+        </label>
+        @if (error) { <div class="form-error full">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Habilitando…' : 'Habilitar oficial' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

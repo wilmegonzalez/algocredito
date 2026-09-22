@@ -1,0 +1,597 @@
+import type { PoolClient } from 'pg';
+
+export const PERMISSION_CATALOG = [
+  {
+    group: 'Panel',
+    permissions: [
+      { key: 'dashboard.view', label: 'Ver resumen e indicadores' }
+    ]
+  },
+  {
+    group: 'Clientes',
+    permissions: [
+      { key: 'clients.view', label: 'Ver clientes' },
+      { key: 'clients.create', label: 'Crear clientes' },
+      { key: 'clients.edit', label: 'Editar clientes' },
+      { key: 'clients.approve', label: 'Aprobar, rechazar y devolver clientes' },
+      { key: 'clients.reopen', label: 'Reabrir solicitudes de clientes rechazados' },
+      { key: 'clients.archive', label: 'Archivar y restaurar clientes rechazados' },
+      { key: 'clients.anonymize', label: 'Anonimizar clientes elegibles' },
+      { key: 'clients.purge', label: 'Eliminar definitivamente clientes elegibles' },
+      { key: 'clients.assign', label: 'Asignar cartera a un Oficial de negocios' },
+      { key: 'clients.documents.view', label: 'Consultar documentos de identidad' },
+      { key: 'clients.documents.upload', label: 'Cargar y reemplazar documentos de identidad' },
+      { key: 'portfolio.assigned', label: 'Limitar acceso a la cartera asignada' },
+      // Poder asignar cartera y ser elegible para recibirla son cosas
+      // distintas: estos permisos gobiernan lo primero. La elegibilidad la
+      // decide el perfil operativo de Oficial de negocios, nunca un permiso.
+      { key: 'portfolio.officers.view', label: 'Consultar Oficiales de negocios y el historial de responsables' },
+      { key: 'portfolio.officers.manage', label: 'Nombrar y retirar Oficiales de negocios' },
+      { key: 'portfolio.officers.transfer', label: 'Transferir cartera entre Oficiales de negocios' }
+    ]
+  },
+  {
+    group: 'Préstamos',
+    permissions: [
+      { key: 'loan-products.view', label: 'Ver productos de préstamo' },
+      { key: 'loan-products.manage', label: 'Administrar productos de préstamo' },
+      { key: 'loans.view', label: 'Ver préstamos y cuotas' },
+      { key: 'loans.create', label: 'Registrar préstamos' },
+      { key: 'loans.edit', label: 'Modificar préstamos no desembolsados' },
+      { key: 'loans.approve', label: 'Aprobar o rechazar préstamos' },
+      { key: 'loans.contracts.view', label: 'Ver contratos de préstamos' },
+      { key: 'loans.contracts.manage', label: 'Generar, versionar y firmar contratos' },
+      { key: 'loans.contracts.archive', label: 'Archivar contratos y documentos legales' },
+      { key: 'loans.disburse', label: 'Confirmar desembolsos' },
+      {
+        key: 'loans.interest-rate.override',
+        label: 'Pactar una tasa fuera del rango del producto'
+      },
+      {
+        key: 'loans.interest-rate.change',
+        label: 'Cambiar la tasa de un préstamo ya desembolsado'
+      },
+      { key: 'loans.audit.view', label: 'Ver auditoría específica del préstamo' }
+    ]
+  },
+  {
+    group: 'Garantías',
+    permissions: [
+      { key: 'guarantees.view', label: 'Consultar garantes y garantías' },
+      { key: 'guarantees.create', label: 'Registrar garantes y garantías' },
+      { key: 'guarantees.validate', label: 'Validar garantes y garantías' },
+      { key: 'guarantees.archive', label: 'Archivar garantes, garantías y documentos' }
+    ]
+  },
+  {
+    group: 'Cobranza',
+    permissions: [
+      { key: 'collections.view', label: 'Ver mora y gestiones de cobranza' },
+      { key: 'collections.create', label: 'Registrar gestiones y promesas' },
+      {
+        key: 'collections.late-fee.waive',
+        label: 'Condonar mora de cuotas vencidas'
+      },
+      { key: 'portfolio.segments.view', label: 'Consultar y previsualizar segmentos de cartera' },
+      { key: 'portfolio.segments.manage', label: 'Crear y modificar segmentos de cartera' },
+      { key: 'portfolio.targets.manage', label: 'Administrar equipos, sucursales, rutas y campañas' },
+      { key: 'portfolio.assign', label: 'Asignar y reasignar cartera' },
+      { key: 'portfolio.export', label: 'Exportar selecciones de cartera' },
+      { key: 'collection-goals.view', label: 'Consultar metas mensuales autorizadas' },
+      { key: 'collection-goals.manage', label: 'Crear, modificar y cerrar metas mensuales' }
+    ]
+  },
+  {
+    group: 'Reestructuración',
+    permissions: [
+      { key: 'workouts.view', label: 'Ver reestructuraciones y refinanciamientos' },
+      { key: 'workouts.create', label: 'Solicitar reestructuración o refinanciamiento' },
+      { key: 'workouts.approve', label: 'Aprobar operaciones de reestructuración' },
+      { key: 'workouts.apply', label: 'Aplicar operaciones aprobadas' },
+      { key: 'financial.disbursements.reverse', label: 'Revertir desembolsos confirmados' }
+    ]
+  },
+  {
+    group: 'Pagos',
+    permissions: [
+      { key: 'payments.view', label: 'Ver pagos y recibos' },
+      { key: 'payments.create', label: 'Registrar pagos' },
+      { key: 'payments.void', label: 'Anular el último pago confirmado' }
+    ]
+  },
+  {
+    group: 'Caja y conciliación',
+    permissions: [
+      { key: 'cash.view', label: 'Consultar cajas y jornadas autorizadas' },
+      { key: 'cash.registers.manage', label: 'Administrar cajas y políticas de conciliación' },
+      { key: 'cash.cashiers.manage', label: 'Asignar y habilitar cajeros por sucursal y caja' },
+      { key: 'cash.officers.manage', label: 'Asignar y habilitar oficiales de caja por sucursal y bóveda' },
+      { key: 'cash.dualprofile.override', label: 'Autorizar excepción de perfil dual cajero y oficial de caja' },
+      { key: 'cash.limits.manage', label: 'Configurar límites operativos de caja por alcance, moneda y operación' },
+      { key: 'cash.limits.approve-exception', label: 'Aprobar o rechazar excepciones a los límites operativos de caja' },
+      { key: 'cash.transfers.request', label: 'Solicitar transferencias de efectivo entre bóveda, oficial y cajero' },
+      { key: 'cash.transfers.approve', label: 'Aprobar o rechazar transferencias de efectivo' },
+      { key: 'cash.transfers.view-all', label: 'Consultar todas las transferencias de efectivo de la sucursal' },
+      { key: 'cash.transfers.extraordinary', label: 'Autorizar transferencias extraordinarias de efectivo' },
+      { key: 'cash.audits.request', label: 'Solicitar arqueos sorpresa de cajeros, oficiales y bóvedas' },
+      { key: 'cash.audits.declare', label: 'Declarar el conteo físico de un arqueo' },
+      { key: 'cash.audits.resolve', label: 'Resolver un arqueo como aprobado, observado o escalado' },
+      { key: 'cash.differences.review', label: 'Revisar, justificar y decidir sobrantes y faltantes de caja' },
+      { key: 'cash.differences.approve', label: 'Aprobar adicionalmente sobrantes y faltantes por encima del monto configurado' },
+      { key: 'cash.differences.close', label: 'Cerrar sobrantes y faltantes generando el registro compensatorio' },
+      { key: 'cash.differences.tolerance.manage', label: 'Configurar límites de tolerancia y montos de aprobación adicional' },
+      { key: 'cash.legacy.regularize', label: 'Reconocer el efectivo histórico anterior al módulo de Caja' },
+      { key: 'cash.sessions.open', label: 'Abrir jornadas de caja' },
+      { key: 'cash.sessions.fund', label: 'Entregar o asignar el fondo inicial y fondos adicionales a un cajero' },
+      { key: 'cash.sessions.operate', label: 'Operar y enviar jornadas' },
+      { key: 'cash.sessions.review', label: 'Revisar cierres de caja' },
+      { key: 'cash.sessions.approve', label: 'Aprobar o rechazar cierres de caja' },
+      { key: 'cash.sessions.reopen', label: 'Reabrir jornadas de caja' },
+      { key: 'cash.movements.create', label: 'Registrar movimientos autorizados de caja' },
+      { key: 'cash.movements.reverse', label: 'Revertir movimientos de caja' },
+      { key: 'cash.reports.view', label: 'Consultar reportes y resumen diario de caja' },
+      { key: 'cash.reconciliation.bypass', label: 'Registrar cobros sin jornada obligatoria' },
+      { key: 'cash.reconciliation.approve-exception', label: 'Aprobar diferencias como excepción' },
+      { key: 'cash.vault.manage', label: 'Administrar la bóveda de sucursal y la política de custodia' },
+      { key: 'cash.custody.open', label: 'Abrir la custodia operativa del oficial de caja' },
+      { key: 'cash.custody.review', label: 'Revisar el cierre de custodia del oficial de caja' },
+      { key: 'cash.custody.approve', label: 'Aprobar o rechazar el cierre de custodia del oficial de caja' },
+      { key: 'cash.custody.reopen', label: 'Reabrir la custodia del oficial de caja' }
+    ]
+  },
+  {
+    group: 'Contabilidad',
+    permissions: [
+      { key: 'accounting.view', label: 'Consultar catálogo de cuentas, asientos, reportes y conciliación' },
+      { key: 'accounting.accounts.manage', label: 'Crear y editar el catálogo de cuentas contables' },
+      { key: 'accounting.mappings.manage', label: 'Configurar el mapeo entre tipos de operación y cuentas' },
+      { key: 'accounting.periods.manage', label: 'Cerrar y reabrir períodos contables' },
+      { key: 'accounting.unmapped.resolve', label: 'Reprocesar operaciones que quedaron sin cuenta configurada' },
+      { key: 'accounting.export', label: 'Exportar asientos hacia un sistema contable externo' }
+    ]
+  },
+  {
+    group: 'Agenda',
+    permissions: [
+      { key: 'agenda.view', label: 'Consultar agenda operativa' },
+      { key: 'agenda.create', label: 'Crear tareas y recordatorios' },
+      { key: 'agenda.edit', label: 'Editar y reprogramar tareas' },
+      { key: 'agenda.complete', label: 'Completar tareas' },
+      { key: 'agenda.assign', label: 'Asignar tareas a otros usuarios' }
+    ]
+  },
+  {
+    group: 'Notificaciones y reportes',
+    permissions: [
+      { key: 'notifications.view', label: 'Consultar notificaciones propias' },
+      { key: 'notifications.manage', label: 'Configurar eventos y destinatarios' },
+      { key: 'reports.view', label: 'Consultar reportes operativos y financieros' },
+      { key: 'reports.export', label: 'Exportar reportes en PDF y CSV' },
+      { key: 'sensitive.export', label: 'Incluir datos personales sin enmascarar en las exportaciones' }
+    ]
+  },
+  {
+    group: 'Conciliación y cierre operativo',
+    permissions: [
+      { key: 'reconciliation.view', label: 'Consultar inconsistencias financieras y el estado del día' },
+      { key: 'reconciliation.run', label: 'Ejecutar la detección de inconsistencias' },
+      { key: 'reconciliation.review', label: 'Revisar y resolver inconsistencias financieras' },
+      { key: 'operational-day.close', label: 'Cerrar la fecha operativa' },
+      { key: 'operational-day.reopen', label: 'Reabrir una fecha operativa cerrada' }
+    ]
+  },
+  {
+    group: 'Geolocalización',
+    permissions: [
+      { key: 'geolocation.view', label: 'Consultar ubicaciones autorizadas' },
+      { key: 'geolocation.exact.view', label: 'Consultar coordenadas exactas' },
+      { key: 'geolocation.capture', label: 'Capturar y corregir ubicaciones' },
+      { key: 'geolocation.verify', label: 'Revisar ubicaciones presenciales' },
+      { key: 'geolocation.manage', label: 'Configurar geolocalización de la empresa' }
+    ]
+  },
+  {
+    group: 'Sucursales',
+    permissions: [
+      { key: 'branches.view', label: 'Ver sucursales autorizadas' },
+      { key: 'branches.view-all', label: 'Ver todas las sucursales' },
+      { key: 'branches.manage', label: 'Crear y administrar sucursales' },
+      { key: 'branches.users.assign', label: 'Asignar usuarios a sucursales' },
+      { key: 'branches.clients.transfer', label: 'Transferir clientes entre sucursales' },
+      { key: 'branches.loans.transfer', label: 'Transferir préstamos entre sucursales' },
+      { key: 'branches.reports.view', label: 'Ver reportes consolidados por sucursal' }
+    ]
+  },
+  {
+    group: 'Seguridad',
+    permissions: [
+      { key: 'team.view', label: 'Ver usuarios' },
+      { key: 'team.manage', label: 'Agregar y editar usuarios' },
+      { key: 'team.password.reset', label: 'Restablecer contraseñas de usuarios' },
+      { key: 'users.mfa.reset', label: 'Restablecer MFA de otros usuarios' },
+      { key: 'roles.view', label: 'Ver roles y permisos' },
+      { key: 'roles.manage', label: 'Administrar roles' },
+      { key: 'audit.view', label: 'Ver el historial de auditoría' },
+      /*
+       * Auditoría interna y administrativa entran con `audit.view`. Accesos,
+       * credenciales y sesiones piden permiso aparte: un auditor financiero
+       * no necesita saber desde qué dirección entra cada persona, y dárselo
+       * «porque ya audita» amplía sin querer quién lee esos registros.
+       */
+      { key: 'audit.security.view', label: 'Ver la auditoría de accesos y seguridad' },
+      { key: 'audit.system.view', label: 'Ver la actividad técnica de la plataforma' }
+    ]
+  },
+  {
+    group: 'Configuración',
+    permissions: [
+      { key: 'organization.view', label: 'Ver la configuración de la empresa' },
+      { key: 'organization.manage', label: 'Editar la empresa y sus políticas' },
+      { key: 'organization.mfa.policy', label: 'Administrar la política MFA obligatoria' },
+      { key: 'subscription.view', label: 'Ver la suscripción' },
+      { key: 'subscription.manage', label: 'Contratar y administrar la suscripción' }
+    ]
+  },
+  {
+    /*
+     * Tres familias separadas a propósito.
+     *
+     * Quien administra el expediente de personal —altas, contratos,
+     * documentos— no tiene por qué ver los sueldos, y quien prepara la
+     * nómina no tiene por qué poder aprobarla. Un solo permiso de
+     * «empleados» obligaría a dar las tres cosas juntas.
+     *
+     * `employees.salary.view` es el que enmascara: sin él, el listado y la
+     * ficha llegan **sin importes**, no con los importes ocultos por CSS.
+     */
+    group: 'Empleados y nómina',
+    permissions: [
+      { key: 'employees.view', label: 'Ver empleados' },
+      { key: 'employees.create', label: 'Registrar empleados' },
+      { key: 'employees.edit', label: 'Editar empleados' },
+      { key: 'employees.terminate', label: 'Registrar bajas y reingresos' },
+      { key: 'employees.documents.view', label: 'Ver documentos del empleado' },
+      { key: 'employees.documents.upload', label: 'Subir documentos del empleado' },
+      { key: 'employees.salary.view', label: 'Ver salarios y datos bancarios' },
+      { key: 'employees.salary.manage', label: 'Cambiar salarios' },
+      { key: 'employees.advances.manage', label: 'Registrar adelantos al personal' },
+      { key: 'payroll.view', label: 'Ver nóminas' },
+      { key: 'payroll.manage', label: 'Crear y calcular nóminas' },
+      { key: 'payroll.approve', label: 'Aprobar y cerrar nóminas' },
+      { key: 'payroll.cancel', label: 'Anular nóminas' },
+      { key: 'payroll.concepts.manage', label: 'Configurar conceptos de nómina' }
+    ]
+  }
+] as const;
+
+export type PermissionKey =
+  (typeof PERMISSION_CATALOG)[number]['permissions'][number]['key'];
+
+export const PERMISSION_KEYS = PERMISSION_CATALOG
+  .flatMap((group) => group.permissions.map((permission) => permission.key)) as PermissionKey[];
+
+export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKey[]>> = {
+  /*
+   * Ver el salario exige ver al empleado; cambiarlo exige poder verlo. Y
+   * toda la nómina exige `employees.view`: una nómina sin poder mirar a
+   * quién se le paga no se puede revisar.
+   */
+  'employees.create': ['employees.view'],
+  'employees.edit': ['employees.view'],
+  'employees.terminate': ['employees.view', 'employees.edit'],
+  'employees.documents.view': ['employees.view'],
+  'employees.documents.upload': ['employees.documents.view'],
+  'employees.salary.view': ['employees.view'],
+  'employees.salary.manage': ['employees.salary.view'],
+  'employees.advances.manage': ['employees.view', 'employees.salary.view'],
+  'payroll.view': ['employees.view'],
+  'payroll.manage': ['payroll.view', 'employees.salary.view'],
+  'payroll.approve': ['payroll.view'],
+  'payroll.cancel': ['payroll.view'],
+  'payroll.concepts.manage': ['payroll.view'],
+  'agenda.create': ['agenda.view'],
+  'agenda.edit': ['agenda.view'],
+  'agenda.complete': ['agenda.view'],
+  'agenda.assign': ['agenda.view', 'team.view'],
+  'clients.create': ['clients.view'],
+  'clients.edit': ['clients.view'],
+  'clients.approve': ['clients.view'],
+  'clients.reopen': ['clients.view', 'clients.edit'],
+  'clients.archive': ['clients.view'],
+  'clients.anonymize': ['clients.view'],
+  'clients.purge': ['clients.view'],
+  'clients.assign': ['clients.view', 'team.view'],
+  'clients.documents.view': ['clients.view'],
+  'clients.documents.upload': ['clients.documents.view'],
+  'portfolio.assigned': ['clients.view', 'loans.view', 'payments.view'],
+  'portfolio.officers.view': ['clients.view', 'team.view'],
+  'portfolio.officers.manage': ['portfolio.officers.view'],
+  'portfolio.officers.transfer': ['portfolio.officers.view', 'loans.view'],
+  'loans.create': ['loans.view', 'clients.view'],
+  'loan-products.manage': ['loan-products.view'],
+  'loans.edit': ['loans.view'],
+  'loans.approve': ['loans.view'],
+  'loans.contracts.view': ['loans.view'],
+  'loans.contracts.manage': ['loans.contracts.view'],
+  'loans.contracts.archive': ['loans.contracts.view'],
+  'loans.disburse': ['loans.view', 'loans.contracts.view'],
+  /*
+   * Salirse del rango es una excepción sobre el registro, no una capacidad
+   * suelta: sin poder registrar préstamos no hay nada sobre lo que ejercerla.
+   */
+  'loans.interest-rate.override': ['loans.view', 'loans.create'],
+  /*
+   * Perdonar mora mueve dinero: exige poder ver la cobranza sobre la que se
+   * decide, no solo tener el permiso suelto.
+   */
+  'collections.late-fee.waive': ['collections.view', 'loans.view'],
+  /*
+   * Cambiar la tasa de un préstamo desembolsado altera cuotas que el cliente
+   * ya tiene comunicadas. Exige además `loans.edit`, que es el permiso que
+   * hoy gobierna modificar términos: quien no puede tocar un préstamo sin
+   * desembolsar no debería poder tocar uno vivo.
+   */
+  'loans.interest-rate.change': ['loans.view', 'loans.edit'],
+  'loans.audit.view': ['loans.view'],
+  'audit.security.view': ['audit.view'],
+  'audit.system.view': ['audit.view'],
+  'guarantees.view': ['loans.view', 'clients.view'],
+  'guarantees.create': ['guarantees.view'],
+  'guarantees.validate': ['guarantees.view'],
+  'guarantees.archive': ['guarantees.view'],
+  'collections.view': ['loans.view', 'clients.view'],
+  'collections.create': ['collections.view'],
+  'portfolio.segments.view': ['reports.view', 'loans.view', 'clients.view'],
+  'portfolio.segments.manage': ['portfolio.segments.view'],
+  'portfolio.targets.manage': ['portfolio.segments.view', 'team.view'],
+  'portfolio.assign': ['portfolio.segments.view', 'team.view'],
+  'portfolio.export': ['portfolio.segments.view', 'reports.export'],
+  'collection-goals.view': ['reports.view'],
+  'collection-goals.manage': ['collection-goals.view'],
+  'workouts.view': ['loans.view'],
+  'workouts.create': ['workouts.view'],
+  'workouts.approve': ['workouts.view'],
+  'workouts.apply': ['workouts.view', 'loans.create'],
+  'financial.disbursements.reverse': ['loans.view', 'loans.disburse'],
+  'payments.create': ['payments.view', 'loans.view'],
+  'payments.void': ['payments.view', 'loans.view'],
+  'cash.registers.manage': ['cash.view', 'branches.view'],
+  'cash.cashiers.manage': ['cash.view', 'branches.view', 'team.view'],
+  'cash.officers.manage': ['cash.view', 'branches.view', 'team.view'],
+  'cash.dualprofile.override': ['cash.cashiers.manage', 'cash.officers.manage'],
+  'cash.limits.manage': ['cash.view', 'branches.view'],
+  'cash.limits.approve-exception': ['cash.view', 'branches.view'],
+  'cash.transfers.request': ['cash.view', 'branches.view'],
+  'cash.transfers.approve': ['cash.view', 'branches.view'],
+  'cash.transfers.view-all': ['cash.view'],
+  'cash.transfers.extraordinary': ['cash.transfers.request', 'cash.transfers.approve'],
+  'cash.audits.request': ['cash.view', 'branches.view'],
+  'cash.audits.declare': ['cash.view'],
+  'cash.audits.resolve': ['cash.view', 'branches.view'],
+  'cash.differences.review': ['cash.view'],
+  'cash.differences.approve': ['cash.view', 'cash.differences.review'],
+  'cash.differences.close': ['cash.view', 'cash.differences.review'],
+  'cash.differences.tolerance.manage': ['cash.view', 'branches.view'],
+  'cash.legacy.regularize': ['cash.view', 'branches.view', 'accounting.view'],
+  'cash.sessions.open': ['cash.view', 'branches.view'],
+  'cash.sessions.fund': ['cash.view', 'cash.sessions.open', 'branches.view'],
+  'cash.sessions.operate': ['cash.view'],
+  'cash.sessions.review': ['cash.view'],
+  'cash.sessions.approve': ['cash.view', 'cash.sessions.review'],
+  'cash.sessions.reopen': ['cash.view', 'cash.sessions.review'],
+  'cash.movements.create': ['cash.view', 'cash.sessions.operate'],
+  'cash.movements.reverse': ['cash.view', 'cash.sessions.review'],
+  'cash.reports.view': ['cash.view', 'reports.view'],
+  'cash.reconciliation.bypass': ['cash.view', 'payments.create'],
+  'cash.reconciliation.approve-exception': ['cash.sessions.approve'],
+  'cash.vault.manage': ['cash.view', 'branches.view'],
+  'cash.custody.open': ['cash.view', 'branches.view'],
+  'cash.custody.review': ['cash.view'],
+  'cash.custody.approve': ['cash.view', 'cash.custody.review'],
+  'cash.custody.reopen': ['cash.view', 'cash.custody.review'],
+  'accounting.accounts.manage': ['accounting.view'],
+  'accounting.mappings.manage': ['accounting.view', 'branches.view'],
+  'accounting.periods.manage': ['accounting.view'],
+  'accounting.unmapped.resolve': ['accounting.view', 'branches.view'],
+  'accounting.export': ['accounting.view'],
+  'notifications.manage': ['notifications.view'],
+  'reports.export': ['reports.view'],
+  'geolocation.exact.view': ['geolocation.view'],
+  'geolocation.capture': ['geolocation.view'],
+  'geolocation.verify': ['geolocation.view', 'geolocation.exact.view'],
+  'geolocation.manage': ['geolocation.view'],
+  'branches.view-all': ['branches.view'],
+  'branches.manage': ['branches.view', 'branches.view-all'],
+  'branches.users.assign': ['branches.view', 'branches.view-all', 'team.view'],
+  'branches.clients.transfer': ['branches.view', 'clients.view'],
+  'branches.loans.transfer': ['branches.view', 'loans.view'],
+  'branches.reports.view': ['branches.view', 'reports.view'],
+  'team.manage': ['team.view'],
+  'team.password.reset': ['team.view'],
+  'users.mfa.reset': ['team.view'],
+  'roles.manage': ['roles.view'],
+  'organization.manage': ['organization.view'],
+  'organization.mfa.policy': ['organization.view'],
+  'subscription.manage': ['subscription.view']
+};
+
+export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
+  'accounting.accounts.manage',
+  'accounting.mappings.manage',
+  'accounting.periods.manage',
+  'cash.legacy.regularize',
+  'accounting.unmapped.resolve',
+  'accounting.export',
+  'clients.archive',
+  'clients.anonymize',
+  'clients.purge',
+  'users.mfa.reset',
+  'organization.mfa.policy',
+  /*
+   * Ver la suscripción es ver el plan, el medio de pago y las facturas de la
+   * empresa: dinero, no operación. Se concede como se concede administrarla,
+   * solo desde la cuenta propietaria. Un administrador que necesite conocer los
+   * límites del plan los ve igual en los avisos de módulo bloqueado.
+   */
+  'subscription.view',
+  'subscription.manage',
+  'loan-products.manage',
+  'guarantees.validate',
+  'guarantees.archive',
+  'workouts.approve',
+  'workouts.apply',
+  'financial.disbursements.reverse',
+  'notifications.manage',
+  'portfolio.segments.manage',
+  'portfolio.targets.manage',
+  'portfolio.assign',
+  'portfolio.export',
+  'portfolio.officers.manage',
+  'portfolio.officers.transfer',
+  'collection-goals.manage',
+  'geolocation.exact.view',
+  'geolocation.verify',
+  'geolocation.manage',
+  'branches.view-all',
+  'branches.manage',
+  'branches.users.assign',
+  'branches.clients.transfer',
+  'branches.loans.transfer',
+  'branches.reports.view',
+  'cash.registers.manage',
+  'cash.cashiers.manage',
+  'cash.officers.manage',
+  'cash.dualprofile.override',
+  'cash.limits.manage',
+  'cash.limits.approve-exception',
+  'cash.transfers.approve',
+  'cash.transfers.extraordinary',
+  'cash.audits.request',
+  'cash.audits.resolve',
+  'cash.differences.approve',
+  'cash.differences.close',
+  'cash.differences.tolerance.manage',
+  'cash.sessions.fund',
+  'cash.sessions.review',
+  'cash.sessions.approve',
+  'cash.sessions.reopen',
+  'cash.movements.reverse',
+  'cash.reconciliation.bypass',
+  'cash.reconciliation.approve-exception',
+  'cash.vault.manage',
+  'cash.custody.review',
+  'cash.custody.approve',
+  'cash.custody.reopen'
+];
+
+const EXPLICIT_ADMIN_PERMISSIONS: PermissionKey[] = [
+  'loan-products.manage',
+  'guarantees.validate',
+  'guarantees.archive',
+  'workouts.approve',
+  'workouts.apply',
+  'financial.disbursements.reverse'
+];
+
+export const DEFAULT_TENANT_ROLES = [
+  {
+    code: 'OWNER',
+    name: 'Propietario',
+    description: 'Control total de la empresa, la suscripción y los usuarios.',
+    permissions: ['*'],
+    isOwner: true
+  },
+  {
+    code: 'ADMIN',
+    name: 'Administrador',
+    description: 'Administra clientes, préstamos, cobros y usuarios.',
+    permissions: PERMISSION_KEYS.filter(
+      (permission) => ![
+        'roles.manage',
+        'portfolio.assigned',
+        ...EXPLICIT_ADMIN_PERMISSIONS,
+        ...OWNER_ONLY_GRANT_PERMISSIONS
+      ].includes(permission)
+    ),
+    isOwner: false
+  },
+  {
+    code: 'COLLECTOR',
+    name: 'Cobrador',
+    description: 'Consulta clientes y préstamos, y registra cobros.',
+    permissions: [
+      'dashboard.view', 'clients.view', 'clients.create',
+      'loans.view', 'payments.view', 'payments.create',
+      'collections.view', 'collections.create', 'portfolio.assigned',
+      'agenda.view', 'agenda.create', 'agenda.edit', 'agenda.complete',
+      'notifications.view', 'reports.view', 'collection-goals.view',
+      'geolocation.view', 'geolocation.capture', 'branches.view',
+      'cash.view', 'cash.sessions.open', 'cash.sessions.operate'
+    ],
+    isOwner: false
+  },
+  {
+    code: 'VIEWER',
+    name: 'Consulta',
+    description: 'Acceso de solo lectura a la operación.',
+    permissions: [
+      'dashboard.view', 'clients.view', 'loans.view', 'payments.view',
+      'agenda.view', 'notifications.view', 'reports.view', 'branches.view',
+      'cash.view'
+    ],
+    isOwner: false
+  },
+  {
+    code: 'CASHIER',
+    name: 'Cajero',
+    description: 'Opera la caja que le asigna el oficial, registra '
+      + 'movimientos y declara el cierre diario. No entrega su propio '
+      + 'fondo inicial.',
+    permissions: [
+      'dashboard.view', 'branches.view', 'cash.view',
+      'cash.sessions.operate', 'cash.movements.create',
+      'payments.view', 'payments.create', 'clients.view', 'loans.view'
+    ],
+    isOwner: false
+  },
+  {
+    code: 'CASH_OFFICER',
+    name: 'Oficial de caja',
+    description: 'Habilita y fondea cajeros de su sucursal, supervisa '
+      + 'jornadas y realiza el cuadre y cierre final.',
+    permissions: [
+      'dashboard.view', 'branches.view', 'team.view',
+      'cash.view', 'cash.cashiers.manage', 'cash.sessions.open',
+      'cash.sessions.fund', 'cash.sessions.operate', 'cash.sessions.review',
+      'cash.sessions.approve', 'cash.sessions.reopen', 'cash.movements.create',
+      'cash.movements.reverse', 'reports.view', 'cash.reports.view',
+      'cash.reconciliation.approve-exception', 'cash.custody.open',
+      'payments.view'
+    ],
+    isOwner: false
+  }
+] as const;
+
+export async function createDefaultTenantRoles(
+  client: PoolClient,
+  tenantId: string
+): Promise<void> {
+  for (const role of DEFAULT_TENANT_ROLES) {
+    await client.query(
+      `INSERT INTO roles
+        (tenant_id, code, name, description, permissions, is_system, is_owner)
+       VALUES ($1, $2, $3, $4, $5::text[], true, $6)
+       ON CONFLICT (tenant_id, code) DO NOTHING`,
+      [tenantId, role.code, role.name, role.description, [...role.permissions], role.isOwner]
+    );
+  }
+}
+
+export function legacyRoleFromCode(code: string): 'ADMIN' | 'COLLECTOR' | 'VIEWER' | 'CUSTOM' {
+  if (code === 'ADMIN' || code === 'COLLECTOR' || code === 'VIEWER') return code;
+  return 'CUSTOM';
+}
+
+export function grantsPermission(permissions: string[], permission: string): boolean {
+  return permissions.includes('*') || permissions.includes(permission);
+}
