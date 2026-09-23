@@ -4,6 +4,13 @@ import { z } from 'zod';
 import { buildDeploymentPolicy } from './deployment.js';
 
 const booleanValue = z.enum(['true', 'false']).transform((value) => value === 'true');
+// Enlaces opcionales de «Acerca de»: una variable definida pero vacía
+// (`VENDOR_URL=` en el .env) equivale a no configurada. Sin esto el texto
+// vacío fallaba como URL o correo inválido y el API no arrancaba.
+const emptyAsUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const optionalPublicUrl = z.preprocess(emptyAsUndefined, z.string().trim().url().max(300).optional());
+const optionalPublicEmail = z.preprocess(emptyAsUndefined, z.string().trim().email().max(254).optional());
 const knownUnsafeSecrets = new Set([
   'desarrollo-clave-cambiar',
   'cambia-esta-clave-por-una-frase-muy-larga-y-segura',
@@ -194,14 +201,14 @@ const envSchema = z.object({
    * vez de enseñar un enlace roto.
    */
   VENDOR_NAME: z.string().trim().min(2).max(80).default('ALGOBACK'),
-  VENDOR_URL: z.string().trim().url().max(300).optional(),
-  SUPPORT_HELP_URL: z.string().trim().url().max(300).optional(),
-  SUPPORT_EMAIL: z.string().trim().email().max(254).optional(),
-  SUPPORT_ISSUE_URL: z.string().trim().url().max(300).optional(),
-  LEGAL_PRIVACY_URL: z.string().trim().url().max(300).optional(),
-  LEGAL_TERMS_URL: z.string().trim().url().max(300).optional(),
-  LEGAL_COOKIES_URL: z.string().trim().url().max(300).optional(),
-  LEGAL_LICENSES_URL: z.string().trim().url().max(300).optional()
+  VENDOR_URL: optionalPublicUrl,
+  SUPPORT_HELP_URL: optionalPublicUrl,
+  SUPPORT_EMAIL: optionalPublicEmail,
+  SUPPORT_ISSUE_URL: optionalPublicUrl,
+  LEGAL_PRIVACY_URL: optionalPublicUrl,
+  LEGAL_TERMS_URL: optionalPublicUrl,
+  LEGAL_COOKIES_URL: optionalPublicUrl,
+  LEGAL_LICENSES_URL: optionalPublicUrl
 });
 
 const normalizeLegacyDisplayName = (value: string | undefined): string | undefined => {

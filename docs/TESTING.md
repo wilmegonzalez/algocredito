@@ -27,6 +27,7 @@ npm run e2e
 cd ../../
 bash deployment/tests/deployment-contract.test.sh
 bash deployment/tests/ansible-collections.test.sh
+bash deployment/tests/about-links.test.sh
 bash deployment/tests/fresh-install.test.sh
 bash deployment/tests/migrate-empty-database.test.sh
 bash deployment/tests/fresh-install-pgss.test.sh

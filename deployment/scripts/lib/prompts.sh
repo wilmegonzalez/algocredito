@@ -200,8 +200,19 @@ valid_https_origin() {
 }
 
 valid_email() {
-  [[ "$1" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] && return 0
+  [[ ${#1} -le 254 && "$1" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] && return 0
   printf '  Escribe un correo válido: nombre@dominio.com\n' >&2
+  return 1
+}
+
+# URL pública completa (enlaces de ayuda o documentos legales): http(s), un
+# host, y ruta o parámetros opcionales. Sin espacios, sin credenciales y como
+# mucho 300 caracteres, que es lo que acepta el backend.
+valid_public_url() {
+  [[ ${#1} -le 300 \
+     && "$1" =~ ^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$ ]] \
+    && return 0
+  printf '  Escribe una URL completa: https://ejemplo.com/ruta (sin espacios ni usuario:clave@).\n' >&2
   return 1
 }
 

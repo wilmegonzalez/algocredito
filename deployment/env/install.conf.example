@@ -43,3 +43,17 @@ SSH_PORT=22
 
 # En máquinas con menos de 8 GB, crea 4 GB de swap antes del build.
 MANAGE_SWAP=true
+
+# Enlaces de la pantalla «Acerca de». Todos opcionales: vacío = no se muestra.
+# URL completas http(s) (máx. 300 caracteres) y un correo válido. Un valor mal
+# escrito detiene la instalación antes de tocar nada.
+# Si una clave no aparece aquí ni en install.answers se conserva la ya
+# instalada; escribirla vacía (VENDOR_URL=) la quita.
+VENDOR_URL=
+SUPPORT_HELP_URL=
+SUPPORT_EMAIL=
+SUPPORT_ISSUE_URL=
+LEGAL_PRIVACY_URL=
+LEGAL_TERMS_URL=
+LEGAL_COOKIES_URL=
+LEGAL_LICENSES_URL=

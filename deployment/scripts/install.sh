@@ -615,6 +615,43 @@ REMOTE_APP_DB_ROLE="${REMOTE_APP_DB_ROLE:-$(config_value REMOTE_APP_DB_ROLE "$AP
 INTERNAL_PLATFORM_API_ENABLED="${INTERNAL_PLATFORM_API_ENABLED:-$(config_value INTERNAL_PLATFORM_API_ENABLED '')}"
 INTERNAL_PLATFORM_CLIENT_ID="${INTERNAL_PLATFORM_CLIENT_ID:-$(config_value INTERNAL_PLATFORM_CLIENT_ID "$APP_SLUG-control-plane")}"
 
+# ---------------------------------------------------------------------------
+# Enlaces de la pantalla «Acerca de»: quién desarrolla, dónde pedir ayuda y
+# dónde están los documentos legales. Todos opcionales y sin pregunta: lo que
+# quede vacío simplemente no se enseña.
+#
+# Se toman del archivo de respuestas o de install.conf. Si la clave no aparece
+# en ninguno de los dos se conserva la del .env instalado, para que repetir la
+# instalación sin ellas no borre enlaces ya configurados. Escribir la clave
+# vacía (VENDOR_URL=) sí la vacía.
+# ---------------------------------------------------------------------------
+ABOUT_URL_KEYS=(VENDOR_URL SUPPORT_HELP_URL SUPPORT_ISSUE_URL
+  LEGAL_PRIVACY_URL LEGAL_TERMS_URL LEGAL_COOKIES_URL LEGAL_LICENSES_URL)
+ABOUT_KEYS=("${ABOUT_URL_KEYS[@]}" SUPPORT_EMAIL)
+for about_key in "${ABOUT_KEYS[@]}"; do
+  if [[ -n "${!about_key+definida}" ]]; then
+    about_value="${!about_key}"
+  elif [[ -n "$CONFIG_FILE" && -r "$CONFIG_FILE" ]] \
+       && grep -qE "^[[:space:]]*${about_key}[[:space:]]*=" "$CONFIG_FILE"; then
+    about_value="$(config_value "$about_key" '')"
+  elif [[ -r "$APP_ENV_FILE" ]]; then
+    about_value="$(env_value "$APP_ENV_FILE" "$about_key")"
+  else
+    about_value=""
+  fi
+  # Sin espacios alrededor: un espacio final copiado de un correo no es parte
+  # de la URL.
+  about_value="${about_value#"${about_value%%[![:space:]]*}"}"
+  about_value="${about_value%"${about_value##*[![:space:]]}"}"
+  printf -v "$about_key" '%s' "$about_value"
+done
+for about_key in "${ABOUT_URL_KEYS[@]}"; do
+  [[ -z "${!about_key}" ]] || valid_public_url "${!about_key}" \
+    || { echo "$about_key inválida: ${!about_key}" >&2; exit 65; }
+done
+[[ -z "$SUPPORT_EMAIL" ]] || valid_email "$SUPPORT_EMAIL" \
+  || { echo "SUPPORT_EMAIL inválido: $SUPPORT_EMAIL" >&2; exit 65; }
+
 case "$MODE" in
   CLOUD) TENANCY_MODE=MULTI_TENANT ;;
   ON_PREMISES) TENANCY_MODE=SINGLE_TENANT ;;
@@ -923,6 +960,7 @@ export SINGLE_TENANT_ID SINGLE_TENANT_NAME ON_PREMISES_SETUP_TOKEN
 export DB_BACKUP_PASSWORD
 export JWT_SECRET REFRESH_TOKEN_PEPPER MFA_ENCRYPTION_KEY
 export INTERNAL_PLATFORM_API_ENABLED INTERNAL_PLATFORM_CLIENT_ID
+export "${ABOUT_KEYS[@]}"
 export INTERNAL_PLATFORM_CURRENT_KEY_ID INTERNAL_PLATFORM_CURRENT_SECRET
 export INTERNAL_PLATFORM_CURRENT_SECRET_EXPIRES_AT
 export INTERNAL_PLATFORM_PREVIOUS_KEY_ID INTERNAL_PLATFORM_PREVIOUS_SECRET
@@ -991,6 +1029,10 @@ printf '  %-26s %s\n' "Certbot:"          \
   "$CERTBOT_ENABLED$([[ "$CERTBOT_STAGING" == "true" ]] && echo ' (PRUEBAS)' || true)"
 printf '  %-26s %s\n' "Firewall gestionado:" "$MANAGE_FIREWALL (SSH en $SSH_PORT)"
 printf '  %-26s %s\n' "Swap gestionado:"     "$MANAGE_SWAP (4 GB si RAM < 8 GB)"
+# Públicos: se muestran para poder revisarlos antes de instalar.
+for about_key in "${ABOUT_KEYS[@]}"; do
+  printf '  %-26s %s\n' "$about_key:" "${!about_key:-(no se muestra)}"
+done
 printf '  %-26s %s\n' "Release:"          "$RELEASE_ID"
 printf '  %-26s %s\n' "Esquema del paquete:" "v$LATEST_SCHEMA_VERSION"
 printf '  %-26s %s\n' "Respuestas:"       "${ANSWERS_FILE:-ninguna}"
@@ -1169,6 +1211,15 @@ payload = {
     # la base de datos y las unidades de systemd se derivan de aquí.
     "app_slug": value("APP_SLUG"),
     "app_display_name": value("APP_DISPLAY_NAME"),
+    # Enlaces opcionales de «Acerca de»; vacíos no se escriben en el .env.
+    "app_vendor_url": value("VENDOR_URL"),
+    "app_support_help_url": value("SUPPORT_HELP_URL"),
+    "app_support_email": value("SUPPORT_EMAIL"),
+    "app_support_issue_url": value("SUPPORT_ISSUE_URL"),
+    "app_legal_privacy_url": value("LEGAL_PRIVACY_URL"),
+    "app_legal_terms_url": value("LEGAL_TERMS_URL"),
+    "app_legal_cookies_url": value("LEGAL_COOKIES_URL"),
+    "app_legal_licenses_url": value("LEGAL_LICENSES_URL"),
     # La version de esquema que traera esta instalacion, leida de la propia
     # cadena de migraciones del paquete. No se escribe a mano en ningun sitio:
     # anadir una migracion nueva la sube sola.
@@ -1229,6 +1280,9 @@ if [[ -n "$SAVE_ANSWERS_FILE" ]]; then
     printf 'SINGLE_TENANT_NAME=%s\n' "$SINGLE_TENANT_NAME"
     printf 'INTERNAL_PLATFORM_API_ENABLED=%s\n' "$INTERNAL_PLATFORM_API_ENABLED"
     printf 'INTERNAL_PLATFORM_CLIENT_ID=%s\n' "$INTERNAL_PLATFORM_CLIENT_ID"
+    for about_key in "${ABOUT_KEYS[@]}"; do
+      printf '%s=%s\n' "$about_key" "${!about_key}"
+    done
   } >"$answers_temporary"
   chmod 0640 "$answers_temporary"
   mv -f "$answers_temporary" "$SAVE_ANSWERS_FILE"

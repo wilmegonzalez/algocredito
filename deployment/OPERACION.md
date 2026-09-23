@@ -39,6 +39,14 @@ SINGLE_TENANT_NAME=              # solo ON_PREMISES
 MANAGE_FIREWALL=true
 MANAGE_SWAP=true
 SSH_PORT=22
+VENDOR_URL=https://algoback.com
+SUPPORT_HELP_URL=https://ayuda.algoback.com
+SUPPORT_EMAIL=soporte@algoback.com
+SUPPORT_ISSUE_URL=https://soporte.algoback.com/nuevo-caso
+LEGAL_PRIVACY_URL=https://algoback.com/privacidad
+LEGAL_TERMS_URL=https://algoback.com/terminos
+LEGAL_COOKIES_URL=https://algoback.com/cookies
+LEGAL_LICENSES_URL=https://algoback.com/algocredito/licencias
 ```
 
 Colócalo así:
@@ -49,6 +57,18 @@ sudo install -o root -g root -m 0600 install.answers /etc/algocredito/install.an
 
 `install.conf` **ya no hace falta**. Con `--answers`, este archivo es la única
 fuente.
+
+Las ocho claves `VENDOR_URL`, `SUPPORT_*` y `LEGAL_*` son los enlaces de la
+pantalla «Acerca de» y son **opcionales**:
+
+- vacías, no se muestran y no se escriben en `/etc/algocredito/algocredito.env`;
+- si tienen valor, deben ser URL completas `http(s)://` (máx. 300 caracteres) y
+  `SUPPORT_EMAIL` un correo válido; si no, el instalador se detiene antes de
+  tocar nada;
+- si una clave no aparece en el archivo se conserva la ya instalada; escribirla
+  vacía (`LEGAL_COOKIES_URL=`) la quita en la siguiente ejecución.
+
+`--dry-run` las muestra en «Configuración resuelta» para revisarlas.
 
 `FRONTEND_API_BASE_URL` es origen HTTPS, sin `/api`. Puede cambiarse después:
 actualiza este archivo y repite `install.sh --answers ...`. Ansible renueva
