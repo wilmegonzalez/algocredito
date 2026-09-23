@@ -58,15 +58,34 @@ MIGRATION_DIAGNOSTIC_COMMAND="sudo $0 --diagnose $DATABASE_DIR"
 PRIVILEGES_SQL=""
 VERSION_ERROR=""
 
+# Versión registrada en el ledger; 0 si la base todavía no tiene ledger.
+#
+# Son dos consultas a propósito. PostgreSQL resuelve las tablas al analizar la
+# sentencia, antes de evaluar nada, así que
+#   CASE WHEN to_regclass('public.schema_migrations') IS NULL THEN 0
+#        ELSE (SELECT max(version) FROM schema_migrations) END
+# falla en una base vacía con «relation "schema_migrations" does not exist»,
+# y una instalación nueva se reportaba como fallo de conexión.
+ledger_version() {
+  local url="$1" exists
+  exists="$(psql "$url" -X -v ON_ERROR_STOP=1 -Atqc \
+    "SELECT to_regclass('public.schema_migrations') IS NOT NULL")" || return 1
+  if [[ "$exists" == "t" ]]; then
+    psql "$url" -X -v ON_ERROR_STOP=1 -Atqc \
+      'SELECT coalesce(max(version), 0) FROM schema_migrations'
+  else
+    printf '0\n'
+  fi
+}
+
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
   if [[ "$MIGRATION_OBSERVABILITY_READY" == "true" ]]; then
+    # Una salida 0 nunca es un fallo: no se publica etapa fallida.
+    [[ $status -ne 0 ]] || MIGRATION_FAILED_STAGE=""
     if [[ -n "${MIGRATION_DATABASE_URL:-}" ]]; then
-      MIGRATION_AFTER_VERSION="$(psql "$MIGRATION_DATABASE_URL" -X -Atqc \
-        "SELECT CASE WHEN to_regclass('public.schema_migrations') IS NULL
-                     THEN 0 ELSE (SELECT coalesce(max(version),0) FROM schema_migrations) END" \
-        2>/dev/null || true)"
+      MIGRATION_AFTER_VERSION="$(ledger_version "$MIGRATION_DATABASE_URL" 2>/dev/null || true)"
     fi
     applied_csv="$(IFS=,; printf '%s' "${MIGRATION_APPLIED_VERSIONS[*]:-}")"
     if ! app_migration_write_summary \
@@ -81,7 +100,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-[[ $EUID -eq 0 ]] || {
+# APP_MIGRATE_SELFTEST=1 solo salta la comprobación de root, para ejercitar
+# el script contra un PostgreSQL de prueba (deployment/tests). No relaja nada
+# más: los entornos, el baseline, su checksum y el ledger se validan igual.
+[[ $EUID -eq 0 || "${APP_MIGRATE_SELFTEST:-}" == "1" ]] || {
   echo "migrate.sh debe ejecutarse como root." >&2
   exit 77
 }
@@ -131,22 +153,28 @@ fi
 
 PSQL=(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off)
 
-read_current_version() {
-  "${PSQL[@]}" -Atqc \
-    "SELECT CASE WHEN to_regclass('public.schema_migrations') IS NULL
-                 THEN 0 ELSE (SELECT coalesce(max(version),0) FROM schema_migrations) END"
-}
-
 VERSION_ERROR="$(mktemp "$MIGRATION_LOG_DIR/.version-error.XXXXXX")"
 chmod 0600 "$VERSION_ERROR"
-if ! MIGRATION_BEFORE_VERSION="$(read_current_version 2>"$VERSION_ERROR")"; then
+# Primero solo la conexión: es lo único que puede llamarse fallo de conexión.
+if ! "${PSQL[@]}" -Atqc 'SELECT 1' >/dev/null 2>"$VERSION_ERROR"; then
   app_migration_sanitize < "$VERSION_ERROR" >> "$MIGRATION_DETAIL_LOG"
   rm -f "$VERSION_ERROR"
   VERSION_ERROR=""
   MIGRATION_OUTCOME="migration_not_started"
   MIGRATION_FAILED_STAGE="database_connection_failed"
-  echo "No se pudo consultar PostgreSQL. Release no activado." >&2
+  echo "No se pudo conectar a PostgreSQL. Release no activado." >&2
   exit 69
+fi
+# Después el ledger. Una base vacía, sin schema_migrations, es versión 0: la
+# instalación nueva que restaura el baseline más abajo.
+if ! MIGRATION_BEFORE_VERSION="$(ledger_version "$MIGRATION_DATABASE_URL" 2>"$VERSION_ERROR")"; then
+  app_migration_sanitize < "$VERSION_ERROR" >> "$MIGRATION_DETAIL_LOG"
+  rm -f "$VERSION_ERROR"
+  VERSION_ERROR=""
+  MIGRATION_OUTCOME="migration_not_started"
+  MIGRATION_FAILED_STAGE="ledger_read_failed"
+  echo "PostgreSQL responde, pero no se pudo leer schema_migrations. Release no activado." >&2
+  exit 65
 fi
 app_migration_sanitize < "$VERSION_ERROR" >> "$MIGRATION_DETAIL_LOG"
 rm -f "$VERSION_ERROR"
@@ -410,10 +438,24 @@ if [[ "$schema_exists" == "no" ]]; then
   fi
   MIGRATION_APPLIED_VERSIONS+=("$BASELINE_VERSION")
   MIGRATION_OUTCOME="migration_committed"
+  # Lo restaurado tiene que ser exactamente el baseline del manifiesto: una
+  # sola fila baseline_vNNN, con su versión y la huella del esquema.
+  MIGRATION_FAILED_STAGE="baseline_validation_failed"
+  restored_ledger="$("${PSQL[@]}" -Atqc \
+    "SELECT count(*)::text || '|' || coalesce(max(version), 0)::text || '|'
+            || coalesce(max(name), '') || '|' || coalesce(max(checksum), '')
+       FROM schema_migrations")"
+  [[ "$restored_ledger" == "1|$BASELINE_VERSION|$MIGRATION_ATTEMPTED|$BASELINE_SCHEMA_CHECKSUM" ]] || {
+    echo "El baseline restaurado no coincide con el manifiesto (v$BASELINE_VERSION)." >&2
+    echo "Revisa el log root-only y usa --diagnose. Release no activado." >&2
+    exit 65
+  }
   MIGRATION_FAILED_STAGE=""
   echo "Migración confirmada: $MIGRATION_ATTEMPTED."
   applied_any=true
   schema_exists=yes
+  # Su verificación corre con las del resto de la pasada.
+  applied_versions+=("$BASELINE_VERSION")
 fi
 
 if ! assert_valid_ledger; then

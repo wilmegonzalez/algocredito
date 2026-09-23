@@ -47,7 +47,7 @@ app_migration_write_summary() {
   MIGRATION_SUMMARY_AFTER="${MIGRATION_AFTER_VERSION:-}" \
   MIGRATION_SUMMARY_ATTEMPTED="${MIGRATION_ATTEMPTED:-}" \
   MIGRATION_SUMMARY_APPLIED="$applied_csv" \
-  MIGRATION_SUMMARY_FAILED_STAGE="${MIGRATION_FAILED_STAGE:-migration_not_started}" \
+  MIGRATION_SUMMARY_FAILED_STAGE="${MIGRATION_FAILED_STAGE-migration_not_started}" \
   MIGRATION_SUMMARY_LOG="$log_path" \
   MIGRATION_SUMMARY_DIAGNOSE="${MIGRATION_DIAGNOSTIC_COMMAND:-}" \
     python3 - "$temporary" <<'PY'
@@ -61,16 +61,24 @@ def number(name):
     return int(value) if value.isdigit() else None
 
 applied = [int(value) for value in os.environ.get("MIGRATION_SUMMARY_APPLIED", "").split(",") if value.isdigit()]
+# failedStage nombra una etapa solo si algo falló. Vacío, o un resultado que
+# en sí es un éxito, se publica como null; antes una ejecución correcta salía
+# con failedStage "migration_not_started".
+SUCCESS_OUTCOMES = {"no_change", "migration_pending", "diagnostic_complete", "verification_succeeded"}
+outcome = os.environ.get("MIGRATION_SUMMARY_OUTCOME") or "migration_not_started"
+failed_stage = os.environ.get("MIGRATION_SUMMARY_FAILED_STAGE") or None
+if outcome in SUCCESS_OUTCOMES:
+    failed_stage = None
 payload = {
     "runId": os.environ.get("MIGRATION_SUMMARY_RUN_ID") or None,
     "startedAt": os.environ.get("MIGRATION_SUMMARY_STARTED_AT") or None,
     "finishedAt": datetime.now(timezone.utc).isoformat(),
-    "outcome": os.environ.get("MIGRATION_SUMMARY_OUTCOME") or "migration_not_started",
+    "outcome": outcome,
     "beforeVersion": number("MIGRATION_SUMMARY_BEFORE"),
     "afterVersion": number("MIGRATION_SUMMARY_AFTER"),
     "attemptedMigration": os.environ.get("MIGRATION_SUMMARY_ATTEMPTED") or None,
     "appliedVersions": applied,
-    "failedStage": os.environ.get("MIGRATION_SUMMARY_FAILED_STAGE") or None,
+    "failedStage": failed_stage,
     "releaseActivated": False,
     "detailLog": os.environ.get("MIGRATION_SUMMARY_LOG") or None,
     "diagnosticCommand": os.environ.get("MIGRATION_SUMMARY_DIAGNOSE") or None,
