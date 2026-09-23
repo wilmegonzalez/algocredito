@@ -89,10 +89,87 @@ app_version_meets 17 17 || fail "17 debería cumplir el piso 17."
 app_version_meets 18 17 || fail "18 debería cumplir el piso 17."
 ! app_version_meets 16 17 || fail "16 no puede cumplir el piso 17."
 ! app_version_meets "" 17 || fail "una versión vacía no puede cumplir ningún piso."
-[[ "$(app_major_version 'psql (PostgreSQL) 17.4')" == "17" ]] \
-  || fail "no se lee el mayor de la salida de psql."
-[[ "$(app_major_version 'v24.18.0')" == "24" ]] \
-  || fail "no se lee el mayor de la salida de node."
 pass "el comparador de versiones distingue por encima y por debajo del piso"
+
+# --- El parser lee las salidas reales, con sufijos de distribución ---------
+# Debian 13 imprime «psql (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)». El
+# parser anterior recortaba desde el final y devolvía vacío: el preflight
+# bloqueaba una instalación con PostgreSQL 17 correcto.
+while IFS='|' read -r entrada esperado; do
+  obtenido="$(app_major_version "$entrada" || true)"
+  [[ "$obtenido" == "$esperado" ]] \
+    || fail "app_major_version '$entrada' devolvió '$obtenido'; se esperaba '$esperado'."
+done <<'CASOS'
+17|17
+17.11|17
+17.11-0+deb13u1|17
+psql (PostgreSQL) 17.11|17
+psql (PostgreSQL) 17.4|17
+psql (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)|17
+pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)|17
+pg_restore (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)|17
+psql (PostgreSQL) 17.6 (Debian 17.6-1.pgdg120+1)|17
+pg_restore (PostgreSQL) 15.14 (Debian 15.14-0+deb12u1)|15
+v24.18.0|24
+24.18.0|24
+^22.1.7|22
+~22.1.0|22
+CASOS
+for vacio in '' 'sin versión' 'psql (PostgreSQL)'; do
+  [[ -z "$(app_major_version "$vacio" || true)" ]] \
+    || fail "app_major_version '$vacio' debería devolver vacío."
+done
+pass "app_major_version lee versiones con y sin sufijos de distribución"
+
+# --- El preflight reconoce psql, pg_dump y pg_restore 17 de Debian 13 -------
+# Binarios falsos que imprimen exactamente lo que imprime Debian 13, delante en
+# PATH. Se ejecuta el bloque real de versiones de preflight.sh, extraído del
+# script, no una copia.
+FALSOS="$(mktemp -d)"
+trap 'rm -rf "$FALSOS"' EXIT
+for herramienta in psql pg_dump pg_restore; do
+  printf '#!/usr/bin/env bash\necho "%s (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)"\n' \
+    "$herramienta" > "$FALSOS/$herramienta"
+  chmod +x "$FALSOS/$herramienta"
+done
+for herramienta in psql pg_dump pg_restore; do
+  mayor="$(PATH="$FALSOS:$PATH" app_pg_tool_major "$herramienta" || true)"
+  [[ "$mayor" == 17 ]] || fail "app_pg_tool_major $herramienta devolvió '$mayor' con la salida de Debian 13."
+done
+
+BLOQUE_PREFLIGHT="$(awk '/^for pg_tool in psql pg_dump pg_restore; do$/,/^done$/' "$SCRIPTS/preflight.sh")"
+[[ -n "$BLOQUE_PREFLIGHT" ]] || fail "no se encontró el bloque de versiones PostgreSQL en preflight.sh."
+SALIDA_PREFLIGHT="$(
+  PATH="$FALSOS:$PATH" bash -c '
+    set -Eeuo pipefail
+    source "$1"
+    ok() { echo "OK $*"; }
+    blocker() { echo "BLOQUEO $*"; }
+    eval "$2"
+  ' _ "$SCRIPTS/lib/version-floors.sh" "$BLOQUE_PREFLIGHT"
+)"
+for herramienta in psql pg_dump pg_restore; do
+  grep -qx "OK $herramienta 17." <<< "$SALIDA_PREFLIGHT" \
+    || fail "preflight no reconoce $herramienta 17 de Debian 13: $SALIDA_PREFLIGHT"
+done
+if grep -q '^BLOQUEO' <<< "$SALIDA_PREFLIGHT"; then
+  fail "preflight bloquea PostgreSQL 17 de Debian 13: $SALIDA_PREFLIGHT"
+fi
+
+# Y sigue bloqueando un cliente 15 con el mismo formato de salida.
+printf '#!/usr/bin/env bash\necho "pg_restore (PostgreSQL) 15.14 (Debian 15.14-0+deb12u1)"\n' \
+  > "$FALSOS/pg_restore"
+SALIDA_PREFLIGHT="$(
+  PATH="$FALSOS:$PATH" bash -c '
+    set -Eeuo pipefail
+    source "$1"
+    ok() { echo "OK $*"; }
+    blocker() { echo "BLOQUEO $*"; }
+    eval "$2"
+  ' _ "$SCRIPTS/lib/version-floors.sh" "$BLOQUE_PREFLIGHT"
+)"
+grep -q '^BLOQUEO pg_restore 15;' <<< "$SALIDA_PREFLIGHT" \
+  || fail "preflight no bloquea pg_restore 15: $SALIDA_PREFLIGHT"
+pass "preflight reconoce psql, pg_dump y pg_restore 17 de Debian 13 y bloquea 15"
 
 echo "OK: PostgreSQL 17, Node.js 24 y Angular 22 declarados y comprobados en todo el sistema."

@@ -22,24 +22,40 @@ APP_POSTGRES_MAJOR_FLOOR=17
 APP_NODE_MAJOR_FLOOR=24
 APP_ANGULAR_MAJOR_FLOOR=22
 
-# El primer número de una versión, venga como «17.11», «psql (PostgreSQL) 17.4»
-# o «v24.18.0».
+# El mayor de la primera versión que aparezca en el texto, venga como «17.11»,
+# «17.11-0+deb13u1», «psql (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)»,
+# «v24.18.0» o «^22.1.7».
+#
+# No supone que la versión esté al final: Debian añade detrás su propia
+# versión de paquete entre paréntesis, y recortar desde el final devolvía
+# vacío. Se busca primero un número con punto (la versión) y, si no hay, un
+# número suelto («17»).
 app_major_version() {
   local raw="${1:-}"
-  raw="${raw##*[!0-9.]}"
-  raw="${raw%%.*}"
-  [[ "$raw" =~ ^[0-9]+$ ]] || { echo ""; return 1; }
-  echo "$raw"
+  if [[ "$raw" =~ (^|[^0-9])([0-9]+)\.[0-9]+ ]]; then
+    echo "$((10#${BASH_REMATCH[2]}))"
+  elif [[ "$raw" =~ (^|[^0-9A-Za-z])v?([0-9]+)($|[^0-9]) ]]; then
+    echo "$((10#${BASH_REMATCH[2]}))"
+  else
+    echo ""
+    return 1
+  fi
 }
 
-# El mayor de un binario de PostgreSQL: `psql --version` imprime
-# «psql (PostgreSQL) 17.4».
+# El mayor de un binario de PostgreSQL. `psql --version` imprime
+# «psql (PostgreSQL) 17.4» en Debian 12 y
+# «psql (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)» en Debian 13.
+# La versión es la que sigue a «(PostgreSQL)»; si un empaquetado no la marca
+# así, se toma la primera versión de la línea.
 app_pg_tool_major() {
   local tool="${1:-psql}" output
   command -v "$tool" >/dev/null 2>&1 || { echo ""; return 1; }
   output="$("$tool" --version 2>/dev/null | head -n1)" || { echo ""; return 1; }
-  output="${output##* }"
-  app_major_version "$output"
+  if [[ "$output" =~ \(PostgreSQL\)[[:space:]]+([0-9][^[:space:]]*) ]]; then
+    app_major_version "${BASH_REMATCH[1]}"
+  else
+    app_major_version "$output"
+  fi
 }
 
 # true cuando la versión llega al piso exigido.
