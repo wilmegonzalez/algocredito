@@ -84,6 +84,12 @@
 #
 # Estos valores exigen reinicio (shared_buffers, shared_preload_libraries):
 # se aplican antes del reinicio que ya hace la escucha.
+#
+# `pg_stat_statements.track` NO va en esta lista: el parámetro lo registra la
+# librería al cargarse, y la librería solo se carga al arrancar. En una
+# instalación limpia, fijarlo junto a shared_preload_libraries fallaba con
+# «unrecognized configuration parameter pg_stat_statements.track». Se fija
+# después del reinicio y de crear la extensión.
 # ---------------------------------------------------------------------------
 - name: Calcular memoria PostgreSQL según la máquina
   ansible.builtin.set_fact:
@@ -118,11 +124,25 @@
     - { name: log_autovacuum_min_duration, value: "10s" }
     - { name: track_io_timing, value: "on" }
     - { name: shared_preload_libraries, value: "pg_stat_statements" }
-    - { name: "pg_stat_statements.track", value: "all" }
     - { name: idle_in_transaction_session_timeout, value: "5min" }
   loop_control:
     label: "{{ item.name }}"
   register: app_postgresql_tuning
+  when: app_database_mode == "local"
+
+# `changed` no basta para decidir el reinicio: si una ejecución anterior fijó
+# shared_preload_libraries y se interrumpió antes de reiniciar, en la siguiente
+# el valor ya está escrito, nada cambia y el servidor sigue sin la librería.
+# Se mira lo que el servidor tiene cargado de verdad.
+- name: Leer librerías cargadas y parámetros pendientes de reinicio
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    query: >-
+      SELECT current_setting('shared_preload_libraries') AS running,
+             (SELECT count(*) FROM pg_settings WHERE pending_restart) AS pending
+  become_user: postgres
+  register: app_postgresql_runtime
+  changed_when: false
   when: app_database_mode == "local"
 
 - name: Reiniciar PostgreSQL tras cambiar escucha o parámetros
@@ -131,7 +151,24 @@
     state: restarted
   when:
     - app_database_mode == "local"
-    - app_postgresql_listen.changed or app_postgresql_tuning.changed
+    - >-
+      app_postgresql_listen.changed
+      or app_postgresql_tuning.changed
+      or (app_postgresql_runtime.query_result[0].pending | int) > 0
+      or 'pg_stat_statements' not in
+         (app_postgresql_runtime.query_result[0].running | regex_findall('[^, ]+'))
+
+- name: Comprobar que pg_stat_statements quedó precargado
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    query: SELECT current_setting('shared_preload_libraries') AS running
+  become_user: postgres
+  register: app_postgresql_preload
+  changed_when: false
+  failed_when: >-
+    'pg_stat_statements' not in
+    (app_postgresql_preload.query_result[0].running | regex_findall('[^, ]+'))
+  when: app_database_mode == "local"
 
 - name: Crear usuario de migraciones
   community.postgresql.postgresql_user:
@@ -189,6 +226,17 @@
     name: pg_stat_statements
     db: "{{ app_db_name }}"
     state: present
+  become_user: postgres
+  when: app_database_mode == "local"
+
+# Solo ahora existe el parámetro: la librería está cargada y la extensión
+# creada. Es de contexto superuser, así que basta la recarga que hace
+# postgresql_set; no necesita otro reinicio.
+- name: Registrar todas las sentencias en pg_stat_statements
+  community.postgresql.postgresql_set:
+    name: pg_stat_statements.track
+    value: all
+    login_db: postgres
   become_user: postgres
   when: app_database_mode == "local"
 

@@ -719,6 +719,7 @@ pass "Scripts, Ansible y pruebas usan el layout canónico backend/frontend/datab
 
 "$TEST_DIR/clean-install-backup.test.sh"
 "$TEST_DIR/backup-role-access.test.sh"
+"$TEST_DIR/postgresql-preload-order.test.sh"
 "$TEST_DIR/production-readiness-contract.test.sh"
 
 echo
