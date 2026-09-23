@@ -20,7 +20,7 @@ import test from 'node:test';
  */
 
 const BACKEND_ROOT = new URL('..', import.meta.url).pathname;
-const DATABASE_ROOT = join(BACKEND_ROOT, '..', 'algocredito-database');
+const DATABASE_ROOT = join(BACKEND_ROOT, '..', 'database');
 
 /** Palabras que siguen a FROM/JOIN sin ser el nombre de una relación. */
 const PALABRAS_SQL = new Set([

@@ -26,7 +26,7 @@ test('Apple JWS and Google purchase tokens are verified server-side', () => {
 
 test('migration stores only proof hashes and enforces tenant RLS/idempotency', () => {
   const migration = read(
-    '../algocredito-database/algocredito_upgrade_085_mobile_saas_subscriptions.sql'
+    '../database/algocredito_upgrade_085_mobile_saas_subscriptions.sql'
   );
   assert.match(migration, /verification_hash char\(64\)/);
   assert.doesNotMatch(migration, /purchase_token\s+(?:text|varchar)/i);

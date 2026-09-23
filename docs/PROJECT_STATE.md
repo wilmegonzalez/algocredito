@@ -9,8 +9,8 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 - Producto / objetivo estable: **1.3.0**.
 - PostgreSQL schema: **136**.
-- Baseline: `outputs/algocredito-database/algocredito_baseline_v136.backup`.
-- Manifiesto baseline: `outputs/algocredito-database/algocredito_baseline.json`.
+- Baseline: `database/algocredito_baseline_v136.backup`.
+- Manifiesto baseline: `database/algocredito_baseline.json`.
 - `EXPECTED_SCHEMA_VERSION`: **136**.
 
 ## Stack
@@ -55,6 +55,8 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 - Schema 134: segregación Cajero/Oficial de caja reforzada en PostgreSQL.
 - Schemas 135–136: RLS/index hygiene y bloqueo compartido de período contable.
 - Baseline v136 se genera desde historia canónica, no desde DB de trabajo.
+- Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
+  raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
 
 ## Pendientes conocidos no bloqueantes
 

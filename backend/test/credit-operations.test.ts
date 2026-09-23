@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { generateSchedule } from '../src/modules/loans/amortization.service.js';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
+const workspaceRoot = path.resolve(backendRoot, '..');
 const backend = (file: string) => readFileSync(path.join(backendRoot, file), 'utf8');
 const frontend = (file: string) => readFileSync(
-  path.join(workspaceRoot, 'outputs', 'algocredito-frontend', file),
+  path.join(workspaceRoot, 'frontend', file),
   'utf8'
 );
 const database = (file: string) => readFileSync(
-  path.join(workspaceRoot, 'outputs', 'algocredito-database', file),
+  path.join(workspaceRoot, 'database', file),
   'utf8'
 );
 

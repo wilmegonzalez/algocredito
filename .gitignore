@@ -38,3 +38,7 @@ logs/
 # OS / IDE
 .DS_Store
 .idea/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

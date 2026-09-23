@@ -215,7 +215,7 @@ test('el traslado de sucursal mueve los perfiles operativos en la misma transacc
 test('Usuarios tiene un solo selector y un solo guardado para sucursal y funciones', () => {
   const template = readFileSync(
     new URL(
-      '../../algocredito-frontend/src/app/features/security/pages/users.page.html',
+      '../../frontend/src/app/features/security/pages/users.page.html',
       import.meta.url
     ),
     'utf8'

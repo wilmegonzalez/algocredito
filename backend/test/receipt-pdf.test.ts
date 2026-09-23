@@ -363,7 +363,7 @@ test('una cédula se etiqueta como cédula, no como RNC', () => {
 test('la vista previa del recibo puede leer su propio documento', () => {
   const dialog = readFileSync(
     new URL(
-      '../../algocredito-frontend/src/app/features/payments/components/'
+      '../../frontend/src/app/features/payments/components/'
       + 'payment-receipt-dialog.component.html',
       import.meta.url
     ),

@@ -3,7 +3,7 @@
 Cómo está diseñada la base para responder rápido con volumen, qué se midió,
 qué se cambió y cómo se investiga cuando algo se degrada. Complementa a
 `RENDIMIENTO_Y_RESPALDOS.md` (mediciones de las rondas 069 y 080) y a
-`../../algocredito-database/DISENO_MULTITENANT.md` (seguridad por fila).
+`../../database/DISENO_MULTITENANT.md` (seguridad por fila).
 
 Estado analizado: PostgreSQL 17, esquema **136**, 165 tablas, 152 con RLS
 forzada, 194 políticas, 142 disparadores, 156 funciones (6 `SECURITY DEFINER`,
@@ -39,12 +39,12 @@ todas con `search_path` fijado).
 
 ```bash
 # Empresa grande + varias pequeñas (cada ejecución crea una empresa nueva).
-cd outputs/algocredito-database
+cd database
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v client_count=20000 -v loan_count=30000 -f algocredito_perf_seed.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v client_count=300 -v loan_count=400 -f algocredito_perf_seed.sql
 
 # Pantallas reales, en serie (p50/p95/p99) y bajo carga concurrente.
-cd ../algocredito-backend
+cd ../backend
 APP_BENCH_TENANT=<uuid> APP_BENCH_OUT=/tmp/bench.json npm run bench:perf
 
 # Planes reales (EXPLAIN ANALYZE con los parámetros de la aplicación) de una pantalla.
@@ -89,7 +89,7 @@ de mora y el análisis de antigüedad, las dos pantallas que recorren la
 cartera entera). Archivos temporales durante la fase: 158 → 0. Interbloqueos:
 0 en ambas.
 
-Los JSON de ambas ejecuciones quedan en `outputs/algocredito-database/perf/`.
+Los JSON de ambas ejecuciones quedan en `database/perf/`.
 
 ## 3. Índices
 
@@ -260,7 +260,7 @@ a la vez, tres rondas: sin 40P01 ni 55P03, cuotas cuadradas),
 
 ## 7. Diagnóstico
 
-Todos los scripts están en `outputs/algocredito-database/ops/` y se ejecutan
+Todos los scripts están en `database/ops/` y se ejecutan
 con el rol de la aplicación (`psql "$DATABASE_URL" -f ops/<script>.sql`):
 
 | Script | Responde |

@@ -55,7 +55,7 @@ mayoría.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f algocredito_perf_seed.sql
 
 # Mide ejecutando el código real del repositorio, no una copia del SQL.
-cd outputs/algocredito-backend
+cd backend
 APP_BENCH_TENANT=<uuid-que-imprimió-el-seed> npm run bench:perf
 ```
 
@@ -238,7 +238,7 @@ del archivo de entorno del respaldo debe apuntar a él.
 ## Pruebas E2E
 
 ```bash
-cd outputs/algocredito-frontend
+cd frontend
 npm run e2e            # headless
 npm run e2e:headed     # viendo el navegador
 ```

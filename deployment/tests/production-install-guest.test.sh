@@ -139,7 +139,7 @@ install_phase() {
   ((installed_swap_mb >= 3900 && installed_swap_mb <= 4300)) \
     || fail "instalación no dejó aproximadamente 4 GB swap: $installed_swap_mb MB."
 
-  expected="$(find "$SOURCE_ROOT/outputs/algocredito-database" -maxdepth 1 \
+  expected="$(find "$SOURCE_ROOT/database" -maxdepth 1 \
     -name 'algocredito_upgrade_*.sql' -printf '%f\n' \
     | sed -nE 's/^algocredito_upgrade_0*([0-9]+).*/\1/p' | sort -n | tail -1)"
   migration_url="$(sed -n 's/^MIGRATION_DATABASE_URL=//p' /etc/algocredito/migration.env)"

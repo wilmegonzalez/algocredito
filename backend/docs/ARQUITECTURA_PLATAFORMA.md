@@ -84,14 +84,15 @@ Detalles operativos:
 ## Estructura autoritativa
 
 ```text
-outputs/
-├── algocredito-backend/   # API y reglas
-├── algocredito-frontend/  # Angular
-└── algocredito-database/  # instalación, migraciones y verificaciones
+<raíz del repositorio>/
+├── backend/     # API y reglas
+├── frontend/    # Angular
+├── database/    # instalación, migraciones y verificaciones
+└── deployment/  # build, instalación, respaldo y gates operativos
 ```
 
 Las carpetas heredadas o de respaldo no representan la arquitectura vigente.
-Toda documentación nueva debe apuntar a estos tres proyectos.
+Toda documentación nueva debe apuntar a estos cuatro directorios.
 
 ## Catálogo de módulos actuales
 

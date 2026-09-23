@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
+const workspaceRoot = path.resolve(backendRoot, '..');
 const roleService = readFileSync(
   path.join(backendRoot, 'src/modules/roles/roles.service.ts'),
   'utf8'
@@ -13,19 +13,19 @@ const roleService = readFileSync(
 const roleMigration = readFileSync(
   path.join(
     workspaceRoot,
-    'outputs/algocredito-database/algocredito_upgrade_019_role_tenant_isolation.sql'
+    'database/algocredito_upgrade_019_role_tenant_isolation.sql'
   ),
   'utf8'
 );
 const adminVoidMigration = readFileSync(
   path.join(
     workspaceRoot,
-    'outputs/algocredito-database/algocredito_upgrade_020_admin_payment_void_permission.sql'
+    'database/algocredito_upgrade_020_admin_payment_void_permission.sql'
   ),
   'utf8'
 );
 const installSchema = readFileSync(
-  path.join(workspaceRoot, 'outputs/algocredito-database/algocredito_install.sql'),
+  path.join(workspaceRoot, 'database/algocredito_install.sql'),
   'utf8'
 );
 

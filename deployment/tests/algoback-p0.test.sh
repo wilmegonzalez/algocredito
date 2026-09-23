@@ -2,8 +2,8 @@
 # Disposable PostgreSQL; never uses the developer/production DATABASE_URL.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DATABASE="$ROOT/outputs/algocredito-database"
-BACKEND="$ROOT/outputs/algocredito-backend"
+DATABASE="$ROOT/database"
+BACKEND="$ROOT/backend"
 for tool in initdb pg_ctl createdb psql pg_dump pg_restore node python3 sha256sum; do
   command -v "$tool" >/dev/null || { printf 'Falta dependencia de prueba: %s\n' "$tool" >&2; exit 1; }
 done

@@ -17,7 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migration = readFileSync(
   path.join(
     root,
-    '../algocredito-database/algocredito_upgrade_034_portfolio_segmentation_assignments.sql'
+    '../database/algocredito_upgrade_034_portfolio_segmentation_assignments.sql'
   ),
   'utf8'
 );

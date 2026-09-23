@@ -19,7 +19,7 @@ set -Eeuo pipefail
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
-DATABASE_DIR="$REPO_ROOT/outputs/algocredito-database"
+DATABASE_DIR="$REPO_ROOT/database"
 
 fail() { printf 'FALLO legacy/tránsito 128: %s\n' "$*" >&2; exit 1; }
 info() { printf '[legacy-transito-128] %s\n' "$*"; }

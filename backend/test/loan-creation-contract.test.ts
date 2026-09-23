@@ -10,7 +10,7 @@ import {
 } from '../src/modules/loans/loans.repository.js';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
+const workspaceRoot = path.resolve(backendRoot, '..');
 const serviceSource = readFileSync(
   path.join(backendRoot, 'src/modules/loans/loans.service.ts'),
   'utf8'
@@ -20,11 +20,11 @@ const routeSource = readFileSync(
   'utf8'
 );
 const loansPageSource = readFileSync(
-  path.join(workspaceRoot, 'outputs/algocredito-frontend/src/app/features/loans/pages/loans.page.ts'),
+  path.join(workspaceRoot, 'frontend/src/app/features/loans/pages/loans.page.ts'),
   'utf8'
 );
 const clientsPageSource = readFileSync(
-  path.join(workspaceRoot, 'outputs/algocredito-frontend/src/app/features/customers/pages/clients.page.ts'),
+  path.join(workspaceRoot, 'frontend/src/app/features/customers/pages/clients.page.ts'),
   'utf8'
 );
 
@@ -74,7 +74,7 @@ test('Angular reuses the loan form with debounced remote client search', () => {
   const clientsOverview = readFileSync(
     path.join(
       workspaceRoot,
-      'outputs/algocredito-frontend/src/app/features/customers/components/clients-overview.component.ts'
+      'frontend/src/app/features/customers/components/clients-overview.component.ts'
     ),
     'utf8'
   );

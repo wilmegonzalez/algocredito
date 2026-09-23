@@ -10,12 +10,12 @@ import test from 'node:test';
  * sin el formulario es un botón que miente.
  */
 
-const RAIZ = path.resolve(import.meta.dirname, '../../..');
+const RAIZ = path.resolve(import.meta.dirname, '../..');
 const leer = (relativa: string): string =>
   readFileSync(path.join(RAIZ, relativa), 'utf8');
 
-const SERVICIO = leer('outputs/algocredito-backend/src/modules/dashboard/home.service.ts');
-const RUTAS_ANGULAR = leer('outputs/algocredito-frontend/src/app/app.routes.ts');
+const SERVICIO = leer('backend/src/modules/dashboard/home.service.ts');
+const RUTAS_ANGULAR = leer('frontend/src/app/app.routes.ts');
 
 /** Rutas y consultas tal como salen del servicio: `route: '/x'` y `query: { k: 'v' }`. */
 function rutasDelInicio(): { camino: string; claves: string[] }[] {
@@ -35,11 +35,11 @@ function rutasDelInicio(): { camino: string; claves: string[] }[] {
 }
 
 const PANTALLAS: Record<string, { archivo: string; parametros: string[] }> = {
-  '/prestamos': { archivo: 'outputs/algocredito-frontend/src/app/features/loans/pages/loans.page.ts', parametros: ['estado', 'accion'] },
-  '/cobranza': { archivo: 'outputs/algocredito-frontend/src/app/features/collections/pages/collections.page.ts', parametros: ['filtro', 'buscar'] },
-  '/caja': { archivo: 'outputs/algocredito-frontend/src/app/features/cash/pages/cash.page.ts', parametros: ['vista', 'sesion', 'diferencia', 'entrega', 'foco'] },
-  '/pagos': { archivo: 'outputs/algocredito-frontend/src/app/features/payments/pages/payments.page.ts', parametros: ['accion'] },
-  '/clientes': { archivo: 'outputs/algocredito-frontend/src/app/features/customers/pages/clients.page.ts', parametros: ['accion'] },
+  '/prestamos': { archivo: 'frontend/src/app/features/loans/pages/loans.page.ts', parametros: ['estado', 'accion'] },
+  '/cobranza': { archivo: 'frontend/src/app/features/collections/pages/collections.page.ts', parametros: ['filtro', 'buscar'] },
+  '/caja': { archivo: 'frontend/src/app/features/cash/pages/cash.page.ts', parametros: ['vista', 'sesion', 'diferencia', 'entrega', 'foco'] },
+  '/pagos': { archivo: 'frontend/src/app/features/payments/pages/payments.page.ts', parametros: ['accion'] },
+  '/clientes': { archivo: 'frontend/src/app/features/customers/pages/clients.page.ts', parametros: ['accion'] },
   '/mis-tareas': { archivo: '', parametros: [] },
   '/reportes': { archivo: '', parametros: [] },
   '/usuarios': { archivo: '', parametros: [] }
@@ -73,7 +73,7 @@ test('todo parámetro que manda el Inicio lo lee su pantalla', () => {
  * Lo mismo para el centro de tareas: cada acción abre una pantalla real y
  * sus parámetros (expediente, sección, búsqueda) los lee esa pantalla.
  */
-const TAREAS = leer('outputs/algocredito-backend/src/modules/operations/tasks.service.ts');
+const TAREAS = leer('backend/src/modules/operations/tasks.service.ts');
 
 function rutasDeTareas(): { camino: string; claves: string[] }[] {
   const resultado: { camino: string; claves: string[] }[] = [];

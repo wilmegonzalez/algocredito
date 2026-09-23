@@ -9,7 +9,7 @@ import {
 } from '../src/core/policies/tenant-policy.service.js';
 
 const root = new URL('../', import.meta.url);
-const database = new URL('../../algocredito-database/', import.meta.url);
+const database = new URL('../../database/', import.meta.url);
 
 function source(path: string, base = root): string {
   return readFileSync(new URL(path, base), 'utf8');

@@ -20,8 +20,8 @@ import { minorToMoneyNumber, moneyToMinor } from '../src/shared/money.js';
  * ver, cambiar y borrar lo de B por todas las vías: la tabla, un join, una
  * función SQL, una subconsulta, un INSERT que se atribuye a B y una sesión sin
  * empresa. Nada pasa. Después se comprueba que la política se evalúa una vez
- * por consulta (InitPlan) y que una empresa pequeña entra por índice aunque
- * comparta tabla con una grande. Por último, cobro, anulación, condonación y
+ * por consulta (InitPlan), que el listado solo devuelve filas propias y que
+ * el índice del listado por empresa es utilizable bajo RLS. Por último, cobro, anulación, condonación y
  * previsualización simultáneos sobre el mismo préstamo no se bloquean entre
  * sí (sin 40P01), y dos empresas cobrando a la vez no se esperan.
  */
@@ -304,11 +304,29 @@ test('PostgreSQL: la empresa A no ve, cambia ni borra nada de la B por ninguna v
     const plan = (await client.query(`EXPLAIN (COSTS OFF) SELECT COUNT(*) FROM payments WHERE status = 'CONFIRMED'`)).rows.map((r: any) => r['QUERY PLAN']).join('\n');
     assert.match(plan, /InitPlan/);
     assert.doesNotMatch(plan, /branch_scope_allows_043/);
-    // Y una empresa pequeña entra por índice aunque comparta tabla con otras.
-    const scoped = (await client.query(`EXPLAIN (COSTS OFF) SELECT id FROM loans WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 25`, [a.tenantId])).rows.map((r: any) => r['QUERY PLAN']).join('\n');
-    assert.match(scoped, /Index (Only )?Scan using [a-z_0-9]+ on loans/);
-    assert.match(scoped, /Index Cond: \(tenant_id = /);
-    assert.doesNotMatch(scoped, /Seq Scan on loans/);
+    // El listado sin filtro explícito devuelve solo lo de A: RLS, no la consulta.
+    const listado = await client.query(`SELECT id, tenant_id FROM loans ORDER BY created_at DESC, id DESC LIMIT 25`);
+    assert.ok(listado.rows.length > 0, 'A ve sus préstamos');
+    assert.ok(listado.rows.every((r: any) => r.tenant_id === a!.tenantId), 'el listado solo trae filas de A');
+    assert.ok(listado.rows.some((r: any) => r.id === loanA.loanId), 'el listado incluye el préstamo de A');
+
+    // Y el listado por empresa puede resolverse por idx_loans_tenant_created_080
+    // (filtro y orden) bajo RLS. Que el planner lo elija depende del volumen:
+    // con las pocas filas de esta prueba un Seq Scan es más barato, y eso es
+    // correcto. Lo que se exige es que el índice sirva a esta forma de
+    // consulta, así que Seq Scan y Bitmap se desactivan solo en esta
+    // transacción de prueba, que se revierte.
+    await client.query('BEGIN');
+    try {
+      await client.query('SET LOCAL enable_seqscan = off');
+      await client.query('SET LOCAL enable_bitmapscan = off');
+      const scoped = (await client.query(`EXPLAIN (COSTS OFF) SELECT id FROM loans WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 25`, [a.tenantId])).rows.map((r: any) => r['QUERY PLAN']).join('\n');
+      assert.match(scoped, /Index (Only )?Scan using idx_loans_tenant_created_080 on loans/);
+      assert.match(scoped, /Index Cond: \(tenant_id = /);
+      assert.doesNotMatch(scoped, /Sort Key/, 'el índice ya entrega el orden del listado');
+    } finally {
+      await client.query('ROLLBACK');
+    }
     assert.equal(loanA.installments.length, 8);
   } finally {
     if (a) await purgeTenant(client, a.tenantId);

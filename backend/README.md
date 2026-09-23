@@ -100,7 +100,7 @@ defecto y no interpreta una coordenada como prueba automática de residencia.
 
 - Node.js 24 o superior
 - npm
-- Una base PostgreSQL restaurada desde el paquete `algocredito-database`
+- Una base PostgreSQL restaurada desde el directorio `database/`
 
 ## Configuración
 

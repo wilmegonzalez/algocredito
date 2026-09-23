@@ -1,7 +1,7 @@
 # Arquitectura — índice operativo
 
 Estado y versiones: [PROJECT_STATE.md](PROJECT_STATE.md). Arquitectura detallada
-vigente: [ARQUITECTURA_PLATAFORMA.md](../outputs/algocredito-backend/docs/ARQUITECTURA_PLATAFORMA.md).
+vigente: [ARQUITECTURA_PLATAFORMA.md](../backend/docs/ARQUITECTURA_PLATAFORMA.md).
 
 ## Capas
 
@@ -36,16 +36,16 @@ frontend.
 ## Integraciones
 
 AlgoBack es frontera externa de suscripción/entitlements. Contrato específico:
-[algoback-plan-contract.md](../outputs/algocredito-backend/docs/integrations/algoback-plan-contract.md).
+[algoback-plan-contract.md](../backend/docs/integrations/algoback-plan-contract.md).
 Precios SaaS no se mezclan con dinero de préstamos. Detalle:
-[ALGOBACK_BILLING_FINAL.md](../outputs/algocredito-backend/docs/ALGOBACK_BILLING_FINAL.md).
+[ALGOBACK_BILLING_FINAL.md](../backend/docs/ALGOBACK_BILLING_FINAL.md).
 
 ## Documentación profunda reutilizada
 
-- Caja: [docs/cash/README.md](../outputs/algocredito-backend/docs/cash/README.md).
-- Contabilidad: [CONTABILIDAD.md](../outputs/algocredito-backend/docs/CONTABILIDAD.md).
-- Seguridad de sesión: [SEGURIDAD_SESIONES_DPOP.md](../outputs/algocredito-backend/docs/SEGURIDAD_SESIONES_DPOP.md).
-- DB/baseline: [README.md](../outputs/algocredito-database/README.md).
+- Caja: [docs/cash/README.md](../backend/docs/cash/README.md).
+- Contabilidad: [CONTABILIDAD.md](../backend/docs/CONTABILIDAD.md).
+- Seguridad de sesión: [SEGURIDAD_SESIONES_DPOP.md](../backend/docs/SEGURIDAD_SESIONES_DPOP.md).
+- DB/baseline: [README.md](../database/README.md).
 - Despliegue: [deployment/README.md](../deployment/README.md).
 
 No sustituyas esos manuales con este índice; úsalos solo cuando tarea toque su

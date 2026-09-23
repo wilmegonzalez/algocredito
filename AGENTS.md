@@ -30,7 +30,8 @@ contradicción real o solicitud explícita.
 
 ## Reglas inviolables
 
-- Código vigente vive en `outputs/algocredito-{backend,frontend,database}`.
+- Código vigente vive en `backend/`, `frontend/`, `database/` y `deployment/`
+  en la raíz del repositorio. No existe layout `outputs/` alternativo.
 - Angular presenta; backend y PostgreSQL deciden tenant, permisos, dinero,
   fecha operativa y transiciones.
 - Tenant nunca viene del cliente. Mantén RLS/FORCE RLS, aislamiento, auditoría,

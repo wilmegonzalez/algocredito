@@ -9,7 +9,7 @@ código y este documento está desactualizado.
 
 La fuente de verdad, en orden:
 
-1. `outputs/algocredito-database/algocredito_upgrade_*.sql` hasta 124 y sus
+1. `database/algocredito_upgrade_*.sql` hasta 124 y sus
    `algocredito_verify_*.sql`.
 2. `src/modules/cash/`, `src/modules/accounting/`,
    `src/modules/payments/payment-registration.service.ts`,

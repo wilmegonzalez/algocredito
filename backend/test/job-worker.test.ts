@@ -63,7 +63,7 @@ test('el worker respeta el aislamiento en vez de saltárselo', () => {
   const worker = source('src/modules/operations/job-worker.service.ts');
   const migration = readFileSync(
     path.join(
-      backendRoot, '..', 'algocredito-database',
+      backendRoot, '..', 'database',
       'algocredito_upgrade_068_work_queue_and_jobs.sql'
     ),
     'utf8'

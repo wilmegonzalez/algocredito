@@ -99,11 +99,11 @@ test('administrative MFA reset is tenant scoped and protects self and owner', ()
 
 test('Angular keeps DPoP and does not save a definitive session before MFA', () => {
   const interceptor = readFileSync(
-    path.join(root, '../algocredito-frontend/src/app/core/auth.interceptor.ts'),
+    path.join(root, '../frontend/src/app/core/auth.interceptor.ts'),
     'utf8'
   );
   const authPage = readFileSync(
-    path.join(root, '../algocredito-frontend/src/app/features/auth/pages/auth.page.ts'),
+    path.join(root, '../frontend/src/app/features/auth/pages/auth.page.ts'),
     'utf8'
   );
   assert.match(interceptor, /\/auth\/mfa\/preauth\/setup/);
@@ -115,7 +115,7 @@ test('Angular keeps DPoP and does not save a definitive session before MFA', () 
 
 test('Angular MFA preauthentication sends the DPoP key without unsupported device fields', () => {
   const interceptor = readFileSync(
-    path.join(root, '../algocredito-frontend/src/app/core/auth.interceptor.ts'),
+    path.join(root, '../frontend/src/app/core/auth.interceptor.ts'),
     'utf8'
   );
   assert.match(interceptor, /const includesDeviceDescription =/);
@@ -137,7 +137,7 @@ test('Angular MFA preauthentication sends the DPoP key without unsupported devic
 
 test('migration forces tenant RLS and never stores recovery plaintext', () => {
   const migration = readFileSync(
-    path.join(root, '../algocredito-database/algocredito_upgrade_021_totp_mfa.sql'),
+    path.join(root, '../database/algocredito_upgrade_021_totp_mfa.sql'),
     'utf8'
   );
   assert.match(migration, /ALTER TABLE %I FORCE ROW LEVEL SECURITY/);

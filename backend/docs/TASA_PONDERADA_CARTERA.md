@@ -87,7 +87,7 @@ el segmento y lo indica expresamente. No reescribe los snapshots anteriores.
 ## Verificación
 
 ```bash
-cd outputs/algocredito-database
+cd database
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f algocredito_verify_036_weighted_portfolio_interest_rate.sql
@@ -100,7 +100,7 @@ La prueba Node con PostgreSQL real cubre tasas distintas, pago parcial, moneda,
 pagados, refinanciamiento, idempotencia y tenant:
 
 ```bash
-cd outputs/algocredito-backend
+cd backend
 RUN_POSTGRES_TESTS=1 node --import tsx --test \
   test/postgres-portfolio-rates.test.ts
 ```

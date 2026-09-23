@@ -24,7 +24,7 @@ const routes = readFileSync(
 const migration = readFileSync(
   path.join(
     root,
-    '../algocredito-database/algocredito_upgrade_036_weighted_portfolio_interest_rate.sql'
+    '../database/algocredito_upgrade_036_weighted_portfolio_interest_rate.sql'
   ),
   'utf8'
 );

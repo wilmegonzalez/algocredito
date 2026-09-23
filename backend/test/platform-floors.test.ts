@@ -37,7 +37,7 @@ test('el motor que corre por debajo se vigila, no se supone', () => {
 });
 
 test('los package.json cierran el rango de Node por arriba', () => {
-  for (const proyecto of ['package.json', '../algocredito-frontend/package.json']) {
+  for (const proyecto of ['package.json', '../frontend/package.json']) {
     const contenido = JSON.parse(
       readFileSync(path.join(raiz, proyecto), 'utf8')
     ) as { engines?: { node?: string } };

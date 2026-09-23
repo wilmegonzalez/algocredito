@@ -222,17 +222,17 @@ info "versión del producto: $VERSION"
 ENSAYO="$(mktemp -d)"
 trap 'rm -rf "$TRABAJO" "$ENSAYO"' EXIT
 for componente in backend frontend; do
-  mkdir -p "$ENSAYO/outputs/algocredito-$componente"
-  cp "$REPO_ROOT/outputs/algocredito-$componente/package.json" \
-     "$REPO_ROOT/outputs/algocredito-$componente/package-lock.json" \
-     "$ENSAYO/outputs/algocredito-$componente/"
+  mkdir -p "$ENSAYO/$componente"
+  cp "$REPO_ROOT/$componente/package.json" \
+     "$REPO_ROOT/$componente/package-lock.json" \
+     "$ENSAYO/$componente/"
 done
 
 # El frontend adelantado respecto al backend: tiene que seguir funcionando.
 node -e "
   const fs=require('fs');
   for (const archivo of ['package.json','package-lock.json']) {
-    const ruta='$ENSAYO/outputs/algocredito-frontend/'+archivo;
+    const ruta='$ENSAYO/frontend/'+archivo;
     const dato=JSON.parse(fs.readFileSync(ruta,'utf8'));
     dato.version='2.5.0';
     if (dato.packages && dato.packages['']) dato.packages[''].version='2.5.0';
@@ -248,7 +248,7 @@ info "backend $VERSION y frontend 2.5.0 conviven sin bloquear."
 # Pero un lock desincronizado dentro del MISMO componente sí se detiene.
 node -e "
   const fs=require('fs');
-  const ruta='$ENSAYO/outputs/algocredito-frontend/package-lock.json';
+  const ruta='$ENSAYO/frontend/package-lock.json';
   const dato=JSON.parse(fs.readFileSync(ruta,'utf8'));
   dato.version='2.4.0';
   fs.writeFileSync(ruta, JSON.stringify(dato,null,2)+'\n');
@@ -260,7 +260,7 @@ info "un lock desincronizado consigo mismo sí se detiene."
 
 # Cada componente contra su propio package.json, no contra el del otro.
 for componente in backend frontend; do
-  base="$REPO_ROOT/outputs/algocredito-$componente"
+  base="$REPO_ROOT/$componente"
   [[ -f "$base/package.json" ]] || continue
   suya="$(node -p "require('$base/package.json').version")"
   [[ -f "$base/package-lock.json" ]] || continue
@@ -286,10 +286,10 @@ app_warn_release_label "9.9.9" "$VERSION" >/dev/null 2>&1 \
 # ===========================================================================
 # P1.9 — el staging de pruebas siempre lleva database.
 # ===========================================================================
-# Las pruebas del backend leen ../../algocredito-database. Si esa copia
+# Las pruebas del backend leen ../../database. Si esa copia
 # dependiera de REUSE_DATABASE, un despliegue que solo cambia backend haría
 # fallar 27 pruebas con ENOENT sin que nada estuviera mal.
-COPIA_DB="$(awk '/algocredito-database" \]\]; then/,/^fi$/' "$BUILD")"
+COPIA_DB="$(awk '/SOURCE_ROOT\/database" \]\]; then/,/^fi$/' "$BUILD")"
 [[ -n "$COPIA_DB" ]] || fail "no se encontró la copia de database al staging."
 if grep -q 'REUSE_DATABASE' <<< "$COPIA_DB"; then
   fail "la copia de database al staging depende de REUSE_DATABASE: rompería npm test."
@@ -298,8 +298,8 @@ fi
 # Lo simétrico en frontend: aunque no se recompile, una prueba lee su src.
 grep -q 'una prueba del backend lee el código Angular' "$BUILD" \
   || fail "con REUSE_FRONTEND el staging podría quedarse sin el src que leen las pruebas."
-COPIA_FE="$(awk '/elif \[\[ -d "\$SOURCE_ROOT\/outputs\/algocredito-frontend\/src" \]\]/,/^fi$/' "$BUILD")"
-grep -q 'algocredito-frontend/src/' <<< "$COPIA_FE" \
+COPIA_FE="$(awk '/elif \[\[ -d "\$SOURCE_ROOT\/frontend\/src" \]\]/,/^fi$/' "$BUILD")"
+grep -q 'SOURCE_ROOT/frontend/src/' <<< "$COPIA_FE" \
   || fail "con REUSE_FRONTEND no se copia el src del frontend al staging."
 
 # Y REUSE_DATABASE sí debe seguir afectando al ensamblado final.
@@ -334,7 +334,7 @@ fi
 # El extractor, ejercitado de verdad sobre los cuatro casos.
 PERM="$(mktemp -d)"
 node "$EXTRACTOR" \
-  "$REPO_ROOT/outputs/algocredito-backend/src/core/security/permissions.ts" \
+  "$REPO_ROOT/backend/src/core/security/permissions.ts" \
   "$PERM/nuevo.json" \
   || fail "el extractor falla sobre el catálogo real."
 TOTAL="$(node -p "require('$PERM/nuevo.json').count")"
@@ -343,7 +343,7 @@ TOTAL="$(node -p "require('$PERM/nuevo.json').count")"
 
 # Determinista: dos extracciones del mismo archivo dan lo mismo.
 node "$EXTRACTOR" \
-  "$REPO_ROOT/outputs/algocredito-backend/src/core/security/permissions.ts" \
+  "$REPO_ROOT/backend/src/core/security/permissions.ts" \
   "$PERM/otra.json"
 cmp -s "$PERM/nuevo.json" "$PERM/otra.json" \
   || fail "el extractor no es determinista: la comparación mostraría cambios falsos."

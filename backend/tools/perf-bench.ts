@@ -6,7 +6,7 @@
  *   npm run bench:perf
  *
  * Necesita una empresa sembrada con `algocredito_perf_seed.sql`
- * (`outputs/algocredito-database`). Sin volumen el planificador siempre elige
+ * (`database`). Sin volumen el planificador siempre elige
  * recorrido secuencial y ninguna medición significa nada.
  *
  * Variables:

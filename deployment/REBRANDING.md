@@ -32,11 +32,12 @@ python3 deployment/scripts/audit-rebranding.py --check
 
 Permanecen deliberadamente:
 
-- `outputs/algocredito-backend`, `outputs/algocredito-frontend` y
-  `outputs/algocredito-database`;
 - migraciones y verificaciones `app_*_NNN_*.sql`;
 - variables internas Ansible `app_*`;
 - aliases `APP_*` y namespaces persistidos del navegador/criptografía.
+
+Los directorios de código (`backend/`, `frontend/`, `database/`, `deployment/`)
+no llevan marca; el layout `outputs/<marca>-*` ya no existe ni se soporta.
 
 Renombrar esos elementos rompería rutas de build, checksums, sesiones, claves
 DPoP, borradores o automatizaciones. Migraciones nuevas conservan por ahora el

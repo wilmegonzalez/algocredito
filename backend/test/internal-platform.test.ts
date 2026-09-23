@@ -12,7 +12,7 @@ import {
 } from '../src/modules/internal-platform/internal-platform.signature.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const database = path.resolve(root, '..', 'algocredito-database');
+const database = path.resolve(root, '..', 'database');
 const moduleRoot = path.join(root, 'src', 'modules', 'internal-platform');
 
 test('firma M2M cubre método, ruta, identidad, replay, actor, idempotencia y cuerpo', () => {

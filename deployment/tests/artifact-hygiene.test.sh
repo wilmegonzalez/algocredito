@@ -60,7 +60,7 @@ EXCLUSIONES=()
 while read -r patron; do
   [[ -n "$patron" ]] && EXCLUSIONES+=("--exclude=$patron")
 done < <(
-  awk '/^rsync -a --delete/,/algocredito-backend\/"$/' "$DEPLOY" \
+  awk '/^rsync -a --delete/,/STAGING_ROOT\/backend\/"$/' "$DEPLOY" \
     | grep -oE -- "--exclude '[^']+'|--exclude [^ \\\\]+" \
     | sed -E "s/--exclude '?//; s/'$//" \
     | sed 's/[[:space:]]*$//'

@@ -18,12 +18,12 @@ import test from 'node:test';
  * ellas por separado: estaba en que no coincidían.
  */
 
-const RAIZ = path.resolve(import.meta.dirname, '../../..');
+const RAIZ = path.resolve(import.meta.dirname, '../..');
 const leer = (relativa: string): string =>
   readFileSync(path.join(RAIZ, relativa), 'utf8');
 
-const SERVICIO = leer('outputs/algocredito-backend/src/modules/operations/operations.service.ts');
-const RUTAS_ANGULAR = leer('outputs/algocredito-frontend/src/app/app.routes.ts');
+const SERVICIO = leer('backend/src/modules/operations/operations.service.ts');
+const RUTAS_ANGULAR = leer('frontend/src/app/app.routes.ts');
 
 /** Las rutas que el panel ofrece, tal como salen del servicio. */
 function rutasDelPanel(): string[] {
@@ -36,23 +36,23 @@ function rutasDelPanel(): string[] {
  */
 const PANTALLAS: Record<string, { archivo: string; parametros: string[] }> = {
   '/prestamos': {
-    archivo: 'outputs/algocredito-frontend/src/app/features/loans/pages/loans.page.ts',
+    archivo: 'frontend/src/app/features/loans/pages/loans.page.ts',
     parametros: ['estado']
   },
   '/cobranza': {
-    archivo: 'outputs/algocredito-frontend/src/app/features/collections/pages/collections.page.ts',
+    archivo: 'frontend/src/app/features/collections/pages/collections.page.ts',
     parametros: ['filtro']
   },
   '/caja': {
-    archivo: 'outputs/algocredito-frontend/src/app/features/cash/pages/cash.page.ts',
+    archivo: 'frontend/src/app/features/cash/pages/cash.page.ts',
     parametros: ['vista']
   },
   '/operaciones': {
-    archivo: 'outputs/algocredito-frontend/src/app/features/operations/pages/operations.page.ts',
+    archivo: 'frontend/src/app/features/operations/pages/operations.page.ts',
     parametros: ['vista', 'severidad']
   },
   '/clientes': {
-    archivo: 'outputs/algocredito-frontend/src/app/features/customers/pages/clients.page.ts',
+    archivo: 'frontend/src/app/features/customers/pages/clients.page.ts',
     parametros: []
   },
   '/usuarios': { archivo: '', parametros: [] }
@@ -94,7 +94,7 @@ test('todo filtro que el panel manda lo lee su pantalla', () => {
 
 test('los estados de préstamo que manda el panel existen en la pantalla', () => {
   const filtros = leer(
-    'outputs/algocredito-frontend/src/app/features/loans/domain/loans-page.logic.ts'
+    'frontend/src/app/features/loans/domain/loans-page.logic.ts'
   );
   for (const ruta of rutasDelPanel()) {
     if (!ruta.startsWith('/prestamos?')) continue;
@@ -108,9 +108,9 @@ test('los estados de préstamo que manda el panel existen en la pantalla', () =>
 });
 
 test('las secciones que manda el panel existen en su pantalla', () => {
-  const caja = leer('outputs/algocredito-frontend/src/app/features/cash/pages/cash.page.ts');
+  const caja = leer('frontend/src/app/features/cash/pages/cash.page.ts');
   const operaciones = leer(
-    'outputs/algocredito-frontend/src/app/features/operations/pages/operations.page.ts'
+    'frontend/src/app/features/operations/pages/operations.page.ts'
   );
   for (const ruta of rutasDelPanel()) {
     const [camino, consulta] = ruta.split('?');

@@ -15,19 +15,19 @@ const backendRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..'
 );
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
+const workspaceRoot = path.resolve(backendRoot, '..');
 const read = (file: string) =>
   readFileSync(path.join(backendRoot, file), 'utf8');
 const migration = readFileSync(
   path.join(
-    workspaceRoot, 'outputs', 'algocredito-database',
+    workspaceRoot, 'database',
     'algocredito_upgrade_070_business_officer_and_portfolio_transfer.sql'
   ),
   'utf8'
 );
 const frontend = (file: string) =>
   readFileSync(
-    path.join(workspaceRoot, 'outputs', 'algocredito-frontend', 'src', 'app', file),
+    path.join(workspaceRoot, 'frontend', 'src', 'app', file),
     'utf8'
   );
 

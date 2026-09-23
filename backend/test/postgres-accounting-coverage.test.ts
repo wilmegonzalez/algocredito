@@ -723,7 +723,7 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
       // La verificación 121, tal como la ejecuta migrate.sh (solo lectura), examina las empresas y sus hechos.
       const notices: string[] = [];
       client.on('notice', (notice) => notices.push(String(notice.message)));
-      const sql = readFileSync(new URL('../../algocredito-database/algocredito_verify_121_accounting_business_events.sql', import.meta.url), 'utf8')
+      const sql = readFileSync(new URL('../../database/algocredito_verify_121_accounting_business_events.sql', import.meta.url), 'utf8')
         .split('\n').filter((line) => !line.startsWith('\\set')).join('\n');
       await client.query('BEGIN');
       await client.query('SET LOCAL default_transaction_read_only = on');

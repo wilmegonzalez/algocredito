@@ -235,12 +235,12 @@ echo "ok"
 # P-Q — reutilización de frontend y base.
 # ===========================================================================
 escenario "REUSE_FRONTEND conserva el src que leen las pruebas"
-grep -q 'algocredito-frontend/src/' "$BUILD" \
+grep -q 'SOURCE_ROOT/frontend/src/' "$BUILD" \
   || fail "con REUSE_FRONTEND el staging se queda sin el src del frontend."
 echo "ok"
 
 escenario "REUSE_DATABASE no afecta al staging de pruebas"
-COPIA_DB="$(awk '/algocredito-database" \]\]; then/,/^fi$/' "$BUILD")"
+COPIA_DB="$(awk '/SOURCE_ROOT\/database" \]\]; then/,/^fi$/' "$BUILD")"
 if grep -q 'REUSE_DATABASE' <<< "$COPIA_DB"; then
   fail "la copia de database al staging depende de REUSE_DATABASE."
 fi

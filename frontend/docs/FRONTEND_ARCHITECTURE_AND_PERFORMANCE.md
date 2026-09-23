@@ -4,7 +4,7 @@ Cómo está construido el frontend, qué le pide al backend y cómo se comprueba
 que sigue alineado con él. Complementa a
 [`ARQUITECTURA_FRONTEND.md`](ARQUITECTURA_FRONTEND.md) (capas y reglas de
 dependencia) y a la documentación del backend en
-`../../algocredito-backend/docs/`.
+`../../backend/docs/`.
 
 Versiones (2026-09-22): Angular 22.1.7 (standalone, signals donde ya se
 usaban, zone.js 0.16), TypeScript 6.0.3, RxJS 7.8.2, Node 24 (`engines

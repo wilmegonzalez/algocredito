@@ -23,9 +23,9 @@ import { companySettingsSchema } from '../src/shared/http/request-helpers.js';
 const root = new URL('../', import.meta.url);
 const source = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const database = (path: string) =>
-  readFileSync(new URL(`../algocredito-database/${path}`, root), 'utf8');
+  readFileSync(new URL(`../database/${path}`, root), 'utf8');
 const deployment = (path: string) =>
-  readFileSync(new URL(`../../deployment/${path}`, root), 'utf8');
+  readFileSync(new URL(`../deployment/${path}`, root), 'utf8');
 
 test('dominican identification and phone validation matches the official check digits', () => {
   // RNC real de la DGII y cédula con verificador Luhn correcto.

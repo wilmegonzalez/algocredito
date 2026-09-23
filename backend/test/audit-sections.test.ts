@@ -47,7 +47,7 @@ function accionesAuditadas(): string[] {
  * traducir precisamente porque solo se buscaba en el código de la aplicación.
  */
 function accionesDesdeSql(): string[] {
-  const carpeta = path.join(raiz, '..', 'algocredito-database');
+  const carpeta = path.join(raiz, '..', 'database');
   if (!existsSync(carpeta)) return [];
   const acciones = new Set<string>();
   for (const archivo of globSync('*.sql', { cwd: carpeta })) {
@@ -209,7 +209,7 @@ test('el reparto en SQL coincide con el de TypeScript', () => {
  */
 test('toda acción auditada tiene nombre en español', () => {
   const diccionario = path.join(
-    raiz, '..', 'algocredito-frontend', 'src', 'app', 'shared', 'utils',
+    raiz, '..', 'frontend', 'src', 'app', 'shared', 'utils',
     'ui-language.ts'
   );
   if (!existsSync(diccionario)) return; // El backend se puede construir solo.

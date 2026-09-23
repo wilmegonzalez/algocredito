@@ -39,14 +39,14 @@ const routes = readFileSync(
 const migration = readFileSync(
   path.join(
     root,
-    '../algocredito-database/algocredito_upgrade_035_monthly_collection_goals.sql'
+    '../database/algocredito_upgrade_035_monthly_collection_goals.sql'
   ),
   'utf8'
 );
 const strictMonthMigration = readFileSync(
   path.join(
     root,
-    '../algocredito-database/algocredito_upgrade_038_strict_monthly_goals.sql'
+    '../database/algocredito_upgrade_038_strict_monthly_goals.sql'
   ),
   'utf8'
 );

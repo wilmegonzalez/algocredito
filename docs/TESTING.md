@@ -8,7 +8,7 @@ regresión amplia.
 
 ```bash
 # Backend: unit/contrato sin DB real
-cd outputs/algocredito-backend
+cd backend
 npm run test:build
 npm run build
 
@@ -17,7 +17,7 @@ npm run build
 APP_TEST_DATABASE_URL='postgresql://…/algocredito_test' npm run test:postgres
 
 # Frontend
-cd ../algocredito-frontend
+cd ../frontend
 npm run typecheck
 npm test -- --watch=false --browsers=ChromeHeadless
 npm run build -- --configuration production
@@ -31,7 +31,7 @@ bash deployment/tests/migration-matrix.test.sh
 ```
 
 E2E requiere API `localhost:3000`, Angular `localhost:4200` y DB controlada.
-Detalle: [e2e/README.md](../outputs/algocredito-frontend/e2e/README.md).
+Detalle: [e2e/README.md](../frontend/e2e/README.md).
 
 ## Matriz
 

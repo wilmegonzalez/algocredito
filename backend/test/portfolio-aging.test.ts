@@ -26,7 +26,7 @@ const service = readFileSync(
 const migration = readFileSync(
   path.join(
     root,
-    '../algocredito-database/algocredito_upgrade_033_portfolio_aging.sql'
+    '../database/algocredito_upgrade_033_portfolio_aging.sql'
   ),
   'utf8'
 );

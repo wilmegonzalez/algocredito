@@ -15,7 +15,7 @@ test('la función operativa efectiva es única y General no se mezcla con RBAC',
 });
 
 test('schema 132 contiene guarda de solapamiento e identidad permanente de cajero', () => {
-  const sql = readFileSync(resolve(process.cwd(), '../algocredito-database/algocredito_upgrade_132_operational_function.sql'), 'utf8');
+  const sql = readFileSync(resolve(process.cwd(), '../database/algocredito_upgrade_132_operational_function.sql'), 'utf8');
   assert.match(sql, /operational_function_assignment_guard_132/);
   assert.match(sql, /pg_advisory_xact_lock/);
   assert.match(sql, /ensure_cashier_identity_132/);

@@ -60,9 +60,9 @@
     group: "{{ app_app_group }}"
     mode: "0750"
   # `deploy.sh` no está en la lista a propósito: deriva la raíz del proyecto de
-  # su propia ubicación y necesita `outputs/` como hermano de `deployment/`.
-  # Instalado aquí buscaría /usr/outputs y fallaría. Se ejecuta desde el árbol
-  # de fuentes: `sudo ./deployment/scripts/deploy.sh`.
+  # su propia ubicación y necesita `backend/`, `frontend/` y `database/` como
+  # hermanos de `deployment/`. Instalado aquí buscaría /usr/backend y fallaría.
+  # Se ejecuta desde el árbol de fuentes: `sudo ./deployment/scripts/deploy.sh`.
   loop:
     - activate-release.sh
     - backup.sh
@@ -155,7 +155,7 @@
 
 - name: Crear staging de fuente
   ansible.builtin.file:
-    path: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/{{ item }}"
+    path: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/{{ item }}"
     state: directory
     # Del usuario de compilación, que es quien trabaja aquí.
     #
@@ -167,15 +167,15 @@
     group: "{{ app_build_group }}"
     mode: "0750"
   loop:
-    - algocredito-backend
-    - algocredito-frontend
-    - algocredito-database
+    - backend
+    - frontend
+    - database
   when: not app_release_ready.stat.exists
 
 - name: Copiar backend al staging Debian
   ansible.posix.synchronize:
-    src: "{{ app_source_root }}/outputs/algocredito-backend/"
-    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-backend/"
+    src: "{{ app_source_root }}/backend/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/backend/"
     archive: true
     delete: true
     rsync_opts:
@@ -187,8 +187,8 @@
 
 - name: Copiar frontend al staging Debian
   ansible.posix.synchronize:
-    src: "{{ app_source_root }}/outputs/algocredito-frontend/"
-    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-frontend/"
+    src: "{{ app_source_root }}/frontend/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/frontend/"
     archive: true
     delete: true
     rsync_opts:
@@ -200,8 +200,8 @@
 
 - name: Copiar migraciones al staging Debian
   ansible.posix.synchronize:
-    src: "{{ app_source_root }}/outputs/algocredito-database/"
-    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/outputs/algocredito-database/"
+    src: "{{ app_source_root }}/database/"
+    dest: "{{ app_build_root }}/tmp/source-{{ app_release_id }}/database/"
     archive: true
     delete: true
     rsync_opts:

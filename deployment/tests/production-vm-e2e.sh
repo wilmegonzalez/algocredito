@@ -170,8 +170,8 @@ ssh "${ssh_options[@]}" e2e@127.0.0.1 \
 tar -C "$ROOT" -czf "$WORK/algocredito-install-source.tar.gz" \
   --exclude='*/node_modules' --exclude='*/dist' --exclude='*/.angular' \
   --exclude='.DS_Store' \
-  deployment outputs/algocredito-backend outputs/algocredito-frontend \
-  outputs/algocredito-database AGENTS.md
+  deployment backend frontend \
+  database AGENTS.md
 scp "${scp_options[@]}" "$WORK/algocredito-install-source.tar.gz" \
   e2e@127.0.0.1:/tmp/algocredito-install-source.tar.gz
 ssh "${ssh_options[@]}" e2e@127.0.0.1 \

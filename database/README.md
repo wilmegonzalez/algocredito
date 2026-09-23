@@ -206,7 +206,7 @@ y `psql`.
   orden del listado de pagos, promesas por préstamo) y `installments`,
   `payments`, `payment_allocations` y `audit_logs` reciben umbrales de
   autovacuum proporcionales a su escritura. Scripts de diagnóstico en `ops/`;
-  medición y criterios en `../algocredito-backend/docs/DATABASE_PERFORMANCE.md`.
+  medición y criterios en `../backend/docs/DATABASE_PERFORMANCE.md`.
 - `algocredito_upgrade_136_accounting_period_shared_lock.sql` y su verify:
   `accounting_period_for_date_124` deja de bloquear en exclusiva la fila del
   período contable por cada asiento (`INSERT … ON CONFLICT DO UPDATE` la
@@ -1126,7 +1126,7 @@ ninguna fila y se puede aplicar sobre una base en producción con datos.
 
 Para medir con volumen —`algocredito_perf_seed.sql` y `algocredito_perf_bench.sql`,
 o `npm run bench:perf` desde la API— ver
-`outputs/algocredito-backend/docs/RENDIMIENTO_Y_RESPALDOS.md`.
+`backend/docs/RENDIMIENTO_Y_RESPALDOS.md`.
 
 ## Motivos de caja alineados con el resto
 
@@ -1150,7 +1150,7 @@ Relajar un `CHECK` nunca puede fallar sobre datos existentes.
 ```
 
 El detalle de qué umbral corresponde a cada familia de texto está en
-`outputs/algocredito-backend/docs/REGLAS_COMPARTIDAS.md`.
+`backend/docs/REGLAS_COMPARTIDAS.md`.
 
 ## Huella de cada migración
 

@@ -13,11 +13,11 @@ MIGRATE="$SCRIPTS/migrate.sh"
 ANSIBLE_ROLE="$DEPLOYMENT_ROOT/ansible/roles/algocredito/tasks/main.yml"
 CLAMAV_ROLE="$DEPLOYMENT_ROOT/ansible/roles/clamav/tasks/main.yml"
 SYSTEMD_UNIT="$DEPLOYMENT_ROOT/systemd/app-api.service.j2"
-KARMA_CONFIG="$DEPLOYMENT_ROOT/../outputs/algocredito-frontend/karma.conf.cjs"
+KARMA_CONFIG="$DEPLOYMENT_ROOT/../frontend/karma.conf.cjs"
 COMMON_ROLE="$DEPLOYMENT_ROOT/ansible/roles/common/tasks/main.yml"
-SCANNER="$DEPLOYMENT_ROOT/../outputs/algocredito-backend/src/shared/malware-scanner.ts"
-OPERATIONAL_HEALTH="$DEPLOYMENT_ROOT/../outputs/algocredito-backend/src/modules/internal-platform/operational-health.service.ts"
-INTERNAL_ROUTES="$DEPLOYMENT_ROOT/../outputs/algocredito-backend/src/modules/internal-platform/internal-platform.routes.ts"
+SCANNER="$DEPLOYMENT_ROOT/../backend/src/shared/malware-scanner.ts"
+OPERATIONAL_HEALTH="$DEPLOYMENT_ROOT/../backend/src/modules/internal-platform/operational-health.service.ts"
+INTERNAL_ROUTES="$DEPLOYMENT_ROOT/../backend/src/modules/internal-platform/internal-platform.routes.ts"
 DEPLOYMENT_README="$DEPLOYMENT_ROOT/README.md"
 
 fail() {
@@ -117,7 +117,7 @@ pass "Nginx comprime lo estático sin comprimir la API ni perder cabeceras de se
 
 # --- Migraciones: verificación, huecos y transacciones ----------------------
 REPO_ROOT="$(cd -- "$DEPLOYMENT_ROOT/.." && pwd)"
-DATABASE_DIR="$REPO_ROOT/outputs/algocredito-database"
+DATABASE_DIR="$REPO_ROOT/database"
 
 # Cada migración trae su verificación y hasta ahora nadie las ejecutaba: el
 # despliegue daba por buena una que hubiera quedado a medias.
@@ -156,7 +156,7 @@ not_contains "$MIGRATE" "verification_writes_data"
 # Y los 58 archivos de verificación tienen que declarar su modo. Uno sin
 # declarar es uno que nadie clasificó.
 SIN_DECLARAR=0
-for verificacion in "$REPO_ROOT"/outputs/algocredito-database/algocredito_verify_*.sql; do
+for verificacion in "$REPO_ROOT"/database/algocredito_verify_*.sql; do
   grep -qE '^--[[:space:]]*verify-mode:[[:space:]]*(read-only|fixtures)' "$verificacion" \
     || { echo "  sin declarar: $(basename "$verificacion")" >&2; SIN_DECLARAR=$((SIN_DECLARAR + 1)); }
 done
@@ -193,7 +193,7 @@ latest_migration=$((expected_version - 1))
 # porque una sesión subió el número sin aplicar la migración.
 environment_default="$(
   sed -nE 's/.*EXPECTED_SCHEMA_VERSION.*default\(([0-9]+)\).*/\1/p' \
-    "$REPO_ROOT/outputs/algocredito-backend/src/core/config/environment.ts"
+    "$REPO_ROOT/backend/src/core/config/environment.ts"
 )"
 [[ "$environment_default" == "$latest_migration" ]] \
   || fail "EXPECTED_SCHEMA_VERSION por defecto es $environment_default; la última migración es $latest_migration."
@@ -488,13 +488,13 @@ not_contains "$REPO_ROOT/deployment/env/app.env.j2" "app_expected_schema_version
 contains "$REPO_ROOT/deployment/scripts/install.sh" 'LATEST_SCHEMA_VERSION="$('
 contains "$REPO_ROOT/deployment/scripts/install.sh" '"app_expected_schema_version": int(value("LATEST_SCHEMA_VERSION"))'
 esquema_paquete="$(
-  ls "$REPO_ROOT/outputs/algocredito-database" |
+  ls "$REPO_ROOT/database" |
     sed -nE 's/^algocredito_upgrade_0*([0-9]+).*\.sql$/\1/p' |
     sort -n | tail -1
 )"
 esquema_backend="$(
   sed -nE 's/.*EXPECTED_SCHEMA_VERSION.*default\(([0-9]+)\).*/\1/p' \
-    "$REPO_ROOT/outputs/algocredito-backend/src/core/config/environment.ts"
+    "$REPO_ROOT/backend/src/core/config/environment.ts"
 )"
 [[ "$esquema_paquete" == "$esquema_backend" ]] ||
   fail "Cadena de migraciones en $esquema_paquete; backend espera $esquema_backend."
@@ -506,7 +506,7 @@ pass "Version de esquema derivada del paquete y alineada con el backend ($esquem
 # para cambiar una cadena, que es justo lo que este diseno evita. El unico sitio
 # donde puede aparecer es el valor por defecto de BrandService.
 marca_suelta="$(
-  grep -rl "AlgoCredito" "$REPO_ROOT/outputs/algocredito-frontend/src" \
+  grep -rl "AlgoCredito" "$REPO_ROOT/frontend/src" \
     --include="*.html" --include="*.ts" 2>/dev/null |
     grep -v "\.spec\.ts$" |
     grep -v "core/brand\.service\.ts$" || true
@@ -533,7 +533,7 @@ pass "El bloque bash -c de deploy.sh no se rompe por comillas"
 # Las pruebas del backend leen archivos vecinos para comprobar que el codigo y
 # el esquema digan lo mismo. El area de compilacion tiene que reproducir la
 # estructura del repositorio, no una carpeta plana, o fallan con ENOENT.
-contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'BACKEND_DIR="$WORK_DIR/outputs/algocredito-backend"'
+contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'BACKEND_DIR="$WORK_DIR/backend"'
 not_contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'cd "$WORK_DIR/backend"'
 # Y necesitan configuracion: el area de compilacion no lleva `.env` a proposito.
 contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'DATABASE_URL='
@@ -701,6 +701,21 @@ for libreria in "$DEPLOYMENT_ROOT"/scripts/lib/*.sh; do
   done
 done
 pass "Toda librería usada está cargada por quien la usa"
+
+# Layout canónico: backend/, frontend/, database/ y deployment/ en la raíz.
+# El layout anterior bajo outputs/ no se soporta; si una ruta vuelve a
+# apuntar allí, el despliegue fallaría con ENOENT en el servidor.
+for componente in backend frontend database deployment; do
+  [[ -d "$REPO_ROOT/$componente" ]] || fail "falta $componente/ en la raíz del proyecto."
+done
+LAYOUT_ANTERIOR="$(
+  grep -rnIE "outputs/(algocredito|prestaflow)-|'outputs', '" \
+    "$REPO_ROOT/deployment/scripts" "$REPO_ROOT/deployment/ansible" "$REPO_ROOT/.github" \
+    "$REPO_ROOT/backend/test" 2>/dev/null || true
+)"
+[[ -z "$LAYOUT_ANTERIOR" ]] || fail "Rutas al layout outputs/ retirado:
+$LAYOUT_ANTERIOR"
+pass "Scripts, Ansible y pruebas usan el layout canónico backend/frontend/database/deployment"
 
 "$TEST_DIR/clean-install-backup.test.sh"
 "$TEST_DIR/backup-role-access.test.sh"

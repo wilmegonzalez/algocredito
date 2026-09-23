@@ -89,7 +89,7 @@ test('frontera única S2S; secretos no publicados en frontend/runtime; sin worke
     if (file.includes('/subscriptions/algoback/')) continue;
     assert.doesNotMatch(readFileSync(file, 'utf8'), /['"`]\/api\/w\//, file);
   }
-  for (const file of files(path.join(root, '../algocredito-frontend/src'))) {
+  for (const file of files(path.join(root, '../frontend/src'))) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /ALGOBACK_BILLING_(?:API_KEY|HMAC_SECRET)/, file);
   }
   assert.ok(!readdirSync(path.join(root, 'src/modules/subscriptions/algoback')).includes('algoback.worker.ts'));
@@ -125,7 +125,7 @@ test('P3 mantiene token efímero fuera de DB, logs y respuesta ampliada',()=>{
   assert.doesNotMatch(block,/purpose:input\.purpose/);
 
   const browser=readFileSync(path.join(root,
-    '../algocredito-frontend/src/app/features/subscription/data-access/algoback-payment-api.service.ts'),'utf8');
+    '../frontend/src/app/features/subscription/data-access/algoback-payment-api.service.ts'),'utf8');
   assert.match(browser,/credentials: 'omit'/);
   assert.doesNotMatch(browser,/localStorage|sessionStorage|indexedDB|console\.|telemetry/i);
 });

@@ -6,9 +6,9 @@ const root = new URL('../', import.meta.url);
 const source = (path: string) =>
   readFileSync(new URL(path, root), 'utf8');
 const database = (path: string) =>
-  readFileSync(new URL(`../algocredito-database/${path}`, root), 'utf8');
+  readFileSync(new URL(`../database/${path}`, root), 'utf8');
 const frontend = (path: string) =>
-  readFileSync(new URL(`../algocredito-frontend/src/app/${path}`, root), 'utf8');
+  readFileSync(new URL(`../frontend/src/app/${path}`, root), 'utf8');
 
 test('accounting integration posts a balanced entry per confirmed operation, decoupled from Caja', () => {
   const migration = database('algocredito_upgrade_063_accounting_integration.sql');

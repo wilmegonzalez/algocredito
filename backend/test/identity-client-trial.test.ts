@@ -12,7 +12,7 @@ import {
 } from '../src/modules/loans/loan-limit.service.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspace = path.resolve(root, '..', '..');
+const workspace = path.resolve(root, '..');
 const publicJwk = {
   kty: 'EC' as const,
   crv: 'P-256' as const,
@@ -164,7 +164,7 @@ test('PostgreSQL migration has normalized unique indexes and immutable usage led
   const migration = readFileSync(
     path.join(
       workspace,
-      'outputs/algocredito-database/algocredito_upgrade_022_identity_clients_trial_limits.sql'
+      'database/algocredito_upgrade_022_identity_clients_trial_limits.sql'
     ),
     'utf8'
   );

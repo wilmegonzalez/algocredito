@@ -8,8 +8,8 @@ import { createLoanContractPdf, type ContractSnapshot } from '../src/modules/con
 import { SecureFileError, validateSecureUpload } from '../src/shared/secure-file-storage.js';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
-const databaseRoot = path.join(workspaceRoot, 'outputs', 'algocredito-database');
+const workspaceRoot = path.resolve(backendRoot, '..');
+const databaseRoot = path.join(workspaceRoot, 'database');
 const migration = readFileSync(
   path.join(databaseRoot, 'algocredito_upgrade_023_documents_contracts_disbursement.sql'),
   'utf8'

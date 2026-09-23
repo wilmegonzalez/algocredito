@@ -6,12 +6,14 @@ AlgoCrédito administra crédito, cartera, cobranza, caja y contabilidad para
 empresas. Monorepo vigente:
 
 ```text
-outputs/algocredito-backend/   API Express + TypeScript, reglas de dominio
-outputs/algocredito-frontend/ Angular, UX y clientes HTTP
-outputs/algocredito-database/ PostgreSQL, migraciones, verify y baseline
-deployment/                   build, instalación, backup y gates operativos
+backend/     API Express + TypeScript, reglas de dominio
+frontend/    Angular, UX y clientes HTTP
+database/    PostgreSQL, migraciones, verify y baseline
+deployment/  build, instalación, backup y gates operativos
 ```
 
+Este es el único layout soportado; scripts, tests y docs usan esas rutas
+directamente. El layout anterior bajo `outputs/` no existe ni tiene compatibilidad.
 Carpetas `algocredito/` y `work/` son legado/respaldo; no son producto vigente.
 
 ## Flujo autoritativo

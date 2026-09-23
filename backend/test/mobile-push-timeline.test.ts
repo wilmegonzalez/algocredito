@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const backend = new URL('../', import.meta.url);
-const database = new URL('../../algocredito-database/', import.meta.url);
+const database = new URL('../../database/', import.meta.url);
 const mobile = new URL('../../algocredito-mobile/', import.meta.url);
 const source = (path: string, base = backend) =>
   readFileSync(new URL(path, base), 'utf8');

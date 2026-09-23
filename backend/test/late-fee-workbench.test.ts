@@ -87,7 +87,7 @@ test('la amortización expone la mora neta, no solo la causada', () => {
 });
 
 test('la tabla decide el botón por la mora pendiente, no por la causada', () => {
-  const base = '../algocredito-frontend/src/app/features/loans/components/';
+  const base = '../frontend/src/app/features/loans/components/';
   const componente = leer(`${base}amortization-schedule.component.ts`);
   const plantilla = leer(`${base}amortization-schedule.component.html`);
   // Lee lo que calculó el backend en vez de restar por su cuenta: el campo

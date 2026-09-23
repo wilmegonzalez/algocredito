@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=lib/migration-policy.sh
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 OUTPUT="${CLEAN_INSTALL_BACKUP_PATH:-}"
-ARCHIVE_DIR="${CLEAN_INSTALL_ARCHIVE_DIR:-$ROOT/outputs/algocredito-database/archive}"
+ARCHIVE_DIR="${CLEAN_INSTALL_ARCHIVE_DIR:-$ROOT/database/archive}"
 SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL:-}"
 # Catálogos y fixtures contractuales: datos que crea una migración, no datos de
 # un cliente, y sin ellos una instalación nueva arranca rota.
@@ -46,7 +46,7 @@ command -v createdb >/dev/null || fail "Falta createdb."
 
 LATEST_MIGRATION_VERSION=0
 shopt -s nullglob
-for migration in "$ROOT"/outputs/algocredito-database/algocredito_upgrade_*.sql; do
+for migration in "$ROOT"/database/algocredito_upgrade_*.sql; do
   migration_name="$(basename "$migration")"
   [[ "$migration_name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
   migration_version=$((10#${BASH_REMATCH[1]}))
@@ -115,7 +115,7 @@ CHECKSUM_COLUMN="$(psql "$SOURCE_DATABASE_URL" -AtXq -c \
    )")"
 [[ "$CHECKSUM_COLUMN" == t ]] \
   || fail "La base fuente no soporta checksums de migraciones."
-for migration in "$ROOT"/outputs/algocredito-database/algocredito_upgrade_*.sql; do
+for migration in "$ROOT"/database/algocredito_upgrade_*.sql; do
   migration_name="$(basename "$migration")"
   [[ "$migration_name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
   migration_version=$((10#${BASH_REMATCH[1]}))
@@ -134,7 +134,7 @@ for migration in "$ROOT"/outputs/algocredito-database/algocredito_upgrade_*.sql;
     || fail "$migration_name fue modificado después de aplicarse en la base fuente."
 done
 printf -v PADDED_VERSION '%03d' "$SOURCE_VERSION"
-OUTPUT="${OUTPUT:-$ROOT/outputs/algocredito-database/algocredito_baseline_v${PADDED_VERSION}.backup}"
+OUTPUT="${OUTPUT:-$ROOT/database/algocredito_baseline_v${PADDED_VERSION}.backup}"
 MANIFEST="$(dirname "$OUTPUT")/algocredito_baseline.json"
 
 mkdir -p "$(dirname "$OUTPUT")" "$ARCHIVE_DIR"

@@ -10,8 +10,8 @@ import {
 import { usernameSchema } from '../src/shared/identity.js';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
-const databaseRoot = path.join(workspaceRoot, 'outputs', 'algocredito-database');
+const workspaceRoot = path.resolve(backendRoot, '..');
+const databaseRoot = path.join(workspaceRoot, 'database');
 
 test('CLOUD enables SaaS and multi-tenant selection', () => {
   const policy = buildDeploymentPolicy({

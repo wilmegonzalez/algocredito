@@ -2,7 +2,7 @@
 
 Este documento detalla el modelo de datos multi-tenant. La visión completa,
 los límites entre módulos y el roadmap se mantienen en
-[`../algocredito-backend/docs/ARQUITECTURA_PLATAFORMA.md`](../algocredito-backend/docs/ARQUITECTURA_PLATAFORMA.md).
+[`../backend/docs/ARQUITECTURA_PLATAFORMA.md`](../backend/docs/ARQUITECTURA_PLATAFORMA.md).
 
 ## Identidades y empresas
 
@@ -152,7 +152,7 @@ CREATE POLICY branch_scope_restriction ON ejemplo AS RESTRICTIVE
 
 La verificación 135 rechaza cualquier política que vuelva a la forma
 anterior o que llame a `branch_scope_allows_043`. Medición y detalles en
-`outputs/algocredito-backend/docs/DATABASE_PERFORMANCE.md`.
+`backend/docs/DATABASE_PERFORMANCE.md`.
 
 ## Cambio de empresa
 

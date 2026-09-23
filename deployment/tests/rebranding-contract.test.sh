@@ -12,11 +12,11 @@ grep -Fq 'app_display_name: AlgoCredito' "$ROOT/deployment/ansible/site.yml"
 grep -Fq 'APP_DISPLAY_NAME={{ app_display_name | quote }}' \
   "$ROOT/deployment/env/app.env.j2"
 grep -Fq "default('AlgoCredito')" \
-  "$ROOT/outputs/algocredito-backend/src/core/config/environment.ts"
+  "$ROOT/backend/src/core/config/environment.ts"
 grep -Fq "normalized === 'AlgoCredito' ? 'AlgoCredito'" \
-  "$ROOT/outputs/algocredito-backend/src/core/config/environment.ts"
+  "$ROOT/backend/src/core/config/environment.ts"
 grep -Fq "signal('AlgoCredito')" \
-  "$ROOT/outputs/algocredito-frontend/src/app/core/brand.service.ts"
+  "$ROOT/frontend/src/app/core/brand.service.ts"
 
 # Una instalación nueva resuelve el nombre real de unidad que verá systemctl.
 TEMP_ROOT="$(mktemp -d)"

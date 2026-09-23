@@ -11,12 +11,12 @@ const backendRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..'
 );
-const workspaceRoot = path.resolve(backendRoot, '..', '..');
+const workspaceRoot = path.resolve(backendRoot, '..');
 const read = (file: string) =>
   readFileSync(path.join(backendRoot, file), 'utf8');
 const migration = readFileSync(
   path.join(
-    workspaceRoot, 'outputs', 'algocredito-database',
+    workspaceRoot, 'database',
     'algocredito_upgrade_075_notification_retention.sql'
   ),
   'utf8'

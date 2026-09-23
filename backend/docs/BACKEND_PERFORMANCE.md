@@ -40,7 +40,7 @@ true)` es local a la transacción y se cierra con COMMIT/ROLLBACK.
 
 ```bash
 # Empresa con volumen (ver DATABASE_PERFORMANCE.md §2).
-cd outputs/algocredito-backend
+cd backend
 API_RATE_LIMIT_MAX=10000 API_RATE_LIMIT_WINDOW_MS=10000 \
 APP_BENCH_TENANT=<uuid> APP_BENCH_OUT=/tmp/http.json npm run bench:http
 ```
@@ -57,7 +57,7 @@ sobrepagada, la clave repetida produjo un solo pago.
 
 Volumen: empresa de 20 000 clientes, 30 000 préstamos, 360 000 cuotas,
 168 000 pagos; 16 clientes concurrentes; misma máquina para Node y
-PostgreSQL. Los JSON quedan en `outputs/algocredito-database/perf/http-*.json`.
+PostgreSQL. Los JSON quedan en `database/perf/http-*.json`.
 
 ### Resultados (16 clientes concurrentes; antes → después)
 
@@ -269,7 +269,7 @@ las métricas de §11; ambos se documentan y no afectan a la integridad.
   pool (total/ocioso/en espera/fallos ociosos), transacciones lentas, retardo
   del bucle de eventos p50/p99/máx, memoria.
 - Servidor PostgreSQL: `pg_stat_statements` y los scripts de
-  `outputs/algocredito-database/ops/`.
+  `database/ops/`.
 
 ## 12. Diagnóstico de un endpoint lento
 

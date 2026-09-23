@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const raiz = new URL('../', import.meta.url);
 const frontend = (ruta: string) =>
-  readFileSync(new URL(`../algocredito-frontend/src/app/features/${ruta}`, raiz), 'utf8');
+  readFileSync(new URL(`../frontend/src/app/features/${ruta}`, raiz), 'utf8');
 
 /*
  * Toda acción importante confirma antes de aplicarse.
@@ -71,7 +71,7 @@ for (const [ruta, metodo, porque] of ACCIONES) {
 
 test('el diálogo de confirmación distingue lo destructivo', () => {
   const servicio = readFileSync(
-    new URL('../algocredito-frontend/src/app/core/confirmation.service.ts', raiz), 'utf8'
+    new URL('../frontend/src/app/core/confirmation.service.ts', raiz), 'utf8'
   );
   // Sin un tono aparte, anular un pago se vería igual que guardar un filtro.
   assert.match(servicio, /tone\?: 'primary' \| 'danger'/);

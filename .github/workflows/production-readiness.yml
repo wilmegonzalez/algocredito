@@ -1,0 +1,68 @@
+name: Production Readiness Gate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'deployment/**'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'database/**'
+      - '.github/workflows/production-readiness.yml'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  clean-debian-install:
+    name: Debian ${{ matrix.debian }} clean install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: ['12', '13']
+    concurrency:
+      group: production-readiness-${{ github.ref }}-${{ matrix.debian }}
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install signed-image QEMU tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qemu-system-x86 qemu-utils cloud-image-utils \
+            debian-cloud-keyring debian-archive-keyring gpgv
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 0666 /dev/kvm
+          fi
+
+      - name: Cache verified Debian cloud image
+        uses: actions/cache@v4
+        with:
+          path: .cache/production-readiness
+          key: debian-${{ matrix.debian }}-genericcloud-${{ runner.arch }}-v1
+
+      - name: Run real clean-install gate
+        run: |
+          bash deployment/tests/production-vm-e2e.sh \
+            --debian '${{ matrix.debian }}' \
+            --hostname 'algocredito-debian-${{ matrix.debian }}.example.test' \
+            --keep
+
+      - name: Upload VM diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-readiness-debian-${{ matrix.debian }}-diagnostics
+          path: |
+            /tmp/algocredito-vm-${{ matrix.debian }}.*/serial.log
+            /tmp/algocredito-vm-${{ matrix.debian }}.*/guest-*.log
+            /tmp/algocredito-vm-${{ matrix.debian }}.*/qemu.out
+          if-no-files-found: ignore
+          retention-days: 7

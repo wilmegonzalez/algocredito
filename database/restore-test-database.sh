@@ -56,7 +56,7 @@ database_of_url() {
 [[ "$DATABASE" =~ ^[a-z][a-z0-9_]*_test$ ]] \
   || fail "«${DATABASE}» no se llama como una base de pruebas (tiene que terminar en _test)." 64
 
-APP_ENV="$SCRIPT_DIR/../algocredito-backend/.env"
+APP_ENV="$SCRIPT_DIR/../backend/.env"
 DEVELOPMENT_URL="${DATABASE_URL:-}"
 if [[ -z "$DEVELOPMENT_URL" && -r "$APP_ENV" ]]; then
   DEVELOPMENT_URL="$(sed -nE 's/^DATABASE_URL=[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' "$APP_ENV" | head -1)"

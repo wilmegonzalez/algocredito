@@ -188,7 +188,7 @@ pagos ni resultados cerrados.
 ## Verificación
 
 ```bash
-cd outputs/algocredito-database
+cd database
 
 /Library/PostgreSQL/15/bin/psql \
   "postgresql://algocredito:algocredito_dev@localhost:5432/algocredito" \

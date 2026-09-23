@@ -6,8 +6,8 @@ import { InAppNotificationChannel } from '../src/modules/notifications/notificat
 import { reportData } from '../src/modules/reports/reports.repository.js';
 
 const root = new URL('../', import.meta.url);
-const frontend = new URL('../../algocredito-frontend/src/app/', import.meta.url);
-const database = new URL('../../algocredito-database/', import.meta.url);
+const frontend = new URL('../../frontend/src/app/', import.meta.url);
+const database = new URL('../../database/', import.meta.url);
 
 function source(path: string, base = root): string {
   return readFileSync(new URL(path, base), 'utf8');

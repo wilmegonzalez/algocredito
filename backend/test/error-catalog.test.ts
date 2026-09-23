@@ -56,7 +56,7 @@ test('el catálogo cubre todo código que las migraciones pueden levantar', asyn
   const { readdirSync, readFileSync } = await import('node:fs');
   const path = await import('node:path');
   const { DATABASE_GUARD_MESSAGES } = await import('../src/core/http/database-guard-catalog.js');
-  const dir = path.resolve(import.meta.dirname, '../../algocredito-database');
+  const dir = path.resolve(import.meta.dirname, '../../database');
   const codes = new Set<string>();
   for (const file of readdirSync(dir)) {
     if (!/^algocredito_upgrade_\d+.*\.sql$/.test(file)) continue;

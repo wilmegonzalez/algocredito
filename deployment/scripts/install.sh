@@ -182,7 +182,7 @@ elif [[ ! -r "$CONFIG_FILE" ]]; then
   echo "  o pasa las respuestas con --answers RUTA." >&2
   exit 66
 fi
-[[ -f "$PROJECT_ROOT/outputs/algocredito-backend/package.json" ]] || {
+[[ -f "$PROJECT_ROOT/backend/package.json" ]] || {
   echo "Ejecuta desde el proyecto completo de AlgoCredito." >&2
   exit 66
 }
@@ -820,9 +820,9 @@ fi
 RELEASE_HASH="$(
   cd "$PROJECT_ROOT"
   find \
-    outputs/algocredito-backend \
-    outputs/algocredito-frontend \
-    outputs/algocredito-database \
+    backend \
+    frontend \
+    database \
     deployment \
     -type f \
     ! -path '*/node_modules/*' \
@@ -850,7 +850,7 @@ RELEASE_ID="$PACKAGE_VERSION-$RELEASE_HASH"
 # salud, asi que tiene que salir de los archivos y no de un numero escrito a
 # mano, que se queda viejo en cuanto se anade una migracion.
 LATEST_SCHEMA_VERSION="$(
-  ls "$PROJECT_ROOT/outputs/algocredito-database" |
+  ls "$PROJECT_ROOT/database" |
     sed -nE 's/^algocredito_upgrade_0*([0-9]+).*\.sql$/\1/p' |
     sort -n | tail -1
 )"

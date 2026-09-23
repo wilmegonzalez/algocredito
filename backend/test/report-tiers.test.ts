@@ -19,7 +19,7 @@ const catalogo = fs.readFileSync(
 );
 const niveles = fs.readFileSync(
   path.join(
-    raiz, '..', 'algocredito-frontend',
+    raiz, '..', 'frontend',
     'src/app/features/reports/domain/report-tiers.ts'
   ),
   'utf8'

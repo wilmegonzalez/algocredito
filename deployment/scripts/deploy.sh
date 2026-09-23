@@ -429,14 +429,14 @@ sudo -u "$APP_USER" test -r "$FILE_STORAGE_ROOT" \
   || fail "El usuario $APP_USER no puede leer y escribir FILE_STORAGE_ROOT."
 
 for source_file in \
-  "$PROJECT_ROOT/outputs/algocredito-backend/package-lock.json" \
-  "$PROJECT_ROOT/outputs/algocredito-frontend/package-lock.json" \
-  "$PROJECT_ROOT/outputs/algocredito-database/algocredito_baseline.json"; do
+  "$PROJECT_ROOT/backend/package-lock.json" \
+  "$PROJECT_ROOT/frontend/package-lock.json" \
+  "$PROJECT_ROOT/database/algocredito_baseline.json"; do
   [[ -f "$source_file" ]] || fail "Fuente incompleta: $source_file"
 done
 
 BASELINE_SOURCE_ARTIFACT="$(python3 - \
-  "$PROJECT_ROOT/outputs/algocredito-database/algocredito_baseline.json" <<'PY'
+  "$PROJECT_ROOT/database/algocredito_baseline.json" <<'PY'
 import json
 import sys
 with open(sys.argv[1], encoding='utf-8') as stream:
@@ -444,7 +444,7 @@ with open(sys.argv[1], encoding='utf-8') as stream:
 PY
 )"
 [[ "$BASELINE_SOURCE_ARTIFACT" =~ ^algocredito_baseline_v[0-9]{3,}\.backup$ \
-   && -f "$PROJECT_ROOT/outputs/algocredito-database/$BASELINE_SOURCE_ARTIFACT" ]] \
+   && -f "$PROJECT_ROOT/database/$BASELINE_SOURCE_ARTIFACT" ]] \
   || fail "El manifiesto apunta a un baseline ausente o inválido."
 
 nginx -t >/dev/null 2>&1 || fail "Configuración Nginx inválida."
@@ -478,9 +478,9 @@ source_size_kib="$(
     --exclude=dist \
     --exclude=.angular \
     --exclude=var \
-    "$PROJECT_ROOT/outputs/algocredito-backend" \
-    "$PROJECT_ROOT/outputs/algocredito-frontend" \
-    "$PROJECT_ROOT/outputs/algocredito-database" |
+    "$PROJECT_ROOT/backend" \
+    "$PROJECT_ROOT/frontend" \
+    "$PROJECT_ROOT/database" |
     awk '{ total += $1 } END { print total }'
 )"
 release_free_kib="$(df -Pk "$RELEASE_ROOT" | awk 'NR == 2 { print $4 }')"
@@ -501,16 +501,16 @@ STAGE="identificacion_release"
 package_version="$(app_require_consistent_version "$PROJECT_ROOT")" \
   || fail "Un package-lock declara una versión distinta de su package.json."
 frontend_version="$(
-  app_component_version "$PROJECT_ROOT/outputs/algocredito-frontend"
+  app_component_version "$PROJECT_ROOT/frontend"
 )"
 [[ "$frontend_version" == "$package_version" ]] \
   || echo "Versiones independientes: backend $package_version, frontend $frontend_version."
 source_hash="$(
   cd "$PROJECT_ROOT"
   find \
-    outputs/algocredito-backend \
-    outputs/algocredito-frontend \
-    outputs/algocredito-database \
+    backend \
+    frontend \
+    database \
     -type f \
     ! -path '*/node_modules/*' \
     ! -path '*/dist/*' \
@@ -540,8 +540,8 @@ component_hash() {
     sha256sum |
     awk '{print $1}'
 }
-FRONTEND_SOURCE_HASH="$(component_hash "$PROJECT_ROOT/outputs/algocredito-frontend")"
-DATABASE_SOURCE_HASH="$(component_hash "$PROJECT_ROOT/outputs/algocredito-database")"
+FRONTEND_SOURCE_HASH="$(component_hash "$PROJECT_ROOT/frontend")"
+DATABASE_SOURCE_HASH="$(component_hash "$PROJECT_ROOT/database")"
 # `--version` es opcional y etiqueta el release; no reescribe la versión del
 # código.
 #
@@ -599,9 +599,9 @@ STAGE="staging"
 # directorio ni identidad.
 STAGING_ROOT="$BUILD_ROOT/tmp/deploy-$DEPLOYMENT_ID"
 install -d -o "$BUILD_USER" -g "$BUILD_GROUP" -m 0750 \
-  "$STAGING_ROOT/outputs/algocredito-backend" \
-  "$STAGING_ROOT/outputs/algocredito-frontend" \
-  "$STAGING_ROOT/outputs/algocredito-database" \
+  "$STAGING_ROOT/backend" \
+  "$STAGING_ROOT/frontend" \
+  "$STAGING_ROOT/database" \
   "$STAGING_ROOT/deployment"
 # ---------------------------------------------------------------------------
 # Lo que NO viaja al servidor.
@@ -621,21 +621,21 @@ rsync -a --delete \
   --exclude .git --exclude .DS_Store --exclude coverage --exclude .angular \
   --exclude '*.backup' --exclude 'archive/' --exclude '*.dump' \
   --exclude '*.pem' --exclude '*.key' --exclude '.env.*' \
-  "$PROJECT_ROOT/outputs/algocredito-backend/" \
-  "$STAGING_ROOT/outputs/algocredito-backend/"
+  "$PROJECT_ROOT/backend/" \
+  "$STAGING_ROOT/backend/"
 if [[ "$REUSE_FRONTEND" != "true" ]]; then
   rsync -a --delete \
     --exclude node_modules --exclude dist --exclude .env --exclude var \
     --exclude .git --exclude .DS_Store --exclude coverage --exclude .angular \
     --exclude '*.backup' --exclude 'archive/' --exclude '*.dump' \
     --exclude '*.pem' --exclude '*.key' --exclude '.env.*' \
-    "$PROJECT_ROOT/outputs/algocredito-frontend/" \
-    "$STAGING_ROOT/outputs/algocredito-frontend/"
+    "$PROJECT_ROOT/frontend/" \
+    "$STAGING_ROOT/frontend/"
 else
   # No se recompila, pero una prueba del backend lee el código Angular.
   rsync -a --delete \
-    "$PROJECT_ROOT/outputs/algocredito-frontend/src/" \
-    "$STAGING_ROOT/outputs/algocredito-frontend/src/"
+    "$PROJECT_ROOT/frontend/src/" \
+    "$STAGING_ROOT/frontend/src/"
 fi
 if [[ "$REUSE_DATABASE" != "true" ]]; then
   # `archive/` guarda volcados históricos: 9 MB de datos que no forman parte
@@ -644,8 +644,8 @@ if [[ "$REUSE_DATABASE" != "true" ]]; then
     --include 'algocredito_baseline_v*.backup' \
     --exclude '*.backup' --exclude 'archive/' --exclude '*.dump' \
     --exclude .DS_Store --exclude .git \
-    "$PROJECT_ROOT/outputs/algocredito-database/" \
-    "$STAGING_ROOT/outputs/algocredito-database/"
+    "$PROJECT_ROOT/database/" \
+    "$STAGING_ROOT/database/"
 fi
 # Varias pruebas del backend comprueban que el código y el esquema no se
 # contradigan: leen las migraciones, el cliente móvil y `migrate.sh`. Sin

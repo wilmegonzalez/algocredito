@@ -18,9 +18,9 @@ SKIP_FILES = {
 ROOTS = (
     "AGENTS.md",
     "deployment",
-    "outputs/algocredito-backend",
-    "outputs/algocredito-frontend",
-    "outputs/algocredito-database",
+    "backend",
+    "frontend",
+    "database",
 )
 
 

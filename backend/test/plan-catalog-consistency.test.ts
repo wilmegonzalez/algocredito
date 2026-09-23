@@ -8,13 +8,13 @@ import { OPTIONAL_MODULE_KEYS, TRIAL_DEFAULT_LIMITS } from '../src/modules/subsc
 import { LIVE_LOAN_STATUSES } from '../src/shared/loan-status.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const workspace=path.resolve(root,'..','..');
+const workspace=path.resolve(root,'..');
 const read=(relative:string)=>readFileSync(path.join(workspace,relative),'utf8');
-const migration=read('outputs/algocredito-database/algocredito_upgrade_110_definitive_plans.sql');
-const verify=read('outputs/algocredito-database/algocredito_verify_110_definitive_plans.sql');
-const cleanup=read('outputs/algocredito-database/algocredito_upgrade_112_remove_legacy_plans.sql');
-const cleanupPreflight=read('outputs/algocredito-database/algocredito_preflight_112_remove_legacy_plans.sql');
-const frontendModules=read('outputs/algocredito-frontend/src/app/core/plan-modules.ts');
+const migration=read('database/algocredito_upgrade_110_definitive_plans.sql');
+const verify=read('database/algocredito_verify_110_definitive_plans.sql');
+const cleanup=read('database/algocredito_upgrade_112_remove_legacy_plans.sql');
+const cleanupPreflight=read('database/algocredito_preflight_112_remove_legacy_plans.sql');
+const frontendModules=read('frontend/src/app/core/plan-modules.ts');
 
 test('contrato contiene cuatro códigos internos y externos exactos',()=>{
   assert.deepEqual([...COMMERCIAL_PLAN_CODES],['ESSENTIAL','PROFESSIONAL','ADVANCED','ENTERPRISE']);

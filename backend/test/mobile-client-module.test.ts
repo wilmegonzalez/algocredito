@@ -69,8 +69,8 @@ test('client 360 related resources share tenant and assigned-loan scope', () => 
 
 test('duplicate document conflicts and database tenant isolation stay enforced', () => {
   const errors = source('src/core/http/error.middleware.ts');
-  const migration = source('../algocredito-database/algocredito_upgrade_022_identity_clients_trial_limits.sql');
-  const fullSchema = source('../algocredito-database/algocredito_full.sql');
+  const migration = source('../database/algocredito_upgrade_022_identity_clients_trial_limits.sql');
+  const fullSchema = source('../database/algocredito_full.sql');
 
   assert.match(errors, /CLIENT_DOCUMENT_ALREADY_REGISTERED/);
   assert.match(migration, /clients_tenant_document_key/);

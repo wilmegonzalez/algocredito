@@ -11,7 +11,6 @@ set -Eeuo pipefail
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
 SCRIPTS="$ROOT/deployment/scripts"
-OUTPUTS="$ROOT/outputs"
 
 fail() { echo "FALLO versiones base: $*" >&2; exit 1; }
 pass() { echo "OK: $*"; }
@@ -25,7 +24,7 @@ source "$SCRIPTS/lib/version-floors.sh"
 pass "pisos declarados: PostgreSQL 17, Node.js 24, Angular 22"
 
 # --- El backend habla de los mismos números -------------------------------
-floors_ts="$OUTPUTS/algocredito-backend/src/core/platform-floors.ts"
+floors_ts="$ROOT/backend/src/core/platform-floors.ts"
 [[ -f "$floors_ts" ]] || fail "falta platform-floors.ts en el backend."
 for pair in \
   "POSTGRES_MAJOR_FLOOR $APP_POSTGRES_MAJOR_FLOOR" \
@@ -57,8 +56,8 @@ grep -q 'app_pg_tool_major pg_restore' "$SCRIPTS/migrate.sh" \
 pass "preflight y migrate comprueban PostgreSQL antes de restaurar"
 
 # --- Node y Angular en los package.json ------------------------------------
-node_engine_backend="$(node -p "require('$OUTPUTS/algocredito-backend/package.json').engines.node")"
-node_engine_frontend="$(node -p "require('$OUTPUTS/algocredito-frontend/package.json').engines.node")"
+node_engine_backend="$(node -p "require('$ROOT/backend/package.json').engines.node")"
+node_engine_frontend="$(node -p "require('$ROOT/frontend/package.json').engines.node")"
 for engine in "$node_engine_backend" "$node_engine_frontend"; do
   # El rango se cierra por arriba a propósito: `>=24` deja entrar la 26, que es
   # justo lo que esta decisión quiere evitar durante los próximos años.
@@ -76,11 +75,11 @@ for script in install.sh deploy.sh verify-installation.sh; do
 done
 pass "los guiones del instalador traen Node.js $APP_NODE_MAJOR_FLOOR por omisión"
 
-angular_version="$(node -p "require('$OUTPUTS/algocredito-frontend/package.json').dependencies['@angular/core']")"
+angular_version="$(node -p "require('$ROOT/frontend/package.json').dependencies['@angular/core']")"
 angular_major="$(app_major_version "$angular_version")"
 [[ "$angular_major" == "$APP_ANGULAR_MAJOR_FLOOR" ]] \
   || fail "Angular instalado es $angular_version; se espera la línea $APP_ANGULAR_MAJOR_FLOOR."
-cli_version="$(node -p "require('$OUTPUTS/algocredito-frontend/package.json').devDependencies['@angular/cli']")"
+cli_version="$(node -p "require('$ROOT/frontend/package.json').devDependencies['@angular/cli']")"
 [[ "$(app_major_version "$cli_version")" == "$APP_ANGULAR_MAJOR_FLOOR" ]] \
   || fail "el CLI de Angular es $cli_version y no acompaña a la línea $APP_ANGULAR_MAJOR_FLOOR."
 pass "Angular y su CLI en la línea $APP_ANGULAR_MAJOR_FLOOR"

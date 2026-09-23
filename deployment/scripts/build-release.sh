@@ -54,22 +54,22 @@ if grep -qx "$APP_GROUP" <<< "$(tr ' ' '\n' <<< "$GRUPOS_DE_QUIEN_COMPILA")"; th
   echo "  Eso anula la separación: podría leer el entorno de la aplicación." >&2
   exit 77
 fi
-[[ -f "$SOURCE_ROOT/outputs/algocredito-backend/package-lock.json" ]] || {
+[[ -f "$SOURCE_ROOT/backend/package-lock.json" ]] || {
   echo "No se encontró el backend en la fuente." >&2
   exit 66
 }
-[[ "$REUSE_FRONTEND" == "true" || -f "$SOURCE_ROOT/outputs/algocredito-frontend/package-lock.json" ]] || {
+[[ "$REUSE_FRONTEND" == "true" || -f "$SOURCE_ROOT/frontend/package-lock.json" ]] || {
   echo "No se encontró el frontend en la fuente." >&2
   exit 66
 }
 [[ "$REUSE_DATABASE" == "true" \
-  || -f "$SOURCE_ROOT/outputs/algocredito-database/algocredito_baseline.json" ]] || {
+  || -f "$SOURCE_ROOT/database/algocredito_baseline.json" ]] || {
   echo "No se encontró el baseline PostgreSQL." >&2
   exit 66
 }
 if [[ "$REUSE_DATABASE" != "true" ]]; then
   BASELINE_ARTIFACT="$(python3 - \
-    "$SOURCE_ROOT/outputs/algocredito-database/algocredito_baseline.json" <<'PY'
+    "$SOURCE_ROOT/database/algocredito_baseline.json" <<'PY'
 import json
 import sys
 with open(sys.argv[1], encoding='utf-8') as stream:
@@ -77,7 +77,7 @@ with open(sys.argv[1], encoding='utf-8') as stream:
 PY
 )"
   [[ "$BASELINE_ARTIFACT" =~ ^algocredito_baseline_v[0-9]{3,}\.backup$ \
-     && -f "$SOURCE_ROOT/outputs/algocredito-database/$BASELINE_ARTIFACT" ]] || {
+     && -f "$SOURCE_ROOT/database/$BASELINE_ARTIFACT" ]] || {
     echo "El manifiesto PostgreSQL apunta a un baseline ausente o inválido." >&2
     exit 66
   }
@@ -102,13 +102,13 @@ WORK_DIR="$(mktemp -d "$APP_BUILD_DIR/tmp/build.XXXXXX")"
 # carpeta plana.
 #
 # Varias pruebas del backend comprueban que el código y el esquema digan lo
-# mismo, y para eso leen archivos vecinos: `../../algocredito-database/`,
+# mismo, y para eso leen archivos vecinos: `../../database/`,
 # el código Angular y `../../../deployment/scripts/migrate.sh`. Con
 # el backend copiado en `build.XXXX/backend`, esas rutas apuntaban a un sitio
 # que no existía y `npm test` fallaba con ENOENT en veintisiete pruebas: el
 # despliegue se detenía sin que nada estuviera mal.
-BACKEND_DIR="$WORK_DIR/outputs/algocredito-backend"
-FRONTEND_DIR="$WORK_DIR/outputs/algocredito-frontend"
+BACKEND_DIR="$WORK_DIR/backend"
+FRONTEND_DIR="$WORK_DIR/frontend"
 mkdir -p "$BACKEND_DIR"
 
 # `*local-accounts*` no viaja: es el archivo de cuentas de la máquina de
@@ -119,14 +119,14 @@ mkdir -p "$BACKEND_DIR"
 rsync -a --delete \
   --exclude node_modules --exclude dist --exclude .env --exclude var \
   --exclude '*local-accounts*' \
-  "$SOURCE_ROOT/outputs/algocredito-backend/" "$BACKEND_DIR/"
+  "$SOURCE_ROOT/backend/" "$BACKEND_DIR/"
 
 # Solo lectura para las pruebas: nada de esto se compila ni se publica.
-if [[ -d "$SOURCE_ROOT/outputs/algocredito-database" ]]; then
-  mkdir -p "$WORK_DIR/outputs/algocredito-database"
+if [[ -d "$SOURCE_ROOT/database" ]]; then
+  mkdir -p "$WORK_DIR/database"
   rsync -a --delete \
-    "$SOURCE_ROOT/outputs/algocredito-database/" \
-    "$WORK_DIR/outputs/algocredito-database/"
+    "$SOURCE_ROOT/database/" \
+    "$WORK_DIR/database/"
 fi
 if [[ -d "$SOURCE_ROOT/deployment" ]]; then
   mkdir -p "$WORK_DIR/deployment"
@@ -137,13 +137,13 @@ if [[ "$REUSE_FRONTEND" != "true" ]]; then
   mkdir -p "$FRONTEND_DIR"
   rsync -a --delete \
     --exclude node_modules --exclude dist --exclude .angular --exclude .env \
-    "$SOURCE_ROOT/outputs/algocredito-frontend/" "$FRONTEND_DIR/"
-elif [[ -d "$SOURCE_ROOT/outputs/algocredito-frontend/src" ]]; then
+    "$SOURCE_ROOT/frontend/" "$FRONTEND_DIR/"
+elif [[ -d "$SOURCE_ROOT/frontend/src" ]]; then
   # Aunque no se recompile, una prueba del backend lee el código Angular para
   # comprobar que la interfaz y la API no se contradigan. Se copia solo `src`.
   mkdir -p "$FRONTEND_DIR/src"
   rsync -a --delete \
-    "$SOURCE_ROOT/outputs/algocredito-frontend/src/" "$FRONTEND_DIR/src/"
+    "$SOURCE_ROOT/frontend/src/" "$FRONTEND_DIR/src/"
 fi
 
 (
@@ -278,7 +278,7 @@ if [[ "$REUSE_DATABASE" == "true" ]]; then
   rsync -rlpt --delete \
     "$PREVIOUS_RELEASE/database/" "$RELEASE_DIR/database/"
 else
-  find "$SOURCE_ROOT/outputs/algocredito-database" -maxdepth 1 -type f \
+  find "$SOURCE_ROOT/database" -maxdepth 1 -type f \
     \( -name '*.sql' -o -name 'README.md' -o -name 'algocredito_baseline*' \) \
     -exec cp -p {} "$RELEASE_DIR/database/" \;
 fi

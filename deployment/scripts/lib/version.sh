@@ -100,8 +100,8 @@ PY
 # Devuelve por stdout la versión del producto, que es la del backend.
 app_require_consistent_version() {
   local raiz="$1"
-  local backend="$raiz/outputs/algocredito-backend"
-  local frontend="$raiz/outputs/algocredito-frontend"
+  local backend="$raiz/backend"
+  local frontend="$raiz/frontend"
   local version problemas=0
 
   version="$(app_version_field "$backend/package.json" 'dato.version' || true)"

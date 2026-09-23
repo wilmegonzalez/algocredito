@@ -14,4 +14,4 @@ en la misma máquina y la misma base.
 - `bench-after.json`: esquema 135 y código actual.
 
 El análisis comparado, las causas y los criterios de crecimiento están en
-`../../algocredito-backend/docs/DATABASE_PERFORMANCE.md`.
+`../../backend/docs/DATABASE_PERFORMANCE.md`.

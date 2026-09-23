@@ -18,8 +18,8 @@ import test from 'node:test';
  * mitades: que la migración lo siembre y que el baseline lo conserve.
  */
 
-const databaseRoot = new URL('../../algocredito-database/', import.meta.url).pathname;
-const deploymentRoot = new URL('../../../deployment/', import.meta.url).pathname;
+const databaseRoot = new URL('../../database/', import.meta.url).pathname;
+const deploymentRoot = new URL('../../deployment/', import.meta.url).pathname;
 
 const DOP = ['2000', '1000', '500', '200', '100', '50', '25', '10', '5', '1'];
 

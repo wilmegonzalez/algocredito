@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DATABASE="$ROOT/outputs/algocredito-database"
+DATABASE="$ROOT/database"
 MANIFEST="$DATABASE/algocredito_baseline.json"
 [[ -s "$MANIFEST" ]] || fail "falta algocredito_baseline.json."
 IFS='|' read -r MANIFEST_VERSION ARTIFACT MANIFEST_SHA SCHEMA_SHA < <(

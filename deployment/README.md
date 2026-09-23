@@ -12,6 +12,24 @@ Esta carpeta instala la aplicación completa sobre una VM Debian limpia:
 El instalador es idempotente. Ejecutarlo nuevamente no duplica usuarios,
 servicios, roles PostgreSQL, migraciones ni releases con el mismo contenido.
 
+## Layout del árbol de fuentes
+
+`install.sh`, `deploy.sh` y `build-release.sh` esperan exactamente este layout
+en la raíz del proyecto (y lo reproducen igual en el staging de compilación):
+
+```text
+<PROJECT_ROOT>/
+├── backend/
+├── frontend/
+├── database/
+└── deployment/
+```
+
+Es el único layout soportado. El layout anterior bajo `outputs/` no se detecta
+ni se admite mediante symlinks o carpetas de compatibilidad. Las rutas
+instaladas (`/opt`, `/etc`, `/var/lib`, `/var/backups`, systemd) no dependen de
+este layout.
+
 ## Versiones base
 
 El producto se sostiene sobre tres piezas elegidas por su ciclo de vida, no por
@@ -87,8 +105,8 @@ Es lo primero que leen todos los scripts. Sin ancla, una instalación nueva usa
 - **Los archivos de migración** (`algocredito_upgrade_NNN_*.sql`): el número es
   lo que importa y el parser lo espera así. Renombrarlos invalidaría las
   huellas SHA-256 de todo lo ya aplicado y detendría el despliegue.
-- **Los directorios del repositorio** (`outputs/algocredito-backend`): son
-  rutas de código fuente, no del servidor instalado.
+- **Los directorios del repositorio** (`backend/`, `frontend/`, `database/`,
+  `deployment/`): son rutas de código fuente, no del servidor instalado.
 
 ### Renombrar una instalación existente
 
@@ -1073,8 +1091,8 @@ sudo install -o root -g algocredito -m 0750 \
 ```
 
 `deploy.sh` no se copia: deriva la raíz del proyecto de su propia ubicación y
-necesita `outputs/` como hermano de `deployment/`. Se ejecuta siempre desde el
-árbol de fuentes recién descomprimido:
+necesita `backend/`, `frontend/` y `database/` como hermanos de `deployment/`.
+Se ejecuta siempre desde el árbol de fuentes recién descomprimido:
 
 ```bash
 sudo ./deployment/scripts/deploy.sh --version 1.0.10

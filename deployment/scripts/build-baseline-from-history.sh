@@ -29,7 +29,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DATABASE_DIR="$ROOT/outputs/algocredito-database"
+DATABASE_DIR="$ROOT/database"
 # shellcheck source=lib/migration-policy.sh
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 

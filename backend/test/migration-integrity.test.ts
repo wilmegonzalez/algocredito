@@ -15,7 +15,7 @@ import test from 'node:test';
  * arranca, sirve peticiones y el panel dice que el esquema está al día.
  */
 
-const databaseRoot = new URL('../../algocredito-database/', import.meta.url).pathname;
+const databaseRoot = new URL('../../database/', import.meta.url).pathname;
 
 function upgradeFiles(): string[] {
   return readdirSync(databaseRoot)
@@ -174,7 +174,7 @@ test('la comprobación de esquema mira los huecos, no solo el máximo', () => {
  */
 test('el script de migración compara la huella del archivo aplicado', () => {
   const script = readFileSync(
-    new URL('../../../deployment/scripts/migrate.sh', import.meta.url).pathname,
+    new URL('../../deployment/scripts/migrate.sh', import.meta.url).pathname,
     'utf8'
   );
   assert.match(script, /sha256sum/, 'la huella se calcula con sha256');
@@ -201,7 +201,7 @@ test('el script de migración compara la huella del archivo aplicado', () => {
 
 test('el migrador local no repite upgrades cubiertos por un baseline', () => {
   const script = readFileSync(
-    new URL('../../algocredito-database/migrate-local.sh', import.meta.url).pathname,
+    new URL('../../database/migrate-local.sh', import.meta.url).pathname,
     'utf8'
   );
   assert.match(script, /baseline_cutoff/);
