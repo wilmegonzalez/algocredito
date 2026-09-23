@@ -21,6 +21,7 @@ set -Eeuo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 
 STATUS_PATH="${BACKUP_STATUS_PATH:-$APP_BACKUP_STATUS_FILE}"
+RUNTIME_PRIVILEGES_SQL="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/runtime-privileges.sql"
 
 log() { printf '[restore] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -83,6 +84,31 @@ verify_dump() {
   fi
   pg_restore --list "$dump" > /dev/null \
     || fail "El respaldo no se puede leer; está corrupto."
+}
+
+# ---------------------------------------------------------------------------
+# Extensiones del servidor, no del esquema.
+#
+# pg_stat_statements la instala el superusuario (rol postgresql de Ansible)
+# después de migrar, y pg_dump la incluye en cada respaldo. Restaurar con el
+# rol de migraciones fallaba en esas dos entradas: «permission denied to create
+# extension» si el destino no la tenía, y con --clean «must be owner of
+# extension» si la tenía. pg_restore terminaba con error y la restauración se
+# daba por fallida.
+#
+# Se restaura con una lista del volcado sin la extensión ni su comentario: la
+# del destino, si existe, se conserva intacta; si no existe, la recrea el rol
+# de la aplicación de Ansible. No lleva datos de negocio: sus estadísticas
+# viven en memoria del servidor, no en el volcado.
+# ---------------------------------------------------------------------------
+EXTENSIONES_DEL_SERVIDOR='pg_stat_statements'
+
+lista_de_restauracion() {  # lista_de_restauracion VOLCADO ARCHIVO_LISTA
+  local indice
+  indice="$(pg_restore --list "$1")" || return 1
+  # grep -v devuelve 1 cuando no queda ninguna línea; eso no es un error.
+  grep -vE "^[0-9]+; [0-9]+ [0-9]+ (EXTENSION - |COMMENT - EXTENSION )(${EXTENSIONES_DEL_SERVIDOR})( |\$)" \
+    <<< "$indice" > "$2" || [[ $? -eq 1 ]]
 }
 
 # Sella la prueba de restauración conservando el resto del estado.
@@ -282,9 +308,16 @@ Hacen falta $((necesario / 1024)) MB y quedan $((libre / 1024)) MB."
 pg_restore_de_prueba() {
   case "$MODO_PRUEBA" in
     url)
+      # La conexión explícita puede ser un rol con CREATEDB sin superusuario:
+      # no puede crear pg_stat_statements, así que se restaura sin ella.
       psql "$TARGET_SIN_CLAVE" -X -Atqc 'SELECT 1' >/dev/null || return 1
-      pg_restore --no-owner --no-privileges \
-        --dbname="$(url_con_base "$TARGET_SIN_CLAVE" "$TEST_DATABASE")" "$1"
+      local lista estado=0
+      lista="$(mktemp)"
+      lista_de_restauracion "$1" "$lista" || { rm -f "$lista"; return 1; }
+      pg_restore --no-owner --no-privileges --use-list="$lista" \
+        --dbname="$(url_con_base "$TARGET_SIN_CLAVE" "$TEST_DATABASE")" "$1" || estado=$?
+      rm -f "$lista"
+      return "$estado"
       ;;
     postgres)
       sudo -u postgres pg_restore --no-owner --no-privileges \
@@ -410,16 +443,20 @@ La restauración no está completa: revísalas antes de reabrir el servicio."
 # Una restauración que deja la base sin permisos para la aplicación termina
 # «bien» y el backend arranca con «permission denied for table
 # schema_migrations». Se mira el resultado, no la intención.
+#
+# El booleano sale tal cual, sin `::text`: psql lo imprime como t/f, que es lo
+# que se compara abajo. Con `::text` salía «true» y la comprobación fallaba
+# siempre, también con los privilegios bien repuestos.
 verificar_accesos_posteriores() {
   local rol_runtime="$1" rol_respaldo="$2" resultado
   resultado="$(
     psql "$TARGET_SIN_CLAVE" -X -Atq -F'|' \
       -v runtime="$rol_runtime" -v respaldo="$rol_respaldo" <<'SQL'
 SELECT 'runtime',
-       coalesce(has_table_privilege(:'runtime', 'public.schema_migrations', 'SELECT'), false)::text
+       coalesce(has_table_privilege(:'runtime', 'public.schema_migrations', 'SELECT'), false)
  WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'runtime');
 SELECT 'respaldo',
-       coalesce(has_table_privilege(:'respaldo', 'public.schema_migrations', 'SELECT'), false)::text
+       coalesce(has_table_privilege(:'respaldo', 'public.schema_migrations', 'SELECT'), false)
  WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'respaldo');
 SQL
   )" || { log "AVISO: no se pudieron comprobar los permisos posteriores."; return 0; }
@@ -481,9 +518,16 @@ restaurar_en_destino() {
   read -r -p "Escribe RESTAURAR para continuar: " CONFIRMATION
   [[ "$CONFIRMATION" == "RESTAURAR" ]] || fail "Confirmación incorrecta; nada se tocó."
   exportar_conexion "$TARGET"
-  pg_restore --no-owner --no-privileges --clean --if-exists \
-    --dbname="$TARGET_SIN_CLAVE" "$DUMP" \
-    || fail "La restauración falló."
+  LISTA_RESTAURACION="$(mktemp)"
+  lista_de_restauracion "$DUMP" "$LISTA_RESTAURACION" \
+    || { rm -f "$LISTA_RESTAURACION"; fail "No se pudo leer el índice del respaldo."; }
+  if ! pg_restore --no-owner --no-privileges --clean --if-exists \
+    --use-list="$LISTA_RESTAURACION" \
+    --dbname="$TARGET_SIN_CLAVE" "$DUMP"; then
+    rm -f "$LISTA_RESTAURACION"
+    fail "La restauración falló."
+  fi
+  rm -f "$LISTA_RESTAURACION"
 
   # -----------------------------------------------------------------------
   # Privilegios del usuario de runtime.
@@ -522,20 +566,15 @@ restaurar_en_destino() {
     fail "APP_DB_ROLE no es un identificador PostgreSQL válido: $RUNTIME_ROLE"
   else
     log "Reponiendo privilegios de $RUNTIME_ROLE."
-    psql "$TARGET_SIN_CLAVE" -X -v ON_ERROR_STOP=1 -v app_role="$RUNTIME_ROLE" <<'SQL'
-SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'app_role')
-\gexec
-GRANT USAGE ON SCHEMA public TO :"app_role";
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_role";
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT EXECUTE ON FUNCTIONS TO :"app_role";
-SQL
+    # El mismo SQL que migrate.sh (lib/runtime-privileges.sql): GRANT
+    # generales sin objetos de extensiones y, después, las restricciones
+    # contables de la 124. Una restauración no puede dejar al runtime más
+    # permisos que una migración, ni siquiera hasta el siguiente despliegue.
+    [[ -r "$RUNTIME_PRIVILEGES_SQL" ]] \
+      || fail "Falta $RUNTIME_PRIVILEGES_SQL; la base quedó sin privilegios runtime."
+    psql "$TARGET_SIN_CLAVE" -X -v ON_ERROR_STOP=1 -q -v app_role="$RUNTIME_ROLE" \
+      -f "$RUNTIME_PRIVILEGES_SQL" \
+      || fail "No se pudieron reponer los privilegios de $RUNTIME_ROLE."
     log "Privilegios repuestos."
   fi
 

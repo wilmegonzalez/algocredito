@@ -55,7 +55,6 @@ case "$SUMMARY_FILE" in
 esac
 MIGRATION_DETAIL_LOG="$MIGRATION_LOG_DIR/migration-$MIGRATION_RUN_ID.log"
 MIGRATION_DIAGNOSTIC_COMMAND="sudo $0 --diagnose $DATABASE_DIR"
-PRIVILEGES_SQL=""
 VERSION_ERROR=""
 
 # Versión registrada en el ledger; 0 si la base todavía no tiene ledger.
@@ -93,7 +92,6 @@ cleanup() {
       echo "No se pudo escribir resumen sanitizado de migraciones." >&2
     fi
   fi
-  [[ -z "$PRIVILEGES_SQL" ]] || rm -f "$PRIVILEGES_SQL"
   [[ -z "$VERSION_ERROR" ]] || rm -f "$VERSION_ERROR"
   unset MIGRATION_DATABASE_URL DATABASE_URL APP_DB_ROLE
   exit "$status"
@@ -939,55 +937,20 @@ fi
 
 echo "Aplicando privilegios mínimos al usuario runtime..."
 MIGRATION_FAILED_STAGE="privileges_failed"
-PRIVILEGES_SQL="$(mktemp "$MIGRATION_LOG_DIR/.privileges.XXXXXX.sql")"
-chmod 0600 "$PRIVILEGES_SQL"
-cat > "$PRIVILEGES_SQL" <<'SQL'
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-SELECT format(
-  'GRANT CONNECT ON DATABASE %I TO %I',
-  current_database(),
-  :'app_role'
-)
-\gexec
-GRANT USAGE ON SCHEMA public TO :"app_role";
-REVOKE ALL ON FUNCTION internal_platform_tenant_ids_v074(
-  text,text,text,text,text,integer,integer
-) FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_role";
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO :"app_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT EXECUTE ON FUNCTIONS TO :"app_role";
--- 124: el estado de los períodos contables y su rastro solo cambian por el
--- flujo formal (funciones SECURITY DEFINER del dueño del esquema). El rol
--- runtime consulta e inserta períodos, pero no los actualiza ni escribe el
--- rastro, y no invoca la transición técnica interna. Un esquema anterior a
--- la 124 no tiene esos objetos: se comprueba antes de retirar.
-SELECT format('REVOKE UPDATE, DELETE ON accounting_periods FROM %I', :'app_role')
- WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'accounting_period_close_124')
-\gexec
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions FROM %I', :'app_role')
- WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'accounting_period_close_124')
-\gexec
-SELECT format('REVOKE EXECUTE ON FUNCTION accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb) FROM %I', :'app_role')
- WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'accounting_period_transition_124')
-\gexec
-SQL
-
+# El SQL vive en lib/runtime-privileges.sql, compartido con restore.sh: una
+# restauración tiene que dejar exactamente las mismas restricciones.
+PRIVILEGES_SQL_FILE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/runtime-privileges.sql"
+[[ -r "$PRIVILEGES_SQL_FILE" ]] || {
+  MIGRATION_OUTCOME="privileges_failed"
+  echo "Falta $PRIVILEGES_SQL_FILE. Release no activado." >&2
+  exit 70
+}
 if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
-  "${PSQL[@]}" -v app_role="$APP_DB_ROLE" -f "$PRIVILEGES_SQL"; then
-  rm -f "$PRIVILEGES_SQL"
-  PRIVILEGES_SQL=""
+  "${PSQL[@]}" -v app_role="$APP_DB_ROLE" -f "$PRIVILEGES_SQL_FILE"; then
   MIGRATION_OUTCOME="privileges_failed"
   echo "Falló aplicación de privilegios runtime. Release no activado." >&2
   exit 70
 fi
-rm -f "$PRIVILEGES_SQL"
-PRIVILEGES_SQL=""
 
 MIGRATION_FAILED_STAGE="runtime_privileges_verification_failed"
 if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \

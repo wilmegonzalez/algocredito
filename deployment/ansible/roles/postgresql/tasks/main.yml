@@ -89,7 +89,7 @@
 # librería al cargarse, y la librería solo se carga al arrancar. En una
 # instalación limpia, fijarlo junto a shared_preload_libraries fallaba con
 # «unrecognized configuration parameter pg_stat_statements.track». Se fija
-# después del reinicio y de crear la extensión.
+# después del reinicio, cuando la librería ya está cargada.
 # ---------------------------------------------------------------------------
 - name: Calcular memoria PostgreSQL según la máquina
   ansible.builtin.set_fact:
@@ -219,19 +219,9 @@
   become_user: postgres
   when: app_database_mode == "local"
 
-# La extensión de estadísticas de consultas la crea el superusuario: el rol de
-# migraciones no tiene permiso para extensiones y no debe tenerlo.
-- name: Habilitar pg_stat_statements en la base
-  community.postgresql.postgresql_ext:
-    name: pg_stat_statements
-    db: "{{ app_db_name }}"
-    state: present
-  become_user: postgres
-  when: app_database_mode == "local"
-
-# Solo ahora existe el parámetro: la librería está cargada y la extensión
-# creada. Es de contexto superuser, así que basta la recarga que hace
-# postgresql_set; no necesita otro reinicio.
+# El parámetro lo registra la librería al cargarse, no la extensión: basta con
+# que esté precargada (comprobado arriba). Es de contexto superuser, así que
+# basta la recarga que hace postgresql_set; no necesita otro reinicio.
 - name: Registrar todas las sentencias en pg_stat_statements
   community.postgresql.postgresql_set:
     name: pg_stat_statements.track
@@ -239,6 +229,42 @@
     login_db: postgres
   become_user: postgres
   when: app_database_mode == "local"
+
+# La extensión NO se crea aquí. Crearla en la base de la aplicación antes de
+# migrar deja dos vistas en `public` (pg_stat_statements y
+# pg_stat_statements_info) en una base sin schema_migrations, y migrate.sh
+# —con razón— rechaza esa base como instalación limpia
+# (fresh_install_policy_rejected). La crea el rol de la aplicación después de
+# que migrate.sh restaure el baseline o aplique las migraciones.
+#
+# Una instalación interrumpida con la versión anterior de este rol quedó
+# justamente así: sin ledger y con la extensión. Se retira solo en ese caso
+# —base sin schema_migrations y con pg_stat_statements—, que es deshacer lo que
+# hizo este mismo rol. No se pierde nada: las estadísticas viven en memoria
+# compartida, no en la base. Cualquier otro objeto en `public` sigue
+# bloqueando la instalación en migrate.sh.
+- name: Detectar pg_stat_statements creado antes del baseline
+  community.postgresql.postgresql_query:
+    login_db: "{{ app_db_name }}"
+    query: >-
+      SELECT to_regclass('public.schema_migrations') IS NULL AS sin_ledger,
+             EXISTS (SELECT 1 FROM pg_extension
+                      WHERE extname = 'pg_stat_statements') AS con_extension
+  become_user: postgres
+  register: app_postgresql_pgss_state
+  changed_when: false
+  when: app_database_mode == "local"
+
+- name: Retirar pg_stat_statements de una base sin ledger
+  community.postgresql.postgresql_ext:
+    name: pg_stat_statements
+    login_db: "{{ app_db_name }}"
+    state: absent
+  become_user: postgres
+  when:
+    - app_database_mode == "local"
+    - app_postgresql_pgss_state.query_result[0].sin_ledger | bool
+    - app_postgresql_pgss_state.query_result[0].con_extension | bool
 
 # PostgreSQL concede CONNECT a PUBLIC por defecto: cualquier rol del mismo
 # clúster —incluido el del plano de control— podría conectarse a esta base.

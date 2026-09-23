@@ -29,6 +29,8 @@ bash deployment/tests/deployment-contract.test.sh
 bash deployment/tests/ansible-collections.test.sh
 bash deployment/tests/fresh-install.test.sh
 bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/fresh-install-pgss.test.sh
+bash deployment/tests/restore-extensions.test.sh
 bash deployment/tests/migration-matrix.test.sh
 ```
 

@@ -436,6 +436,20 @@
           Etapa fallida: {{ (app_migration_failed_summary | default({})).failedStage | default('migration_not_started', true) }}
           Diagnóstico seguro: sudo {{ app_scripts_root }}/migrate.sh --diagnose {{ app_app_root }}/releases/{{ app_release_id }}/database
 
+# pg_stat_statements se crea DESPUÉS de migrar. Antes, sus dos vistas en
+# `public` convertían una base nueva en «no limpia» y migrate.sh rechazaba
+# restaurar el baseline. La librería ya está precargada y
+# pg_stat_statements.track fijado por el rol postgresql. La crea el
+# superusuario: el rol de migraciones no tiene permiso para extensiones y no
+# debe tenerlo. En bases existentes ya está y no cambia nada.
+- name: Habilitar pg_stat_statements en la base tras migrar
+  community.postgresql.postgresql_ext:
+    name: pg_stat_statements
+    login_db: "{{ app_db_name }}"
+    state: present
+  become_user: postgres
+  when: app_database_mode == "local"
+
 # Reponer la lectura del respaldo DESPUÉS de migrar, no solo antes.
 #
 # `ALTER DEFAULT PRIVILEGES FOR ROLE <migrador>` solo alcanza a las tablas que

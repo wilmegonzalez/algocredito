@@ -273,8 +273,40 @@ pass "preflight.sh comprueba el anfitrión antes de compilar y distingue aviso d
 # después de una restauración que terminó sin errores.
 RESTORE="$SCRIPTS/restore.sh"
 contains "$RESTORE" "--no-privileges"
-contains "$RESTORE" "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES"
-contains "$RESTORE" "ALTER DEFAULT PRIVILEGES"
+# Los privilegios runtime salen de un único SQL compartido con migrate.sh:
+# restaurar no puede dejar al runtime más permisos que migrar.
+RUNTIME_PRIVILEGES="$SCRIPTS/lib/runtime-privileges.sql"
+contains "$RESTORE" "lib/runtime-privileges.sql"
+contains "$MIGRATE" "lib/runtime-privileges.sql"
+contains "$RUNTIME_PRIVILEGES" "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO %I"
+# Sin tocar objetos de extensiones: pg_stat_statements_reset no concede
+# EXECUTE a PUBLIC y un GRANT sobre todo el esquema fallaba.
+contains "$RUNTIME_PRIVILEGES" "d.deptype = 'e'"
+contains "$RUNTIME_PRIVILEGES" "ALTER DEFAULT PRIVILEGES"
+contains "$RUNTIME_PRIVILEGES" "REVOKE UPDATE, DELETE ON accounting_periods"
+contains "$RUNTIME_PRIVILEGES" "REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions"
+contains "$RUNTIME_PRIVILEGES" "REVOKE EXECUTE ON FUNCTION accounting_period_transition_124"
+before "$RUNTIME_PRIVILEGES" "GRANT EXECUTE ON ROUTINE" "REVOKE UPDATE, DELETE ON accounting_periods"
+# Toda función que una migración retira de PUBLIC se retira también aquí: el
+# baseline y los respaldos se restauran con --no-privileges y perdían ese
+# REVOKE, dejando EXECUTE a PUBLIC en instalaciones nuevas y restauradas.
+while read -r funcion_revocada; do
+  [[ -n "$funcion_revocada" ]] || continue
+  grep -qE "REVOKE ALL ON FUNCTION ${funcion_revocada}\(.*FROM PUBLIC" "$RUNTIME_PRIVILEGES" \
+    || fail "$funcion_revocada se revoca a PUBLIC en una migración pero no en lib/runtime-privileges.sql."
+done < <(
+  for migracion in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
+    sed -E 's/--.*$//' "$migracion"
+  done | tr '\n' ' ' | grep -oiE 'REVOKE[^;]*FROM[[:space:]]+PUBLIC' \
+    | grep -oiE '(FUNCTION|ROUTINE)[[:space:]]+[a-z_0-9]+' | awk '{print $2}' | sort -u
+)
+# Y ninguna copia suelta que pueda volver a separarse.
+for script_con_privilegios in "$RESTORE" "$MIGRATE"; do
+  if grep -qE 'GRANT [A-Z, ]+ ON (ALL |TABLE |ROUTINE |FUNCTION )' <<< "$(grep -vE '^[[:space:]]*#' "$script_con_privilegios")"; then
+    fail "$(basename "$script_con_privilegios") concede privilegios runtime fuera de lib/runtime-privileges.sql."
+  fi
+done
+contains "$RESTORE" "--use-list="
 before "$RESTORE" "pg_restore --no-owner --no-privileges --clean" "Reponiendo privilegios"
 
 # Conceder a un rol adivinado sería peor que no conceder nada.

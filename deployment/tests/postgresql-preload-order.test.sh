@@ -9,9 +9,11 @@
 # «unrecognized configuration parameter "pg_stat_statements.track"».
 #
 # Dos partes:
-#   1. Contrato del rol: el orden es precarga -> reinicio -> extensión -> track,
-#      y el reinicio se decide por lo que el servidor tiene cargado, no solo por
-#      `changed`.
+#   1. Contrato de los roles: en postgresql el orden es precarga -> reinicio
+#      -> comprobación -> track, y el reinicio se decide por lo que el servidor
+#      tiene cargado, no solo por `changed`. La extensión no se crea ahí: la
+#      crea el rol algocredito después de migrate.sh (ver
+#      migrate-empty-database.test.sh).
 #   2. PostgreSQL real, clúster temporal: se reproduce el fallo con el orden
 #      viejo y se ejecuta la secuencia del rol en limpio, repetida (idempotencia)
 #      y tras una ejecución interrumpida antes del reinicio.
@@ -43,20 +45,24 @@ fi
 PRELOAD="$(line_of 'shared_preload_libraries, value: "pg_stat_statements"')"
 RESTART="$(line_of '- name: Reiniciar PostgreSQL tras cambiar escucha o parámetros')"
 CHECK="$(line_of '- name: Comprobar que pg_stat_statements quedó precargado')"
-EXTENSION="$(line_of '- name: Habilitar pg_stat_statements en la base')"
 TRACK="$(line_of 'name: pg_stat_statements.track')"
-for valor in PRELOAD RESTART CHECK EXTENSION TRACK; do
+for valor in PRELOAD RESTART CHECK TRACK; do
   [[ -n "${!valor}" ]] || fail "falta el paso $valor en el rol."
 done
-(( PRELOAD < RESTART && RESTART < CHECK && CHECK < EXTENSION && EXTENSION < TRACK )) \
-  || fail "orden inválido: precarga($PRELOAD) reinicio($RESTART) comprobación($CHECK) extensión($EXTENSION) track($TRACK)."
+(( PRELOAD < RESTART && RESTART < CHECK && CHECK < TRACK )) \
+  || fail "orden inválido: precarga($PRELOAD) reinicio($RESTART) comprobación($CHECK) track($TRACK)."
+# Crear la extensión en la base antes de migrar deja objetos en public y
+# migrate.sh rechaza la instalación limpia.
+if awk '/community.postgresql.postgresql_ext:/{on=1} on && /state: present/{found=1} /^- name:/{on=0} END{exit !found}' "$ROLE"; then
+  fail "el rol postgresql vuelve a crear una extensión en la base antes de migrar."
+fi
 
 RESTART_TASK="$(awk '/^- name: Reiniciar PostgreSQL tras cambiar escucha o parámetros/{on=1; print; next} on && /^- name:/{exit} on' "$ROLE")"
 grep -Fq 'app_postgresql_runtime.query_result[0].pending' <<< "$RESTART_TASK" \
   || fail "el reinicio no considera parámetros pendientes de reinicio."
 grep -Fq "'pg_stat_statements' not in" <<< "$RESTART_TASK" \
   || fail "el reinicio no considera si la librería está cargada."
-info "rol: precarga, reinicio, comprobación, extensión y track en ese orden."
+info "rol: precarga, reinicio, comprobación y track en ese orden; sin extensión antes de migrar."
 
 # ---------------------------------------------------------------------------
 # 2. PostgreSQL real.
@@ -118,23 +124,31 @@ pending_restart() {
   [[ "$(psql_admin postgres -c 'SELECT count(*) FROM pg_settings WHERE pending_restart')" != 0 ]]
 }
 
-# La secuencia del rol. Imprime si hubo reinicio.
+# La secuencia del rol. Deja en RESTARTED si hubo reinicio. Se llama directa,
+# no dentro de $(...): un fail en una subshell no detendría la prueba.
+RESTARTED=false
 role_sequence() {
-  local changed=false rc=0
+  local changed=false rc=0 extensions_before
+  RESTARTED=false
+  extensions_before="$(psql_admin app -c "SELECT count(*) FROM pg_extension WHERE extname = 'pg_stat_statements'")"
   pg_set shared_preload_libraries pg_stat_statements || rc=$?
   [[ $rc -eq 2 ]] && fail "shared_preload_libraries no se pudo leer: $(cat "$WORK_DIR/show.err")"
   [[ $rc -eq 0 ]] && changed=true
   if [[ "$changed" == true ]] || pending_restart || ! preload_running; then
     restart_cluster
-    echo "reinicio"
+    RESTARTED=true
   fi
   preload_running || fail "tras el reinicio pg_stat_statements no está precargado."
-  psql_admin app -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements' >/dev/null
+  # track se fija sin la extensión: la registra la librería precargada.
   rc=0
   pg_set pg_stat_statements.track all || rc=$?
-  [[ $rc -eq 2 ]] && fail "pg_stat_statements.track no existe tras precarga y extensión: $(cat "$WORK_DIR/show.err")"
+  [[ $rc -eq 2 ]] && fail "pg_stat_statements.track no existe con la librería precargada: $(cat "$WORK_DIR/show.err")"
   [[ "$(psql_admin postgres -c 'SHOW pg_stat_statements.track')" == all ]] \
     || fail "pg_stat_statements.track no quedó en all."
+  [[ "$(psql_admin app -c "SELECT count(*) FROM pg_extension WHERE extname = 'pg_stat_statements'")" == "$extensions_before" ]] \
+    || fail "la secuencia del rol postgresql creó la extensión en la base."
+  # Después de migrar, el rol algocredito crea la extensión.
+  psql_admin app -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements' >/dev/null
   psql_admin app -c 'SELECT count(*) FROM pg_stat_statements' >/dev/null \
     || fail "la vista pg_stat_statements no responde."
 }
@@ -151,17 +165,20 @@ info "orden viejo reproducido: unrecognized configuration parameter."
 
 # 2b. Orden del rol en clúster limpio.
 new_cluster limpio
-[[ "$(role_sequence)" == reinicio ]] || fail "la instalación limpia no reinició tras la precarga."
+role_sequence
+[[ "$RESTARTED" == true ]] || fail "la instalación limpia no reinició tras la precarga."
 info "instalación limpia: reinicio, extensión y track=all."
 
 # 2c. Segunda ejecución: nada que reiniciar ni cambiar.
-[[ -z "$(role_sequence)" ]] || fail "la segunda ejecución volvió a reiniciar."
+role_sequence
+[[ "$RESTARTED" == false ]] || fail "la segunda ejecución volvió a reiniciar."
 info "segunda ejecución: idempotente, sin reinicio."
 
 # 2d. Ejecución interrumpida tras escribir la precarga y antes de reiniciar.
 new_cluster interrumpido
 pg_set shared_preload_libraries pg_stat_statements || true
-[[ "$(role_sequence)" == reinicio ]] \
+role_sequence
+[[ "$RESTARTED" == true ]] \
   || fail "tras una ejecución interrumpida no se reinició aunque la librería no estaba cargada."
 info "ejecución interrumpida: se detecta la librería sin cargar y se reinicia."
 
