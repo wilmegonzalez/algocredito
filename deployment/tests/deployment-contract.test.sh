@@ -710,7 +710,7 @@ for componente in backend frontend database deployment; do
 done
 LAYOUT_ANTERIOR="$(
   grep -rnIE "outputs/(algocredito|prestaflow)-|'outputs', '" \
-    "$REPO_ROOT/deployment/scripts" "$REPO_ROOT/deployment/ansible" "$REPO_ROOT/.github" \
+    "$REPO_ROOT/deployment/scripts" "$REPO_ROOT/deployment/ansible" \
     "$REPO_ROOT/backend/test" 2>/dev/null || true
 )"
 [[ -z "$LAYOUT_ANTERIOR" ]] || fail "Rutas al layout outputs/ retirado:

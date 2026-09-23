@@ -5,7 +5,6 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/deployment/scripts/production-readiness.sh"
 HOST_E2E="$ROOT/deployment/tests/production-vm-e2e.sh"
 GUEST_E2E="$ROOT/deployment/tests/production-install-guest.test.sh"
-WORKFLOW="$ROOT/.github/workflows/production-readiness.yml"
 
 fail() { echo "FALLO production readiness: $*" >&2; exit 1; }
 contains() { grep -Fq -- "$2" "$1" || fail "$(basename "$1") no contiene: $2"; }
@@ -40,10 +39,5 @@ contains "$GUEST_E2E" 'command -v "$forbidden"'
 if grep -Eq 'fake|mock|docker|podman' "$HOST_E2E" "$GUEST_E2E"; then
   fail "E2E contiene infraestructura simulada."
 fi
-
-contains "$WORKFLOW" "debian: ['12', '13']"
-contains "$WORKFLOW" 'production-vm-e2e.sh'
-contains "$WORKFLOW" 'push:'
-contains "$WORKFLOW" "- 'v*'"
 
 echo 'OK: Production Readiness Gate y E2E QEMU real cumplen contrato.'

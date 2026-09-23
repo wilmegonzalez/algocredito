@@ -54,14 +54,13 @@ TLS E2E usa CA efímera confiada dentro de VM. No usa Certbot público porque
 Let's Encrypt no puede alcanzar VM detrás de NAT; gate sí valida flujo Certbot
 cuando instalación real lo habilita.
 
-Workflow [production-readiness.yml](../.github/workflows/production-readiness.yml)
-ejecuta matriz Debian 12/13 en QEMU real para pull requests relevantes, tags
-`v*` y ejecuciones manuales. Check debe configurarse como obligatorio antes de
-publicar releases.
+Ejecución manual/local únicamente: no hay CI/CD ni GitHub Actions. Antes de
+publicar una release, quien la publica ejecuta ambos comandos (Debian 12 y 13)
+en un host Linux con QEMU/KVM y conserva el resultado.
 
 ## Incidentes convertidos en gates
 
-| Incidente real | Prueba que lo reproduce | Corrección/gate | Estado esperado CI |
+| Incidente real | Prueba que lo reproduce | Corrección/gate | Estado esperado |
 |---|---|---|---|
 | Node requerido antes del bootstrap | VM comienza sin `node`/`npm`; dry-run primero | lectura de versión sin Node y bootstrap posterior | PASS |
 | Preflight exigía herramientas administradas | dry-run limpio sin PostgreSQL/Ansible | preflight `--install` solo exige bootstrap externo | PASS |
@@ -76,5 +75,6 @@ publicar releases.
 | Timer backup enabled pero roto | gate arranca/valida servicio mediante instalación | enabled + active + ejecución y estado correcto | PASS |
 | UFW podía perder reglas existentes | regla 8443 antes de instalar y después del rerun | tareas aditivas; gate exige regla declarada | PASS |
 
-`PASS` en esta tabla significa condición que workflow debe demostrar. Una
-release no es publicable si falta job Debian 12, Debian 13 o cualquiera falla.
+`PASS` en esta tabla significa condición que la ejecución manual del E2E debe
+demostrar. Una release no es publicable si falta la ejecución Debian 12,
+Debian 13 o cualquiera falla.
