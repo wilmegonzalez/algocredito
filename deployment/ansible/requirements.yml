@@ -1,8 +1,17 @@
 ---
+# Versiones exactas: una instalación repetida tiene que traer el mismo código.
+#
+# community.postgresql >= 3.6.0 es obligatorio con PostgreSQL 17: la 17 renombró
+# pg_database.daticulocale a datlocale, y postgresql_db anterior a 3.6.0 falla
+# con «column "daticulocale" does not exist» en cuanto la base ya existe
+# (segunda pasada del instalador). 3.14.3 es la última de la línea 3.x: sin
+# cambios incompatibles respecto a 3.4.1 y válida con el ansible-core de
+# Debian 12 (2.14) y Debian 13 (2.19). La comprueba
+# deployment/tests/ansible-collections.test.sh.
 collections:
   - name: ansible.posix
     version: "1.5.4"
   - name: community.general
     version: "8.6.0"
   - name: community.postgresql
-    version: "3.4.1"
+    version: "3.14.3"
