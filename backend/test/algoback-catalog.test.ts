@@ -33,13 +33,16 @@ test('catálogo incompleto o duplicado es respuesta inválida', () => {
 });
 
 test('incluye es texto de AlgoCrédito, no autoriza, y modulos desconocido rechaza respuesta', () => {
-  // AlgoBack no publica `incluye`: lo pone el mapper y no concede módulos.
+  // Los textos los pone el mapper; el `incluye` remoto se valida y se ignora.
   const result=normalizeCatalog(remote);
   assert.ok(result.plans[0]!.includedFeatures.length>0);
   assert.deepEqual(result.plans[0]!.enabledModules,[]);
   const conIncluye=structuredClone(remote) as any[];
   conIncluye[0].incluye=['Contabilidad','Caja y conciliación'];
-  assert.equal(responseSchemas.GET_PLANS.safeParse({success:true,data:conIncluye}).success,false);
+  assert.equal(responseSchemas.GET_PLANS.safeParse({success:true,data:conIncluye}).success,true);
+  assert.deepEqual(normalizeCatalog(conIncluye as never).plans[0]!.enabledModules,[]);
+  assert.deepEqual(normalizeCatalog(conIncluye as never).plans[0]!.includedFeatures,
+    result.plans[0]!.includedFeatures);
   const invalid=structuredClone(remote) as any[];
   invalid[1].modulos=['future-module'];
   assert.equal(responseSchemas.GET_PLANS.safeParse({success:true,data:invalid}).success,false);

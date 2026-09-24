@@ -5,7 +5,12 @@ import type { ModuleKey } from '../plan-limits.service.js';
 import { AlgoBackError } from './algoback.errors.js';
 import { EXTERNAL_PLAN_CODES, INCLUDED_FEATURES_BY_EXTERNAL_PLAN } from '../plan-catalog.contract.js';
 
-/** Un plan tal como lo publica AlgoBack en GET /api/w/planes (ya validado). */
+/**
+ * Un plan tal como lo publica AlgoBack en GET /api/w/planes (ya validado).
+ * Solo se leen los campos canónicos: codigo, nombre, moneda, precios, limites
+ * y modulos. Los alias de compatibilidad (plan, precio_mensual,
+ * precio_anual_por_mes, incluye) se validan en el schema y aquí se ignoran.
+ */
 export type RemotePlan = AlgoBackResponse<'GET_PLANS'>['data'][number];
 
 /**

@@ -6,7 +6,10 @@ import { AlgoBackClient, retryAfterMilliseconds } from '../src/modules/subscript
 import { signAlgoBack, operationFingerprint } from '../src/modules/subscriptions/algoback/algoback.signature.js';
 import { AlgoBackError } from '../src/modules/subscriptions/algoback/algoback.errors.js';
 import type { SafeRequestLog } from '../src/modules/subscriptions/algoback/algoback.types.js';
-import { ALGOBACK_PLANS_CONTRACT_FIXTURE } from './fixtures/algoback-plans-contract.fixture.js';
+import {
+  ALGOBACK_PLANS_CONTRACT_FIXTURE,
+  algoBackPlansCurrentResponseFixture
+} from './fixtures/algoback-plans-contract.fixture.js';
 
 // Synthetic secrets only. No real AlgoBack endpoint or account is contacted.
 const secret = 'test-only-hmac-secret-never-use-in-production';
@@ -120,6 +123,20 @@ test('response inválida: error contractual separado de transporte; no retry', a
   const { client } = await fixture(t, (_request, response) => { count++; json(response, { success: true, data: 'bad' }); });
   await assert.rejects(client.request({ ...context, operation: 'GET_PLANS' }),
     (error: AlgoBackError) => error.kind === 'INVALID_RESPONSE');
+  assert.equal(count, 1);
+});
+test('GET_PLANS: acepta la respuesta real actual (contrato canónico + alias coherentes)', async t => {
+  const real = algoBackPlansCurrentResponseFixture();
+  const { client } = await fixture(t, (_request, response) => { json(response, real); });
+  assert.deepEqual(await client.request({ ...context, operation: 'GET_PLANS' }), real);
+});
+test('GET_PLANS: alias incoherente es ALGOBACK_RESPONSE_INVALID, sin retry', async t => {
+  const real = algoBackPlansCurrentResponseFixture();
+  real.data[0]!.precio_mensual = 13;
+  let count = 0;
+  const { client } = await fixture(t, (_request, response) => { count++; json(response, real); });
+  await assert.rejects(client.request({ ...context, operation: 'GET_PLANS' }),
+    (error: AlgoBackError) => error.code === 'ALGOBACK_RESPONSE_INVALID' && error.httpStatus === 200);
   assert.equal(count, 1);
 });
 test('GET_PLANS: HTTP 200 fuera del contrato real es ALGOBACK_RESPONSE_INVALID, sin retry', async t => {

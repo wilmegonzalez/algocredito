@@ -78,8 +78,27 @@ const catalogPlanSchema = z.object({
   }).strict(),
   limites: remoteLimitsSchema,
   modulos: z.array(commercialModuleSchema).max(6)
-    .refine(items => new Set(items).size === items.length, 'DUPLICATE_MODULE_CODE')
+    .refine(items => new Set(items).size === items.length, 'DUPLICATE_MODULE_CODE'),
+  /*
+   * Campos de compatibilidad que AlgoBack publica junto al contrato canónico.
+   * Se declaran uno por uno (el objeto sigue siendo .strict(): cualquier otro
+   * campo invalida la respuesta) y son opcionales, para no depender de que
+   * AlgoBack los mantenga. Si vienen, tienen que decir lo mismo que el campo
+   * canónico; después no se usan: el mapper lee codigo, precios, limites y
+   * modulos. `incluye` es texto comercial; AlgoCrédito usa el suyo
+   * (INCLUDED_FEATURES_BY_EXTERNAL_PLAN) y nunca autoriza con él.
+   */
+  plan: externalPlanSchema.optional(),
+  precio_mensual: decimal.positive().optional(),
+  precio_anual_por_mes: decimal.positive().optional(),
+  incluye: z.array(z.string().trim().min(1).max(200)).max(40).optional()
 }).strict().superRefine((plan, context) => {
+  if ((plan.plan !== undefined && plan.plan !== plan.codigo)
+      || (plan.precio_mensual !== undefined && plan.precio_mensual !== plan.precios.mensual)
+      || (plan.precio_anual_por_mes !== undefined
+          && plan.precio_anual_por_mes !== plan.precios.equivalente_mensual_anual)) {
+    context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_ALIAS_MISMATCH' });
+  }
   const expected = ALGOBACK_PLAN_CONTRACT[plan.codigo];
   const mismatch = plan.nombre !== expected.name
     || plan.precios.mensual !== expected.priceMonthly

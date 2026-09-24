@@ -57,6 +57,15 @@ adicional o repetido, un módulo desconocido o un valor diferente invalida la
 respuesta completa (`ALGOBACK_RESPONSE_INVALID`) y se conserva el último
 catálogo confirmado.
 
+### Campos de compatibilidad
+
+AlgoBack publica hoy, además, `plan`, `precio_mensual`, `precio_anual_por_mes`
+e `incluye`. Están declarados en el schema (sigue siendo estricto) y son
+opcionales. Si vienen, `plan` debe ser igual a `codigo`, `precio_mensual` a
+`precios.mensual` y `precio_anual_por_mes` a `precios.equivalente_mensual_anual`;
+si no, la respuesta es inválida. Después se ignoran: el mapper lee solo los
+campos canónicos. `incluye` se valida como lista de textos y no se usa.
+
 ### Traducción al modelo interno
 
 `algoback-catalog.mapper.ts` traduce cada plan; AlgoBack no devuelve estos

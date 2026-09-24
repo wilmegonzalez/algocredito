@@ -1,7 +1,6 @@
 /**
- * GET /api/w/planes tal como lo publica AlgoBack (contrato centralizado).
- * Sin red ni secretos. `plan`, `precio_*`, límites en español e `incluye` son
- * del modelo interno de AlgoCrédito y NO forman parte de esta respuesta.
+ * GET /api/w/planes con solo el contrato canónico de AlgoBack (codigo,
+ * nombre, moneda, precios, limites, modulos). Sin red ni secretos.
  */
 export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
   success: true,
@@ -43,4 +42,23 @@ export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
 
 export function algoBackPlansContractFixture(): typeof ALGOBACK_PLANS_CONTRACT_FIXTURE {
   return structuredClone(ALGOBACK_PLANS_CONTRACT_FIXTURE);
+}
+
+/**
+ * La respuesta real actual de AlgoBack: el contrato canónico más los alias de
+ * compatibilidad que hoy también envía (plan, precio_mensual,
+ * precio_anual_por_mes e incluye vacío).
+ */
+export function algoBackPlansCurrentResponseFixture() {
+  const value = algoBackPlansContractFixture();
+  return {
+    ...value,
+    data: value.data.map(plan => ({
+      ...plan,
+      plan: plan.codigo,
+      precio_mensual: plan.precios.mensual,
+      precio_anual_por_mes: plan.precios.equivalente_mensual_anual,
+      incluye: [] as string[]
+    }))
+  };
 }
