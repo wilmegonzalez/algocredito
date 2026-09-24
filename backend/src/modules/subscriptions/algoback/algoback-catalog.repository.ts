@@ -262,6 +262,16 @@ export async function isAlgoBackRegistrationTrial(
   return result.rows[0]?.contracted === false;
 }
 
+/** isAlgoBackRegistrationTrial con su propia conexión y la suscripción del tenant. */
+export async function tenantInRegistrationTrial(tenantId: string): Promise<boolean> {
+  return repository.withTenant(tenantId, async client => {
+    const result = await client.query<{ status: string }>(
+      `SELECT status FROM subscriptions WHERE tenant_id = $1`, [tenantId]
+    );
+    return isAlgoBackRegistrationTrial(client, tenantId, result.rows[0]?.status);
+  });
+}
+
 export async function entitlementTarget(tenantId: string): Promise<EntitlementTarget | null> {
   return repository.withTenant(tenantId,async client => {
     const result = await client.query<{

@@ -170,6 +170,55 @@ test('Registro ALGOBACK: alta, AlgoBack caído, reintento, login y recuperación
   assert.ok(login.body.accessToken);
   assert.equal(login.body.subscription?.billingConfirmation, 'PENDING');
 
+  // 3b. Pantalla de Suscripción y escrituras de la cuenta en prueba. Antes
+  //     refreshIfNeeded lanzaba ALGOBACK_ENTITLEMENT_NOT_LINKED (503) porque
+  //     no hay suscripción AlgoBack que refrescar, y la página no cargaba.
+  const { getSubscription } = await import('../src/modules/subscriptions/subscriptions.service.js');
+  const { requireWritableSubscription } = await import('../src/modules/subscriptions/subscription.middleware.js');
+  const { AlgoBackEntitlementService } = await import('../src/modules/subscriptions/algoback/algoback-catalog.service.js');
+  const sinRed = { request: async () => { throw new Error('no debe llamar a AlgoBack'); } } as never;
+  // Configuración AlgoBack ficticia, como en el servidor: el handler crea su
+  // cliente. Apunta a un puerto cerrado; la prueba falla si se usara la red.
+  const algobackConfig = {
+    url: config.ALGOBACK_BILLING_API_BASE_URL, key: config.ALGOBACK_BILLING_API_KEY,
+    secret: config.ALGOBACK_BILLING_HMAC_SECRET
+  };
+  config.ALGOBACK_BILLING_API_BASE_URL = 'http://127.0.0.1:1';
+  config.ALGOBACK_BILLING_API_KEY = 'clave-de-prueba-sin-valor';
+  config.ALGOBACK_BILLING_HMAC_SECRET = 'secreto-de-prueba-sin-valor-alguno-0001';
+  t.after(() => {
+    config.ALGOBACK_BILLING_API_BASE_URL = algobackConfig.url;
+    config.ALGOBACK_BILLING_API_KEY = algobackConfig.key;
+    config.ALGOBACK_BILLING_HMAC_SECRET = algobackConfig.secret;
+  });
+  assert.equal(await new AlgoBackEntitlementService(sinRed).refreshIfNeeded(tenant), null);
+  const owner = await pool.query('SELECT id FROM users WHERE email = $1', [alta.email]);
+  const autenticada = (method: string, path: string) => ({
+    method, path, auth: { tenantId: tenant, userId: owner.rows[0].id, role: 'OWNER' }
+  }) as unknown as Request;
+  const pagina = await new Promise<Captured>((resolve, reject) => {
+    const captured: Captured = { status: 200, body: undefined };
+    const res = {
+      locals: {},
+      status(code: number) { captured.status = code; return res; },
+      json(payload: unknown) { captured.body = payload; resolve(captured); return res; }
+    } as unknown as Response;
+    Promise.resolve(getSubscription(autenticada('GET', '/subscription'), res,
+      (error?: unknown) => error ? reject(error) : resolve(captured))).catch(reject);
+  });
+  assert.equal(pagina.status, 200, JSON.stringify(pagina.body));
+  assert.equal(pagina.body.billingConfirmation, 'PENDING');
+  assert.equal(pagina.body.status, 'TRIALING');
+  const escritura = await new Promise<string>((resolve, reject) => {
+    const res = {
+      locals: {},
+      status(code: number) { return { json: (body: any) => resolve(`${code} ${body?.code}`) }; }
+    } as unknown as Response;
+    Promise.resolve(requireWritableSubscription(autenticada('POST', '/clients'), res,
+      (error?: unknown) => error ? reject(error) : resolve('next'))).catch(reject);
+  });
+  assert.equal(escritura, 'next', 'la cuenta en prueba puede escribir');
+
   // 4. Reintento del mismo registro: misma cuenta, sesión, sin duplicados.
   const reintento = await call(postRegister, '/api/auth/register', alta);
   assert.equal(reintento.status, 200, JSON.stringify(reintento.body));

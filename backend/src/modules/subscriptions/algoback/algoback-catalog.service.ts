@@ -134,6 +134,14 @@ export class AlgoBackEntitlementService {
     }
     if (!target.subscriptionLinkId || !target.externalSubscriptionId) {
       if (target.current && entitlementFreshness(target.current.confirmedAt)!=='EXPIRED') return target.current;
+      /*
+       * Prueba del registro sin nada contratado en AlgoBack: no hay suscripción
+       * remota que refrescar, y eso no es un error. Rigen los cupos de la
+       * prueba local (refreshSubscriptionAccess la marca PENDING). Antes esto
+       * lanzaba ALGOBACK_ENTITLEMENT_NOT_LINKED (503) en GET /subscription y
+       * en cada escritura, y la pantalla de Suscripción no cargaba nunca.
+       */
+      if (!target.current && await persistence.tenantInRegistrationTrial(tenantId)) return null;
       throw new AlgoBackEntitlementError(
         'ALGOBACK_ENTITLEMENT_NOT_LINKED',
         'La suscripción todavía no tiene un vínculo confirmado con AlgoBack.'
