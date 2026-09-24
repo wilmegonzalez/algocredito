@@ -230,6 +230,38 @@ export async function currentEntitlement(
   return result.rows[0] ?? null;
 }
 
+/**
+ * ¿Está el tenant en la prueba del registro, sin nada contratado en AlgoBack?
+ *
+ * El entitlement lo confirma AlgoBack cuando existe una suscripción suya, y
+ * esa suscripción solo nace al contratar un plan. Una empresa recién
+ * registrada —o registrada mientras AlgoBack no respondía— está en su prueba
+ * local (TRIALING, plan TRIAL) y todavía no tiene nada que confirmar.
+ *
+ * Antes se exigía entitlement igualmente: la sesión del registro fallaba con
+ * «La información confirmada de la suscripción no está disponible
+ * temporalmente» después de haber creado usuario y empresa, y el login
+ * posterior fallaba igual, siempre. Para contratar hace falta sesión, así que
+ * la cuenta no salía nunca de ahí.
+ *
+ * Solo cuenta como prueba de registro si NO hay suscripción AlgoBack vinculada:
+ * una suscripción de pago sin entitlement confirmado sigue fallando cerrado.
+ */
+export async function isAlgoBackRegistrationTrial(
+  client: PoolClient,
+  tenantId: string,
+  localStatus: string | null | undefined
+): Promise<boolean> {
+  if (localStatus !== 'TRIALING') return false;
+  const result = await client.query<{ contracted: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM algoback_subscription_links WHERE tenant_id = $1
+     ) AS contracted`,
+    [tenantId]
+  );
+  return result.rows[0]?.contracted === false;
+}
+
 export async function entitlementTarget(tenantId: string): Promise<EntitlementTarget | null> {
   return repository.withTenant(tenantId,async client => {
     const result = await client.query<{

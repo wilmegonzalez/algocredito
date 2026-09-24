@@ -57,6 +57,8 @@ export class AuthPage {
   loading = false;
   selectingTenantId = '';
   error = '';
+  /** Aviso informativo (no error): p. ej. cuenta creada, falta iniciar sesión. */
+  notice = '';
   selection: OrganizationSelection | null = null;
   mfaChallenge: MfaChallenge | null = null;
   mfaSetup: MfaEnrollmentView | null = null;
@@ -177,6 +179,7 @@ export class AuthPage {
     }
     this.loading = true;
     this.error = '';
+    this.notice = '';
     const request: Observable<AuthResponse> = this.setupMode
       ? this.authApi.bootstrap({
         name: this.model.name,
@@ -290,6 +293,16 @@ export class AuthPage {
   }
 
   private handleAuthResponse(response: AuthResponse): void {
+    if ('registered' in response) {
+      // La cuenta quedó creada aunque la sesión no se abrió: se lleva al
+      // inicio de sesión con el usuario escrito, sin presentarlo como error.
+      this.registerMode = false;
+      this.model.identifier = response.username;
+      this.model.password = '';
+      this.error = '';
+      this.notice = response.message;
+      return;
+    }
     if ('requiresOrganizationSelection' in response) {
       this.selection = response;
       return;

@@ -40,17 +40,23 @@ test('grace period conserva acceso hasta su fecha final', () => {
   );
 });
 
-function accessClient(billingAuthority: 'ALGOBACK' | 'LOCAL_LEGACY'): PoolClient {
+function accessClient(
+  billingAuthority: 'ALGOBACK' | 'LOCAL_LEGACY',
+  options: { status?: string; contracted?: boolean } = {}
+): PoolClient {
   return {
     query: async (sql: string) => {
       if (sql.includes('UPDATE subscriptions')) return { rows: [], rowCount: 0 };
       if (sql.includes('FROM subscription_entitlement_snapshots entitlement')) {
         return { rows: [], rowCount: 0 };
       }
+      if (sql.includes('FROM algoback_subscription_links')) {
+        return { rowCount: 1, rows: [{ contracted: options.contracted ?? false }] };
+      }
       return {
         rowCount: 1,
         rows: [{
-          status: 'ACTIVE', billingAuthority,
+          status: options.status ?? 'ACTIVE', billingAuthority,
           trialStartsAt: now.toISOString(), trialEndsAt: null,
           currentPeriodEndsAt: null, planCode: 'LOCAL_HISTORY', planName: 'Local histórico',
           priceMonthly: 999, priceYearly: 9990, currency: 'USD',
@@ -79,6 +85,27 @@ test('ALGOBACK sin entitlement confirmado falla cerrado sin exponer plans local'
       assert.doesNotMatch(visible, /999|LOCAL_HISTORY|accounting|Texto local/);
       return true;
     }
+  );
+});
+
+test('ALGOBACK en la prueba del registro, sin nada contratado: rige la prueba y se marca PENDING', async () => {
+  const access = await refreshSubscriptionAccess(
+    accessClient('ALGOBACK', { status: 'TRIALING', contracted: false }),
+    '00000000-0000-4000-8000-000000000003'
+  );
+  assert.equal(access?.billingConfirmation, 'PENDING');
+  assert.equal(access?.status, 'TRIALING');
+  assert.equal(access?.planRestrictions.scope, 'TRIAL');
+});
+
+test('ALGOBACK con suscripción vinculada y sin entitlement sigue fallando cerrado aunque diga TRIALING', async () => {
+  await assert.rejects(
+    refreshSubscriptionAccess(
+      accessClient('ALGOBACK', { status: 'TRIALING', contracted: true }),
+      '00000000-0000-4000-8000-000000000004'
+    ),
+    (error: unknown) => error instanceof AlgoBackEntitlementError
+      && error.code === 'ALGOBACK_ENTITLEMENT_UNAVAILABLE'
   );
 });
 

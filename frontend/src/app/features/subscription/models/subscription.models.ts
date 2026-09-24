@@ -32,6 +32,11 @@ export interface PlanQuotas {
 
 export interface SubscriptionDetails {
   status: SubscriptionStatus;
+  /**
+   * Confirmación con AlgoBack. `PENDING`: prueba del registro sin nada
+   * contratado todavía; rigen los cupos de la prueba. Ausente con facturación local.
+   */
+  billingConfirmation?: 'CONFIRMED' | 'PENDING';
   trialStartsAt: string;
   trialEndsAt: string | null;
   currentPeriodEndsAt: string | null;

@@ -34,9 +34,13 @@ const FORMULARIO_VALIDO = {
 } as never;
 
 let registros: Record<string, string>[] = [];
+let respuestaRegistro: unknown = RESPUESTA_NEUTRA;
+let sesionesGuardadas = 0;
 
 function crear(): AuthPage {
   registros = [];
+  respuestaRegistro = RESPUESTA_NEUTRA;
+  sesionesGuardadas = 0;
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [AuthPage],
@@ -55,7 +59,7 @@ function crear(): AuthPage {
           }),
           register: (payload: Record<string, string>) => {
             registros.push(payload);
-            return of(RESPUESTA_NEUTRA);
+            return of(respuestaRegistro as never);
           },
           login: () => of(RESPUESTA_NEUTRA),
           bootstrap: () => of(RESPUESTA_NEUTRA)
@@ -65,7 +69,7 @@ function crear(): AuthPage {
         provide: SessionService,
         useValue: {
           takePendingMfaChallenge: () => null,
-          save: () => {},
+          save: () => { sesionesGuardadas += 1; },
           hasPermission: () => true
         }
       },
@@ -137,5 +141,26 @@ describe('alta de empresa', () => {
     await page.submit(FORMULARIO_VALIDO);
 
     expect(espia).not.toHaveBeenCalled();
+  });
+
+  it('cuenta creada sin sesión: lleva al inicio de sesión con el usuario, sin error', async () => {
+    const page = conDatosDeAlta(crear());
+    spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
+    respuestaRegistro = {
+      registered: true,
+      code: 'REGISTRATION_COMPLETED_SIGN_IN_REQUIRED',
+      message: 'Tu cuenta quedó creada. Inicia sesión para continuar.',
+      username: 'algoback'
+    };
+
+    await page.submit(FORMULARIO_VALIDO);
+
+    // La cuenta existe: no se enseña como fallo ni se invita a registrarse otra vez.
+    expect(page.error).toBe('');
+    expect(page.notice).toContain('quedó creada');
+    expect(page.registerMode).toBeFalse();
+    expect(page.model.identifier).toBe('algoback');
+    expect(page.model.password).toBe('');
+    expect(sesionesGuardadas).toBe(0);
   });
 });

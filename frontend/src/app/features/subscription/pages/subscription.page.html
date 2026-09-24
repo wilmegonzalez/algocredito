@@ -119,6 +119,18 @@
         que había que probarlo para saberlo. Se responden las dos cosas que
         importan: no se pierde nada, y hasta contratar no se registran cambios.
       -->
+      <!--
+        Prueba del registro sin nada contratado en AlgoBack. No es un fallo:
+        la cuenta funciona con los cupos de la prueba, y lo que no hay todavía
+        son datos de facturación que mostrar.
+      -->
+      @if (subscription.billingConfirmation === 'PENDING') {
+        <div class="notice info billing-pending" role="status">
+          <strong>Facturación pendiente de confirmar.</strong>
+          Tu cuenta funciona con los cupos de la prueba gratuita. El alta en el
+          sistema de facturación se completa sola; al contratar un plan quedará confirmada.
+        </div>
+      }
       @if (subscription.status === 'TRIALING' && subscription.canWrite) {
         <section class="trial-notice surface">
           <span><lucide-icon [img]="icons.CircleGauge" [size]="18" /></span>

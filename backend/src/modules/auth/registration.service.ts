@@ -1,11 +1,17 @@
 import bcrypt from 'bcryptjs';
-import type { RequestHandler } from 'express';
+import type { Response, RequestHandler } from 'express';
+import type { PoolClient } from 'pg';
 import { createDefaultTenantRoles } from '../../core/security/permissions.js';
 import {
+  createLoginSession,
   createSession,
+  organizationOptions,
+  recordAuthEvent,
   requireInitialDpop,
   sendSession
 } from './auth-flow.service.js';
+import { beginMfaLogin } from '../mfa/mfa.service.js';
+import { withTenant } from '../../core/database/database.js';
 import { audit, slugify } from '../../shared/utils.js';
 import { authRepository as repository } from './auth.repository.js';
 import {
@@ -21,6 +27,110 @@ import { seedDefaultAccounting } from '../accounting/accounting.repository.js';
 import { TRIAL_DURATION_DAYS } from '../subscriptions/plan-limits.service.js';
 import { enqueueJob } from '../operations/operations.repository.js';
 import { provisioningJobKey } from '../subscriptions/algoback/algoback-provisioning.service.js';
+
+type RegisterInput = ReturnType<typeof registerSchema.parse>;
+
+/**
+ * El vínculo con AlgoBack y su job de alta, idempotentes.
+ *
+ * Se llaman dentro de la transacción del registro y otra vez al reconocer un
+ * reintento: un alta anterior que quedó sin vínculo o sin job se completa, y
+ * una que ya los tiene no cambia (ON CONFLICT y clave de idempotencia).
+ * AlgoBack no se llama aquí: el job lo hace después, así que una
+ * indisponibilidad de AlgoBack no puede tumbar el registro.
+ */
+async function scheduleAlgoBackProvisioning(
+  client: PoolClient,
+  input: { tenantId: string; userId: string; data: RegisterInput; documentNumber: string }
+): Promise<void> {
+  if (config.SUBSCRIPTION_BILLING_AUTHORITY !== 'ALGOBACK') return;
+  await client.query(
+    `INSERT INTO algoback_tenant_links(
+       tenant_id,external_reference,provisioning_status,last_stage
+     ) VALUES($1,$1,'WAITING_FISCAL_ID','CREATE_CUSTOMER')
+     ON CONFLICT(tenant_id) DO NOTHING`, [input.tenantId]
+  );
+  await enqueueJob(client, {
+    tenantId: input.tenantId, jobType: 'ALGOBACK_PROVISIONING', payload: {},
+    idempotencyKey: provisioningJobKey({
+      tenantId: input.tenantId, entityType: input.data.customerType,
+      taxIdType: input.data.documentType, taxId: input.documentNumber
+    }),
+    requestedBy: input.userId, maxAttempts: 3
+  });
+}
+
+/**
+ * ¿Es este registro el mismo que ya quedó guardado?
+ *
+ * Mismo correo, mismo usuario, misma identidad fiscal de una empresa de la
+ * que es propietario, y la misma contraseña. Con todo eso, repetir el alta
+ * es de quien la hizo: el caso de una respuesta perdida o de un alta anterior
+ * que falló después de guardar. Si algo no coincide sigue siendo un 409 y no
+ * se revela cuál de los datos pertenece a otra cuenta.
+ */
+async function registeredOwnerFor(
+  data: RegisterInput,
+  documentNumber: string
+): Promise<{ userId: string; tenantId: string } | null> {
+  const found = await repository.query<{
+    id: string; username: string; password_hash: string; is_active: boolean;
+  }>(
+    `SELECT id, username, password_hash, is_active
+       FROM users WHERE lower(btrim(email)) = $1
+      LIMIT 1`,
+    [data.email]
+  );
+  const user = found.rows[0];
+  if (!user?.is_active || user.username.trim().toLowerCase() !== data.username) return null;
+  if (!await bcrypt.compare(data.password, user.password_hash)) return null;
+  for (const organization of await organizationOptions(user.id)) {
+    if (organization.role !== 'OWNER') continue;
+    const same = await repository.query(
+      `SELECT 1 FROM organizations
+        WHERE id = $1 AND identity_declared_at IS NOT NULL
+          AND tax_id_type = $2 AND tax_id = $3`,
+      [organization.id, data.documentType, documentNumber]
+    );
+    if (same.rowCount) return { userId: user.id, tenantId: organization.id };
+  }
+  return null;
+}
+
+/**
+ * Respuesta a un reintento reconocido: la misma que un inicio de sesión con
+ * esas credenciales (MFA, horario y cupos incluidos), nunca un atajo.
+ */
+async function answerRegistrationRetry(
+  res: Response,
+  owner: { userId: string; tenantId: string },
+  data: RegisterInput,
+  documentNumber: string
+): Promise<void> {
+  await withTenant(owner.tenantId, client => scheduleAlgoBackProvisioning(client, {
+    tenantId: owner.tenantId, userId: owner.userId, data, documentNumber
+  }));
+  const mfaChallenge = await beginMfaLogin(
+    owner.userId, owner.tenantId, data.dpopPublicJwk, data.deviceName, data.clientType
+  );
+  if (mfaChallenge) {
+    res.json(mfaChallenge);
+    return;
+  }
+  const session = await createLoginSession(
+    owner.userId, owner.tenantId, 'REGISTRATION_RETRY',
+    data.dpopPublicJwk, data.deviceName, undefined, data.clientType
+  );
+  if (!session) {
+    res.status(403).json({ message: 'Tu acceso a esa empresa ya no está activo.' });
+    return;
+  }
+  await recordAuthEvent(owner.tenantId, owner.userId, 'LOGIN_SUCCESS', {
+    method: 'REGISTRATION_RETRY',
+    deviceName: data.deviceName?.trim().slice(0, 160) || null
+  });
+  sendSession(res, session);
+}
 
 export const postRegister: RequestHandler = async (req, res, next) => {
   try {
@@ -62,6 +172,14 @@ export const postRegister: RequestHandler = async (req, res, next) => {
       );
       if (existing.rows[0].emailExists || existing.rows[0].usernameExists || existing.rows[0].identityExists) {
         await client.query('ROLLBACK');
+        const owner = existing.rows[0].emailExists && existing.rows[0].usernameExists
+          && existing.rows[0].identityExists
+          ? await registeredOwnerFor(data, documentNumber)
+          : null;
+        if (owner) {
+          await answerRegistrationRetry(res, owner, data, documentNumber);
+          return;
+        }
         const code = existing.rows[0].emailExists
           ? 'EMAIL_ALREADY_REGISTERED'
           : existing.rows[0].usernameExists
@@ -187,18 +305,7 @@ export const postRegister: RequestHandler = async (req, res, next) => {
           documentType: data.documentType
         }
       );
-      if (config.SUBSCRIPTION_BILLING_AUTHORITY==='ALGOBACK') {
-        await client.query(
-          `INSERT INTO algoback_tenant_links(
-             tenant_id,external_reference,provisioning_status,last_stage
-           ) VALUES($1,$1,'WAITING_FISCAL_ID','CREATE_CUSTOMER')
-           ON CONFLICT(tenant_id) DO NOTHING`,[tenantId]
-        );
-        await enqueueJob(client,{tenantId,jobType:'ALGOBACK_PROVISIONING',payload:{},
-          idempotencyKey:provisioningJobKey({tenantId,entityType:data.customerType,
-            taxIdType:data.documentType,taxId:documentNumber}),
-          requestedBy:userId,maxAttempts:3});
-      }
+      await scheduleAlgoBackProvisioning(client, { tenantId, userId, data, documentNumber });
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -207,13 +314,32 @@ export const postRegister: RequestHandler = async (req, res, next) => {
       client.release();
     }
 
-    const session = await createSession(userId, tenantId, {
-      dpopPublicJwk: data.dpopPublicJwk,
-      deviceName: data.deviceName,
-      clientType: data.clientType
-    });
+    /*
+     * Desde aquí la cuenta existe. Un fallo al abrir la sesión ya no puede
+     * contestarse como error: el cliente creería que el alta no ocurrió, y el
+     * reintento chocaría con «ya registrado». Se dice la verdad —cuenta
+     * creada, falta iniciar sesión— y el login, o repetir este mismo alta, la
+     * abren.
+     */
+    let session: Awaited<ReturnType<typeof createSession>> = null;
+    try {
+      session = await createSession(userId, tenantId, {
+        dpopPublicJwk: data.dpopPublicJwk,
+        deviceName: data.deviceName,
+        clientType: data.clientType
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error desconocido';
+      console.error(`Registro ${tenantId} guardado; la sesión inicial falló: ${message}`);
+    }
     if (!session) {
-      throw new Error('No fue posible crear la sesión después del registro.');
+      res.status(201).json({
+        registered: true,
+        code: 'REGISTRATION_COMPLETED_SIGN_IN_REQUIRED',
+        message: 'Tu cuenta quedó creada. Inicia sesión para continuar.',
+        username: data.username
+      });
+      return;
     }
     sendSession(res, session, 201);
   } catch (error) {

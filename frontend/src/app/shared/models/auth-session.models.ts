@@ -87,6 +87,12 @@ export interface SubscriptionAccess {
    */
   moduleUpgrades?: Readonly<Record<string, { code: string; name: string }>>;
   /**
+   * Confirmación con AlgoBack. `PENDING`: la empresa está en la prueba del
+   * registro sin nada contratado todavía; rigen los cupos de la prueba.
+   * Ausente cuando la facturación es local.
+   */
+  billingConfirmation?: 'CONFIRMED' | 'PENDING';
+  /**
    * Lo que el plan contratado no incluye, tal como lo decide el backend.
    *
    * La pantalla no deduce nada del estado: si `blockedModules` trae
@@ -154,4 +160,15 @@ export interface OrganizationSelection {
   organizations: OrganizationOption[];
 }
 
-export type AuthResponse = Session | OrganizationSelection | MfaChallenge;
+/**
+ * Registro guardado sin sesión abierta. La cuenta existe: no es un error, y
+ * la pantalla lleva al inicio de sesión con el usuario ya escrito.
+ */
+export interface RegistrationCompleted {
+  registered: true;
+  code: 'REGISTRATION_COMPLETED_SIGN_IN_REQUIRED';
+  message: string;
+  username: string;
+}
+
+export type AuthResponse = Session | OrganizationSelection | MfaChallenge | RegistrationCompleted;

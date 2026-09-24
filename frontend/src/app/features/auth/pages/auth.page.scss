@@ -27,6 +27,7 @@
     .password-field input { padding-right: 48px; }
     .icon-button { position: absolute; right: 7px; top: 6px; width: 38px; height: 38px; border: 0; background: transparent; color: var(--text-neutral-muted); display: grid; place-items: center; cursor: pointer; }
     .wide { width: 100%; margin-top: 5px; }
+    .form-notice { background: var(--bg-info-subtle); border: 1px solid var(--border-info-border); color: var(--text-info-strong); padding: 11px 13px; border-radius: 10px; font-size: 13px; }
     .form-error { background: var(--bg-danger-subtle); border: 1px solid var(--border-danger-border); color: var(--text-danger-strong); padding: 11px 13px; border-radius: 10px; font-size: 13px; }
     .switch-mode { text-align: center; color: var(--text-soft); font-size: 13px; margin-top: 26px; }
     .switch-mode button { border: 0; background: none; color: var(--text-accent-strong); font-weight: 750; cursor: pointer; }

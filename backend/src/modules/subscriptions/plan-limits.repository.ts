@@ -8,6 +8,7 @@ import {
 } from './plan-limits.service.js';
 import {
   currentEntitlement,
+  isAlgoBackRegistrationTrial,
   recommendedExternalPlan
 } from './algoback/algoback-catalog.repository.js';
 import {
@@ -113,8 +114,14 @@ export async function evaluatePlanResource(
     COUNT_SQL[resource],
     [tenantId]
   );
-  if (fila.billing_authority === 'ALGOBACK') {
-    const entitlement = await currentEntitlement(client, tenantId);
+  const entitlement = fila.billing_authority === 'ALGOBACK'
+    ? await currentEntitlement(client, tenantId)
+    : null;
+  // Prueba del registro sin nada contratado en AlgoBack: mandan los cupos de
+  // la prueba local, igual que en la sesión (isAlgoBackRegistrationTrial).
+  const pruebaDeRegistro = fila.billing_authority === 'ALGOBACK' && !entitlement
+    && await isAlgoBackRegistrationTrial(client, tenantId, fila.status);
+  if (fila.billing_authority === 'ALGOBACK' && !pruebaDeRegistro) {
     if (!entitlement || !entitlementAllowsWrites(entitlement)) {
       throw new AlgoBackEntitlementError(
         'ALGOBACK_ENTITLEMENT_UNAVAILABLE',

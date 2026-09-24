@@ -7,6 +7,7 @@ import { isReadOnlyRequest, optionalModuleFor } from './plan-limits.service.js';
 import { cheapestPlanWithModule } from './plan-limits.repository.js';
 import {
   currentEntitlement,
+  isAlgoBackRegistrationTrial,
   recommendedExternalPlan
 } from './algoback/algoback-catalog.repository.js';
 import { entitlementAllowsWrites } from './algoback/algoback-catalog.service.js';
@@ -49,16 +50,23 @@ export async function blockModulesOutsidePlan(
       const result = await client.query<{
         incluido: boolean;
         billingAuthority: 'LOCAL_LEGACY' | 'ALGOBACK';
+        status: string;
       }>(
         `SELECT $2 = ANY(p.included_modules) AS incluido,
-                s.billing_authority AS "billingAuthority"
+                s.billing_authority AS "billingAuthority",
+                s.status
            FROM subscriptions s JOIN plans p ON p.id = s.plan_id
           WHERE s.tenant_id = $1`,
         [auth.tenantId, blocked.key]
       );
       const row = result.rows[0];
-      if (row?.billingAuthority === 'ALGOBACK') {
-        const entitlement = await currentEntitlement(client, auth.tenantId);
+      const entitlement = row?.billingAuthority === 'ALGOBACK'
+        ? await currentEntitlement(client, auth.tenantId)
+        : null;
+      // Prueba del registro sin contrato en AlgoBack: módulos de la prueba local.
+      const pruebaDeRegistro = row?.billingAuthority === 'ALGOBACK' && !entitlement
+        && await isAlgoBackRegistrationTrial(client, auth.tenantId, row.status);
+      if (row?.billingAuthority === 'ALGOBACK' && !pruebaDeRegistro) {
         const incluido = entitlement?.enabledModules.includes(blocked.key) === true;
         return {
           incluido,

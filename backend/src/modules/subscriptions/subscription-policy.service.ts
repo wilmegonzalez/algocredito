@@ -3,6 +3,7 @@ import { devSimulation } from './dev-subscription.service.js';
 import type { PoolClient } from 'pg';
 import {
   currentEntitlement,
+  isAlgoBackRegistrationTrial,
   recommendedExternalPlan
 } from './algoback/algoback-catalog.repository.js';
 import {
@@ -63,6 +64,15 @@ export interface SubscriptionAccess {
    * obligar a desplegar el frontend para que el mensaje deje de mentir.
    */
   moduleUpgrades: Readonly<Record<string, { code: string; name: string }>>;
+  /**
+   * Estado de la confirmación con AlgoBack. Solo existe con autoridad ALGOBACK.
+   *
+   * `PENDING`: la empresa está en la prueba del registro y todavía no contrató
+   * nada en AlgoBack; rigen los cupos y módulos de la prueba local. No es un
+   * error ni un bloqueo: la pantalla lo dice para que se sepa por qué no hay
+   * datos de facturación. `CONFIRMED`: rige el entitlement de AlgoBack.
+   */
+  billingConfirmation?: 'CONFIRMED' | 'PENDING';
   /**
    * Lo que el plan contratado no incluye.
    *
@@ -380,6 +390,9 @@ export async function refreshSubscriptionAccess(
   if (row.billingAuthority !== 'ALGOBACK') return localAccess;
 
   const entitlement = await currentEntitlement(client, tenantId);
+  if (!entitlement && await isAlgoBackRegistrationTrial(client, tenantId, row.status)) {
+    return { ...localAccess, billingConfirmation: 'PENDING' };
+  }
   if (!entitlement) {
     throw new AlgoBackEntitlementError(
       'ALGOBACK_ENTITLEMENT_UNAVAILABLE',
@@ -430,6 +443,7 @@ export async function refreshSubscriptionAccess(
       priceMonthly: entitlement.priceMonthly
     },
     moduleUpgrades: externalModuleUpgrades,
+    billingConfirmation: 'CONFIRMED',
     planRestrictions: {
       active: true,
       blockedModules: blocked,

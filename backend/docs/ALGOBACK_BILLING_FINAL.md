@@ -28,6 +28,27 @@ No hay webhooks AlgoBack. Los comandos, lecturas bajo demanda y jobs existentes
 reconcilian catálogo, suscripción, entitlements e historial. Una indisponibilidad
 de AlgoBack no interrumpe préstamos, pagos de préstamos, caja ni contabilidad.
 
+## Registro y prueba sin contrato en AlgoBack
+
+El registro público crea en una sola transacción usuario, empresa, roles,
+membresía de propietario, prueba local (`TRIALING`, plan `TRIAL`), vínculo
+`algoback_tenant_links` y el job `ALGOBACK_PROVISIONING`. AlgoBack no se llama
+durante el registro: el job da de alta al cliente después, con reintentos.
+
+Mientras la empresa esté en esa prueba y no tenga suscripción AlgoBack
+vinculada (`algoback_subscription_links`), rigen los cupos y módulos de la
+prueba local y la sesión expone `subscription.billingConfirmation = 'PENDING'`.
+Sin esta regla la sesión exigía un entitlement que solo nace al contratar, y
+la cuenta recién creada no podía abrir sesión nunca. Con suscripción AlgoBack
+vinculada, la ausencia de entitlement confirmado sigue fallando cerrado
+(`ALGOBACK_ENTITLEMENT_UNAVAILABLE`) y el estado confirmado es `'CONFIRMED'`.
+
+Repetir el mismo registro (correo, usuario, identidad fiscal y contraseña
+iguales) no crea nada nuevo: se responde como un inicio de sesión (MFA, horario
+y cupos incluidos) y se completan vínculo y job si faltaban. Si la cuenta se
+guardó pero la sesión inicial no pudo abrirse, la respuesta es `201` con
+`REGISTRATION_COMPLETED_SIGN_IN_REQUIRED`, nunca un error.
+
 ## Modos soportados
 
 | Entorno | Autoridad | Proveedor web local | Comportamiento |
