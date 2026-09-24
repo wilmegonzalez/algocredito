@@ -60,7 +60,9 @@ test('TRIAL conserva 1,5,5,1,3, siete días y módulos vacíos',()=>{
 test('autorización no usa textos comerciales',()=>{
   const mapper=readFileSync(new URL('../src/modules/subscriptions/algoback/algoback-catalog.mapper.ts',import.meta.url),'utf8');
   assert.doesNotMatch(mapper,/normalizeLabel|DIRECT_MODULES|todo emprendedor|todo profesional/i);
-  assert.match(mapper,/plan\.modulos \?\? MODULES_BY_EXTERNAL_PLAN\[plan\.plan\]/);
+  // Los módulos salen de `modulos` de AlgoBack, ya validados contra la matriz; sin fallback por texto.
+  assert.match(mapper,/modulos: \[\.\.\.remote\.modulos\]/);
+  assert.doesNotMatch(mapper,/incluye\.(some|includes|find|filter)/);
 });
 
 test('registro y regrant usan TRIAL, no planes comerciales',()=>{

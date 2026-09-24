@@ -18,15 +18,29 @@ export const PLAN_EXTERNAL_MAPPING: Readonly<Record<CommercialPlanCode, External
 };
 
 /**
- * Compatibilidad transitoria de #17 mientras AlgoBack incorpora `modulos`.
- * Depende solo del código contractual; nunca de nombre o textos de `incluye`.
- * TODO(ALGOBACK-MODULES): retirar fallback cuando #17 entregue `modulos` en todos los ambientes.
+ * Módulos de cada plan externo. AlgoBack los publica en `modulos` y se exige
+ * que coincidan con esta matriz; aquí sirven de referencia y al simulador de
+ * desarrollo.
  */
 export const MODULES_BY_EXTERNAL_PLAN: Readonly<Record<ExternalCommercialPlanCode, readonly ModuleKey[]>> = {
   esencial: [],
   profesional: ['collections', 'portfolio', 'cash'],
   avanzado: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll'],
   empresarial: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll']
+};
+
+/**
+ * Lo que la pantalla enumera de cada plan («incluye»). Es texto de
+ * AlgoCrédito: GET /api/w/planes no lo publica y no se le pide. Lo pone el
+ * mapper por código de plan; nunca autoriza nada (eso es `modulos`).
+ */
+export const INCLUDED_FEATURES_BY_EXTERNAL_PLAN: Readonly<Record<ExternalCommercialPlanCode, readonly string[]>> = {
+  esencial: ['Clientes y préstamos', 'Pagos y recibos', 'Seguimiento de mora',
+    'Reportes básicos', 'Aplicación móvil'],
+  profesional: ['Todo lo incluido en Esencial', 'Cobranza avanzada',
+    'Gestión y análisis de cartera', 'Caja y conciliación'],
+  avanzado: ['Todo lo incluido en Profesional', 'Contabilidad', 'Gestión de empleados', 'Nómina'],
+  empresarial: ['Todo lo incluido en Avanzado', 'Capacidad operativa ilimitada', 'Todos los módulos actuales']
 };
 
 export const ALGOBACK_PLAN_CONTRACT = {

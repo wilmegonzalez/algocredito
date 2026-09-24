@@ -52,40 +52,51 @@ const payment = z.object({
   monto_origen: decimal.optional(), moneda_origen: z.enum(['USD', 'DOP']).optional(), tasa: decimal.optional()
 });
 const limit = z.number().int().positive().nullable();
+/*
+ * GET /api/w/planes, tal como lo publica AlgoBack (contrato centralizado, no
+ * se adapta a AlgoCrédito): `codigo`, `precios`, `limites` con claves en
+ * inglés y `modulos`. Estricto en todos los niveles: un campo nuevo o
+ * renombrado es una respuesta inválida (ALGOBACK_RESPONSE_INVALID), no un
+ * valor que se ignora. La traducción al modelo interno vive en el mapper.
+ */
+const remoteLimitsSchema = z.object({
+  users: limit, clients: limit, activeLoans: limit, branches: limit, loanProducts: limit
+}).strict();
+/** Límite remoto -> clave de ALGOBACK_PLAN_CONTRACT. */
+export const REMOTE_LIMIT_KEYS = {
+  users: 'usuarios', clients: 'clientes', activeLoans: 'prestamos_activos',
+  branches: 'sucursales', loanProducts: 'productos'
+} as const satisfies Record<keyof z.infer<typeof remoteLimitsSchema>, string>;
 const catalogPlanSchema = z.object({
-  plan: externalPlanSchema,
+  codigo: externalPlanSchema,
   nombre: z.string().trim().min(1).max(120),
-  precio_mensual: decimal.positive(),
-  precio_anual: decimal.positive(),
-  precio_anual_por_mes: decimal.positive(),
   moneda: z.literal('USD'),
-  limites: z.object({
-    usuarios: limit, clientes: limit, prestamos_activos: limit, sucursales: limit, productos: limit
+  precios: z.object({
+    mensual: decimal.positive(),
+    anual: decimal.positive(),
+    equivalente_mensual_anual: decimal.positive()
   }).strict(),
-  incluye: z.array(z.string().trim().min(1).max(200)).max(40),
+  limites: remoteLimitsSchema,
   modulos: z.array(commercialModuleSchema).max(6)
     .refine(items => new Set(items).size === items.length, 'DUPLICATE_MODULE_CODE')
-    .optional()
 }).strict().superRefine((plan, context) => {
-  const expected = ALGOBACK_PLAN_CONTRACT[plan.plan];
+  const expected = ALGOBACK_PLAN_CONTRACT[plan.codigo];
   const mismatch = plan.nombre !== expected.name
-    || plan.precio_mensual !== expected.priceMonthly
-    || plan.precio_anual !== expected.priceYearly
-    || plan.precio_anual_por_mes !== expected.priceYearlyPerMonth
-    || (Object.keys(expected.limits) as Array<keyof typeof expected.limits>)
-      .some(key => plan.limites[key] !== expected.limits[key]);
+    || plan.precios.mensual !== expected.priceMonthly
+    || plan.precios.anual !== expected.priceYearly
+    || plan.precios.equivalente_mensual_anual !== expected.priceYearlyPerMonth
+    || (Object.keys(REMOTE_LIMIT_KEYS) as Array<keyof typeof REMOTE_LIMIT_KEYS>)
+      .some(key => plan.limites[key] !== expected.limits[REMOTE_LIMIT_KEYS[key]]);
   if (mismatch) context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_CONTRACT_MISMATCH' });
-  if (plan.modulos) {
-    const actual = [...plan.modulos].sort();
-    const modules = [...expected.modules].sort();
-    if (actual.length !== modules.length || actual.some((item, index) => item !== modules[index])) {
-      context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_MODULES_MISMATCH' });
-    }
+  const actual = [...plan.modulos].sort();
+  const modules = [...expected.modules].sort();
+  if (actual.length !== modules.length || actual.some((item, index) => item !== modules[index])) {
+    context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_MODULES_MISMATCH' });
   }
 });
 const catalogDataSchema = z.array(catalogPlanSchema).length(EXTERNAL_PLAN_CODES.length)
   .superRefine((plans, context) => {
-    const codes = plans.map(plan => plan.plan);
+    const codes = plans.map(plan => plan.codigo);
     if (new Set(codes).size !== EXTERNAL_PLAN_CODES.length
         || EXTERNAL_PLAN_CODES.some(code => !codes.includes(code))) {
       context.addIssue({ code: 'custom', message: 'ALGOBACK_CATALOG_INCOMPLETE' });

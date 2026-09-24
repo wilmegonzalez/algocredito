@@ -122,6 +122,28 @@ test('response inválida: error contractual separado de transporte; no retry', a
     (error: AlgoBackError) => error.kind === 'INVALID_RESPONSE');
   assert.equal(count, 1);
 });
+test('GET_PLANS: HTTP 200 fuera del contrato real es ALGOBACK_RESPONSE_INVALID, sin retry', async t => {
+  const fueraDeContrato = [
+    // Formato interno anterior de AlgoCrédito: ya no es lo que publica AlgoBack.
+    { success: true, data: plans.data.map(plan => ({
+      plan: plan.codigo, nombre: plan.nombre, moneda: plan.moneda,
+      precio_mensual: plan.precios.mensual, precio_anual: plan.precios.anual,
+      precio_anual_por_mes: plan.precios.equivalente_mensual_anual,
+      limites: plan.limites, modulos: plan.modulos, incluye: []
+    })) },
+    // Precio distinto del contrato comercial.
+    { success: true, data: plans.data.map((plan, index) =>
+      index === 0 ? { ...plan, precios: { ...plan.precios, mensual: 20 } } : plan) }
+  ];
+  for (const body of fueraDeContrato) {
+    let count = 0;
+    const { client } = await fixture(t, (_request, response) => { count++; json(response, body); });
+    await assert.rejects(client.request({ ...context, operation: 'GET_PLANS' }),
+      (error: AlgoBackError) => error.kind === 'INVALID_RESPONSE'
+        && error.code === 'ALGOBACK_RESPONSE_INVALID' && error.httpStatus === 200);
+    assert.equal(count, 1);
+  }
+});
 test('timeout cancela transporte; POST #1 incierto jamás se reintenta', async t => {
   let count = 0;
   const { client } = await fixture(t, () => { count++; }, { timeoutMs: 40 });

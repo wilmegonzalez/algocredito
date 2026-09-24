@@ -1,36 +1,42 @@
-/** Contrato HTTP externo definitivo de GET /api/w/planes. Sin red ni secretos. */
+/**
+ * GET /api/w/planes tal como lo publica AlgoBack (contrato centralizado).
+ * Sin red ni secretos. `plan`, `precio_*`, límites en español e `incluye` son
+ * del modelo interno de AlgoCrédito y NO forman parte de esta respuesta.
+ */
 export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
   success: true,
   data: [
     {
-      plan: 'esencial', nombre: 'Esencial', precio_mensual: 12,
-      precio_anual: 120, precio_anual_por_mes: 10, moneda: 'USD',
-      limites: { usuarios: 2, clientes: 500, prestamos_activos: 500, sucursales: 1, productos: 3 },
-      modulos: [],
-      incluye: ['Clientes y préstamos', 'Pagos y recibos', 'Seguimiento de mora',
-        'Reportes básicos', 'Aplicación móvil']
+      codigo: 'esencial',
+      nombre: 'Esencial',
+      moneda: 'USD',
+      precios: { mensual: 12, anual: 120, equivalente_mensual_anual: 10 },
+      limites: { users: 2, clients: 500, activeLoans: 500, branches: 1, loanProducts: 3 },
+      modulos: []
     },
     {
-      plan: 'profesional', nombre: 'Profesional', precio_mensual: 24,
-      precio_anual: 240, precio_anual_por_mes: 20, moneda: 'USD',
-      limites: { usuarios: 8, clientes: 5000, prestamos_activos: 5000, sucursales: 5, productos: 15 },
-      modulos: ['collections', 'portfolio', 'cash'],
-      incluye: ['Todo lo incluido en Esencial', 'Cobranza avanzada',
-        'Gestión y análisis de cartera', 'Caja y conciliación']
+      codigo: 'profesional',
+      nombre: 'Profesional',
+      moneda: 'USD',
+      precios: { mensual: 24, anual: 240, equivalente_mensual_anual: 20 },
+      limites: { users: 8, clients: 5000, activeLoans: 5000, branches: 5, loanProducts: 15 },
+      modulos: ['collections', 'portfolio', 'cash']
     },
     {
-      plan: 'avanzado', nombre: 'Avanzado', precio_mensual: 39,
-      precio_anual: 390, precio_anual_por_mes: 32.5, moneda: 'USD',
-      limites: { usuarios: 20, clientes: 15000, prestamos_activos: 15000, sucursales: 12, productos: 40 },
-      modulos: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll'],
-      incluye: ['Todo lo incluido en Profesional', 'Contabilidad', 'Gestión de empleados', 'Nómina']
+      codigo: 'avanzado',
+      nombre: 'Avanzado',
+      moneda: 'USD',
+      precios: { mensual: 39, anual: 390, equivalente_mensual_anual: 32.5 },
+      limites: { users: 20, clients: 15000, activeLoans: 15000, branches: 12, loanProducts: 40 },
+      modulos: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll']
     },
     {
-      plan: 'empresarial', nombre: 'Empresarial', precio_mensual: 69,
-      precio_anual: 690, precio_anual_por_mes: 57.5, moneda: 'USD',
-      limites: { usuarios: null, clientes: null, prestamos_activos: null, sucursales: null, productos: null },
-      modulos: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll'],
-      incluye: ['Todo lo incluido en Avanzado', 'Capacidad operativa ilimitada', 'Todos los módulos actuales']
+      codigo: 'empresarial',
+      nombre: 'Empresarial',
+      moneda: 'USD',
+      precios: { mensual: 69, anual: 690, equivalente_mensual_anual: 57.5 },
+      limites: { users: null, clients: null, activeLoans: null, branches: null, loanProducts: null },
+      modulos: ['collections', 'portfolio', 'cash', 'accounting', 'employees', 'payroll']
     }
   ]
 } as const;
