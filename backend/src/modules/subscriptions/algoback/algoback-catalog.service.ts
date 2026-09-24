@@ -8,6 +8,7 @@ import { AlgoBackError, normalizeAlgoBackError } from './algoback.errors.js';
 import { configuredAlgoBackClient } from './algoback.service.js';
 
 const SYSTEM_CATALOG_CONTEXT='00000000-0000-4000-8000-000000000000';
+const CATALOG_JOIN_POLL_MS=200;
 
 export class AlgoBackEntitlementError extends Error {
   readonly status=503;
@@ -18,7 +19,7 @@ export function catalogFreshness(
   lastSuccessAt:string|null,
   planCount:number,
   now=Date.now(),
-  freshMs=config.ALGOBACK_PLAN_CATALOG_FRESH_MS
+  freshMs=config.ALGOBACK_CATALOG_TTL_SECONDS*1000
 ):CatalogFreshness {
   if (!lastSuccessAt || planCount===0) return 'ABSENT';
   return now-new Date(lastSuccessAt).getTime() <= freshMs ? 'FRESH' : 'STALE';
@@ -71,11 +72,30 @@ export class AlgoBackCatalogService {
     };
   }
 
-  async get(options:{requireFresh?:boolean;correlationId?:string}={}):Promise<CatalogProjection> {
+  /**
+   * Catálogo de planes con last-known-good persistente.
+   *
+   * - Fresco (dentro de ALGOBACK_CATALOG_TTL_SECONDS): se sirve de la base sin
+   *   llamar a AlgoBack.
+   * - Vencido, o `forceRefresh`: se pide a AlgoBack, se valida, se normaliza,
+   *   se persiste y se sirve el nuevo.
+   * - Si ese refresh falla: sin `requireFresh` se sirve el último catálogo
+   *   confirmado (nunca uno inventado); con `requireFresh` se falla cerrado.
+   *
+   * `forceRefresh` + `requireFresh` es lo que usa una operación comercial
+   * (contratar o cambiar de plan): solo sigue con un catálogo que AlgoBack
+   * acaba de confirmar, nunca con el de la caché.
+   */
+  async get(options:{requireFresh?:boolean;forceRefresh?:boolean;correlationId?:string}={}):Promise<CatalogProjection> {
     const current=await this.read();
-    if (current.freshness==='FRESH') return current;
+    if (!options.forceRefresh && current.freshness==='FRESH') return current;
+    const correlationId=options.correlationId ?? randomUUID();
     try {
-      return await this.synchronize(options.correlationId ?? randomUUID());
+      // Quien necesita un catálogo confirmado espera a una sincronización ya
+      // en curso en vez de fallar; una lectura normal no espera a nadie.
+      return options.forceRefresh || options.requireFresh
+        ? await this.synchronizeOrJoin(correlationId,current.lastSuccessAt)
+        : await this.synchronize(correlationId);
     } catch {
       const fallback=await this.read();
       if (!options.requireFresh && fallback.freshness!=='ABSENT') return fallback;
@@ -85,6 +105,39 @@ export class AlgoBackCatalogService {
           ? 'El catálogo de planes no está disponible en este momento.'
           : 'El catálogo de planes necesita una confirmación reciente antes de continuar.'
       );
+    }
+  }
+
+  /**
+   * Sincroniza, o se une a la sincronización que otro proceso ya tiene en
+   * curso (el lease impide dos a la vez). Sirve el resultado de esa otra
+   * solo si terminó con éxito después de `seenSuccessAt`, es decir, si
+   * AlgoBack respondió mientras esta petición esperaba.
+   */
+  private async synchronizeOrJoin(correlationId:string,seenSuccessAt:string|null):Promise<CatalogProjection> {
+    const deadline=Date.now()+catalogLeaseMilliseconds(
+      config.ALGOBACK_BILLING_TIMEOUT_MS,
+      config.ALGOBACK_BILLING_MAX_RETRIES,
+      config.ALGOBACK_BILLING_BACKOFF_MS
+    );
+    const seen=seenSuccessAt ? new Date(seenSuccessAt).getTime() : null;
+    for (;;) {
+      try {
+        return await this.synchronize(correlationId);
+      } catch (error) {
+        if (!(error instanceof AlgoBackError) || error.code!=='ALGOBACK_CATALOG_SYNC_IN_PROGRESS'
+            || Date.now()>=deadline) throw error;
+      }
+      for (;;) {
+        await new Promise(resolve => setTimeout(resolve,CATALOG_JOIN_POLL_MS));
+        const state=await persistence.readCatalogState();
+        const success=state.lastSuccessAt ? new Date(state.lastSuccessAt).getTime() : null;
+        if (success!==null && success!==seen) return this.read();
+        const leaseFree=!state.leaseOwner || !state.leaseExpiresAt
+          || new Date(state.leaseExpiresAt).getTime()<=Date.now();
+        if (leaseFree) break;
+        if (Date.now()>=deadline) throw new AlgoBackError('CONTRACT','ALGOBACK_CATALOG_SYNC_IN_PROGRESS');
+      }
     }
   }
 

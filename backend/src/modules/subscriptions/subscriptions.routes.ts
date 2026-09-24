@@ -2,11 +2,17 @@ import { Router } from 'express';
 import { allowPermission } from '../../core/security/auth.middleware.js';
 import * as controller from './subscriptions.controller.js';
 import * as billing from './billing.controller.js';
+import * as platform from '../platform/platform.controller.js';
 
 export const subscriptionsRouter = Router();
 subscriptionsRouter.post('/subscription/dev-simulation', allowPermission('subscription.manage'), billing.postDevSimulation);
 
 subscriptionsRouter.get('/subscription', allowPermission('subscription.view'), controller.getSubscription);
+subscriptionsRouter.post(
+  '/subscription/plans/refresh',
+  allowPermission('subscription.view'),
+  platform.refreshPlans
+);
 subscriptionsRouter.get(
   '/subscription/store-products',
   allowPermission('subscription.view'),

@@ -46,3 +46,12 @@ manifest/checksum, `EXPECTED_SCHEMA_VERSION` y matriz relevante.
 No sustituir constraints, exclusiones, locks o RLS por validación Angular. Una
 regla financiera/operativa crítica se cambia solo con defecto reproducible,
 migración y pruebas reales.
+
+## D-009 AlgoBack es autoridad comercial del catálogo
+
+Nombre, precios, límites y módulos de cada plan los publica AlgoBack y se
+aceptan sin compararlos con valores locales; AlgoCrédito solo valida
+compatibilidad técnica (forma, códigos, módulos conocidos, coherencia de
+precios). El catálogo de venta nunca concede módulos ni límites: eso lo hace el
+entitlement confirmado. Contratar o cambiar de plan confirma el catálogo con
+AlgoBack en el momento.

@@ -215,7 +215,14 @@ y `psql`.
   solo la crea si no existe; el cierre de período (`FOR UPDATE`) sigue
   esperando a los asientos en vuelo y ellos a él. Misma firma, mismo
   `SECURITY DEFINER` con `search_path = pg_catalog, public, pg_temp`.
-- Baseline vigente: **136**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_137_algoback_annual_price_rounding.sql` y su verify:
+  el precio anual del catálogo AlgoBack y de los snapshots de entitlement
+  admite las dos derivaciones: `price_yearly = round(price_yearly_per_month*12,2)`
+  o `price_yearly_per_month = round(price_yearly/12,2)`. Antes (111) solo la
+  primera, y un anual de 100 con equivalente 8,33 no se podía guardar. La
+  restricción solo se relaja; el verify 111 deja de exigir sus restricciones
+  cuando la 137 está aplicada.
+- Baseline vigente: **137**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
@@ -312,9 +319,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v136.backup.sha256
+sha256sum --check algocredito_baseline_v137.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v136.backup
+  --dbname=algocredito algocredito_baseline_v137.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

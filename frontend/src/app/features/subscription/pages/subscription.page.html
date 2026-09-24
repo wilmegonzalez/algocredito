@@ -4,7 +4,7 @@
       description="Revisa tu plan, consumo y opciones para acompañar tu crecimiento." />
 
     @if (error) {
-      <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary" (click)="load()">Reintentar</button> }</div>
+      <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary" (click)="load(true)">Reintentar</button> }</div>
     }
 
     @if (uiState === 'LOCAL_DISABLED' || uiState === 'ON_PREMISES_DISABLED') {

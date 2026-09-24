@@ -172,7 +172,9 @@ export class AlgoBackProvisioningService {
           ? 'Completa la identificación del titular (RNC de la empresa) antes de contratar.'
           : 'El vínculo con AlgoBack todavía no está confirmado.');
     }
-    const catalog=await this.catalog.get({requireFresh:true,correlationId});
+    // Operación comercial: el plan se confirma contra AlgoBack ahora, no
+    // contra el catálogo en caché que vio la pantalla.
+    const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-provisioning',async()=>{
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const currentTarget=await persistence.ensureTenantLink(sql,input.tenantId);
@@ -268,7 +270,7 @@ export class AlgoBackProvisioningService {
     const target=await persistence.provisioningRepository.withTenant(input.tenantId,
       sql=>persistence.readSubscriptionLink(sql,input.tenantId));
     if (!target?.externalSubscriptionId) return this.createSubscription(input);
-    const catalog=await this.catalog.get({requireFresh:true,correlationId});
+    const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',async()=>{
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const link=await persistence.readSubscriptionLink(sql,input.tenantId);

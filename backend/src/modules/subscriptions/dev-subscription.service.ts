@@ -5,7 +5,7 @@ import { OPTIONAL_MODULE_KEYS, type ModuleKey } from './plan-limits.service.js';
 import { lockSimulationSubscription, readSimulationPlan } from './dev-subscription.repository.js';
 import {
   COMMERCIAL_PLAN_CODES,
-  MODULES_BY_EXTERNAL_PLAN,
+  DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN,
   PLAN_EXTERNAL_MAPPING,
   type CommercialPlanCode
 } from './plan-catalog.contract.js';
@@ -13,7 +13,7 @@ import {
 // Explicit coverage: adding a controlled module requires a decision for every plan.
 export const DEV_MODULE_MATRIX: Record<CommercialPlanCode, Record<ModuleKey, boolean>> =
   Object.fromEntries(COMMERCIAL_PLAN_CODES.map(plan => {
-    const enabled = MODULES_BY_EXTERNAL_PLAN[PLAN_EXTERNAL_MAPPING[plan]];
+    const enabled = DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN[PLAN_EXTERNAL_MAPPING[plan]];
     return [plan, Object.fromEntries(OPTIONAL_MODULE_KEYS.map(key => [key, enabled.includes(key)]))];
   })) as Record<CommercialPlanCode, Record<ModuleKey, boolean>>;
 export const DEV_PLAN_MAPPING = PLAN_EXTERNAL_MAPPING;

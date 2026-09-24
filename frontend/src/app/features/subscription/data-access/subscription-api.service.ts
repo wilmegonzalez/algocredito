@@ -19,6 +19,11 @@ export class SubscriptionApiService extends ApiClient {
     return this.http.get<SubscriptionPlan[]>(`${this.base}/plans`);
   }
 
+  /** Vuelve a pedir el catálogo a AlgoBack (Reintentar), no el de la caché. */
+  refreshPlans() {
+    return this.http.post<SubscriptionPlan[]>(`${this.base}/subscription/plans/refresh`, {});
+  }
+
   billing() {
     return this.http.get<BillingOverview>(`${this.base}/subscription/billing`);
   }

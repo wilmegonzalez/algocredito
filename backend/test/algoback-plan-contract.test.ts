@@ -4,8 +4,8 @@ import { normalizeCatalog, toInternalPlan } from '../src/modules/subscriptions/a
 import { responseSchemas } from '../src/modules/subscriptions/algoback/algoback.schemas.js';
 import {
   EXTERNAL_PLAN_CODES,
-  INCLUDED_FEATURES_BY_EXTERNAL_PLAN,
-  MODULES_BY_EXTERNAL_PLAN
+  DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN,
+  INCLUDED_FEATURES_BY_EXTERNAL_PLAN
 } from '../src/modules/subscriptions/plan-catalog.contract.js';
 import {
   algoBackPlansContractFixture,
@@ -14,8 +14,9 @@ import {
 
 /*
  * GET /api/w/planes: contrato centralizado de AlgoBack. AlgoCrédito se adapta
- * a él; nunca al revés. Todo lo que no cumpla el contrato exacto es una
- * respuesta inválida (fail-closed).
+ * a él; nunca al revés. La forma es estricta (fail-closed), pero los valores
+ * comerciales (nombre, precios, límites, módulos por plan) son de AlgoBack y
+ * se aceptan tal como vengan.
  */
 const result = (value: unknown) => responseSchemas.GET_PLANS.safeParse(value);
 const parse = (value: unknown) => result(value).success;
@@ -42,7 +43,7 @@ test('respuesta válida con los cuatro planes del contrato real', () => {
   assert.deepEqual(normalized.plans.map(plan => plan.priceYearlyPerMonth), [10, 20, 32.5, 57.5]);
   assert.ok(normalized.plans.every(plan => plan.currency === 'USD'));
   assert.deepEqual(normalized.plans.map(plan => plan.enabledModules),
-    EXTERNAL_PLAN_CODES.map(code => MODULES_BY_EXTERNAL_PLAN[code]));
+    EXTERNAL_PLAN_CODES.map(code => DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN[code]));
   assert.deepEqual(
     normalized.plans.map(plan => [plan.maxUsers, plan.maxClients, plan.maxActiveLoans, plan.maxBranches, plan.maxLoanProducts]),
     [[2, 500, 500, 1, 3], [8, 5000, 5000, 5, 15], [20, 15000, 15000, 12, 40], [null, null, null, null, null]]
@@ -63,14 +64,13 @@ test('el mapper traduce al modelo interno sin pedírselo a AlgoBack', () => {
   });
 });
 
-test('límites null del plan empresarial son ilimitados; cero, negativos o ausentes no', () => {
+test('límites null son ilimitados en cualquier plan; cero, negativos o ausentes no', () => {
   assert.equal(parse(algoBackPlansContractFixture()), true);
   for (const invalidValue of [0, -1, 1.5, '5', undefined]) {
     assert.equal(parse(mutated(value => { value.data[3].limites.users = invalidValue; })), false, String(invalidValue));
   }
-  // null solo vale donde el contrato dice ilimitado.
-  assert.deepEqual(issues(mutated(value => { value.data[0].limites.clients = null; })),
-    ['ALGOBACK_PLAN_CONTRACT_MISMATCH']);
+  // Que un plan sea ilimitado lo decide AlgoBack, no AlgoCrédito.
+  assert.equal(parse(mutated(value => { value.data[0].limites.clients = null; })), true);
 });
 
 test('plan faltante, duplicado o de código desconocido rechaza el catálogo', () => {
@@ -83,40 +83,126 @@ test('plan faltante, duplicado o de código desconocido rechaza el catálogo', (
   assert.equal(parse(mutated(value => { value.data.push(structuredClone(value.data[0])); })), false, 'quinto plan');
 });
 
-test('precio o nombre distintos del contrato comercial se rechazan', () => {
+test('Esencial puede bajar de 12 a 10 al mes sin ALGOBACK_RESPONSE_INVALID', () => {
+  const cambiado = mutated(value => {
+    value.data[0].precios = { mensual: 10, anual: 96, equivalente_mensual_anual: 8 };
+  });
+  assert.deepEqual(issues(cambiado), []);
+  const plan = normalizeCatalog(responseSchemas.GET_PLANS.parse(cambiado).data).plans[0]!;
+  assert.deepEqual([plan.priceMonthly, plan.priceYearly, plan.priceYearlyPerMonth], [10, 96, 8]);
+});
+
+test('Esencial 10 al mes y 100 al año: el equivalente redondeado (8,33) es válido', () => {
+  const cambiado = mutated(value => {
+    value.data[0].precios = { mensual: 10, anual: 100, equivalente_mensual_anual: 8.33 };
+    value.data[3].precios = { mensual: 70, anual: 700, equivalente_mensual_anual: 58.33 };
+  });
+  assert.deepEqual(issues(cambiado), []);
+  const plan = normalizeCatalog(responseSchemas.GET_PLANS.parse(cambiado).data).plans[0]!;
+  assert.deepEqual([plan.priceMonthly, plan.priceYearly, plan.priceYearlyPerMonth], [10, 100, 8.33]);
+});
+
+test('coherencia de precios = schema 137: equivalente = round(anual / 12, 2) y ≤ mensual', () => {
+  const precios = (mensual: unknown, anual: unknown, equivalente: unknown) => issues(mutated(value => {
+    value.data[1].precios = { mensual, anual, equivalente_mensual_anual: equivalente };
+  }));
+  for (const [mensual, anual, equivalente] of [
+    [12, 120, 10], [10, 100, 8.33], [39, 390, 32.50], [24, 240, 20], [69, 690, 57.5],
+    // Céntimos en la frontera del redondeo (half up, igual que numeric de PostgreSQL).
+    [1, 0.06, 0.01], [1, 0.18, 0.02], [10, 99.99, 8.33], [10, 100.01, 8.33]
+  ] as const) {
+    assert.deepEqual(precios(mensual, anual, equivalente), [], `${mensual}/${anual}/${equivalente}`);
+  }
+  for (const [mensual, anual, equivalente] of [
+    [10, 100, 8.32], [10, 100, 8.34], [12, 120, 10.01], [39, 390, 32.49],
+    // equivalente > mensual
+    [8, 100, 8.33], [10, 126, 10.5]
+  ] as const) {
+    assert.deepEqual(precios(mensual, anual, equivalente), ['ALGOBACK_PLAN_PRICES_INCOHERENT'],
+      `${mensual}/${anual}/${equivalente}`);
+  }
+  for (const [mensual, anual, equivalente] of [
+    [0, 120, 10], [12, 0, 10], [12, 120, 0], [-12, 120, 10], [12, -120, 10], [12, 120, -10],
+    [10.001, 100, 8.33], [10, 100.005, 8.33], [10, 100, 8.333]
+  ] as const) {
+    assert.notDeepEqual(precios(mensual, anual, equivalente), [], `${mensual}/${anual}/${equivalente}`);
+  }
+});
+
+test('precio anual y nombre comercial los decide AlgoBack', () => {
   for (const mutation of [
-    (value: any) => { value.data[0].precios.mensual = 20; },
-    (value: any) => { value.data[1].precios.anual = 250; },
-    (value: any) => { value.data[2].precios.equivalente_mensual_anual = 33; },
+    (value: any) => { value.data[1].precios.anual = 216; value.data[1].precios.equivalente_mensual_anual = 18; },
+    (value: any) => { value.data[2].precios = { mensual: 45, anual: 450, equivalente_mensual_anual: 37.5 }; },
+    (value: any) => { value.data[3].precios.mensual = 99.99; },
     (value: any) => { value.data[0].nombre = 'Starter'; }
   ]) {
-    assert.deepEqual(issues(mutated(mutation)), ['ALGOBACK_PLAN_CONTRACT_MISMATCH']);
+    const value = mutated(mutation);
+    assert.deepEqual(issues(value), []);
   }
-  assert.equal(parse(mutated(value => { value.data[0].moneda = 'DOP'; })), false);
-  assert.equal(parse(mutated(value => { value.data[0].precios.mensual = -12; })), false);
+  const renombrado = mutated(value => { value.data[0].nombre = 'Básico'; });
+  assert.equal(normalizeCatalog(responseSchemas.GET_PLANS.parse(renombrado).data).plans[0]!.name, 'Básico');
 });
 
-test('límites distintos del contrato comercial se rechazan', () => {
-  for (const mutation of [
-    (value: any) => { value.data[0].limites.users = 3; },
-    (value: any) => { value.data[1].limites.activeLoans = 4000; },
-    (value: any) => { value.data[2].limites.loanProducts = 41; },
-    (value: any) => { value.data[3].limites.branches = 100; }
-  ]) {
-    assert.deepEqual(issues(mutated(mutation)), ['ALGOBACK_PLAN_CONTRACT_MISMATCH']);
-  }
+test('los límites los decide AlgoBack', () => {
+  const value = mutated(value => {
+    value.data[0].limites.users = 3;
+    value.data[1].limites.activeLoans = 4000;
+    value.data[2].limites.loanProducts = 41;
+    value.data[3].limites.branches = 100;
+  });
+  assert.deepEqual(issues(value), []);
+  const plans = normalizeCatalog(responseSchemas.GET_PLANS.parse(value).data).plans;
+  assert.deepEqual([plans[0]!.maxUsers, plans[1]!.maxActiveLoans, plans[2]!.maxLoanProducts, plans[3]!.maxBranches],
+    [3, 4000, 41, 100]);
 });
 
-test('módulos distintos, duplicados, desconocidos o ausentes se rechazan', () => {
-  assert.deepEqual(issues(mutated(value => { value.data[2].modulos = ['collections', 'portfolio', 'cash']; })),
-    ['ALGOBACK_PLAN_MODULES_MISMATCH']);
-  assert.deepEqual(issues(mutated(value => { value.data[0].modulos = ['cash']; })),
-    ['ALGOBACK_PLAN_MODULES_MISMATCH']);
+test('AlgoBack puede mover módulos entre planes; duplicados, desconocidos o ausentes se rechazan', () => {
+  const movido = mutated(value => {
+    value.data[0].modulos = ['accounting'];
+    value.data[2].modulos = ['collections', 'portfolio', 'cash'];
+  });
+  assert.deepEqual(issues(movido), []);
+  const plans = normalizeCatalog(responseSchemas.GET_PLANS.parse(movido).data).plans;
+  assert.deepEqual(plans[0]!.enabledModules, ['accounting']);
+  assert.deepEqual(plans[2]!.enabledModules, ['collections', 'portfolio', 'cash']);
   assert.equal(parse(mutated(value => { value.data[1].modulos = ['collections', 'portfolio', 'cash', 'cash']; })), false);
   for (const module of ['cash ', 'Cash', 'caja', 'future-module']) {
     assert.equal(parse(mutated(value => { value.data[1].modulos = [module]; })), false, module);
   }
   assert.equal(parse(mutated(value => { delete value.data[1].modulos; })), false, 'sin modulos');
+});
+
+test('precios: estructura, moneda, signo, céntimos y coherencia interna siguen siendo fail-closed', () => {
+  assert.equal(parse(mutated(value => { value.data[0].moneda = 'DOP'; })), false);
+  for (const invalid of [-12, 0, Number.POSITIVE_INFINITY, Number.NaN, '12', null]) {
+    assert.equal(parse(mutated(value => { value.data[0].precios.mensual = invalid; })), false, String(invalid));
+  }
+  assert.deepEqual(issues(mutated(value => { value.data[0].precios.mensual = 12.345; })),
+    ['ALGOBACK_PLAN_PRICE_PRECISION']);
+  // anual = equivalente × 12, o equivalente = anual / 12 en céntimos, y
+  // equivalente ≤ mensual: lo exige algoback_plan_catalog (107 y 137).
+  assert.deepEqual(issues(mutated(value => { value.data[0].precios.anual = 100; })),
+    ['ALGOBACK_PLAN_PRICES_INCOHERENT']);
+  assert.deepEqual(issues(mutated(value => {
+    value.data[0].precios = { mensual: 10, anual: 100, equivalente_mensual_anual: 8.34 };
+  })), ['ALGOBACK_PLAN_PRICES_INCOHERENT']);
+  assert.deepEqual(issues(mutated(value => {
+    value.data[0].precios = { mensual: 10, anual: 144, equivalente_mensual_anual: 12 };
+  })), ['ALGOBACK_PLAN_PRICES_INCOHERENT']);
+});
+
+test('la huella cambia con cualquier cambio comercial y no con los alias', () => {
+  const base = normalizeCatalog(algoBackPlansContractFixture().data).fingerprint;
+  for (const [label, mutation] of [
+    ['precio', (value: any) => { value.data[0].precios = { mensual: 10, anual: 96, equivalente_mensual_anual: 8 }; }],
+    ['límite', (value: any) => { value.data[1].limites.users = 9; }],
+    ['módulos', (value: any) => { value.data[0].modulos = ['cash']; }],
+    ['nombre', (value: any) => { value.data[2].nombre = 'Avanzado Plus'; }]
+  ] as const) {
+    const changed = normalizeCatalog(responseSchemas.GET_PLANS.parse(mutated(mutation)).data).fingerprint;
+    assert.notEqual(changed, base, label);
+  }
+  assert.equal(normalizeCatalog(algoBackPlansCurrentResponseFixture().data as never).fingerprint, base);
 });
 
 test('estructura inválida se rechaza', () => {
@@ -187,10 +273,10 @@ test('alias incoherentes con el contrato canónico invalidan la respuesta', () =
   ] as const) {
     assert.deepEqual(issues(actual(mutation)), ['ALGOBACK_PLAN_ALIAS_MISMATCH'], label);
   }
-  // Coherentes entre sí pero distintos del contrato comercial: sigue siendo inválido.
+  // Coherentes entre sí y con un precio nuevo de AlgoBack: válido.
   assert.equal(parse(actual(value => {
     value.data[0].precios.mensual = 20; value.data[0].precio_mensual = 20;
-  })), false);
+  })), true);
   // Tipos incorrectos en los alias.
   for (const mutation of [
     (value: any) => { value.data[0].plan = 'ENTERPRISE'; },

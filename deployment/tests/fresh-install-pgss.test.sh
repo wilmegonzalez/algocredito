@@ -16,7 +16,7 @@
 #      lectura al respaldo.
 #   2. PostgreSQL real con pg_stat_statements precargado y track=all (lo que
 #      deja el rol postgresql) y el migrate.sh real:
-#        a. base vacía -> migrate restaura v136 -> se crea la extensión;
+#        a. base vacía -> migrate restaura el baseline vigente -> se crea la extensión;
 #        b. segunda pasada: sin cambios en ledger ni en la extensión;
 #        c. base heredada con la extensión creada antes del baseline: migrate
 #           la rechaza (política intacta); el retiro del rol la deja vacía y

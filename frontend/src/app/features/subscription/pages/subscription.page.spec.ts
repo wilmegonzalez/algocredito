@@ -111,6 +111,30 @@ describe('estados locales de Suscripción', () => {
     expect(fixture.componentInstance.uiState).toBe('CONFIGURATION_ERROR');
     expect(fixture.nativeElement.textContent).not.toContain('Reintentar');
   });
+  it('Reintentar vuelve a pedir el catálogo a AlgoBack; la carga normal usa el cacheado', () => {
+    const fixture = montar(suscripcion());
+    const api = TestBed.inject(SubscriptionApiService);
+    const cached = spyOn(api, 'plans').and.returnValue(of(PLANES));
+    const refreshed = spyOn(api, 'refreshPlans').and.returnValue(of([{ ...PLANES[0]!, priceMonthly: 10 }]));
+    fixture.componentInstance.load();
+    expect(cached).toHaveBeenCalledTimes(1);
+    expect(refreshed).not.toHaveBeenCalled();
+    spyOn(api, 'billing').and.returnValue(throwError(() => ({ status:503, error:{code:'ALGOBACK_UNAVAILABLE'} })));
+    fixture.componentInstance.load(); fixture.detectChanges();
+    (api.billing as jasmine.Spy).and.returnValue(of(FACTURACION));
+    const boton = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find(item => item.textContent?.includes('Reintentar'))!;
+    boton.click();
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.plans[0]!.priceMonthly).toBe(10);
+  });
+  it('Reintentar sin AlgoBack no pide refresh del catálogo', () => {
+    const fixture = montar(suscripcion(), { authority:'LOCAL', state:'LOCAL_DISABLED', simulation:null });
+    const api = TestBed.inject(SubscriptionApiService);
+    const refreshed = spyOn(api, 'refreshPlans').and.callThrough();
+    fixture.componentInstance.load(true);
+    expect(refreshed).not.toHaveBeenCalled();
+  });
   it('LOCAL muestra aviso neutral sin error ni Reintentar', () => {
     const fixture = montar(suscripcion(), { authority:'LOCAL', state:'LOCAL_DISABLED', simulation:null });
     const html = fixture.nativeElement as HTMLElement;
@@ -150,6 +174,7 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
         useValue: {
           subscription: () => of(detalle),
           plans: () => of(PLANES),
+          refreshPlans: () => of(PLANES),
           billing: () => of(billing),
           simulate: () => of({}),
           paymentSession: () => of({ token:'test-only', expiresAt:'2026-01-01', modalBaseUrl:'https://example.test' }),

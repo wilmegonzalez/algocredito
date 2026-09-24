@@ -169,7 +169,18 @@ const envSchema = z.object({
   ALGOBACK_BILLING_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
   ALGOBACK_BILLING_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   ALGOBACK_BILLING_BACKOFF_MS: z.coerce.number().int().min(10).max(30_000).default(500),
-  /** Vigencia del catálogo confirmado. Las lecturas pueden usar el último catálogo válido. */
+  /**
+   * Cuánto se sirve el catálogo de planes persistido sin volver a pedirlo a
+   * AlgoBack. Pasado ese tiempo la siguiente lectura lo refresca; si AlgoBack
+   * no responde, las lecturas siguen con el último catálogo confirmado.
+   * Contratar o cambiar de plan siempre lo confirma en el momento.
+   */
+  ALGOBACK_CATALOG_TTL_SECONDS: z.coerce.number().int().min(30).max(86_400).default(300),
+  /**
+   * Vigencia de un entitlement confirmado antes de volver a consultarlo (el
+   * nombre es histórico: ya no gobierna el catálogo, ver
+   * ALGOBACK_CATALOG_TTL_SECONDS).
+   */
   ALGOBACK_PLAN_CATALOG_FRESH_MS: z.coerce.number().int().min(60_000)
     .max(604_800_000).default(21_600_000),
   /** Edad máxima del entitlement para autorizar escrituras sin confirmación remota. */
@@ -185,7 +196,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(136),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(137),
 
   /*
    * Quién desarrolla el producto, dónde se pide ayuda y dónde están los

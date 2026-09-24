@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { RequestOperation } from './algoback.types.js';
-import { ALGOBACK_PLAN_CONTRACT, EXTERNAL_PLAN_CODES } from '../plan-catalog.contract.js';
+import { EXTERNAL_PLAN_CODES } from '../plan-catalog.contract.js';
 
 export const externalIdSchema = z.number().int().positive().safe();
 export const contextSchema = z.object({ correlationId: z.string().uuid(), tenantId: z.string().uuid() }).strict();
@@ -58,26 +58,38 @@ const limit = z.number().int().positive().nullable();
  * inglés y `modulos`. Estricto en todos los niveles: un campo nuevo o
  * renombrado es una respuesta inválida (ALGOBACK_RESPONSE_INVALID), no un
  * valor que se ignora. La traducción al modelo interno vive en el mapper.
+ *
+ * AlgoBack es la autoridad comercial: nombre, precios, límites y módulos de
+ * cada plan se aceptan tal como vengan, sin compararlos con valores locales.
+ * Aquí solo se valida que la respuesta sea técnicamente compatible con esta
+ * versión de AlgoCrédito (forma, tipos, códigos y módulos conocidos, y que
+ * los tres precios sean coherentes entre sí como exige la base de datos).
  */
 const remoteLimitsSchema = z.object({
   users: limit, clients: limit, activeLoans: limit, branches: limit, loanProducts: limit
 }).strict();
-/** Límite remoto -> clave de ALGOBACK_PLAN_CONTRACT. */
+/** Límite remoto -> clave del modelo interno del mapper. */
 export const REMOTE_LIMIT_KEYS = {
   users: 'usuarios', clients: 'clientes', activeLoans: 'prestamos_activos',
   branches: 'sucursales', loanProducts: 'productos'
 } as const satisfies Record<keyof z.infer<typeof remoteLimitsSchema>, string>;
+/* Importes en USD con céntimos: numeric(12,2) en algoback_plan_catalog. */
+const cents = (value: number) => Math.round(value * 100);
+const price = decimal.positive().max(9_999_999_999.99)
+  .refine(value => Math.abs(value * 100 - cents(value)) < 1e-6, 'ALGOBACK_PLAN_PRICE_PRECISION');
 const catalogPlanSchema = z.object({
   codigo: externalPlanSchema,
   nombre: z.string().trim().min(1).max(120),
   moneda: z.literal('USD'),
   precios: z.object({
-    mensual: decimal.positive(),
-    anual: decimal.positive(),
-    equivalente_mensual_anual: decimal.positive()
+    mensual: price,
+    anual: price,
+    equivalente_mensual_anual: price
   }).strict(),
   limites: remoteLimitsSchema,
-  modulos: z.array(commercialModuleSchema).max(6)
+  /* Qué módulos trae cada plan lo decide AlgoBack; que existan en esta
+   * versión de AlgoCrédito, no: un módulo desconocido es incompatible. */
+  modulos: z.array(commercialModuleSchema).max(commercialModuleSchema.options.length)
     .refine(items => new Set(items).size === items.length, 'DUPLICATE_MODULE_CODE'),
   /*
    * Campos de compatibilidad que AlgoBack publica junto al contrato canónico.
@@ -99,18 +111,31 @@ const catalogPlanSchema = z.object({
           && plan.precio_anual_por_mes !== plan.precios.equivalente_mensual_anual)) {
     context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_ALIAS_MISMATCH' });
   }
-  const expected = ALGOBACK_PLAN_CONTRACT[plan.codigo];
-  const mismatch = plan.nombre !== expected.name
-    || plan.precios.mensual !== expected.priceMonthly
-    || plan.precios.anual !== expected.priceYearly
-    || plan.precios.equivalente_mensual_anual !== expected.priceYearlyPerMonth
-    || (Object.keys(REMOTE_LIMIT_KEYS) as Array<keyof typeof REMOTE_LIMIT_KEYS>)
-      .some(key => plan.limites[key] !== expected.limits[REMOTE_LIMIT_KEYS[key]]);
-  if (mismatch) context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_CONTRACT_MISMATCH' });
-  const actual = [...plan.modulos].sort();
-  const modules = [...expected.modules].sort();
-  if (actual.length !== modules.length || actual.some((item, index) => item !== modules[index])) {
-    context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_MODULES_MISMATCH' });
+  /*
+   * Coherencia interna entre los tres precios, no un valor fijo: la misma
+   * regla que algoback_plan_catalog y subscription_entitlement_snapshots
+   * (migraciones 107 y 137):
+   *
+   *   price_yearly = round(price_yearly_per_month*12,2)
+   *   OR price_yearly_per_month = round(price_yearly/12,2)
+   *   AND price_yearly_per_month <= price_monthly
+   *
+   * Con importes de dos decimales la primera implica la segunda, así que en
+   * la práctica manda «equivalente = anual / 12 redondeado a céntimos»:
+   * 12/120/10, 10/100/8,33 y 39/390/32,50 valen; 10/100/8,32 no.
+   *
+   * Se calcula en céntimos enteros para no depender de la coma flotante:
+   * anual/12 en céntimos es un racional cuyo .5 exacto es representable, y
+   * Math.round redondea .5 hacia arriba como `round(numeric)` de PostgreSQL
+   * con valores positivos. Sin esta comprobación el catálogo fallaría igual,
+   * pero al guardarlo y con un error de base de datos en vez de uno de
+   * contrato.
+   */
+  const { mensual, anual, equivalente_mensual_anual: equivalente } = plan.precios;
+  const anualDesdeEquivalente = cents(anual) === cents(equivalente) * 12;
+  const equivalenteDesdeAnual = cents(equivalente) === Math.round(cents(anual) / 12);
+  if (cents(equivalente) > cents(mensual) || !(anualDesdeEquivalente || equivalenteDesdeAnual)) {
+    context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_PRICES_INCOHERENT' });
   }
 });
 const catalogDataSchema = z.array(catalogPlanSchema).length(EXTERNAL_PLAN_CODES.length)

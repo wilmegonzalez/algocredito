@@ -1,6 +1,6 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-22**
+**Última actualización: 2026-09-24**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
@@ -8,10 +8,10 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 ## Línea estable
 
 - Producto / objetivo estable: **1.3.0**.
-- PostgreSQL schema: **136**.
-- Baseline: `database/algocredito_baseline_v136.backup`.
+- PostgreSQL schema: **137**.
+- Baseline: `database/algocredito_baseline_v137.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **136**.
+- `EXPECTED_SCHEMA_VERSION`: **137**.
 
 ## Stack
 
@@ -30,9 +30,9 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | PostgreSQL 284/284 |
-| Backend performance | READY | Backend unit 845/845 |
-| Frontend | READY | Frontend unit 984/984 |
+| Database performance | READY | PostgreSQL 294/294 |
+| Backend performance | READY | Backend unit 870/870 |
+| Frontend | READY | Frontend unit 987/987 |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
 | Deployment | READY | 13/13 |
 | Sistema AlgoCrédito | READY | Línea estable validada |
@@ -54,7 +54,9 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
   Cajero por tenant.
 - Schema 134: segregación Cajero/Oficial de caja reforzada en PostgreSQL.
 - Schemas 135–136: RLS/index hygiene y bloqueo compartido de período contable.
-- Baseline v136 se genera desde historia canónica, no desde DB de trabajo.
+- Schema 137: precio anual AlgoBack admite el equivalente mensual redondeado
+  (`anual/12` a céntimos) además de `equivalente×12`.
+- Baseline v137 se genera desde historia canónica, no desde DB de trabajo.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
 

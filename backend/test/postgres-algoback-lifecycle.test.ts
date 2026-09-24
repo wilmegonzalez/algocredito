@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg';
 import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
 import { AlgoBackError } from '../src/modules/subscriptions/algoback/algoback.errors.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
+import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
 
 const enabled=process.env.RUN_POSTGRES_TESTS==='1';
 
@@ -89,6 +90,8 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       const path=new URL(String(url)).pathname; const body=init?.body
         ? JSON.parse(String(init.body)) as Record<string,unknown>:{};
       requests.push({path,body});
+      // Contratar y cambiar de plan confirman el catálogo en AlgoBack antes del comando.
+      if (path==='/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
       if (path==='/api/w/clientes') return Response.json({success:true,data:{
         tenant_id:body.rnc==='130862354'?71003:body.rnc==='130862372'?71006:71001,
         nombre:'Tenant P2',rnc:body.rnc}});
@@ -175,6 +178,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
     const result=await service.createSubscription({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'});
     assert.equal(result.provisioningStatus,'PAYMENT_SETUP_PENDING');
+    const paths=requests.map(item=>item.path);
+    assert.ok(paths.indexOf('/api/w/planes')>=0
+      && paths.indexOf('/api/w/planes')<paths.indexOf('/api/w/suscripciones'),
+    'el catálogo se confirma con AlgoBack antes de contratar');
     const request=requests.find(item=>item.path==='/api/w/suscripciones')!;
     assert.deepEqual(Object.keys(request.body).sort(),
       ['ciclo','fecha_primer_cobro','plan','referencia_externa','tenant_id']);

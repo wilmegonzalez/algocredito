@@ -41,6 +41,9 @@ export async function requireWritableSubscription(
     || req.path === '/subscription/billing/reconcile'
     || req.path === '/subscription/billing/plan'
     || req.path === '/subscription/billing/plan/resume'
+    // Refrescar el catálogo de venta no escribe nada del tenant, y una
+    // empresa suspendida necesita ver los planes vigentes para reactivarse.
+    || req.path === '/subscription/plans/refresh'
   ) {
     next();
     return;

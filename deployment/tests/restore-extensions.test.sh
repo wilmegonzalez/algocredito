@@ -11,7 +11,7 @@
 #     pg_stat_statements_reset, sin EXECUTE para PUBLIC: «permission denied».
 #
 # Se ejecuta el restore.sh real contra un PostgreSQL propio con la librería
-# precargada, partiendo de una base v136 preparada por el migrate.sh real:
+# precargada, partiendo de una base con el baseline vigente preparada por el migrate.sh real:
 #   a. restauración normal sobre un destino con la extensión (el estado de una
 #      instalación): termina, conserva la extensión del destino y deja
 #      EXACTAMENTE el mismo ACL de runtime sobre los objetos propios que
@@ -78,7 +78,7 @@ env_for() {  # env_for BASE -> archivo de entorno de migraciones para esa base
   printf '%s' "$ETC/$1.env"
 }
 
-# Origen: v136 con los privilegios que deja migrate.sh, y después la extensión
+# Origen: baseline vigente con los privilegios que deja migrate.sh, y después la extensión
 # como la crea el rol de la aplicación de Ansible.
 ORIGEN_ENV="$(env_for origen)"
 env -u DATABASE_URL -u MIGRATION_DATABASE_URL \

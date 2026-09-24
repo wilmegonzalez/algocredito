@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { COMMERCIAL_PLAN_CODES, EXTERNAL_PLAN_CODES, MODULES_BY_EXTERNAL_PLAN, PLAN_EXTERNAL_MAPPING } from '../src/modules/subscriptions/plan-catalog.contract.js';
+import { COMMERCIAL_PLAN_CODES, EXTERNAL_PLAN_CODES, DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN, PLAN_EXTERNAL_MAPPING } from '../src/modules/subscriptions/plan-catalog.contract.js';
 import { OPTIONAL_MODULE_KEYS, TRIAL_DEFAULT_LIMITS } from '../src/modules/subscriptions/plan-limits.service.js';
+import { commercialModuleSchema } from '../src/modules/subscriptions/algoback/algoback.schemas.js';
 import { LIVE_LOAN_STATUSES } from '../src/shared/loan-status.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -22,11 +23,11 @@ test('contrato contiene cuatro códigos internos y externos exactos',()=>{
   assert.deepEqual(PLAN_EXTERNAL_MAPPING,{ESSENTIAL:'esencial',PROFESSIONAL:'profesional',ADVANCED:'avanzado',ENTERPRISE:'empresarial'});
 });
 
-test('matriz de módulos es explícita y cubre solo seis códigos',()=>{
-  assert.deepEqual(MODULES_BY_EXTERNAL_PLAN.esencial,[]);
-  assert.deepEqual(MODULES_BY_EXTERNAL_PLAN.profesional,['collections','portfolio','cash']);
-  for (const code of ['avanzado','empresarial'] as const) assert.deepEqual(MODULES_BY_EXTERNAL_PLAN[code],['collections','portfolio','cash','accounting','employees','payroll']);
-  assert.deepEqual(new Set(Object.values(MODULES_BY_EXTERNAL_PLAN).flat()),new Set(OPTIONAL_MODULE_KEYS));
+test('referencia de módulos (simulador) cubre solo los seis códigos conocidos',()=>{
+  assert.deepEqual(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN.esencial,[]);
+  assert.deepEqual(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN.profesional,['collections','portfolio','cash']);
+  for (const code of ['avanzado','empresarial'] as const) assert.deepEqual(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN[code],['collections','portfolio','cash','accounting','employees','payroll']);
+  assert.deepEqual(new Set(Object.values(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN).flat()),new Set(OPTIONAL_MODULE_KEYS));
   const labels=frontendModules.match(/NOMBRE_MODULO[\s\S]*?\{([\s\S]*?)\};/)?.[1] ?? '';
   for (const module of OPTIONAL_MODULE_KEYS) assert.match(labels,new RegExp(`^\\s*${module}:`,'m'));
 });
@@ -57,10 +58,21 @@ test('TRIAL conserva 1,5,5,1,3, siete días y módulos vacíos',()=>{
   assert.doesNotMatch(migration,/7 días de prueba incluidos/);
 });
 
+test('la allowlist técnica de módulos de AlgoBack es la de AlgoCrédito',()=>{
+  assert.deepEqual(new Set(commercialModuleSchema.options),new Set(OPTIONAL_MODULE_KEYS));
+});
+
+test('ningún valor comercial local valida el catálogo de AlgoBack',()=>{
+  const contract=readFileSync(new URL('../src/modules/subscriptions/plan-catalog.contract.ts',import.meta.url),'utf8');
+  const schemas=readFileSync(new URL('../src/modules/subscriptions/algoback/algoback.schemas.ts',import.meta.url),'utf8');
+  assert.doesNotMatch(contract,/ALGOBACK_PLAN_CONTRACT/);
+  assert.doesNotMatch(schemas,/ALGOBACK_PLAN_CONTRACT|MODULES_BY_EXTERNAL_PLAN|ALGOBACK_PLAN_MODULES_MISMATCH/);
+});
+
 test('autorización no usa textos comerciales',()=>{
   const mapper=readFileSync(new URL('../src/modules/subscriptions/algoback/algoback-catalog.mapper.ts',import.meta.url),'utf8');
   assert.doesNotMatch(mapper,/normalizeLabel|DIRECT_MODULES|todo emprendedor|todo profesional/i);
-  // Los módulos salen de `modulos` de AlgoBack, ya validados contra la matriz; sin fallback por texto.
+  // Los módulos salen de `modulos` de AlgoBack tal cual (solo se valida que sean conocidos); sin fallback por texto.
   assert.match(mapper,/modulos: \[\.\.\.remote\.modulos\]/);
   assert.doesNotMatch(mapper,/incluye\.(some|includes|find|filter)/);
 });

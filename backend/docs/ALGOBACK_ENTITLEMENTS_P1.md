@@ -23,10 +23,21 @@ módulos y fingerprint para no reinterpretar el pasado cuando cambie el catálog
 
 ## Disponibilidad
 
-El catálogo es fresh durante `ALGOBACK_PLAN_CATALOG_FRESH_MS` (6 horas por
-defecto). Si falla una actualización, se conserva el último catálogo válido.
-Lecturas pueden usarlo stale; altas o cambios que requieren catálogo reciente
-se bloquean cuando no puede confirmarse.
+El catálogo persistido se sirve sin llamar a AlgoBack durante
+`ALGOBACK_CATALOG_TTL_SECONDS` (300 por defecto). Vencido, la siguiente lectura
+lo pide a AlgoBack, lo valida, lo persiste y sirve el nuevo. Si falla esa
+actualización, las lecturas siguen con el último catálogo válido (stale).
+`POST /api/subscription/plans/refresh` (sesión + `subscription.view`, botón
+Reintentar) fuerza el refresh aunque la caché esté vigente.
+
+Contratar (`CREATE_SUBSCRIPTION`) o cambiar de plan
+(`CHANGE_SUBSCRIPTION_PLAN`) siempre confirma el catálogo con AlgoBack en ese
+momento, aunque la caché esté vigente; si no se puede, la operación falla
+cerrada (`ALGOBACK_CATALOG_STALE`) sin enviar el comando. Si otro proceso está
+sincronizando, se espera su resultado en vez de fallar.
+
+`ALGOBACK_PLAN_CATALOG_FRESH_MS` (6 horas) ya solo fija cuándo se vuelve a
+confirmar un entitlement.
 
 Un entitlement confirmado puede continuar operaciones normales hasta
 `ALGOBACK_ENTITLEMENT_MAX_AGE_MS` (7 días por defecto). Después falla cerrado

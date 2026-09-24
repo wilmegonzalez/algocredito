@@ -3,6 +3,31 @@ import { platformRepository as repository } from './platform.repository.js';
 import { config } from '../../core/config/environment.js';
 import { APPLICATION_VERSION } from '../../core/config/runtime-info.js';
 import { AlgoBackCatalogService } from '../subscriptions/algoback/algoback-catalog.service.js';
+import type { CatalogProjection } from '../subscriptions/algoback/algoback-catalog.types.js';
+
+/*
+ * Catálogo de venta tal como lo publica AlgoBack. Es solo lo que se ofrece:
+ * `includedModules` no concede nada a nadie; los módulos de una empresa salen
+ * de su entitlement confirmado.
+ */
+function catalogPlansResponse(catalog: CatalogProjection) {
+  return catalog.plans.map((plan) => ({
+    id: plan.localPlanId,
+    code: plan.localPlanCode,
+    externalPlanCode: plan.externalPlanCode,
+    name: plan.name,
+    currency: plan.currency,
+    priceMonthly: plan.priceMonthly,
+    priceYearly: plan.priceYearly,
+    maxUsers: plan.maxUsers,
+    maxActiveLoans: plan.maxActiveLoans,
+    maxClients: plan.maxClients,
+    maxBranches: plan.maxBranches,
+    maxLoanProducts: plan.maxLoanProducts,
+    includedModules: plan.enabledModules,
+    features: plan.includedFeatures
+  }));
+}
 
 export const getPlans: RequestHandler = async (req, res, next) => {
   try {
@@ -17,22 +42,7 @@ export const getPlans: RequestHandler = async (req, res, next) => {
       const catalog = await new AlgoBackCatalogService().get({
         correlationId: String(res.locals.requestId ?? '') || undefined
       });
-      res.json(catalog.plans.map((plan) => ({
-        id: plan.localPlanId,
-        code: plan.localPlanCode,
-        externalPlanCode: plan.externalPlanCode,
-        name: plan.name,
-        currency: plan.currency,
-        priceMonthly: plan.priceMonthly,
-        priceYearly: plan.priceYearly,
-        maxUsers: plan.maxUsers,
-        maxActiveLoans: plan.maxActiveLoans,
-        maxClients: plan.maxClients,
-        maxBranches: plan.maxBranches,
-        maxLoanProducts: plan.maxLoanProducts,
-        includedModules: plan.enabledModules,
-        features: plan.includedFeatures
-      })));
+      res.json(catalogPlansResponse(catalog));
       return;
     }
     /*
@@ -53,6 +63,33 @@ export const getPlans: RequestHandler = async (req, res, next) => {
         ORDER BY price_monthly`
     );
     res.json(result.rows);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * «Reintentar» de la pantalla de Suscripción: vuelve a pedir el catálogo a
+ * AlgoBack aunque el de la caché siga vigente. Va detrás de la sesión y del
+ * permiso subscription.view (no es la ruta pública /plans), la URL de
+ * AlgoBack es la configurada y el lease del catálogo coalesce las pulsaciones
+ * simultáneas en una sola llamada. Si AlgoBack no responde se sirve el último
+ * catálogo confirmado, igual que en /plans.
+ */
+export const refreshPlans: RequestHandler = async (_req, res, next) => {
+  try {
+    if (!config.DEPLOYMENT.subscriptionsEnabled || config.SUBSCRIPTION_BILLING_AUTHORITY !== 'ALGOBACK') {
+      res.status(404).json({
+        code: 'ALGOBACK_CATALOG_NOT_APPLICABLE',
+        message: 'El catálogo de planes no se sincroniza con AlgoBack en esta instalación.'
+      });
+      return;
+    }
+    const catalog = await new AlgoBackCatalogService().get({
+      forceRefresh: true,
+      correlationId: String(res.locals.requestId ?? '') || undefined
+    });
+    res.json(catalogPlansResponse(catalog));
   } catch (error) {
     next(error);
   }

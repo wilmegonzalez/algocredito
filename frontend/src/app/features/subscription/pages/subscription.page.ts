@@ -67,7 +67,8 @@ export class SubscriptionPage implements OnInit {
   ngOnInit(): void {
     this.load();
   }
-  load(): void {
+  /** `refreshCatalog`: el Reintentar pide el catálogo a AlgoBack de nuevo. */
+  load(refreshCatalog = false): void {
     this.loading = true;
     this.error = '';
     this.uiState = 'LOADING';
@@ -80,7 +81,12 @@ export class SubscriptionPage implements OnInit {
       }
       return billing.authority === 'LOCAL' && billing.state === 'ON_PREMISES_DISABLED'
         ? of({ subscription: null, plans: [] as SubscriptionPlan[], billing })
-        : forkJoin({ subscription: this.subscriptionApi.subscription(), plans: this.subscriptionApi.plans(), billing: of(billing) });
+        : forkJoin({
+          subscription: this.subscriptionApi.subscription(),
+          plans: refreshCatalog && billing.authority === 'ALGOBACK'
+            ? this.subscriptionApi.refreshPlans() : this.subscriptionApi.plans(),
+          billing: of(billing)
+        });
     }),
       finalize(() => {
         this.loading = false;

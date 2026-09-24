@@ -338,7 +338,7 @@ aislamiento); lo que sí comparten es la memoria y el vacuum de las tablas.
 ## 10. Instalación limpia
 
 Todo lo anterior nace con la instalación: las políticas, índices y ajustes de
-autovacuum viven en el baseline v136 y en las migraciones 135 y 136 (`verify`
+autovacuum viven en el baseline (desde v136) y en las migraciones 135 y 136 (`verify`
 las comprueba); los límites de sesión viajan en `.env` desde `app.env.j2`; los
 parámetros del servidor y `pg_stat_statements` los aplica el rol
 `postgresql` de Ansible antes de crear la base. No hay ningún script que

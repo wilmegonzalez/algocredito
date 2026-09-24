@@ -50,11 +50,20 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
 ```
 
 El catálogo debe contener una vez cada código: `esencial`, `profesional`,
-`avanzado` y `empresarial`. `nombre`, precios, moneda, límites y módulos deben
-coincidir con la matriz comercial (`ALGOBACK_PLAN_CONTRACT`). El schema es
-estricto en todos los niveles: un campo ausente o inesperado, un código
-adicional o repetido, un módulo desconocido o un valor diferente invalida la
-respuesta completa (`ALGOBACK_RESPONSE_INVALID`) y se conserva el último
+`avanzado` y `empresarial`. Los valores del ejemplo son solo ilustrativos:
+AlgoBack es la autoridad comercial y `nombre`, precios, límites y qué módulos
+trae cada plan se aceptan tal como vengan, sin compararlos con valores locales.
+Un cambio de precio en AlgoBack se refleja en AlgoCrédito sin desplegarlo.
+
+AlgoCrédito solo valida compatibilidad técnica. El schema es estricto en todos
+los niveles: un campo ausente o inesperado, un código adicional o repetido, un
+módulo desconocido o repetido, una moneda distinta de `USD`, un precio no
+positivo o con más de dos decimales, o precios incoherentes entre sí
+(`anual = equivalente_mensual_anual × 12`, o `equivalente_mensual_anual =
+anual / 12` redondeado a céntimos, y `equivalente_mensual_anual ≤ mensual`: las
+mismas restricciones que tiene `algoback_plan_catalog` desde la migración 137)
+invalida
+la respuesta completa (`ALGOBACK_RESPONSE_INVALID`) y se conserva el último
 catálogo confirmado.
 
 ### Campos de compatibilidad
@@ -85,7 +94,9 @@ nombres y no se le exigen:
   No significa desconocido, cero, ausente ni fallback local.
 - Los únicos módulos válidos son `accounting`, `payroll`, `employees`,
   `collections`, `portfolio` y `cash`.
-- `modulos` concede capacidades funcionales. `incluye` es texto visual de
+- `modulos` describe qué ofrece cada plan en venta. No concede nada a un
+  tenant por sí mismo: los módulos efectivos salen del entitlement confirmado
+  de su suscripción (o de la prueba local). `incluye` es texto visual de
   AlgoCrédito, no viene de AlgoBack y jamás participa en autorización.
 - Los precios CLOUD son autoridad exclusiva de AlgoBack. AlgoCrédito los
   proyecta, pero no los sustituye con la tabla local `plans`.

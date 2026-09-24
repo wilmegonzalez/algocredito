@@ -31,26 +31,30 @@ BEGIN
     RAISE EXCEPTION 'FALLO 111: faltan % columnas price_yearly NOT NULL',missing;
   END IF;
 
-  SELECT count(*) INTO missing
-    FROM unnest(ARRAY[
-      'algoback_plan_catalog_price_yearly_111',
-      'subscription_entitlement_price_yearly_111'
-    ]) required(name)
-   WHERE NOT EXISTS (
-     SELECT 1 FROM pg_constraint WHERE conname=required.name AND convalidated
-   );
-  IF missing>0 THEN
-    RAISE EXCEPTION 'FALLO 111: faltan % constraints de precio anual',missing;
-  END IF;
+  -- La 137 sustituye estas restricciones por otras que admiten el redondeo
+  -- del equivalente mensual; desde entonces las comprueba su propio verify.
+  IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version>=137) THEN
+    SELECT count(*) INTO missing
+      FROM unnest(ARRAY[
+        'algoback_plan_catalog_price_yearly_111',
+        'subscription_entitlement_price_yearly_111'
+      ]) required(name)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname=required.name AND convalidated
+     );
+    IF missing>0 THEN
+      RAISE EXCEPTION 'FALLO 111: faltan % constraints de precio anual',missing;
+    END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM algoback_plan_catalog
-     WHERE price_yearly<=0 OR price_yearly<>round(price_yearly_per_month*12,2)
-  ) OR EXISTS (
-    SELECT 1 FROM subscription_entitlement_snapshots
-     WHERE price_yearly<=0 OR price_yearly<>round(price_yearly_per_month*12,2)
-  ) THEN
-    RAISE EXCEPTION 'FALLO 111: precio anual inconsistente';
+    IF EXISTS (
+      SELECT 1 FROM algoback_plan_catalog
+       WHERE price_yearly<=0 OR price_yearly<>round(price_yearly_per_month*12,2)
+    ) OR EXISTS (
+      SELECT 1 FROM subscription_entitlement_snapshots
+       WHERE price_yearly<=0 OR price_yearly<>round(price_yearly_per_month*12,2)
+    ) THEN
+      RAISE EXCEPTION 'FALLO 111: precio anual inconsistente';
+    END IF;
   END IF;
 
   IF position('NEW.price_yearly' IN pg_get_functiondef(

@@ -148,9 +148,9 @@ test('GET_PLANS: HTTP 200 fuera del contrato real es ALGOBACK_RESPONSE_INVALID, 
       precio_anual_por_mes: plan.precios.equivalente_mensual_anual,
       limites: plan.limites, modulos: plan.modulos, incluye: []
     })) },
-    // Precio distinto del contrato comercial.
+    // Módulo que esta versión de AlgoCrédito no conoce.
     { success: true, data: plans.data.map((plan, index) =>
-      index === 0 ? { ...plan, precios: { ...plan.precios, mensual: 20 } } : plan) }
+      index === 0 ? { ...plan, modulos: ['future-module'] } : plan) }
   ];
   for (const body of fueraDeContrato) {
     let count = 0;
@@ -160,6 +160,25 @@ test('GET_PLANS: HTTP 200 fuera del contrato real es ALGOBACK_RESPONSE_INVALID, 
         && error.code === 'ALGOBACK_RESPONSE_INVALID' && error.httpStatus === 200);
     assert.equal(count, 1);
   }
+});
+test('GET_PLANS: un cambio comercial de AlgoBack (12 -> 10) atraviesa el cliente', async t => {
+  const body = { success: true, data: plans.data.map((plan, index) => index === 0
+    ? { ...plan, nombre: 'Esencial 2027', precios: { mensual: 10, anual: 96, equivalente_mensual_anual: 8 } }
+    : plan) };
+  const { client } = await fixture(t, (_request, response) => { json(response, body); });
+  const result = await client.request({ ...context, operation: 'GET_PLANS' });
+  assert.equal(result.data[0]!.precios.mensual, 10);
+  assert.equal(result.data[0]!.nombre, 'Esencial 2027');
+});
+test('GET_PLANS: 10/100/8,33 (equivalente redondeado) se acepta y 8,32 es ALGOBACK_RESPONSE_INVALID', async t => {
+  const conEquivalente = (equivalente: number) => ({ success: true, data: plans.data.map((plan, index) => index === 0
+    ? { ...plan, precios: { mensual: 10, anual: 100, equivalente_mensual_anual: equivalente } } : plan) });
+  const accepted = await fixture(t, (_request, response) => { json(response, conEquivalente(8.33)); });
+  const result = await accepted.client.request({ ...context, operation: 'GET_PLANS' });
+  assert.deepEqual(result.data[0]!.precios, { mensual: 10, anual: 100, equivalente_mensual_anual: 8.33 });
+  const rejected = await fixture(t, (_request, response) => { json(response, conEquivalente(8.32)); });
+  await assert.rejects(rejected.client.request({ ...context, operation: 'GET_PLANS' }),
+    (error: AlgoBackError) => error.code === 'ALGOBACK_RESPONSE_INVALID' && error.httpStatus === 200);
 });
 test('timeout cancela transporte; POST #1 incierto jamás se reintenta', async t => {
   let count = 0;
