@@ -47,7 +47,7 @@ async function scheduleAlgoBackProvisioning(
   await client.query(
     `INSERT INTO algoback_tenant_links(
        tenant_id,external_reference,provisioning_status,last_stage
-     ) VALUES($1,$1,'WAITING_FISCAL_ID','CREATE_CUSTOMER')
+     ) VALUES($1,$1,'PENDING','CREATE_CUSTOMER')
      ON CONFLICT(tenant_id) DO NOTHING`, [input.tenantId]
   );
   await enqueueJob(client, {

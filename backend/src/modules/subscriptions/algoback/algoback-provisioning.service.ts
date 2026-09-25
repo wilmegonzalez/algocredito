@@ -31,8 +31,6 @@ function requireAlgoBack():void {
 }
 
 function digits(value:string|null):string { return (value ?? '').replace(/\D/g,''); }
-/** Punto pendiente del contrato: AlgoBack no documenta cómo recibe una cédula. */
-export const PERSON_CONTRACT_PENDING='ALGOBACK_PERSON_CONTRACT_PENDING';
 function failureStatus(error:AlgoBackError):'FAILED_RETRYABLE'|'FAILED_TERMINAL'|'RECONCILIATION_REQUIRED' {
   if (error.uncertain || error.httpStatus===409) return 'RECONCILIATION_REQUIRED';
   if (error.retryable || error.httpStatus===429) return 'FAILED_RETRYABLE';
@@ -44,17 +42,6 @@ function safeDelay(error:AlgoBackError):number {
 function fingerprint(input:{tenantId:string;command:AlgoBackCommand;target:string;body:unknown}):string {
   return operationFingerprint({tenantId:input.tenantId,command:input.command,target:input.target,
     serializedBody:JSON.stringify(input.body)});
-}
-/** Qué le falta al titular para contratar, en tres banderas para la pantalla. */
-function identityFlags(target:persistence.ProvisioningTarget|null) {
-  const waiting=target?.provisioningStatus==='WAITING_FISCAL_ID';
-  const personPending=waiting && target?.lastErrorCode===PERSON_CONTRACT_PENDING;
-  return {
-    requiresFiscalId:waiting && !personPending,
-    /** Identidad completa (cédula) pero AlgoBack aún no documenta cómo recibirla. */
-    personContractPending:personPending,
-    identityDeclared:Boolean(target?.identityDeclaredAt)
-  };
 }
 function dateAge(value:string|null):number {
   return value ? Date.now()-new Date(value).getTime() : Number.POSITIVE_INFINITY;
@@ -84,27 +71,6 @@ export class AlgoBackProvisioningService {
             stage:'CREATE_CUSTOMER',code:'ALGOBACK_UNCERTAIN',correlationId});
           return {done:true,target:{...target,provisioningStatus:'RECONCILIATION_REQUIRED' as const},operation:null,body:null};
         }
-        /*
-         * Identidad del titular antes de tocar AlgoBack.
-         *
-         * Sin identidad completa no hay provisioning: el vínculo queda en
-         * WAITING_FISCAL_ID y se reintenta cuando el tenant la complete.
-         * Una persona física con cédula tiene la identidad completa en
-         * AlgoCrédito, pero el contrato de `POST /api/w/clientes` solo
-         * documenta `rnc`: no se inventa un campo para la cédula. Queda en
-         * el mismo estado de espera con un código propio, para distinguir
-         * «falta el documento» de «AlgoBack aún no acepta cédula».
-         */
-        const rnc=digits(target.taxId);
-        const identityComplete=target.identityDeclaredAt!==null
-          || (target.entityType==='COMPANY' && target.taxIdType==='RNC' && /^\d{9}$/.test(rnc));
-        const personPending=identityComplete && target.entityType==='PERSON';
-        if (!identityComplete || personPending || target.taxIdType!=='RNC' || !/^\d{9}$/.test(rnc)) {
-          await persistence.setTenantState(sql,{tenantId,status:'WAITING_FISCAL_ID',
-            stage:'CREATE_CUSTOMER',code:personPending?PERSON_CONTRACT_PENDING:null,correlationId});
-          return {done:true,target:{...target,provisioningStatus:'WAITING_FISCAL_ID' as const,
-            lastErrorCode:personPending?PERSON_CONTRACT_PENDING:null},operation:null,body:null};
-        }
         if (target.provisioningStatus==='RECONCILIATION_REQUIRED') {
           return {done:true,target,operation:null,body:null};
         }
@@ -112,7 +78,17 @@ export class AlgoBackProvisioningService {
           throw new AlgoBackIntegrationError(409,'ALGOBACK_PROVISIONING_FAILED_TERMINAL',
             'El alta fue rechazada y requiere corregir su configuración antes de reintentar.');
         }
-        const body={nombre:target.name,rnc,
+        /*
+         * Persona física y empresa se dan de alta igual: AlgoBack no exige
+         * identificación fiscal para crear el cliente. `rnc` es opcional en
+         * POST /api/w/clientes y solo se envía cuando es un RNC de empresa
+         * válido; una cédula nunca se manda como RNC. Antes, sin RNC el
+         * vínculo quedaba en WAITING_FISCAL_ID sin algoback_tenant_id y la
+         * sesión de pago fallaba con ALGOBACK_TENANT_NOT_LINKED.
+         */
+        const rnc=digits(target.taxId);
+        const sendRnc=target.entityType==='COMPANY' && target.taxIdType==='RNC' && /^\d{9}$/.test(rnc);
+        const body={nombre:target.name,...(sendRnc?{rnc}:{}),
           ...(target.notificationEmail?{email_notificaciones:target.notificationEmail}:{})};
         const operation=await operations.prepareOperation(sql,{
           id:randomUUID(),tenantId,tenantLinkId:target.linkId,command:'CREATE_CUSTOMER',
@@ -142,7 +118,7 @@ export class AlgoBackProvisioningService {
         });
         throw safe;
       }
-      if (response.data.rnc && response.data.rnc!==prepared.body.rnc) {
+      if (prepared.body.rnc && response.data.rnc && response.data.rnc!==prepared.body.rnc) {
         throw new AlgoBackIntegrationError(502,'ALGOBACK_TENANT_IDENTITY_MISMATCH',
           'AlgoBack devolvió una identidad fiscal distinta.');
       }
@@ -161,16 +137,8 @@ export class AlgoBackProvisioningService {
     requireAlgoBack(); const correlationId=input.correlationId ?? randomUUID();
     const target=await this.provisionTenant(input.tenantId,correlationId);
     if (!target?.externalTenantId) {
-      if (target?.provisioningStatus==='WAITING_FISCAL_ID' && target.lastErrorCode===PERSON_CONTRACT_PENDING) {
-        throw new AlgoBackIntegrationError(409,PERSON_CONTRACT_PENDING,
-          'La facturación de una persona física (cédula) todavía no está habilitada con AlgoBack. '
-          + 'Tu identidad quedó registrada; te avisaremos cuando puedas contratar.');
-      }
-      throw new AlgoBackIntegrationError(409,
-        target?.provisioningStatus==='WAITING_FISCAL_ID'?'ALGOBACK_FISCAL_ID_REQUIRED':'ALGOBACK_PROVISIONING_REQUIRED',
-        target?.provisioningStatus==='WAITING_FISCAL_ID'
-          ? 'Completa la identificación del titular (RNC de la empresa) antes de contratar.'
-          : 'El vínculo con AlgoBack todavía no está confirmado.');
+      throw new AlgoBackIntegrationError(409,'ALGOBACK_PROVISIONING_REQUIRED',
+        'El vínculo con AlgoBack todavía no está confirmado.');
     }
     // Operación comercial: el plan se confirma contra AlgoBack ahora, no
     // contra el catálogo en caché que vio la pantalla.
@@ -429,18 +397,16 @@ export class AlgoBackProvisioningService {
         ? (dateAge(link.lastSyncedAt)<=config.ALGOBACK_PLAN_CATALOG_FRESH_MS?'FRESH':
           dateAge(link.lastSyncedAt)<=config.ALGOBACK_ENTITLEMENT_MAX_AGE_MS?'STALE':'EXPIRED'):'ABSENT';
     }
-    // Identidad del titular: la pantalla dice qué falta antes de enseñar planes.
     const target=await persistence.provisioningRepository.withTenant(tenantId,
       sql=>persistence.ensureTenantLink(sql,tenantId));
-    const identity=identityFlags(target);
     return link?{
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
       state:link.externalStatus,plan:link.requestedPlan,cycle:link.requestedCycle,
       amount:link.externalAmount,currency:link.externalCurrency,nextBillingOn:link.nextBillingOn,
       recurringCard:link.maskedRecurringCard,pendingChange:link.pendingPlan?{
         plan:link.pendingPlan,cycle:link.pendingCycle,apply:link.pendingApply}:null,
-      freshness,lastConfirmedAt:link.lastSyncedAt,...identity
-    }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',freshness:'ABSENT' as const,...identity};
+      freshness,lastConfirmedAt:link.lastSyncedAt
+    }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',freshness:'ABSENT' as const};
   }
 
   async integrationStatus(tenantId:string) {
@@ -454,7 +420,6 @@ export class AlgoBackProvisioningService {
       provisioningStatus:link?.provisioningStatus ?? target?.provisioningStatus ?? 'PENDING',
       tenantLinked:Boolean(target?.externalTenantId),subscriptionLinked:Boolean(link?.externalSubscriptionId),
       paymentSetupPending:link?.provisioningStatus==='PAYMENT_SETUP_PENDING',
-      ...identityFlags(target),
       reconciliationRequired:(link?.provisioningStatus ?? target?.provisioningStatus)==='RECONCILIATION_REQUIRED',
       lastStage:link?.lastStage ?? target?.lastStage ?? null,
       lastErrorCode:link?.lastErrorCode ?? target?.lastErrorCode ?? null
@@ -501,24 +466,52 @@ export class AlgoBackProvisioningService {
     correlationId?:string}) {
     requireAlgoBack();
     const correlationId=input.correlationId ?? randomUUID();
-    const target=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
+    const read=()=>persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
       const tenant=await persistence.ensureTenantLink(sql,input.tenantId);
       const subscription=await persistence.readSubscriptionLink(sql,input.tenantId);
-      return {tenant,subscription};
+      const local=await sql.query<{status:string}>(
+        'SELECT status FROM subscriptions WHERE tenant_id=$1',[input.tenantId]);
+      return {tenant,subscription,localStatus:local.rows[0]?.status ?? null};
     });
+    let target=await read();
+    /*
+     * Un tenant que se registró cuando el alta en AlgoBack no pudo completarse
+     * (o que quedó en WAITING_FISCAL_ID con la regla anterior) se da de alta
+     * aquí, igual que al contratar. provisionTenant respeta sus propios
+     * estados finales: reconciliación o rechazo terminal no se reintentan.
+     */
+    if (!target.tenant?.externalTenantId) {
+      await this.provisionTenant(input.tenantId,correlationId);
+      target=await read();
+    }
     const tenantId=target.tenant?.externalTenantId;
     const link=target.subscription;
     if (!tenantId) throw new AlgoBackIntegrationError(409,'ALGOBACK_TENANT_NOT_LINKED',
       'La empresa todavía no está vinculada con AlgoBack.');
-    if (!link?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
-      'ALGOBACK_SUBSCRIPTION_NOT_LINKED','La suscripción todavía no está creada en AlgoBack.');
-    if (!['PAYMENT_SETUP_PENDING','READY'].includes(link.provisioningStatus)) {
-      throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED',
-        'La suscripción no permite configurar un método de pago en su estado actual.');
-    }
-    if (!link.externalStatus || ['cancelada','cancelada_pendiente','expirada'].includes(link.externalStatus)) {
-      throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED',
-        'La suscripción no permite configurar un método de pago en su estado actual.');
+    if (!link?.externalSubscriptionId) {
+      /*
+       * Prueba del registro: el tenant ya existe en AlgoBack pero todavía no
+       * hay suscripción remota. POST /api/w/sesiones-pago solo necesita
+       * tenant_id y propósito, así que se puede guardar una tarjeta antes de
+       * contratar. Solo `agregar_tarjeta` (elegir la tarjeta recurrente es de
+       * una suscripción que exista), solo en TRIALING, y nunca con un alta de
+       * suscripción en curso o pendiente de reconciliación.
+       */
+      const creationUnresolved=link
+        && ['SUBSCRIPTION_CREATING','RECONCILIATION_REQUIRED','FAILED_TERMINAL'].includes(link.provisioningStatus);
+      if (input.purpose!=='agregar_tarjeta' || target.localStatus!=='TRIALING' || creationUnresolved) {
+        throw new AlgoBackIntegrationError(409,'ALGOBACK_SUBSCRIPTION_NOT_LINKED',
+          'La suscripción todavía no está creada en AlgoBack.');
+      }
+    } else {
+      if (!['PAYMENT_SETUP_PENDING','READY'].includes(link.provisioningStatus)) {
+        throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED',
+          'La suscripción no permite configurar un método de pago en su estado actual.');
+      }
+      if (!link.externalStatus || ['cancelada','cancelada_pendiente','expirada'].includes(link.externalStatus)) {
+        throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED',
+          'La suscripción no permite configurar un método de pago en su estado actual.');
+      }
     }
     const response=await this.client.request({operation:'CREATE_PAYMENT_SESSION',
       tenantId:input.tenantId,correlationId,

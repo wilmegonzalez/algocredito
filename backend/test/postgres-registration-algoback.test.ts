@@ -149,7 +149,7 @@ test('Registro ALGOBACK: alta, AlgoBack caído, reintento, login y recuperación
   assert.equal(primera.body.subscription?.canWrite, true);
   assert.deepEqual(await conteo(), { users: 1, organizations: 1 });
   let estado = await estadoTenant(tenant);
-  assert.deepEqual({ ...estado }, { owners: 1, status: 'TRIALING', authority: 'ALGOBACK', link: 'WAITING_FISCAL_ID', jobs: 1 });
+  assert.deepEqual({ ...estado }, { owners: 1, status: 'TRIALING', authority: 'ALGOBACK', link: 'PENDING', jobs: 1 });
 
   // 2. AlgoBack no disponible después de crear el usuario: el alta del cliente
   //    en AlgoBack falla, y la cuenta sigue funcionando en su prueba.
@@ -247,7 +247,7 @@ test('Registro ALGOBACK: alta, AlgoBack caído, reintento, login y recuperación
   assert.equal(recuperacion.status, 200, JSON.stringify(recuperacion.body));
   assert.ok(recuperacion.body.accessToken);
   estado = await estadoTenant(tenant);
-  assert.equal(estado.link, 'WAITING_FISCAL_ID');
+  assert.equal(estado.link, 'PENDING');
   assert.equal(estado.jobs, 1);
   assert.deepEqual(await conteo(), { users: 1, organizations: 1 });
   const loginFinal = await call(postLogin, '/api/auth/login', { identifier: alta.email, password: alta.password });

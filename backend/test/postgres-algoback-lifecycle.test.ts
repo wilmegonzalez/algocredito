@@ -93,8 +93,12 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       // Contratar y cambiar de plan confirman el catálogo en AlgoBack antes del comando.
       if (path==='/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
       if (path==='/api/w/clientes') return Response.json({success:true,data:{
-        tenant_id:body.rnc==='130862354'?71003:body.rnc==='130862372'?71006:71001,
+        // Sin rnc (persona física o empresa sin RNC) AlgoBack también crea el cliente.
+        tenant_id:body.rnc===undefined?71010+Number(String(body.nombre).split(' ').pop())
+          :body.rnc==='130862354'?71003:body.rnc==='130862372'?71006:71001,
         nombre:'Tenant P2',rnc:body.rnc}});
+      if (path==='/api/w/sesiones-pago') return Response.json({success:true,data:{
+        token:'token-efimero-de-prueba-0001',expira_en:'2099-01-01T00:00:00Z'}});
       if (path==='/api/w/suscripciones') return Response.json({success:true,data:{
         suscripcion_id:72001,tenant_id:71001,servicio:'AlgoCredito',plan:externalPlan,
         ciclo:externalCycle,monto:12,moneda:'USD',estado:'activa',proximo_cobro:'2026-10-01'}});
@@ -123,27 +127,54 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     await new AlgoBackProvisioningService(client).provisionTenant(tenants[0]!);
     assert.equal(requests.filter(item=>item.path==='/api/w/clientes').length,1);
   });
-  await t.test('PERSON/sin RNC queda WAITING_FISCAL_ID sin llamada remota',async()=>{
-    const before=requests.length;
-    const waiting=await service.provisionTenant(tenants[1]!);
-    assert.equal(waiting?.provisioningStatus,'WAITING_FISCAL_ID');
-    assert.equal(requests.length,before);
+  await t.test('PERSON sin identificación se provisiona igual que COMPANY',async()=>{
+    const linked=await service.provisionTenant(tenants[1]!);
+    assert.equal(linked?.externalTenantId,'71011');
+    const state=await query(tenants[1]!,sql=>sql.query(
+      'SELECT provisioning_status,algoback_tenant_id FROM algoback_tenant_links WHERE tenant_id=$1',[tenants[1]]));
+    assert.equal(state.rows[0].provisioning_status,'TENANT_CREATED');
+    assert.equal(state.rows[0].algoback_tenant_id,'71011');
+    const sent=requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 1');
+    assert.equal(sent.length,1);
+    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre']);
   });
-  await t.test('PERSON declarada con cédula: identidad completa, sin llamada remota y sin inventar el campo',async()=>{
-    const before=requests.length;
-    const waiting=await service.provisionTenant(tenants[5]!);
-    assert.equal(waiting?.provisioningStatus,'WAITING_FISCAL_ID');
-    assert.equal(waiting?.lastErrorCode,'ALGOBACK_PERSON_CONTRACT_PENDING');
-    assert.equal(requests.length,before,'no se envía una cédula como rnc ni con un campo inventado');
-    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
-    await assert.rejects(
-      service.createSubscription({tenantId:tenants[5]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'}),
-      (error:any)=>error.code==='ALGOBACK_PERSON_CONTRACT_PENDING' && error.status===409
-    );
+  await t.test('PERSON declarada con cédula: se provisiona sin mandar la cédula como rnc',async()=>{
+    const linked=await service.provisionTenant(tenants[5]!);
+    assert.equal(linked?.externalTenantId,'71015');
+    assert.notEqual(linked?.provisioningStatus,'WAITING_FISCAL_ID');
+    const sent=requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 5');
+    assert.equal(sent.length,1);
+    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre']);
+    assert.ok(!JSON.stringify(sent[0]!.body).includes('00112345673'),'la cédula no viaja');
     const billing=await service.billing(tenants[5]!);
-    assert.equal(billing.personContractPending,true);
-    assert.equal(billing.requiresFiscalId,false);
-    assert.equal(billing.identityDeclared,true);
+    assert.equal('requiresFiscalId' in billing,false);
+    assert.equal('personContractPending' in billing,false);
+    // Repetir no crea otro cliente remoto.
+    await service.provisionTenant(tenants[5]!);
+    assert.equal(requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 5').length,1);
+  });
+  await t.test('trial sin suscripción remota: agregar_tarjeta crea la sesión; elegir_tarjeta no',async()=>{
+    const originalModal=config.ALGOBACK_BILLING_MODAL_BASE_URL;
+    config.ALGOBACK_BILLING_MODAL_BASE_URL='https://pagos.example.test';
+    try {
+      const before=requests.length;
+      const session=await service.createPaymentSession({tenantId:tenants[5]!,purpose:'agregar_tarjeta'});
+      assert.equal(session.token,'token-efimero-de-prueba-0001');
+      assert.equal(session.modalBaseUrl,'https://pagos.example.test');
+      const sent=requests.slice(before).filter(item=>item.path==='/api/w/sesiones-pago');
+      assert.equal(sent.length,1);
+      assert.deepEqual(sent[0]!.body,{tenant_id:71015,proposito:'agregar_tarjeta'},'solo tenant_id y propósito; nunca PAN/CVC');
+      const link=await query(tenants[5]!,sql=>sql.query(
+        'SELECT count(*)::int AS n FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[5]]));
+      assert.equal(link.rows[0].n,0,'la sesión no crea suscripción remota');
+      await assert.rejects(service.createPaymentSession({tenantId:tenants[5]!,purpose:'elegir_tarjeta'}),
+        (error:any)=>error.code==='ALGOBACK_SUBSCRIPTION_NOT_LINKED' && error.status===409);
+      // Fuera de la prueba no hay atajo: sin suscripción remota, 409.
+      await query(tenants[5]!,sql=>sql.query(`UPDATE subscriptions SET status='CANCELLED' WHERE tenant_id=$1`,[tenants[5]]));
+      await assert.rejects(service.createPaymentSession({tenantId:tenants[5]!,purpose:'agregar_tarjeta'}),
+        (error:any)=>error.code==='ALGOBACK_SUBSCRIPTION_NOT_LINKED' && error.status===409);
+      await query(tenants[5]!,sql=>sql.query(`UPDATE subscriptions SET status='TRIALING' WHERE tenant_id=$1`,[tenants[5]]));
+    } finally { config.ALGOBACK_BILLING_MODAL_BASE_URL=originalModal; }
   });
   await t.test('COMPANY declarada: provisiona y después la identidad queda bloqueada en PostgreSQL',async()=>{
     const linked=await service.provisionTenant(tenants[6]!);
@@ -195,10 +226,25 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.equal(result.entitlement.externalPlanCode,'profesional');
     assert.equal(result.entitlement.billingCycle,'anual');
   });
+  await t.test('COMPANY con suscripción activa crea la sesión de pago como antes',async()=>{
+    const originalModal=config.ALGOBACK_BILLING_MODAL_BASE_URL;
+    config.ALGOBACK_BILLING_MODAL_BASE_URL='https://pagos.example.test';
+    try {
+      for (const purpose of ['agregar_tarjeta','elegir_tarjeta'] as const) {
+        const session=await service.createPaymentSession({tenantId:tenants[0]!,purpose});
+        assert.equal(session.token,'token-efimero-de-prueba-0001');
+      }
+    } finally { config.ALGOBACK_BILLING_MODAL_BASE_URL=originalModal; }
+  });
   await t.test('cancelada_pendiente conserva estado confirmado y no se convierte en final',async()=>{
     const result=await service.changeState({tenantId:tenants[0]!,action:'cancelar',reason:'Fin de servicio'});
     assert.equal(result.state,'cancelada_pendiente');
     assert.equal(result.entitlement.externalStatus,'cancelada_pendiente');
+    // Suscripción remota cancelada: la sesión de pago sigue bloqueada.
+    for (const purpose of ['agregar_tarjeta','elegir_tarjeta'] as const) {
+      await assert.rejects(service.createPaymentSession({tenantId:tenants[0]!,purpose}),
+        (error:any)=>error.code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED' && error.status===409);
+    }
   });
   await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
     const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1);
@@ -219,6 +265,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     const blocked=await service.provisionTenant(tenants[2]!);
     assert.equal(blocked?.provisioningStatus,'RECONCILIATION_REQUIRED');
     assert.equal(requests.length,before);
+    // Sin algoback_tenant_id no hay sesión de pago, ni siquiera en la prueba.
+    await assert.rejects(service.createPaymentSession({tenantId:tenants[2]!,purpose:'agregar_tarjeta'}),
+      (error:any)=>error.code==='ALGOBACK_TENANT_NOT_LINKED' && error.status===409);
+    assert.equal(requests.length,before,'ni alta ni sesión remota con el alta sin reconciliar');
   });
   await t.test('#1 409 queda RECONCILIATION_REQUIRED sin asumir identidad',async()=>{
     let calls=0;

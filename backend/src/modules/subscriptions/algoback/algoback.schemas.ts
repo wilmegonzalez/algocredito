@@ -7,7 +7,8 @@ export const contextSchema = z.object({ correlationId: z.string().uuid(), tenant
 export const emptyBodySchema = z.object({}).strict();
 export const createCustomerSchema = z.object({
   nombre: z.string().trim().min(1).max(200),
-  rnc: z.string().regex(/^\d{9}$/),
+  /* Opcional: persona física y empresa sin RNC se dan de alta igual. */
+  rnc: z.string().regex(/^\d{9}$/).optional(),
   email_notificaciones: z.string().email().optional()
 }).strict();
 export const externalPlanSchema = z.enum(EXTERNAL_PLAN_CODES);

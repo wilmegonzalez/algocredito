@@ -12,29 +12,33 @@ de `payments`, que pertenece al negocio de préstamos.
 1. El registro local crea organización, suscripción local y vínculo pendiente;
    luego confirma la transacción.
 2. `ALGOBACK_PROVISIONING` ejecuta `POST /api/w/clientes` fuera de esa
-   transacción. Solo se envían nombre, RNC y correo de notificaciones.
-3. Sin RNC empresarial válido queda `WAITING_FISCAL_ID`; PERSON no se transforma
-   ni usa cédula como RNC.
-   - Desde la migración 133 el registro declara la identidad del titular
-     (`entity_type` PERSON→`tax_id_type` CEDULA / COMPANY→RNC, `tax_id` solo
-     dígitos, `identity_declared_at`). Sin identidad declarada no hay
-     provisioning, suscripción ni pago.
-   - **Persona física (cédula): punto pendiente del contrato.** `POST
-     /api/w/clientes` solo documenta `nombre`, `rnc` y `email_notificaciones`.
-     No se inventa un campo para la cédula: el vínculo queda en
-     `WAITING_FISCAL_ID` con `last_error_code =
-     ALGOBACK_PERSON_CONTRACT_PENDING`, la pantalla lo explica y la
-     contratación responde 409 con ese código hasta que AlgoBack publique el
-     campo. La capa interna sigue usando `customer_type` / `document_type` /
-     `document_number` sin depender de cómo lo represente AlgoBack.
+   transacción. Se envían nombre, correo de notificaciones y, solo si es una
+   empresa con RNC válido, `rnc`.
+3. Persona física y empresa se provisionan igual: AlgoBack no exige
+   identificación fiscal para crear el cliente. Una cédula nunca se envía como
+   `rnc` ni en un campo inventado. El registro deja el vínculo en `PENDING` y
+   el job lo lleva a `TENANT_CREATED` con `algoback_tenant_id`.
+   - `WAITING_FISCAL_ID` queda solo como estado histórico: un vínculo que
+     quedó así con la regla anterior se provisiona en el siguiente intento
+     (al agregar tarjeta o al contratar).
    - Una identidad declarada y ya provisionada (`algoback_tenant_id`) no se
      edita desde el perfil: PostgreSQL lo impide (`TENANT_IDENTITY_LOCKED_133`)
      y el servicio responde `TENANT_IDENTITY_LOCKED`. El cambio de identidad
      legal es un flujo controlado pendiente de definir.
 4. Con tenant externo confirmado, una selección explícita de plan/ciclo ejecuta
    `POST /api/w/suscripciones`. El precio y la moneda nunca se envían.
-5. La suscripción queda `PAYMENT_SETUP_PENDING`. El método de pago será una fase
-   posterior.
+5. La suscripción queda `PAYMENT_SETUP_PENDING` hasta confirmar un método de
+   pago.
+
+Sesión de pago (`POST /subscription/billing/payment-session`): exige
+`algoback_tenant_id` (si falta, primero intenta el alta; si sigue sin él, 409
+`ALGOBACK_TENANT_NOT_LINKED`). Durante la prueba local (`TRIALING`) y sin
+suscripción remota, permite `agregar_tarjeta` (el cuerpo remoto es solo
+`tenant_id` y `proposito`); `elegir_tarjeta`, una cuenta fuera de la prueba o
+un alta de suscripción sin resolver responden 409
+`ALGOBACK_SUBSCRIPTION_NOT_LINKED`. Con suscripción remota se mantienen las
+reglas: `PAYMENT_SETUP_PENDING`/`READY` y estado remoto no cancelado ni
+expirado.
 
 Estados persistidos: `PENDING`, `WAITING_FISCAL_ID`, `TENANT_CREATING`,
 `TENANT_CREATED`, `SUBSCRIPTION_CREATING`, `PAYMENT_SETUP_PENDING`, `READY`,

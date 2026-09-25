@@ -234,13 +234,29 @@ test('contratos bloqueados y datos de tarjeta rechazados antes de red', async t 
   await assert.rejects(client.request({ ...context, operation: 'CHARGE_SUBSCRIPTION', externalId: 950, body: {} }));
   await assert.rejects(client.request({ ...context, operation: 'CHARGE_SUBSCRIPTION', externalId: 950,
     body: {}, idempotencyKey: randomUUID() }));
-  await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER', body: { nombre: 'Persona' } }));
+  // rnc es opcional, pero si viene tiene que ser un RNC: una cédula no pasa por RNC.
+  await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER',
+    body: { nombre: 'Persona', rnc: '00112345673' } }));
+  await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER', body: { rnc: '131234567' } }));
   await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER',
     body: { nombre: 'Prueba', rnc: '131234567', cvc: '123' } }));
   assert.equal(count, 0);
   const input = { tenantId: context.tenantId, command: 'MARK_PAID', target: '950', serializedBody: '{}' };
   assert.equal(operationFingerprint(input), operationFingerprint({ ...input }));
   assert.notEqual(operationFingerprint(input), operationFingerprint({ ...input, target: '951' }));
+});
+
+test('CREATE_CUSTOMER sin rnc (persona física) se envía igual que una empresa', async t => {
+  let sent: Record<string, unknown> | null = null;
+  const { client } = await fixture(t, (request, response, body) => {
+    assert.equal(request.url, '/api/w/clientes');
+    sent = JSON.parse(body) as Record<string, unknown>;
+    json(response, { success: true, data: { tenant_id: 1302, nombre: 'Persona' } });
+  });
+  const result = await client.request({ ...context, operation: 'CREATE_CUSTOMER',
+    body: { nombre: 'Persona', email_notificaciones: 'persona@example.test' } });
+  assert.equal(result.data.tenant_id, 1302);
+  assert.deepEqual(sent, { nombre: 'Persona', email_notificaciones: 'persona@example.test' });
 });
 
 test('P2: #2 crea suscripción sin monto, moneda ni Idempotency-Key', async t => {
