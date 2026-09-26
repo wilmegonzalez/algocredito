@@ -8,6 +8,7 @@ import { purgeTenant } from './helpers/purge-tenant.js';
 import {
   fakeRequest, note, seedCashTenant, withBranch, type CashFixture
 } from './helpers/cash-fixture.js';
+import { useCashRecognition } from './helpers/accounting-policy.js';
 
 /**
  * Caja de punta a punta por los SERVICIOS, contra PostgreSQL y con el plan de
@@ -73,6 +74,8 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
     await assertSchemaIncludes(setup, 119);
     f = await seedCashTenant(setup, { label: 'Servicios' });
     g = await seedCashTenant(setup, { label: 'Traspasos' });
+    // El reparto del cobro contra la caja, en base de efectivo (140).
+    for (const fixture of [f, g]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
     for (const fixture of [f, g]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(

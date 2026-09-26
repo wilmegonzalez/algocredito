@@ -28,7 +28,10 @@ import {
   eventListSchema,
   unaccountedSchema,
   unmappedListSchema,
-  updateAccountSchema
+  updateAccountSchema,
+  accountingProfiles,
+  initializeSettingsSchema,
+  updateSettingsSchema
 } from './accounting.schemas.js';
 
 function controlled(status: number, code: string, message: string, details?: Record<string, unknown>) {
@@ -47,23 +50,107 @@ export async function listAccounts(req: Request) {
   );
 }
 
+const NATURAL_SIDE: Record<string, 'DEBIT' | 'CREDIT'> = {
+  ASSET: 'DEBIT', EXPENSE: 'DEBIT', LIABILITY: 'CREDIT', EQUITY: 'CREDIT', INCOME: 'CREDIT'
+};
+
+type AccountRow = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  accountType: string;
+  normalBalance: string;
+  allowsPosting: boolean;
+  isActive: boolean;
+  isSystem: boolean;
+  parentId: string | null;
+  level: number;
+  currencyRestriction: string | null;
+  hasChildren?: boolean;
+  hasMovements?: boolean;
+  hasConfiguration?: boolean;
+};
+
+/** Un código de cuenta repetido llega como violación de su UNIQUE. */
+function duplicatedCode(error: unknown): boolean {
+  const pg = error as { code?: string; constraint?: string };
+  return pg?.code === '23505' && /code/.test(pg.constraint ?? '');
+}
+
+function assertCodeUnderParent(code: string, parent: AccountRow) {
+  if (!code.startsWith(parent.code) || code === parent.code) {
+    throw controlled(
+      422,
+      'ACCOUNTING_ACCOUNT_CODE_PREFIX',
+      `El código de una subcuenta empieza por el de su cuenta padre (${parent.code}) y es más largo.`
+    );
+  }
+}
+
+async function requireParent(client: PoolClient, tenantId: string, parentId: string) {
+  const parent = await repository.accountById(client, tenantId, parentId) as AccountRow | undefined;
+  if (!parent) {
+    throw controlled(404, 'ACCOUNTING_ACCOUNT_PARENT_NOT_FOUND', 'La cuenta padre no existe.');
+  }
+  if (parent.allowsPosting) {
+    throw controlled(
+      409,
+      'ACCOUNTING_ACCOUNT_PARENT_POSTABLE',
+      `La cuenta ${parent.code} es posteable: no puede tener subcuentas.`
+    );
+  }
+  return parent;
+}
+
 export async function createAccount(req: Request) {
   const auth = authOf(req);
   const data = createAccountSchema.parse(req.body);
   return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
-    const created = await repository.createAccount(client, {
-      tenantId: auth.tenantId,
-      code: data.code,
-      name: data.name,
-      accountType: data.accountType,
-      normalBalance: data.normalBalance,
-      description: data.description ?? null,
-      actorId: auth.userId
-    });
+    const parent = await requireParent(client, auth.tenantId, data.parentId);
+    if (!parent.isActive) {
+      throw controlled(409, 'ACCOUNTING_ACCOUNT_PARENT_INACTIVE', `La cuenta padre ${parent.code} está inactiva.`);
+    }
+    assertCodeUnderParent(data.code, parent);
+    if (data.currencyRestriction && !data.isPostable) {
+      throw controlled(
+        422,
+        'ACCOUNTING_ACCOUNT_CURRENCY_CONFLICT',
+        'Solo una cuenta posteable restringe su moneda.'
+      );
+    }
+    if (await repository.accountByCode(client, auth.tenantId, data.code)) {
+      throw controlled(409, 'ACCOUNTING_ACCOUNT_CODE_DUPLICATE', `Ya existe una cuenta con el código ${data.code}.`);
+    }
+    const normalBalance: string = data.normalSide ?? NATURAL_SIDE[parent.accountType] ?? 'DEBIT';
+    let created;
+    try {
+      created = await repository.createAccount(client, {
+        tenantId: auth.tenantId,
+        parentId: parent.id,
+        code: data.code,
+        name: data.name,
+        accountType: parent.accountType,
+        normalBalance,
+        allowsPosting: data.isPostable,
+        currencyRestriction: data.currencyRestriction ?? null,
+        description: data.description ?? null,
+        actorId: auth.userId
+      });
+    } catch (error) {
+      if (duplicatedCode(error)) {
+        throw controlled(409, 'ACCOUNTING_ACCOUNT_CODE_DUPLICATE', `Ya existe una cuenta con el código ${data.code}.`);
+      }
+      throw error;
+    }
     await audit(
       client, auth.tenantId, auth.userId, 'ACCOUNTING_ACCOUNT_CREATED',
       'accounting-account', created.id,
-      { code: data.code, name: data.name, accountType: data.accountType }
+      {
+        code: data.code, name: data.name, accountType: parent.accountType,
+        normalBalance, parentCode: parent.code, isPostable: data.isPostable,
+        currencyRestriction: data.currencyRestriction ?? null
+      }
     );
     return created;
   });
@@ -74,9 +161,41 @@ export async function updateAccount(req: Request) {
   const accountId = uuid.parse(req.params.accountId);
   const data = updateAccountSchema.parse(req.body);
   return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
-    const existing = await repository.accountById(client, auth.tenantId, accountId);
+    const existing = await repository.accountById(client, auth.tenantId, accountId) as AccountRow | undefined;
     if (!existing) {
       throw controlled(404, 'ACCOUNTING_ACCOUNT_NOT_FOUND', 'Cuenta contable no encontrada.');
+    }
+    const next = {
+      parentId: data.parentId ?? existing.parentId,
+      normalBalance: data.normalSide ?? existing.normalBalance,
+      allowsPosting: data.isPostable ?? existing.allowsPosting,
+      currencyRestriction: data.currencyRestriction === undefined
+        ? existing.currencyRestriction
+        : data.currencyRestriction
+    };
+    const structural = next.parentId !== existing.parentId
+      || next.normalBalance !== existing.normalBalance
+      || next.allowsPosting !== existing.allowsPosting
+      || next.currencyRestriction !== existing.currencyRestriction;
+    // Una cuenta del sistema (y toda raíz de clase) conserva su estructura:
+    // solo su nombre, su descripción y su estado se editan. La base lo repite.
+    if (structural && (existing.isSystem || existing.parentId === null)) {
+      throw controlled(
+        409,
+        'ACCOUNTING_ACCOUNT_SYSTEM_LOCKED',
+        `La cuenta ${existing.code} es del sistema: solo su nombre, su descripción y su estado se editan.`
+      );
+    }
+    if (next.parentId && next.parentId !== existing.parentId) {
+      const parent = await requireParent(client, auth.tenantId, next.parentId);
+      assertCodeUnderParent(existing.code, parent);
+    }
+    if (next.normalBalance !== existing.normalBalance && existing.hasMovements) {
+      throw controlled(
+        409,
+        'ACCOUNTING_ACCOUNT_HISTORY_LOCKED',
+        `La cuenta ${existing.code} tiene asientos: su naturaleza ya no cambia.`
+      );
     }
     // Una cuenta que sigue apuntada por un mapeo o un rol activo no se
     // desactiva: primero se reasigna. La base lo repite
@@ -89,20 +208,192 @@ export async function updateAccount(req: Request) {
         'Esta cuenta la usa un mapeo o un rol activo. Reasígnalos antes de desactivarla.'
       );
     }
+    if (existing.isActive && !data.isActive && existing.parentId === null) {
+      throw controlled(409, 'ACCOUNTING_ACCOUNT_SYSTEM_LOCKED', 'La raíz de una clase no se desactiva.');
+    }
     const updated = await repository.updateAccount(client, {
       tenantId: auth.tenantId,
       accountId,
       name: data.name,
       description: data.description ?? null,
-      isActive: data.isActive
+      isActive: data.isActive,
+      parentId: next.parentId as string,
+      normalBalance: next.normalBalance,
+      allowsPosting: next.allowsPosting,
+      currencyRestriction: next.currencyRestriction
     });
     await audit(
       client, auth.tenantId, auth.userId, 'ACCOUNTING_ACCOUNT_UPDATED',
       'accounting-account', accountId,
-      { name: data.name, isActive: data.isActive }
+      {
+        code: existing.code,
+        before: {
+          name: existing.name, isActive: existing.isActive, parentId: existing.parentId,
+          normalBalance: existing.normalBalance, allowsPosting: existing.allowsPosting,
+          currencyRestriction: existing.currencyRestriction
+        },
+        after: { name: data.name, isActive: data.isActive, ...next }
+      }
     );
     return updated;
   });
+}
+
+export async function deleteAccount(req: Request) {
+  const auth = authOf(req);
+  const accountId = uuid.parse(req.params.accountId);
+  return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
+    const existing = await repository.accountById(client, auth.tenantId, accountId) as AccountRow | undefined;
+    if (!existing) {
+      throw controlled(404, 'ACCOUNTING_ACCOUNT_NOT_FOUND', 'Cuenta contable no encontrada.');
+    }
+    if (existing.isSystem) {
+      throw controlled(409, 'ACCOUNTING_ACCOUNT_SYSTEM_LOCKED', `La cuenta ${existing.code} es del sistema: no se borra.`);
+    }
+    if (existing.hasChildren) {
+      throw controlled(409, 'ACCOUNTING_ACCOUNT_HAS_CHILDREN', `La cuenta ${existing.code} tiene subcuentas.`);
+    }
+    if (existing.hasMovements) {
+      throw controlled(
+        409,
+        'ACCOUNTING_ACCOUNT_CANNOT_BE_DELETED',
+        `La cuenta ${existing.code} tiene asientos: se desactiva, no se borra.`
+      );
+    }
+    if (existing.hasConfiguration) {
+      throw controlled(
+        409,
+        'ACCOUNTING_ACCOUNT_IN_USE',
+        `La cuenta ${existing.code} figura en mapeos o roles: se desactiva, no se borra.`
+      );
+    }
+    await repository.deleteAccount(client, auth.tenantId, accountId);
+    await audit(
+      client, auth.tenantId, auth.userId, 'ACCOUNTING_ACCOUNT_DELETED',
+      'accounting-account', accountId,
+      { code: existing.code, name: existing.name }
+    );
+    return { deleted: true, id: accountId };
+  });
+}
+
+// --- Configuración contable (138) --------------------------------------------
+
+/* Perfiles del modelo; solo el que tiene plantilla publicada se puede elegir. */
+const PROFILE_LABELS: Record<string, string> = {
+  RD_LENDING_SME: 'Prestamistas y financieras (PYME) — República Dominicana',
+  RD_SB_SUPERVISED: 'Entidades supervisadas por la Superintendencia de Bancos',
+  CUSTOM: 'Catálogo propio'
+};
+
+export async function getSettings(req: Request) {
+  const auth = authOf(req);
+  return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
+    const [current, templates] = await Promise.all([
+      repository.settings(client, auth.tenantId),
+      repository.chartTemplates(client)
+    ]);
+    const available = new Set(
+      (templates as Array<{ profile: string; status: string }>)
+        .filter((template) => template.status === 'ACTIVE')
+        .map((template) => template.profile)
+    );
+    return {
+      initialized: Boolean(current?.initializedAt),
+      settings: current ?? null,
+      templates,
+      profiles: accountingProfiles.map((profile) => ({
+        profile,
+        label: PROFILE_LABELS[profile],
+        available: available.has(profile)
+      }))
+    };
+  });
+}
+
+export async function initializeSettings(req: Request) {
+  const auth = authOf(req);
+  const data = initializeSettingsSchema.parse(req.body ?? {});
+  return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
+    const current = await repository.settings(client, auth.tenantId);
+    if (current?.initializedAt) {
+      throw controlled(409, 'ACCOUNTING_ALREADY_INITIALIZED', 'La contabilidad de la empresa ya está inicializada.');
+    }
+    if (data.accountingProfile !== 'RD_LENDING_SME') {
+      throw controlled(
+        409,
+        'ACCOUNTING_PROFILE_NOT_AVAILABLE',
+        'Ese perfil contable todavía no tiene catálogo disponible.'
+      );
+    }
+    const organization = await client.query<{ timezone: string }>(
+      `SELECT timezone FROM organizations WHERE id = $1`,
+      [auth.tenantId]
+    );
+    const created = await repository.initializeAccounting(client, {
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      profile: data.accountingProfile,
+      baseCurrency: data.baseCurrency ?? null,
+      timezone: data.timezone ?? organization.rows[0]?.timezone ?? 'America/Santo_Domingo',
+      fiscalYearStartMonth: data.fiscalYearStartMonth ?? null,
+      framework: data.accountingFramework ?? null,
+      frameworkEdition: data.accountingFrameworkEdition ?? null
+    });
+    // Mapeos, roles y período por defecto sobre el catálogo recién creado.
+    await repository.seedDefaultAccounting(client, auth.tenantId, auth.userId);
+    await audit(
+      client, auth.tenantId, auth.userId, 'ACCOUNTING_INITIALIZED',
+      'accounting-settings', auth.tenantId,
+      { accountingProfile: data.accountingProfile, accountsCreated: created }
+    );
+    return repository.settings(client, auth.tenantId);
+  });
+}
+
+export async function updateSettings(req: Request) {
+  const auth = authOf(req);
+  const data = updateSettingsSchema.parse(req.body);
+  return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
+    const current = await repository.settings(client, auth.tenantId);
+    if (!current?.initializedAt) {
+      throw controlled(404, 'ACCOUNTING_SETTINGS_NOT_FOUND', 'La contabilidad de la empresa no está inicializada.');
+    }
+    if (current.hasEntries
+        && (data.baseCurrency !== current.baseCurrency || data.timezone !== current.timezone)) {
+      throw controlled(
+        409,
+        'ACCOUNTING_SETTINGS_LOCKED',
+        'La moneda base y la zona horaria no cambian cuando ya hay asientos.'
+      );
+    }
+    const updated = await repository.updateSettings(client, {
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      ...data
+    });
+    await audit(
+      client, auth.tenantId, auth.userId, 'ACCOUNTING_SETTINGS_UPDATED',
+      'accounting-settings', auth.tenantId,
+      {
+        before: {
+          baseCurrency: current.baseCurrency, fiscalYearStartMonth: current.fiscalYearStartMonth,
+          accountingFramework: current.accountingFramework,
+          accountingFrameworkEdition: current.accountingFrameworkEdition, timezone: current.timezone
+        },
+        after: data
+      }
+    );
+    return updated;
+  });
+}
+
+export async function listChartTemplates(req: Request) {
+  const auth = authOf(req);
+  return repository.accountingRepository.withTenant(
+    auth.tenantId,
+    (client) => repository.chartTemplates(client)
+  );
 }
 
 // --- Períodos -------------------------------------------------------------
@@ -208,7 +499,7 @@ async function describePreflight(
     periodStart: period.periodStart,
     periodEnd: period.periodEnd,
     status: period.status,
-    canClose: blockers.length === 0 && ['OPEN', 'REOPENED'].includes(period.status),
+    canClose: blockers.length === 0 && ['OPEN', 'REOPENED', 'SOFT_CLOSED'].includes(period.status),
     blockers,
     warnings,
     checkedAt: new Date().toISOString()
@@ -460,7 +751,10 @@ export async function listEntries(req: Request) {
       status: data.status,
       sourceType: data.sourceType,
       from: data.from,
-      to: data.to
+      to: data.to,
+      entryType: data.entryType,
+      sourceModule: data.sourceModule,
+      sourceId: data.sourceId
     })
   );
 }
@@ -476,9 +770,29 @@ export async function entryDetail(req: Request) {
         throw controlled(404, 'ACCOUNTING_ENTRY_NOT_FOUND', 'Asiento no encontrado.');
       }
       assertAuthorizedBranch(req, entry.branchId);
+      const lines = await repository.lines(client, auth.tenantId, entryId);
+      let debit = 0n;
+      let credit = 0n;
+      for (const line of lines) {
+        debit += moneyToMinor(line.debit);
+        credit += moneyToMinor(line.credit);
+      }
+      const related = async (id: string | null) => (id
+        ? repository.entryDetail(client, auth.tenantId, id) as Promise<{ id: string; entryNumber: string } | undefined>
+        : undefined);
+      const [original, reversal] = await Promise.all([
+        related(entry.reversalOfEntryId), related(entry.reversedByEntryId)
+      ]);
       return {
         ...entry,
-        lines: await repository.lines(client, auth.tenantId, entryId)
+        lines,
+        totalDebit: minorToMoneyText(debit),
+        totalCredit: minorToMoneyText(credit),
+        balanced: debit === credit && debit > 0n,
+        // 140: el reparto del hecho (rol, lado y préstamo de cada componente).
+        components: entry.eventId ? await repository.eventComponents(client, auth.tenantId, entry.eventId) : [],
+        reversalOf: original ? { id: original.id, entryNumber: original.entryNumber } : null,
+        reversedBy: reversal ? { id: reversal.id, entryNumber: reversal.entryNumber } : null
       };
     }
   );
@@ -711,10 +1025,15 @@ export async function trialBalance(req: Request) {
       total.closing += moneyToMinor(row.closingBalance);
       totals.set(row.currency, total);
     }
+    const chart = await repository.accounts(client, { tenantId: auth.tenantId, includeInactive: true }) as Array<{
+      id: string; code: string; name: string; accountType: string; normalBalance: string;
+      parentId: string | null; level: number; allowsPosting: boolean;
+    }>;
     return {
       from: data.from,
       to: data.to,
-      accounts: rows,
+      accounts: rows.map((row) => ({ ...row, ...debitCreditColumns(row.closingBalance) })),
+      hierarchy: trialBalanceHierarchy(chart, rows),
       totals: [...totals.entries()].map(([currency, total]) => ({
         currency,
         periodDebits: minorToMoneyText(total.debits),
@@ -732,6 +1051,68 @@ export async function trialBalance(req: Request) {
       }))
     };
   });
+}
+
+/** Un saldo deudor positivo va a la columna del debe; uno negativo, a la del haber. */
+function debitCreditColumns(balance: string) {
+  const minor = moneyToMinor(balance);
+  return {
+    closingDebit: minorToMoneyText(minor > 0n ? minor : 0n),
+    closingCredit: minorToMoneyText(minor < 0n ? -minor : 0n)
+  };
+}
+
+/**
+ * Balance de comprobación jerárquico (139): cada cuenta del árbol con su
+ * saldo y el de sus subcuentas acumulado hacia arriba, por moneda. Es una
+ * suma derivada de las líneas asentadas, nunca un saldo guardado; solo las
+ * hojas tienen movimientos propios. Permite bajar de un grupo a su cuenta, de
+ * la cuenta a su mayor y del mayor al asiento.
+ */
+function trialBalanceHierarchy(
+  chart: Array<{ id: string; code: string; name: string; accountType: string; normalBalance: string;
+    parentId: string | null; level: number; allowsPosting: boolean }>,
+  rows: Array<{ accountId: string; currency: string; openingBalance: string; periodDebits: string;
+    periodCredits: string; closingBalance: string }>
+) {
+  const byId = new Map(chart.map((account) => [account.id, account]));
+  type Sum = { opening: bigint; debits: bigint; credits: bigint; closing: bigint };
+  const sums = new Map<string, Sum>();
+  for (const row of rows) {
+    let accountId: string | null = row.accountId;
+    while (accountId) {
+      const key = `${row.currency}:${accountId}`;
+      const sum = sums.get(key) ?? { opening: 0n, debits: 0n, credits: 0n, closing: 0n };
+      sum.opening += moneyToMinor(row.openingBalance);
+      sum.debits += moneyToMinor(row.periodDebits);
+      sum.credits += moneyToMinor(row.periodCredits);
+      sum.closing += moneyToMinor(row.closingBalance);
+      sums.set(key, sum);
+      accountId = byId.get(accountId)?.parentId ?? null;
+    }
+  }
+  return [...sums.entries()]
+    .map(([key, sum]) => {
+      const [currency, accountId] = key.split(':') as [string, string];
+      const account = byId.get(accountId)!;
+      return {
+        accountId,
+        accountCode: account.code,
+        accountName: account.name,
+        accountType: account.accountType,
+        normalBalance: account.normalBalance,
+        parentId: account.parentId,
+        level: account.level,
+        isGroup: !account.allowsPosting,
+        currency,
+        openingBalance: minorToMoneyText(sum.opening),
+        periodDebits: minorToMoneyText(sum.debits),
+        periodCredits: minorToMoneyText(sum.credits),
+        closingBalance: minorToMoneyText(sum.closing),
+        ...debitCreditColumns(minorToMoneyText(sum.closing))
+      };
+    })
+    .sort((left, right) => left.currency.localeCompare(right.currency) || left.accountCode.localeCompare(right.accountCode));
 }
 
 /** Mayor por cuenta con saldo corrido y trazabilidad línea → asiento → hecho → origen. */

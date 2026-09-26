@@ -9,6 +9,7 @@ import { refreshLoanReadiness } from '../loans/loan-readiness.service.js';
 import * as cashRepository from '../cash/cash.repository.js';
 import { disbursementOperationType, reverseAccountingEvent } from '../accounting/accounting-ledger.service.js';
 import { reverseCashDisbursement } from '../cash/cash-disbursement.service.js';
+import { isChargedOff, syncLoanAccounting } from '../accounting/loan-accounting.service.js';
 import {
   financialOperationsRepository as repository
 } from './financial-operations.repository.js';
@@ -73,6 +74,10 @@ export const postDisbursementReversal: RequestHandler = async (
       );
       if (Number(payments.rows[0].count) > 0) {
         return { error: 'DEPENDENCIES' } as const;
+      }
+      // 140: un préstamo castigado salió del mayor; su desembolso ya no se revierte.
+      if (await isChargedOff(client, auth.tenantId, operation.loanId)) {
+        return { error: 'CHARGED_OFF' } as const;
       }
       const installments = await client.query(
         `SELECT COALESCE(jsonb_agg(
@@ -146,6 +151,15 @@ export const postDisbursementReversal: RequestHandler = async (
          WHERE tenant_id=$1 AND id=$2`,
         [auth.tenantId, operation.loanId]
       );
+      // 140: sin desembolso no hay nada reconocido: se deshace lo devengado.
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId: operation.loanId,
+        actorId: auth.userId,
+        trigger: 'DISBURSEMENT_REVERSAL',
+        runKey: `disbursement-reversal:${disbursementId}`,
+        operationalDate: reversalOperationalDate
+      });
       const compensatingReference = referenceNumber('REV');
       await client.query(
         `INSERT INTO financial_reversals (
@@ -200,7 +214,8 @@ export const postDisbursementReversal: RequestHandler = async (
         ALREADY_REVERSED: 'Este desembolso ya fue revertido.',
         DEPENDENCIES: 'No puedes revertir un desembolso con pagos confirmados.',
         WORKOUT_INTERNAL:
-          'Este desembolso es interno de una reestructuración y no entregó dinero: no se revierte.'
+          'Este desembolso es interno de una reestructuración y no entregó dinero: no se revierte.',
+        CHARGED_OFF: 'El préstamo está castigado: su desembolso ya no se revierte.'
       };
       res.status(result.error === 'NOT_FOUND' ? 404 : 409).json({
         message: messages[result.error as keyof typeof messages]

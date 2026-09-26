@@ -1,5 +1,13 @@
 # Integración contable (upgrade `063`)
 
+> Desde la 138 la contabilidad de cada empresa tiene configuración propia y un
+> plan de cuentas jerárquico: ver «Configuración contable y plan de cuentas
+> (138)». Desde la 139, diario general con asientos manuales y cierre blando;
+> desde la 140, la cartera devengada integrada con el mayor: ver las secciones
+> finales. El reparto de cobros en asientos multilínea, los roles de
+> cuenta y el cierre de período son de la 120–136
+> ([cash/ACCOUNTING_EVENT_COVERAGE.md](cash/ACCOUNTING_EVENT_COVERAGE.md)).
+
 Cada operación financiera confirmada en AlgoCredito —fondeo de bóveda,
 entregas al oficial y al cajero, pagos, desembolsos, entradas y salidas de
 efectivo, transferencias, devoluciones, sobrantes, faltantes, depósitos y
@@ -195,13 +203,12 @@ queda disponible como CSV descargable con una línea por línea de asiento
 
 ## Semilla por tenant
 
-El upgrade `063` sembró catálogo, mapeo por cada moneda en uso y el período
-del mes en curso para todos los tenants existentes con propietario. Un tenant
-nuevo recibe la misma semilla al registrarse
+Una empresa nueva recibe configuración contable, plan de cuentas, mapeos, roles
+y período del mes al registrarse
 (`accounting.repository.ts::seedDefaultAccounting`, llamada desde
-`registration.service.ts` y `bootstrap.service.ts`). Todo nace activo, nada
-es obligatorio: el tenant puede editar cuentas, remapear operaciones o
-desactivar filas sin que Caja deje de funcionar.
+`registration.service.ts` y `bootstrap.service.ts`). Desde la 138 el catálogo
+sale de la plantilla `RD_LENDING_SME` con `accounting_initialize_138`, la misma
+función con la que la migración convirtió a las empresas existentes.
 
 ## Precisión monetaria
 
@@ -240,3 +247,204 @@ APP_TEST_DATABASE_URL="$DATABASE_URL" npm run test:postgres
 - La exportación genera CSV bajo demanda a partir de los asientos del lote;
   no persiste el archivo, así que descargarlo dos veces siempre reconstruye
   el mismo contenido a partir de los mismos asientos marcados.
+
+## Configuración contable y plan de cuentas (138)
+
+### Modelo
+
+- `accounting_settings` (una fila por empresa, FORCE RLS): perfil
+  (`RD_LENDING_SME`, `RD_SB_SUPERVISED`, `CUSTOM`), edición de plantilla
+  aplicada, moneda base (DOP), mes de inicio del ejercicio, marco contable y su
+  edición, zona horaria y momento de inicialización. Perfil y edición no
+  cambian tras inicializar; moneda base y zona horaria, desde el primer asiento.
+- `accounting_chart_templates` / `accounting_chart_template_accounts`:
+  plantillas globales versionadas e inmutables (solo las escriben las
+  migraciones; el rol runtime no tiene INSERT/UPDATE/DELETE).
+- `accounting_chart_of_accounts` pasa a árbol en la misma tabla:
+  `parent_id`, `level` (lo fija el padre), `is_system` (cuenta de la
+  plantilla), `accounting_profile` y `currency_restriction`. `account_type` es
+  la clase, `normal_balance` la naturaleza y `allows_posting` si es posteable.
+  La API expone ambos nombres (`accountClass`/`accountType`,
+  `normalSide`/`normalBalance`, `isPostable`/`allowsPosting`).
+
+### Reglas que garantiza la base
+
+Una raíz por clase (código 1–5, agrupadora, activa); una subcuenta es de la
+clase de su padre y el padre es agrupador; solo hojas reciben líneas, roles y
+mapeos; una agrupadora con subcuentas activas no se desactiva; una cuenta con
+asientos no deja de ser posteable ni cambia código, clase o naturaleza; una del
+sistema no cambia su estructura ni se borra; ninguna cuenta con asientos,
+subcuentas, mapeos o roles se borra; una cuenta restringida a una moneda no
+recibe líneas, roles ni mapeos en otra. La naturaleza no se deduce de la clase:
+1290 (provisión) y 1590 (depreciación acumulada) son contracuentas acreedoras.
+
+### Catálogo `RD_LENDING_SME` 2026.1
+
+Catálogo estándar de AlgoCrédito para prestamistas y financieras no sujetas al
+catálogo regulatorio de la Superintendencia de Bancos. **No es un catálogo
+exigido por ley.** 94 cuentas: raíces 1 Activo, 2 Pasivo, 3 Patrimonio,
+4 Ingresos, 5 Gastos; grupos de dos dígitos (11 Efectivo y equivalentes,
+12 Cartera de préstamos…) y hojas de cuatro. Conserva los códigos que ya
+usaban Caja, Pagos y Préstamos (1100, 1105, 1108, 1110, 1120, 1195, 1200, 4100,
+4200, 4300, 4900, 5900) y sus controles de subledger.
+
+### API y permisos
+
+| Método y ruta | Permiso |
+| --- | --- |
+| `GET /api/accounting/accounts` | `accounting.view` |
+| `POST /api/accounting/accounts` (`parentId`, `code`, `name`, `normalSide?`, `isPostable?`, `currencyRestriction?`) | `accounting.accounts.manage` |
+| `PATCH /api/accounting/accounts/:accountId` | `accounting.accounts.manage` |
+| `DELETE /api/accounting/accounts/:accountId` (solo propia y sin uso) | `accounting.accounts.manage` |
+| `GET /api/accounting/settings` | `accounting.view` |
+| `POST /api/accounting/settings/initialize` | `accounting.settings.manage` |
+| `PUT /api/accounting/settings` | `accounting.settings.manage` |
+| `GET /api/accounting/chart-templates` | `accounting.view` |
+
+`accounting.settings.manage` y `accounting.accounts.manage` son sensibles
+(solo los concede el propietario) y ninguno implica al otro.
+
+### Interfaz
+
+Contabilidad → Plan de cuentas: configuración de la empresa y árbol con código,
+nombre, naturaleza (con aviso de contracuenta), tipo (clase y
+posteable/agrupadora) y estado; búsqueda, plegado, subcuentas bajo una
+agrupadora y borrado solo de cuentas propias sin uso. Los selectores de mapeos
+y roles solo ofrecen hojas posteables activas.
+
+## Diario general y períodos (139)
+
+### Modelo
+
+- El diario es el que ya existía (`accounting_journal_entries` y
+  `accounting_journal_lines`): no hay un segundo libro. Solo contiene asientos
+  `POSTED` y `REVERSED`; un borrador vive en `accounting_manual_entries` y sus
+  líneas, así que ninguna consulta de saldos puede contarlo.
+- Cada asiento lleva `entry_number` (secuencia global, única y creciente por
+  empresa; puede tener huecos), `entry_type` (`OPERATIONAL`, `MANUAL`,
+  `OPENING_BALANCE`, `REVERSAL`, `CHECKPOINT`), `source_module`,
+  `correlation_id` (el reverso hereda la del original), `posted_by` y
+  `posted_at`. La fecha contable es `operational_date`. Los fija la base al
+  insertar y no cambian.
+- Cada línea tiene `debit` y `credit` generados desde dirección e importe
+  (uno y solo uno positivo), moneda (la del asiento), importe en moneda de la
+  transacción y tipo de cambio (una sola moneda por asiento: tipo 1),
+  descripción y dimensiones de sucursal, cliente, préstamo y producto con
+  claves compuestas por empresa.
+- Períodos mensuales con `fiscal_year` (según el mes de inicio de la empresa,
+  rotulado por el año en que termina). Estados `OPEN`, `SOFT_CLOSED`,
+  `CLOSING`, `CLOSED`, `REOPENED`.
+
+### Posteo de un asiento manual
+
+1. Quien tiene `accounting.journal.create` crea el borrador con sus líneas
+   (`Idempotency-Key`: un reintento devuelve el mismo documento). Solo
+   cuentas hojas, activas y fuera de los subledgers de Caja y Préstamos; en un
+   saldo de apertura, solo activo, pasivo y patrimonio (Bancos se admite).
+2. Otra persona con `accounting.journal.post` lo asienta.
+   `accounting_post_manual_entry_139` toma el documento (`FOR UPDATE`),
+   exige autor distinto de quien asienta, al menos dos líneas y débitos =
+   créditos > 0, y crea hecho, asiento y líneas en la misma transacción, por
+   el mismo camino que cualquier hecho: período, origen, cuenta, subledger y
+   cuadre al COMMIT. Un documento ya asentado devuelve su asiento.
+3. Asentado no se edita ni se borra; se corrige con su reverso
+   (`reverseAccountingEvent`), de fecha igual o posterior al original.
+
+### Cierre blando
+
+`accounting_period_soft_close_139` deja el período en `SOFT_CLOSED`: los hechos
+operativos (Caja, Cobros, Préstamos, Nómina) se rechazan con
+`ACCOUNTING_PERIOD_CLOSED` y los asientos manuales y de apertura (y sus
+reversos) entran. `accounting_period_soft_reopen_139` lo devuelve a `OPEN` o
+`REOPENED`. El cierre formal parte también de `SOFT_CLOSED`. Un período
+`CLOSED` no admite ningún asiento. El mes de inicio del ejercicio no cambia
+desde el primer asiento o el primer período que deja de estar abierto.
+
+### Reportes
+
+| Método y ruta | Permiso |
+| --- | --- |
+| `GET /api/accounting/journal` (Libro Diario: asientos con sus líneas, por fecha y número) | `accounting.view` |
+| `GET /api/accounting/ledger` (Libro Mayor con saldo corrido y número de asiento) | `accounting.view` |
+| `GET /api/accounting/reports/trial-balance` (con `hierarchy`: el árbol acumulado) | `accounting.view` |
+| `GET /api/accounting/entries/:entryId` (líneas con dimensiones, reparto, reverso) | `accounting.view` |
+| `GET/POST /api/accounting/journal-entries`, `PUT …/:id`, `POST …/:id/cancel` | `accounting.journal.create` |
+| `POST /api/accounting/journal-entries/:id/post`, `…/:id/reverse` | `accounting.journal.post` |
+| `POST /api/accounting/periods/:id/soft-close`, `…/soft-reopen`, `…/close`, `…/reopen` | `accounting.period.manage` |
+
+Interfaz: Contabilidad → Libros (balance → cuenta → asiento → líneas),
+Asientos manuales y Períodos.
+
+## Cartera integrada con el mayor (140)
+
+Préstamos, cuotas y pagos siguen siendo el subledger: dicen lo que el cliente
+debe. Contabilidad no recalcula esa deuda; recibe hechos del dominio y asienta
+su efecto con el préstamo como dimensión.
+
+### Hechos integrados
+
+| Hecho del dominio | Asiento |
+| --- | --- |
+| Desembolso | DR cartera (rol `LOAN_PRINCIPAL_RECEIVABLE`, siempre activo) / CR caja o banco. El mapeo no admite un gasto. |
+| Devengo de interés | DR `INTEREST_RECEIVABLE` / CR `INTEREST_INCOME` |
+| Devengo de mora | DR `LATE_FEE_RECEIVABLE` / CR `LATE_FEE_INCOME` |
+| Cargos | DR `LOAN_FEE_RECEIVABLE` / CR según tratamiento |
+| Cobro | DR caja/banco por el total / CR cartera por el capital / CR interés, mora y cargos por cobrar hasta lo reconocido; lo no reconocido (cobro adelantado, base de efectivo) a su ingreso |
+| Anulación de cobro | Reverso enlazado (`reversal_of_entry_id`) con las mismas líneas y dimensiones |
+| Condonación de mora | Reduce lo reconocido: DR `LATE_FEE_INCOME` / CR `LATE_FEE_RECEIVABLE` |
+| Reestructuración / refinanciamiento | Sale el capital del sustituido y entra el del resultante; lo capitalizado cubre primero lo reconocido por cobrar y el resto queda por realizar (`WORKOUT_CAPITALIZATION`, 1296), que se realiza al cobrar capital; una condonación la absorbe primero lo capitalizado sin realizar y el resto va a `WORKOUT_PRINCIPAL_WRITEDOWN`. No se inventa ingreso. |
+| Provisión | DR `CREDIT_LOSS_EXPENSE` / CR `CREDIT_LOSS_ALLOWANCE` (liberación al revés) |
+| Castigo | DR provisión (hasta lo provisionado) + DR `CHARGE_OFF_LOSS_EXPENSE` + DR comisiones diferidas y capitalizado pendientes / CR cartera, interés, mora y cargos por cobrar |
+| Cobro de un castigado | DR caja/banco / CR `CHARGED_OFF_RECOVERY_INCOME` |
+
+### Motor
+
+`loan-accounting.service.ts` compara lo que la política manda reconocer hoy
+con la posición del préstamo (derivada de los componentes de sus hechos vivos,
+`loan_accounting_position_140`) y asienta la diferencia como un ajuste
+(`loan_accounting_adjustments`, origen `loan_accounting_adjustment`). Corre en
+la transacción de cada hecho (cobro: antes y después; anulación, desembolso,
+reverso de desembolso, condonación, cambio de tasa, reestructuración) y por
+lote (`POST /api/accounting/loan-accounting/accrual-runs`, trabajo en cola,
+un préstamo por transacción). La provisión va por su propio lote.
+
+Idempotencia y concurrencia: la fila del préstamo se toma `FOR UPDATE`; cada
+ajuste lleva una clave de ejecución única por préstamo y clase; la base
+rechaza un ajuste calculado sobre una posición vieja
+(`LOAN_ACCOUNTING_POSITION_STALE`), una posición reconocida negativa
+(`LOAN_ACCOUNTING_POSITION_NEGATIVE`) y, al COMMIT, un ajuste cuyo hecho no
+mueve exactamente su importe. Repetir un lote no asienta nada dos veces.
+
+### Política contable (versionada, `accounting.settings.manage`)
+
+- Base: `ACCRUAL` (por defecto) o `CASH`.
+- Devengo del interés: `DAILY` (por días dentro del período de cada cuota;
+  por defecto) o `DUE_DATE`.
+- Suspensión del devengo por días de atraso: sin valor por defecto. Ninguna
+  regla regulatoria (p. ej. 90 días de la SB) se impone a una empresa que no
+  la adopta.
+- Tratamiento de cada clase de cargo (`ORIGINATION_FEE`, `SERVICE_FEE`,
+  `LEGAL_FEE`, `INSURANCE`, `TAX`, `OTHER`; interés y mora son del motor):
+  `IMMEDIATE_INCOME`, `EFFECTIVE_INTEREST` (diferida y reconocida como interés
+  en proporción al ingreso por interés efectivo del préstamo), `RECEIVABLE`
+  (reembolso de gasto, sin ingreso), `PASS_THROUGH` (por cuenta de terceros),
+  `TAX`. El producto guarda la clase de cada cargo y el préstamo la congela.
+
+### Provisión y castigo
+
+`PUT /api/accounting/credit-loss-policy` (`accounting.provision.manage`):
+exposición (`PRINCIPAL` o `PRINCIPAL_AND_ACCRUED`) y tramos por días de atraso
+que define la empresa; sin política no se provisiona. Castigo:
+`POST /api/accounting/charge-offs` (`accounting.charge_off.request`) y
+`…/:id/approve|reject` (`accounting.charge_off.approve`, otra persona). Un
+préstamo castigado ya no devenga ni se provisiona; sus cobros son recuperación.
+
+### Conciliación cartera ↔ mayor
+
+`GET /api/accounting/reports/portfolio-reconciliation` compara por concepto
+(capital, intereses, mora, otros cargos) lo que la cartera manda tener en el
+mayor con lo que dice el mayor, y explica la diferencia: falta devengar,
+reconocido sin asentar (hechos sin cuenta) y sin explicar (asientos manuales
+sobre la cartera, mapeos a otra cuenta, líneas sin préstamo). `…/loans` lista
+los préstamos con diferencia y `…/loans/:loanId` baja hasta las líneas, los
+ajustes y los hechos pendientes. Interfaz: Contabilidad → Cartera.

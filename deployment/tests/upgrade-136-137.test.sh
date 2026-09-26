@@ -17,15 +17,17 @@
 # Sin root (APP_MIGRATE_SELFTEST=1), con los roles que crea Ansible y un
 # clúster propio. No toca ninguna base existente.
 #
-# BASE_REV (por defecto HEAD) es la revisión con el schema 136. Su baseline
-# binario no está en Git: se usa database/algocredito_baseline_v136.backup si
-# coincide con el manifiesto de esa revisión y, si no, se regenera desde la
-# historia de esa revisión con su propio build-baseline-from-history.sh.
+# BASE_REV (por defecto v1.3.1^, último commit con schema 136) es la revisión
+# con el schema 136. Su baseline binario no está en Git: se usa
+# database/algocredito_baseline_v136.backup si coincide con el manifiesto de
+# esa revisión y, si no, se regenera desde la historia de esa revisión con su
+# propio build-baseline-from-history.sh. El árbol se actualiza hasta su última
+# migración; la prueba mira lo que cambia la 137.
 set -Eeuo pipefail
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
-BASE_REV="${BASE_REV:-HEAD}"
+BASE_REV="${BASE_REV:-v1.3.1^}"
 
 fail() { printf 'FALLO upgrade 136->137: %s\n' "$*" >&2; exit 1; }
 info() { printf '[upgrade-137] %s\n' "$*"; }
@@ -40,6 +42,9 @@ import json, sys
 print(json.load(open(sys.argv[1], encoding='utf-8'))[sys.argv[2]])
 PY
 }
+
+# El árbol llega hasta su última migración; la 137 es la que esta prueba mira.
+LATEST="$(ls "$REPO_ROOT"/database/algocredito_upgrade_[0-9][0-9][0-9]_*.sql | sed -E 's/.*upgrade_0*([0-9]+)_.*/\1/' | sort -n | tail -1)"
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/algocredito-upgrade-137.XXXXXX")"
 CLUSTER="$WORK_DIR/pg"
@@ -167,11 +172,11 @@ info "schema 136 con datos: 10/100/8,33 rechazado por la regla de la 111."
 # --- 3. Upgrade con el migrate.sh de este árbol. ----------------------------
 run_migrate "$REPO_ROOT" > "$WORK_DIR/upgrade.out" 2>&1 \
   || { cat "$WORK_DIR/upgrade.out" >&2; fail "el upgrade a 137 falló."; }
-[[ "$(summary)" == "136|137|migration_committed|None" ]] || fail "upgrade: $(summary)"
+[[ "$(summary)" == "136|$LATEST|migration_committed|None" ]] || fail "upgrade: $(summary)"
 grep -Fq 'Aplicando algocredito_upgrade_137_algoback_annual_price_rounding.sql' "$WORK_DIR/upgrade.out" \
   || fail "no se aplicó la 137."
 grep -Fq 'OK algocredito_verify_137_' "$WORK_DIR/upgrade.out" || fail "no se verificó la 137."
-[[ "$(migrator -c "SELECT string_agg(version::text||':'||name, ',' ORDER BY version) FROM schema_migrations")" \
+[[ "$(migrator -c "SELECT string_agg(version::text||':'||name, ',' ORDER BY version) FROM schema_migrations WHERE version <= 137")" \
    == '136:baseline_v136,137:algoback_annual_price_rounding' ]] || fail "ledger inesperado tras el upgrade."
 [[ "$(migrator -c "SELECT count(*) FROM pg_constraint WHERE conname LIKE '%price_yearly_111'")" == 0 ]] \
   || fail "siguen las restricciones de la 111."
@@ -207,7 +212,7 @@ migrator -c 'SET default_transaction_read_only = on' \
   || fail "verify 111 no pasó tras la 137: $(cat "$WORK_DIR/v111.err")"
 run_migrate "$REPO_ROOT" > "$WORK_DIR/again.out" 2>&1 \
   || { cat "$WORK_DIR/again.out" >&2; fail "la segunda ejecución falló."; }
-[[ "$(summary)" == "137|137|no_change|None" ]] || fail "segunda ejecución: $(summary)"
+[[ "$(summary)" == "$LATEST|$LATEST|no_change|None" ]] || fail "segunda ejecución: $(summary)"
 info "--verify-only y verify 111 correctos con 10/100/8,33; segunda ejecución sin cambios."
 
 echo "OK: upgrade real 136 -> 137 con datos; 10/100/8,33 aceptado y 8,32 rechazado."

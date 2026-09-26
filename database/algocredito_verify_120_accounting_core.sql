@@ -61,14 +61,17 @@ BEGIN
   END IF;
 
   -- Restricciones de forma. Las que la 121 amplía (orígenes y forma del
-  -- evento) valen en cualquiera de sus dos versiones.
-  SELECT string_agg(esperado.nombre, ', ') INTO faltan
+  -- evento) valen en cualquiera de sus versiones (121, 124, 128, 139, 140).
+  SELECT string_agg(split_part(esperado.nombre, '|', 1), ', ') INTO faltan
   FROM (VALUES
-    ('accounting_entry_event_required_120'), ('accounting_entry_source_valid_12'),
-    ('accounting_entry_reversal_shape_120'), ('accounting_event_shape_12'),
-    ('accounting_event_source_valid_12'), ('accounting_account_controlled_by_valid_120')
+    ('accounting_entry_event_required_120'),
+    ('accounting_entry_source_valid_120|accounting_entry_source_valid_121|accounting_entry_source_valid_124|accounting_entry_source_valid_128|accounting_entry_source_valid_139|accounting_entry_source_valid_140'),
+    ('accounting_entry_reversal_shape_120'),
+    ('accounting_event_shape_120|accounting_event_shape_121'),
+    ('accounting_event_source_valid_120|accounting_event_source_valid_121|accounting_event_source_valid_124|accounting_event_source_valid_128|accounting_event_source_valid_139|accounting_event_source_valid_140'),
+    ('accounting_account_controlled_by_valid_120')
   ) AS esperado(nombre)
-  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname LIKE esperado.nombre || '%');
+  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ANY(string_to_array(esperado.nombre, '|')));
   IF faltan IS NOT NULL THEN
     RAISE EXCEPTION 'FALLO 120: faltan restricciones: %', faltan;
   END IF;

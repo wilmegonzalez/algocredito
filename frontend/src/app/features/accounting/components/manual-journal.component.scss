@@ -1,0 +1,6 @@
+.header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lines-editor { overflow-x: auto; }
+.lines-editor select, .lines-editor input { width: 100%; min-width: 120px; }
+.lines-editor td:first-child select { min-width: 220px; }
+.mismatch { color: var(--text-danger-muted); font-weight: 750; }
+.data-table.compact td { padding-top: 8px; padding-bottom: 8px; }

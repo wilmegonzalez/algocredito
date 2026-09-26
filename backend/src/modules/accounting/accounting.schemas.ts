@@ -39,21 +39,87 @@ export const accountingOperationTypes = [
  */
 export const accountingEntryOperationTypes = [
   ...accountingOperationTypes, 'CASHIER_CLOSURE', 'VAULT_CLOSURE',
-  'LOAN_WORKOUT', 'PAYROLL_ACCRUAL'
+  'LOAN_WORKOUT', 'PAYROLL_ACCRUAL', 'LOAN_BRANCH_TRANSFER',
+  'CASH_TRANSFER_DISPATCH', 'CASH_TRANSFER_RECEIPT', 'LEGACY_CASH_REGULARIZATION',
+  'MANUAL_JOURNAL', 'OPENING_BALANCE',
+  'LOAN_INTEREST_ACCRUAL', 'LOAN_LATE_FEE_ACCRUAL', 'LOAN_FEE_RECOGNITION',
+  'LOAN_FEE_AMORTIZATION', 'LOAN_CAPITALIZATION_REALIZATION', 'LOAN_CREDIT_LOSS_PROVISION',
+  'LOAN_CHARGE_OFF'
 ] as const;
 
+/** Tipo y módulo de origen de un asiento del diario (139). */
+export const journalEntryTypes = ['OPERATIONAL', 'MANUAL', 'OPENING_BALANCE', 'REVERSAL', 'CHECKPOINT'] as const;
+export const journalSourceModules = ['PAYMENTS', 'LOANS', 'CASH', 'PAYROLL', 'ACCOUNTING', 'OTHER'] as const;
+
+/*
+ * Plan de cuentas (138). El código es texto (nunca un entero: «0100» y «100»
+ * son cuentas distintas) y empieza por el de su cuenta padre. La clase se
+ * hereda del padre; la naturaleza se elige porque no se deduce de la clase:
+ * una contracuenta de activo es de naturaleza acreedora.
+ */
+const accountCode = z.string().trim().regex(
+  /^[0-9]{1,20}$/, 'El código de la cuenta usa solo dígitos (hasta 20).'
+);
+const accountName = z.string().trim().min(3).max(140);
+const accountDescription = z.preprocess(emptyToUndefined, z.string().trim().max(500).optional());
+const currencyRestriction = z.preprocess(
+  emptyToUndefined,
+  currency.nullable().optional()
+);
+
 export const createAccountSchema = z.object({
-  code: z.string().trim().regex(/^[0-9A-Za-z-]{1,20}$/, 'Usa solo letras, números y guiones.'),
-  name: z.string().trim().min(3).max(140),
-  accountType: z.enum(['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE']),
-  normalBalance: z.enum(['DEBIT', 'CREDIT']),
-  description: z.preprocess(emptyToUndefined, z.string().trim().max(500).optional())
+  parentId: uuid,
+  code: accountCode,
+  name: accountName,
+  normalSide: z.enum(['DEBIT', 'CREDIT']).optional(),
+  isPostable: z.boolean().default(true),
+  currencyRestriction,
+  description: accountDescription
 }).strict();
 
 export const updateAccountSchema = z.object({
-  name: z.string().trim().min(3).max(140),
-  description: z.preprocess(emptyToUndefined, z.string().trim().max(500).optional()),
-  isActive: z.boolean()
+  name: accountName,
+  description: accountDescription,
+  isActive: z.boolean(),
+  parentId: uuid.optional(),
+  normalSide: z.enum(['DEBIT', 'CREDIT']).optional(),
+  isPostable: z.boolean().optional(),
+  currencyRestriction
+}).strict();
+
+export const accountingProfiles = ['RD_LENDING_SME', 'RD_SB_SUPERVISED', 'CUSTOM'] as const;
+export const accountingFrameworks = ['IFRS_FOR_SMES', 'IFRS', 'OTHER'] as const;
+
+/* Solo el peso dominicano está habilitado en esta fase (064). */
+const baseCurrency = z.literal('DOP', {
+  errorMap: () => ({ message: 'Por ahora la moneda base contable es el peso dominicano (DOP).' })
+});
+const fiscalYearStartMonth = z.coerce.number().int().min(1).max(12);
+const frameworkEdition = z.string().trim().min(1).max(40);
+const timezone = z.string().trim().min(1).max(80).refine((value) => {
+  try {
+    new Intl.DateTimeFormat('es-DO', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Indica una zona horaria válida (por ejemplo America/Santo_Domingo).');
+
+export const initializeSettingsSchema = z.object({
+  accountingProfile: z.enum(accountingProfiles),
+  baseCurrency: baseCurrency.optional(),
+  fiscalYearStartMonth: fiscalYearStartMonth.optional(),
+  accountingFramework: z.enum(accountingFrameworks).optional(),
+  accountingFrameworkEdition: frameworkEdition.optional(),
+  timezone: timezone.optional()
+}).strict();
+
+export const updateSettingsSchema = z.object({
+  baseCurrency,
+  fiscalYearStartMonth,
+  accountingFramework: z.enum(accountingFrameworks),
+  accountingFrameworkEdition: frameworkEdition,
+  timezone
 }).strict();
 
 export const saveMappingSchema = z.object({
@@ -79,7 +145,12 @@ export const accountingAccountRoles = [
   'PAYMENT_CARD_CONTROL', 'WORKOUT_CAPITALIZATION', 'WORKOUT_PRINCIPAL_WRITEDOWN',
   'PAYROLL_EXPENSE', 'PAYROLL_NET_PAYABLE', 'PAYROLL_DEDUCTIONS_PAYABLE',
   'EMPLOYEE_ADVANCES_RECEIVABLE', 'VAULT_CASH_CONTROL', 'CASHIER_CASH_CONTROL',
-  'OFFICER_CASH_CONTROL'
+  'OFFICER_CASH_CONTROL',
+  // 140: roles semánticos de la cartera devengada.
+  'INTEREST_RECEIVABLE', 'LATE_FEE_RECEIVABLE', 'LOAN_FEE_RECEIVABLE', 'LOAN_FEE_INCOME',
+  'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
+  'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
+  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME'
 ] as const;
 export const saveAccountRoleSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),
@@ -147,7 +218,181 @@ export const entryListSchema = z.object({
   status: z.preprocess(emptyToUndefined, z.enum(['POSTED', 'REVERSED']).optional()),
   sourceType: z.preprocess(emptyToUndefined, z.string().trim().max(40).optional()),
   from: z.preprocess(emptyToUndefined, dateText.optional()),
+  to: z.preprocess(emptyToUndefined, dateText.optional()),
+  entryType: z.preprocess(emptyToUndefined, z.enum(journalEntryTypes).optional()),
+  sourceModule: z.preprocess(emptyToUndefined, z.enum(journalSourceModules).optional()),
+  sourceId: z.preprocess(emptyToUndefined, uuid.optional())
+}).strict();
+
+// --- Diario general (139) --------------------------------------------------
+
+const dateRange = <T extends { from: string; to: string }>(data: T, context: z.RefinementCtx) => {
+  if (data.from > data.to) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['to'],
+      message: 'La fecha final no puede ser anterior a la inicial.'
+    });
+  }
+};
+
+/** Libro Diario: asientos del rango en orden de fecha y número, con sus líneas. */
+export const journalBookSchema = z.object({
+  branchId: z.preprocess(emptyToUndefined, uuid.optional()),
+  from: dateText,
+  to: dateText,
+  entryType: z.preprocess(emptyToUndefined, z.enum(journalEntryTypes).optional()),
+  sourceModule: z.preprocess(emptyToUndefined, z.enum(journalSourceModules).optional()),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).default(1)),
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(500).default(100))
+}).strict().superRefine(dateRange);
+
+const manualLineAmount = z.preprocess(
+  (value) => (value === '' || value === null || value === undefined ? '0' : String(value)),
+  z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, 'Indica un monto válido con hasta dos decimales.')
+);
+
+export const manualEntryLineSchema = z.object({
+  accountId: uuid,
+  debit: manualLineAmount,
+  credit: manualLineAmount,
+  description: z.preprocess(emptyToUndefined, z.string().trim().max(500).optional()),
+  branchId: z.preprocess(emptyToUndefined, uuid.optional()),
+  clientId: z.preprocess(emptyToUndefined, uuid.optional()),
+  loanId: z.preprocess(emptyToUndefined, uuid.optional()),
+  loanProductId: z.preprocess(emptyToUndefined, uuid.optional())
+}).strict().superRefine((line, context) => {
+  const debit = Number(line.debit);
+  const credit = Number(line.credit);
+  if ((debit > 0) === (credit > 0)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['debit'],
+      message: 'Cada línea lleva un débito o un crédito mayor que cero, no ambos.'
+    });
+  }
+});
+
+const manualEntryBody = {
+  branchId: uuid,
+  accountingDate: dateText,
+  description: reasonText(500),
+  lines: z.array(manualEntryLineSchema).min(2).max(200)
+};
+
+export const createManualEntrySchema = z.object({
+  entryType: z.enum(['MANUAL', 'OPENING_BALANCE']).default('MANUAL'),
+  ...manualEntryBody
+}).strict();
+
+export const updateManualEntrySchema = z.object({
+  expectedVersion: z.coerce.number().int().min(1),
+  ...manualEntryBody
+}).strict();
+
+export const manualEntryListSchema = z.object({
+  branchId: z.preprocess(emptyToUndefined, uuid.optional()),
+  status: z.preprocess(emptyToUndefined, z.enum(['DRAFT', 'POSTED', 'CANCELED']).optional()),
+  entryType: z.preprocess(emptyToUndefined, z.enum(['MANUAL', 'OPENING_BALANCE']).optional()),
+  from: z.preprocess(emptyToUndefined, dateText.optional()),
   to: z.preprocess(emptyToUndefined, dateText.optional())
+}).strict();
+
+export const cancelManualEntrySchema = z.object({ reason }).strict();
+
+export const reverseManualEntrySchema = z.object({
+  reason,
+  accountingDate: z.preprocess(emptyToUndefined, dateText.optional())
+}).strict();
+
+export const softClosePeriodSchema = z.object({ reason }).strict();
+
+// --- Cartera devengada (140) -----------------------------------------------
+
+/** Clasificación de cargos. INTEREST y LATE_FEE son del motor; el resto, de productos. */
+export const chargeCategories = [
+  'INTEREST', 'LATE_FEE', 'ORIGINATION_FEE', 'SERVICE_FEE', 'LEGAL_FEE', 'INSURANCE', 'TAX', 'OTHER'
+] as const;
+export const productChargeCategories = [
+  'ORIGINATION_FEE', 'SERVICE_FEE', 'LEGAL_FEE', 'INSURANCE', 'TAX', 'OTHER'
+] as const;
+export const feeTreatments = [
+  'IMMEDIATE_INCOME', 'EFFECTIVE_INTEREST', 'RECEIVABLE', 'PASS_THROUGH', 'TAX'
+] as const;
+
+export const loanPolicySchema = z.object({
+  recognitionBasis: z.enum(['ACCRUAL', 'CASH']),
+  interestAccrualMethod: z.enum(['DAILY', 'DUE_DATE']),
+  accrualSuspensionDays: z.preprocess(
+    emptyToUndefined, z.coerce.number().int().min(1).max(3650).nullable().optional()
+  ),
+  feeTreatments: z.array(z.object({
+    category: z.enum(productChargeCategories),
+    treatment: z.enum(feeTreatments)
+  }).strict()).max(productChargeCategories.length),
+  changeReason: reason
+}).strict().superRefine((data, context) => {
+  const seen = new Set<string>();
+  data.feeTreatments.forEach((rule, index) => {
+    if (seen.has(rule.category)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['feeTreatments', index, 'category'],
+        message: 'Cada clase de cargo tiene un solo tratamiento.'
+      });
+    }
+    seen.add(rule.category);
+  });
+});
+
+export const creditLossPolicySchema = z.object({
+  exposureBase: z.enum(['PRINCIPAL', 'PRINCIPAL_AND_ACCRUED']),
+  buckets: z.array(z.object({
+    minDaysPastDue: z.coerce.number().int().min(0).max(36500),
+    ratePercent: z.coerce.number().min(0).max(100)
+  }).strict()).min(1).max(30),
+  changeReason: reason
+}).strict().superRefine((data, context) => {
+  const days = data.buckets.map((bucket) => bucket.minDaysPastDue);
+  if (new Set(days).size !== days.length) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['buckets'],
+      message: 'Dos tramos no pueden empezar el mismo día de atraso.'
+    });
+  }
+});
+
+export const loanAccountingRunSchema = z.object({
+  kind: z.enum(['ACCRUAL', 'PROVISION'])
+}).strict();
+
+export const chargeOffRequestSchema = z.object({
+  loanId: uuid,
+  reason
+}).strict();
+
+export const chargeOffDecisionSchema = z.object({ reason }).strict();
+
+export const chargeOffListSchema = z.object({
+  status: z.preprocess(emptyToUndefined, z.enum(['REQUESTED', 'APPLIED', 'REJECTED']).optional()),
+  loanId: z.preprocess(emptyToUndefined, uuid.optional())
+}).strict();
+
+export const portfolioComponents = ['PRINCIPAL', 'INTEREST', 'LATE_FEE', 'FEES'] as const;
+
+export const portfolioReconciliationSchema = z.object({
+  currency: z.preprocess(emptyToUndefined, currency.optional())
+}).strict();
+
+export const portfolioReconciliationLoansSchema = z.object({
+  component: z.preprocess(emptyToUndefined, z.enum(portfolioComponents).optional()),
+  onlyDifferences: z.preprocess(
+    (value) => (value === undefined || value === '' ? true : value === true || value === 'true'),
+    z.boolean()
+  ),
+  currency: z.preprocess(emptyToUndefined, currency.optional()),
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(2000).default(500))
 }).strict();
 
 export const unmappedListSchema = z.object({

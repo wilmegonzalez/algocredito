@@ -26,6 +26,25 @@
 - Solo una función operativa efectiva: `GENERAL`, `CASHIER`, `CASH_OFFICER`,
   `BUSINESS_OFFICER`. No coexistencia incompatible ni solapamiento de vigencias.
 - No cambiar invariantes contables sin defecto reproducible y pruebas reales.
+- Plan de cuentas: una raíz por clase (1 a 5); una subcuenta es de la clase de
+  su padre y el padre siempre es agrupador; solo hojas posteables reciben
+  líneas, roles y mapeos. Una cuenta con asientos o configuración no se borra
+  ni cambia código, clase, naturaleza ni posteo; una del sistema tampoco cambia
+  de estructura. La naturaleza no se deduce de la clase. Plantillas publicadas
+  inmutables. Perfil y edición fijos al inicializar; moneda base y zona horaria
+  fijas desde el primer asiento.
+- Diario (139): solo asientos POSTED/REVERSED, cada uno con débitos = créditos
+  > 0 y cada línea con un solo lado positivo; POSTED no se edita ni se borra,
+  se corrige con un reverso enlazado. Un borrador no entra al diario. Quien
+  prepara un asiento manual no lo asienta. Un saldo de apertura es partida
+  doble sobre cuentas de balance. SOFT_CLOSED solo admite asientos manuales y
+  de apertura; CLOSED, ninguno.
+- Cartera (140): el capital es siempre cartera (nunca ingreso ni gasto); lo
+  reconocido por cobrar, la provisión, las comisiones diferidas y lo
+  capitalizado por realizar de un préstamo nunca son negativos y se derivan de
+  sus hechos, no de un saldo guardado. Cada ajuste parte de la posición real y
+  mueve exactamente su importe. Un préstamo castigado no devenga ni se
+  provisiona. Ninguna regla regulatoria de días se impone por defecto.
 
 ## Identidad y auditoría
 
@@ -42,3 +61,5 @@
   `EXPECTED_SCHEMA_VERSION`, fresh install y matriz proporcional.
 - Baseline vigente no contiene datos operativos; se genera desde historia
   canónica, no DB de desarrollo.
+- SHA-256 binario, `schemaSha256` reproducible y checksum de la fila
+  `baseline_vNNN` coinciden con el mismo artefacto distribuido.

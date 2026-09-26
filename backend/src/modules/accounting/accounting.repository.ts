@@ -57,7 +57,26 @@ export type AccountingOperationType =
    */
   | 'CASH_TRANSFER_DISPATCH'
   | 'CASH_TRANSFER_RECEIPT'
-  | 'LEGACY_CASH_REGULARIZATION';
+  | 'LEGACY_CASH_REGULARIZATION'
+  /*
+   * 139: asientos manuales y saldos de apertura, que nacen de su documento
+   * (`accounting_manual_entries`) por la función de posteo de la base.
+   */
+  | 'MANUAL_JOURNAL'
+  | 'OPENING_BALANCE'
+  /*
+   * 140: el motor de cartera. Devengo de interés y mora, reconocimiento de
+   * cargos, amortización de comisiones diferidas, realización de lo
+   * capitalizado, provisión y castigo. Todos se asientan por componentes con
+   * el préstamo como dimensión.
+   */
+  | 'LOAN_INTEREST_ACCRUAL'
+  | 'LOAN_LATE_FEE_ACCRUAL'
+  | 'LOAN_FEE_RECOGNITION'
+  | 'LOAN_FEE_AMORTIZATION'
+  | 'LOAN_CAPITALIZATION_REALIZATION'
+  | 'LOAN_CREDIT_LOSS_PROVISION'
+  | 'LOAN_CHARGE_OFF';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -100,7 +119,24 @@ export type AccountingAccountRole =
    * cobros en efectivo anteriores al módulo de Caja una vez reconocido.
    */
   | 'CASH_IN_TRANSIT_CONTROL'
-  | 'LEGACY_CASH_OPENING';
+  | 'LEGACY_CASH_OPENING'
+  /*
+   * 140: cartera devengada. Lo reconocido por cobrar (interés, mora, cargos),
+   * sus ingresos, las comisiones diferidas, lo cobrado por cuenta de terceros
+   * o de impuestos, la provisión y su gasto, el castigo y la recuperación.
+   */
+  | 'INTEREST_RECEIVABLE'
+  | 'LATE_FEE_RECEIVABLE'
+  | 'LOAN_FEE_RECEIVABLE'
+  | 'LOAN_FEE_INCOME'
+  | 'LOAN_FEE_DEFERRED_INCOME'
+  | 'LOAN_FEE_PASS_THROUGH_PAYABLE'
+  | 'LOAN_FEE_TAX_PAYABLE'
+  | 'LOAN_FEE_COST_RECOVERY'
+  | 'CREDIT_LOSS_EXPENSE'
+  | 'CREDIT_LOSS_ALLOWANCE'
+  | 'CHARGE_OFF_LOSS_EXPENSE'
+  | 'CHARGED_OFF_RECOVERY_INCOME';
 
 export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_INCOME', 'LATE_FEE_INCOME',
@@ -108,7 +144,11 @@ export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'PAYMENT_CARD_CONTROL', 'WORKOUT_CAPITALIZATION', 'WORKOUT_PRINCIPAL_WRITEDOWN',
   'PAYROLL_EXPENSE', 'PAYROLL_NET_PAYABLE', 'PAYROLL_DEDUCTIONS_PAYABLE',
   'EMPLOYEE_ADVANCES_RECEIVABLE', 'VAULT_CASH_CONTROL', 'CASHIER_CASH_CONTROL',
-  'OFFICER_CASH_CONTROL', 'CASH_IN_TRANSIT_CONTROL', 'LEGACY_CASH_OPENING'
+  'OFFICER_CASH_CONTROL', 'CASH_IN_TRANSIT_CONTROL', 'LEGACY_CASH_OPENING',
+  'INTEREST_RECEIVABLE', 'LATE_FEE_RECEIVABLE', 'LOAN_FEE_RECEIVABLE', 'LOAN_FEE_INCOME',
+  'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
+  'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
+  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME'
 ];
 
 /**
@@ -141,7 +181,23 @@ export type AccountingComponent =
   | 'CASHIER_CASH_IN' | 'CASHIER_CASH_OUT'
   | 'OFFICER_CASH_IN' | 'OFFICER_CASH_OUT'
   | 'TRANSIT_CASH_IN' | 'TRANSIT_CASH_OUT'
-  | 'LEGACY_CASH_IN';
+  | 'LEGACY_CASH_IN'
+  // 140: liquidación de lo reconocido y recuperación de lo castigado.
+  | 'INTEREST_SETTLED' | 'LATE_FEE_SETTLED' | 'FEE_SETTLED' | 'RECOVERY'
+  // 140: ajustes del motor de cartera.
+  | 'INTEREST_ACCRUED' | 'INTEREST_ACCRUED_INCOME'
+  | 'LATE_FEE_ACCRUED' | 'LATE_FEE_ACCRUED_INCOME'
+  | 'FEE_RECOGNIZED' | 'FEE_RECOGNIZED_INCOME' | 'FEE_RECOGNIZED_DEFERRED'
+  | 'FEE_RECOGNIZED_PASS_THROUGH' | 'FEE_RECOGNIZED_TAX' | 'FEE_RECOGNIZED_COST_RECOVERY'
+  | 'FEE_AMORTIZED_DEFERRED' | 'FEE_AMORTIZED_INCOME'
+  | 'CAPITALIZATION_REALIZED' | 'CAPITALIZATION_REALIZED_INCOME'
+  | 'PROVISION_EXPENSE' | 'PROVISION_ALLOWANCE'
+  // 140: castigo.
+  | 'CHARGE_OFF_ALLOWANCE' | 'CHARGE_OFF_LOSS' | 'CHARGE_OFF_DEFERRED_FEE'
+  | 'CHARGE_OFF_CAPITALIZATION' | 'CHARGE_OFF_PRINCIPAL' | 'CHARGE_OFF_INTEREST'
+  | 'CHARGE_OFF_LATE_FEE' | 'CHARGE_OFF_FEE'
+  // 140: reestructuración que capitaliza lo ya reconocido.
+  | 'WORKOUT_INTEREST_CAPITALIZED' | 'WORKOUT_FEE_CAPITALIZED' | 'CAPITALIZATION_TRANSFERRED';
 
 /**
  * PENDING → UNMAPPED | POSTED | CANCELED | NO_GL_EFFECT; UNMAPPED → POSTED |
@@ -164,7 +220,10 @@ export const ACCOUNTING_POSTING_OPERATION_TYPES: AccountingOperationType[] = [
 /** Hechos que se asientan por roles y componentes, sin mapeo por tipo. */
 export const ACCOUNTING_ROLE_OPERATION_TYPES: AccountingOperationType[] = [
   'LOAN_WORKOUT', 'PAYROLL_ACCRUAL', 'LOAN_BRANCH_TRANSFER', 'LOAN_PAYMENT_RECLASSIFICATION',
-  'CASH_TRANSFER_DISPATCH', 'CASH_TRANSFER_RECEIPT', 'LEGACY_CASH_REGULARIZATION'
+  'CASH_TRANSFER_DISPATCH', 'CASH_TRANSFER_RECEIPT', 'LEGACY_CASH_REGULARIZATION',
+  'LOAN_INTEREST_ACCRUAL', 'LOAN_LATE_FEE_ACCRUAL', 'LOAN_FEE_RECOGNITION',
+  'LOAN_FEE_AMORTIZATION', 'LOAN_CAPITALIZATION_REALIZATION', 'LOAN_CREDIT_LOSS_PROVISION',
+  'LOAN_CHARGE_OFF'
 ];
 
 /** Cierres: dejan constancia auditable sin mover dinero por sí mismos. */
@@ -174,19 +233,52 @@ export const ACCOUNTING_CHECKPOINT_OPERATION_TYPES = [
 
 // --- Catálogo de cuentas ----------------------------------------------------
 
+/*
+ * Columnas del catálogo (138). `account_type`, `normal_balance` y
+ * `allows_posting` son la clase, la naturaleza y el posteo: se exponen con
+ * sus nombres de siempre y con los del plan de cuentas (`accountClass`,
+ * `normalSide`, `isPostable`) para que ningún cliente anterior se rompa.
+ */
+const ACCOUNT_COLUMNS = `
+  cuenta.id, cuenta.code, cuenta.name, cuenta.description,
+  cuenta.account_type AS "accountType", cuenta.account_type AS "accountClass",
+  cuenta.normal_balance AS "normalBalance", cuenta.normal_balance AS "normalSide",
+  cuenta.allows_posting AS "allowsPosting", cuenta.allows_posting AS "isPostable",
+  cuenta.is_active AS "isActive", cuenta.is_system AS "isSystem",
+  cuenta.controlled_by AS "controlledBy", cuenta.parent_id AS "parentId",
+  cuenta.level, cuenta.accounting_profile AS "accountingProfile",
+  cuenta.currency_restriction AS "currencyRestriction",
+  cuenta.created_at AS "createdAt", cuenta.updated_at AS "updatedAt"`;
+
+/** Lo que decide si una cuenta se puede borrar o cambiar de forma. */
+const ACCOUNT_USAGE_COLUMNS = `
+  EXISTS (
+    SELECT 1 FROM accounting_chart_of_accounts hijo
+     WHERE hijo.tenant_id = cuenta.tenant_id AND hijo.parent_id = cuenta.id
+  ) AS "hasChildren",
+  EXISTS (
+    SELECT 1 FROM accounting_journal_lines linea
+     WHERE linea.tenant_id = cuenta.tenant_id AND linea.account_id = cuenta.id
+  ) AS "hasMovements",
+  (EXISTS (
+    SELECT 1 FROM accounting_operation_mappings mapeo
+     WHERE mapeo.tenant_id = cuenta.tenant_id
+       AND (mapeo.debit_account_id = cuenta.id OR mapeo.credit_account_id = cuenta.id)
+  ) OR EXISTS (
+    SELECT 1 FROM accounting_account_roles rol
+     WHERE rol.tenant_id = cuenta.tenant_id AND rol.account_id = cuenta.id
+  )) AS "hasConfiguration"`;
+
 export async function accounts(
   client: PoolClient,
   input: { tenantId: string; includeInactive?: boolean }
 ) {
   const result = await client.query(
-    `SELECT id, code, name, account_type AS "accountType",
-            normal_balance AS "normalBalance", description, is_active AS "isActive",
-            allows_posting AS "allowsPosting", controlled_by AS "controlledBy",
-            created_at AS "createdAt", updated_at AS "updatedAt"
-     FROM accounting_chart_of_accounts
-     WHERE tenant_id = $1
-       AND ($2::boolean = true OR is_active = true)
-     ORDER BY code`,
+    `SELECT ${ACCOUNT_COLUMNS}, ${ACCOUNT_USAGE_COLUMNS}
+     FROM accounting_chart_of_accounts cuenta
+     WHERE cuenta.tenant_id = $1
+       AND ($2::boolean = true OR cuenta.is_active = true)
+     ORDER BY cuenta.code`,
     [input.tenantId, input.includeInactive ?? false]
   );
   return result.rows;
@@ -198,40 +290,56 @@ export async function accountById(
   accountId: string
 ) {
   const result = await client.query(
-    `SELECT id, code, name, account_type AS "accountType",
-            normal_balance AS "normalBalance", description, is_active AS "isActive",
-            allows_posting AS "allowsPosting", controlled_by AS "controlledBy"
-     FROM accounting_chart_of_accounts
-     WHERE tenant_id = $1 AND id = $2`,
+    `SELECT ${ACCOUNT_COLUMNS}, ${ACCOUNT_USAGE_COLUMNS}
+     FROM accounting_chart_of_accounts cuenta
+     WHERE cuenta.tenant_id = $1 AND cuenta.id = $2`,
     [tenantId, accountId]
   );
   return result.rows[0];
 }
 
+export async function accountByCode(client: PoolClient, tenantId: string, code: string) {
+  const result = await client.query(
+    `SELECT ${ACCOUNT_COLUMNS}
+     FROM accounting_chart_of_accounts cuenta
+     WHERE cuenta.tenant_id = $1 AND cuenta.code = $2`,
+    [tenantId, code]
+  );
+  return result.rows[0];
+}
+
+/**
+ * Una cuenta propia de la empresa. La clase la hereda del padre; nivel y
+ * forma del árbol los fija la base (`accounting_account_tree_guard_138`).
+ */
 export async function createAccount(
   client: PoolClient,
   input: {
     tenantId: string;
+    parentId: string;
     code: string;
     name: string;
     accountType: string;
     normalBalance: string;
+    allowsPosting: boolean;
+    currencyRestriction: string | null;
     description: string | null;
     actorId: string;
   }
 ) {
   const result = await client.query(
     `INSERT INTO accounting_chart_of_accounts (
-       tenant_id, code, name, account_type, normal_balance, description, created_by
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7)
-     RETURNING id, code, name, account_type AS "accountType",
-               normal_balance AS "normalBalance", description, is_active AS "isActive"`,
+       tenant_id, parent_id, code, name, account_type, normal_balance,
+       allows_posting, currency_restriction, description, created_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     RETURNING id`,
     [
-      input.tenantId, input.code, input.name, input.accountType,
-      input.normalBalance, input.description, input.actorId
+      input.tenantId, input.parentId, input.code, input.name, input.accountType,
+      input.normalBalance, input.allowsPosting, input.currencyRestriction,
+      input.description, input.actorId
     ]
   );
-  return result.rows[0];
+  return accountById(client, input.tenantId, result.rows[0].id);
 }
 
 export async function updateAccount(
@@ -242,17 +350,128 @@ export async function updateAccount(
     name: string;
     description: string | null;
     isActive: boolean;
+    parentId: string;
+    normalBalance: string;
+    allowsPosting: boolean;
+    currencyRestriction: string | null;
   }
 ) {
   const result = await client.query(
     `UPDATE accounting_chart_of_accounts
-     SET name = $3, description = $4, is_active = $5, updated_at = CURRENT_TIMESTAMP
+     SET name = $3, description = $4, is_active = $5, parent_id = $6,
+         normal_balance = $7, allows_posting = $8, currency_restriction = $9,
+         updated_at = CURRENT_TIMESTAMP
      WHERE tenant_id = $1 AND id = $2
-     RETURNING id, code, name, account_type AS "accountType",
-               normal_balance AS "normalBalance", description, is_active AS "isActive"`,
-    [input.tenantId, input.accountId, input.name, input.description, input.isActive]
+     RETURNING id`,
+    [
+      input.tenantId, input.accountId, input.name, input.description, input.isActive,
+      input.parentId, input.normalBalance, input.allowsPosting, input.currencyRestriction
+    ]
+  );
+  return result.rows[0] ? accountById(client, input.tenantId, input.accountId) : undefined;
+}
+
+/** Borra una cuenta propia sin uso. La base rechaza todo lo demás. */
+export async function deleteAccount(client: PoolClient, tenantId: string, accountId: string) {
+  const result = await client.query(
+    `DELETE FROM accounting_chart_of_accounts WHERE tenant_id = $1 AND id = $2 RETURNING id`,
+    [tenantId, accountId]
+  );
+  return result.rowCount === 1;
+}
+
+// --- Configuración contable (138) --------------------------------------------
+
+const SETTINGS_COLUMNS = `
+  ajuste.accounting_profile AS "accountingProfile",
+  ajuste.template_edition AS "templateEdition",
+  ajuste.base_currency AS "baseCurrency",
+  ajuste.fiscal_year_start_month AS "fiscalYearStartMonth",
+  ajuste.accounting_framework AS "accountingFramework",
+  ajuste.accounting_framework_edition AS "accountingFrameworkEdition",
+  ajuste.timezone,
+  ajuste.initialized_at AS "initializedAt",
+  ajuste.updated_at AS "updatedAt",
+  EXISTS (
+    SELECT 1 FROM accounting_journal_entries asiento WHERE asiento.tenant_id = ajuste.tenant_id
+  ) AS "hasEntries"`;
+
+export async function settings(client: PoolClient, tenantId: string) {
+  const result = await client.query(
+    `SELECT ${SETTINGS_COLUMNS} FROM accounting_settings ajuste WHERE ajuste.tenant_id = $1`,
+    [tenantId]
   );
   return result.rows[0];
+}
+
+export async function chartTemplates(client: PoolClient) {
+  const result = await client.query(
+    `SELECT plantilla.profile, plantilla.edition, plantilla.name, plantilla.description,
+            plantilla.default_framework AS "defaultFramework",
+            plantilla.default_framework_edition AS "defaultFrameworkEdition",
+            plantilla.default_base_currency AS "defaultBaseCurrency",
+            plantilla.status,
+            (SELECT count(*)::int FROM accounting_chart_template_accounts cuenta
+              WHERE cuenta.profile = plantilla.profile AND cuenta.edition = plantilla.edition
+            ) AS "accountCount"
+       FROM accounting_chart_templates plantilla
+      ORDER BY plantilla.profile, plantilla.edition DESC`
+  );
+  return result.rows;
+}
+
+/**
+ * Inicializa la contabilidad de la empresa: configuración y catálogo desde la
+ * plantilla vigente del perfil (`accounting_initialize_138`). Idempotente.
+ * Devuelve cuántas cuentas creó.
+ */
+export async function initializeAccounting(
+  client: PoolClient,
+  input: {
+    tenantId: string;
+    actorId: string;
+    profile: string;
+    baseCurrency: string | null;
+    timezone: string;
+    fiscalYearStartMonth: number | null;
+    framework: string | null;
+    frameworkEdition: string | null;
+  }
+) {
+  const result = await client.query<{ created: number }>(
+    `SELECT accounting_initialize_138($1, $2, $3, $4, $5, $6::smallint, $7, $8) AS created`,
+    [
+      input.tenantId, input.actorId, input.profile, input.baseCurrency, input.timezone,
+      input.fiscalYearStartMonth, input.framework, input.frameworkEdition
+    ]
+  );
+  return Number(result.rows[0]?.created ?? 0);
+}
+
+export async function updateSettings(
+  client: PoolClient,
+  input: {
+    tenantId: string;
+    actorId: string;
+    baseCurrency: string;
+    fiscalYearStartMonth: number;
+    accountingFramework: string;
+    accountingFrameworkEdition: string;
+    timezone: string;
+  }
+) {
+  await client.query(
+    `UPDATE accounting_settings
+        SET base_currency = $2, fiscal_year_start_month = $3, accounting_framework = $4,
+            accounting_framework_edition = $5, timezone = $6,
+            updated_at = CURRENT_TIMESTAMP, updated_by = $7
+      WHERE tenant_id = $1`,
+    [
+      input.tenantId, input.baseCurrency, input.fiscalYearStartMonth,
+      input.accountingFramework, input.accountingFrameworkEdition, input.timezone, input.actorId
+    ]
+  );
+  return settings(client, input.tenantId);
 }
 
 /** ¿Algún mapeo o rol activo apunta a la cuenta? */
@@ -285,13 +504,20 @@ export async function periods(client: PoolClient, tenantId: string) {
     `SELECT period.id,
             period.period_start::text AS "periodStart",
             period.period_end::text AS "periodEnd",
+            period.fiscal_year AS "fiscalYear",
             period.status,
             period.closed_by AS "closedByUserId",
             closer.name AS "closedBy",
             period.closed_at AS "closedAt",
-            period.closed_reason AS "closedReason"
+            period.closed_reason AS "closedReason",
+            period.soft_closed_by AS "softClosedByUserId",
+            soft_closer.name AS "softClosedBy",
+            period.soft_closed_at AS "softClosedAt",
+            period.soft_closed_reason AS "softClosedReason",
+            period.reopen_count AS "reopenCount"
      FROM accounting_periods AS period
      LEFT JOIN users AS closer ON closer.id = period.closed_by
+     LEFT JOIN users AS soft_closer ON soft_closer.id = period.soft_closed_by
      WHERE period.tenant_id = $1
      ORDER BY period.period_start DESC`,
     [tenantId]
@@ -703,28 +929,50 @@ export async function insertEventComponents(
   input: {
     tenantId: string;
     eventId: string;
-    components: { component: AccountingComponent; amount: string; branchId?: string | null }[];
+    components: {
+      component: AccountingComponent;
+      amount: string;
+      branchId?: string | null;
+      loanId?: string | null;
+      direction?: 'DEBIT' | 'CREDIT' | null;
+    }[];
   }
 ) {
+  // 140: el rol lo fija la base desde su catálogo de componentes; el lado
+  // viaja solo cuando un ajuste lo invierte.
   for (const line of input.components) {
     await client.query(
-      `INSERT INTO accounting_event_components (tenant_id, event_id, component, amount, branch_id)
-       VALUES ($1,$2,$3,$4,$5)
+      `INSERT INTO accounting_event_components (
+         tenant_id, event_id, component, amount, branch_id, loan_id, direction
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7)
        ON CONFLICT (tenant_id, event_id, component) DO NOTHING`,
-      [input.tenantId, input.eventId, line.component, line.amount, line.branchId ?? null]
+      [
+        input.tenantId, input.eventId, line.component, line.amount, line.branchId ?? null,
+        line.loanId ?? null, line.direction ?? null
+      ]
     );
   }
 }
 
+export interface EventComponentRow {
+  component: AccountingComponent;
+  amount: string;
+  branchId: string | null;
+  loanId: string | null;
+  roleCode: AccountingAccountRole;
+  direction: 'DEBIT' | 'CREDIT';
+}
+
 export async function eventComponents(client: PoolClient, tenantId: string, eventId: string) {
   const result = await client.query(
-    `SELECT component, amount::text AS "amount", branch_id AS "branchId"
+    `SELECT component, amount::text AS "amount", branch_id AS "branchId", loan_id AS "loanId",
+            role_code AS "roleCode", direction
      FROM accounting_event_components
      WHERE tenant_id = $1 AND event_id = $2
      ORDER BY component`,
     [tenantId, eventId]
   );
-  return result.rows as { component: AccountingComponent; amount: string; branchId: string | null }[];
+  return result.rows as EventComponentRow[];
 }
 
 export async function markEventUnmapped(
@@ -842,7 +1090,11 @@ const ENTRY_COLUMNS = `
        entry.reversed_by_entry_id AS "reversedByEntryId",
        entry.export_batch_id AS "exportBatchId", entry.exported_at AS "exportedAt",
        entry.created_by AS "createdByUserId", creator.name AS "createdBy",
-       entry.created_at AS "createdAt"`;
+       entry.created_at AS "createdAt",
+       entry.entry_number::text AS "entryNumber", entry.entry_type AS "entryType",
+       entry.source_module AS "sourceModule", entry.correlation_id AS "correlationId",
+       entry.event_id AS "eventId",
+       entry.posted_by AS "postedByUserId", entry.posted_at AS "postedAt"`;
 
 const ENTRY_JOINS = `
      FROM accounting_journal_entries AS entry
@@ -860,6 +1112,9 @@ export async function entries(
     sourceType?: string;
     from?: string;
     to?: string;
+    entryType?: string;
+    sourceModule?: string;
+    sourceId?: string;
   }
 ) {
   const result = await client.query(
@@ -872,12 +1127,16 @@ export async function entries(
        AND ($5::varchar IS NULL OR entry.source_type = $5)
        AND ($6::date IS NULL OR entry.operational_date >= $6::date)
        AND ($7::date IS NULL OR entry.operational_date <= $7::date)
-     ORDER BY entry.operational_date DESC, entry.created_at DESC
+       AND ($8::varchar IS NULL OR entry.entry_type = $8)
+       AND ($9::varchar IS NULL OR entry.source_module = $9)
+       AND ($10::uuid IS NULL OR entry.source_id = $10)
+     ORDER BY entry.operational_date DESC, entry.entry_number DESC
      LIMIT 500`,
     [
       input.tenantId, input.branchId, input.operationType ?? null,
       input.status ?? null, input.sourceType ?? null, input.from ?? null,
-      input.to ?? null
+      input.to ?? null, input.entryType ?? null, input.sourceModule ?? null,
+      input.sourceId ?? null
     ]
   );
   return result.rows;
@@ -1009,29 +1268,73 @@ export async function insertLine(
     amount: string;
     /** Sucursal de la línea (122): dónde está lo que la línea representa. */
     branchId: string;
+    /**
+     * Dimensiones (139/140). Sin préstamo explícito, la base lo deriva del
+     * origen del asiento; cliente y producto, del préstamo.
+     */
+    loanId?: string | null;
+    clientId?: string | null;
+    loanProductId?: string | null;
+    description?: string | null;
   }
 ) {
   await client.query(
-    `INSERT INTO accounting_journal_lines (tenant_id, entry_id, account_id, direction, amount, branch_id)
-     VALUES ($1,$2,$3,$4,$5,$6)`,
-    [input.tenantId, input.entryId, input.accountId, input.direction, input.amount, input.branchId]
+    `INSERT INTO accounting_journal_lines (
+       tenant_id, entry_id, account_id, direction, amount, branch_id,
+       loan_id, client_id, loan_product_id, description
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      input.tenantId, input.entryId, input.accountId, input.direction, input.amount, input.branchId,
+      input.loanId ?? null, input.clientId ?? null, input.loanProductId ?? null, input.description ?? null
+    ]
   );
+}
+
+export interface JournalLineRow {
+  lineId: string;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  direction: 'DEBIT' | 'CREDIT';
+  amount: string;
+  debit: string;
+  credit: string;
+  currency: string;
+  transactionAmount: string;
+  exchangeRate: string;
+  description: string | null;
+  branchId: string;
+  branchName: string | null;
+  loanId: string | null;
+  loanNumber: string | null;
+  clientId: string | null;
+  clientName: string | null;
+  loanProductId: string | null;
 }
 
 export async function lines(client: PoolClient, tenantId: string, entryId: string) {
   const result = await client.query(
-    `SELECT line.account_id AS "accountId", account.code AS "accountCode",
+    `SELECT line.id AS "lineId", line.account_id AS "accountId", account.code AS "accountCode",
             account.name AS "accountName", line.direction, line.amount::text AS "amount",
-            line.branch_id AS "branchId", branch.name AS "branchName"
+            line.debit::text AS debit, line.credit::text AS credit, line.currency,
+            line.transaction_amount::text AS "transactionAmount",
+            line.exchange_rate::text AS "exchangeRate", line.description,
+            line.branch_id AS "branchId", branch.name AS "branchName",
+            line.loan_id AS "loanId", prestamo.loan_number AS "loanNumber",
+            line.client_id AS "clientId",
+            nullif(btrim(coalesce(cliente.first_name, '') || ' ' || coalesce(cliente.last_name, '')), '') AS "clientName",
+            line.loan_product_id AS "loanProductId"
      FROM accounting_journal_lines AS line
      JOIN accounting_chart_of_accounts AS account
        ON account.tenant_id = line.tenant_id AND account.id = line.account_id
      LEFT JOIN branches AS branch ON branch.tenant_id = line.tenant_id AND branch.id = line.branch_id
+     LEFT JOIN loans AS prestamo ON prestamo.tenant_id = line.tenant_id AND prestamo.id = line.loan_id
+     LEFT JOIN clients AS cliente ON cliente.tenant_id = line.tenant_id AND cliente.id = line.client_id
      WHERE line.tenant_id = $1 AND line.entry_id = $2
-     ORDER BY line.direction DESC, account.code`,
+     ORDER BY line.direction DESC, account.code, line.id`,
     [tenantId, entryId]
   );
-  return result.rows;
+  return result.rows as JournalLineRow[];
 }
 
 /**
@@ -1662,6 +1965,7 @@ export async function trialBalance(
      )
      SELECT cuenta.id AS "accountId", cuenta.code AS "accountCode", cuenta.name AS "accountName",
             cuenta.account_type AS "accountType", cuenta.normal_balance AS "normalBalance",
+            cuenta.parent_id AS "parentId", cuenta.level,
             lineas.currency,
             coalesce(sum(CASE WHEN lineas.operational_date < $4::date
                               THEN CASE WHEN lineas.direction = 'DEBIT' THEN lineas.amount ELSE -lineas.amount END
@@ -1674,12 +1978,14 @@ export async function trialBalance(
               ::numeric(18,2)::text AS "closingBalance"
        FROM lineas
        JOIN accounting_chart_of_accounts cuenta ON cuenta.tenant_id = $1 AND cuenta.id = lineas.account_id
-      GROUP BY cuenta.id, cuenta.code, cuenta.name, cuenta.account_type, cuenta.normal_balance, lineas.currency
+      GROUP BY cuenta.id, cuenta.code, cuenta.name, cuenta.account_type, cuenta.normal_balance,
+               cuenta.parent_id, cuenta.level, lineas.currency
       ORDER BY lineas.currency, cuenta.code`,
     [input.tenantId, input.branchId, input.currency, input.from, input.to]
   );
   return result.rows as Array<{
     accountId: string; accountCode: string; accountName: string; accountType: string; normalBalance: string;
+    parentId: string | null; level: number;
     currency: string; openingBalance: string; periodDebits: string; periodCredits: string; closingBalance: string;
   }>;
 }
@@ -1696,6 +2002,7 @@ export async function generalLedger(
   const result = await client.query(
     `WITH lineas AS (
        SELECT linea.id AS line_id, linea.direction, linea.amount, linea.branch_id,
+              linea.loan_id, linea.description AS line_description, asiento.entry_number,
               asiento.id AS entry_id, asiento.operational_date, asiento.created_at AS posted_at,
               asiento.operation_type, asiento.source_type, asiento.source_id, asiento.description,
               asiento.status AS entry_status, asiento.reversal_of_entry_id, asiento.currency,
@@ -1712,6 +2019,8 @@ export async function generalLedger(
          FROM lineas WHERE operational_date < $4::date
      )
      SELECT lineas.line_id AS "lineId", lineas.entry_id AS "entryId",
+            lineas.entry_number::text AS "entryNumber", lineas.loan_id AS "loanId",
+            prestamo.loan_number AS "loanNumber", lineas.line_description AS "lineDescription",
             lineas.operational_date::text AS "businessDate", lineas.posted_at AS "postedAt",
             lineas.operation_type AS "operationType", lineas.source_type AS "sourceType",
             lineas.source_id AS "sourceId", lineas.description, lineas.entry_status AS "entryStatus",
@@ -1721,7 +2030,7 @@ export async function generalLedger(
             CASE WHEN lineas.direction = 'DEBIT' THEN lineas.amount ELSE 0 END::numeric(18,2)::text AS debit,
             CASE WHEN lineas.direction = 'CREDIT' THEN lineas.amount ELSE 0 END::numeric(18,2)::text AS credit,
             (apertura.saldo + sum(CASE WHEN lineas.direction = 'DEBIT' THEN lineas.amount ELSE -lineas.amount END)
-              OVER (ORDER BY lineas.operational_date, lineas.posted_at, lineas.line_id))::numeric(18,2)::text AS "runningBalance",
+              OVER (ORDER BY lineas.operational_date, lineas.entry_number, lineas.line_id))::numeric(18,2)::text AS "runningBalance",
             CASE WHEN lineas.source_type = 'loan_disbursement'
                  THEN (SELECT cash_movement_id FROM loan_disbursements d WHERE d.tenant_id = $1 AND d.id = lineas.source_id)
                  WHEN lineas.source_type = 'cash_movement' THEN lineas.source_id
@@ -1732,8 +2041,9 @@ export async function generalLedger(
        CROSS JOIN apertura
        LEFT JOIN branches sucursal ON sucursal.tenant_id = $1 AND sucursal.id = lineas.branch_id
        LEFT JOIN accounting_events evento ON evento.tenant_id = $1 AND evento.id = lineas.event_id
+       LEFT JOIN loans prestamo ON prestamo.tenant_id = $1 AND prestamo.id = lineas.loan_id
       WHERE lineas.operational_date >= $4::date
-      ORDER BY lineas.operational_date, lineas.posted_at, lineas.line_id
+      ORDER BY lineas.operational_date, lineas.entry_number, lineas.line_id
       LIMIT $6`,
     [input.tenantId, input.accountId, input.branchId, input.from, input.to, input.limit]
   );
@@ -1861,9 +2171,8 @@ export async function exportBatchEntries(
 // --- Semilla para tenants nuevos ---------------------------------------
 
 /**
- * Catálogo, mapeo y período por defecto para un tenant recién creado. La
- * misma semilla que aplicó el upgrade 063 a los tenants existentes, para que
- * un tenant nuevo tenga contabilidad funcionando desde el primer momento sin
+ * Configuración, catálogo, mapeo y período por defecto para un tenant recién
+ * creado, para que tenga contabilidad funcionando desde el primer momento sin
  * dejar de ser enteramente configurable.
  */
 export async function seedDefaultAccounting(
@@ -1878,49 +2187,28 @@ export async function seedDefaultAccounting(
   const currency = currencyResult.rows[0]?.currency as string | undefined;
   if (!currency) return;
 
-  await client.query(
-    `INSERT INTO accounting_chart_of_accounts (
-       tenant_id, code, name, account_type, normal_balance, description, created_by
-     ) VALUES
-       ($1,'1100','Efectivo en bóveda','ASSET','DEBIT',
-        'Efectivo bajo custodia directa de la bóveda de cada sucursal.',$2),
-       ($1,'1105','Efectivo en caja (cajero)','ASSET','DEBIT',
-        'Efectivo en poder de un cajero durante su jornada.',$2),
-       ($1,'1108','Efectivo bajo custodia (oficial)','ASSET','DEBIT',
-        'Efectivo asignado a un oficial de caja como custodia.',$2),
-       ($1,'1110','Efectivo en tránsito entre custodias','ASSET','DEBIT',
-        'Efectivo despachado en un traspaso y todavía no recibido.',$2),
-       ($1,'1195','Efectivo histórico sin respaldo físico','ASSET','DEBIT',
-        'Saldo de cobros en efectivo anteriores al módulo de Caja, reconocido por su trámite de regularización.',$2),
-       ($1,'1120','Bancos','ASSET','DEBIT','Cuentas bancarias de la empresa.',$2),
-       ($1,'1200','Cartera de préstamos por cobrar','ASSET','DEBIT',
-        'Saldo pendiente de la cartera de préstamos activa.',$2),
-       ($1,'4100','Ingresos por intereses','INCOME','CREDIT',
-        'Interés de los préstamos, reconocido al cobrarse.',$2),
-       ($1,'4200','Ingresos por mora','INCOME','CREDIT',
-        'Penalidad por atraso cobrada sobre cuotas vencidas.',$2),
-       ($1,'4300','Ingresos por cargos y comisiones','INCOME','CREDIT',
-        'Cargos del producto incluidos en las cuotas, reconocidos al cobrarse.',$2),
-       ($1,'4900','Ingresos por sobrantes de caja','INCOME','CREDIT',
-        'Efectivo hallado de más en un cuadre o arqueo.',$2),
-       ($1,'5900','Gastos por faltantes de caja','EXPENSE','DEBIT',
-        'Efectivo faltante en un cuadre o arqueo, ya aprobado.',$2)
-     ON CONFLICT (tenant_id, code) DO NOTHING`,
-    [tenantId, actorId]
-  );
-  // Las cuentas de efectivo, banco y cartera las administra su subledger:
-  // ningún hecho ajeno a él las mueve (accounting_line_guard_120).
-  await client.query(
-    `UPDATE accounting_chart_of_accounts
-        SET controlled_by = CASE code
-              WHEN '1100' THEN 'CASH' WHEN '1105' THEN 'CASH' WHEN '1108' THEN 'CASH'
-              WHEN '1110' THEN 'CASH' WHEN '1195' THEN 'CASH'
-              WHEN '1120' THEN 'BANK' WHEN '1200' THEN 'LOANS'
-            END
-      WHERE tenant_id = $1 AND controlled_by IS NULL
-        AND code IN ('1100','1105','1108','1120','1200')`,
+  /*
+   * 138: configuración contable y plan de cuentas desde la plantilla
+   * RD_LENDING_SME, con la misma función que convirtió a las empresas
+   * existentes. Determinista: misma plantilla, mismo árbol, las mismas
+   * cuentas controladas por su subledger (1100, 1105, 1108, 1110, 1195 Caja;
+   * 1120 Banco; 1200 Préstamos) que los mapeos y roles de abajo resuelven por
+   * código.
+   */
+  const organization = await client.query<{ timezone: string }>(
+    `SELECT timezone FROM organizations WHERE id = $1`,
     [tenantId]
   );
+  await initializeAccounting(client, {
+    tenantId,
+    actorId,
+    profile: 'RD_LENDING_SME',
+    baseCurrency: currency,
+    timezone: organization.rows[0]?.timezone ?? 'America/Santo_Domingo',
+    fiscalYearStartMonth: null,
+    framework: null,
+    frameworkEdition: null
+  });
 
   const accounts = await client.query(
     `SELECT code, id FROM accounting_chart_of_accounts WHERE tenant_id = $1`,
@@ -1972,36 +2260,10 @@ export async function seedDefaultAccounting(
   );
 
   /*
-   * Roles del reparto de cobros. La tarjeta no tiene rol por defecto: su
-   * cuenta de compensación la decide el contable, y hasta entonces los cobros
-   * con tarjeta quedan sin cuenta en vez de inventarse una.
+   * Roles del reparto (140): los asigna la plantilla del perfil al inicializar
+   * (`accounting_apply_template_roles_140`), no un listado aquí. La tarjeta
+   * no tiene rol por defecto: su cuenta de compensación la decide el contable.
    */
-  await client.query(
-    `INSERT INTO accounting_account_roles (
-       tenant_id, branch_id, role_code, currency, account_id, change_reason, created_by
-     )
-     SELECT $1, NULL, rol.role_code, $2, cuenta.id, $3, $4
-       FROM (VALUES
-         ('LOAN_PRINCIPAL_RECEIVABLE', '1200'), ('INTEREST_INCOME', '4100'),
-         ('LATE_FEE_INCOME', '4200'), ('OTHER_CHARGE_INCOME', '4300'),
-         ('PAYMENT_CASH_CONTROL', '1105'), ('PAYMENT_BANK_CONTROL', '1120'),
-         -- Roles técnicos de la caja física (122): la conciliación resuelve
-         -- por aquí las cuentas de bóveda, gaveta y oficial.
-         ('VAULT_CASH_CONTROL', '1100'), ('CASHIER_CASH_CONTROL', '1105'),
-         ('OFFICER_CASH_CONTROL', '1108'),
-         -- 128: el tránsito de un traspaso y el saldo histórico reconocido.
-         ('CASH_IN_TRANSIT_CONTROL', '1110'), ('LEGACY_CASH_OPENING', '1195')
-       ) AS rol(role_code, code)
-       JOIN accounting_chart_of_accounts cuenta
-         ON cuenta.tenant_id = $1 AND cuenta.code = rol.code
-      WHERE NOT EXISTS (
-        SELECT 1 FROM accounting_account_roles existente
-         WHERE existente.tenant_id = $1 AND existente.role_code = rol.role_code
-           AND existente.currency = $2 AND existente.branch_id IS NULL
-           AND existente.status = 'ACTIVE'
-      )`,
-    [tenantId, currency, 'Rol por defecto instalado al crear la empresa.', actorId]
-  );
 
   await client.query(
     `INSERT INTO accounting_periods (tenant_id, period_start, period_end, status)

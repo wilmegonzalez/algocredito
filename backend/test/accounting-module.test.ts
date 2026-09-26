@@ -101,7 +101,7 @@ test('accounting integration posts a balanced entry per confirmed operation, dec
   assert.match(permissions, /'accounting\.view'/);
   assert.match(
     permissions,
-    /OWNER_ONLY_GRANT_PERMISSIONS[\s\S]*'accounting\.accounts\.manage'[\s\S]*'accounting\.mappings\.manage'[\s\S]*'accounting\.periods\.manage'/
+    /OWNER_ONLY_GRANT_PERMISSIONS[\s\S]*'accounting\.accounts\.manage'[\s\S]*'accounting\.mappings\.manage'[\s\S]*'accounting\.period\.manage'/
   );
 
   // Rutas expuestas para catálogo, mapeo, períodos, libro diario, sin
@@ -178,13 +178,18 @@ test('every listed financial operation calls the accounting ledger from its own 
 
 test('Angular shows the chart of accounts, mapping, periods, ledger, unmapped queue and exports', () => {
   const page = frontend('features/accounting/pages/accounting.page.html');
+  const books = frontend('features/accounting/components/accounting-books.component.html');
   const facade = frontend('features/accounting/application/accounting-overview.facade.ts');
   const permissionGuardRoutes = frontend('app.routes.ts');
 
-  assert.match(page, /Catálogo de cuentas/);
+  // 138: Contabilidad → Plan de cuentas, en árbol, con la configuración contable.
+  assert.match(page, /Plan de cuentas/);
+  assert.match(page, /Configuración contable/);
+  assert.match(page, /role="treegrid"/);
   assert.match(page, /Mapeo entre operaciones y cuentas/);
   assert.match(page, /Períodos contables/);
-  assert.match(page, /Libro diario/);
+  assert.match(page, /<app-accounting-books\s*\/>/);
+  assert.match(books, /Libro diario/);
   assert.match(page, /sin cuenta configurada/);
   // 122: la conciliación vive en Control (caja física por roles, cartera,
   // cobertura, balance de comprobación), no en un formulario por UUID.

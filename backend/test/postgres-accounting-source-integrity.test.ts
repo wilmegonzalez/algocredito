@@ -209,8 +209,8 @@ test('PostgreSQL: el origen de un hecho contable no se fabrica (127)', {
       // La sombra también sobre el período: el asiento tampoco entra.
       await client.query(`CREATE TEMP TABLE accounting_periods (LIKE public.accounting_periods INCLUDING ALL)`);
       await client.query(
-        `INSERT INTO pg_temp.accounting_periods (id, tenant_id, period_start, period_end, status)
-         SELECT id, tenant_id, period_start, period_end, 'OPEN' FROM public.accounting_periods WHERE tenant_id = $1`,
+        `INSERT INTO pg_temp.accounting_periods (id, tenant_id, period_start, period_end, fiscal_year, status)
+         SELECT id, tenant_id, period_start, period_end, fiscal_year, 'OPEN' FROM public.accounting_periods WHERE tenant_id = $1`,
         [f.tenantId]);
       await fails(client.query(
         `INSERT INTO accounting_journal_entries (tenant_id, branch_id, entry_kind, operation_type, source_type,

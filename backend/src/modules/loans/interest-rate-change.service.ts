@@ -10,6 +10,7 @@ import { planRateChange } from './interest-rate-change.logic.js';
 import { resolveInterestRate, rateOutOfRangeMessage } from './interest-rate.service.js';
 import { loansRepository as repository } from './loans.repository.js';
 import { interestRateChangeSchema } from './loans.schemas.js';
+import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
 
 /**
  * Cambiar la tasa de un préstamo que ya está en la calle.
@@ -227,6 +228,15 @@ export const postInterestRateChange: RequestHandler = async (req, res, next) => 
         throw Object.assign(new Error('REPLAYED'), { replayed: true });
       }
 
+      // 140: el calendario nuevo cambia lo devengado desde hoy.
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId,
+        actorId: auth.userId,
+        trigger: 'RATE_CHANGE',
+        runKey: `rate-change:${registro.rows[0].id}`,
+        operationalDate
+      });
       await audit(
         client, auth.tenantId, auth.userId,
         'LOAN_INTEREST_RATE_CHANGED', 'loan', loanId,

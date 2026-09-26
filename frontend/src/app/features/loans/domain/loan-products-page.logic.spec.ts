@@ -84,9 +84,10 @@ describe('loan products page domain', () => {
       name: product.name,
       description: '',
       allowedFrequencies: ['WEEKLY', 'MONTHLY'],
+      // 140: un cargo guardado sin clase contable se lee como «otro cargo».
       charges: [
-        { name: 'Apertura', kind: 'FIXED', value: 500 },
-        { name: 'Seguro', kind: 'PERCENT', value: 2 }
+        { name: 'Apertura', kind: 'FIXED', value: 500, category: 'OTHER' },
+        { name: 'Seguro', kind: 'PERCENT', value: 2, category: 'OTHER' }
       ],
       // Al editar se traen el código, el nombre y el mínimo tal como están
       // guardados: derivarlos otra vez rompería los documentos que ya los
@@ -213,7 +214,8 @@ describe('loan products page domain', () => {
       lateFeePercent: 2,
       lateFeeMode: 'FLAT',
       fixedPenalty: 500,
-      charges: [{ name: 'Apertura', kind: 'FIXED', value: 500 }],
+      // 140: la clase contable del cargo viaja con él.
+      charges: [{ name: 'Apertura', kind: 'FIXED', value: 500, category: 'ORIGINATION_FEE' }],
       // La etiqueta es lo que leerá quien tramite el préstamo, y va en
       // español. Antes se derivaba del código —`PROOF_OF_INCOME` se
       // convertía en `PROOF OF INCOME`— y acababa en pantalla en inglés.
@@ -300,7 +302,7 @@ function buildForm(overrides: Partial<LoanProductForm> = {}): LoanProductForm {
     lateFeeMode: 'FLAT',
     fixedPenalty: 500,
     minimumApprovals: 2,
-    charges: [{ name: 'Apertura', kind: 'FIXED', value: 500 }],
+    charges: [{ name: 'Apertura', kind: 'FIXED', value: 500, category: 'ORIGINATION_FEE' }],
     guarantees: [{ code: 'FIADOR_PERSONAL', label: 'Fiador personal', minimum: 1 }],
     documents: [{
       code: 'COMPROBANTE_DE_INGRESOS', label: 'Comprobante de ingresos', minimum: 1

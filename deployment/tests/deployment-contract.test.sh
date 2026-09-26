@@ -445,7 +445,15 @@ contains "$SCRIPTS/build-clean-install-backup.sh" "INSERT INTO algoback_plan_cat
 # migración 110; el generador no los reescribe (antes duplicaba la tabla del
 # upgrade y las dos podían separarse sin aviso). Lo que sí exige es que la
 # restauración real los contenga.
-contains "$SCRIPTS/build-clean-install-backup.sh" "KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings"
+# 138: las plantillas del plan de cuentas viajan en el baseline y la
+# restauración real las comprueba; sin ellas ninguna empresa inicializaría su
+# contabilidad.
+contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_templates accounting_chart_template_accounts"
+contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_template_roles)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_roles"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_chart_template_roles FROM"
+contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_accounts"
 contains "$SCRIPTS/build-clean-install-backup.sh" 'FROM algoback_plan_mappings WHERE status='"'"'ACTIVE'"'"''
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "INTERNAL_PLATFORM_CURRENT_SECRET"
 contains "$DEPLOY" 'STAGE="dependencias_build_pruebas"'

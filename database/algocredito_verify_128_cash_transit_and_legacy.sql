@@ -39,16 +39,17 @@ BEGIN
     RAISE EXCEPTION 'FALLO 128: falta la guarda de inmutabilidad del expediente';
   END IF;
 
-  -- Vocabulario nuevo.
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'accounting_role_code_valid_128'
+  -- Vocabulario nuevo. La 139 y la 140 lo amplían (`_139`, `_140`): vale
+  -- cualquier versión que conserve lo que esta añadió.
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname IN ('accounting_role_code_valid_128', 'accounting_role_code_valid_140')
                    AND pg_get_constraintdef(oid) LIKE '%CASH_IN_TRANSIT_CONTROL%'
                    AND pg_get_constraintdef(oid) LIKE '%LEGACY_CASH_OPENING%')
-     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'accounting_event_operation_valid_128'
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname IN ('accounting_event_operation_valid_128', 'accounting_event_operation_valid_139', 'accounting_event_operation_valid_140')
                       AND pg_get_constraintdef(oid) LIKE '%CASH_TRANSFER_DISPATCH%'
                       AND pg_get_constraintdef(oid) LIKE '%CASH_TRANSFER_RECEIPT%')
-     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'accounting_component_valid_128'
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname IN ('accounting_component_valid_128', 'accounting_component_valid_140')
                       AND pg_get_constraintdef(oid) LIKE '%TRANSIT_CASH_IN%')
-     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'accounting_event_source_valid_128'
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname IN ('accounting_event_source_valid_128', 'accounting_event_source_valid_139', 'accounting_event_source_valid_140')
                       AND pg_get_constraintdef(oid) LIKE '%cash_legacy_regularization%') THEN
     RAISE EXCEPTION 'FALLO 128: falta vocabulario del tránsito o del saldo histórico';
   END IF;

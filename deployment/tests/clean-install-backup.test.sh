@@ -3,6 +3,8 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DATABASE="$ROOT/database"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 MANIFEST="$DATABASE/algocredito_baseline.json"
 [[ -s "$MANIFEST" ]] || fail "falta algocredito_baseline.json."
 IFS='|' read -r MANIFEST_VERSION ARTIFACT MANIFEST_SHA SCHEMA_SHA < <(
@@ -39,6 +41,8 @@ SNAPSHOT_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 [[ "$(sha256sum "$BACKUP" | cut -d' ' -f1)" == "$MANIFEST_SHA" ]] \
   || fail "manifiesto no sella el artefacto."
 [[ "$SCHEMA_SHA" =~ ^[a-f0-9]{64}$ ]] || fail "schemaSha256 inválido."
+[[ "$(app_baseline_schema_checksum "$BACKUP")" == "$SCHEMA_SHA" ]] \
+  || fail "schemaSha256 no corresponde al artefacto distribuido."
 
 CONTENTS="$(pg_restore --list "$BACKUP")"
 grep -Eq 'TABLE DATA public plans ' <<< "$CONTENTS" || fail "faltan planes."

@@ -131,7 +131,7 @@ export interface LoanProduct {
   lateFeePercent: number;
   lateFeeMode?: 'FLAT' | 'DAILY' | null;
   fixedPenalty: number;
-  charges: Array<{ name: string; kind: 'FIXED' | 'PERCENT'; value: number }>;
+  charges: Array<{ name: string; kind: 'FIXED' | 'PERCENT'; value: number; category?: string }>;
   requiredGuarantees: LoanProductRequirement[];
   requiredDocuments: LoanProductRequirement[];
   approvalRules: {

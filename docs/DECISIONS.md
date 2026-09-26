@@ -40,6 +40,10 @@ del modelo; modo local no los elimina.
 Migraciones publicadas son inmutables. Fresh install restaura baseline más
 reciente; upgrades preservan historia. Cambio schema exige migration, verify,
 manifest/checksum, `EXPECTED_SCHEMA_VERSION` y matriz relevante.
+`schemaSha256` se calcula desde el backup distribuido, omitiendo únicamente
+las líneas aleatorias `\\restrict`/`\\unrestrict` de `pg_restore` 17. El SHA-256
+del archivo completo se conserva sin normalización. Los baselines sustituidos
+se archivan con nombre `algocredito_baseline_vNNN_before_*`, nunca como full.
 
 ## D-008 PostgreSQL decide integridad
 
@@ -80,3 +84,44 @@ leído de Git. `deploy.sh backend` y `rollback.sh backend` comparan ese rango co
 necesita esquema nuevo exige `deploy.sh database` o `all`. `deploy.sh --plan`
 es de solo lectura y la plataforma solo la aplica `install.sh`.
 
+## D-012 Plan de cuentas jerárquico sobre perfil versionado
+
+La contabilidad de cada empresa parte de una configuración (`accounting_settings`)
+y de una plantilla de catálogo global, versionada por perfil y edición e
+inmutable: un cambio es una edición nueva. `RD_LENDING_SME` es el catálogo
+estándar de AlgoCrédito para prestamistas y financieras no sujetas al catálogo
+regulatorio de la Superintendencia de Bancos; no se presenta como obligación
+legal. `CUSTOM` y `RD_SB_SUPERVISED` existen en el modelo sin plantilla. El
+catálogo existente se convirtió en árbol en la misma tabla (sin fuente
+paralela): `account_type` es la clase, `normal_balance` la naturaleza (no se
+deduce de la clase: contracuentas) y `allows_posting` el posteo. Una sola
+función de base de datos siembra desde la plantilla, para la migración y para
+el alta; lo personalizado por la empresa no se borra ni se renombra.
+
+## D-013 Diario general sobre el mayor existente
+
+El diario de partida doble es `accounting_journal_entries`/`_lines`: no hay un
+segundo libro ni saldos editables; todo saldo sale de líneas asentadas. El
+diario solo contiene asientos POSTED/REVERSED: un asiento manual o de apertura
+nace como documento en borrador fuera del diario y lo asienta otra persona por
+una función de la base (maker-checker, cuadre, período y guardas de siempre).
+La numeración es una secuencia global, única y creciente por empresa (puede
+tener huecos): una por empresa volvería a serializar los asientos que la 136
+dejó concurrentes. El cierre blando admite solo ajustes manuales y de
+apertura; un período cerrado, ninguno.
+
+## D-014 La cartera es el subledger; el mayor la refleja por posiciones
+
+Préstamos, cuotas y pagos deciden lo que el cliente debe; Contabilidad no
+duplica el motor financiero. El motor contable compara lo que la política de la
+empresa manda reconocer con la posición del préstamo, derivada de los
+componentes de sus hechos vivos, y asienta la diferencia (devengo, cargos,
+amortización, realización, provisión). La base verifica cada ajuste contra la
+posición y su efecto al COMMIT, y nunca deja una posición negativa. La política
+es de la empresa y versionada: base devengada por defecto, sin suspensión ni
+tramos de provisión regulatorios impuestos. Las comisiones que forman parte del
+rendimiento se difieren y se reconocen por interés efectivo, de modo que el
+costo amortizado completo no exige cambiar el modelo. Una reestructuración no
+inventa ingreso: lo capitalizado no reconocido queda por realizar. El castigo
+usa primero la provisión y exige dos personas; lo cobrado después es
+recuperación.

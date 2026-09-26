@@ -13,10 +13,19 @@ import { money, reasonText } from '../../shared/http/request-helpers.js';
  */
 export const SUPPORTED_CHARGE_COLLECTIONS = ['FIRST_INSTALLMENT'] as const;
 export const UNSUPPORTED_CHARGE_COLLECTIONS = ['WITHHELD_FROM_DISBURSEMENT', 'CAPITALIZED'] as const;
+/*
+ * 140: la clase de cada cargo decide su tratamiento contable (política de la
+ * empresa): comisión de originación, servicio, gasto legal, seguro, impuesto
+ * u otro. Interés y mora no son cargos: los calcula el motor del préstamo.
+ */
+export const PRODUCT_CHARGE_CATEGORIES = [
+  'ORIGINATION_FEE', 'SERVICE_FEE', 'LEGAL_FEE', 'INSURANCE', 'TAX', 'OTHER'
+] as const;
 const chargeSchema = z.object({
   name: z.string().trim().min(2).max(120),
   kind: z.enum(['FIXED', 'PERCENT']),
   value: z.coerce.number().min(0).max(999_999_999),
+  category: z.enum(PRODUCT_CHARGE_CATEGORIES).default('OTHER'),
   collection: z.enum([...SUPPORTED_CHARGE_COLLECTIONS, ...UNSUPPORTED_CHARGE_COLLECTIONS])
     .default('FIRST_INSTALLMENT')
 }).strict().superRefine((charge, context) => {

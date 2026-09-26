@@ -42,7 +42,12 @@ export type LoanProductChargeRow = {
   name: string;
   kind: 'FIXED' | 'PERCENT';
   value: number;
+  /** Clase del cargo: decide su tratamiento contable (política de la empresa). */
+  category: LoanProductChargeCategory;
 };
+
+export type LoanProductChargeCategory =
+  | 'ORIGINATION_FEE' | 'SERVICE_FEE' | 'LEGAL_FEE' | 'INSURANCE' | 'TAX' | 'OTHER';
 
 /**
  * Un requisito: una garantía o un documento que el producto exige.
@@ -63,6 +68,7 @@ export type LoanProductParsedCharge = {
   name: string;
   kind: string;
   value: number;
+  category?: LoanProductChargeCategory;
 };
 
 export type LoanProductPayload = Record<string, unknown> & {

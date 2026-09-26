@@ -39,7 +39,7 @@ export type InsertLoanInput = {
   totalPayable: number;
   purpose?: string | null;
   guarantees: string[];
-  charges: Array<{ description: string; amount: number; }>;
+  charges: Array<{ description: string; amount: number; category?: string }>;
   status: string;
   createdBy: string;
   assignedTo?: string | null;

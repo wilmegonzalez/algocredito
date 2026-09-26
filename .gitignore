@@ -30,6 +30,9 @@ logs/
 *.backup
 *.dump
 *.sql.gz
+# Los baselines archivados y sus sidecars son respaldos locales, no release.
+/database/archive/algocredito_baseline_v*_before_*.backup.sha256
+/database/archive/algocredito_baseline_v*_before_*.backup.version
 
 # Releases / local backups
 *.zip

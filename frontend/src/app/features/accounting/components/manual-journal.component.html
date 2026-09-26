@@ -1,0 +1,145 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Asientos manuales y saldos de apertura</h2>
+      <p>Una persona prepara el borrador y otra lo asienta. Un borrador no toca ningún saldo; asentado, es un asiento
+        del diario inmutable que se corrige con su reverso. Un saldo de apertura es partida doble sobre cuentas de balance.</p>
+    </div>
+    @if (canCreate) {
+      <div class="header-actions">
+        <button class="button secondary" type="button" appModuleWriteAccess="accounting" (click)="openCreate('OPENING_BALANCE')">Saldo de apertura</button>
+        <button class="button primary" type="button" appModuleWriteAccess="accounting" (click)="openCreate('MANUAL')">
+          <lucide-icon [img]="icons.Plus" [size]="16" /> Asiento manual
+        </button>
+      </div>
+    }
+  </div>
+  <div class="acct-filters">
+    <label><span>Estado</span>
+      <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load()">
+        <option value="">Todos</option>
+        <option value="DRAFT">Borradores</option>
+        <option value="POSTED">Asentados</option>
+        <option value="CANCELED">Anulados</option>
+      </select>
+    </label>
+  </div>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  @if (loading()) {
+    <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+  } @else if (entries().length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>FECHA</th><th>TIPO</th><th>DESCRIPCIÓN</th><th>PREPARÓ</th><th>ASENTÓ</th><th class="amount">DÉBITOS</th><th class="amount">CRÉDITOS</th><th>ESTADO</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (entry of entries(); track entry.id) {
+            <tr>
+              <td>{{ entry.accountingDate }}</td>
+              <td>{{ entry.entryType === 'OPENING_BALANCE' ? 'Apertura' : 'Manual' }}
+                @if (entry.entryNumber) { <small class="cell-subtle">Nº {{ entry.entryNumber }}</small> }
+              </td>
+              <td>{{ entry.description }} <small class="cell-subtle">{{ entry.branchName }} · {{ entry.lineCount }} líneas</small></td>
+              <td>{{ entry.createdBy }}</td>
+              <td>{{ entry.postedBy ?? '—' }}</td>
+              <td class="amount">{{ +entry.totalDebit | money:entry.currency }}</td>
+              <td class="amount" [class.mismatch]="entry.totalDebit !== entry.totalCredit">{{ +entry.totalCredit | money:entry.currency }}</td>
+              <td>
+                <app-status-badge [value]="entry.journalStatus === 'REVERSED' ? 'REVERSED' : entry.status"
+                  [label]="entry.journalStatus === 'REVERSED' ? 'Reversado' : statusLabel(entry.status)" />
+              </td>
+              <td class="row-actions">
+                @if (entry.status === 'DRAFT' && isMaker(entry) && canCreate) {
+                  <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="openEdit(entry)">Editar</button>
+                  <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="cancel(entry)">Anular</button>
+                }
+                @if (entry.status === 'DRAFT' && canPost && !isMaker(entry)) {
+                  <button class="button primary small" type="button" appModuleWriteAccess="accounting" (click)="post(entry)">Asentar</button>
+                }
+                @if (entry.status === 'DRAFT' && isMaker(entry)) {
+                  <small class="cell-subtle">Lo asienta otra persona</small>
+                }
+                @if (entry.status === 'POSTED' && entry.journalStatus !== 'REVERSED' && canPost) {
+                  <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="reverse(entry)">Reversar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="surface-body"><p class="empty-note">No hay asientos manuales con este filtro.</p></div>
+  }
+</section>
+
+@if (dialogOpen()) {
+  <div class="modal-backdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="manual-entry-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="manual-entry-title">{{ editing() ? 'Editar borrador' : (form.entryType === 'OPENING_BALANCE' ? 'Saldo de apertura' : 'Asiento manual') }}</h2>
+          <p>{{ form.entryType === 'OPENING_BALANCE' ? 'Solo cuentas de activo, pasivo y patrimonio.' : 'Las cuentas de caja y cartera las mueven sus módulos.' }}</p>
+        </div>
+        <button class="close-button" type="button" (click)="closeDialog()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <form (ngSubmit)="submit()">
+        <div class="modal-body form-grid">
+          <label>Sucursal *
+            <select name="branchId" [(ngModel)]="form.branchId" required>
+              @for (branch of overview.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+            </select>
+          </label>
+          <label>Fecha contable *
+            <input type="date" name="accountingDate" [(ngModel)]="form.accountingDate" required>
+          </label>
+          <label class="full">Descripción *
+            <input type="text" name="description" [(ngModel)]="form.description" required minlength="3" maxlength="500">
+          </label>
+          <div class="full lines-editor">
+            <table class="data-table compact">
+              <thead><tr><th>CUENTA</th><th class="amount">DÉBITO</th><th class="amount">CRÉDITO</th><th>DETALLE</th><th></th></tr></thead>
+              <tbody>
+                @for (line of lines(); track $index; let index = $index) {
+                  <tr>
+                    <td>
+                      <select [name]="'account' + index" [ngModel]="line.accountId" (ngModelChange)="updateLine(index, 'accountId', $event)" required
+                        [attr.aria-label]="'Cuenta de la línea ' + (index + 1)">
+                        <option value="">Elige una cuenta</option>
+                        @for (account of accountOptions; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+                      </select>
+                    </td>
+                    <td><input class="amount" inputmode="decimal" [name]="'debit' + index" [ngModel]="line.debit" (ngModelChange)="updateLine(index, 'debit', $event)" [attr.aria-label]="'Débito de la línea ' + (index + 1)"></td>
+                    <td><input class="amount" inputmode="decimal" [name]="'credit' + index" [ngModel]="line.credit" (ngModelChange)="updateLine(index, 'credit', $event)" [attr.aria-label]="'Crédito de la línea ' + (index + 1)"></td>
+                    <td><input [name]="'description' + index" [ngModel]="line.description" (ngModelChange)="updateLine(index, 'description', $event)" maxlength="500"></td>
+                    <td>
+                      <button class="button secondary small" type="button" (click)="removeLine(index)" [disabled]="lines().length <= 2" aria-label="Quitar línea">
+                        <lucide-icon [img]="icons.Trash2" [size]="14" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td><button class="button secondary small" type="button" (click)="addLine()"><lucide-icon [img]="icons.Plus" [size]="14" /> Línea</button></td>
+                  <td class="amount"><strong>{{ totals().debit }}</strong></td>
+                  <td class="amount"><strong>{{ totals().credit }}</strong></td>
+                  <td colspan="2" [class.mismatch]="!totals().balanced">
+                    {{ totals().balanced ? 'Cuadra' : 'Diferencia ' + totals().difference + ' (se puede guardar; no se puede asentar)' }}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          @if (dialogError()) { <p class="full form-error" role="alert">{{ dialogError() }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting" [disabled]="saving() || !canCreate">Guardar borrador</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

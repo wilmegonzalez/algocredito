@@ -222,17 +222,62 @@ y `psql`.
   primera, y un anual de 100 con equivalente 8,33 no se podía guardar. La
   restricción solo se relaja; el verify 111 deja de exigir sus restricciones
   cuando la 137 está aplicada.
-- Baseline vigente: **137**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_138_accounting_chart_profile.sql` y su verify:
+  configuración contable por empresa (`accounting_settings`, FORCE RLS) y plan
+  de cuentas jerárquico sobre el catálogo existente (`parent_id`, `level`,
+  `is_system`, `accounting_profile`, `currency_restriction`). Plantillas
+  globales versionadas e inmutables (`accounting_chart_templates`,
+  `accounting_chart_template_accounts`) con `RD_LENDING_SME` 2026.1 (94
+  cuentas). La base garantiza el árbol, las hojas posteables y la historia
+  (`accounting_account_tree_guard_138`, `accounting_account_delete_guard_138`,
+  guardas de moneda). `accounting_initialize_138` siembra desde la plantilla
+  y la usan la migración y el alta. Convierte a las empresas existentes sin
+  borrar ni renombrar lo personalizado; aborta con diagnóstico si una cuenta
+  posteable ocupa un código de grupo de la plantilla. El baseline conserva las
+  plantillas (`KEEP_DATA_TABLES` de `build-clean-install-backup.sh`).
+- `algocredito_upgrade_139_accounting_journal_periods.sql` y su verify:
+  diario general de partida doble sobre el mayor existente. Períodos con
+  `fiscal_year` y cierre blando (`SOFT_CLOSED`: solo asientos manuales y de
+  apertura; funciones `accounting_period_soft_close_139`/`_soft_reopen_139`).
+  Asientos con número (`entry_number`), tipo, módulo de origen, correlación y
+  quién asentó, fijados por la base. Líneas con `debit`/`credit` generados
+  (uno solo positivo), moneda, tipo de cambio y dimensiones (cliente,
+  préstamo, producto). Asientos manuales y saldos de apertura como documento
+  (`accounting_manual_entries`, `accounting_manual_entry_lines`): el borrador
+  no entra al diario; `accounting_post_manual_entry_139` lo asienta con
+  maker-checker y cuadre. Renombra `accounting.periods.manage` a
+  `accounting.period.manage` en los roles.
+- `algocredito_upgrade_140_loan_ledger_integration.sql` y su verify: cartera
+  devengada integrada con el mayor. Componentes con préstamo, rol y lado
+  (`accounting_component_role_140`: el capital es siempre cartera); posición
+  por préstamo derivada de los componentes vivos y nunca negativa; ajustes de
+  devengo, reconocimiento de cargos, amortización, realización y provisión
+  (`loan_accounting_adjustments`) verificados contra la posición y, al COMMIT,
+  contra su hecho; castigos con maker-checker (`loan_charge_offs`); políticas
+  versionadas (`accounting_loan_policies`, `accounting_fee_treatment_rules`,
+  `accounting_credit_loss_policies`/`_buckets`, sin tramos por defecto);
+  plantilla `RD_LENDING_SME` 2026.2 (97 cuentas) con asignación de roles
+  (`accounting_chart_template_roles`), a la que pasan las empresas existentes.
+  El cierre concilia la cartera sin los préstamos castigados. El baseline
+  conserva la asignación de roles de la plantilla.
+- Baseline vigente: **140**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
 
 - `algocredito_baseline.json`: manifiesto autoritativo del baseline vigente.
+  `sha256` sella el archivo completo; `schemaSha256` sella el esquema extraído
+  del archivo distribuido, ignorando solo los tokens aleatorios
+  `\\restrict`/`\\unrestrict` de PostgreSQL 17. Ambos se comprueban antes de migrar.
 - `algocredito_baseline_vNNN.backup`: baseline versionado para instalación
-  limpia. Contiene esquema actual, planes y una sola entrada real
+  limpia. Contiene esquema actual, planes, denominaciones, mapeos de planes,
+  plantillas del plan de cuentas con su asignación de roles y una sola entrada real
   `baseline_vNNN`; nunca finge upgrades históricos ni contiene datos operativos.
 - `algocredito_full.backup`: snapshot legacy conservado solo para recuperación
   de instalaciones anteriores; no forma parte del flujo nuevo.
+- `archive/algocredito_baseline_vNNN_before_*.backup`: baseline reemplazado
+  durante regeneración; no contiene datos operativos ni sustituye el respaldo
+  propio de una base de producción.
 - `algocredito_full.sql`: respaldo completo en SQL; después deben aplicarse las migraciones nuevas que no estén incluidas en el respaldo.
 - `algocredito_install.sql`: baseline histórico v38, conservado para construir y
   probar rutas de actualización; no usar para instalaciones nuevas.
@@ -319,9 +364,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v137.backup.sha256
+sha256sum --check algocredito_baseline_v140.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v137.backup
+  --dbname=algocredito algocredito_baseline_v140.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

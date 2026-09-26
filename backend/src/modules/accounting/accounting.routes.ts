@@ -17,6 +17,29 @@ accountingRouter.patch(
   allowPermission('accounting.accounts.manage'),
   controller.patchAccount
 );
+accountingRouter.delete(
+  '/accounting/accounts/:accountId',
+  allowPermission('accounting.accounts.manage'),
+  controller.deleteAccount
+);
+
+// Configuración contable de la empresa (138).
+accountingRouter.get(
+  '/accounting/settings', allowPermission('accounting.view'), controller.getSettings
+);
+accountingRouter.post(
+  '/accounting/settings/initialize',
+  allowPermission('accounting.settings.manage'),
+  controller.postSettingsInitialize
+);
+accountingRouter.put(
+  '/accounting/settings',
+  allowPermission('accounting.settings.manage'),
+  controller.putSettings
+);
+accountingRouter.get(
+  '/accounting/chart-templates', allowPermission('accounting.view'), controller.getChartTemplates
+);
 
 accountingRouter.get(
   '/accounting/periods', allowPermission('accounting.view'), controller.getPeriods
@@ -33,13 +56,121 @@ accountingRouter.get(
 );
 accountingRouter.post(
   '/accounting/periods/:periodId/close',
-  allowPermission('accounting.periods.manage'),
+  allowPermission('accounting.period.manage'),
   controller.postPeriodClose
 );
 accountingRouter.post(
   '/accounting/periods/:periodId/reopen',
-  allowPermission('accounting.periods.manage'),
+  allowPermission('accounting.period.manage'),
   controller.postPeriodReopen
+);
+
+// Cierre blando (139): el período solo admite ajustes manuales y de apertura.
+accountingRouter.post(
+  '/accounting/periods/:periodId/soft-close',
+  allowPermission('accounting.period.manage'),
+  controller.postPeriodSoftClose
+);
+accountingRouter.post(
+  '/accounting/periods/:periodId/soft-reopen',
+  allowPermission('accounting.period.manage'),
+  controller.postPeriodSoftReopen
+);
+
+// Diario general (139): Libro Diario y asientos manuales / de apertura.
+accountingRouter.get(
+  '/accounting/journal', allowPermission('accounting.view'), controller.getJournalBook
+);
+accountingRouter.get(
+  '/accounting/journal-entries', allowPermission('accounting.view'), controller.getManualEntries
+);
+accountingRouter.get(
+  '/accounting/journal-entries/:manualEntryId', allowPermission('accounting.view'), controller.getManualEntry
+);
+accountingRouter.post(
+  '/accounting/journal-entries', allowPermission('accounting.journal.create'), controller.postManualEntry
+);
+accountingRouter.put(
+  '/accounting/journal-entries/:manualEntryId',
+  allowPermission('accounting.journal.create'),
+  controller.putManualEntry
+);
+accountingRouter.post(
+  '/accounting/journal-entries/:manualEntryId/cancel',
+  allowPermission('accounting.journal.create'),
+  controller.postManualEntryCancel
+);
+accountingRouter.post(
+  '/accounting/journal-entries/:manualEntryId/post',
+  allowPermission('accounting.journal.post'),
+  controller.postManualEntryPost
+);
+accountingRouter.post(
+  '/accounting/journal-entries/:manualEntryId/reverse',
+  allowPermission('accounting.journal.post'),
+  controller.postManualEntryReverse
+);
+
+// Cartera devengada (140): políticas, devengo, provisión, castigo y conciliación.
+accountingRouter.get(
+  '/accounting/loan-policy', allowPermission('accounting.view'), controller.getLoanPolicy
+);
+accountingRouter.put(
+  '/accounting/loan-policy', allowPermission('accounting.settings.manage'), controller.putLoanPolicy
+);
+accountingRouter.put(
+  '/accounting/credit-loss-policy',
+  allowPermission('accounting.provision.manage'),
+  controller.putCreditLossPolicy
+);
+accountingRouter.get(
+  '/accounting/loan-accounting/runs', allowPermission('accounting.view'), controller.getLoanAccountingRuns
+);
+accountingRouter.post(
+  '/accounting/loan-accounting/accrual-runs',
+  allowPermission('accounting.accrual.run'),
+  controller.postAccrualRun
+);
+accountingRouter.post(
+  '/accounting/loan-accounting/provision-runs',
+  allowPermission('accounting.provision.manage'),
+  controller.postProvisionRun
+);
+accountingRouter.post(
+  '/accounting/loans/:loanId/accounting-sync',
+  allowPermission('accounting.accrual.run'),
+  controller.postLoanSync
+);
+accountingRouter.get(
+  '/accounting/charge-offs', allowPermission('accounting.view'), controller.getChargeOffs
+);
+accountingRouter.post(
+  '/accounting/charge-offs', allowPermission('accounting.charge_off.request'), controller.postChargeOff
+);
+accountingRouter.post(
+  '/accounting/charge-offs/:chargeOffId/approve',
+  allowPermission('accounting.charge_off.approve'),
+  controller.postChargeOffApprove
+);
+accountingRouter.post(
+  '/accounting/charge-offs/:chargeOffId/reject',
+  allowPermission('accounting.charge_off.approve'),
+  controller.postChargeOffReject
+);
+accountingRouter.get(
+  '/accounting/reports/portfolio-reconciliation',
+  allowPermission('accounting.view'),
+  controller.getPortfolioReconciliation
+);
+accountingRouter.get(
+  '/accounting/reports/portfolio-reconciliation/loans',
+  allowPermission('accounting.view'),
+  controller.getPortfolioReconciliationLoans
+);
+accountingRouter.get(
+  '/accounting/reports/portfolio-reconciliation/loans/:loanId',
+  allowPermission('accounting.view'),
+  controller.getPortfolioReconciliationLoan
 );
 
 accountingRouter.get(

@@ -40,7 +40,7 @@ for component in backend frontend; do
 done
 echo 'console.log(1)' > "$SRC/backend/server.ts"
 echo '<app-root></app-root>' > "$SRC/frontend/index.html"
-echo 'SELECT 1;' > "$SRC/database/001_inicio.sql"
+echo 'SELECT 1;' > "$SRC/database/algocredito_upgrade_001_inicio.sql"
 echo 'echo hola' > "$SRC/deployment/scripts/tool.sh"
 chmod +x "$SRC/deployment/scripts/tool.sh"
 printf 'baseline v001\n' > "$SRC/database/algocredito_baseline_v001.backup"
@@ -71,7 +71,7 @@ grep -q "  $NAME\$" "$OUT/$NAME.sha256" || fail ".sha256 debe usar nombre relati
 
 tar -tzf "$OUT/$NAME" | sort > "$WORK/lista"
 for expected in backend/server.ts backend/package-lock.json frontend/index.html \
-    database/001_inicio.sql database/algocredito_baseline.json \
+    database/algocredito_upgrade_001_inicio.sql database/algocredito_baseline.json \
     database/algocredito_baseline_v001.backup deployment/scripts/tool.sh \
     deployment/SOURCE_PACKAGE.json; do
   grep -qx "$expected" "$WORK/lista" || fail "falta $expected en el paquete"
@@ -93,6 +93,7 @@ assert data["gitCommit"] == sys.argv[2], data
 assert data["gitTag"] == "v9.8.7", data
 assert data["version"] == "9.8.7", data
 assert data["baseline"] == "algocredito_baseline_v001.backup", data
+assert data["schemaVersion"] == 1, data
 PY
 
 # El árbol extraído no es un repositorio: el commit se lee del paquete.
@@ -166,8 +167,22 @@ for bad in 1.4 v1.4.0 01.2.3; do
 done
 info "OK set-version.sh"
 
-# --- Rechazos ------------------------------------------------------------------
+# --- Migración nueva sin baseline regenerado: no se empaqueta -------------------
 git -C "$SRC" checkout -q v9.9.0 2>/dev/null
+git -C "$SRC" switch -q -c migracion
+echo 'SELECT 2;' > "$SRC/database/algocredito_upgrade_002_otra.sql"
+"$SCRIPTS/set-version.sh" --source "$SRC" 9.10.0 >/dev/null
+git -C "$SRC" -c user.name=t -c user.email=t@t add -A
+git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm "migración 002"
+git -C "$SRC" tag -a v9.10.0 -m "AlgoCredito 9.10.0"
+if "$PACKAGE" --source "$SRC" --output "$WORK/out7" >/dev/null 2>"$WORK/err"; then
+  fail "empaquetó una migración nueva con el baseline anterior"
+fi
+grep -q 'la última migración es la 2' "$WORK/err" || fail "mensaje de baseline desactualizado poco claro"
+git -C "$SRC" checkout -q v9.9.0 2>/dev/null
+info "OK exige baseline de la última migración"
+
+# --- Rechazos ------------------------------------------------------------------
 echo 'cambio' >> "$SRC/backend/server.ts"
 if "$PACKAGE" --source "$SRC" --output "$WORK/out3" >/dev/null 2>"$WORK/err"; then
   fail "empaquetó con cambios sin commit"

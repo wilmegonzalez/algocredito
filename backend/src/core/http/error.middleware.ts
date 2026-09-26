@@ -224,7 +224,45 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
       ACCOUNTING_ENTRY_IMMUTABLE: 'Un asiento confirmado no se edita.',
       ACCOUNTING_COMPONENT_IMMUTABLE: 'El reparto de un hecho contable asentado no cambia.',
       ACCOUNTING_CONFIGURATION_IMMUTABLE: 'Un rol o mapeo contable no se edita: se retira y se crea uno nuevo.',
-      ACCOUNTING_CONFIGURATION_CANNOT_BE_DELETED: 'Los roles y mapeos contables se retiran, no se borran.'
+      ACCOUNTING_CONFIGURATION_CANNOT_BE_DELETED: 'Los roles y mapeos contables se retiran, no se borran.',
+      // 138: plan de cuentas jerárquico y configuración contable
+      ACCOUNTING_ACCOUNT_CANNOT_BE_DELETED: 'La cuenta tiene asientos: se desactiva, no se borra.',
+      ACCOUNTING_ACCOUNT_PARENT_REQUIRED: 'Toda cuenta, salvo la raíz de su clase, tiene una cuenta padre.',
+      ACCOUNTING_ACCOUNT_PARENT_NOT_FOUND: 'La cuenta padre no existe.',
+      ACCOUNTING_ACCOUNT_PARENT_INVALID: 'Una cuenta no puede ser su propia cuenta padre.',
+      ACCOUNTING_ACCOUNT_PARENT_POSTABLE: 'La cuenta padre es posteable: solo una cuenta agrupadora tiene subcuentas.',
+      ACCOUNTING_ACCOUNT_PARENT_INACTIVE: 'La cuenta padre está inactiva.',
+      ACCOUNTING_ACCOUNT_CLASS_MISMATCH: 'Una subcuenta pertenece a la misma clase que su cuenta padre.',
+      ACCOUNTING_ACCOUNT_TOO_DEEP: 'El plan de cuentas admite hasta diez niveles.',
+      ACCOUNTING_ACCOUNT_HAS_CHILDREN: 'La cuenta tiene subcuentas.',
+      ACCOUNTING_ACCOUNT_HAS_ACTIVE_CHILDREN: 'Desactiva primero las subcuentas de esta cuenta.',
+      ACCOUNTING_ACCOUNT_SYSTEM_LOCKED: 'Es una cuenta del sistema: solo su nombre, su descripción y su estado se editan.',
+      ACCOUNTING_ACCOUNT_SYSTEM_INVALID: 'La cuenta no corresponde a la plantilla contable de la empresa.',
+      ACCOUNTING_ACCOUNT_CURRENCY_CONFLICT: 'La restricción de moneda contradice los movimientos, mapeos o roles de la cuenta.',
+      ACCOUNTING_ACCOUNT_CURRENCY_MISMATCH: 'La cuenta solo admite movimientos en su moneda.',
+      ACCOUNTING_CHART_NOT_INITIALIZED: 'La contabilidad de la empresa no está inicializada.',
+      ACCOUNTING_CHART_TEMPLATE_IMMUTABLE: 'Una plantilla de catálogo publicada no se edita.',
+      ACCOUNTING_TEMPLATE_CODE_CONFLICT: 'Una cuenta propia ocupa un código que la plantilla necesita como grupo.',
+      ACCOUNTING_TEMPLATE_PARENT_MISSING: 'Falta una cuenta padre de la plantilla en el catálogo de la empresa.',
+      ACCOUNTING_PROFILE_NOT_AVAILABLE: 'Ese perfil contable todavía no tiene catálogo disponible.',
+      ACCOUNTING_SETTINGS_NOT_FOUND: 'La contabilidad de la empresa no está inicializada.',
+      ACCOUNTING_SETTINGS_LOCKED: 'Ese dato de la configuración contable ya no cambia.',
+      ACCOUNTING_SETTINGS_CANNOT_BE_DELETED: 'La configuración contable no se borra.',
+      ACCOUNTING_TIMEZONE_INVALID: 'Zona horaria desconocida.',
+      // 139: diario general, asientos manuales y cierre blando
+      ACCOUNTING_MANUAL_ENTRY_NOT_FOUND: 'Asiento manual no encontrado.',
+      ACCOUNTING_MANUAL_ENTRY_IMMUTABLE: 'Un asiento manual asentado o anulado no cambia: se corrige con un reverso.',
+      ACCOUNTING_MANUAL_ENTRY_CANNOT_BE_DELETED: 'Un asiento manual no se borra: se anula o se reversa.',
+      ACCOUNTING_MANUAL_ENTRY_POSTING_REQUIRED: 'Un asiento manual solo se asienta por su flujo formal.',
+      ACCOUNTING_MANUAL_ENTRY_SELF_POSTING: 'Quien preparó el asiento no lo asienta: lo asienta otra persona.',
+      ACCOUNTING_OPENING_BALANCE_ACCOUNT_INVALID: 'Un saldo de apertura solo usa cuentas de activo, pasivo o patrimonio.',
+      ACCOUNTING_EVENT_OPERATION_NOT_ALLOWED: 'Ese tipo de hecho contable no se registra por este camino.',
+      // 140: cartera devengada
+      ACCOUNTING_COMPONENT_INVALID: 'El reparto contable no es válido para este hecho.',
+      ACCOUNTING_COMPONENT_ROLE_MISMATCH: 'El reparto contable no corresponde al rol de su componente.',
+      ACCOUNTING_ROLE_ACCOUNT_CLASS_MISMATCH: 'Esa cuenta no puede representar ese rol: su clase o su naturaleza no corresponden.',
+      ACCOUNTING_MAPPING_ACCOUNT_CLASS_MISMATCH: 'Desembolsos y cobros mueven cartera contra caja o banco: ambas cuentas deben ser de activo.',
+      ACCOUNTING_POLICY_IMMUTABLE: 'Una política contable publicada no se edita: se publica otra versión.'
     };
     const code = error.message;
     res.status(409).json({

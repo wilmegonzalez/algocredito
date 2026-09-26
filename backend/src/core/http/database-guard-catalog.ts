@@ -83,6 +83,15 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   // --- Préstamos y personas ----------------------------------------------------
   LOAN_DISBURSEMENT_CASH_MOVEMENT_MISSING: 'El desembolso en efectivo no tiene su salida de caja registrada.',
   LOAN_DISBURSEMENT_CASH_MOVEMENT_MISMATCH: 'La salida de caja no coincide con el desembolso.',
+  // 140: cartera devengada, provisión y castigo.
+  LOAN_CHARGED_OFF: 'El préstamo está castigado: ya no devenga ni se provisiona, y lo que cobre es recuperación.',
+  LOAN_CHARGE_OFF_NOT_ALLOWED: 'Solo se castiga un préstamo desembolsado con saldo.',
+  LOAN_CHARGE_OFF_IMMUTABLE: 'Un castigo decidido no cambia ni se borra.',
+  LOAN_CHARGE_OFF_EVENT_INVALID: 'El castigo se aplica con su propio hecho contable.',
+  LOAN_ACCOUNTING_POSITION_STALE: 'La posición contable del préstamo cambió mientras se calculaba: vuelve a intentarlo.',
+  LOAN_ACCOUNTING_POSITION_NEGATIVE: 'La operación dejaría negativo lo reconocido por cobrar del préstamo.',
+  LOAN_ACCOUNTING_ADJUSTMENT_IMMUTABLE: 'Un ajuste contable de cartera no se edita: lo corrige el siguiente.',
+  LOAN_ACCOUNTING_ADJUSTMENT_UNBALANCED: 'El ajuste contable del préstamo no coincide con su hecho contable.',
   PORTFOLIO_OFFICER_NOT_ELIGIBLE: 'El usuario seleccionado no es un Oficial de negocios activo y autorizado para la sucursal de este expediente. Su rol no basta: la elegibilidad la da la función operativa.',
   OPERATIONAL_FUNCTION_OVERLAP_132: 'Esta persona ya tiene otra función operativa vigente en esas fechas. Finaliza la actual antes de asignar una nueva.',
   OPERATIONAL_FUNCTION_CONFLICT_132: 'Esta persona tiene funciones operativas en conflicto. Revisa sus asignaciones.',

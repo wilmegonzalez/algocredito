@@ -95,7 +95,16 @@ test('PostgreSQL: la integración contable postea, previene duplicados, reversa 
     // --- 1. La semilla de un tenant nuevo instala catálogo, mapeo y período
     await accounting.seedDefaultAccounting(client, tenantA, ownerA);
     const seededAccounts = await accounting.accounts(client, { tenantId: tenantA });
-    assert.equal(seededAccounts.length, 12, 'Plan por defecto: caja, tránsito, histórico, banco, cartera, tres ingresos del reparto, sobrantes y faltantes.');
+    // 138: el plan por defecto es la plantilla RD_LENDING_SME entera (97
+    // cuentas en árbol desde la edición 2026.2 de la 140), y contiene las doce cuentas operativas de siempre:
+    // caja, tránsito, histórico, banco, cartera, tres ingresos del reparto,
+    // sobrantes y faltantes, todas posteables.
+    assert.equal(seededAccounts.length, 97, 'Plan por defecto: la plantilla RD_LENDING_SME.');
+    const operational = ['1100', '1105', '1108', '1110', '1120', '1195', '1200', '4100', '4200', '4300', '4900', '5900'];
+    assert.deepEqual(
+      seededAccounts.filter((row) => operational.includes(row.code) && row.allowsPosting).map((row) => row.code),
+      operational
+    );
     const seededMappings = await accounting.mappings(client, tenantA);
     assert.equal(
       seededMappings.filter((row) => row.status === 'ACTIVE').length, 21

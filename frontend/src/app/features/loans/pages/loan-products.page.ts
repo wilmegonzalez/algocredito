@@ -20,6 +20,7 @@ import { formatMoney } from '../../../shared/utils/currency';
 import { LoansApiService } from '../data-access/loans-api.service';
 import {
   LOAN_PRODUCT_DEACTIVATION_REASON,
+  LOAN_PRODUCT_CHARGE_CATEGORIES,
   LOAN_PRODUCT_FREQUENCIES,
   createEmptyLoanProductForm,
   createLoanProductForm,
@@ -57,9 +58,12 @@ export class LoanProductsPage implements OnInit {
     { value: 'PERCENT' as const, label: 'Porcentaje del capital' }
   ];
 
+  /** Clases de cargo (140): cada una se contabiliza según la política de la empresa. */
+  readonly chargeCategories = LOAN_PRODUCT_CHARGE_CATEGORIES;
+
   addCharge(): void {
     this.model.charges = [
-      ...this.model.charges, { name: '', kind: 'FIXED', value: 0 }
+      ...this.model.charges, { name: '', kind: 'FIXED', value: 0, category: 'OTHER' }
     ];
   }
 
@@ -172,7 +176,8 @@ export class LoanProductsPage implements OnInit {
       .map((charge) => ({
         name: charge.name.trim(),
         kind: charge.kind,
-        value: Number(charge.value)
+        value: Number(charge.value),
+        category: charge.category ?? 'OTHER'
       }));
     const chargesError = loanProductChargesValidationError(charges);
     if (chargesError) {

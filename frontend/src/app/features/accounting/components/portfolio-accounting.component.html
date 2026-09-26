@@ -1,0 +1,299 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Cartera en el mayor</h2>
+      <p>La cartera operacional dice lo que el cliente debe; el mayor lo refleja según la política de la empresa:
+        capital, interés y mora devengados, cargos, provisión y castigos. Cada diferencia se explica y se baja hasta la línea.</p>
+    </div>
+  </div>
+  <div class="acct-filters">
+    <div class="segmented" role="tablist" aria-label="Sección de cartera">
+      <button type="button" role="tab" [class.active]="section()==='CONCILIACION'" [attr.aria-selected]="section()==='CONCILIACION'" (click)="setSection('CONCILIACION')">Cartera vs mayor</button>
+      <button type="button" role="tab" [class.active]="section()==='EJECUCIONES'" [attr.aria-selected]="section()==='EJECUCIONES'" (click)="setSection('EJECUCIONES')">Devengo y provisión</button>
+      <button type="button" role="tab" [class.active]="section()==='CASTIGOS'" [attr.aria-selected]="section()==='CASTIGOS'" (click)="setSection('CASTIGOS')">Castigos</button>
+      <button type="button" role="tab" [class.active]="section()==='POLITICAS'" [attr.aria-selected]="section()==='POLITICAS'" (click)="setSection('POLITICAS')">Políticas</button>
+    </div>
+  </div>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  @if (loading()) {
+    <div class="surface-body"><div class="skeleton" style="height:180px"></div></div>
+  } @else if (section() === 'CONCILIACION') {
+    @if (loanDetail(); as loan) {
+      <div class="acct-detail">
+        <div class="detail-header">
+          <h3>Préstamo {{ loan.loanNumber }} · {{ loan.status }} @if (loan.chargedOff) { · castigado }</h3>
+          <div class="row-actions">
+            @if (canRunAccrual && !loan.chargedOff) {
+              <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="syncLoan(loan.loanId)">Llevar a hoy</button>
+            }
+            @if (canRequestChargeOff && !loan.chargedOff) {
+              <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="requestChargeOff(loan.loanId, loan.loanNumber)">Solicitar castigo</button>
+            }
+            <button class="button secondary small" type="button" (click)="closeLoan()"><lucide-icon [img]="icons.ArrowLeft" [size]="14" /> Volver</button>
+          </div>
+        </div>
+        @for (component of loan.components; track component.component) {
+          <h4>{{ componentLabel(component.component) }}: cartera {{ +component.expected | money:loan.currency }} · mayor {{ +component.ledger | money:loan.currency }}
+            <small class="cell-subtle">{{ explanation(component) }}</small></h4>
+          @if (component.lines.length) {
+            <div class="table-wrap">
+              <table class="data-table compact-lines">
+                <thead><tr><th>FECHA</th><th>ASIENTO</th><th>OPERACIÓN</th><th>CUENTA</th><th class="amount">DÉBITO</th><th class="amount">CRÉDITO</th></tr></thead>
+                <tbody>
+                  @for (line of component.lines; track line.lineId) {
+                    <tr>
+                      <td>{{ line.accountingDate }}</td>
+                      <td>Nº {{ line.entryNumber }} <small class="cell-subtle">{{ line.entryStatus }}</small></td>
+                      <td>{{ operationLabel(line.operationType) }}</td>
+                      <td>{{ line.accountCode }} · {{ line.accountName }}</td>
+                      <td class="amount">{{ +line.debit ? (+line.debit | money:loan.currency) : '' }}</td>
+                      <td class="amount">{{ +line.credit ? (+line.credit | money:loan.currency) : '' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        <p class="detail-note">Comisiones diferidas {{ +loan.deferred.recognized | money:loan.currency }} (amortizado {{ +loan.deferred.amortized | money:loan.currency }}) ·
+          capitalizado {{ +loan.deferred.capitalizationRecognized | money:loan.currency }} (realizado {{ +loan.deferred.capitalizationRealized | money:loan.currency }}) ·
+          provisión {{ +loan.deferred.allowance | money:loan.currency }}</p>
+        @if (loan.unpostedEvents.length) {
+          <p class="form-warning">{{ loan.unpostedEvents.length }} hechos reconocidos esperan cuenta: resuélvelos en «Requiere atención».</p>
+        }
+        @if (loan.adjustments.length) {
+          <h4>Ajustes de devengo</h4>
+          <div class="table-wrap">
+            <table class="data-table compact-lines">
+              <thead><tr><th>FECHA</th><th>AJUSTE</th><th>ORIGEN</th><th class="amount">IMPORTE</th><th>ASIENTO</th></tr></thead>
+              <tbody>
+                @for (adjustment of loan.adjustments; track adjustment.id) {
+                  <tr>
+                    <td>{{ adjustment.operationalDate }}</td>
+                    <td>{{ kindLabel(adjustment.kind) }}</td>
+                    <td>{{ adjustment.trigger }}</td>
+                    <td class="amount">{{ +adjustment.amount | money:loan.currency }}</td>
+                    <td>{{ adjustment.entryNumber ? 'Nº ' + adjustment.entryNumber : (adjustment.eventStatus ?? '—') }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    } @else if (selectedComponent(); as component) {
+      <div class="detail-header list-header">
+        <h3>{{ componentLabel(component) }}: préstamos con diferencia</h3>
+        <button class="button secondary small" type="button" (click)="selectedComponent.set(null)"><lucide-icon [img]="icons.ArrowLeft" [size]="14" /> Volver</button>
+      </div>
+      @if (loanRows().length) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>PRÉSTAMO</th><th>ESTADO</th><th class="amount">CARTERA</th><th class="amount">MAYOR</th><th class="amount">DIFERENCIA</th><th>EXPLICACIÓN</th></tr></thead>
+            <tbody>
+              @for (row of loanRows(); track row.loanId + row.component) {
+                <tr>
+                  <td><button class="link-button" type="button" (click)="openLoan(row.loanId)">{{ row.loanNumber }}</button></td>
+                  <td>{{ row.status }} @if (row.chargedOff) { <small class="cell-subtle">castigado</small> } @if (row.suspended) { <small class="cell-subtle">devengo suspendido</small> }</td>
+                  <td class="amount">{{ +row.expected | money }}</td>
+                  <td class="amount">{{ +row.ledger | money }}</td>
+                  <td class="amount">{{ +row.difference | money }}</td>
+                  <td>{{ explanation(row) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="surface-body"><p class="empty-note">Ningún préstamo tiene diferencia en este concepto.</p></div>
+      }
+    } @else if (summary(); as data) {
+      <p class="books-total" [class.mismatch]="!data.matches">
+        Al {{ data.asOf }} · {{ data.loans }} préstamos · {{ data.matches ? 'la cartera cuadra con el mayor' : 'hay diferencias que revisar' }}
+        @if (data.chargedOff.loans) { · {{ data.chargedOff.loans }} castigados (fuera del mayor) }
+      </p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>CONCEPTO</th><th class="amount">CARTERA</th><th class="amount">MAYOR</th><th class="amount">DIFERENCIA</th>
+              <th class="amount">FALTA DEVENGAR</th><th class="amount">SIN ASENTAR</th><th class="amount">SIN EXPLICAR</th><th>PRÉSTAMOS</th></tr>
+          </thead>
+          <tbody>
+            @for (row of data.components; track row.component) {
+              <tr [class.mismatch-row]="!row.matches">
+                <td>
+                  <button class="link-button" type="button" (click)="openComponent(row.component)">{{ componentLabel(row.component) }}</button>
+                  @if (!row.roleConfigured) { <small class="cell-subtle">Sin cuenta asignada al rol</small> }
+                </td>
+                <td class="amount">{{ +row.expected | money:data.currency }}</td>
+                <td class="amount">{{ +row.ledger | money:data.currency }}</td>
+                <td class="amount">{{ +row.difference | money:data.currency }}</td>
+                <td class="amount">{{ +row.pendingAccrual | money:data.currency }}</td>
+                <td class="amount">{{ +row.unposted | money:data.currency }}</td>
+                <td class="amount">{{ +row.unexplained | money:data.currency }}</td>
+                <td>{{ row.loansWithDifference }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else if (section() === 'EJECUCIONES') {
+    <div class="surface-body run-actions">
+      <p>El devengo también corre solo en cada cobro, anulación, desembolso, condonación, cambio de tasa y reestructuración.
+        El lote lleva toda la cartera a hoy; repetirlo no asienta nada dos veces.</p>
+      <div class="row-actions">
+        @if (canRunAccrual) {
+          <button class="button primary" type="button" appModuleWriteAccess="accounting" (click)="startRun('ACCRUAL')">Ejecutar devengo</button>
+        }
+        @if (canProvision) {
+          <button class="button secondary" type="button" appModuleWriteAccess="accounting" (click)="startRun('PROVISION')">Ejecutar provisión</button>
+        }
+        <button class="button secondary" type="button" (click)="loadRuns()">Actualizar</button>
+      </div>
+    </div>
+    @if (runs().length) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>INICIO</th><th>TIPO</th><th>FECHA CONTABLE</th><th>ESTADO</th><th>RESULTADO</th><th>SOLICITÓ</th></tr></thead>
+          <tbody>
+            @for (run of runs(); track run.id) {
+              <tr>
+                <td>{{ run.createdAt | date:'short' }}</td>
+                <td>{{ run.payload.kind === 'PROVISION' ? 'Provisión' : 'Devengo' }}</td>
+                <td>{{ run.payload.operationalDate }}</td>
+                <td><app-status-badge [value]="run.status" /></td>
+                <td>
+                  @if (run.result) { {{ run.result.adjusted ?? 0 }} de {{ run.result.loans ?? 0 }} préstamos ajustados · {{ run.result.failed ?? 0 }} con error }
+                  @if (run.lastError) { <small class="cell-subtle">{{ run.lastError }}</small> }
+                </td>
+                <td>{{ run.requestedBy ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="surface-body"><p class="empty-note">Todavía no hay ejecuciones.</p></div>
+    }
+  } @else if (section() === 'CASTIGOS') {
+    @if (chargeOffs().length) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>PRÉSTAMO</th><th>SOLICITÓ</th><th>MOTIVO</th><th>ESTADO</th><th class="amount">CAPITAL</th><th class="amount">PROVISIÓN USADA</th><th class="amount">PÉRDIDA</th><th></th></tr></thead>
+          <tbody>
+            @for (row of chargeOffs(); track row.id) {
+              <tr>
+                <td>{{ row.loanNumber }}</td>
+                <td>{{ row.requestedBy }} <small class="cell-subtle">{{ row.requestedAt | date:'short' }}</small></td>
+                <td>{{ row.requestReason }} @if (row.decisionReason) { <small class="cell-subtle">{{ row.decidedBy }}: {{ row.decisionReason }}</small> }</td>
+                <td><app-status-badge [value]="row.status" /></td>
+                <td class="amount">{{ row.principalAmount ? (+row.principalAmount | money:row.currency) : '' }}</td>
+                <td class="amount">{{ row.allowanceUsed ? (+row.allowanceUsed | money:row.currency) : '' }}</td>
+                <td class="amount">{{ row.lossAmount ? (+row.lossAmount | money:row.currency) : '' }}</td>
+                <td class="row-actions">
+                  @if (row.status === 'REQUESTED' && canApproveChargeOff && row.requestedByUserId !== userId) {
+                    <button class="button primary small" type="button" appModuleWriteAccess="accounting" (click)="decide(row, true)">Aplicar</button>
+                    <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="decide(row, false)">Rechazar</button>
+                  }
+                  @if (row.status === 'REQUESTED' && row.requestedByUserId === userId) { <small class="cell-subtle">Lo decide otra persona</small> }
+                  @if (row.entryNumber) { <small class="cell-subtle">Asiento Nº {{ row.entryNumber }}</small> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="surface-body"><p class="empty-note">No hay castigos. Se solicitan desde la conciliación de un préstamo.</p></div>
+    }
+  } @else if (section() === 'POLITICAS') {
+    @if (policyView(); as view) {
+      <form class="surface-body form-grid policy-form" (ngSubmit)="savePolicy()">
+        <h3 class="full">Reconocimiento de la cartera @if (view.policy.version) { <small class="cell-subtle">versión {{ view.policy.version }}</small> } @else { <small class="cell-subtle">política por defecto (sin publicar)</small> }</h3>
+        <label>Base de reconocimiento
+          <select name="basis" [(ngModel)]="policyForm.recognitionBasis" [disabled]="!canManagePolicy">
+            <option value="ACCRUAL">{{ basisLabel('ACCRUAL') }}</option>
+            <option value="CASH">{{ basisLabel('CASH') }}</option>
+          </select>
+        </label>
+        <label>Devengo del interés
+          <select name="method" [(ngModel)]="policyForm.interestAccrualMethod" [disabled]="!canManagePolicy">
+            <option value="DAILY">{{ methodLabel('DAILY') }}</option>
+            <option value="DUE_DATE">{{ methodLabel('DUE_DATE') }}</option>
+          </select>
+        </label>
+        <label>Suspender el devengo tras (días de atraso)
+          <input type="number" name="suspension" min="1" max="3650" [(ngModel)]="policyForm.accrualSuspensionDays" [disabled]="!canManagePolicy" placeholder="Sin suspensión">
+          <small class="field-note">Vacío: no se suspende. Ninguna regla regulatoria se aplica por defecto.</small>
+        </label>
+        <div class="full treatment-grid">
+          @for (category of categories; track category) {
+            <label>{{ categoryLabel(category) }}
+              <select [name]="'treatment-' + category" [(ngModel)]="policyForm.feeTreatments[category]" [disabled]="!canManagePolicy">
+                @for (treatment of treatments; track treatment) { <option [value]="treatment">{{ treatmentLabel(treatment) }}</option> }
+              </select>
+            </label>
+          }
+        </div>
+        @if (canManagePolicy) {
+          <label class="full">Motivo del cambio *
+            <input type="text" name="policyReason" [(ngModel)]="policyForm.changeReason" required minlength="3" maxlength="500">
+          </label>
+          <div class="full row-actions"><button class="button primary" type="submit" appModuleWriteAccess="accounting">Publicar versión</button></div>
+        }
+      </form>
+      <form class="surface-body form-grid policy-form" (ngSubmit)="saveCreditLoss()">
+        <h3 class="full">Provisión para pérdidas de crédito
+          @if (view.creditLoss) { <small class="cell-subtle">versión {{ view.creditLoss.version }}</small> } @else { <small class="cell-subtle">sin política: no se provisiona</small> }
+        </h3>
+        <label>Exposición
+          <select name="exposure" [(ngModel)]="creditLossForm.exposureBase" [disabled]="!canProvision">
+            <option value="PRINCIPAL">Capital vivo</option>
+            <option value="PRINCIPAL_AND_ACCRUED">Capital y lo reconocido por cobrar</option>
+          </select>
+        </label>
+        <div class="full">
+          <table class="data-table compact-lines">
+            <thead><tr><th>DESDE (DÍAS DE ATRASO)</th><th>TASA (%)</th><th></th></tr></thead>
+            <tbody>
+              @for (bucket of creditLossForm.buckets; track $index; let index = $index) {
+                <tr>
+                  <td><input type="number" min="0" [name]="'days' + index" [(ngModel)]="bucket.minDaysPastDue" [disabled]="!canProvision"></td>
+                  <td><input type="number" min="0" max="100" step="0.01" [name]="'rate' + index" [(ngModel)]="bucket.ratePercent" [disabled]="!canProvision"></td>
+                  <td>@if (canProvision) { <button class="button secondary small" type="button" (click)="removeBucket(index)" aria-label="Quitar tramo"><lucide-icon [img]="icons.Trash2" [size]="14" /></button> }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (canProvision) { <button class="button secondary small" type="button" (click)="addBucket()"><lucide-icon [img]="icons.Plus" [size]="14" /> Tramo</button> }
+        </div>
+        @if (canProvision) {
+          <label class="full">Motivo del cambio *
+            <input type="text" name="creditLossReason" [(ngModel)]="creditLossForm.changeReason" required minlength="3" maxlength="500">
+          </label>
+          <div class="full row-actions"><button class="button primary" type="submit" appModuleWriteAccess="accounting">Publicar tramos</button></div>
+        }
+      </form>
+      @if (view.history.length) {
+        <div class="table-wrap">
+          <table class="data-table compact-lines">
+            <thead><tr><th>VERSIÓN</th><th>BASE</th><th>DEVENGO</th><th>MOTIVO</th><th>PUBLICÓ</th></tr></thead>
+            <tbody>
+              @for (row of view.history; track row.version) {
+                <tr>
+                  <td>{{ row.version }} <small class="cell-subtle">{{ row.status }}</small></td>
+                  <td>{{ basisLabel(row.recognitionBasis) }}</td>
+                  <td>{{ methodLabel(row.interestAccrualMethod) }}</td>
+                  <td>{{ row.changeReason }}</td>
+                  <td>{{ row.createdBy }} <small class="cell-subtle">{{ row.createdAt | date:'short' }}</small></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

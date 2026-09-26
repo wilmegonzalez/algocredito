@@ -56,6 +56,10 @@ import * as cashLimitsService from '../cash/cash-limits.service.js';
 import {
   paymentControlRole, paymentOperationType, recordAllocatedAccountingEvent
 } from '../accounting/accounting-ledger.service.js';
+import {
+  paymentAccountingComponents,
+  syncLoanAccounting
+} from '../accounting/loan-accounting.service.js';
 import type { PoolClient } from 'pg';
 
 /**
@@ -494,6 +498,20 @@ export const postPayments: RequestHandler = async (req, res, next) => {
           exceptionRequestId: data.limitExceptionId ?? null
         })
         : { approvedExceptionId: null };
+      /*
+       * 140: antes de aplicar el cobro, el mayor del préstamo se pone al día
+       * (interés y mora devengados hasta hoy, cargos reconocidos). Así el
+       * cobro liquida lo reconocido por cobrar en vez de llevar a ingreso lo
+       * que ya estaba reconocido.
+       */
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId: data.loanId,
+        actorId: auth.userId,
+        trigger: 'PAYMENT',
+        runKey: `payment:${idempotencyKey}:before`,
+        operationalDate
+      });
       const receiptNumber = referenceNumber('REC');
       const result = await client.query(
         `INSERT INTO payments
@@ -909,16 +927,33 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         branchId: collectionBranchId,
         currency: loan.currency,
         amount: minorToMoneyText(paymentMinor),
-        components: [
-          { component: 'PRINCIPAL', amount: minorToMoneyText(receiptAllocationMinor.capital), branchId: loanBranchId },
-          { component: 'INTEREST', amount: minorToMoneyText(receiptAllocationMinor.interest), branchId: loanBranchId },
-          { component: 'LATE_FEE', amount: minorToMoneyText(receiptAllocationMinor.lateFee), branchId: loanBranchId },
-          { component: 'CHARGES', amount: minorToMoneyText(receiptAllocationMinor.charges), branchId: loanBranchId },
-          { component: 'OTHER', amount: minorToMoneyText(receiptAllocationMinor.other), branchId: loanBranchId }
-        ],
+        /*
+         * 140: interés, mora y cargos liquidan primero lo reconocido por
+         * cobrar del préstamo; lo no reconocido va a ingreso. El capital
+         * siempre a cartera. Castigado: todo es recuperación.
+         */
+        components: await paymentAccountingComponents(client, {
+          tenantId: auth.tenantId,
+          loanId: data.loanId,
+          loanBranchId,
+          principal: minorToMoneyText(receiptAllocationMinor.capital),
+          interest: minorToMoneyText(receiptAllocationMinor.interest),
+          lateFee: minorToMoneyText(receiptAllocationMinor.lateFee),
+          charges: minorToMoneyText(receiptAllocationMinor.charges),
+          other: minorToMoneyText(receiptAllocationMinor.other)
+        }),
         operationalDate,
         description: `Pago recibido, recibo ${receiptNumber}.`,
         actorId: auth.userId
+      });
+      // 140: y después, lo que el cobro cambió (un calendario reprogramado).
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId: data.loanId,
+        actorId: auth.userId,
+        trigger: 'PAYMENT',
+        runKey: `payment:${created.id}:after`,
+        operationalDate
       });
 
       /*

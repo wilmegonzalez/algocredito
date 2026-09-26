@@ -8,6 +8,7 @@ import { purgeTenant } from './helpers/purge-tenant.js';
 import {
   fakeRequest, note, seedCashTenant, withBranch, type CashFixture
 } from './helpers/cash-fixture.js';
+import { useCashRecognition } from './helpers/accounting-policy.js';
 
 /**
  * Cobertura contable de los hechos de negocio (121), recorrida por handlers y
@@ -17,11 +18,13 @@ import {
  *      evento, el subledger de cartera cuadra con la cuenta del rol
  *      LOAN_PRINCIPAL_RECEIVABLE después de cada paso, y el interés se
  *      reconoce una sola vez, al cobro;
- *   2. workouts: uno que conserva la cartera queda NO_GL_EFFECT sin asiento;
- *      uno que la sube y uno que la baja producen su hecho por componentes,
- *      UNMAPPED hasta que el contable asigna los roles WORKOUT_*, y la
- *      cartera vuelve a cuadrar al resolverlos; el desembolso interno no es
- *      salida de dinero ni se revierte; aplicar dos veces no duplica nada;
+ *   2. workouts (140): el capital sale del préstamo sustituido y entra en el
+ *      resultante, cada línea con su préstamo; lo capitalizado que nunca fue
+ *      ingreso queda por realizar (1296) y absorbe primero una condonación;
+ *      la condonación restante queda UNMAPPED hasta que el contable asigna
+ *      WORKOUT_PRINCIPAL_WRITEDOWN, y la cartera vuelve a cuadrar; el
+ *      desembolso interno no es salida de dinero ni se revierte; aplicar dos
+ *      veces no duplica nada;
  *   3. un cobro que esperaba cuenta y se anula pasa a CANCELED y sale de la
  *      cola: nunca se asentará un cobro que ya no existe;
  *   4. mora: se reconoce solo al cobro; una condonación no toca el mayor y
@@ -66,6 +69,8 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     await assertSchemaIncludes(setup, 121);
     f = await seedCashTenant(setup, { label: 'Cobertura' });
     g = await seedCashTenant(setup, { label: 'Mora' });
+    // Interés, mora y cargos "solo al cobro": la base de efectivo (140).
+    for (const fixture of [f, g]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
     for (const fixture of [f, g]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(
@@ -410,14 +415,21 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
   let loanD: string;
   await t.test('2. workouts: sin efectivo, con hecho durable y la cartera cuadrada en cada paso', async () => {
     // (a) Conserva la cartera: capitaliza lo vencido (nada) → mismo capital.
+    // 140: el capital sale del préstamo sustituido y entra en el resultante,
+    // cada línea con su préstamo; el total de cartera no cambia.
     const first = await applyWorkout(f, loanA, { proposedPrincipal: 1, capitalizeOverdue: true });
     loanB = first.resultingLoanId;
-    const eventNoEffect = await eventOf(f, 'loan_workout', first.workoutId);
-    assert.equal(eventNoEffect.status, 'NO_GL_EFFECT');
-    assert.equal(eventNoEffect.amount, '0.00');
-    assert.equal(eventNoEffect.entryId, null, 'Sin cambio de cartera no se inventa un asiento.');
-    assert.deepEqual(await journalLines(f, 'loan_workout', first.workoutId), []);
-    assert.deepEqual(await componentsOf(f, eventNoEffect.id), []);
+    const eventSameCapital = await eventOf(f, 'loan_workout', first.workoutId);
+    assert.equal(eventSameCapital.status, 'POSTED');
+    assert.equal(eventSameCapital.amount, '50000.00');
+    assert.deepEqual(await journalLines(f, 'loan_workout', first.workoutId), ['DEBIT 1200 50000.00', 'CREDIT 1200 50000.00']);
+    assert.deepEqual(await componentsOf(f, eventSameCapital.id), [
+      { component: 'PRINCIPAL_DECREASE', amount: '50000.00' }, { component: 'PRINCIPAL_INCREASE', amount: '50000.00' }
+    ]);
+    const byLoan = (await q(f, `SELECT line.loan_id AS "loanId", line.direction FROM accounting_journal_lines line
+      WHERE line.tenant_id=$1 AND line.entry_id=$2 ORDER BY line.direction`, [f.tenantId, eventSameCapital.entryId])).rows;
+    assert.deepEqual(byLoan, [{ loanId: loanA, direction: 'CREDIT' }, { loanId: loanB, direction: 'DEBIT' }],
+      'La cartera sale del sustituido y entra en el resultante.');
     const internal = (await q(f, `SELECT origin, method, amount::text, cash_movement_id, cash_session_id FROM loan_disbursements WHERE tenant_id=$1 AND loan_id=$2`, [f.tenantId, loanB])).rows[0];
     assert.deepEqual(internal, { origin: 'WORKOUT_RESTRUCTURE_INTERNAL', method: 'INTERNAL', amount: '50000.00', cash_movement_id: null, cash_session_id: null });
     assert.equal((await q(f, `SELECT count(*)::int AS n FROM cash_movements WHERE tenant_id=$1 AND movement_type='LOAN_DISBURSEMENT'`, [f.tenantId])).rows[0].n, 0, 'Ningún billete se movió.');
@@ -445,55 +457,49 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     assert.equal(invented.body.code, 'PRINCIPAL_EXCEEDS_OUTSTANDING');
     assert.equal(invented.body.principalOutstanding, '50000.00');
     // Sube la cartera solo por capitalización: la primera cuota (500 de
-    // interés) vence, y el analista capitaliza lo vencido → +500 UNMAPPED.
+    // interés) vence, y el analista capitaliza lo vencido → +500. En base de
+    // efectivo ese interés nunca se reconoció: no es ingreso, queda como
+    // capitalizado por realizar (1296, rol de la plantilla 2026.2).
     await q(f, `UPDATE installments SET due_date = CURRENT_DATE - 10 WHERE tenant_id=$1 AND loan_id=$2 AND installment_number=1`, [f.tenantId, loanB]);
     const second = await applyWorkout(f, loanB, { proposedPrincipal: 1, capitalizeOverdue: true });
     loanC = second.resultingLoanId;
     const increase = await eventOf(f, 'loan_workout', second.workoutId);
-    assert.equal(increase.status, 'UNMAPPED');
-    assert.equal(increase.amount, '500.00');
+    assert.equal(increase.status, 'POSTED');
+    assert.equal(increase.amount, '50500.00');
     assert.deepEqual(await componentsOf(f, increase.id), [
-      { component: 'CAPITALIZATION', amount: '500.00' }, { component: 'PRINCIPAL_INCREASE', amount: '500.00' }
+      { component: 'CAPITALIZATION', amount: '500.00' }, { component: 'PRINCIPAL_DECREASE', amount: '50000.00' },
+      { component: 'PRINCIPAL_INCREASE', amount: '50500.00' }
     ]);
     const proposed = (await q(f, `SELECT proposed_snapshot AS terms FROM loan_workouts WHERE id=$1`, [second.workoutId])).rows[0].terms;
     assert.equal(proposed.capitalizedOverdueAmount, 500);
     assert.equal(proposed.principalOutstandingAtRequest, '50000.00');
-    const pendingIncrease = (await q(f, `SELECT id, description FROM accounting_unmapped_operations WHERE id=$1`, [increase.unmappedId])).rows[0];
-    assert.match(pendingIncrease.description, /WORKOUT_CAPITALIZATION/);
-    // Mientras está UNMAPPED la conciliación lo dice: no cuadra y hay hechos pendientes.
-    const pendingReconciliation = await loanReconciliation(f);
-    assert.equal(pendingReconciliation.totals[0].subledgerBalance, '50500.00');
-    assert.equal(pendingReconciliation.totals[0].ledgerBalance, '50000.00');
-    assert.deepEqual(pendingReconciliation.exceptions, [{ currency: 'DOP', difference: '500.00', pendingEvents: 1, reason: 'PENDING_EVENTS' }]);
-    assert.deepEqual(await coverage(f), [], 'UNMAPPED es visible; no es huérfano.');
-    // El contable decide la contrapartida y la cola asienta el mismo reparto.
-    const deferred = await withBranch(f, () => accountingService.createAccount(owner(f, {
-      code: '2400', name: 'Intereses capitalizados por reestructurar', accountType: 'LIABILITY', normalBalance: 'CREDIT'
-    })));
-    await withBranch(f, () => accountingService.saveAccountRole(owner(f, {
-      roleCode: 'WORKOUT_CAPITALIZATION', currency: 'DOP', accountId: deferred.id, changeReason: 'Contrapartida de la capitalización.'
-    })));
-    await withBranch(f, () => accountingService.resolveUnmapped(owner(f, {}, { unmappedId: increase.unmappedId })));
-    assert.deepEqual(await journalLines(f, 'loan_workout', second.workoutId), ['DEBIT 1200 500.00', 'CREDIT 2400 500.00']);
-    assert.equal((await eventOf(f, 'loan_workout', second.workoutId)).status, 'POSTED');
+    assert.deepEqual(await journalLines(f, 'loan_workout', second.workoutId),
+      ['DEBIT 1200 50500.00', 'CREDIT 1200 50000.00', 'CREDIT 1296 500.00']);
+    assert.equal(await ledgerBalance(f, '4100'), '0.00', 'Capitalizar no inventa ingreso.');
+    assert.deepEqual(await coverage(f), []);
     await assertPortfolioReconciled(f, '50500.00', 'tras capitalizar');
 
-    // (c) Refinanciación que baja la cartera: 40,000 sobre 50,500 → −10,500 (condonación explícita).
+    // (c) Refinanciación que baja la cartera: 40,000 sobre 50,500 → −10,500 de
+    // condonación explícita. Los 500 capitalizados que nunca fueron ingreso la
+    // absorben primero: la pérdida real es 10,000.
     const third = await applyWorkout(f, loanC, { workoutType: 'REFINANCING', proposedPrincipal: 40_000 });
     loanD = third.resultingLoanId;
     const decrease = await eventOf(f, 'loan_workout', third.workoutId);
     assert.equal(decrease.status, 'UNMAPPED');
     assert.deepEqual(await componentsOf(f, decrease.id), [
-      { component: 'PRINCIPAL_DECREASE', amount: '10500.00' }, { component: 'WRITEDOWN', amount: '10500.00' }
+      { component: 'CAPITALIZATION_TRANSFERRED', amount: '500.00' }, { component: 'PRINCIPAL_DECREASE', amount: '50500.00' },
+      { component: 'PRINCIPAL_INCREASE', amount: '40000.00' }, { component: 'WRITEDOWN', amount: '10000.00' }
     ]);
-    const loss = await withBranch(f, () => accountingService.createAccount(owner(f, {
-      code: '5100', name: 'Pérdida por condonación de capital', accountType: 'EXPENSE', normalBalance: 'DEBIT'
+    const loss = await withBranch(f, async () => accountingService.createAccount(owner(f, {
+      parentId: await accountId(f, '51'), code: '5111', name: 'Pérdida por condonación de capital'
     })));
     await withBranch(f, () => accountingService.saveAccountRole(owner(f, {
       roleCode: 'WORKOUT_PRINCIPAL_WRITEDOWN', currency: 'DOP', accountId: loss.id, changeReason: 'Condonación de capital.'
     })));
     await withBranch(f, () => accountingService.resolveUnmapped(owner(f, {}, { unmappedId: decrease.unmappedId })));
-    assert.deepEqual(await journalLines(f, 'loan_workout', third.workoutId), ['DEBIT 5100 10500.00', 'CREDIT 1200 10500.00']);
+    assert.deepEqual(await journalLines(f, 'loan_workout', third.workoutId),
+      ['DEBIT 1200 40000.00', 'DEBIT 1296 500.00', 'DEBIT 5111 10000.00', 'CREDIT 1200 50500.00']);
+    assert.equal(await ledgerBalance(f, '1296'), '0.00', 'Lo capitalizado por realizar salió con la condonación.');
     await assertPortfolioReconciled(f, '40000.00', 'tras refinanciar a la baja');
     assert.deepEqual(await coverage(f), []);
     // Cada préstamo sustituido conserva su historia y su vínculo.
@@ -646,20 +652,21 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     );
     assert.deepEqual(await coverage(f), []);
     // El contable asigna las cuatro cuentas; la cola asienta el devengo completo.
-    const accounts: Array<[string, string, string, 'LIABILITY' | 'EXPENSE', 'DEBIT' | 'CREDIT']> = [
-      ['PAYROLL_EXPENSE', '6100', 'Sueldos y salarios', 'EXPENSE', 'DEBIT'],
-      ['PAYROLL_NET_PAYABLE', '2100', 'Nómina por pagar', 'LIABILITY', 'CREDIT'],
-      ['PAYROLL_DEDUCTIONS_PAYABLE', '2110', 'Retenciones por pagar', 'LIABILITY', 'CREDIT']
+    // Subcuentas propias bajo su grupo del plan (138).
+    const accounts: Array<[string, string, string, string]> = [
+      ['PAYROLL_EXPENSE', '5201', 'Sueldos y salarios', '52'],
+      ['PAYROLL_NET_PAYABLE', '2301', 'Nómina por pagar', '23'],
+      ['PAYROLL_DEDUCTIONS_PAYABLE', '2302', 'Retenciones por pagar', '23']
     ];
-    for (const [role, code, name, accountType, normalBalance] of accounts) {
-      const account = await withBranch(f, () => accountingService.createAccount(owner(f, { code, name, accountType, normalBalance })));
+    for (const [role, code, name, parentCode] of accounts) {
+      const account = await withBranch(f, async () => accountingService.createAccount(owner(f, { parentId: await accountId(f, parentCode), code, name })));
       await withBranch(f, () => accountingService.saveAccountRole(owner(f, {
         roleCode: role, currency: 'DOP', accountId: account.id, changeReason: `Cuenta de ${name.toLowerCase()}.`
       })));
     }
     await withBranch(f, () => accountingService.resolveUnmapped(owner(f, {}, { unmappedId: accrual.unmappedId })));
     assert.deepEqual(await journalLines(f, 'payroll_period', periodA), [
-      'DEBIT 6100 40000.00', 'CREDIT 2100 38852.00', 'CREDIT 2110 1148.00'
+      'DEBIT 5201 40000.00', 'CREDIT 2301 38852.00', 'CREDIT 2302 1148.00'
     ], 'El neto por pagar incluye el adelanto descontado: la obligación antes de compensar adelantos.');
     assert.equal((await eventOf(f, 'payroll_period', periodA)).status, 'POSTED');
     // Segunda nómina: con roles ya asignados se asienta al aprobar; anularla reversa.
@@ -671,9 +678,9 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     assert.equal(canceled.status, 200, JSON.stringify(canceled.body));
     assert.equal((await eventOf(f, 'payroll_period', periodB)).status, 'REVERSED');
     assert.deepEqual(await journalLines(f, 'payroll_period', periodB, true), [
-      'DEBIT 2100 38852.00', 'DEBIT 2110 1148.00', 'CREDIT 6100 40000.00'
+      'DEBIT 2301 38852.00', 'DEBIT 2302 1148.00', 'CREDIT 5201 40000.00'
     ]);
-    assert.equal(await ledgerBalance(f, '6100'), '40000.00', 'Solo queda el gasto de la nómina vigente.');
+    assert.equal(await ledgerBalance(f, '5201'), '40000.00', 'Solo queda el gasto de la nómina vigente.');
     assert.deepEqual(await coverage(f), []);
   });
 

@@ -1,0 +1,20 @@
+.books-toolbar { grid-template-columns: repeat(auto-fit, minmax(160px, auto)); }
+.books-toolbar .wide { min-width: min(320px, 100%); }
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); align-self: end; }
+.segmented button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text-neutral-muted); font-weight: 750; cursor: pointer; }
+.segmented button.active { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
+.books-total { margin: 14px 20px 4px; font-size: 12px; font-weight: 750; color: var(--text-neutral-muted); font-variant-numeric: tabular-nums; }
+.books-total.mismatch { color: var(--text-danger-muted); }
+.link-button { padding: 0; border: 0; background: none; color: var(--text-accent-deep); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.link-button:hover, .link-button:focus-visible { text-decoration: underline; }
+.tree-toggle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; vertical-align: middle; }
+.group-row td { background: var(--bg-accent-surface); }
+.journal-entry { margin: 12px 20px; padding: 12px 14px; border: 1px solid var(--border-neutral-border); border-radius: 12px; }
+.journal-entry header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.compact-lines td { padding-top: 6px !important; padding-bottom: 6px !important; }
+.credit-indent { padding-left: 34px !important; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; }
+@media (max-width: 640px) {
+  .journal-entry { margin: 10px 12px; }
+  .books-total { margin: 12px; }
+}

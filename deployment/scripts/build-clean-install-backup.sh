@@ -30,7 +30,16 @@ SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL:-}"
 # instalación nueva NUNCA habló con AlgoBack, así que no puede nacer
 # pareciéndolo; la fila singleton de estado la crea la aplicación en su estado
 # 'NEVER' la primera vez que la necesita.
-KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings)
+#
+# `accounting_chart_templates` y `accounting_chart_template_accounts` (138) son
+# las plantillas de catálogo contable publicadas por las migraciones. Sin ellas
+# una empresa nueva no puede inicializar su contabilidad: el alta fallaría con
+# ACCOUNTING_PROFILE_NOT_AVAILABLE. `accounting_chart_template_roles` (140) es
+# la asignación de roles de cada edición: sin ella la empresa nueva nacería sin
+# cuentas para cobros, devengo, provisión ni castigo.
+KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings
+  accounting_chart_templates accounting_chart_template_accounts
+  accounting_chart_template_roles)
 
 log() { printf '[clean-install] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -167,10 +176,7 @@ pg_restore --list "$NEXT" >/dev/null
 # Huella canónica del esquema, sin datos ni historia. No puede ser la huella
 # del propio backup: esa huella vive dentro de schema_migrations y produciría
 # una autorreferencia imposible de calcular.
-BASELINE_SCHEMA_CHECKSUM="$(
-  pg_restore --schema-only --no-owner --no-privileges -f - "$NEXT" \
-    | sha256sum | cut -d' ' -f1
-)"
+BASELINE_SCHEMA_CHECKSUM="$(app_baseline_schema_checksum "$NEXT")"
 
 # El socket de PostgreSQL vive dentro de este directorio, y un socket de
 # dominio Unix no puede pasar de 103 bytes de ruta. El TMPDIR por defecto de
@@ -248,6 +254,27 @@ pg_dump -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore \
   --format=custom --compress=9 --no-owner --no-privileges --no-blobs \
   --file="$FINAL_NEXT"
 pg_restore --list "$FINAL_NEXT" >/dev/null
+# pg_dump del esquema restaurado puede emitir SQL distinto del dump fuente.
+# Sellar siempre el artefacto distribuido, no el material intermedio.
+FINAL_SCHEMA_CHECKSUM="$(app_baseline_schema_checksum "$FINAL_NEXT")"
+if [[ "$FINAL_SCHEMA_CHECKSUM" != "$BASELINE_SCHEMA_CHECKSUM" ]]; then
+  BASELINE_SCHEMA_CHECKSUM="$FINAL_SCHEMA_CHECKSUM"
+  psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore \
+    -X -v ON_ERROR_STOP=1 -v baseline_checksum="$BASELINE_SCHEMA_CHECKSUM" \
+    -v baseline_version="$SOURCE_VERSION" \
+    -v baseline_name="baseline_v${PADDED_VERSION}" >/dev/null <<'SQL'
+UPDATE schema_migrations
+   SET checksum = :'baseline_checksum', checksum_recorded_at = CURRENT_TIMESTAMP
+ WHERE version = :'baseline_version'::integer AND name = :'baseline_name';
+SQL
+  pg_dump -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore \
+    --format=custom --compress=9 --no-owner --no-privileges --no-blobs \
+    --file="$FINAL_NEXT"
+  pg_restore --list "$FINAL_NEXT" >/dev/null
+  FINAL_SCHEMA_CHECKSUM="$(app_baseline_schema_checksum "$FINAL_NEXT")"
+  [[ "$FINAL_SCHEMA_CHECKSUM" == "$BASELINE_SCHEMA_CHECKSUM" ]] \
+    || fail "El checksum de esquema cambió al sellar el baseline final."
+fi
 mv "$FINAL_NEXT" "$NEXT"
 BASELINE_ARTIFACT_CHECKSUM="$(sha256sum "$NEXT" | cut -d' ' -f1)"
 
@@ -286,10 +313,20 @@ CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq -c
      (SELECT count(*) FROM algoback_plan_catalog),
      (SELECT count(*) FROM algoback_plan_catalog_state
        WHERE sync_status='NEVER' AND last_success_at IS NULL
-         AND catalog_fingerprint IS NULL AND lease_owner IS NULL)")"
-IFS='|' read -r denominations mappings remote_catalog pristine_state <<< "$CATALOGS"
+         AND catalog_fingerprint IS NULL AND lease_owner IS NULL),
+     (SELECT CASE WHEN to_regclass('public.accounting_chart_template_accounts') IS NULL THEN -1
+             ELSE (SELECT count(*) FROM accounting_chart_template_accounts) END),
+     (SELECT CASE WHEN to_regclass('public.accounting_chart_template_roles') IS NULL THEN -1
+             ELSE (SELECT count(*) FROM accounting_chart_template_roles) END)")"
+IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles <<< "$CATALOGS"
 [[ "$denominations" -gt 0 ]] \
   || fail "El baseline no trae denominaciones: el módulo de caja nacería inoperable."
+# -1: esquema anterior a la 138, sin plantillas que conservar.
+[[ "$chart_templates" == -1 || "$chart_templates" -gt 0 ]] \
+  || fail "El baseline no trae las plantillas del plan de cuentas: ninguna empresa podría inicializar su contabilidad."
+# -1: esquema anterior a la 140, sin asignación de roles que conservar.
+[[ "$template_roles" == -1 || "$template_roles" -gt 0 ]] \
+  || fail "El baseline no trae los roles de la plantilla: una empresa nueva nacería sin cuentas de cartera."
 [[ "$mappings" -gt 0 ]] \
   || fail "El baseline no trae mapeos de planes: el catálogo comercial saldría vacío."
 # Y lo contrario: nada que finja una sincronización que nunca ocurrió.
@@ -300,7 +337,7 @@ IFS='|' read -r denominations mappings remote_catalog pristine_state <<< "$CATAL
 
 if [[ -f "$OUTPUT" ]]; then
   ARCHIVE_STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-  ARCHIVED="$ARCHIVE_DIR/algocredito_full_before_${ARCHIVE_STAMP}.backup"
+  ARCHIVED="$ARCHIVE_DIR/algocredito_baseline_v${PADDED_VERSION}_before_${ARCHIVE_STAMP}.backup"
   mv "$OUTPUT" "$ARCHIVED"
   rm -f "$OUTPUT.sha256"
   [[ ! -f "$OUTPUT.version" ]] || mv "$OUTPUT.version" "$ARCHIVED.version"

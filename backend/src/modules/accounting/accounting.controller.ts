@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 import * as service from './accounting.service.js';
+import * as journal from './accounting-journal.service.js';
+import * as loans from './loan-accounting.service.js';
 
 const handler = (
   callback: (req: Parameters<RequestHandler>[0]) => Promise<unknown>,
@@ -15,6 +17,12 @@ const handler = (
 export const getAccounts = handler(service.listAccounts);
 export const postAccount = handler(service.createAccount, 201);
 export const patchAccount = handler(service.updateAccount);
+export const deleteAccount = handler(service.deleteAccount);
+
+export const getSettings = handler(service.getSettings);
+export const postSettingsInitialize = handler(service.initializeSettings, 201);
+export const putSettings = handler(service.updateSettings);
+export const getChartTemplates = handler(service.listChartTemplates);
 
 export const getPeriods = handler(service.listPeriods);
 export const postPeriodClose = handler(service.closePeriod);
@@ -41,6 +49,40 @@ export const getGeneralLedger = handler(service.generalLedger);
 export const getPeriodPreflight = handler(service.periodPreflight);
 export const getPeriodTransitions = handler(service.periodTransitions);
 export const getSummaryReport = handler(service.report);
+
+// Diario general (139).
+export const getJournalBook = handler(journal.journalBook);
+export const getManualEntries = handler(journal.listManualEntries);
+export const getManualEntry = handler(journal.manualEntryDetail);
+export const postManualEntry = handler(journal.createManualEntry, 201);
+export const putManualEntry = handler(journal.updateManualEntry);
+export const postManualEntryCancel = handler(journal.cancelManualEntry);
+export const postManualEntryPost = handler(journal.postManualEntry);
+export const postManualEntryReverse = handler(journal.reverseManualEntry);
+export const postPeriodSoftClose = handler(journal.softClosePeriod);
+export const postPeriodSoftReopen = handler(journal.softReopenPeriod);
+
+// Cartera devengada (140).
+export const getLoanPolicy = handler(loans.getLoanPolicy);
+export const putLoanPolicy = handler(loans.putLoanPolicy, 201);
+export const putCreditLossPolicy = handler(loans.putCreditLossPolicy, 201);
+export const getLoanAccountingRuns = handler(loans.listLoanAccountingRuns);
+export const postAccrualRun = handler((req) => {
+  req.body = { kind: 'ACCRUAL' };
+  return loans.postLoanAccountingRun(req);
+}, 202);
+export const postProvisionRun = handler((req) => {
+  req.body = { kind: 'PROVISION' };
+  return loans.postLoanAccountingRun(req);
+}, 202);
+export const postLoanSync = handler(loans.postLoanSync);
+export const getChargeOffs = handler(loans.listChargeOffs);
+export const postChargeOff = handler(loans.requestChargeOff, 201);
+export const postChargeOffApprove = handler(loans.approveChargeOff);
+export const postChargeOffReject = handler(loans.rejectChargeOff);
+export const getPortfolioReconciliation = handler(loans.portfolioReconciliation);
+export const getPortfolioReconciliationLoans = handler(loans.portfolioReconciliationLoans);
+export const getPortfolioReconciliationLoan = handler(loans.portfolioReconciliationLoan);
 
 export const getExports = handler(service.listExports);
 export const postExport = handler(service.createExport, 201);

@@ -9,6 +9,7 @@ import {
 } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { recordAllocatedAccountingEvent } from '../accounting/accounting-ledger.service.js';
+import { isChargedOff } from '../accounting/loan-accounting.service.js';
 import { relocateCashierToPrimaryBranch } from '../cash/cash-cashiers.service.js';
 import { relocateOfficerToPrimaryBranch } from '../cash/cash-officers.service.js';
 import {
@@ -516,6 +517,9 @@ async function recordLoanBranchTransfer(
   );
   const row = loan.rows[0] as { loanNumber: string; currency: string; outstanding: string } | undefined;
   if (!row) return;
+  // 140: la cartera de un préstamo castigado ya salió del mayor: no hay nada que trasladar.
+  const chargedOff = await isChargedOff(client, input.tenantId, input.loanId);
+  const outstanding = chargedOff ? '0.00' : row.outstanding;
   await recordAllocatedAccountingEvent(client, {
     tenantId: input.tenantId,
     operationType: 'LOAN_BRANCH_TRANSFER',
@@ -524,10 +528,10 @@ async function recordLoanBranchTransfer(
     sourceId: input.transferId,
     branchId: input.newBranchId,
     currency: row.currency,
-    amount: row.outstanding,
+    amount: outstanding,
     components: [
-      { component: 'PRINCIPAL_DECREASE', amount: row.outstanding, branchId: input.previousBranchId },
-      { component: 'PRINCIPAL_INCREASE', amount: row.outstanding, branchId: input.newBranchId }
+      { component: 'PRINCIPAL_DECREASE', amount: outstanding, branchId: input.previousBranchId, loanId: input.loanId },
+      { component: 'PRINCIPAL_INCREASE', amount: outstanding, branchId: input.newBranchId, loanId: input.loanId }
     ],
     operationalDate: input.effectiveDate,
     description: `Traslado del préstamo ${row.loanNumber} entre sucursales.`,

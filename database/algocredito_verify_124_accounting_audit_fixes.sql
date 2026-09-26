@@ -30,14 +30,16 @@ BEGIN
   END IF;
 
   -- 1. Restricciones, funciones y guardas.
-  SELECT string_agg(nombre, ', ') INTO faltan FROM (VALUES
-    ('accounting_event_source_valid_12'), ('accounting_entry_source_valid_12'),
-    ('accounting_event_operation_valid_12'), ('accounting_entry_operation_valid_12'),
+  SELECT string_agg(split_part(nombre, '|', 1), ', ') INTO faltan FROM (VALUES
+    ('accounting_event_source_valid_124|accounting_event_source_valid_128|accounting_event_source_valid_139|accounting_event_source_valid_140'),
+    ('accounting_entry_source_valid_124|accounting_entry_source_valid_128|accounting_entry_source_valid_139|accounting_entry_source_valid_140'),
+    ('accounting_event_operation_valid_124|accounting_event_operation_valid_128|accounting_event_operation_valid_139|accounting_event_operation_valid_140'),
+    ('accounting_entry_operation_valid_124|accounting_entry_operation_valid_128|accounting_entry_operation_valid_139|accounting_entry_operation_valid_140'),
     ('cash_officer_denomination_source_124'), ('cash_difference_custody_fk_124')
   ) AS esperado(nombre)
-  -- El vocabulario de orígenes y tipos lo amplía la 128 (`_128`): vale
-  -- cualquiera de sus versiones, igual que en las verificaciones 121 y 122.
-  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname LIKE esperado.nombre || '%');
+  -- El vocabulario de orígenes y tipos lo amplían la 128 (`_128`), la 139 y la
+  -- 140: vale cualquiera de sus versiones, igual que en las verificaciones 121 y 122.
+  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ANY(string_to_array(esperado.nombre, '|')));
   IF faltan IS NOT NULL THEN
     RAISE EXCEPTION 'FALLO 124: faltan restricciones: %', faltan;
   END IF;

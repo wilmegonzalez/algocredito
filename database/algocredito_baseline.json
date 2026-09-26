@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "baselineVersion": 137,
-  "artifact": "algocredito_baseline_v137.backup",
-  "sha256": "649d4551a63961626de501038a3d72e408736190681a1c823e04f43c6877e4d4",
-  "schemaSha256": "44aff7013da410faaaa5f652e91d6138143621d8e3e3b53462018db387cef942"
+  "baselineVersion": 140,
+  "artifact": "algocredito_baseline_v140.backup",
+  "sha256": "5702a2e7ec6d8bd45393882be8b84bf619707e55a0c60fbc8e69f5a313de584e",
+  "schemaSha256": "4aa49d6df39ddfcfe75429af2b916033a12641cad83586e7a2c44ad64ddcbb54"
 }

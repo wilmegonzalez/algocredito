@@ -9,6 +9,7 @@ import { OrganizationApiService } from '../../organization/data-access/organizat
 import type { BranchSummary } from '../../../shared/models/branch-context.models';
 import type {
   AccountingAccount,
+  AccountingSettingsView,
   AccountingCashReconciliation,
   AccountingLoanReconciliation,
   AccountingPeriodPreflight,
@@ -66,11 +67,16 @@ export class AccountingOverviewFacade {
     return this.isOwner || this.session.hasRolePermission(permission);
   }
 
+  get mayManageSettings(): boolean { return this.may('accounting.settings.manage'); }
   get mayManageAccounts(): boolean { return this.may('accounting.accounts.manage'); }
   get mayManageMappings(): boolean { return this.may('accounting.mappings.manage'); }
-  get mayManagePeriods(): boolean { return this.may('accounting.periods.manage'); }
+  get mayManagePeriods(): boolean { return this.may('accounting.period.manage'); }
   get mayResolveUnmapped(): boolean { return this.may('accounting.unmapped.resolve'); }
   get mayExport(): boolean { return this.may('accounting.export'); }
+
+  get canManageSettings(): boolean {
+    return this.canWriteAccounting && this.mayManageSettings;
+  }
 
   get canManageAccounts(): boolean {
     return this.canWriteAccounting && this.mayManageAccounts;
@@ -138,6 +144,66 @@ export class AccountingOverviewFacade {
     });
   }
 
+  deleteAccount(accountId: string, onSuccess: () => void): void {
+    if (this.saving || !this.canManageAccounts) return;
+    this.saving = true;
+    this.modalError = '';
+    this.api.deleteAccount(accountId).pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success('Cuenta eliminada.');
+        this.loadAccounts();
+        onSuccess();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible eliminar la cuenta.');
+      }
+    });
+  }
+
+  // --- Configuración contable (138) -----------------------------------------
+
+  settingsView: AccountingSettingsView | null = null;
+  loadingSettings = false;
+  settingsError = '';
+
+  loadSettings(): void {
+    this.loadingSettings = true;
+    this.settingsError = '';
+    this.api.settings().pipe(finalize(() => {
+      this.loadingSettings = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (view) => { this.settingsView = view; },
+      error: (error: unknown) => {
+        this.settingsError = apiErrorMessage(error, 'No fue posible cargar la configuración contable.');
+      }
+    });
+  }
+
+  saveSettings(body: Record<string, unknown>, initialize: boolean, onSuccess: () => void): void {
+    if (this.saving || !this.canManageSettings) return;
+    this.saving = true;
+    this.modalError = '';
+    const request = initialize ? this.api.initializeSettings(body) : this.api.updateSettings(body);
+    request.pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success(initialize ? 'Contabilidad inicializada.' : 'Configuración contable actualizada.');
+        this.loadSettings();
+        if (initialize) this.loadAccounts();
+        onSuccess();
+      },
+      error: (error: unknown) => {
+        this.modalError = apiErrorMessage(error, 'No fue posible guardar la configuración contable.');
+      }
+    });
+  }
+
   // --- Períodos --------------------------------------------------------------
 
   periods: AccountingPeriod[] = [];
@@ -192,6 +258,32 @@ export class AccountingOverviewFacade {
       },
       error: (error: unknown) => {
         this.modalError = apiErrorMessage(error, 'No fue posible reabrir el período.');
+      }
+    });
+  }
+
+  /** Cierre blando (139) y su reversa: el período no cambia de dueño ni de rastro. */
+  softClosePeriod(period: AccountingPeriod, reason: string): void {
+    this.periodTransition(this.api.softClosePeriod(period.id, reason), 'Período cerrado en blando.', 'No fue posible cerrar en blando el período.');
+  }
+
+  softReopenPeriod(period: AccountingPeriod, reason: string): void {
+    this.periodTransition(this.api.softReopenPeriod(period.id, reason), 'Cierre blando deshecho.', 'No fue posible deshacer el cierre blando.');
+  }
+
+  private periodTransition(request: import('rxjs').Observable<unknown>, success: string, failure: string): void {
+    if (this.saving || !this.canManagePeriods) return;
+    this.saving = true;
+    request.pipe(finalize(() => {
+      this.saving = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: () => {
+        this.toast.success(success);
+        this.loadPeriods();
+      },
+      error: (error: unknown) => {
+        this.periodsError = apiErrorMessage(error, failure);
       }
     });
   }
@@ -518,6 +610,7 @@ export class AccountingOverviewFacade {
 
   load(): void {
     this.loadBranches();
+    this.loadSettings();
     this.loadAccounts();
     this.loadPeriods();
     this.loadMappings();

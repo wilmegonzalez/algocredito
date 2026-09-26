@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
 import type {
   AccountingAccount,
+  AccountingSettings,
+  AccountingSettingsView,
   AccountingAccountRoleMapping,
   AccountingCashReconciliation,
   AccountingLoanReconciliation,
@@ -16,7 +18,16 @@ import type {
   AccountingReconciliation,
   AccountingReport,
   AccountingUnaccountedOperation,
-  AccountingUnmappedOperation
+  AccountingUnmappedOperation,
+  GeneralLedger,
+  JournalBook,
+  LoanAccountingRun,
+  LoanChargeOff,
+  LoanPolicyView,
+  ManualEntry,
+  PortfolioLoanDetail,
+  PortfolioReconciliation,
+  PortfolioReconciliationLoanRow
 } from '../models/accounting.models';
 
 @Injectable({ providedIn: 'root' })
@@ -33,6 +44,24 @@ export class AccountingApiService extends ApiClient {
     return this.http.patch<AccountingAccount>(
       `${this.base}/accounting/accounts/${accountId}`, body
     );
+  }
+
+  deleteAccount(accountId: string) {
+    return this.http.delete<{ deleted: boolean; id: string }>(
+      `${this.base}/accounting/accounts/${accountId}`
+    );
+  }
+
+  settings() {
+    return this.http.get<AccountingSettingsView>(`${this.base}/accounting/settings`);
+  }
+
+  initializeSettings(body: Record<string, unknown>) {
+    return this.http.post<AccountingSettings>(`${this.base}/accounting/settings/initialize`, body);
+  }
+
+  updateSettings(body: Record<string, unknown>) {
+    return this.http.put<AccountingSettings>(`${this.base}/accounting/settings`, body);
   }
 
   periods() {
@@ -149,5 +178,119 @@ export class AccountingApiService extends ApiClient {
       `${this.base}/accounting/exports/${batchId}/download`,
       { responseType: 'blob' }
     );
+  }
+
+  // --- Diario general (139) -------------------------------------------------
+
+  softClosePeriod(periodId: string, reason: string) {
+    return this.http.post<{ id: string; status: string }>(`${this.base}/accounting/periods/${periodId}/soft-close`, { reason });
+  }
+
+  softReopenPeriod(periodId: string, reason: string) {
+    return this.http.post<{ id: string; status: string }>(`${this.base}/accounting/periods/${periodId}/soft-reopen`, { reason });
+  }
+
+  journalBook(params: { from: string; to: string; entryType?: string; sourceModule?: string; page?: number; limit?: number }) {
+    return this.http.get<JournalBook>(`${this.base}/accounting/journal`, {
+      params: this.optionalParams(Object.fromEntries(Object.entries(params).map(([key, value]) => [key, value === undefined ? undefined : String(value)])))
+    });
+  }
+
+  generalLedger(params: { accountId: string; from: string; to: string }) {
+    return this.http.get<GeneralLedger>(`${this.base}/accounting/ledger`, { params: this.optionalParams(params) });
+  }
+
+  manualEntries(filters: Record<string, string | null | undefined> = {}) {
+    return this.http.get<ManualEntry[]>(`${this.base}/accounting/journal-entries`, { params: this.optionalParams(filters) });
+  }
+
+  manualEntry(manualEntryId: string) {
+    return this.http.get<ManualEntry>(`${this.base}/accounting/journal-entries/${manualEntryId}`);
+  }
+
+  createManualEntry(body: Record<string, unknown>, idempotencyKey: string) {
+    return this.http.post<ManualEntry>(`${this.base}/accounting/journal-entries`, body, {
+      headers: { 'Idempotency-Key': idempotencyKey }
+    });
+  }
+
+  updateManualEntry(manualEntryId: string, body: Record<string, unknown>) {
+    return this.http.put<ManualEntry>(`${this.base}/accounting/journal-entries/${manualEntryId}`, body);
+  }
+
+  postManualEntry(manualEntryId: string) {
+    return this.http.post<ManualEntry>(`${this.base}/accounting/journal-entries/${manualEntryId}/post`, {});
+  }
+
+  cancelManualEntry(manualEntryId: string, reason: string) {
+    return this.http.post<ManualEntry>(`${this.base}/accounting/journal-entries/${manualEntryId}/cancel`, { reason });
+  }
+
+  reverseManualEntry(manualEntryId: string, reason: string, accountingDate?: string) {
+    return this.http.post<ManualEntry & { reversalEntryId: string }>(
+      `${this.base}/accounting/journal-entries/${manualEntryId}/reverse`,
+      accountingDate ? { reason, accountingDate } : { reason }
+    );
+  }
+
+  // --- Cartera devengada (140) ------------------------------------------------
+
+  loanPolicy() {
+    return this.http.get<LoanPolicyView>(`${this.base}/accounting/loan-policy`);
+  }
+
+  saveLoanPolicy(body: Record<string, unknown>) {
+    return this.http.put<unknown>(`${this.base}/accounting/loan-policy`, body);
+  }
+
+  saveCreditLossPolicy(body: Record<string, unknown>) {
+    return this.http.put<unknown>(`${this.base}/accounting/credit-loss-policy`, body);
+  }
+
+  loanAccountingRuns() {
+    return this.http.get<LoanAccountingRun[]>(`${this.base}/accounting/loan-accounting/runs`);
+  }
+
+  startAccrualRun() {
+    return this.http.post<LoanAccountingRun>(`${this.base}/accounting/loan-accounting/accrual-runs`, {});
+  }
+
+  startProvisionRun() {
+    return this.http.post<LoanAccountingRun>(`${this.base}/accounting/loan-accounting/provision-runs`, {});
+  }
+
+  syncLoan(loanId: string) {
+    return this.http.post<unknown>(`${this.base}/accounting/loans/${loanId}/accounting-sync`, {});
+  }
+
+  chargeOffs(filters: Record<string, string | null | undefined> = {}) {
+    return this.http.get<LoanChargeOff[]>(`${this.base}/accounting/charge-offs`, { params: this.optionalParams(filters) });
+  }
+
+  requestChargeOff(loanId: string, reason: string) {
+    return this.http.post<LoanChargeOff>(`${this.base}/accounting/charge-offs`, { loanId, reason });
+  }
+
+  approveChargeOff(chargeOffId: string, reason: string) {
+    return this.http.post<LoanChargeOff>(`${this.base}/accounting/charge-offs/${chargeOffId}/approve`, { reason });
+  }
+
+  rejectChargeOff(chargeOffId: string, reason: string) {
+    return this.http.post<LoanChargeOff>(`${this.base}/accounting/charge-offs/${chargeOffId}/reject`, { reason });
+  }
+
+  portfolioReconciliation() {
+    return this.http.get<PortfolioReconciliation>(`${this.base}/accounting/reports/portfolio-reconciliation`);
+  }
+
+  portfolioReconciliationLoans(component?: string) {
+    return this.http.get<{ currency: string; asOf: string; rows: PortfolioReconciliationLoanRow[] }>(
+      `${this.base}/accounting/reports/portfolio-reconciliation/loans`,
+      { params: this.optionalParams({ component }) }
+    );
+  }
+
+  portfolioReconciliationLoan(loanId: string) {
+    return this.http.get<PortfolioLoanDetail>(`${this.base}/accounting/reports/portfolio-reconciliation/loans/${loanId}`);
   }
 }

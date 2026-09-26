@@ -8,8 +8,23 @@ import type {
   LoanProductFrequencyOption,
   LoanProductParsedCharge,
   LoanProductPayload,
-  LoanProductRequirementRow
+  LoanProductRequirementRow,
+  LoanProductChargeCategory
 } from './loan-products-page.types';
+
+/**
+ * Clase de cada cargo del producto (140). Interés y mora no son cargos: los
+ * calcula el motor del préstamo. Cada clase se contabiliza según la política
+ * de la empresa (Contabilidad → Cartera → Políticas).
+ */
+export const LOAN_PRODUCT_CHARGE_CATEGORIES: ReadonlyArray<{ value: LoanProductChargeCategory; label: string }> = [
+  { value: 'ORIGINATION_FEE', label: 'Comisión de originación' },
+  { value: 'SERVICE_FEE', label: 'Comisión de servicio' },
+  { value: 'LEGAL_FEE', label: 'Gastos legales' },
+  { value: 'INSURANCE', label: 'Seguro' },
+  { value: 'TAX', label: 'Impuesto' },
+  { value: 'OTHER', label: 'Otro cargo' }
+];
 
 const FREQUENCY_LABELS = {
   WEEKLY: 'Semanal',
@@ -84,7 +99,10 @@ export function createLoanProductForm(
     charges: product.charges.map((charge) => ({
       name: charge.name,
       kind: charge.kind === 'PERCENT' ? 'PERCENT' : 'FIXED',
-      value: charge.value
+      value: charge.value,
+      category: LOAN_PRODUCT_CHARGE_CATEGORIES.some((option) => option.value === charge.category)
+        ? charge.category as LoanProductChargeCategory
+        : 'OTHER'
     })),
     // Se conserva el código guardado: los documentos ya cargados lo
     // referencian y volver a derivarlo del nombre los dejaría sin dueño.

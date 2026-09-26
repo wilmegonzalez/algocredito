@@ -166,8 +166,10 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
         name: string;
         kind: 'FIXED' | 'PERCENT';
         value: number;
+        category?: string;
       }>).map((charge) => ({
         description: charge.name,
+        category: charge.category ?? 'OTHER',
         amount: roundMoney(
           charge.kind === 'PERCENT'
             ? data.principal * Number(charge.value) / 100
@@ -858,8 +860,10 @@ export const postLoans: RequestHandler = async (req, res, next) => {
         name: string;
         kind: 'FIXED' | 'PERCENT';
         value: number;
+        category?: string;
       }>).map((charge) => ({
         description: charge.name,
+        category: charge.category ?? 'OTHER',
         amount: roundMoney(
           charge.kind === 'PERCENT'
             ? data.principal * Number(charge.value) / 100

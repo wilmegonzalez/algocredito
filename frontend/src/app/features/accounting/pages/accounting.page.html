@@ -10,8 +10,8 @@
 
 <nav class="workspace-navigation accounting-navigation" aria-label="Secciones de contabilidad">
   <button type="button" [class.active]="activeTab==='CUENTAS'" [attr.aria-current]="activeTab==='CUENTAS' ? 'page' : null" (click)="setTab('CUENTAS')">
-    <strong><lucide-icon [img]="icons.Landmark" [size]="16" /> Cuentas</strong>
-    <small>Catálogo y estructura</small>
+    <strong><lucide-icon [img]="icons.FolderTree" [size]="16" /> Plan de cuentas</strong>
+    <small>Configuración y catálogo</small>
   </button>
   <button type="button" [class.active]="activeTab==='MAPEO'" [attr.aria-current]="activeTab==='MAPEO' ? 'page' : null" (click)="setTab('MAPEO')">
     <strong><lucide-icon [img]="icons.ArrowLeftRight" [size]="16" /> Mapeo</strong>
@@ -22,8 +22,16 @@
     <small>Apertura y cierre</small>
   </button>
   <button type="button" [class.active]="activeTab==='LIBRO'" [attr.aria-current]="activeTab==='LIBRO' ? 'page' : null" (click)="setTab('LIBRO')">
-    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Libro diario</strong>
-    <small>Asientos y trazabilidad</small>
+    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Libros</strong>
+    <small>Balance, mayor y diario</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='ASIENTOS'" [attr.aria-current]="activeTab==='ASIENTOS' ? 'page' : null" (click)="setTab('ASIENTOS')">
+    <strong><lucide-icon [img]="icons.PenLine" [size]="16" /> Asientos manuales</strong>
+    <small>Ajustes y saldos de apertura</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='CARTERA'" [attr.aria-current]="activeTab==='CARTERA' ? 'page' : null" (click)="setTab('CARTERA')">
+    <strong><lucide-icon [img]="icons.Landmark" [size]="16" /> Cartera</strong>
+    <small>Devengo, provisión y castigos</small>
   </button>
   <button type="button" [class.active]="activeTab==='SIN_CONTABILIZAR'"
     [attr.aria-current]="activeTab==='SIN_CONTABILIZAR' ? 'page' : null" (click)="setTab('SIN_CONTABILIZAR')">
@@ -61,46 +69,135 @@
   </article>
 </section>
 
-<!-- ==================== CUENTAS ==================== -->
+<!-- ==================== PLAN DE CUENTAS ==================== -->
 @if (activeTab === 'CUENTAS') {
-  <section class="surface">
+  <section class="surface accounting-settings" aria-labelledby="accounting-settings-title">
     <div class="surface-header">
       <div>
-        <h2>Catálogo de cuentas</h2>
-        <p>Configurable por tenant. Una cuenta usada en un asiento nunca se puede eliminar.</p>
+        <h2 id="accounting-settings-title">Configuración contable</h2>
+        <p>Perfil, moneda base, ejercicio y marco contable de la empresa.</p>
       </div>
-      @if (overview.mayManageAccounts) {
+      @if (overview.mayManageSettings) {
         <button class="button secondary" type="button" appModuleWriteAccess="accounting"
-          (click)="openAccountCreate()">Nueva cuenta</button>
+          (click)="openSettings()">
+          <lucide-icon [img]="icons.Settings" [size]="16" />
+          {{ overview.settingsView?.initialized ? 'Editar configuración' : 'Inicializar contabilidad' }}
+        </button>
       }
     </div>
+    @if (overview.settingsError) { <p class="form-error" role="alert">{{ overview.settingsError }}</p> }
+    @if (overview.loadingSettings && !overview.settingsView) {
+      <div class="surface-body"><div class="skeleton" style="height:72px"></div></div>
+    } @else if (overview.settingsView?.settings; as settings) {
+      <dl class="settings-grid">
+        <div><dt>Perfil</dt><dd>{{ profileLabel(settings.accountingProfile) }}
+          @if (settings.templateEdition) { <small class="cell-subtle">Edición {{ settings.templateEdition }}</small> }</dd></div>
+        <div><dt>Moneda base</dt><dd>{{ settings.baseCurrency }}</dd></div>
+        <div><dt>Inicio del ejercicio</dt><dd>{{ monthLabel(settings.fiscalYearStartMonth) }}</dd></div>
+        <div><dt>Marco contable</dt><dd>{{ frameworkLabel(settings.accountingFramework) }}
+          <small class="cell-subtle">Edición {{ settings.accountingFrameworkEdition }}</small></dd></div>
+        <div><dt>Zona horaria</dt><dd>{{ settings.timezone }}</dd></div>
+        <div><dt>Inicializada</dt><dd>{{ settings.initializedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+      </dl>
+      <p class="settings-note">
+        El catálogo {{ profileLabel(settings.accountingProfile) }} es el estándar de la aplicación para
+        prestamistas y financieras no sujetas al catálogo de la Superintendencia de Bancos; no es un
+        catálogo exigido por ley. Puedes ampliarlo con tus propias cuentas.
+      </p>
+    } @else if (overview.settingsView && !overview.settingsView.initialized) {
+      <p class="surface-body empty-note">
+        La contabilidad de la empresa todavía no está inicializada: no hay plan de cuentas.
+      </p>
+    }
+  </section>
+
+  <section class="surface" aria-labelledby="chart-title">
+    <div class="surface-header">
+      <div>
+        <h2 id="chart-title">Plan de cuentas</h2>
+        <p>Solo las cuentas posteables reciben movimientos. Una cuenta usada nunca se elimina: se desactiva.</p>
+      </div>
+      <div class="chart-actions">
+        <input class="chart-search" type="search" name="accountQuery" [(ngModel)]="accountQuery"
+          placeholder="Buscar por código o nombre" aria-label="Buscar cuenta">
+        <button class="button secondary small" type="button" (click)="expandAllAccounts()">Expandir</button>
+        <button class="button secondary small" type="button" (click)="collapseAllAccounts()">Contraer</button>
+        @if (overview.mayManageAccounts) {
+          <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+            (click)="openAccountCreate()">
+            <lucide-icon [img]="icons.Plus" [size]="16" /> Nueva cuenta
+          </button>
+        }
+      </div>
+    </div>
     @if (overview.accountsError) { <p class="form-error" role="alert">{{ overview.accountsError }}</p> }
-    @if (overview.loadingAccounts) {
+    @if (overview.loadingAccounts && !overview.accounts.length) {
       <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
     } @else {
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table chart-table" role="treegrid" aria-label="Plan de cuentas">
           <thead>
-            <tr><th>CÓDIGO</th><th>NOMBRE</th><th>TIPO</th><th>SALDO NORMAL</th><th>ESTADO</th><th></th></tr>
+            <tr><th>CÓDIGO</th><th>NOMBRE</th><th>NATURALEZA</th><th>TIPO</th><th>ESTADO</th><th></th></tr>
           </thead>
           <tbody>
-            @for (account of overview.accounts; track account.id) {
-              <tr>
-                <td><strong>{{ account.code }}</strong></td>
-                <td>{{ account.name }}<small class="cell-subtle">{{ account.description }}</small></td>
-                <td>{{ accountTypeLabel(account.accountType) }}</td>
-                <td>{{ account.normalBalance | label }}</td>
+            @for (row of accountTreeRows; track row.account.id) {
+              <tr [class.chart-group]="!isPostable(row.account)" [class.chart-inactive]="!row.account.isActive"
+                [attr.aria-level]="row.depth + 1" [attr.aria-expanded]="row.hasChildren ? row.expanded : null">
+                <td class="chart-code">
+                  <span class="chart-indent" [style.padding-left.rem]="row.depth * 1.25">
+                    @if (row.hasChildren) {
+                      <button class="chart-toggle" type="button" (click)="toggleAccount(row)"
+                        [attr.aria-label]="(row.expanded ? 'Contraer ' : 'Expandir ') + row.account.code">
+                        <lucide-icon [img]="row.expanded ? icons.ChevronDown : icons.ChevronRight" [size]="14" />
+                      </button>
+                    } @else {
+                      <span class="chart-toggle-spacer"></span>
+                    }
+                    <strong>{{ row.account.code }}</strong>
+                  </span>
+                </td>
                 <td>
-                  <app-status-badge [value]="account.isActive ? 'ACTIVE' : 'INACTIVE'" [label]="account.isActive ? 'Activa' : 'Inactiva'" />
+                  {{ row.account.name }}
+                  @if (row.account.isSystem) { <span class="chip subtle">Sistema</span> }
+                  @if (row.account.controlledBy) { <span class="chip subtle">Subledger</span> }
+                  @if (row.account.currencyRestriction) { <span class="chip subtle">Solo {{ row.account.currencyRestriction }}</span> }
+                  @if (row.account.description) { <small class="cell-subtle">{{ row.account.description }}</small> }
+                </td>
+                <td>
+                  {{ normalSideLabel(row.account.normalSide ?? row.account.normalBalance) }}
+                  @if (isContra(row.account)) { <span class="chip warning">Contracuenta</span> }
+                </td>
+                <td>
+                  {{ classLabel(row.account.accountClass ?? row.account.accountType) }}
+                  <small class="cell-subtle">{{ isPostable(row.account) ? 'Posteable' : 'Agrupadora' }}</small>
+                </td>
+                <td>
+                  <app-status-badge [value]="row.account.isActive ? 'ACTIVE' : 'INACTIVE'"
+                    [label]="row.account.isActive ? 'Activa' : 'Inactiva'" />
                 </td>
                 <td class="row-actions">
                   @if (overview.mayManageAccounts) {
-                    <button class="button secondary small" type="button"
-                      appModuleWriteAccess="accounting"
-                      (click)="openAccountEdit(account)">Editar</button>
+                    @if (!isPostable(row.account) && row.account.isActive) {
+                      <button class="button secondary small" type="button" appModuleWriteAccess="accounting"
+                        (click)="openAccountCreate(row.account)" [attr.aria-label]="'Subcuenta de ' + row.account.code">
+                        <lucide-icon [img]="icons.Plus" [size]="14" /> Subcuenta
+                      </button>
+                    }
+                    <button class="button secondary small" type="button" appModuleWriteAccess="accounting"
+                      (click)="openAccountEdit(row.account)">Editar</button>
+                    @if (isDeletable(row.account)) {
+                      <button class="button secondary small danger" type="button" appModuleWriteAccess="accounting"
+                        (click)="deleteAccount(row.account)" [attr.aria-label]="'Eliminar ' + row.account.code">
+                        <lucide-icon [img]="icons.Trash2" [size]="14" />
+                      </button>
+                    }
                   }
                 </td>
               </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty-note">
+                {{ accountQuery ? 'Ninguna cuenta coincide con la búsqueda.' : 'No hay cuentas en el plan.' }}
+              </td></tr>
             }
           </tbody>
         </table>
@@ -207,8 +304,9 @@
     <div class="surface-header">
       <div>
         <h2>Períodos contables</h2>
-        <p>Un asiento solo se postea dentro de un período abierto o reabierto. El cierre lo decide el backend:
-          sin hechos pendientes, sin huérfanos y con la cartera y la caja cuadradas. Reabrir exige motivo y queda registrado.</p>
+        <p>Un asiento solo se postea dentro de un período abierto o reabierto. El cierre blando deja pasar solo
+          asientos manuales y de apertura (los ajustes del contable) y se deshace con motivo. El cierre lo decide el
+          backend: sin hechos pendientes, sin huérfanos y con la cartera y la caja cuadradas. Reabrir exige motivo y queda registrado.</p>
       </div>
     </div>
     @if (overview.periodsError) { <p class="form-error" role="alert">{{ overview.periodsError }}</p> }
@@ -218,14 +316,18 @@
       <div class="table-wrap">
         <table class="data-table">
           <thead>
-            <tr><th>PERÍODO</th><th>ESTADO</th><th>CERRADO POR</th><th>REABIERTO</th><th></th></tr>
+            <tr><th>PERÍODO</th><th>EJERCICIO</th><th>ESTADO</th><th>CERRADO POR</th><th>REABIERTO</th><th></th></tr>
           </thead>
           <tbody>
             @for (period of overview.periods; track period.id) {
               <tr>
                 <td>{{ period.periodStart }} — {{ period.periodEnd }}</td>
+                <td>{{ period.fiscalYear ?? '—' }}</td>
                 <td>
                   <app-status-badge [value]="period.status" [label]="periodStatusLabel(period.status)" />
+                  @if (period.status === 'SOFT_CLOSED' && period.softClosedReason) {
+                    <small class="cell-subtle">{{ period.softClosedBy ?? '' }}: {{ period.softClosedReason }}</small>
+                  }
                 </td>
                 <td>
                   {{ period.closedBy ?? '—' }}
@@ -239,6 +341,16 @@
                 </td>
                 <td class="row-actions">
                   @if (overview.mayManagePeriods && (period.status === 'OPEN' || period.status === 'REOPENED')) {
+                    <button class="button secondary small" type="button"
+                      appModuleWriteAccess="accounting"
+                      (click)="softClosePeriod(period)">Cierre blando</button>
+                  }
+                  @if (overview.mayManagePeriods && period.status === 'SOFT_CLOSED') {
+                    <button class="button secondary small" type="button"
+                      appModuleWriteAccess="accounting"
+                      (click)="softReopenPeriod(period)">Deshacer cierre blando</button>
+                  }
+                  @if (overview.mayManagePeriods && (period.status === 'OPEN' || period.status === 'REOPENED' || period.status === 'SOFT_CLOSED')) {
                     <button class="button secondary small" type="button"
                       appModuleWriteAccess="accounting"
                       (click)="startClosePeriod(period)">Cerrar</button>
@@ -258,105 +370,19 @@
   </section>
 }
 
-<!-- ==================== LIBRO DIARIO ==================== -->
+<!-- ==================== LIBROS (139) ==================== -->
 @if (activeTab === 'LIBRO') {
-  <section class="surface">
-    <div class="surface-header">
-      <div>
-        <h2>Libro diario</h2>
-        <p>Cada asiento confirmado queda balanceado y es inmutable; un reverso crea uno nuevo.</p>
-      </div>
-    </div>
-    @if (overview.entriesError) { <p class="form-error" role="alert">{{ overview.entriesError }}</p> }
-    <div class="acct-filters">
-      <label>
-        <span>Tipo de operación</span>
-        <select [(ngModel)]="overview.entryOperationTypeFilter" (ngModelChange)="onEntryFilterChange()">
-          <option value="">Todos</option>
-          @for (type of entryOperationTypes; track type) {
-            <option [value]="type">{{ operationTypeLabel(type) }}</option>
-          }
-        </select>
-      </label>
-      <label>
-        <span>Estado</span>
-        <select [(ngModel)]="overview.entryStatusFilter" (ngModelChange)="onEntryFilterChange()">
-          <option value="">Todos</option>
-          <option value="POSTED">Vigente</option>
-          <option value="REVERSED">Reversado</option>
-        </select>
-      </label>
-    </div>
-    @if (overview.loadingEntries) {
-      <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
-    } @else if (overview.entries.length) {
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>FECHA</th><th>SUCURSAL</th><th>TIPO</th><th>ORIGEN</th>
-              <th>MONTO</th><th>ESTADO</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (entry of overview.entries; track entry.id) {
-              <tr>
-                <td>{{ entry.operationalDate }}</td>
-                <td>{{ entry.branchName }}</td>
-                <td>{{ operationTypeLabel(entry.operationType) }}</td>
-                <td>
-                  {{ sourceTypeLabel(entry.sourceType) }}
-                  <small class="cell-subtle">{{ entry.entryKind | label }}</small>
-                </td>
-                <td class="amount">{{ +entry.amount | money:entry.currency }}</td>
-                <td>
-                  <app-status-badge [value]="entry.status" />
-                </td>
-                <td class="row-actions">
-                  <button class="button secondary small" type="button"
-                    (click)="openEntry(entry)">Ver</button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    } @else {
-      <div class="surface-body"><p class="empty-note">No hay asientos con estos filtros.</p></div>
-    }
+  <app-accounting-books />
+}
 
-    @if (overview.loadingEntryDetail) {
-      <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
-    } @else if (overview.entryDetail; as detail) {
-      <div class="acct-detail">
-        <div class="detail-header">
-          <h3>{{ operationTypeLabel(detail.operationType) }} · {{ detail.operationalDate }}</h3>
-          <button class="button secondary small" type="button" (click)="overview.closeEntryDetail()">
-            <lucide-icon [img]="icons.X" [size]="14" /> Cerrar
-          </button>
-        </div>
-        <p class="detail-note">{{ detail.description }}</p>
-        @if (detail.lines.length) {
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>CUENTA</th><th>DIRECCIÓN</th><th>MONTO</th></tr></thead>
-              <tbody>
-                @for (line of detail.lines; track line.accountId) {
-                  <tr>
-                    <td>{{ line.accountCode }} · {{ line.accountName }}</td>
-                    <td>{{ line.direction | label }}</td>
-                    <td class="amount">{{ +line.amount | money:detail.currency }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="empty-note">Constancia de cierre: no mueve cuentas por sí misma.</p>
-        }
-      </div>
-    }
-  </section>
+<!-- ==================== ASIENTOS MANUALES (139) ==================== -->
+@if (activeTab === 'ASIENTOS') {
+  <app-manual-journal />
+}
+
+<!-- ==================== CARTERA EN EL MAYOR (140) ==================== -->
+@if (activeTab === 'CARTERA') {
+  <app-portfolio-accounting />
 }
 
 <!-- ==================== SIN CONTABILIZAR ==================== -->
@@ -705,39 +731,64 @@
 <!-- ==================== DIÁLOGOS ==================== -->
 @if (showAccountDialog) {
   <div class="modal-backdrop">
-    <section class="modal compact" role="dialog" aria-modal="true">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="account-dialog-title">
       <div class="modal-header">
-        <div><h2>{{ editingAccount ? 'Editar cuenta' : 'Nueva cuenta' }}</h2></div>
-        <button class="close-button" type="button" (click)="closeAccountDialog()">
+        <div>
+          <h2 id="account-dialog-title">{{ editingAccount ? 'Editar cuenta ' + editingAccount.code : 'Nueva cuenta' }}</h2>
+          @if (accountParent) { <p class="cell-subtle">En {{ accountParent.code }} · {{ accountParent.name }} ({{ classLabel(accountParent.accountType) }})</p> }
+        </div>
+        <button class="close-button" type="button" (click)="closeAccountDialog()" aria-label="Cerrar">
           <lucide-icon [img]="icons.X" [size]="18" />
         </button>
       </div>
       <form (ngSubmit)="submitAccount()">
         <div class="modal-body form-grid">
+          @if (!accountStructureLocked) {
+            <label class="full">Cuenta padre *
+              <select name="parentId" [(ngModel)]="accountForm.parentId" (ngModelChange)="onAccountParentChange()" required>
+                <option value="">Elige la cuenta agrupadora</option>
+                @for (account of parentOptions; track account.id) {
+                  @if (account.id !== editingAccount?.id) {
+                    <option [value]="account.id">{{ account.code }} · {{ account.name }}</option>
+                  }
+                }
+              </select>
+            </label>
+          }
           @if (!editingAccount) {
             <label class="full">Código *
-              <input type="text" name="code" [(ngModel)]="accountForm.code" required maxlength="20">
+              <input type="text" name="code" [(ngModel)]="accountForm.code" required maxlength="20"
+                inputmode="numeric" pattern="[0-9]+">
+              <small class="cell-subtle">Solo dígitos; empieza por el código de la cuenta padre.</small>
             </label>
           }
           <label class="full">Nombre *
             <input type="text" name="name" [(ngModel)]="accountForm.name" required maxlength="140">
           </label>
-          @if (!editingAccount) {
+          @if (!accountStructureLocked) {
+            <label>Naturaleza *
+              <select name="normalSide" [(ngModel)]="accountForm.normalSide" required
+                [disabled]="!!editingAccount?.hasMovements">
+                <option value="DEBIT">Deudora</option>
+                <option value="CREDIT">Acreedora</option>
+              </select>
+              @if (accountParent && accountForm.normalSide !== (accountParent.normalSide ?? accountParent.normalBalance)) {
+                <small class="cell-subtle">Contracuenta: naturaleza contraria a la de su clase.</small>
+              }
+            </label>
             <label>Tipo *
-              <select name="accountType" [(ngModel)]="accountForm.accountType" required>
-                <option value="ASSET">Activo</option>
-                <option value="LIABILITY">Pasivo</option>
-                <option value="EQUITY">Patrimonio</option>
-                <option value="INCOME">Ingreso</option>
-                <option value="EXPENSE">Gasto</option>
+              <select name="isPostable" [(ngModel)]="accountForm.isPostable" required
+                [disabled]="!!editingAccount?.hasMovements || !!editingAccount?.hasChildren">
+                <option [ngValue]="true">Posteable (recibe movimientos)</option>
+                <option [ngValue]="false">Agrupadora (tiene subcuentas)</option>
               </select>
             </label>
-            <label>Saldo normal *
-              <select name="normalBalance" [(ngModel)]="accountForm.normalBalance" required>
-                <option value="DEBIT">Débito</option>
-                <option value="CREDIT">Crédito</option>
-              </select>
-            </label>
+            @if (accountForm.isPostable) {
+              <label class="full">Restringir a la moneda
+                <input type="text" name="currencyRestriction" [(ngModel)]="accountForm.currencyRestriction"
+                  maxlength="3" placeholder="Cualquier moneda">
+              </label>
+            }
           }
           <label class="full">Descripción
             <textarea name="description" [(ngModel)]="accountForm.description" maxlength="500"></textarea>
@@ -747,6 +798,11 @@
               <input type="checkbox" name="isActive" [(ngModel)]="accountForm.isActive">
               <span>Cuenta activa</span>
             </label>
+            @if (accountStructureLocked) {
+              <p class="full cell-subtle">Cuenta del sistema: solo su nombre, su descripción y su estado se editan.</p>
+            } @else if (editingAccount.hasMovements) {
+              <p class="full cell-subtle">Tiene asientos: su naturaleza y su tipo ya no cambian.</p>
+            }
           }
           @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
         </div>
@@ -754,6 +810,73 @@
           <button class="button secondary" type="button" (click)="closeAccountDialog()">Cancelar</button>
           <button class="button primary" type="submit" appModuleWriteAccess="accounting"
             [disabled]="overview.saving || !overview.canManageAccounts">Guardar</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showSettingsDialog) {
+  <div class="modal-backdrop">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
+      <div class="modal-header">
+        <div><h2 id="settings-dialog-title">{{ initializingSettings ? 'Inicializar contabilidad' : 'Configuración contable' }}</h2></div>
+        <button class="close-button" type="button" (click)="closeSettingsDialog()" aria-label="Cerrar">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <form (ngSubmit)="submitSettings()">
+        <div class="modal-body form-grid">
+          <label class="full">Perfil contable *
+            <select name="accountingProfile" [(ngModel)]="settingsForm.accountingProfile" required
+              [disabled]="!initializingSettings">
+              @for (profile of overview.settingsView?.profiles ?? []; track profile.profile) {
+                <option [value]="profile.profile" [disabled]="!profile.available">
+                  {{ profile.label }}{{ profile.available ? '' : ' (próximamente)' }}
+                </option>
+              }
+            </select>
+            @if (!initializingSettings) { <small class="cell-subtle">El perfil no cambia después de inicializar.</small> }
+          </label>
+          <label>Moneda base *
+            <select name="baseCurrency" [(ngModel)]="settingsForm.baseCurrency" required
+              [disabled]="!!overview.settingsView?.settings?.hasEntries">
+              <option value="DOP">DOP · Peso dominicano</option>
+            </select>
+          </label>
+          <label>Inicio del ejercicio *
+            <select name="fiscalYearStartMonth" [(ngModel)]="settingsForm.fiscalYearStartMonth" required>
+              @for (month of monthLabels; track month; let index = $index) {
+                <option [ngValue]="index + 1">{{ month }}</option>
+              }
+            </select>
+          </label>
+          <label>Marco contable *
+            <select name="accountingFramework" [(ngModel)]="settingsForm.accountingFramework" required>
+              @for (framework of frameworkOptions; track framework) {
+                <option [value]="framework">{{ frameworkLabel(framework) }}</option>
+              }
+            </select>
+          </label>
+          <label>Edición del marco *
+            <input type="text" name="accountingFrameworkEdition" [(ngModel)]="settingsForm.accountingFrameworkEdition"
+              required maxlength="40">
+          </label>
+          <label class="full">Zona horaria *
+            <input type="text" name="timezone" [(ngModel)]="settingsForm.timezone" required maxlength="80"
+              [disabled]="!!overview.settingsView?.settings?.hasEntries">
+            @if (overview.settingsView?.settings?.hasEntries) {
+              <small class="cell-subtle">Con asientos registrados, la moneda base y la zona horaria ya no cambian.</small>
+            }
+          </label>
+          @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
+        </div>
+        <div class="modal-footer">
+          <button class="button secondary" type="button" (click)="closeSettingsDialog()">Cancelar</button>
+          <button class="button primary" type="submit" appModuleWriteAccess="accounting"
+            [disabled]="overview.saving || !overview.canManageSettings">
+            {{ initializingSettings ? 'Inicializar' : 'Guardar' }}
+          </button>
         </div>
       </form>
     </section>

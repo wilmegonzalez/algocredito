@@ -10,19 +10,72 @@ export type AccountingEntryOperationType =
 export type AccountingAccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'INCOME' | 'EXPENSE';
 export type AccountingNormalBalance = 'DEBIT' | 'CREDIT';
 
+export type AccountingProfile = 'RD_LENDING_SME' | 'RD_SB_SUPERVISED' | 'CUSTOM';
+export type AccountingFramework = 'IFRS_FOR_SMES' | 'IFRS' | 'OTHER';
+
+/**
+ * Cuenta del plan (138). `accountClass`/`normalSide`/`isPostable` son los
+ * nombres del plan de cuentas; `accountType`/`normalBalance`/`allowsPosting`
+ * los de siempre, que el backend sigue enviando con el mismo valor.
+ */
 export interface AccountingAccount {
   id: string;
   code: string;
   name: string;
   accountType: AccountingAccountType;
+  accountClass?: AccountingAccountType;
   normalBalance: AccountingNormalBalance;
+  normalSide?: AccountingNormalBalance;
   description: string | null;
   isActive: boolean;
+  allowsPosting?: boolean;
+  isPostable?: boolean;
+  isSystem?: boolean;
+  controlledBy?: string | null;
+  parentId?: string | null;
+  level?: number;
+  accountingProfile?: AccountingProfile;
+  currencyRestriction?: string | null;
+  hasChildren?: boolean;
+  hasMovements?: boolean;
+  hasConfiguration?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export type AccountingPeriodStatus = 'OPEN' | 'CLOSING' | 'CLOSED' | 'REOPENED';
+export interface AccountingSettings {
+  accountingProfile: AccountingProfile;
+  templateEdition: string | null;
+  baseCurrency: string;
+  fiscalYearStartMonth: number;
+  accountingFramework: AccountingFramework;
+  accountingFrameworkEdition: string;
+  timezone: string;
+  initializedAt: string | null;
+  updatedAt: string;
+  hasEntries: boolean;
+}
+
+export interface AccountingChartTemplate {
+  profile: AccountingProfile;
+  edition: string;
+  name: string;
+  description: string;
+  defaultFramework: AccountingFramework;
+  defaultFrameworkEdition: string;
+  defaultBaseCurrency: string;
+  status: 'ACTIVE' | 'RETIRED';
+  accountCount: number;
+}
+
+export interface AccountingSettingsView {
+  initialized: boolean;
+  settings: AccountingSettings | null;
+  templates: AccountingChartTemplate[];
+  profiles: Array<{ profile: AccountingProfile; label: string; available: boolean }>;
+}
+
+export type AccountingPeriodStatus = 'OPEN' | 'SOFT_CLOSED' | 'CLOSING' | 'CLOSED' | 'REOPENED';
 
 export interface AccountingPeriod {
   id: string;
@@ -38,6 +91,11 @@ export interface AccountingPeriod {
   reopenedReason: string | null;
   reopenCount: number;
   closingStartedAt: string | null;
+  /** 139: ejercicio al que pertenece el mes y su cierre blando. */
+  fiscalYear?: number;
+  softClosedBy?: string | null;
+  softClosedAt?: string | null;
+  softClosedReason?: string | null;
 }
 
 /** Lo que impide (o avisa sobre) cerrar un período: lo calcula el backend. */
@@ -125,12 +183,24 @@ export interface AccountingTrialBalanceRow {
   periodDebits: string;
   periodCredits: string;
   closingBalance: string;
+  closingDebit?: string;
+  closingCredit?: string;
+}
+
+/** 139: la misma cifra acumulada por el árbol del plan de cuentas. */
+export interface AccountingTrialBalanceNode extends AccountingTrialBalanceRow {
+  parentId: string | null;
+  level: number;
+  isGroup: boolean;
+  closingDebit: string;
+  closingCredit: string;
 }
 
 export interface AccountingTrialBalance {
   from: string;
   to: string;
   accounts: AccountingTrialBalanceRow[];
+  hierarchy?: AccountingTrialBalanceNode[];
   totals: Array<{
     currency: string; periodDebits: string; periodCredits: string; openingBalance: string;
     closingBalance: string; balanced: boolean; interbranchPosition: string;
@@ -146,11 +216,20 @@ export type AccountingAccountRole =
   | 'PAYROLL_EXPENSE'
   | 'PAYROLL_NET_PAYABLE'
   | 'PAYROLL_DEDUCTIONS_PAYABLE'
-  | 'EMPLOYEE_ADVANCES_RECEIVABLE';
+  | 'EMPLOYEE_ADVANCES_RECEIVABLE'
+  // 140: cartera devengada, provisión, castigo y cargos.
+  | 'INTEREST_RECEIVABLE' | 'LATE_FEE_RECEIVABLE' | 'LOAN_FEE_RECEIVABLE' | 'LOAN_FEE_INCOME'
+  | 'LOAN_FEE_DEFERRED_INCOME' | 'LOAN_FEE_PASS_THROUGH_PAYABLE' | 'LOAN_FEE_TAX_PAYABLE'
+  | 'LOAN_FEE_COST_RECOVERY' | 'CREDIT_LOSS_EXPENSE' | 'CREDIT_LOSS_ALLOWANCE'
+  | 'CHARGE_OFF_LOSS_EXPENSE' | 'CHARGED_OFF_RECOVERY_INCOME';
 
 export const ACCOUNTING_ACCOUNT_ROLES: readonly AccountingAccountRole[] = [
-  'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_INCOME', 'LATE_FEE_INCOME',
-  'OTHER_CHARGE_INCOME', 'PAYMENT_CASH_CONTROL', 'PAYMENT_BANK_CONTROL',
+  'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_RECEIVABLE', 'LATE_FEE_RECEIVABLE', 'LOAN_FEE_RECEIVABLE',
+  'INTEREST_INCOME', 'LATE_FEE_INCOME', 'OTHER_CHARGE_INCOME', 'LOAN_FEE_INCOME',
+  'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
+  'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
+  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME',
+  'PAYMENT_CASH_CONTROL', 'PAYMENT_BANK_CONTROL',
   'PAYMENT_CARD_CONTROL',
   'WORKOUT_CAPITALIZATION',
   'WORKOUT_PRINCIPAL_WRITEDOWN',
@@ -213,6 +292,13 @@ export interface AccountingEntry {
   createdByUserId: string;
   createdBy: string;
   createdAt: string;
+  /** 139: número, tipo, módulo, correlación y quién asentó. */
+  entryNumber?: string;
+  entryType?: string;
+  sourceModule?: string;
+  correlationId?: string;
+  postedByUserId?: string;
+  postedAt?: string;
 }
 
 export interface AccountingEntryLine {
@@ -221,10 +307,23 @@ export interface AccountingEntryLine {
   accountName: string;
   direction: 'DEBIT' | 'CREDIT';
   amount: string;
+  debit?: string;
+  credit?: string;
+  description?: string | null;
+  loanId?: string | null;
+  loanNumber?: string | null;
+  clientName?: string | null;
+  branchName?: string | null;
 }
 
 export interface AccountingEntryDetail extends AccountingEntry {
   lines: AccountingEntryLine[];
+  totalDebit?: string;
+  totalCredit?: string;
+  balanced?: boolean;
+  components?: Array<{ component: string; amount: string; loanId: string | null; roleCode: string; direction: string }>;
+  reversalOf?: { id: string; entryNumber: string } | null;
+  reversedBy?: { id: string; entryNumber: string } | null;
 }
 
 export interface AccountingUnmappedOperation {
@@ -314,4 +413,253 @@ export interface AccountingExportBatch {
   requestedByUserId: string;
   requestedBy: string;
   requestedAt: string;
+}
+
+// --- Diario general (139) -------------------------------------------------------
+
+export type JournalEntryType = 'OPERATIONAL' | 'MANUAL' | 'OPENING_BALANCE' | 'REVERSAL' | 'CHECKPOINT';
+
+export interface JournalBookLine {
+  lineId: string;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  debit: string;
+  credit: string;
+  description: string | null;
+  loanId: string | null;
+  loanNumber: string | null;
+}
+
+export interface JournalBookEntry {
+  id: string;
+  entryNumber: string;
+  accountingDate: string;
+  entryType: JournalEntryType;
+  sourceModule: string;
+  operationType: string;
+  sourceType: string;
+  sourceId: string;
+  description: string;
+  currency: string;
+  amount: string;
+  status: 'POSTED' | 'REVERSED';
+  reversalOfEntryId: string | null;
+  reversedByEntryId: string | null;
+  branchName: string;
+  createdBy: string;
+  postedBy: string | null;
+  lines: JournalBookLine[];
+}
+
+export interface JournalBook {
+  from: string;
+  to: string;
+  page: number;
+  limit: number;
+  totalEntries: number;
+  totalPages: number;
+  totalDebit: string;
+  totalCredit: string;
+  balanced: boolean;
+  entries: JournalBookEntry[];
+}
+
+export interface GeneralLedgerLine {
+  lineId: string;
+  entryId: string;
+  entryNumber: string;
+  businessDate: string;
+  operationType: string;
+  sourceType: string;
+  description: string;
+  lineDescription: string | null;
+  entryStatus: string;
+  loanNumber: string | null;
+  debit: string;
+  credit: string;
+  runningBalance: string;
+  currency: string;
+}
+
+export interface GeneralLedger {
+  account: AccountingAccount;
+  openingBalance: string;
+  lines: GeneralLedgerLine[];
+}
+
+export type ManualEntryStatus = 'DRAFT' | 'POSTED' | 'CANCELED';
+
+export interface ManualEntryLine {
+  id: string;
+  lineNumber: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  debit: string;
+  credit: string;
+  description: string | null;
+  branchId: string | null;
+  loanId: string | null;
+  loanNumber: string | null;
+}
+
+export interface ManualEntry {
+  id: string;
+  entryType: 'MANUAL' | 'OPENING_BALANCE';
+  status: ManualEntryStatus;
+  branchId: string;
+  branchName: string;
+  accountingDate: string;
+  description: string;
+  currency: string;
+  version: number;
+  createdByUserId: string;
+  createdBy: string;
+  postedBy: string | null;
+  postedAt: string | null;
+  journalEntryId: string | null;
+  entryNumber: string | null;
+  journalStatus: string | null;
+  reversedByEntryId: string | null;
+  cancelReason: string | null;
+  totalDebit: string;
+  totalCredit: string;
+  lineCount: number;
+  lines?: ManualEntryLine[];
+  balanced?: boolean;
+  difference?: string;
+}
+
+// --- Cartera devengada (140) ------------------------------------------------------
+
+export type FeeTreatment = 'IMMEDIATE_INCOME' | 'EFFECTIVE_INTEREST' | 'RECEIVABLE' | 'PASS_THROUGH' | 'TAX';
+export type ProductChargeCategory = 'ORIGINATION_FEE' | 'SERVICE_FEE' | 'LEGAL_FEE' | 'INSURANCE' | 'TAX' | 'OTHER';
+export const PRODUCT_CHARGE_CATEGORIES: readonly ProductChargeCategory[] = [
+  'ORIGINATION_FEE', 'SERVICE_FEE', 'LEGAL_FEE', 'INSURANCE', 'TAX', 'OTHER'
+];
+export const FEE_TREATMENTS: readonly FeeTreatment[] = [
+  'IMMEDIATE_INCOME', 'EFFECTIVE_INTEREST', 'RECEIVABLE', 'PASS_THROUGH', 'TAX'
+];
+
+export interface LoanAccountingPolicy {
+  version: number | null;
+  recognitionBasis: 'ACCRUAL' | 'CASH';
+  interestAccrualMethod: 'DAILY' | 'DUE_DATE';
+  accrualSuspensionDays: number | null;
+  feeTreatments: Record<ProductChargeCategory, FeeTreatment>;
+}
+
+export interface CreditLossPolicy {
+  id: string;
+  version: number;
+  exposureBase: 'PRINCIPAL' | 'PRINCIPAL_AND_ACCRUED';
+  buckets: Array<{ minDaysPastDue: number; ratePercent: string }>;
+  changeReason: string;
+  createdAt: string;
+}
+
+export interface LoanPolicyView {
+  policy: LoanAccountingPolicy;
+  history: Array<{ version: number; status: string; recognitionBasis: string; interestAccrualMethod: string;
+    accrualSuspensionDays: number | null; changeReason: string; createdBy: string; createdAt: string }>;
+  creditLoss: CreditLossPolicy | null;
+}
+
+export interface LoanAccountingRun {
+  id: string;
+  status: string;
+  payload: { kind: 'ACCRUAL' | 'PROVISION'; operationalDate: string };
+  result: { loans?: number; adjusted?: number; adjustments?: number; failed?: number } | null;
+  lastError: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  requestedBy: string | null;
+}
+
+export interface LoanChargeOff {
+  id: string;
+  loanId: string;
+  loanNumber: string;
+  currency: string;
+  status: 'REQUESTED' | 'APPLIED' | 'REJECTED';
+  requestReason: string;
+  requestedByUserId: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  principalAmount: string | null;
+  interestAmount: string | null;
+  lateFeeAmount: string | null;
+  feeAmount: string | null;
+  allowanceUsed: string | null;
+  lossAmount: string | null;
+  entryNumber: string | null;
+  journalEntryId: string | null;
+}
+
+export type PortfolioComponent = 'PRINCIPAL' | 'INTEREST' | 'LATE_FEE' | 'FEES';
+
+export interface PortfolioReconciliationComponent {
+  component: PortfolioComponent;
+  roleCode: string;
+  roleConfigured: boolean;
+  expected: string;
+  recognized: string | null;
+  ledger: string;
+  ledgerWithoutLoan: string;
+  difference: string;
+  pendingAccrual: string;
+  unposted: string;
+  unexplained: string;
+  loansWithDifference: number;
+  matches: boolean;
+}
+
+export interface PortfolioReconciliation {
+  currency: string;
+  asOf: string;
+  loans: number;
+  components: PortfolioReconciliationComponent[];
+  chargedOff: { loans: number; principal: string };
+  matches: boolean;
+}
+
+export interface PortfolioReconciliationLoanRow {
+  loanId: string;
+  loanNumber: string;
+  status: string;
+  chargedOff: boolean;
+  suspended: boolean;
+  component: PortfolioComponent;
+  expected: string;
+  recognized: string | null;
+  ledger: string;
+  difference: string;
+  pendingAccrual: string;
+  unposted: string;
+  unexplained: string;
+}
+
+export interface PortfolioLoanDetail {
+  loanId: string;
+  loanNumber: string;
+  status: string;
+  chargedOff: boolean;
+  currency: string;
+  asOf: string;
+  components: Array<Omit<PortfolioReconciliationLoanRow, 'loanId' | 'loanNumber' | 'status' | 'chargedOff' | 'suspended'> & {
+    lines: Array<{ lineId: string; entryId: string; entryNumber: string; accountingDate: string; operationType: string;
+      entryType: string; entryStatus: string; description: string; accountCode: string; accountName: string;
+      debit: string; credit: string }>;
+  }>;
+  deferred: { recognized: string; amortized: string; capitalizationRecognized: string; capitalizationRealized: string; allowance: string };
+  installments: Array<{ installmentNumber: number; dueDate: string; interest: string; interestPaid: string; charges: string;
+    chargesPaid: string; total: string; paid: string }>;
+  adjustments: Array<{ id: string; kind: string; operationalDate: string; amount: string; trigger: string;
+    eventStatus: string | null; entryNumber: string | null; journalEntryId: string | null }>;
+  unpostedEvents: Array<{ id: string; operationType: string; status: string; businessDate: string; amount: string }>;
+  chargeOffs: LoanChargeOff[];
 }

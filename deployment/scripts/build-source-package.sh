@@ -38,6 +38,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/identity.sh"
 # shellcheck source=lib/version.sh
 source "$SCRIPT_DIR/lib/version.sh"
+# shellcheck source=lib/release.sh
+source "$SCRIPT_DIR/lib/release.sh"
 
 SOURCE_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 OUTPUT_DIR=""
@@ -132,13 +134,23 @@ BASELINE_SHA="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["
 actual_sha="$(sha256sum "$SOURCE_ROOT/database/$BASELINE" | awk '{ print $1 }')"
 [[ "$actual_sha" == "$BASELINE_SHA" ]] \
   || fail "database/$BASELINE no coincide con el SHA-256 del manifiesto."
+# Una instalación nueva restaura el baseline y aplica lo que falte; upgrades
+# aplican migraciones. Si el esquema cambió y el baseline no se regeneró, las
+# dos rutas dejarían de llegar al mismo sitio: la versión no se empaqueta.
+BASELINE_VERSION="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("baselineVersion",""))' "$MANIFEST")"
+SCHEMA_VERSION="$(app_release_schema_version "$WORK_DIR/tree/database" || true)"
+[[ -n "$SCHEMA_VERSION" ]] || fail "El commit no trae migraciones en database/ (algocredito_upgrade_NNN_*.sql)."
+[[ "$BASELINE_VERSION" =~ ^[0-9]+$ && "$BASELINE" == "algocredito_baseline_v$(printf '%03d' "$BASELINE_VERSION").backup" ]] \
+  || fail "El manifiesto del baseline es incoherente: baselineVersion ${BASELINE_VERSION:-vacío} y archivo $BASELINE."
+((10#$BASELINE_VERSION == SCHEMA_VERSION)) \
+  || fail "El baseline es v$BASELINE_VERSION pero la última migración es la $SCHEMA_VERSION. Regenera el baseline (./deployment/scripts/build-baseline-from-history.sh), haz commit del manifiesto y vuelve a etiquetar."
 
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd)"
 NAME="$APP_SLUG-$VERSION.tar.gz"
 
 SOURCE_PACKAGE_JSON="$(
-  VERSION_VALUE="$VERSION" COMMIT_VALUE="$COMMIT" COMMIT_TIME_VALUE="$COMMIT_TIME" TAG_VALUE="$TAG" \
+  VERSION_VALUE="$VERSION" COMMIT_VALUE="$COMMIT" COMMIT_TIME_VALUE="$COMMIT_TIME" TAG_VALUE="$TAG" SCHEMA_VALUE="$SCHEMA_VERSION" \
   BASELINE_VALUE="$BASELINE" BASELINE_SHA_VALUE="$BASELINE_SHA" SLUG_VALUE="$APP_SLUG" \
     python3 -c '
 import datetime, json, os
@@ -151,6 +163,7 @@ print(json.dumps({
     "gitTag": env["TAG_VALUE"] or None,
     "gitCommit": env["COMMIT_VALUE"],
     "committedAt": built.isoformat(),
+    "schemaVersion": int(env["SCHEMA_VALUE"]),
     "baseline": env["BASELINE_VALUE"],
     "baselineSha256": env["BASELINE_SHA_VALUE"],
 }, indent=2))
@@ -212,7 +225,8 @@ mv -f -- "$WORK_DIR/$NAME" "$OUTPUT_DIR/$NAME"
 ( cd "$OUTPUT_DIR" && printf '%s  %s\n' "$new_sha" "$NAME" > "$NAME.sha256" )
 
 echo "Paquete fuente: $OUTPUT_DIR/$NAME"
-echo "  versión $VERSION · tag ${TAG:-ninguno} · commit $COMMIT · baseline $BASELINE"
+echo "  versión $VERSION · tag ${TAG:-ninguno} · commit $COMMIT"
+echo "  esquema $SCHEMA_VERSION · baseline $BASELINE"
 echo "  SHA-256 $new_sha"
 echo "Cópialo al servidor junto a su .sha256, por ejemplo:"
 echo "  scp $OUTPUT_DIR/$NAME $OUTPUT_DIR/$NAME.sha256 usuario@servidor:/tmp/"

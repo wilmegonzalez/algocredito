@@ -832,9 +832,10 @@ SHA-256, así que un paquete se puede reconstruir idéntico desde su tag.
 En el servidor, un directorio nuevo por versión:
 
 ```bash
-cd /tmp && sha256sum --check algocredito-<versión>.tar.gz.sha256
-sudo mkdir -p /usr/local/src/algocredito-<versión>
-sudo tar -xzf /tmp/algocredito-<versión>.tar.gz -C /usr/local/src/algocredito-<versión>
+cd ~ && sha256sum --check algocredito-<versión>.tar.gz.sha256
+rm -rf ~/releases/algocredito-<versión>
+mkdir -p ~/releases/algocredito-<versión>
+tar -xzf ~/algocredito-<versión>.tar.gz -C ~/releases/algocredito-<versión>
 ```
 
 ### Artifacts

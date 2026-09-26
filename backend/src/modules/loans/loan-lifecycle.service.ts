@@ -11,6 +11,7 @@ import {
 import { audit } from '../../shared/utils.js';
 import { roundMoney } from '../../shared/money.js';
 import { disbursementOperationType, recordAccountingEvent } from '../accounting/accounting-ledger.service.js';
+import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
 import { disburseCash } from '../cash/cash-disbursement.service.js';
 import { loansRepository as repository } from './loans.repository.js';
 import {
@@ -338,8 +339,10 @@ export const patchLoan: RequestHandler = async (req, res, next) => {
                 name: string;
                 kind: 'FIXED' | 'PERCENT';
                 value: number;
+                category?: string;
               }>).map((charge) => ({
                 description: charge.name,
+                category: charge.category ?? 'OTHER',
                 amount: roundMoney(
                   charge.kind === 'PERCENT'
                     ? Number(patch.principal ?? current.principal)
@@ -772,6 +775,15 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
           operationalDate: loan.operationalDate,
           description: `Desembolso del préstamo ${loanId}.`,
           actorId: auth.userId
+        });
+        // 140: los cargos del préstamo se reconocen al desembolsar.
+        await syncLoanAccounting(client, {
+          tenantId: auth.tenantId,
+          loanId,
+          actorId: auth.userId,
+          trigger: 'DISBURSEMENT',
+          runKey: `disbursement:${inserted.rows[0].id}`,
+          operationalDate: loan.operationalDate
         });
         await audit(
           client,

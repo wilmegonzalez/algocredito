@@ -119,14 +119,15 @@ servidor y descomprímelo:
 
 ```bash
 ./deployment/scripts/build-source-package.sh --tag v<versión>
-scp artifacts/algocredito-<versión>.tar.gz artifacts/algocredito-<versión>.tar.gz.sha256 usuario@servidor:/tmp/
+scp artifacts/algocredito-<versión>.tar.gz artifacts/algocredito-<versión>.tar.gz.sha256 usuario@servidor:~/
 ```
 
 ```bash
-cd /tmp && sha256sum --check algocredito-<versión>.tar.gz.sha256
-sudo mkdir -p /usr/local/src/algocredito-<versión>
-sudo tar -xzf /tmp/algocredito-<versión>.tar.gz -C /usr/local/src/algocredito-<versión>
-cd /usr/local/src/algocredito-<versión>
+cd ~ && sha256sum --check algocredito-<versión>.tar.gz.sha256
+rm -rf ~/releases/algocredito-<versión>
+mkdir -p ~/releases/algocredito-<versión>
+tar -xzf ~/algocredito-<versión>.tar.gz -C ~/releases/algocredito-<versión>
+cd ~/releases/algocredito-<versión>
 ```
 
 **2.** Comprueba qué haría, sin que haga nada:
@@ -169,7 +170,7 @@ El ciclo normal. Siempre estos cuatro pasos, siempre en este orden.
 
 **1.** Sube el paquete nuevo y entra en él (igual que en la instalación nueva:
 `build-source-package.sh`, `scp`, `sha256sum --check`, `tar -xzf` en un
-directorio nuevo `/usr/local/src/algocredito-<versión>`).
+directorio nuevo `~/releases/algocredito-<versión>`).
 
 **2.** Comprueba qué haría:
 
@@ -244,7 +245,7 @@ sudo ./deployment/scripts/deploy.sh database
 ```
 
 ```bash
-sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.3-<hash>.tar.gz
+sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.4-<hash>.tar.gz
 ```
 
 Todo junto (base, backend y frontend; compila solo lo que cambió):

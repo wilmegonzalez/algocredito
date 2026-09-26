@@ -18,6 +18,7 @@ import {
 import * as cashRepository from '../cash/cash.repository.js';
 import { paymentOperationType, reverseAccountingEvent } from '../accounting/accounting-ledger.service.js';
 import * as denominationRepository from '../cash/cash-denomination.repository.js';
+import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
 
 export const postPaymentVoid: RequestHandler = async (req, res, next) => {
   try {
@@ -101,6 +102,19 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
         operationalDate,
         reason: data.reason,
         actorId: auth.userId
+      });
+      /*
+       * 140: el reverso devuelve al préstamo lo que el cobro había liquidado;
+       * el devengo de hoy completa lo que el calendario restaurado vuelve a
+       * deber.
+       */
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId: payment.loan_id,
+        actorId: auth.userId,
+        trigger: 'PAYMENT_VOID',
+        runKey: `payment-void:${paymentId}`,
+        operationalDate
       });
       if (payment.cash_session_id) {
         const session = await cashRepository.sessionById(

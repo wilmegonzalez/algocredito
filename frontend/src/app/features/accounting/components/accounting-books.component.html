@@ -1,0 +1,206 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Libros contables</h2>
+      <p>Balance de comprobación, mayor y diario salen de las líneas asentadas: ningún saldo se guarda ni se edita.
+        Desde el balance se baja a la cuenta, del mayor al asiento y del asiento a sus líneas.</p>
+    </div>
+  </div>
+
+  <div class="acct-filters books-toolbar">
+    <div class="segmented" role="tablist" aria-label="Libro">
+      <button type="button" role="tab" [class.active]="view()==='BALANCE'" [attr.aria-selected]="view()==='BALANCE'" (click)="setView('BALANCE')">Balance de comprobación</button>
+      <button type="button" role="tab" [class.active]="view()==='MAYOR'" [attr.aria-selected]="view()==='MAYOR'" (click)="setView('MAYOR')">Libro mayor</button>
+      <button type="button" role="tab" [class.active]="view()==='DIARIO'" [attr.aria-selected]="view()==='DIARIO'" (click)="setView('DIARIO')">Libro diario</button>
+    </div>
+    <label><span>Desde</span><input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"></label>
+    <label><span>Hasta</span><input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)"></label>
+    @if (view() === 'BALANCE' && currencies().length > 1) {
+      <label><span>Moneda</span>
+        <select [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+          @for (code of currencies(); track code) { <option [value]="code">{{ code }}</option> }
+        </select>
+      </label>
+    }
+    @if (view() === 'MAYOR') {
+      <label class="wide"><span>Cuenta</span>
+        <select [ngModel]="ledgerAccountId()" (ngModelChange)="ledgerAccountId.set($event)">
+          <option value="">Elige una cuenta</option>
+          @for (account of postableAccounts; track account.id) {
+            <option [value]="account.id">{{ account.code }} · {{ account.name }}</option>
+          }
+        </select>
+      </label>
+    }
+    <button class="button secondary" type="button" (click)="refresh()" [disabled]="loading()">Consultar</button>
+  </div>
+
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  @if (entry(); as detail) {
+    <!-- Último eslabón: el asiento y sus líneas. -->
+    <div class="acct-detail" aria-live="polite">
+      <div class="detail-header">
+        <h3>Asiento Nº {{ detail.entryNumber }} · {{ detail.operationalDate }}</h3>
+        <button class="button secondary small" type="button" (click)="closeEntry()">
+          <lucide-icon [img]="icons.ArrowLeft" [size]="14" /> Volver
+        </button>
+      </div>
+      <p class="detail-note">
+        {{ entryTypeLabel(detail.entryType ?? '') }} · {{ moduleLabel(detail.sourceModule ?? '') }} ·
+        {{ operationLabel(detail.operationType) }} · {{ sourceLabel(detail.sourceType) }}
+        <app-status-badge [value]="detail.status" />
+      </p>
+      <p class="detail-note">{{ detail.description }}</p>
+      @if (detail.reversalOf) {
+        <p class="detail-note">Reverso del asiento <button class="link-button" type="button" (click)="openEntry(detail.reversalOf.id)">Nº {{ detail.reversalOf.entryNumber }}</button></p>
+      }
+      @if (detail.reversedBy) {
+        <p class="detail-note">Reversado por el asiento <button class="link-button" type="button" (click)="openEntry(detail.reversedBy.id)">Nº {{ detail.reversedBy.entryNumber }}</button></p>
+      }
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>CUENTA</th><th>PRÉSTAMO</th><th>DESCRIPCIÓN</th><th class="amount">DÉBITO</th><th class="amount">CRÉDITO</th></tr></thead>
+          <tbody>
+            @for (line of detail.lines; track $index) {
+              <tr>
+                <td>
+                  <button class="link-button" type="button" (click)="openLedger(line.accountId)">{{ line.accountCode }} · {{ line.accountName }}</button>
+                </td>
+                <td>{{ line.loanNumber ?? '—' }}</td>
+                <td>{{ line.description ?? '' }}</td>
+                <td class="amount">{{ line.debit && +line.debit ? (+line.debit | money:detail.currency) : '' }}</td>
+                <td class="amount">{{ line.credit && +line.credit ? (+line.credit | money:detail.currency) : '' }}</td>
+              </tr>
+            }
+          </tbody>
+          @if (detail.totalDebit) {
+            <tfoot>
+              <tr>
+                <td colspan="3"><strong>{{ detail.balanced ? 'Cuadra' : 'No cuadra' }}</strong></td>
+                <td class="amount"><strong>{{ +detail.totalDebit | money:detail.currency }}</strong></td>
+                <td class="amount"><strong>{{ +(detail.totalCredit ?? 0) | money:detail.currency }}</strong></td>
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
+    </div>
+  } @else if (loading()) {
+    <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+  } @else if (view() === 'BALANCE') {
+    @if (trial(); as balance) {
+      @for (total of balance.totals; track total.currency) {
+        @if (!currency() || total.currency === currency()) {
+          <p class="books-total" [class.mismatch]="total.periodDebits !== total.periodCredits">
+            {{ total.currency }}: débitos {{ +total.periodDebits | money:total.currency }} ·
+            créditos {{ +total.periodCredits | money:total.currency }} ·
+            {{ total.periodDebits === total.periodCredits ? 'cuadra' : 'no cuadra' }}
+          </p>
+        }
+      }
+      @if (treeRows().length) {
+        <div class="table-wrap">
+          <table class="data-table" role="treegrid" aria-label="Balance de comprobación">
+            <thead>
+              <tr><th>CUENTA</th><th class="amount">SALDO INICIAL</th><th class="amount">DÉBITOS</th><th class="amount">CRÉDITOS</th><th class="amount">SALDO DEUDOR</th><th class="amount">SALDO ACREEDOR</th></tr>
+            </thead>
+            <tbody>
+              @for (row of treeRows(); track row.node.accountId + row.node.currency) {
+                <tr [attr.aria-level]="row.depth + 1" [class.group-row]="row.node.isGroup">
+                  <td [style.padding-left.px]="16 + row.depth * 18">
+                    @if (row.hasChildren) {
+                      <button class="tree-toggle" type="button" (click)="toggle(row.node.accountId)"
+                        [attr.aria-expanded]="!row.collapsed" [attr.aria-label]="(row.collapsed ? 'Expandir ' : 'Contraer ') + row.node.accountCode">
+                        <lucide-icon [img]="row.collapsed ? icons.ChevronRight : icons.ChevronDown" [size]="14" />
+                      </button>
+                    }
+                    @if (row.node.isGroup) {
+                      <strong>{{ row.node.accountCode }} · {{ row.node.accountName }}</strong>
+                    } @else {
+                      <button class="link-button" type="button" (click)="openLedger(row.node.accountId)">{{ row.node.accountCode }} · {{ row.node.accountName }}</button>
+                    }
+                  </td>
+                  <td class="amount">{{ +row.node.openingBalance | money:row.node.currency }}</td>
+                  <td class="amount">{{ +row.node.periodDebits | money:row.node.currency }}</td>
+                  <td class="amount">{{ +row.node.periodCredits | money:row.node.currency }}</td>
+                  <td class="amount">{{ +row.node.closingDebit ? (+row.node.closingDebit | money:row.node.currency) : '' }}</td>
+                  <td class="amount">{{ +row.node.closingCredit ? (+row.node.closingCredit | money:row.node.currency) : '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="surface-body"><p class="empty-note">No hay movimientos asentados en el rango.</p></div>
+      }
+    }
+  } @else if (view() === 'MAYOR') {
+    @if (ledger(); as mayor) {
+      <p class="books-total">{{ mayor.account.code }} · {{ mayor.account.name }} — saldo inicial {{ +mayor.openingBalance | money }}</p>
+      @if (mayor.lines.length) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>FECHA</th><th>Nº</th><th>DESCRIPCIÓN</th><th>PRÉSTAMO</th><th class="amount">DÉBITO</th><th class="amount">CRÉDITO</th><th class="amount">SALDO</th></tr></thead>
+            <tbody>
+              @for (line of mayor.lines; track line.lineId) {
+                <tr>
+                  <td>{{ line.businessDate }}</td>
+                  <td><button class="link-button" type="button" (click)="openEntry(line.entryId)">{{ line.entryNumber }}</button></td>
+                  <td>{{ line.lineDescription || line.description }} <small class="cell-subtle">{{ operationLabel(line.operationType) }}</small></td>
+                  <td>{{ line.loanNumber ?? '—' }}</td>
+                  <td class="amount">{{ +line.debit ? (+line.debit | money:line.currency) : '' }}</td>
+                  <td class="amount">{{ +line.credit ? (+line.credit | money:line.currency) : '' }}</td>
+                  <td class="amount">{{ +line.runningBalance | money:line.currency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="surface-body"><p class="empty-note">La cuenta no tiene movimientos en el rango.</p></div>
+      }
+    } @else {
+      <div class="surface-body"><p class="empty-note">Elige una cuenta, o baja a ella desde el balance.</p></div>
+    }
+  } @else if (view() === 'DIARIO') {
+    @if (book(); as diario) {
+      <p class="books-total" [class.mismatch]="!diario.balanced">
+        {{ diario.totalEntries }} asientos · débitos {{ +diario.totalDebit | money }} · créditos {{ +diario.totalCredit | money }}
+        · {{ diario.balanced ? 'cuadra' : 'no cuadra' }}
+      </p>
+      @for (asiento of diario.entries; track asiento.id) {
+        <article class="journal-entry">
+          <header>
+            <button class="link-button" type="button" (click)="openEntry(asiento.id)"><strong>Nº {{ asiento.entryNumber }}</strong></button>
+            <span>{{ asiento.accountingDate }}</span>
+            <span>{{ entryTypeLabel(asiento.entryType) }} · {{ moduleLabel(asiento.sourceModule) }}</span>
+            <app-status-badge [value]="asiento.status" />
+          </header>
+          <p class="cell-subtle">{{ asiento.description }}</p>
+          <table class="data-table compact-lines">
+            <tbody>
+              @for (line of asiento.lines; track line.lineId) {
+                <tr>
+                  <td [class.credit-indent]="+line.credit > 0">{{ line.accountCode }} · {{ line.accountName }}</td>
+                  <td>{{ line.loanNumber ?? '' }}</td>
+                  <td class="amount">{{ +line.debit ? (+line.debit | money:asiento.currency) : '' }}</td>
+                  <td class="amount">{{ +line.credit ? (+line.credit | money:asiento.currency) : '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      } @empty {
+        <div class="surface-body"><p class="empty-note">No hay asientos en el rango.</p></div>
+      }
+      @if (diario.totalPages > 1) {
+        <div class="pager">
+          <button class="button secondary small" type="button" [disabled]="bookPage() <= 1" (click)="loadBook(bookPage() - 1)">Anterior</button>
+          <span>Página {{ bookPage() }} de {{ diario.totalPages }}</span>
+          <button class="button secondary small" type="button" [disabled]="bookPage() >= diario.totalPages" (click)="loadBook(bookPage() + 1)">Siguiente</button>
+        </div>
+      }
+    }
+  }
+</section>

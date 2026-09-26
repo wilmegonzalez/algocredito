@@ -11,6 +11,7 @@ import { operationsRepository } from './operations.repository.js';
 import * as reconciliationRepository from '../reconciliation/reconciliation.repository.js';
 import { operationalDate } from '../cash/cash.repository.js';
 import { AlgoBackProvisioningService } from '../subscriptions/algoback/algoback-provisioning.service.js';
+import { runLoanAccountingBatch } from '../accounting/loan-accounting.service.js';
 
 /**
  * Worker de la cola de trabajos.
@@ -64,6 +65,20 @@ const EXTERNAL_JOB_HANDLERS:Record<string,(input:{tenantId:string;payload:Record
   ALGOBACK_PROVISIONING:async input=>{
     const target=await new AlgoBackProvisioningService().provisionTenant(input.tenantId);
     return {provisioningStatus:target?.provisioningStatus ?? 'NOT_APPLICABLE'};
+  },
+  /*
+   * 140: devengo o provisión de toda la cartera. Cada préstamo va en su
+   * propia transacción corta: un lote no bloquea los cobros de la empresa.
+   */
+  LOAN_ACCOUNTING_RUN:async input=>{
+    const payload=input.payload as { kind?: string; runId?: string; actorId?: string; operationalDate?: string };
+    return { ...await runLoanAccountingBatch({
+      tenantId:input.tenantId,
+      actorId:String(payload.actorId),
+      kind:payload.kind === 'PROVISION' ? 'PROVISION' : 'ACCRUAL',
+      runId:String(payload.runId),
+      operationalDate:payload.operationalDate
+    }) };
   }
 };
 

@@ -15,6 +15,7 @@ import {
 } from '../loans/late-fee.repository.js';
 import { collectionsRepository as repository } from './collections.repository.js';
 import { lateFeeWaiverSchema } from './collections.schemas.js';
+import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
 
 /**
  * Condonar mora de una cuota.
@@ -119,6 +120,15 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
       );
       // La misma clave no condona dos veces.
       if (!insertado.rowCount) return { error: 'REPLAYED' } as const;
+      // 140: la mora condonada deja de estar reconocida por cobrar.
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId,
+        actorId: auth.userId,
+        trigger: 'WAIVER',
+        runKey: `waiver:${insertado.rows[0].id}`,
+        operationalDate
+      });
 
       await audit(
         client, auth.tenantId, auth.userId,

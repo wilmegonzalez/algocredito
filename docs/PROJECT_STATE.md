@@ -1,17 +1,17 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-25**
+**Última actualización: 2026-09-26**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.3**.
-- PostgreSQL schema: **137**.
-- Baseline: `database/algocredito_baseline_v137.backup`.
+- Producto / objetivo estable: **1.3.4**.
+- PostgreSQL schema: **140**.
+- Baseline: `database/algocredito_baseline_v140.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **137**.
+- `EXPECTED_SCHEMA_VERSION`: **140**.
 
 ## Stack
 
@@ -30,16 +30,16 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | PostgreSQL 297/297 |
-| Backend performance | READY | Backend unit 871/871 |
-| Frontend | READY | Frontend unit 989/989 |
+| Database performance | READY | PostgreSQL 329/329 |
+| Backend performance | READY | Backend unit 885/885 |
+| Frontend | READY | Frontend unit 1010/1010; build producción |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
-| Deployment | READY | 13/13 |
+| Deployment | READY | 23/23 (lista de `TESTING.md` más contratos) |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
-El cambio de metadatos a 1.3.3 pasó backend unit (871), frontend unit (989),
-compilaciones y contratos de artifacts/despliegue. PostgreSQL y E2E no se
-reejecutaron para este cambio de versión.
+Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
+de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).
+Integración y E2E no se reejecutaron para estos schemas.
 
 ## Decisiones funcionales vigentes
 
@@ -60,7 +60,20 @@ reejecutaron para este cambio de versión.
 - Schemas 135–136: RLS/index hygiene y bloqueo compartido de período contable.
 - Schema 137: precio anual AlgoBack admite el equivalente mensual redondeado
   (`anual/12` a céntimos) además de `equivalente×12`.
-- Baseline v137 se genera desde historia canónica, no desde DB de trabajo.
+- Schema 138: configuración contable por empresa y plan de cuentas jerárquico
+  (perfil `RD_LENDING_SME` 2026.1, 94 cuentas; `CUSTOM` y `RD_SB_SUPERVISED`
+  previstos en el modelo, sin plantilla).
+- Schema 139: diario general sobre el mayor existente: períodos por ejercicio
+  con cierre blando, asientos numerados POSTED/REVERSED inmutables, asientos
+  manuales y de apertura como borrador con maker-checker, Libro Diario, Mayor
+  y Balance de Comprobación con drill-down; permiso `accounting.period.manage`.
+- Schema 140: la cartera alimenta el mayor por posiciones (devengo de interés
+  y mora, cargos por tratamiento, amortización por interés efectivo,
+  provisión, castigo con maker-checker, recuperación), roles contables
+  semánticos, plantilla `RD_LENDING_SME` 2026.2 (97 cuentas), política
+  contable versionada por empresa y conciliación cartera vs mayor.
+- Baseline v140 se genera desde historia canónica, no desde DB de trabajo, y
+  conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
 

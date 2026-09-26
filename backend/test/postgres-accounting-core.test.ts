@@ -7,6 +7,7 @@ import { purgeTenant } from './helpers/purge-tenant.js';
 import {
   fakeRequest, note, seedCashTenant, withBranch, type CashFixture
 } from './helpers/cash-fixture.js';
+import { useCashRecognition } from './helpers/accounting-policy.js';
 
 /**
  * Núcleo contable (120), recorrido por handlers y servicios reales contra
@@ -57,6 +58,8 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
     await assertSchemaIncludes(setup, 120);
     f = await seedCashTenant(setup, { label: 'Contable' });
     m = await seedCashTenant(setup, { label: 'Manual' });
+    // Estas pruebas especifican el reparto de un cobro en base de efectivo.
+    for (const fixture of [f, m]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
     for (const fixture of [f, m]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(
@@ -404,8 +407,8 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
   });
 
   await t.test('5. una cuenta inactiva no recibe roles ni líneas, una usada no se desactiva y la historia no se reescribe', async () => {
-    const free = await withBranch(f, () => accountingService.createAccount(owner(f, {
-      code: '4400', name: 'Otros ingresos', accountType: 'INCOME', normalBalance: 'CREDIT'
+    const free = await withBranch(f, async () => accountingService.createAccount(owner(f, {
+      parentId: await accountId(f, '45'), code: '4501', name: 'Otros ingresos'
     })));
     await withBranch(f, () => accountingService.updateAccount(owner(f, { name: 'Otros ingresos', isActive: false }, { accountId: free.id })));
     await rejects(
@@ -440,7 +443,10 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
     // Con historia, el código, el tipo y la naturaleza quedan fijos.
     await rejectsSql(q(f, `UPDATE accounting_chart_of_accounts SET code='1200X' WHERE tenant_id=$1 AND code='1200'`, [f.tenantId]), 'ACCOUNTING_ACCOUNT_HISTORY_LOCKED');
     await rejectsSql(q(f, `UPDATE accounting_chart_of_accounts SET account_type='INCOME', normal_balance='CREDIT' WHERE tenant_id=$1 AND code='1200'`, [f.tenantId]), 'ACCOUNTING_ACCOUNT_HISTORY_LOCKED');
-    await rejectsSql(q(f, `DELETE FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='1200'`, [f.tenantId]), 'ACCOUNTING_ACCOUNT_CANNOT_BE_DELETED');
+    // 138: 1200 es además cuenta del sistema, y eso la protege primero. Una
+    // cuenta propia con asientos responde CANNOT_BE_DELETED
+    // (postgres-accounting-chart.test.ts §8).
+    await rejectsSql(q(f, `DELETE FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='1200'`, [f.tenantId]), 'ACCOUNTING_ACCOUNT_SYSTEM_LOCKED');
   });
 
   await t.test('6. las guardas de la base rechazan al rol de la aplicación', async () => {
@@ -535,7 +541,7 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
     await rejectsSql(
       withTenant(f.tenantId, async (client) => {
         const entry = await client.query(entrySql, [f.tenantId, f.branchId, 'cash_vault_movement', inactive.sourceId, posted.period_id, randomUUID(), f.ownerId, inactive.eventId]);
-        await client.query(`INSERT INTO accounting_journal_lines (tenant_id, entry_id, account_id, direction, amount, branch_id) VALUES ($1,$2,$3,'DEBIT',100,$5),($1,$2,$4,'CREDIT',100,$5)`, [f.tenantId, entry.rows[0].id, await accountId(f, '1105'), await accountId(f, '4400'), f.branchId]);
+        await client.query(`INSERT INTO accounting_journal_lines (tenant_id, entry_id, account_id, direction, amount, branch_id) VALUES ($1,$2,$3,'DEBIT',100,$5),($1,$2,$4,'CREDIT',100,$5)`, [f.tenantId, entry.rows[0].id, await accountId(f, '1105'), await accountId(f, '4501'), f.branchId]);
       }),
       'ACCOUNTING_ACCOUNT_INACTIVE'
     );

@@ -34,3 +34,12 @@ app_migration_checksum_matches() {
   local expected="$1" file="$2"
   [[ "$expected" == "$(app_migration_file_checksum "$file")" ]]
 }
+
+# PostgreSQL 17 añade tokens aleatorios \restrict/\unrestrict al SQL que
+# produce pg_restore. Esas dos líneas no son esquema y cambian en cada lectura.
+# Sin normalizarlas, schemaSha256 no se puede reproducir ni verificar.
+app_baseline_schema_checksum() {
+  pg_restore --schema-only --no-owner --no-privileges -f - "$1" \
+    | sed '/^\\restrict /d; /^\\unrestrict /d' \
+    | sha256sum | cut -d' ' -f1
+}

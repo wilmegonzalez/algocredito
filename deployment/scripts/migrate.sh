@@ -249,6 +249,11 @@ pg_restore --list "$DATABASE_DIR/$BASELINE_ARTIFACT" >/dev/null || {
   echo "Baseline PostgreSQL ilegible: $BASELINE_ARTIFACT." >&2
   exit 65
 }
+actual_schema_checksum="$(app_baseline_schema_checksum "$DATABASE_DIR/$BASELINE_ARTIFACT")"
+[[ "$actual_schema_checksum" == "$BASELINE_SCHEMA_CHECKSUM" ]] || {
+  echo "Checksum del esquema baseline no coincide con el artefacto." >&2
+  exit 65
+}
 
 # Valida semántica del ledger. Dos formas válidas:
 # - historial legacy real, continuo desde 1;

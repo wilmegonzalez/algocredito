@@ -43,8 +43,11 @@ const WRITE_PERMISSIONS = new Set([
 
 const MODULE_WRITE_PERMISSIONS: Readonly<Record<ModuleCode, ReadonlySet<string>>> = {
   accounting: new Set([
-    'accounting.accounts.manage', 'accounting.export', 'accounting.mappings.manage',
-    'accounting.periods.manage', 'accounting.unmapped.resolve'
+    'accounting.settings.manage', 'accounting.accounts.manage', 'accounting.export',
+    'accounting.mappings.manage',
+    'accounting.period.manage', 'accounting.unmapped.resolve',
+    'accounting.journal.create', 'accounting.journal.post', 'accounting.accrual.run',
+    'accounting.provision.manage', 'accounting.charge_off.request', 'accounting.charge_off.approve'
   ]),
   payroll: new Set(['payroll.manage', 'payroll.concepts.manage']),
   employees: new Set([

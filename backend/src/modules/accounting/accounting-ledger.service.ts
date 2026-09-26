@@ -102,7 +102,12 @@ export function disbursementOperationType(method: string): AccountingOperationTy
  * su propio lado: un hecho sin rol de control se asienta solo con sus
  * componentes, y tiene que cuadrar por construcción.
  */
-const COMPONENT_PLAN: Record<AccountingComponent, { role: AccountingAccountRole; direction: 'DEBIT' | 'CREDIT' }> = {
+export const COMPONENT_PLAN: Record<AccountingComponent, {
+  role: AccountingAccountRole;
+  direction: 'DEBIT' | 'CREDIT';
+  /** Solo un ajuste del motor de cartera puede asentarlo del lado contrario. */
+  reversible?: boolean;
+}> = {
   PRINCIPAL: { role: 'LOAN_PRINCIPAL_RECEIVABLE', direction: 'CREDIT' },
   INTEREST: { role: 'INTEREST_INCOME', direction: 'CREDIT' },
   LATE_FEE: { role: 'LATE_FEE_INCOME', direction: 'CREDIT' },
@@ -146,7 +151,50 @@ const COMPONENT_PLAN: Record<AccountingComponent, { role: AccountingAccountRole;
    * saldo histórico. No se inventa efectivo ni se reconoce gasto: cambia de
    * cuenta lo que los libros ya decían.
    */
-  LEGACY_CASH_IN: { role: 'LEGACY_CASH_OPENING', direction: 'DEBIT' }
+  LEGACY_CASH_IN: { role: 'LEGACY_CASH_OPENING', direction: 'DEBIT' },
+  /*
+   * 140: el cobro liquida lo reconocido por cobrar; lo que nunca se reconoció
+   * sigue yendo a ingreso con INTEREST, LATE_FEE y CHARGES. El cobro de un
+   * préstamo castigado es recuperación.
+   */
+  INTEREST_SETTLED: { role: 'INTEREST_RECEIVABLE', direction: 'CREDIT' },
+  LATE_FEE_SETTLED: { role: 'LATE_FEE_RECEIVABLE', direction: 'CREDIT' },
+  FEE_SETTLED: { role: 'LOAN_FEE_RECEIVABLE', direction: 'CREDIT' },
+  RECOVERY: { role: 'CHARGED_OFF_RECOVERY_INCOME', direction: 'CREDIT' },
+  /*
+   * 140: ajustes del motor de cartera. Reconocen con este lado y deshacen con
+   * el contrario (`direction` del componente).
+   */
+  INTEREST_ACCRUED: { role: 'INTEREST_RECEIVABLE', direction: 'DEBIT', reversible: true },
+  INTEREST_ACCRUED_INCOME: { role: 'INTEREST_INCOME', direction: 'CREDIT', reversible: true },
+  LATE_FEE_ACCRUED: { role: 'LATE_FEE_RECEIVABLE', direction: 'DEBIT', reversible: true },
+  LATE_FEE_ACCRUED_INCOME: { role: 'LATE_FEE_INCOME', direction: 'CREDIT', reversible: true },
+  FEE_RECOGNIZED: { role: 'LOAN_FEE_RECEIVABLE', direction: 'DEBIT', reversible: true },
+  FEE_RECOGNIZED_INCOME: { role: 'LOAN_FEE_INCOME', direction: 'CREDIT', reversible: true },
+  FEE_RECOGNIZED_DEFERRED: { role: 'LOAN_FEE_DEFERRED_INCOME', direction: 'CREDIT', reversible: true },
+  FEE_RECOGNIZED_PASS_THROUGH: { role: 'LOAN_FEE_PASS_THROUGH_PAYABLE', direction: 'CREDIT', reversible: true },
+  FEE_RECOGNIZED_TAX: { role: 'LOAN_FEE_TAX_PAYABLE', direction: 'CREDIT', reversible: true },
+  FEE_RECOGNIZED_COST_RECOVERY: { role: 'LOAN_FEE_COST_RECOVERY', direction: 'CREDIT', reversible: true },
+  FEE_AMORTIZED_DEFERRED: { role: 'LOAN_FEE_DEFERRED_INCOME', direction: 'DEBIT', reversible: true },
+  FEE_AMORTIZED_INCOME: { role: 'INTEREST_INCOME', direction: 'CREDIT', reversible: true },
+  CAPITALIZATION_REALIZED: { role: 'WORKOUT_CAPITALIZATION', direction: 'DEBIT', reversible: true },
+  CAPITALIZATION_REALIZED_INCOME: { role: 'INTEREST_INCOME', direction: 'CREDIT', reversible: true },
+  PROVISION_EXPENSE: { role: 'CREDIT_LOSS_EXPENSE', direction: 'DEBIT', reversible: true },
+  PROVISION_ALLOWANCE: { role: 'CREDIT_LOSS_ALLOWANCE', direction: 'CREDIT', reversible: true },
+  // 140: castigo contra la provisión y, lo que falte, contra el gasto.
+  CHARGE_OFF_ALLOWANCE: { role: 'CREDIT_LOSS_ALLOWANCE', direction: 'DEBIT' },
+  CHARGE_OFF_LOSS: { role: 'CHARGE_OFF_LOSS_EXPENSE', direction: 'DEBIT' },
+  CHARGE_OFF_DEFERRED_FEE: { role: 'LOAN_FEE_DEFERRED_INCOME', direction: 'DEBIT' },
+  CHARGE_OFF_CAPITALIZATION: { role: 'WORKOUT_CAPITALIZATION', direction: 'DEBIT' },
+  CHARGE_OFF_PRINCIPAL: { role: 'LOAN_PRINCIPAL_RECEIVABLE', direction: 'CREDIT' },
+  CHARGE_OFF_INTEREST: { role: 'INTEREST_RECEIVABLE', direction: 'CREDIT' },
+  CHARGE_OFF_LATE_FEE: { role: 'LATE_FEE_RECEIVABLE', direction: 'CREDIT' },
+  CHARGE_OFF_FEE: { role: 'LOAN_FEE_RECEIVABLE', direction: 'CREDIT' },
+  // 140: una reestructuración capitaliza primero lo ya reconocido por cobrar.
+  WORKOUT_INTEREST_CAPITALIZED: { role: 'INTEREST_RECEIVABLE', direction: 'CREDIT' },
+  WORKOUT_FEE_CAPITALIZED: { role: 'LOAN_FEE_RECEIVABLE', direction: 'CREDIT' },
+  // 140: lo capitalizado por realizar del sustituido sale hacia el resultante.
+  CAPITALIZATION_TRANSFERRED: { role: 'WORKOUT_CAPITALIZATION', direction: 'DEBIT' }
 };
 
 /** El rol de cada componente, para decir qué falta cuando queda UNMAPPED. */
@@ -165,13 +213,18 @@ interface JournalLine {
   amount: string;
   /** Sucursal de la línea (122): dónde está lo que representa. */
   branchId: string;
+  /** Préstamo al que pertenece la línea (140); cliente y producto los deriva la base. */
+  loanId?: string | null;
+  clientId?: string | null;
+  loanProductId?: string | null;
+  description?: string | null;
 }
 
-/** Dos líneas iguales (cuenta, lado, sucursal) se asientan como una. */
+/** Dos líneas iguales (cuenta, lado, sucursal, préstamo) se asientan como una. */
 function mergeLines(lines: JournalLine[]): JournalLine[] {
   const merged = new Map<string, JournalLine & { minor: bigint }>();
   for (const line of lines) {
-    const key = `${line.accountId}:${line.direction}:${line.branchId}`;
+    const key = `${line.accountId}:${line.direction}:${line.branchId}:${line.loanId ?? ''}`;
     const current = merged.get(key);
     if (current) current.minor += moneyToMinor(line.amount);
     else merged.set(key, { ...line, minor: moneyToMinor(line.amount) });
@@ -224,7 +277,11 @@ async function postEvent(
         accountId: line.accountId,
         direction: line.direction,
         amount: line.amount,
-        branchId: line.branchId
+        branchId: line.branchId,
+        loanId: line.loanId ?? null,
+        clientId: line.clientId ?? null,
+        loanProductId: line.loanProductId ?? null,
+        description: line.description ?? null
       });
     }
     await audit(
@@ -394,7 +451,24 @@ export interface RecordAllocatedAccountingEventInput extends RecordAccountingEve
     amount: string;
     /** Sucursal del componente (122); por omisión la del hecho. */
     branchId?: string | null;
+    /** Préstamo del componente (140): su posición y sus líneas lo llevan. */
+    loanId?: string | null;
+    /**
+     * Lado del componente cuando no es el de su plan (140). Solo los ajustes
+     * del motor de cartera lo invierten, y la base lo comprueba.
+     */
+    direction?: 'DEBIT' | 'CREDIT';
   }[];
+}
+
+/** El lado efectivo de un componente: el suyo propio, o el de su plan. */
+function componentDirection(line: { component: AccountingComponent; direction?: 'DEBIT' | 'CREDIT' | null }) {
+  const plan = COMPONENT_PLAN[line.component];
+  const direction = line.direction ?? plan.direction;
+  if (direction !== plan.direction && !plan.reversible) {
+    throw new Error(`ACCOUNTING_COMPONENT_ROLE_MISMATCH: ${line.component} va siempre al ${plan.direction}`);
+  }
+  return direction;
 }
 
 /**
@@ -414,7 +488,13 @@ export async function recordAllocatedAccountingEvent(
     );
   }
   const components = input.components
-    .map((line) => ({ component: line.component, minor: moneyToMinor(line.amount), branchId: line.branchId ?? null }))
+    .map((line) => ({
+      component: line.component,
+      minor: moneyToMinor(line.amount),
+      branchId: line.branchId ?? null,
+      loanId: line.loanId ?? null,
+      direction: componentDirection(line)
+    }))
     .filter((line) => line.minor > 0n);
   /*
    * Con medio de cobro, los componentes suman el importe (todos créditos).
@@ -422,10 +502,10 @@ export async function recordAllocatedAccountingEvent(
    * cuadra antes de tocar la base, que lo vuelve a comprobar al confirmar.
    */
   const debitsTotal = components
-    .filter((line) => COMPONENT_PLAN[line.component].direction === 'DEBIT')
+    .filter((line) => line.direction === 'DEBIT')
     .reduce((total, line) => total + line.minor, 0n);
   const creditsTotal = components
-    .filter((line) => COMPONENT_PLAN[line.component].direction === 'CREDIT')
+    .filter((line) => line.direction === 'CREDIT')
     .reduce((total, line) => total + line.minor, 0n);
   const balanced = input.controlRole
     ? debitsTotal === 0n && creditsTotal === amountMinor
@@ -460,7 +540,8 @@ export async function recordAllocatedAccountingEvent(
       tenantId: input.tenantId,
       eventId: event.id,
       components: components.map((line) => ({
-        component: line.component, amount: minorToMoneyText(line.minor), branchId: line.branchId
+        component: line.component, amount: minorToMoneyText(line.minor), branchId: line.branchId,
+        loanId: line.loanId, direction: line.direction
       }))
     });
   }
@@ -508,18 +589,22 @@ async function postFromComponents(
     else lines.push({ accountId: control.accountId, direction: 'DEBIT', amount: event.amount, branchId: event.branchId });
   }
   for (const line of components) {
-    const plan = COMPONENT_PLAN[line.component];
+    // 140: el rol y el lado los fijó la base al guardar el reparto.
+    const role = line.roleCode;
     // La cartera y los ingresos viven en la sucursal del préstamo, no en la
     // que cobró: cada componente resuelve su rol en su propia sucursal.
     const branchId = line.branchId ?? event.branchId;
     const account = await repository.resolveRole(client, {
-      tenantId: input.tenantId, branchId, role: plan.role, currency: event.currency
+      tenantId: input.tenantId, branchId, role, currency: event.currency
     });
     if (!account) {
-      if (!missing.includes(plan.role)) missing.push(plan.role);
+      if (!missing.includes(role)) missing.push(role);
       continue;
     }
-    lines.push({ accountId: account.accountId, direction: plan.direction, amount: line.amount, branchId });
+    lines.push({
+      accountId: account.accountId, direction: line.direction, amount: line.amount, branchId,
+      loanId: line.loanId
+    });
   }
   if (missing.length) {
     return leaveUnmapped(client, event, { tenantId: input.tenantId, actorId: input.actorId, missing });
@@ -750,11 +835,16 @@ export async function reverseAccountingEvent(
   const { entryId } = await postEvent(client, reversal, {
     tenantId: input.tenantId,
     entryKind: 'POSTING',
-    lines: originalLines.map((line: { accountId: string; direction: 'DEBIT' | 'CREDIT'; amount: string; branchId: string }) => ({
+    // 140: el reverso conserva las dimensiones de cada línea original.
+    lines: originalLines.map((line) => ({
       accountId: line.accountId,
       direction: line.direction === 'DEBIT' ? 'CREDIT' : 'DEBIT',
       amount: line.amount,
-      branchId: line.branchId
+      branchId: line.branchId,
+      loanId: line.loanId,
+      clientId: line.clientId,
+      loanProductId: line.loanProductId,
+      description: line.description
     })),
     actorId: input.actorId,
     reversalOfEntryId: original.journalEntryId

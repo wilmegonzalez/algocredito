@@ -21,6 +21,11 @@ import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import { minorToMoneyNumber, minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import { loanBalanceSql } from '../loans/loan-balance.sql.js';
 import { recordAllocatedAccountingEvent } from '../accounting/accounting-ledger.service.js';
+import {
+  isChargedOff,
+  syncLoanAccounting,
+  workoutAccountingComponents
+} from '../accounting/loan-accounting.service.js';
 
 const sourceLoanQuery = `
   SELECT loan.id, loan.client_id, loan.product_id, loan.product_snapshot,
@@ -444,8 +449,10 @@ export const postLoanWorkout: RequestHandler = async (req, res, next) => {
           name: string;
           kind: 'FIXED' | 'PERCENT';
           value: number;
+          category?: string;
         }>).map((charge) => ({
           description: charge.name,
+          category: charge.category ?? 'OTHER',
           amount: roundMoney(
             charge.kind === 'PERCENT'
               ? proposedPrincipal * Number(charge.value) / 100
@@ -691,11 +698,27 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
       if (!isLiveLoanStatus(workout.source_status)) {
         return { error: 'SOURCE_STATUS' } as const;
       }
+      // 140: un préstamo castigado ya salió del mayor; no se reestructura.
+      if (await isChargedOff(client, auth.tenantId, workout.source_loan_id)) {
+        return { error: 'CHARGED_OFF' } as const;
+      }
       const policy = await policyFor(client, auth.tenantId);
       const operational = await client.query(
         `SELECT (CURRENT_TIMESTAMP AT TIME ZONE $1)::date::text AS value`,
         [policy.timezone]
       );
+      /*
+       * 140: el préstamo sustituido se pone al día antes de reestructurarse:
+       * lo que se capitalice sale primero de lo ya reconocido por cobrar.
+       */
+      await syncLoanAccounting(client, {
+        tenantId: auth.tenantId,
+        loanId: workout.source_loan_id,
+        actorId: auth.userId,
+        trigger: 'WORKOUT',
+        runKey: `workout:${workoutId}:before`,
+        operationalDate: operational.rows[0].value
+      });
       const terms = workout.proposed_snapshot as Record<string, any>;
       const schedule = workout.proposed_schedule as Array<Record<string, any>>;
       const interestRateBasis = terms.calculationMethod === 'FLAT_INTEREST'
@@ -835,8 +858,19 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
        * Los roles WORKOUT_* no tienen cuenta por defecto: hasta que el
        * contable los asigne, el hecho queda UNMAPPED y visible en su cola.
        */
-      const deltaMinor = newPrincipalMinor - oldOutstandingMinor;
-      const magnitude = minorToMoneyText(deltaMinor < 0n ? -deltaMinor : deltaMinor);
+      /*
+       * 140: la cartera sale del préstamo sustituido y entra en el
+       * resultante, cada una con su préstamo. Lo capitalizado cubre primero lo
+       * ya reconocido por cobrar; el resto queda por realizar (no es ingreso).
+       */
+      const workoutAccounting = await workoutAccountingComponents(client, {
+        tenantId: auth.tenantId,
+        sourceLoanId: workout.source_loan_id,
+        resultingLoanId: newLoan.id,
+        branchId: workout.servicing_branch_id,
+        previousOutstanding: minorToMoneyText(oldOutstandingMinor),
+        newPrincipal: minorToMoneyText(newPrincipalMinor)
+      });
       const accountingEvent = await recordAllocatedAccountingEvent(client, {
         tenantId: auth.tenantId,
         operationType: 'LOAN_WORKOUT',
@@ -844,24 +878,26 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
         sourceId: workoutId,
         branchId: workout.servicing_branch_id,
         currency: workout.currency,
-        amount: magnitude,
+        amount: workoutAccounting.amount,
         operationalDate: operational.rows[0].value,
         description: `${workout.workout_type === 'REFINANCING' ? 'Refinanciamiento' : 'Reestructuración'} `
           + `${workoutId}: cartera ${minorToMoneyText(oldOutstandingMinor)} → ${minorToMoneyText(newPrincipalMinor)}.`,
         actorId: auth.userId,
         controlRole: null,
-        components: deltaMinor > 0n
-          ? [
-            { component: 'PRINCIPAL_INCREASE', amount: magnitude },
-            { component: 'CAPITALIZATION', amount: magnitude }
-          ]
-          : deltaMinor < 0n
-            ? [
-              { component: 'PRINCIPAL_DECREASE', amount: magnitude },
-              { component: 'WRITEDOWN', amount: magnitude }
-            ]
-            : []
+        components: workoutAccounting.components
       });
+      // 140: lo reconocido del sustituido que no se capitalizó se deshace; el
+      // resultante reconoce sus cargos.
+      for (const loanId of [workout.source_loan_id as string, newLoan.id as string]) {
+        await syncLoanAccounting(client, {
+          tenantId: auth.tenantId,
+          loanId,
+          actorId: auth.userId,
+          trigger: 'WORKOUT',
+          runKey: `workout:${workoutId}:after`,
+          operationalDate: operational.rows[0].value
+        });
+      }
       await client.query(
         `UPDATE loan_workouts
          SET status='APPLIED', resulting_loan_id=$3,
@@ -900,7 +936,9 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
           ? 'Operación no encontrada.'
           : result.error === 'SOURCE_STATUS'
             ? 'Préstamo original ya no puede sustituirse.'
-            : 'Operación requiere aprobación y documento firmado.'
+            : result.error === 'CHARGED_OFF'
+              ? 'El préstamo está castigado: ya no se reestructura ni se refinancia.'
+              : 'Operación requiere aprobación y documento firmado.'
       });
       return;
     }

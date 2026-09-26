@@ -530,22 +530,23 @@ test('PostgreSQL: correcciones de la auditoría contable (124)', {
       `INSERT INTO payroll_items (tenant_id, period_id, employee_id, employee_snapshot, base_salary_snapshot, currency, gross_amount, deductions_amount, net_amount)
        VALUES ($1, $2, $3, '{"fullName":"Ana Pérez"}'::jsonb, 40000, 'DOP', 40000, 0, 40000)`,
       [a.tenantId, periodId, employee]);
-    for (const [role, code, name, accountType, normalBalance] of [
-      ['PAYROLL_EXPENSE', '6100', 'Sueldos y salarios', 'EXPENSE', 'DEBIT'],
-      ['PAYROLL_NET_PAYABLE', '2100', 'Nómina por pagar', 'LIABILITY', 'CREDIT']
+    // Subcuentas propias bajo su grupo del plan (138): el código empieza por el del padre.
+    for (const [role, code, name, parentCode] of [
+      ['PAYROLL_EXPENSE', '5201', 'Sueldos y salarios', '52'],
+      ['PAYROLL_NET_PAYABLE', '2301', 'Nómina por pagar', '23']
     ] as const) {
-      const account = await withBranch(a, () => accountingService.createAccount(owner(a, { code, name, accountType, normalBalance })));
+      const account = await withBranch(a, async () => accountingService.createAccount(owner(a, { parentId: await accountId(a, parentCode), code, name })));
       await withBranch(a, () => accountingService.saveAccountRole(owner(a, { roleCode: role, currency: 'DOP', accountId: account.id, changeReason: `Cuenta de ${name.toLowerCase()}.` })));
     }
     assert.equal((await invoke(payroll.postPayrollApproval, handlerRequest(a, a.ownerId, {}, { id: periodId }))).status, 200);
-    assert.deepEqual(await journalLines(a, 'payroll_period', periodId), [`DEBIT 6100@${a.branchContext.branches[0].code} 40000.00`, `CREDIT 2100@${a.branchContext.branches[0].code} 40000.00`]);
+    assert.deepEqual(await journalLines(a, 'payroll_period', periodId), [`DEBIT 5201@${a.branchContext.branches[0].code} 40000.00`, `CREDIT 2301@${a.branchContext.branches[0].code} 40000.00`]);
     const closed = await invoke(payroll.postPayrollClosure, handlerRequest(a, a.ownerId, {}, { id: periodId }));
     assert.equal(closed.status, 200, JSON.stringify(closed.body));
     assert.equal(closed.body.period.status, 'CLOSED');
     // Cerrar no crea ningún hecho contable: solo existe el devengo y la obligación sigue viva.
     const events = (await q(a, `SELECT operation_type FROM accounting_events WHERE tenant_id=$1 AND source_type='payroll_period' AND source_id=$2`, [a.tenantId, periodId])).rows;
     assert.deepEqual(events, [{ operation_type: 'PAYROLL_ACCRUAL' }]);
-    const payable = (await q(a, `SELECT coalesce(sum(CASE WHEN l.direction='DEBIT' THEN l.amount ELSE -l.amount END),0)::numeric(18,2)::text AS b FROM accounting_journal_lines l JOIN accounting_chart_of_accounts x ON x.id=l.account_id WHERE l.tenant_id=$1 AND x.code='2100'`, [a.tenantId])).rows[0].b;
+    const payable = (await q(a, `SELECT coalesce(sum(CASE WHEN l.direction='DEBIT' THEN l.amount ELSE -l.amount END),0)::numeric(18,2)::text AS b FROM accounting_journal_lines l JOIN accounting_chart_of_accounts x ON x.id=l.account_id WHERE l.tenant_id=$1 AND x.code='2301'`, [a.tenantId])).rows[0].b;
     assert.equal(payable, '-40000.00', 'Nómina cerrada, obligación pendiente: CLOSED no es PAID.');
     assert.deepEqual(await coverage(a), []);
   });

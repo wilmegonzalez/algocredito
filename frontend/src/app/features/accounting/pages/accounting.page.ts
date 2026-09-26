@@ -1,4 +1,3 @@
-import { LabelPipe } from '../../../shared/format/format.pipes';
 import { MoneyPipe, MoneyAmountPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
@@ -16,25 +15,47 @@ import {
   LucideFileDown as FileDown,
   LucideRefreshCw as RefreshCw,
   LucideShieldCheck as ShieldCheck,
-  LucideX as X
+  LucideX as X,
+  LucideChevronRight as ChevronRight,
+  LucideChevronDown as ChevronDown,
+  LucidePlus as Plus,
+  LucideTrash2 as Trash2,
+  LucideSettings as Settings,
+  LucideFolderTree as FolderTree,
+  LucidePenLine as PenLine
 } from '@lucide/angular';
+import { AccountingBooksComponent } from '../components/accounting-books.component';
+import { ManualJournalComponent } from '../components/manual-journal.component';
+import { PortfolioAccountingComponent } from '../components/portfolio-accounting.component';
+import { accountingPeriodStatusLabel } from '../domain/accounting-ledger.logic';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import {
-  ACCOUNTING_ENTRY_OPERATION_TYPES,
   ACCOUNTING_POSTING_OPERATION_TYPES,
   accountingAccountRoleLabel,
   accountingAccountTypeLabel,
   accountingOperationTypeLabel,
-  accountingSourceTypeLabel
+  accountingSourceTypeLabel,
+  accountingClassLabel,
+  accountingFrameworkLabel,
+  accountingNaturalSide,
+  accountingNormalSideLabel,
+  accountingParentOptions,
+  accountingPostableOptions,
+  buildAccountTree,
+  isContraAccount,
+  isDeletableAccount,
+  isPostableAccount,
+  MONTH_LABELS,
+  type AccountTreeRow
 } from '../domain/accounting-page.logic';
 import type {
   AccountingAccount,
-  AccountingEntry,
+  AccountingChartTemplate,
   AccountingPeriod
 } from '../models/accounting.models';
 import { ACCOUNTING_ACCOUNT_ROLES } from '../models/accounting.models';
 
-type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'REPORTES';
+type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'REPORTES';
 
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
@@ -43,7 +64,8 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 
 @Component({
   standalone: true,
-  imports: [StatusBadgeComponent,  LabelPipe, MoneyPipe, MoneyAmountPipe,PageHeaderComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective],
+  imports: [StatusBadgeComponent, MoneyPipe, MoneyAmountPipe,PageHeaderComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective,
+    AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent],
   templateUrl: './accounting.page.html',
   styleUrls: ['./accounting.page.scss', './accounting-dialogs.scss']
 })
@@ -55,11 +77,11 @@ export class AccountingPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly icons = {
-    BookOpen, Landmark, CalendarClock, ArrowLeftRight, CircleAlert, FileDown, RefreshCw, ShieldCheck, X
+    BookOpen, Landmark, CalendarClock, ArrowLeftRight, CircleAlert, FileDown, RefreshCw, ShieldCheck, X,
+    ChevronRight, ChevronDown, Plus, Trash2, Settings, FolderTree, PenLine
   };
 
   readonly postingOperationTypes = ACCOUNTING_POSTING_OPERATION_TYPES;
-  readonly entryOperationTypes = ACCOUNTING_ENTRY_OPERATION_TYPES;
 
   activeTab: AccountingTab = 'CUENTAS';
 
@@ -86,9 +108,7 @@ export class AccountingPage implements OnInit {
   }
 
   periodStatusLabel(status: string): string {
-    return ({
-      OPEN: 'Abierto', CLOSING: 'En cierre', CLOSED: 'Cerrado', REOPENED: 'Reabierto'
-    } as Record<string, string>)[status] ?? status;
+    return accountingPeriodStatusLabel(status);
   }
 
   controlStatusLabel(status: string): string {
@@ -174,36 +194,123 @@ export class AccountingPage implements OnInit {
     return accountingSourceTypeLabel(type);
   }
 
-  // --- Catálogo de cuentas --------------------------------------------------
+  // --- Plan de cuentas (138) ------------------------------------------------
+
+  readonly monthLabels = MONTH_LABELS;
+  readonly frameworkOptions = ['IFRS_FOR_SMES', 'IFRS', 'OTHER'] as const;
+  accountQuery = '';
+  private readonly collapsedAccounts = new Set<string>();
+
+  get accountTreeRows(): AccountTreeRow[] {
+    return buildAccountTree(this.overview.accounts, this.collapsedAccounts, this.accountQuery);
+  }
+
+  /** Solo hojas activas reciben mapeos y roles: los grupos no son opciones. */
+  get postableAccounts(): AccountingAccount[] {
+    return accountingPostableOptions(this.overview.accounts);
+  }
+
+  get parentOptions(): AccountingAccount[] {
+    return accountingParentOptions(this.overview.accounts);
+  }
+
+  toggleAccount(row: AccountTreeRow): void {
+    if (!row.hasChildren) return;
+    if (this.collapsedAccounts.has(row.account.id)) this.collapsedAccounts.delete(row.account.id);
+    else this.collapsedAccounts.add(row.account.id);
+  }
+
+  collapseAllAccounts(): void {
+    for (const account of this.overview.accounts) {
+      if (account.parentId === null && account.hasChildren) this.collapsedAccounts.add(account.id);
+    }
+  }
+
+  expandAllAccounts(): void {
+    this.collapsedAccounts.clear();
+  }
+
+  classLabel(type: string): string {
+    return accountingClassLabel(type);
+  }
+
+  normalSideLabel(side: string): string {
+    return accountingNormalSideLabel(side);
+  }
+
+  frameworkLabel(framework: string): string {
+    return accountingFrameworkLabel(framework);
+  }
+
+  isContra(account: AccountingAccount): boolean {
+    return isContraAccount(account);
+  }
+
+  isPostable(account: AccountingAccount): boolean {
+    return isPostableAccount(account);
+  }
+
+  isDeletable(account: AccountingAccount): boolean {
+    return isDeletableAccount(account);
+  }
 
   showAccountDialog = false;
   editingAccount: AccountingAccount | null = null;
+  accountParent: AccountingAccount | null = null;
   accountForm = {
-    code: '', name: '', accountType: 'ASSET', normalBalance: 'DEBIT',
-    description: '', isActive: true
+    parentId: '', code: '', name: '', normalSide: 'DEBIT', isPostable: true,
+    currencyRestriction: '', description: '', isActive: true
   };
 
-  openAccountCreate(): void {
+  /** Nueva subcuenta; sin padre elegido, se elige en el diálogo. */
+  openAccountCreate(parent: AccountingAccount | null = null): void {
     if (!this.overview.canManageAccounts) return;
     this.editingAccount = null;
+    this.accountParent = parent;
     this.accountForm = {
-      code: '', name: '', accountType: 'ASSET', normalBalance: 'DEBIT',
-      description: '', isActive: true
+      parentId: parent?.id ?? '',
+      code: parent ? parent.code : '',
+      name: '',
+      normalSide: parent ? accountingNaturalSide(parent.accountType) : 'DEBIT',
+      isPostable: true,
+      currencyRestriction: '',
+      description: '',
+      isActive: true
     };
     this.overview.modalError = '';
     this.showAccountDialog = true;
   }
 
+  onAccountParentChange(): void {
+    const parent = this.overview.accounts.find((account) => account.id === this.accountForm.parentId) ?? null;
+    this.accountParent = parent;
+    if (parent) {
+      if (!this.accountForm.code.startsWith(parent.code)) this.accountForm.code = parent.code;
+      this.accountForm.normalSide = accountingNaturalSide(parent.accountType);
+    }
+  }
+
   openAccountEdit(account: AccountingAccount): void {
     if (!this.overview.canManageAccounts) return;
     this.editingAccount = account;
+    this.accountParent = this.overview.accounts.find((row) => row.id === account.parentId) ?? null;
     this.accountForm = {
-      code: account.code, name: account.name, accountType: account.accountType,
-      normalBalance: account.normalBalance, description: account.description ?? '',
+      parentId: account.parentId ?? '',
+      code: account.code,
+      name: account.name,
+      normalSide: account.normalSide ?? account.normalBalance,
+      isPostable: isPostableAccount(account),
+      currencyRestriction: account.currencyRestriction ?? '',
+      description: account.description ?? '',
       isActive: account.isActive
     };
     this.overview.modalError = '';
     this.showAccountDialog = true;
+  }
+
+  /** Estructura editable: cuenta propia, no raíz; la naturaleza, sin asientos. */
+  get accountStructureLocked(): boolean {
+    return Boolean(this.editingAccount?.isSystem || (this.editingAccount && !this.editingAccount.parentId));
   }
 
   closeAccountDialog(): void {
@@ -212,29 +319,101 @@ export class AccountingPage implements OnInit {
 
   submitAccount(): void {
     if (!this.overview.canManageAccounts) return;
+    const form = this.accountForm;
     if (this.editingAccount) {
-      this.overview.saveAccount(
-        {
-          name: this.accountForm.name,
-          description: this.accountForm.description || undefined,
-          isActive: this.accountForm.isActive
-        },
-        this.editingAccount.id,
-        () => this.closeAccountDialog()
-      );
+      const body: Record<string, unknown> = {
+        name: form.name,
+        description: form.description || undefined,
+        isActive: form.isActive
+      };
+      if (!this.accountStructureLocked) {
+        body['parentId'] = form.parentId || undefined;
+        body['isPostable'] = form.isPostable;
+        body['currencyRestriction'] = form.isPostable && form.currencyRestriction ? form.currencyRestriction : null;
+        if (!this.editingAccount.hasMovements) body['normalSide'] = form.normalSide;
+      }
+      this.overview.saveAccount(body, this.editingAccount.id, () => this.closeAccountDialog());
     } else {
       this.overview.saveAccount(
         {
-          code: this.accountForm.code,
-          name: this.accountForm.name,
-          accountType: this.accountForm.accountType,
-          normalBalance: this.accountForm.normalBalance,
-          description: this.accountForm.description || undefined
+          parentId: form.parentId,
+          code: form.code.trim(),
+          name: form.name,
+          normalSide: form.normalSide,
+          isPostable: form.isPostable,
+          currencyRestriction: form.isPostable && form.currencyRestriction ? form.currencyRestriction : undefined,
+          description: form.description || undefined
         },
         null,
         () => this.closeAccountDialog()
       );
     }
+  }
+
+  async deleteAccount(account: AccountingAccount): Promise<void> {
+    if (!this.overview.canManageAccounts || !isDeletableAccount(account)) return;
+    const confirmed = await this.confirmation.ask({
+      title: 'Eliminar cuenta',
+      message: `La cuenta ${account.code} · ${account.name} nunca se usó y se eliminará del plan.`,
+      confirmLabel: 'Eliminar',
+      tone: 'danger'
+    });
+    if (!confirmed) return;
+    this.overview.deleteAccount(account.id, () => undefined);
+  }
+
+  // --- Configuración contable -------------------------------------------------
+
+  showSettingsDialog = false;
+  initializingSettings = false;
+  settingsForm = {
+    accountingProfile: 'RD_LENDING_SME', baseCurrency: 'DOP', fiscalYearStartMonth: 1,
+    accountingFramework: 'IFRS_FOR_SMES', accountingFrameworkEdition: '2015',
+    timezone: 'America/Santo_Domingo'
+  };
+
+  openSettings(): void {
+    if (!this.overview.canManageSettings) return;
+    const view = this.overview.settingsView;
+    const current = view?.settings;
+    const template = view?.templates.find((row: AccountingChartTemplate) => row.profile === 'RD_LENDING_SME');
+    this.initializingSettings = !view?.initialized;
+    this.settingsForm = {
+      accountingProfile: current?.accountingProfile ?? 'RD_LENDING_SME',
+      baseCurrency: current?.baseCurrency ?? template?.defaultBaseCurrency ?? 'DOP',
+      fiscalYearStartMonth: current?.fiscalYearStartMonth ?? 1,
+      accountingFramework: current?.accountingFramework ?? template?.defaultFramework ?? 'IFRS_FOR_SMES',
+      accountingFrameworkEdition: current?.accountingFrameworkEdition ?? template?.defaultFrameworkEdition ?? '2015',
+      timezone: current?.timezone ?? 'America/Santo_Domingo'
+    };
+    this.overview.modalError = '';
+    this.showSettingsDialog = true;
+  }
+
+  closeSettingsDialog(): void {
+    this.showSettingsDialog = false;
+  }
+
+  submitSettings(): void {
+    if (!this.overview.canManageSettings) return;
+    const form = this.settingsForm;
+    const body: Record<string, unknown> = {
+      baseCurrency: form.baseCurrency,
+      fiscalYearStartMonth: Number(form.fiscalYearStartMonth),
+      accountingFramework: form.accountingFramework,
+      accountingFrameworkEdition: form.accountingFrameworkEdition.trim(),
+      timezone: form.timezone.trim()
+    };
+    if (this.initializingSettings) body['accountingProfile'] = form.accountingProfile;
+    this.overview.saveSettings(body, this.initializingSettings, () => this.closeSettingsDialog());
+  }
+
+  profileLabel(profile: string | null | undefined): string {
+    return this.overview.settingsView?.profiles.find((row: { profile: string; label: string }) => row.profile === profile)?.label ?? profile ?? '—';
+  }
+
+  monthLabel(month: number | null | undefined): string {
+    return month ? MONTH_LABELS[month - 1] ?? String(month) : '—';
   }
 
   // --- Mapeo de operaciones ---------------------------------------------
@@ -280,9 +459,6 @@ export class AccountingPage implements OnInit {
   readonly accountRoles = ACCOUNTING_ACCOUNT_ROLES.filter((role) => role !== 'EMPLOYEE_ADVANCES_RECEIVABLE');
 
   /** Cuentas activas y posteables, para elegir por código y nombre. */
-  get postableAccounts(): AccountingAccount[] {
-    return this.overview.accounts.filter((account) => account.isActive);
-  }
   showRoleDialog = false;
   roleForm = { branchId: '', roleCode: 'LOAN_PRINCIPAL_RECEIVABLE', currency: '', accountId: '', changeReason: '' };
 
@@ -350,6 +526,31 @@ export class AccountingPage implements OnInit {
     });
   }
 
+  /** Cierre blando (139): solo ajustes manuales y de apertura; se deshace con motivo. */
+  async softClosePeriod(period: AccountingPeriod): Promise<void> {
+    if (!this.overview.canManagePeriods) return;
+    const reason = await this.confirmation.askReason({
+      title: `Cierre blando ${period.periodStart} — ${period.periodEnd}`,
+      message: 'El período deja de admitir operaciones de Caja, Cobros y Préstamos; los asientos manuales y de apertura sí entran.',
+      confirmLabel: 'Cerrar en blando',
+      reason: { label: 'Motivo', minLength: 3, maxLength: 500 }
+    });
+    if (!reason) return;
+    this.overview.softClosePeriod(period, reason);
+  }
+
+  async softReopenPeriod(period: AccountingPeriod): Promise<void> {
+    if (!this.overview.canManagePeriods) return;
+    const reason = await this.confirmation.askReason({
+      title: `Deshacer el cierre blando ${period.periodStart} — ${period.periodEnd}`,
+      message: 'El período vuelve a admitir todas las operaciones.',
+      confirmLabel: 'Deshacer',
+      reason: { label: 'Motivo', minLength: 3, maxLength: 500 }
+    });
+    if (!reason) return;
+    this.overview.softReopenPeriod(period, reason);
+  }
+
   cancelClosePeriod(): void {
     this.closingPeriod = null;
   }
@@ -374,16 +575,6 @@ export class AccountingPage implements OnInit {
     this.overview.closePeriod(period, this.closePeriodReason, () => {
       this.closingPeriod = null;
     });
-  }
-
-  // --- Libro diario --------------------------------------------------------
-
-  onEntryFilterChange(): void {
-    this.overview.loadEntries();
-  }
-
-  openEntry(entry: AccountingEntry): void {
-    this.overview.openEntryDetail(entry);
   }
 
   // --- Reportes --------------------------------------------------------------

@@ -200,6 +200,13 @@
                       <input [name]="'charge-value-' + $index" type="number"
                         [(ngModel)]="charge.value" min="0" step="0.01">
                     </label>
+                    <label>Clase contable
+                      <select [name]="'charge-category-' + $index" [(ngModel)]="charge.category">
+                        @for (category of chargeCategories; track category.value) {
+                          <option [value]="category.value">{{ category.label }}</option>
+                        }
+                      </select>
+                    </label>
                     <button class="button secondary small" type="button"
                       (click)="removeCharge($index)" aria-label="Quitar cargo">Quitar</button>
                   </div>

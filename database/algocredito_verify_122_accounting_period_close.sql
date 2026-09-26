@@ -23,15 +23,17 @@ BEGIN
   END IF;
 
   -- 1. Restricciones y objetos.
-  SELECT string_agg(nombre, ', ') INTO faltan FROM (VALUES
-    ('accounting_period_status_valid_122'), ('accounting_period_shape_122'),
+  SELECT string_agg(split_part(nombre, '|', 1), ', ') INTO faltan FROM (VALUES
+    ('accounting_period_status_valid_122|accounting_period_status_valid_139'),
+    ('accounting_period_shape_122|accounting_period_shape_139'),
     ('accounting_period_transition_period_fk_122'), ('accounting_period_transition_reason_122'),
     ('accounting_line_branch_fk_122'), ('accounting_component_branch_fk_122'),
-    ('accounting_role_code_valid_12')
+    ('accounting_role_code_valid_122|accounting_role_code_valid_128|accounting_role_code_valid_140')
   ) AS esperado(nombre)
-  -- El vocabulario de roles lo amplía la 128 (`_128`): vale cualquiera de sus
-  -- versiones, igual que en la verificación 121.
-  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname LIKE esperado.nombre || '%');
+  -- El vocabulario de roles lo amplía la 128 (`_128`) y la 140 (`_140`); el
+  -- estado y la forma del período, la 139 (`_139`, cierre blando): vale
+  -- cualquiera de sus versiones, igual que en la verificación 121.
+  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ANY(string_to_array(esperado.nombre, '|')));
   IF faltan IS NOT NULL THEN
     RAISE EXCEPTION 'FALLO 122: faltan restricciones: %', faltan;
   END IF;

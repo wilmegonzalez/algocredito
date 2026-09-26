@@ -33,19 +33,23 @@ BEGIN
   END IF;
 
   -- 2. Vocabulario nuevo.
-  SELECT string_agg(nombre, ', ') INTO faltan FROM (VALUES
+  SELECT string_agg(split_part(nombre, '|', 1), ', ') INTO faltan FROM (VALUES
     ('accounting_event_status_valid_121'), ('accounting_event_amount_valid_121'),
-    ('accounting_event_shape_121'), ('accounting_event_operation_valid_12'),
-    ('accounting_event_source_valid_12'), ('accounting_entry_source_valid_12'),
-    ('accounting_entry_operation_valid_12'), ('accounting_role_code_valid_12'),
-    ('accounting_component_valid_12'), ('accounting_unmapped_status_valid_121'),
+    ('accounting_event_shape_121'),
+    ('accounting_event_operation_valid_121|accounting_event_operation_valid_124|accounting_event_operation_valid_128|accounting_event_operation_valid_139|accounting_event_operation_valid_140'),
+    ('accounting_event_source_valid_121|accounting_event_source_valid_124|accounting_event_source_valid_128|accounting_event_source_valid_139|accounting_event_source_valid_140'),
+    ('accounting_entry_source_valid_121|accounting_entry_source_valid_124|accounting_entry_source_valid_128|accounting_entry_source_valid_139|accounting_entry_source_valid_140'),
+    ('accounting_entry_operation_valid_121|accounting_entry_operation_valid_124|accounting_entry_operation_valid_128|accounting_entry_operation_valid_139|accounting_entry_operation_valid_140'),
+    ('accounting_role_code_valid_121|accounting_role_code_valid_122|accounting_role_code_valid_128|accounting_role_code_valid_140'),
+    ('accounting_component_valid_121|accounting_component_valid_128|accounting_component_valid_140'),
+    ('accounting_unmapped_status_valid_121'),
     ('accounting_unmapped_resolved_fields_121'), ('loan_disbursements_origin_valid_121'),
     ('loan_disbursements_method_valid_121'), ('loan_disbursements_origin_shape_121')
   ) AS esperado(nombre)
   -- El vocabulario de roles lo amplía la 122 (`_122`), el de orígenes y tipos
-  -- la 124 (`_124`) y el de componentes la 128 (`_128`): vale cualquiera de
-  -- sus versiones.
-  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname LIKE esperado.nombre || '%');
+  -- la 124 (`_124`) y el de componentes la 128 (`_128`); la 139 y la 140
+  -- vuelven a ampliarlos (`_139`, `_140`): vale cualquiera de sus versiones.
+  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ANY(string_to_array(esperado.nombre, '|')));
   IF faltan IS NOT NULL THEN
     RAISE EXCEPTION 'FALLO 121: faltan restricciones: %', faltan;
   END IF;

@@ -82,3 +82,14 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions FR
 SELECT format('REVOKE EXECUTE ON FUNCTION accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb) FROM %I', :'app_role')
  WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'accounting_period_transition_124')
 \gexec
+-- 138: las plantillas de catálogo son datos de referencia globales, versionados
+-- por las migraciones. El rol runtime las lee para sembrar el catálogo de cada
+-- empresa, pero no las escribe (una guarda ya rechaza UPDATE y DELETE; esto
+-- cierra también el INSERT de una edición inventada).
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_templates, accounting_chart_template_accounts FROM %I', :'app_role')
+ WHERE to_regclass('public.accounting_chart_template_accounts') IS NOT NULL
+\gexec
+-- 140: la asignación de roles de cada edición de plantilla, igual.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_template_roles FROM %I', :'app_role')
+ WHERE to_regclass('public.accounting_chart_template_roles') IS NOT NULL
+\gexec
