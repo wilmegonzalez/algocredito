@@ -135,6 +135,15 @@ describe('estados locales de Suscripción', () => {
     fixture.componentInstance.load(true);
     expect(refreshed).not.toHaveBeenCalled();
   });
+  it('prueba sin suscripción remota: método de pago disponible y sin exigir identificación fiscal', () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED', freshness: 'ABSENT'
+    });
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('app-algoback-payment-methods')).not.toBeNull();
+    expect(html.textContent).not.toContain('Completa la identificación del titular');
+    expect(html.textContent).not.toContain('persona física pendiente');
+  });
   it('LOCAL muestra aviso neutral sin error ni Reintentar', () => {
     const fixture = montar(suscripcion(), { authority:'LOCAL', state:'LOCAL_DISABLED', simulation:null });
     const html = fixture.nativeElement as HTMLElement;

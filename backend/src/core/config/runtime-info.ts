@@ -7,15 +7,26 @@ function activeRelease(): string {
   if (configured?.match(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)) {
     return configured;
   }
-  try {
-    const manifest = JSON.parse(
-      readFileSync(path.resolve(process.cwd(), '../.release.json'), 'utf8')
-    ) as { version?: unknown };
-    return typeof manifest.version === 'string'
-      && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(manifest.version)
-      ? manifest.version
-      : 'unknown';
-  } catch {
+  /*
+   * El manifiesto vive dentro del release de backend (backend/releases/<id>/
+   * .release.json, con cwd en ese directorio). El layout anterior lo tenía en
+   * la release compuesta, un nivel más arriba: se sigue leyendo ahí si no lo
+   * hay dentro.
+   */
+  for (const candidate of ['.release.json', '../.release.json']) {
+    try {
+      const manifest = JSON.parse(
+        readFileSync(path.resolve(process.cwd(), candidate), 'utf8')
+      ) as { version?: unknown };
+      return typeof manifest.version === 'string'
+        && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(manifest.version)
+        ? manifest.version
+        : 'unknown';
+    } catch {
+      // siguiente candidato
+    }
+  }
+  {
     /*
      * Sin manifiesto de release —desarrollo, o una copia del código sin
      * desplegar— vale la versión del propio paquete. Devolver un literal fijo

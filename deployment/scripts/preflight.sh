@@ -29,6 +29,8 @@ set -Eeuo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/locale.sh"
 # shellcheck source=lib/identity.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
+# shellcheck source=lib/layout.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/layout.sh"
 # shellcheck source=lib/version-floors.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/version-floors.sh"
 
@@ -345,15 +347,14 @@ if [[ "$MODE" == "update" ]]; then
 
   section "Instalación existente"
 
-  if [[ -L $APP_CURRENT_LINK ]]; then
-    current_release="$(readlink -f $APP_CURRENT_LINK)"
-    if [[ -f "$current_release/.ready" ]]; then
-      ok "Release activo: $(basename "$current_release")."
+  if [[ "$(app_layout_state)" != empty ]]; then
+    if app_layout_active_ready; then
+      ok "Activo: backend $(basename "$(app_layout_active_backend)"), frontend $(basename "$(app_layout_active_frontend)")."
     else
-      blocker "El release activo no tiene marca .ready; está incompleto."
+      blocker "El backend o el frontend activos están incompletos."
     fi
   else
-    blocker "No existe $APP_CURRENT_LINK. Esto no es una actualización."
+    blocker "No hay aplicación activa en $APP_OPT_DIR. Esto no es una actualización."
   fi
 
   for env_file in $APP_ENV_FILE $APP_MIGRATION_ENV_FILE; do

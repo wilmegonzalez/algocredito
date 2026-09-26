@@ -9,17 +9,8 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 
 RELEASE_DIR="${1:-}"
 APP_ROOT="${APP_ROOT:-$APP_OPT_DIR}"
-NEXT_LINK="$APP_ROOT/.current.next"
-PREVIOUS_NEXT="$APP_ROOT/.previous.next"
 
-cleanup() {
-  local status=$?
-  rm -f -- "$NEXT_LINK" "$PREVIOUS_NEXT"
-  exit "$status"
-}
-trap cleanup EXIT INT TERM
-
-[[ $EUID -eq 0 ]] || {
+[[ $EUID -eq 0 || "${APP_DEPLOY_SELFTEST:-}" == "1" ]] || {
   echo "activate-release.sh debe ejecutarse como root." >&2
   exit 77
 }
@@ -80,18 +71,28 @@ if [[ -n "$faltantes" ]]; then
   exit 66
 fi
 
-current_target="$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)"
+# ---------------------------------------------------------------------------
+# Activación en el layout por componente.
+#
+# La instalación (rol Ansible) construye una release completa en
+# releases/<id> y la migra. Aquí se importa: backend y frontend pasan a
+# backend/releases/<id> y frontend/releases/<id> con su current, la base queda
+# registrada en database/applied, y `current` apunta al directorio de
+# compatibilidad para lo que aún lea current/backend o current/frontend. Es la
+# misma adopción que usa deploy.sh con una instalación anterior: una sola
+# implementación.
+# ---------------------------------------------------------------------------
+# shellcheck source=lib/layout.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/layout.sh"
 release_target="$(readlink -f "$RELEASE_DIR")"
-if [[ "$current_target" == "$release_target" ]]; then
-  echo "Release ya activo: $(basename "$RELEASE_DIR")"
+release_id="${release_target##*/}"
+if [[ "$(app_layout_current backend)" == "$(app_layout_releases backend)/$release_id" \
+      && "$(app_layout_current frontend)" == "$(app_layout_releases frontend)/$release_id" ]]; then
+  app_layout_link_compat
+  echo "Release ya activo: $release_id"
   exit 0
 fi
-
-if [[ -n "$current_target" && -d "$current_target" ]]; then
-  ln -s "$current_target" "$PREVIOUS_NEXT"
-  mv -Tf "$PREVIOUS_NEXT" "$APP_ROOT/previous"
-fi
-
-ln -s "$release_target" "$NEXT_LINK"
-mv -Tf "$NEXT_LINK" "$APP_ROOT/current"
-echo "Release activo: $(basename "$RELEASE_DIR")"
+app_layout_ensure_dirs
+app_layout_import_release "$release_target" true
+app_layout_link_compat
+echo "Release activo: $release_id (backend y frontend en $APP_LAYOUT_ROOT)"

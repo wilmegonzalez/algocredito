@@ -1,13 +1,13 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-24**
+**Última actualización: 2026-09-25**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.0**.
+- Producto / objetivo estable: **1.3.3**.
 - PostgreSQL schema: **137**.
 - Baseline: `database/algocredito_baseline_v137.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
@@ -30,12 +30,16 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | PostgreSQL 294/294 |
-| Backend performance | READY | Backend unit 870/870 |
-| Frontend | READY | Frontend unit 987/987 |
+| Database performance | READY | PostgreSQL 297/297 |
+| Backend performance | READY | Backend unit 871/871 |
+| Frontend | READY | Frontend unit 989/989 |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
 | Deployment | READY | 13/13 |
 | Sistema AlgoCrédito | READY | Línea estable validada |
+
+El cambio de metadatos a 1.3.3 pasó backend unit (871), frontend unit (989),
+compilaciones y contratos de artifacts/despliegue. PostgreSQL y E2E no se
+reejecutaron para este cambio de versión.
 
 ## Decisiones funcionales vigentes
 

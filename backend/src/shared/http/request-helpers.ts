@@ -259,7 +259,7 @@ export const companySettingsSchema = z.object({
     'La hora final debe usar el formato HH:mm.'
   ),
   accessDays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
-  policyChangeReason: z.string().trim().min(5).max(1000)
+  policyChangeReason: z.string().trim().min(1).max(1000)
 }).strict().superRefine((data, context) => {
   if (data.maximumLoanAmount < data.minimumLoanAmount) {
     context.addIssue({

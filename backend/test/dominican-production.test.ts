@@ -100,6 +100,12 @@ const validCompanySettings = () => ({
 test('company settings enforce dominican identification, phone, province and DOP', () => {
   const valid = companySettingsSchema.safeParse(validCompanySettings());
   assert.equal(valid.success, true, 'la configuración válida debe aceptarse');
+  assert.equal(companySettingsSchema.safeParse({
+    ...validCompanySettings(), policyChangeReason: 'A'
+  }).success, true, 'un carácter basta para el comentario del cambio');
+  assert.equal(companySettingsSchema.safeParse({
+    ...validCompanySettings(), policyChangeReason: '   '
+  }).success, false, 'un comentario solo con espacios no es válido');
   if (valid.success) {
     // La zona horaria no se pide al usuario: cae al huso dominicano.
     assert.equal(valid.data.timezone, 'America/Santo_Domingo');

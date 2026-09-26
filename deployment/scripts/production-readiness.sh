@@ -6,6 +6,8 @@ umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/identity.sh
 source "$SCRIPT_DIR/lib/identity.sh"
+# shellcheck source=lib/layout.sh
+source "$SCRIPT_DIR/lib/layout.sh"
 # Se carga explícitamente para que esta dependencia no quede oculta detrás de
 # identity.sh y los validadores de arquitectura puedan comprobarla.
 # shellcheck source=lib/locale.sh
@@ -206,19 +208,17 @@ else
   pass "Autoridad local de suscripciones confirmada"
 fi
 
-if [[ -L "$APP_CURRENT_LINK" ]]; then
-  current_release="$(readlink -f "$APP_CURRENT_LINK")"
-  case "$current_release" in
-    "$APP_RELEASE_ROOT"/*)
-      [[ -f "$current_release/.ready" ]] \
-        && pass "Symlink current apunta a release completo" \
-        || fail "Release current carece de .ready"
-      ;;
-    *) fail "Symlink current apunta fuera de releases" ;;
-  esac
+# Backend y frontend activos, cada uno con su release completo.
+current_release=""
+if [[ "$(app_layout_state)" != empty ]]; then
+  if app_layout_active_ready; then
+    current_release="$(app_layout_active_backend)"
+    pass "Backend y frontend activos apuntan a releases completos"
+  else
+    fail "El backend o el frontend activos están incompletos"
+  fi
 else
-  current_release=""
-  fail "Symlink current inexistente"
+  fail "No hay backend ni frontend activos"
 fi
 
 if command -v node >/dev/null 2>&1; then
@@ -231,8 +231,8 @@ else
 fi
 
 expected_schema="$APP_GATE_EXPECTED_SCHEMA_VERSION"
-if [[ -n "$current_release" && -r "$current_release/.release.json" ]]; then
-  manifest_schema="$(python3 - "$current_release/.release.json" <<'PY' 2>/dev/null || true
+if [[ -n "$current_release" && -r "$(app_layout_active_backend_metadata)" ]]; then
+  manifest_schema="$(python3 - "$(app_layout_active_backend_metadata)" <<'PY' 2>/dev/null || true
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as stream:
     print(json.load(stream).get("schemaVersion", ""))
@@ -253,7 +253,7 @@ if [[ -n "${MIGRATION_DATABASE_URL:-}" ]]; then
     || fail "Schema actual ${actual_schema:-no consultable}; requerido v$expected_schema"
 
   if [[ -n "$current_release" ]] && MIGRATION_ENV="$MIGRATION_ENV" APP_ENV="$APP_ENV" \
-     "$SCRIPT_DIR/migrate.sh" --verify-only "$current_release/database" \
+     "$SCRIPT_DIR/migrate.sh" --verify-only "$(app_layout_active_database)" \
        >"$TEMP_ROOT/migrations.out" 2>"$TEMP_ROOT/migrations.err"; then
     pass "Ledger sin gaps, checksums y verificaciones válidos"
   else

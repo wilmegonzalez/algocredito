@@ -95,4 +95,11 @@ describe('configuración · identidad del titular', () => {
     expect((host(fixture).querySelector('select[name="taxIdType"]') as HTMLSelectElement).disabled).toBeFalse();
     expect(host(fixture).textContent).toContain('Opcional. Se valida localmente con reglas DGII o JCE.');
   });
+
+  it('exige razón social al editar una identidad declarada', async () => {
+    const fixture = await mount({ entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130862346', legalName: '' });
+    const legalName = host(fixture).querySelector('input[name="legalName"]') as HTMLInputElement;
+    expect(legalName.required).toBeTrue();
+    expect(legalName.value).toBe('');
+  });
 });

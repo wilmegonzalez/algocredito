@@ -151,6 +151,7 @@ export class CompanySettingsPage implements OnInit {
   /** Identidad declarada al registrarse: tipo de cliente y documento fijos entre sí. */
   get identityDeclared(): boolean { return Boolean(this.settings?.identityDeclaredAt); }
   get identityLocked(): boolean { return Boolean(this.settings?.identityLocked); }
+  get requiresLegalName(): boolean { return this.identityDeclared || Boolean(this.model.taxId?.trim()); }
   get customerTypeLabel(): string { return this.model.entityType === 'PERSON' ? 'Persona física' : 'Empresa'; }
   get documentTypeLabel(): string { return this.model.taxIdType === 'CEDULA' ? 'Cédula' : this.model.taxIdType === 'RNC' ? 'RNC' : 'Sin identificación fiscal'; }
   get documentDisplay(): string {
@@ -377,7 +378,7 @@ export class CompanySettingsPage implements OnInit {
         label: 'Motivo del cambio *',
         placeholder: 'Explica por qué se actualizan estas políticas.',
         hint: 'Se conserva junto a la nueva versión y queda en la auditoría.',
-        minLength: 3,
+        minLength: 1,
         maxLength: 1000
       }
     });

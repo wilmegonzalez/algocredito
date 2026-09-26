@@ -6,6 +6,15 @@ DEPLOYMENT_ROOT="$(cd -- "$TEST_DIR/.." && pwd)"
 SCRIPTS="$DEPLOYMENT_ROOT/scripts"
 DEPLOY="$SCRIPTS/deploy.sh"
 BUILD="$SCRIPTS/build-release.sh"
+# deploy.sh orquesta; el trabajo de cada parte vive en su módulo.
+RELEASE_LIB="$SCRIPTS/lib/release.sh"
+FRONTEND_MODULE="$SCRIPTS/components/frontend.sh"
+BACKEND_MODULE="$SCRIPTS/components/backend.sh"
+DATABASE_MODULE="$SCRIPTS/components/database.sh"
+ARTIFACT_BUILD="$SCRIPTS/build-artifact.sh"
+ARTIFACT_LIB="$SCRIPTS/lib/artifact.sh"
+LAYOUT_LIB="$SCRIPTS/lib/layout.sh"
+ROLLBACK_SCRIPT="$SCRIPTS/rollback.sh"
 ROLLBACK="$SCRIPTS/rollback.sh"
 VERIFY="$SCRIPTS/verify-installation.sh"
 STATUS="$SCRIPTS/status.sh"
@@ -66,30 +75,46 @@ done
 pass "Sintaxis Bash válida"
 
 contains "$DEPLOY" "flock -n 9"
-contains "$DEPLOY" '[[ ! -e "$RELEASE_DIR" ]]'
+# Un artifact nunca sobrescribe un release: se reutiliza si ya está completo
+# y, si no, se instala en un directorio .incoming que solo se renombra al final.
+contains "$FRONTEND_MODULE" 'INCOMING_DIR="$releases/.incoming-$release_id-$$"'
+contains "$BACKEND_MODULE" 'INCOMING_DIR="$releases/.incoming-$release_id-$$"'
 contains "$DEPLOY" "RESULT=SUCCESS"
 contains "$DEPLOY" "RESULT=NO_CHANGE"
 contains "$DEPLOY" "deployments.jsonl"
 pass "Actualización correcta, exclusión mutua y repetición idempotente"
 
-contains "$BUILD" "npm ci --no-audit --no-fund"
-contains "$BUILD" "npm test"
-contains "$BUILD" "npm run build"
-contains "$BUILD" "Chromium/Chrome es obligatorio"
-contains "$BUILD" "El build Angular no enlaza la hoja global de estilos."
-contains "$BUILD" "media=\"print\"|onload="
+contains "$ARTIFACT_BUILD" "npm ci --no-audit --no-fund"
+contains "$ARTIFACT_BUILD" "npm test"
+contains "$ARTIFACT_BUILD" "npm run build"
+contains "$ARTIFACT_BUILD" "Chromium/Chrome es obligatorio"
+contains "$ARTIFACT_BUILD" "El build Angular no enlaza la hoja global de estilos."
+contains "$ARTIFACT_BUILD" "media=\"print\"|onload="
 # El nombre del usuario sale de identity.sh; lo que se comprueba es que la
 # guarda siga ahi, no como se llama la instancia.
 contains "$BUILD" 'build-release.sh debe ejecutarse como usuario $APP_BUILD_USER.'
 contains "$BUILD" '$APP_BUILD_USER no puede leer package.json o package-lock.json.'
-before "$BUILD" '$APP_BUILD_USER no puede leer package.json o package-lock.json.' 'npm ci --omit=dev --ignore-scripts'
-contains "$DEPLOY" 'chown -R "root:$APP_USER" "$RELEASE_DIR"'
+before "$BUILD" '$APP_BUILD_USER no puede leer package.json o package-lock.json.' 'app_release_install_backend_dependencies'
+contains "$RELEASE_LIB" 'npm ci --omit=dev --ignore-scripts'
+# Una sola implementación de compilación: la instalación usa build-artifact.sh.
+contains "$BUILD" '"$SCRIPTS/build-artifact.sh" "$component"'
+# Los artifacts no llevan node_modules: el servidor los instala desde el lock.
+contains "$BACKEND_MODULE" 'El artifact de backend trae node_modules; se instalan en el servidor.'
+contains "$ARTIFACT_LIB" 'Falta $checksum_file: sin suma no se despliega.'
+contains "$ARTIFACT_LIB" 'SHA-256 no coincide para'
+contains "$ARTIFACT_LIB" 'Ruta no permitida en el artifact'
+pass "Artifacts: una compilación, sin node_modules, con SHA-256 y extracción segura"
+FINALIZE="$SCRIPTS/finalize-release.sh"
+contains "$FINALIZE" 'chown -R "root:$APP_USER" "$RELEASE_DIR"'
 # El endurecimiento pasó a una función porque node_modules tiene que quedar
 # fuera: un chmod 0640 recursivo le quitaba a npm los bits de ejecución.
-contains "$DEPLOY" 'endurecer_release "$RELEASE_DIR"'
-contains "$DEPLOY" 'name node_modules -prune -o -type f -exec chmod 0640'
-contains "$DEPLOY" 'find "$raiz/database" -type f -exec chmod 0640'
-before "$DEPLOY" '"$SCRIPT_DIR/build-release.sh" "$STAGING_ROOT" "$RELEASE_DIR"' 'chown -R "root:$APP_USER" "$RELEASE_DIR"'
+contains "$FINALIZE" 'endurecer_release "$RELEASE_DIR"'
+contains "$RELEASE_LIB" 'name node_modules -prune -o -type f -exec chmod 0640'
+contains "$RELEASE_LIB" 'find "$raiz/database" -type f -exec chmod 0640'
+# Backend: dependencias como usuario de compilación, después root:<grupo> y
+# endurecido, y solo entonces se renombra a release.
+before "$BACKEND_MODULE" 'app_release_install_backend_dependencies "$2"' 'chown -R "root:$APP_GROUP" "$INCOMING_DIR"'
+before "$BACKEND_MODULE" 'app_release_harden_backend "$INCOMING_DIR"' 'mv -- "$INCOMING_DIR" "$release"'
 contains "$COMMON_ROLE" "chromium"
 contains "$KARMA_CONFIG" "listenAddress: '127.0.0.1'"
 contains "$DEPLOYMENT_ROOT/nginx/app.conf.j2" "location /internal/platform/"
@@ -214,7 +239,11 @@ not_contains "$BACKUP_UNIT" "/current/deployment/"
 contains "$BACKUP_UNIT" "ExecStart={{ app_scripts_root }}/backup.sh"
 
 # Lo que la unidad ejecuta tiene que estar instalado.
-contains "$ANSIBLE_ROLE" "    - backup.sh"
+# La lista de scripts instalados es una sola, compartida por el rol y por
+# `deploy.sh deployment`.
+contains "$ANSIBLE_ROLE" "scripts/installed-scripts.list"
+grep -qx 'backup.sh' "$SCRIPTS/installed-scripts.list" || fail "installed-scripts.list no instala backup.sh."
+contains "$SCRIPTS/components/deployment.sh" 'installed-scripts.list'
 contains "$ANSIBLE_ROLE" "app-backup.{{ item }}.j2"
 contains "$ANSIBLE_ROLE" "app_backup_unit }}.{{ item }}"
 
@@ -231,7 +260,7 @@ pass "El respaldo nocturno se instala, apunta a una ruta real y puede escribir"
 PREFLIGHT="$SCRIPTS/preflight.sh"
 [[ -x "$PREFLIGHT" ]] || fail "preflight.sh no es ejecutable."
 contains "$DEPLOY" '"$SCRIPT_DIR/preflight.sh"'
-before "$DEPLOY" '"$SCRIPT_DIR/preflight.sh"' 'STAGE="dependencias_build_pruebas"'
+before "$DEPLOY" '"$SCRIPT_DIR/preflight.sh"' 'deploy_component() {'
 
 INSTALL="$SCRIPTS/install.sh"
 BOOTSTRAP="$SCRIPTS/bootstrap-install.sh"
@@ -334,7 +363,8 @@ contains "$IDENTITY" 'APP_DISPLAY_NAME="AlgoCredito"'
 
 # Los scripts de operación derivan sus rutas; no las escriben.
 for operational_script in migrate.sh backup.sh restore.sh rollback.sh status.sh \
-  preflight.sh deploy.sh activate-release.sh build-release.sh verify-installation.sh; do
+  preflight.sh deploy.sh activate-release.sh build-release.sh verify-installation.sh \
+  finalize-release.sh; do
   contains "$SCRIPTS/$operational_script" "lib/identity.sh"
   not_contains "$SCRIPTS/$operational_script" "/etc/algocredito"
   not_contains "$SCRIPTS/$operational_script" "/opt/algocredito"
@@ -418,10 +448,12 @@ contains "$SCRIPTS/build-clean-install-backup.sh" "INSERT INTO algoback_plan_cat
 contains "$SCRIPTS/build-clean-install-backup.sh" "KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings)"
 contains "$SCRIPTS/build-clean-install-backup.sh" 'FROM algoback_plan_mappings WHERE status='"'"'ACTIVE'"'"''
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "INTERNAL_PLATFORM_CURRENT_SECRET"
-before "$DEPLOY" 'STAGE="dependencias_build_pruebas"' 'STAGE="backup"'
+contains "$DEPLOY" 'STAGE="dependencias_build_pruebas"'
 contains "$DEPLOY" 'STAGE="validacion_entorno_release"'
 before "$DEPLOY" 'STAGE="backup"' 'STAGE="migraciones"'
-before "$DEPLOY" 'STAGE="migraciones"' 'STAGE="activacion"'
+before "$DEPLOY" 'STAGE="validacion_entorno_release"' 'STAGE="activacion_backend"'
+# Modo fuente: se compila todo lo que cambió antes de respaldar o migrar.
+before "$DEPLOY" '    source_artifact "$component"' '        deploy_component "$component" "${SOURCE_ARTIFACTS[$component]}"'
 pass "Fallo de dependencias, pruebas o build detiene antes de activar"
 
 contains "$SCANNER" "'--stream'"
@@ -441,39 +473,45 @@ not_contains "$OPERATIONAL_HEALTH" "DATABASE_URL"
 not_contains "$OPERATIONAL_HEALTH" "CLAMAV_SOCKET"
 pass "Health operacional M2M sanitizado"
 
-contains "$DEPLOY" '[[ ! -e "$RELEASE_DIR" ]]'
-contains "$DEPLOY" 'REUSE_FRONTEND=true'
-contains "$DEPLOY" 'REUSE_DATABASE=true'
-contains "$DEPLOY" 'PREVIOUS_RELEASE="$PREVIOUS_RELEASE"'
-contains "$BUILD" 'rsync -rlpt --delete'
-contains "$BUILD" '"$PREVIOUS_RELEASE/frontend/" "$RELEASE_DIR/frontend/"'
-contains "$BUILD" '"$PREVIOUS_RELEASE/database/" "$RELEASE_DIR/database/"'
-contains "$DEPLOY" '--check-pending "$RELEASE_DIR/database"'
-contains "$DEPLOY" 'MIGRATION_MODE_ARGS+=(--maintenance-window)'
+# Releases independientes: cada componente con su releases/, current y
+# previous, conmutados con rename(2); la base se registra, no se activa.
+contains "$LAYOUT_LIB" 'os.replace(sys.argv[1], sys.argv[2])'
+contains "$LAYOUT_LIB" 'app_layout_swap_link "$(app_layout_previous_link "$component")" "$current"'
+contains "$LAYOUT_LIB" 'app_layout_swap_link "$APP_LAYOUT_ROOT/current" "$compat"'
+contains "$DATABASE_MODULE" 'app_layout_swap_link "$(app_layout_database_applied)" "$directory"'
+contains "$BUILD" 'BUILD_COMPONENTS="${BUILD_COMPONENTS:-backend frontend database}"'
+not_contains "$BUILD" 'PREVIOUS_RELEASE'
+contains "$DATABASE_MODULE" '--check-pending "$database_dir"'
+contains "$DATABASE_MODULE" 'migration_mode_args+=(--maintenance-window)'
 contains "$MIGRATE" 'systemctl is-active --quiet "$APP_API_UNIT"'
-contains "$DEPLOY" 'Sin migraciones nuevas; reconciliando privilegios y verificando runtime.'
+contains "$DATABASE_MODULE" 'Sin migraciones nuevas; reconciliando privilegios y verificando runtime.'
 contains "$MIGRATE" "internal_platform_tenant_ids_v074('',NULL,NULL,NULL,NULL,1,0)"
 contains "$MIGRATE" 'No existen migraciones nuevas.'
-contains "$DEPLOYMENT_ROOT/scripts/activate-release.sh" 'mv -Tf "$NEXT_LINK" "$APP_ROOT/current"'
+# La instalación activa importando su release compuesta al layout por
+# componente: la misma adopción que usa deploy.sh.
+contains "$DEPLOYMENT_ROOT/scripts/activate-release.sh" 'app_layout_import_release "$release_target" true'
+contains "$DEPLOYMENT_ROOT/scripts/activate-release.sh" 'app_layout_link_compat'
 pass "Release incremental inmutable, reutilizable, sin migraciones vacías y activación atómica"
 
 # El baseline es un backup distribuible, no uno de los dumps operativos que
 # deben quedar fuera del release. En rsync gana la primera regla coincidente.
-BASELINE_INCLUDE_LINE="$(grep -n -- "--include 'algocredito_baseline_v\*\.backup'" "$DEPLOY" | cut -d: -f1)"
-DATABASE_BACKUP_EXCLUDE_LINE="$(grep -n -- "--exclude '\*\.backup'.*archive" "$DEPLOY" | tail -1 | cut -d: -f1)"
+BASELINE_INCLUDE_LINE="$(grep -n -- "--include 'algocredito_baseline_v\*\.backup'" "$DATABASE_MODULE" | cut -d: -f1)"
+DATABASE_BACKUP_EXCLUDE_LINE="$(grep -n -- "--exclude '\*\.backup'.*archive" "$DATABASE_MODULE" | tail -1 | cut -d: -f1)"
 [[ -n "$BASELINE_INCLUDE_LINE" && -n "$DATABASE_BACKUP_EXCLUDE_LINE" \
    && "$BASELINE_INCLUDE_LINE" -lt "$DATABASE_BACKUP_EXCLUDE_LINE" ]] \
   || fail "el staging excluye el baseline canónico junto con los backups operativos."
 pass "El baseline canónico viaja al release; los backups operativos no"
 
-contains "$DEPLOY" "pg_dump"
-contains "$DEPLOY" "pg_restore --list"
-contains "$DEPLOY" "configuration.tar.gz"
-contains "$DEPLOY" "SHA256SUMS"
+contains "$DATABASE_MODULE" "pg_dump"
+contains "$DATABASE_MODULE" "pg_restore --list"
+contains "$DATABASE_MODULE" "configuration.tar.gz"
+contains "$DATABASE_MODULE" "SHA256SUMS"
 not_contains "$DEPLOY" "pg_restore --clean"
+not_contains "$DATABASE_MODULE" "pg_restore --clean"
+before "$DEPLOY" '  database_backup' '  database_migrate'
 pass "Backup validado antes de migrar; restauración automática destructiva ausente"
 
-contains "$DEPLOY" '"$SCRIPT_DIR/migrate.sh" "${MIGRATION_MODE_ARGS[@]}" "$RELEASE_DIR/database"'
+contains "$DATABASE_MODULE" '"$SCRIPT_DIR/migrate.sh" "${migration_mode_args[@]}" "$database_dir"'
 # El mensaje pasó de una línea a un parte de estado: hacía falta distinguir
 # «el release no llegó a activarse» de «la base pudo avanzar a medias», que es
 # lo único que importa decidir a las tres de la mañana.
@@ -482,26 +520,36 @@ contains "$DEPLOY" 'versión antes ${SCHEMA_VERSION_BEFORE:-desconocida}'
 contains "$DEPLOY" 'versión después ${SCHEMA_VERSION_AFTER_FAILURE:-desconocida}'
 contains "$DEPLOY" 'Consulta el resumen root-only de migrate.sh'
 contains "$DEPLOY" 'nunca se activó'
-before "$DEPLOY" '"$SCRIPT_DIR/migrate.sh" "${MIGRATION_MODE_ARGS[@]}" "$RELEASE_DIR/database"' '"$SCRIPT_DIR/activate-release.sh" "$RELEASE_DIR"'
+before "$DEPLOY" '  database_migrate "$directory"' '      backend_activate "$COMPONENT_RELEASE"'
 pass "Migración fallida conserva release estable y exige intervención DB"
 
-contains "$DEPLOY" "Fallo posterior a la activación. Restaurando release anterior"
-contains "$DEPLOY" '"$SCRIPT_DIR/rollback.sh" --target "$PREVIOUS_RELEASE"'
-contains "$DEPLOY" "systemctl restart \${APP_SLUG}-api"
-contains "$DEPLOY" '"http://127.0.0.1:$PORT/api/health"'
+# Un backend que no supera el health check tras activarse vuelve solo al
+# anterior, que se reinicia y se verifica. rollback.sh usa la misma función.
+contains "$BACKEND_MODULE" 'El backend nuevo no superó el health check. Volviendo al anterior...'
+contains "$BACKEND_MODULE" 'app_layout_restore backend "$before"'
+contains "$ROLLBACK_SCRIPT" 'backend_activate "$TARGET_RELEASE"'
+contains "$ROLLBACK_SCRIPT" 'frontend_activate "$TARGET_RELEASE"'
+contains "$BACKEND_MODULE" "systemctl restart \${APP_SLUG}-api"
+contains "$BACKEND_MODULE" '"http://127.0.0.1:$PORT/api/health"'
+before "$BACKEND_MODULE" 'app_layout_activate backend "$release"' '  if backend_restart_and_wait; then'
 pass "Backend que no inicia activa rollback automático"
 
-contains "$DEPLOY" 'nginx -t >/dev/null 2>&1 || fail "Configuración Nginx inválida."'
-before "$DEPLOY" 'nginx -t >/dev/null 2>&1 || fail "Configuración Nginx inválida."' 'STAGE="activacion"'
-contains "$DEPLOY" 'systemctl is-active --quiet clamav-daemon'
-contains "$DEPLOY" '/api/health/scanner'
-before "$DEPLOY" 'systemctl is-active --quiet clamav-daemon' 'STAGE="activacion"'
+contains "$SCRIPTS/platform/nginx.sh" 'nginx -t >/dev/null 2>&1 || fail'
+before "$FRONTEND_MODULE" 'platform_nginx_require_valid "Nginx inválido; el frontend no se activa."' 'app_layout_activate frontend "$release"'
+contains "$SCRIPTS/platform/clamav.sh" 'systemctl is-active --quiet clamav-daemon'
+contains "$SCRIPTS/platform/clamav.sh" '/api/health/scanner'
+before "$DEPLOY" 'platform_clamav_require_active "ClamAV dejó de estar disponible antes de activar."' 'STAGE="activacion_backend"'
 pass "Nginx inválido o ClamAV no disponible detienen el despliegue"
 
-contains "$ROLLBACK" 'mv -Tf "$temporary_current" "$CURRENT_LINK"'
-contains "$ROLLBACK" '[[ -f "$TARGET_RELEASE/.ready" ]]'
-contains "$ROLLBACK" '"$SCRIPT_DIR/verify.sh"'
+contains "$ROLLBACK" 'app_layout_release_ready "$COMPONENT" "$TARGET_RELEASE"'
+contains "$ROLLBACK" 'La base de datos no tiene rollback'
 contains "$ROLLBACK" "PostgreSQL no fue revertido"
+# systemd y Nginx apuntan a los componentes; `current` queda como
+# compatibilidad para lo instalado con las plantillas anteriores.
+contains "$SYSTEMD_UNIT" 'WorkingDirectory={{ app_app_root }}/backend/current'
+contains "$NGINX_CONF" 'root {{ app_app_root }}/frontend/current;'
+contains "$LAYOUT_LIB" 'app_layout_swap_link "$compat/backend" "$(app_layout_current_link backend)"'
+contains "$LAYOUT_LIB" 'app_layout_swap_link "$compat/frontend" "$(app_layout_current_link frontend)"'
 pass "Rollback atómico, verificado y sin reversión DB implícita"
 
 contains "$SYSTEMD_UNIT" "Restart=on-failure"
@@ -554,22 +602,22 @@ pass "El nombre visible solo vive en BrandService; el resto lo lee en ejecucion"
 # activada la etapa de validacion del release.
 bloque_bash_c="$(
   awk '/bash -c .$/{dentro=1; next} dentro && /^. /{dentro=0} dentro' \
-    "$REPO_ROOT/deployment/scripts/deploy.sh"
+    "$BACKEND_MODULE"
 )"
 if printf '%s' "$bloque_bash_c" | grep -q "'"; then
   fail "Hay comillas simples dentro de un bash -c entrecomillado en deploy.sh."
 fi
-contains "$REPO_ROOT/deployment/scripts/deploy.sh" 'await import(\"./dist/core/config/environment.js\")'
+contains "$BACKEND_MODULE" 'await import(\"./dist/core/config/environment.js\")'
 pass "El bloque bash -c de deploy.sh no se rompe por comillas"
 
 # Las pruebas del backend leen archivos vecinos para comprobar que el codigo y
 # el esquema digan lo mismo. El area de compilacion tiene que reproducir la
 # estructura del repositorio, no una carpeta plana, o fallan con ENOENT.
-contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'BACKEND_DIR="$WORK_DIR/backend"'
-not_contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'cd "$WORK_DIR/backend"'
+contains "$ARTIFACT_BUILD" 'cd "$WORK_DIR/src/backend"'
+contains "$ARTIFACT_BUILD" '"$SOURCE_ROOT/database/" "$WORK_DIR/src/database/"'
 # Y necesitan configuracion: el area de compilacion no lleva `.env` a proposito.
-contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'DATABASE_URL='
-contains "$REPO_ROOT/deployment/scripts/build-release.sh" 'JWT_SECRET='
+contains "$ARTIFACT_BUILD" 'DATABASE_URL='
+contains "$ARTIFACT_BUILD" 'JWT_SECRET='
 pass "El area de compilacion reproduce el repositorio y da configuracion a las pruebas"
 
 # El respaldo necesita un rol que pueda leer las filas de todas las empresas.
@@ -596,8 +644,8 @@ contains "$BACKUP_VERIFY" "pg_dump --format=custom"
 contains "$BACKUP_VERIFY" "pg_restore --list"
 contains "$BACKUP_VERIFY" "has_table_privilege"
 contains "$BACKUP_VERIFY" "has_sequence_privilege"
-contains "$DEPLOY" 'STAGE="verificacion_acceso_respaldo"'
-before "$DEPLOY" 'STAGE="verificacion_acceso_respaldo"' 'STAGE="activacion"'
+contains "$DATABASE_MODULE" 'STAGE="verificacion_acceso_respaldo"'
+before "$DATABASE_MODULE" 'Esquema PostgreSQL $actual_schema_version; release requiere' 'STAGE="verificacion_acceso_respaldo"'
 contains "$REPO_ROOT/deployment/scripts/verify-installation.sh" \
   'verify-backup-access.sh'
 contains "$REPO_ROOT/deployment/scripts/verify-installation.sh" \
@@ -614,14 +662,14 @@ pass "CONNECT revocado de PUBLIC y concedido solo a los roles de la aplicacion"
 # fuerza seguridad por fila y `FORCE ROW LEVEL SECURITY` alcanza al dueño, asi
 # que PostgreSQL rechaza el volcado. Tiene que elegir un rol capaz de evitar
 # RLS y comprobarlo antes de volcar, no despues.
-contains "$DEPLOY" "puede_evitar_rls"
-contains "$DEPLOY" "rolbypassrls"
-not_contains "$DEPLOY" 'pg_dump \\
+contains "$DATABASE_MODULE" "puede_evitar_rls"
+contains "$DATABASE_MODULE" "rolbypassrls"
+not_contains "$DATABASE_MODULE" 'pg_dump \\
   --format=custom \\
   --compress=6 \\
   --file="$BACKUP_DIR/postgresql.dump" \\
   "$MIGRATION_DATABASE_URL"'
-before "$DEPLOY" "puede_evitar_rls" 'STAGE="migraciones"'
+before "$DATABASE_MODULE" "puede_evitar_rls" '"$SCRIPT_DIR/migrate.sh"'
 pass "El respaldo previo a migrar usa un rol capaz de leer la base completa"
 
 # Un archivo de entorno escrito a mano lleva comillas simples o dobles segun

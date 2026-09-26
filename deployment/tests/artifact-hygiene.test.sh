@@ -54,13 +54,19 @@ printf -- '-----BEGIN PRIVATE KEY-----\n' > "$ORIGEN/servidor.key"
 printf -- '-----BEGIN CERTIFICATE-----\n' > "$ORIGEN/servidor.pem"
 printf 'cache angular\n'          > "$ORIGEN/.angular/cache"
 
-# Exactamente las exclusiones que usa deploy.sh para el backend, extraídas del
-# script. Si allí se quita una, aquí deja de excluirse y la prueba lo dice.
+# Exactamente las exclusiones con las que deploy.sh copia backend y frontend al
+# staging, extraídas de la lista compartida. Si allí se quita una, aquí deja de
+# excluirse y la prueba lo dice.
+RELEASE_LIB="$REPO_ROOT/deployment/scripts/lib/release.sh"
+for modulo in backend frontend; do
+  grep -q '"${APP_SOURCE_RSYNC_EXCLUDES\[@\]}"' "$REPO_ROOT/deployment/scripts/components/$modulo.sh" \
+    || fail "components/$modulo.sh no copia la fuente con la lista de exclusiones compartida."
+done
 EXCLUSIONES=()
 while read -r patron; do
   [[ -n "$patron" ]] && EXCLUSIONES+=("--exclude=$patron")
 done < <(
-  awk '/^rsync -a --delete/,/STAGING_ROOT\/backend\/"$/' "$DEPLOY" \
+  awk '/^APP_SOURCE_RSYNC_EXCLUDES=\(/,/^\)/' "$RELEASE_LIB" \
     | grep -oE -- "--exclude '[^']+'|--exclude [^ \\\\]+" \
     | sed -E "s/--exclude '?//; s/'$//" \
     | sed 's/[[:space:]]*$//'

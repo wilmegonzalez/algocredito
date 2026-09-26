@@ -41,6 +41,8 @@
     <div class="read-only-note"><lucide-icon [img]="icons.Info" [size]="17" />Puedes consultar esta configuración, pero tu rol no permite modificarla.</div>
   }
 
+  @if (error) { <div class="form-error company-save-error" role="alert">{{ error }}</div> }
+
   <main class="company-workspace" role="tabpanel" [id]="'company-panel-' + activeSection" [attr.aria-labelledby]="'company-tab-' + activeSection">
     <form #settingsForm="ngForm" appUnsavedChanges (ngSubmit)="save()">
       <section class="company-workspace-panel" [hidden]="activeSection !== 'company'">
@@ -58,7 +60,10 @@
                 <input #name="ngModel" name="name" [(ngModel)]="model.name" required minlength="3" maxlength="140" [disabled]="!canManage">
                 @if (name.invalid && name.touched) { <small class="field-error">Nombre debe contener al menos 3 caracteres.</small> }
               </label>
-              <label>Razón social<input name="legalName" [(ngModel)]="model.legalName" maxlength="180" [disabled]="!canManage"></label>
+              <label>{{ model.entityType === 'PERSON' ? 'Nombre legal' : 'Razón social' }}{{ requiresLegalName ? ' *' : '' }}
+                <input #legalName="ngModel" name="legalName" [(ngModel)]="model.legalName" [required]="requiresLegalName" maxlength="180" [disabled]="!canManage">
+                @if (legalName.invalid && legalName.touched) { <small class="field-error">{{ model.entityType === 'PERSON' ? 'El nombre legal' : 'La razón social' }} es obligatorio cuando se declara una identificación.</small> }
+              </label>
               @if (identityDeclared) {
                 <!--
                   Identidad del titular declarada al registrarse: se lee tal
@@ -270,8 +275,6 @@
           </section>
         </div>
       </section>
-
-      @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
 
     </form>
 

@@ -21,7 +21,12 @@ set -Eeuo pipefail
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
 SCRIPTS="$REPO_ROOT/deployment/scripts"
-DEPLOY="$SCRIPTS/deploy.sh"
+DEPLOY_SCRIPT="$SCRIPTS/deploy.sh"
+# deploy.sh orquesta y el trabajo de cada parte vive en components/, platform/
+# y lib/release.sh. Las comprobaciones de contenido miran el conjunto, con
+# deploy.sh primero para que las de orden sigan leyendo el orquestador.
+DEPLOY="$(mktemp "${TMPDIR:-/tmp}/deploy-stack.XXXXXX")"
+cat "$DEPLOY_SCRIPT" "$SCRIPTS/lib/release.sh" "$SCRIPTS"/components/*.sh "$SCRIPTS"/platform/*.sh > "$DEPLOY"
 INSTALL="$SCRIPTS/install.sh"
 BUILD="$SCRIPTS/build-release.sh"
 PREFLIGHT="$SCRIPTS/preflight.sh"
@@ -160,7 +165,7 @@ done
 
 # Demostración: el prune conserva el bit de ejecución y endurece lo demás.
 TRABAJO="$(mktemp -d)"
-trap 'rm -rf "$TRABAJO"' EXIT
+trap 'rm -rf "$TRABAJO" "$DEPLOY"' EXIT
 mkdir -p "$TRABAJO/backend/node_modules/.bin" "$TRABAJO/backend/dist"
 printf '#!/bin/sh\n' > "$TRABAJO/backend/node_modules/.bin/herramienta"
 chmod 0755 "$TRABAJO/backend/node_modules/.bin/herramienta"
@@ -183,8 +188,8 @@ if grep -q 'RELEASE_ID="1\.0\.0-' "$INSTALL"; then
 fi
 grep -q 'app_require_consistent_version' "$INSTALL" \
   || fail "install.sh no lee la versión real del código."
-grep -q 'app_require_consistent_version' "$DEPLOY" \
-  || fail "deploy.sh no valida que la versión sea consistente."
+grep -q 'app_require_consistent_version' "$SCRIPTS/build-artifact.sh" \
+  || fail "build-artifact.sh no valida que la versión sea consistente."
 # `--version` es opcional y no estricta, pero la metadata tiene que impedir
 # que el número mienta sin dejar rastro.
 grep -q 'app_warn_release_label' "$DEPLOY" \
@@ -195,8 +200,8 @@ grep -q 'REQUESTED_VERSION=""' "$DEPLOY" \
   || fail "--version dejó de ser opcional."
 
 # `.release.json` conserva lo necesario para saber qué hay desplegado.
-METADATA="$(awk '/^payload = \{/,/^\}/' "$DEPLOY")"
-for campo in packageVersion frontendVersion releaseId sourceHash frontendSourceHash databaseSourceHash builtAt deployedBy; do
+METADATA="$(awk '/^payload = \{/,/^\}/' "$SCRIPTS/lib/artifact.sh")"
+for campo in packageVersion frontendVersion releaseId sourceHash schemaVersion artifactSha256 builtAt deployedBy; do
   grep -q "\"$campo\"" <<< "$METADATA" \
     || fail ".release.json no registra $campo."
 done
@@ -220,7 +225,7 @@ info "versión del producto: $VERSION"
 # package-lock, y un lock desincronizado instala un árbol que declara otra cosa.
 # ---------------------------------------------------------------------------
 ENSAYO="$(mktemp -d)"
-trap 'rm -rf "$TRABAJO" "$ENSAYO"' EXIT
+trap 'rm -rf "$TRABAJO" "$ENSAYO" "$DEPLOY"' EXIT
 for componente in backend frontend; do
   mkdir -p "$ENSAYO/$componente"
   cp "$REPO_ROOT/$componente/package.json" \
@@ -289,23 +294,21 @@ app_warn_release_label "9.9.9" "$VERSION" >/dev/null 2>&1 \
 # Las pruebas del backend leen ../../database. Si esa copia
 # dependiera de REUSE_DATABASE, un despliegue que solo cambia backend haría
 # fallar 27 pruebas con ENOENT sin que nada estuviera mal.
-COPIA_DB="$(awk '/SOURCE_ROOT\/database" \]\]; then/,/^fi$/' "$BUILD")"
-[[ -n "$COPIA_DB" ]] || fail "no se encontró la copia de database al staging."
-if grep -q 'REUSE_DATABASE' <<< "$COPIA_DB"; then
-  fail "la copia de database al staging depende de REUSE_DATABASE: rompería npm test."
+# build-artifact.sh copia siempre migraciones, código Angular y deployment
+# junto al backend que compila, sea cual sea el componente que se despliega.
+ARTIFACT_BUILD="$SCRIPTS/build-artifact.sh"
+COPIA_BACKEND="$(awk '/^build_backend\(\) \{/,/^\}/' "$ARTIFACT_BUILD")"
+for vecino in '"$SOURCE_ROOT/database/" "$WORK_DIR/src/database/"' \
+    '"$SOURCE_ROOT/frontend/src/" "$WORK_DIR/src/frontend/src/"' \
+    '"$SOURCE_ROOT/deployment/" "$WORK_DIR/src/deployment/"'; do
+  grep -qF "$vecino" <<< "$COPIA_BACKEND" \
+    || fail "las pruebas del backend se compilarían sin $vecino."
+done
+# Y lo que no se despliega no se toca: cada componente tiene su release, y
+# build-release.sh no lee releases anteriores.
+if grep -q 'PREVIOUS_RELEASE' "$BUILD"; then
+  fail "build-release.sh lee el release anterior; como usuario de compilación no puede."
 fi
-
-# Lo simétrico en frontend: aunque no se recompile, una prueba lee su src.
-grep -q 'una prueba del backend lee el código Angular' "$BUILD" \
-  || fail "con REUSE_FRONTEND el staging podría quedarse sin el src que leen las pruebas."
-COPIA_FE="$(awk '/elif \[\[ -d "\$SOURCE_ROOT\/frontend\/src" \]\]/,/^fi$/' "$BUILD")"
-grep -q 'SOURCE_ROOT/frontend/src/' <<< "$COPIA_FE" \
-  || fail "con REUSE_FRONTEND no se copia el src del frontend al staging."
-
-# Y REUSE_DATABASE sí debe seguir afectando al ensamblado final.
-ENSAMBLADO="$(awk '/if \[\[ "\$REUSE_DATABASE" == "true" \]\]; then/,/^fi$/' "$BUILD")"
-grep -q 'PREVIOUS_RELEASE/database/' <<< "$ENSAMBLADO" \
-  || fail "REUSE_DATABASE dejó de reutilizar la base del release anterior."
 
 # ===========================================================================
 # P2.2 — el catálogo de permisos viaja con la release.
@@ -318,8 +321,8 @@ grep -q 'PREVIOUS_RELEASE/database/' <<< "$ENSAMBLADO" \
 EXTRACTOR="$SCRIPTS/lib/extract-permissions.js"
 [[ -f "$EXTRACTOR" ]] || fail "no existe el extractor del catálogo de permisos."
 
-grep -q 'extract-permissions.js' "$BUILD" \
-  || fail "build-release.sh no extrae el catálogo de permisos."
+grep -q 'extract-permissions.js' "$SCRIPTS/build-artifact.sh" \
+  || fail "build-artifact.sh no extrae el catálogo de permisos."
 grep -q '\.permissions\.json' "$DEPLOY" \
   || fail "deploy.sh no lee el catálogo de permisos de la release."
 if grep -q 'permissions\.ts' <<< "$(grep -vE '^\s*#' "$DEPLOY")"; then
@@ -478,7 +481,13 @@ info "el archivo de respuestas aporta valores y tiene prioridad sobre install.co
 # El API arrancaba y moría con «Cannot find module .../dotenv/config», que es
 # lo que Node dice cuando no puede leer, no solo cuando no existe.
 # ===========================================================================
-for archivo in "$DEPLOY" "$ROL"; do
+# La instalación y el despliegue comparten la implementación: el rol llama a
+# finalize-release.sh, que usa lib/release.sh igual que deploy.sh.
+grep -q 'finalize-release.sh' "$ROL" \
+  || fail "el rol no usa finalize-release.sh: su node_modules quedaría sin lectura de grupo."
+grep -q 'lib/release.sh' "$SCRIPTS/finalize-release.sh" \
+  || fail "finalize-release.sh no carga lib/release.sh."
+for archivo in "$DEPLOY" "$SCRIPTS/lib/release.sh"; do
   # Solo las órdenes reales: el comentario que explica esto también contiene
   # «g+rX», y buscarlo a secas daba por bueno un script que ya no lo ejecuta.
   #

@@ -73,6 +73,13 @@ Opciones:
 
 Los secretos no se guardan nunca en ningún archivo de respuestas. Se generan
 en el momento o se piden ocultos, y solo viven en /etc/<app>/<app>.env.
+
+install.sh es el orquestador completo: instalación nueva, recuperación,
+bootstrap, plataforma (PostgreSQL, Nginx, systemd, certificados, ClamAV,
+Node.js, paquetes) y primera instalación de la aplicación. Para actualizar solo
+la aplicación sobre una instalación existente:
+
+  sudo ./deployment/scripts/deploy.sh frontend|backend|database|all
 EOF
 }
 
@@ -1313,6 +1320,15 @@ INSTALL_STATE_LAST_FAILED=""
 install_state_write INSTALLED
 INSTALL_FINISHED=true
 
+# Huella de la plataforma aplicada: `deploy.sh --plan` la compara para decir si
+# el árbol nuevo trae cambios de Ansible o plantillas que requieren install.sh.
+# shellcheck source=lib/release.sh
+source "$SCRIPT_DIR/lib/release.sh"
+if [[ "$DRY_RUN" != "true" ]]; then
+  app_platform_record "$(cd -- "$SCRIPT_DIR/.." && pwd)" "$APP_OPT_DIR/shared/platform.json" \
+    || echo "AVISO: no se pudo registrar la huella de plataforma; --plan la dará por desconocida." >&2
+fi
+
 # Solo se eliminan archivos con marca y nombres creados por instalador.
 install_state_secret_cleanup "${INSTALL_RESUME_SECRET_NAMES[@]}"
 
@@ -1321,7 +1337,7 @@ echo "$APP_DISPLAY_NAME instalado: https://$DOMAIN"
 echo
 echo "  Identidad:   $APP_SLUG"
 echo "  Config:      $APP_ENV_FILE"
-echo "  Releases:    $APP_RELEASE_ROOT"
+echo "  Releases:    $APP_OPT_DIR/{backend,frontend}/releases"
 echo "  Base:        $APP_DB_NAME"
 echo "  Servicios:   $APP_API_UNIT, $APP_BACKUP_TIMER"
 echo

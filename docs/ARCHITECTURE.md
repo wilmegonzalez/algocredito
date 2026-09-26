@@ -33,6 +33,12 @@ persistidos desacoplan notificaciones. Fallo de notificación no revierte hecho
 financiero confirmado. Workers consumen trabajo persistido, no decisiones del
 frontend.
 
+La actualización `PATCH /api/organization-settings` exige `policyChangeReason`
+recortado, de 1 a 1000 caracteres; el backend valida y audita el cambio.
+Si la identidad legal ya está declarada o se declara en esta petición,
+`legalName` es obligatorio; su ausencia devuelve 422 antes de llegar al CHECK
+de PostgreSQL.
+
 ## Integraciones
 
 AlgoBack es frontera externa de suscripción/entitlements. Contrato específico:

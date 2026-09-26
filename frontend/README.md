@@ -98,6 +98,10 @@ actual. El acceso acepta cualquiera de esas dos identidades.
 obligatorios de clientes, rango permitido de préstamos, tasa y frecuencia
 predeterminadas y la política de abonos a capital. Requiere
 `algocredito_upgrade_008_profile_company_policies.sql`.
+Al guardar, el comentario de cambio admite desde un carácter no vacío y los
+errores aparecen antes del formulario, junto a las secciones.
+Cuando se declara cédula o RNC, el nombre legal o razón social es obligatorio;
+el formulario lo indica antes de enviar y el backend devuelve 422 si falta.
 
 La misma pantalla permite fijar el máximo de sesión entre 1 y 8 horas y un
 horario semanal según la zona horaria de la empresa. Cada usuario elige desde

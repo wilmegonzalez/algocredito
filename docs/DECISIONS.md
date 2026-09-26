@@ -55,3 +55,28 @@ compatibilidad técnica (forma, códigos, módulos conocidos, coherencia de
 precios). El catálogo de venta nunca concede módulos ni límites: eso lo hace el
 entitlement confirmado. Contratar o cambiar de plan confirma el catálogo con
 AlgoBack en el momento.
+
+## D-010 Artifacts y releases independientes por componente
+
+Frontend, backend, database y deployment se empaquetan por separado
+(`build-artifact.sh`: tar.gz determinista, `.sha256`, `ARTIFACT.json`; backend
+sin node_modules, instalados en el servidor con `npm ci --omit=dev`). Frontend
+y backend tienen releases, `current` y `previous` propios en `/opt/<slug>` y se
+despliegan y revierten por separado; un backend que no supera el health check
+vuelve solo al anterior. La base no es un release: se respalda, se migra y se
+registra; no hay rollback de esquema. La plataforma solo la cambia
+`install.sh`. El layout anterior se adopta sin reinstalar mediante un `current`
+de compatibilidad.
+Una versión publicada es un commit con tag `v<versión>` en `origin`; el paquete
+fuente (`build-source-package.sh`) sale de ese tag y lleva el baseline, que no
+está en Git. Un tag publicado no se mueve: se publica una versión nueva.
+
+## D-011 Compatibilidad backend ↔ esquema declarada en el manifest
+
+Cada backend declara `minimumSchemaVersion`/`maximumSchemaVersion` (por
+defecto la migración más alta de su código) y cada artifact su `gitCommit`
+leído de Git. `deploy.sh backend` y `rollback.sh backend` comparan ese rango con
+`schema_migrations` antes de tocar `current` y nunca migran: un backend que
+necesita esquema nuevo exige `deploy.sh database` o `all`. `deploy.sh --plan`
+es de solo lectura y la plataforma solo la aplica `install.sh`.
+

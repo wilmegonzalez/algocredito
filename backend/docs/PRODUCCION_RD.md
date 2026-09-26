@@ -62,6 +62,10 @@ La empresa declara si su identificación es RNC (persona jurídica) o cédula
 (persona física); el número se valida **contra el tipo declarado**, así que
 un RNC no pasa como cédula ni al revés. Las mismas reglas viven como CHECK en
 PostgreSQL para que ningún camino que no pase por la aplicación las esquive.
+En `PATCH /api/organization-settings`, una identidad ya declarada o una que
+se declara con esta edición exige `legalName` no vacío. La API responde
+`422 TENANT_LEGAL_NAME_REQUIRED` antes del `UPDATE` si falta; PostgreSQL
+conserva su restricción de coherencia como última protección.
 
 ## Correo (SMTP)
 

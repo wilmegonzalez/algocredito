@@ -21,7 +21,12 @@ set -Eeuo pipefail
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
 SCRIPTS="$REPO_ROOT/deployment/scripts"
-DEPLOY="$SCRIPTS/deploy.sh"
+DEPLOY_SCRIPT="$SCRIPTS/deploy.sh"
+# deploy.sh orquesta y el trabajo de cada parte vive en components/, platform/
+# y lib/release.sh. Las comprobaciones de contenido miran el conjunto, con
+# deploy.sh primero para que las de orden sigan leyendo el orquestador.
+DEPLOY="$(mktemp "${TMPDIR:-/tmp}/deploy-stack.XXXXXX")"
+cat "$DEPLOY_SCRIPT" "$SCRIPTS/lib/release.sh" "$SCRIPTS"/components/*.sh "$SCRIPTS"/platform/*.sh > "$DEPLOY"
 ROLLBACK="$SCRIPTS/rollback.sh"
 BUILD="$SCRIPTS/build-release.sh"
 MIGRATE="$SCRIPTS/migrate.sh"
@@ -33,7 +38,7 @@ ESCENARIOS=0
 escenario() { ESCENARIOS=$((ESCENARIOS + 1)); printf '  %-46s ' "$1"; }
 
 TRABAJO="$(mktemp -d)"
-trap 'rm -rf "$TRABAJO"' EXIT
+trap 'rm -rf "$TRABAJO" "$DEPLOY"' EXIT
 
 # ===========================================================================
 # A-D — un paso del build que falla no deja release activable.
@@ -46,11 +51,17 @@ trap 'rm -rf "$TRABAJO"' EXIT
 POS_READY="$(grep -n 'touch "\$RELEASE_DIR/.ready"' "$BUILD" | cut -d: -f1)"
 [[ -n "$POS_READY" ]] || fail "build-release.sh ya no escribe la marca .ready."
 
+# npm ci, npm test y npm run build viven en build-artifact.sh (set -e), que
+# build-release.sh invoca con pipefail antes de escribir .ready.
+ARTIFACT_BUILD="$SCRIPTS/build-artifact.sh"
+grep -q '^set -Eeuo pipefail' "$ARTIFACT_BUILD" || fail "build-artifact.sh no aborta ante un fallo."
+grep -q '^set -Eeuo pipefail' "$BUILD" || fail "build-release.sh no aborta ante un fallo."
+POS_ARTIFACT="$(grep -n '"$SCRIPTS/build-artifact.sh"' "$BUILD" | head -1 | cut -d: -f1)"
 for paso in 'npm ci' 'npm test' 'npm run build'; do
   escenario "un fallo de '$paso' no marca el release listo"
-  POS_PASO="$(grep -n "$paso" "$BUILD" | head -1 | cut -d: -f1)"
-  [[ -n "$POS_PASO" && "$POS_PASO" -lt "$POS_READY" ]] \
-    || fail "'$paso' corre después de .ready: un release roto quedaría activable."
+  grep -q "$paso" "$ARTIFACT_BUILD" || fail "build-artifact.sh ya no ejecuta '$paso'."
+  [[ -n "$POS_ARTIFACT" && "$POS_ARTIFACT" -lt "$POS_READY" ]] \
+    || fail "la compilación corre después de .ready: un release roto quedaría activable."
   echo "ok"
 done
 
@@ -63,10 +74,17 @@ echo "ok"
 # E — sin respaldo no se migra.
 # ===========================================================================
 escenario "el respaldo se valida antes de migrar"
-POS_BACKUP="$(grep -n 'pg_restore --list' "$DEPLOY" | head -1 | cut -d: -f1)"
-POS_MIGRA="$(grep -n '"\$SCRIPT_DIR/migrate.sh" "\${MIGRATION_MODE_ARGS\[@\]}" "\$RELEASE_DIR/database"' "$DEPLOY" | head -1 | cut -d: -f1)"
+# El respaldo y la migración viven en components/database.sh; deploy.sh llama
+# a uno y después al otro.
+DATABASE_MODULE="$SCRIPTS/components/database.sh"
+POS_BACKUP="$(grep -n 'pg_restore --list' "$DATABASE_MODULE" | head -1 | cut -d: -f1)"
+POS_MIGRA="$(grep -n '"\$SCRIPT_DIR/migrate.sh" "\${migration_mode_args\[@\]}" "\$database_dir"' "$DATABASE_MODULE" | head -1 | cut -d: -f1)"
 [[ -n "$POS_BACKUP" && -n "$POS_MIGRA" && "$POS_BACKUP" -lt "$POS_MIGRA" ]] \
   || fail "el respaldo no se verifica antes de aplicar migraciones."
+POS_LLAMA_BACKUP="$(grep -n '^  database_backup$' "$DEPLOY" | head -1 | cut -d: -f1)"
+POS_LLAMA_MIGRA="$(grep -n '^  database_migrate "$directory"$' "$DEPLOY" | head -1 | cut -d: -f1)"
+[[ -n "$POS_LLAMA_BACKUP" && -n "$POS_LLAMA_MIGRA" && "$POS_LLAMA_BACKUP" -lt "$POS_LLAMA_MIGRA" ]] \
+  || fail "deploy.sh no respalda antes de migrar."
 echo "ok"
 
 # ===========================================================================
@@ -95,7 +113,7 @@ echo "ok"
 if command -v initdb >/dev/null && command -v pg_ctl >/dev/null; then
   CLUSTER="$TRABAJO/pg"; SOCKET="$TRABAJO/s"; PORT="$((57300 + RANDOM % 90))"
   mkdir -p "$SOCKET"
-  trap 'pg_ctl -D "$CLUSTER" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$TRABAJO"' EXIT
+  trap 'pg_ctl -D "$CLUSTER" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$TRABAJO" "$DEPLOY"' EXIT
   initdb -D "$CLUSTER" -U postgres --auth=trust >/dev/null 2>&1 \
     || fail "no se pudo crear el clúster."
   pg_ctl -D "$CLUSTER" -o "-p $PORT -k $SOCKET -h ''" -l "$TRABAJO/pg.log" -w start >/dev/null 2>&1 \
@@ -141,14 +159,16 @@ echo "ok"
 # H-J — la API nueva no arranca; el rollback tampoco.
 # ===========================================================================
 escenario "un fallo tras activar dispara el rollback automático"
-grep -q 'Fallo posterior a la activación' "$DEPLOY" \
+grep -q 'El backend nuevo no superó el health check. Volviendo al anterior' "$DEPLOY" \
   || fail "no hay rollback automático tras la activación."
+grep -q 'El frontend nuevo no quedó servido. Volviendo al anterior' "$DEPLOY" \
+  || fail "un frontend que no se sirve no vuelve al anterior."
 echo "ok"
 
 escenario "un rollback fallido se anuncia y no se da por bueno"
 grep -q 'failed_manual_intervention' "$DEPLOY" \
   || fail "un rollback fallido no se distingue de uno correcto."
-grep -q 'INDETERMINADA' "$DEPLOY" \
+grep -q 'INDETERMINADO' "$DEPLOY" \
   || fail "no se dice que el estado de la aplicación quedó indeterminado."
 echo "ok"
 
@@ -226,24 +246,25 @@ grep -q 'PostgreSQL de migraciones no responde' "$DEPLOY" \
 echo "ok"
 
 escenario "ClamAV caído se detecta antes de migrar"
-POS_CLAM="$(grep -n 'health/scanner' "$DEPLOY" | head -1 | cut -d: -f1)"
-[[ -n "$POS_CLAM" && "$POS_CLAM" -lt "$POS_MIGRA" ]] \
+POS_CLAM="$(grep -n 'platform_clamav_require_scanner_health$' "$DEPLOY_SCRIPT" | head -1 | cut -d: -f1)"
+POS_MIGRA="$(grep -n '^  database_migrate "$directory"$' "$DEPLOY_SCRIPT" | head -1 | cut -d: -f1)"
+[[ -n "$POS_CLAM" && -n "$POS_MIGRA" && "$POS_CLAM" -lt "$POS_MIGRA" ]] \
   || fail "el estado de ClamAV se comprueba después de migrar."
 echo "ok"
 
 # ===========================================================================
 # P-Q — reutilización de frontend y base.
 # ===========================================================================
-escenario "REUSE_FRONTEND conserva el src que leen las pruebas"
-grep -q 'SOURCE_ROOT/frontend/src/' "$BUILD" \
-  || fail "con REUSE_FRONTEND el staging se queda sin el src del frontend."
+escenario "el backend se prueba con el src del frontend y las migraciones"
+grep -q '"$SOURCE_ROOT/frontend/src/" "$WORK_DIR/src/frontend/src/"' "$SCRIPTS/build-artifact.sh" \
+  || fail "las pruebas del backend se quedan sin el src del frontend."
+grep -q '"$SOURCE_ROOT/database/" "$WORK_DIR/src/database/"' "$SCRIPTS/build-artifact.sh" \
+  || fail "las pruebas del backend se quedan sin las migraciones."
 echo "ok"
 
-escenario "REUSE_DATABASE no afecta al staging de pruebas"
-COPIA_DB="$(awk '/SOURCE_ROOT\/database" \]\]; then/,/^fi$/' "$BUILD")"
-if grep -q 'REUSE_DATABASE' <<< "$COPIA_DB"; then
-  fail "la copia de database al staging depende de REUSE_DATABASE."
-fi
+escenario "desplegar un componente no reconstruye el otro"
+grep -q 'deploy_component "$TARGET" "$ARTIFACT"' "$DEPLOY_SCRIPT" \
+  || fail "un artifact no se despliega solo."
 echo "ok"
 
 # ===========================================================================
@@ -327,10 +348,15 @@ grep -q 'backend/node_modules' "$SCRIPTS/activate-release.sh" \
 echo "ok"
 
 escenario "build-release se niega a marcar listo un release incompleto"
-POS_GUARDIA="$(grep -n 'sin dependencias de producción instaladas' "$BUILD" | cut -d: -f1)"
+grep -q 'sin dependencias de producción instaladas' "$SCRIPTS/lib/release.sh" \
+  || fail "la instalación de dependencias no comprueba el árbol."
+POS_GUARDIA="$(grep -n 'app_release_install_backend_dependencies' "$BUILD" | head -1 | cut -d: -f1)"
 POS_LISTO="$(grep -n 'touch "\$RELEASE_DIR/.ready"' "$BUILD" | cut -d: -f1)"
 [[ -n "$POS_GUARDIA" && -n "$POS_LISTO" && "$POS_GUARDIA" -lt "$POS_LISTO" ]] \
   || fail "la comprobación de dependencias no ocurre antes de marcar el release listo."
+# Y en el despliegue de backend, antes de mover backend/current.
+grep -q 'backend_require_complete "$release"' "$SCRIPTS/components/backend.sh" \
+  || fail "un backend incompleto podría activarse."
 echo "ok"
 
 rm -rf "$CAJA"

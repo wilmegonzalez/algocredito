@@ -589,6 +589,10 @@ export const patchOrganizationSettings: RequestHandler = async (req, res, next) 
         res.status(422).json({ code: updated.error, message: updated.message });
         return;
       }
+      if (updated.error === 'TENANT_LEGAL_NAME_REQUIRED') {
+        res.status(422).json({ code: updated.error, message: updated.message });
+        return;
+      }
       res.status(403).json({
         message: 'Solo el propietario puede modificar el horario predeterminado mientras controle el acceso de administradores.'
       });
@@ -610,9 +614,10 @@ export const patchOrganizationSettings: RequestHandler = async (req, res, next) 
  */
 export function resolveIdentityUpdate(
   previous: { entityType: string; taxIdType: string | null; taxId: string | null; identityDeclaredAt: string | null; identityLocked: boolean },
-  data: { entityType?: string; taxIdType?: string | null; taxId?: string | null }
+  data: { entityType?: string; taxIdType?: string | null; taxId?: string | null; legalName?: string | null }
 ): { entityType: string; taxIdType: string; taxId: string; declare: boolean }
-  | { error: 'TENANT_IDENTITY_LOCKED' } | { error: 'TENANT_IDENTITY_INVALID'; message: string } {
+  | { error: 'TENANT_IDENTITY_LOCKED' }
+  | { error: 'TENANT_IDENTITY_INVALID' | 'TENANT_LEGAL_NAME_REQUIRED'; message: string } {
   const entityType = data.entityType || previous.entityType;
   const taxIdType = data.taxIdType || '';
   const taxId = (data.taxId ?? '').trim();
@@ -624,6 +629,14 @@ export function resolveIdentityUpdate(
   if (declared && changed && previous.identityLocked) return { error: 'TENANT_IDENTITY_LOCKED' };
   const coherent = (entityType === 'PERSON' && taxIdType === 'CEDULA' && isValidDominicanCedula(digits))
     || (entityType === 'COMPANY' && taxIdType === 'RNC' && isValidDominicanRnc(digits));
+  if ((declared || coherent) && !data.legalName?.trim()) {
+    return {
+      error: 'TENANT_LEGAL_NAME_REQUIRED',
+      message: entityType === 'PERSON'
+        ? 'El nombre legal es obligatorio para una identidad declarada.'
+        : 'La razón social es obligatoria para una identidad declarada.'
+    };
+  }
   if (declared) {
     if (!coherent) {
       return {

@@ -101,11 +101,6 @@ export interface SubscriptionPlan extends PlanQuotas {
 export interface AlgoBackBillingOverview {
   authority: 'ALGOBACK';
   provisioningStatus: string;
-  /** Falta la identificación del titular (RNC) para provisionar. */
-  requiresFiscalId?: boolean;
-  /** Identidad completa (cédula) pero AlgoBack aún no acepta persona física. */
-  personContractPending?: boolean;
-  identityDeclared?: boolean;
   state?: string | null;
   plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | null;
   cycle?: 'mensual' | 'anual' | null;

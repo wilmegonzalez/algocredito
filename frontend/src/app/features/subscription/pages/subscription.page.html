@@ -188,22 +188,6 @@
         abierta viene a pagarla, no a comparar precios.
       -->
       @if (algoBackBilling; as billing) {
-        <!--
-          Sin identidad del titular no hay contratación: se dice qué falta y a
-          dónde ir, antes de enseñar métodos de pago o planes.
-        -->
-        @if (billing.personContractPending) {
-          <div class="notice warning identity-gate" role="status">
-            <strong>Contratación para persona física pendiente.</strong>
-            Tu identidad (cédula) quedó registrada, pero la facturación de personas físicas todavía no está habilitada con AlgoBack. Te avisaremos cuando puedas contratar.
-          </div>
-        } @else if (billing.requiresFiscalId) {
-          <div class="notice warning identity-gate" role="status">
-            <strong>Completa la identificación del titular.</strong>
-            Para contratar, la empresa necesita su RNC registrado en Configuración → Empresa.
-            <a class="button secondary small" routerLink="/configuracion/empresa">Completar identificación</a>
-          </div>
-        }
         <app-algoback-payment-methods [billing]="billing"
           (billingChanged)="load()" />
         <div class="subscription-actions surface">

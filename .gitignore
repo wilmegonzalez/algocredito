@@ -42,3 +42,6 @@ logs/
 # Python bytecode
 __pycache__/
 *.py[cod]
+/artifacts/
+# Procedencia que escribe build-source-package.sh dentro del paquete
+/deployment/SOURCE_PACKAGE.json

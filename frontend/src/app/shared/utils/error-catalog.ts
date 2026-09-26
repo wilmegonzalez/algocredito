@@ -41,10 +41,8 @@ export const ERROR_CATALOG: Readonly<Record<string, ErrorCatalogEntry>> = {
   // --- Identidad del titular y facturación ------------------------------------------
   TAX_ID_ALREADY_REGISTERED: { title: 'Ya existe una cuenta con esta identificación', message: 'Esta cédula o RNC ya tiene una cuenta registrada. Inicia sesión o pide acceso a su propietario.' },
   TENANT_IDENTITY_LOCKED: { title: 'Identidad legal vinculada', message: 'La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.' },
-  ALGOBACK_FISCAL_ID_REQUIRED: { title: 'Falta la identificación del titular', message: 'Completa el RNC de la empresa antes de contratar.', action: { label: 'Completar identificación', route: '/configuracion/empresa' } },
   TENANT_IDENTITY_INVALID: { title: 'Identificación no válida', message: 'La identificación del titular no es válida para su tipo: una persona física lleva cédula y una empresa lleva RNC.' },
   ALGOBACK_PROVISIONING_REQUIRED: { title: 'Cuenta de facturación pendiente', message: 'La empresa todavía no está dada de alta en la facturación. Revisa el estado en Suscripción antes de contratar.', action: { label: 'Ver suscripción', route: '/suscripcion' } },
-  ALGOBACK_PERSON_CONTRACT_PENDING: { title: 'Contratación para persona física pendiente', message: 'Tu identidad (cédula) quedó registrada, pero la facturación de personas físicas todavía no está habilitada con AlgoBack.' },
   SUBSCRIPTION_READ_ONLY: { message: 'La cuenta está en modo de consulta. Activa un plan para realizar cambios.', action: { label: 'Ver suscripción', route: '/suscripcion' } },
   // --- Sesión y seguridad ---------------------------------------------------------
   ACCESS_TOKEN_REQUIRED: { message: 'Tu sesión no está disponible. Inicia sesión nuevamente.' },

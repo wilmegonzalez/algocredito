@@ -44,7 +44,9 @@ server {
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
-    root {{ app_app_root }}/current/frontend;
+    # frontend/current: el release de frontend activo, independiente del
+    # backend. deploy.sh y rollback.sh lo mueven y recargan.
+    root {{ app_app_root }}/frontend/current;
     index index.html;
     client_max_body_size {{ (((app_max_upload_bytes | int) / 1048576) | round(0, 'ceil') | int) + 1 }}m;
 

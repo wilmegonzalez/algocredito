@@ -8,6 +8,12 @@ set -Eeuo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 # shellcheck source=lib/install-state.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/install-state.sh"
+# shellcheck source=lib/layout.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/layout.sh"
+# shellcheck source=lib/compatibility.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/compatibility.sh"
+# shellcheck source=platform/certificates.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/platform/certificates.sh"
 
 APP_ROOT="${APP_ROOT:-$APP_OPT_DIR}"
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
@@ -23,7 +29,7 @@ bad() {
   EXIT_CODE=1
 }
 
-[[ $EUID -eq 0 ]] || {
+[[ $EUID -eq 0 || "${APP_DEPLOY_SELFTEST:-}" == "1" ]] || {
   echo "Ejecuta status.sh con sudo." >&2
   exit 77
 }
@@ -86,80 +92,125 @@ release_field() {
   " "$archivo" "$campo" 2>/dev/null
 }
 
-echo "ESTADO ACTUAL"
-echo "-------------"
-expected_node_major="$(cat $APP_ETC_DIR/node-major 2>/dev/null || printf '24')"
-if command -v node >/dev/null 2>&1; then
-  actual_node_major="$(node -p 'process.versions.node.split(".")[0]')"
-  [[ "$actual_node_major" == "$expected_node_major" ]] \
-    && ok "Node.js major $actual_node_major" \
-    || bad "Node.js esperado $expected_node_major; encontrado $actual_node_major"
-else
-  actual_node_major=""
-  bad "Node.js ausente"
-fi
-if [[ -L "$APP_ROOT/current" ]]; then
-  current_target="$(readlink -f "$APP_ROOT/current")"
-  echo "Release actual:   ${current_target##*/}"
-  [[ -f "$current_target/.ready" ]] \
-    && ok "Release actual completo" \
-    || bad "Release actual incompleto"
+seccion() {
+  echo
+  echo "$1"
+  printf '%s\n' "$(printf -- '-%.0s' $(seq ${#1}))"
+}
+campo() { printf '  %-22s %s\n' "$1:" "${2:-—}"; }
+commit_corto() {
+  local commit="$1" dirty="$2"
+  [[ -n "$commit" ]] || { printf 'desconocido (compilado fuera de Git)'; return; }
+  printf '%s' "${commit:0:12}"
+  [[ "$dirty" == "true" ]] && printf ' (con cambios sin commit)'
+}
 
-  # La metadata que escribe el despliegue evita tener que ir a buscar estas
-  # cosas por separado por todo el servidor.
-  manifiesto="$current_target/.release.json"
-  if [[ -r "$manifiesto" && -n "$actual_node_major" ]]; then
-    paquete="$(release_field "$manifiesto" packageVersion)"
-    frontend="$(release_field "$manifiesto" frontendVersion)"
-    esquema="$(release_field "$manifiesto" schemaVersion)"
-    construido="$(release_field "$manifiesto" builtAt)"
-    desplegado_por="$(release_field "$manifiesto" deployedBy)"
-    permisos="$(release_field "$manifiesto" permissionsCount)"
-    [[ -n "$paquete" ]]  && echo "  versión backend:  $paquete"
-    [[ -n "$frontend" && "$frontend" != "$paquete" ]] \
-      && echo "  versión frontend: $frontend"
-    [[ -n "$esquema" ]]  && echo "  esquema esperado: v$esquema"
-    [[ -n "$permisos" ]] && echo "  permisos:         $permisos"
-    [[ -n "$construido" ]] && echo "  construido:       $construido"
-    [[ -n "$desplegado_por" ]] && echo "  desplegado por:   $desplegado_por"
-  elif [[ ! -r "$manifiesto" ]]; then
-    echo "  (sin .release.json: release anterior a la metadata)"
-  else
-    echo "  (metadata no leída: Node.js ausente)"
+expected_node_major="$(cat "$APP_ETC_DIR/node-major" 2>/dev/null || printf '24')"
+actual_node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+estado_layout="$(app_layout_state)"
+esquema_aplicado="$(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atqc \
+  'SELECT coalesce(max(version),0) FROM schema_migrations' 2>/dev/null || true)"
+
+# Frontend y backend: qué release está activo de cada uno, de qué commit y
+# cuándo se desplegó. Van por separado porque se despliegan por separado.
+for componente in frontend backend; do
+  seccion "${componente^^}"
+  case "$estado_layout" in
+    component)
+      activo="$(app_layout_current "$componente")"
+      anterior="$(app_layout_previous "$componente")"
+      manifiesto="$(app_layout_metadata_path "$componente" "$activo")"
+      ;;
+    legacy)
+      activo="$(app_layout_legacy_release)"
+      anterior="$(readlink -f "$APP_ROOT/previous" 2>/dev/null || true)"
+      manifiesto="$activo/.release.json"
+      campo "layout" "anterior (release compuesta); el próximo deploy o rollback lo adopta"
+      ;;
+    *) activo=""; anterior=""; manifiesto="" ;;
+  esac
+  if [[ -z "$activo" ]]; then
+    bad "${componente^} sin release activo"
+    continue
   fi
-else
-  current_target=""
-  bad "Symlink current inexistente"
-fi
-if [[ -L "$APP_ROOT/previous" ]]; then
-  previous_target="$(readlink -f "$APP_ROOT/previous")"
-  echo "Release anterior: ${previous_target##*/}"
-else
-  echo "Release anterior: no disponible"
-fi
-
-for service in ${APP_SLUG}-api nginx clamav-daemon clamav-freshclam; do
-  systemctl is-active --quiet "$service" \
-    && ok "Servicio $service activo" \
-    || bad "Servicio $service inactivo"
-  systemctl is-enabled --quiet "$service" \
-    && ok "Servicio $service habilitado al arrancar" \
-    || bad "Servicio $service no habilitado"
+  campo "release" "${activo##*/}"
+  if [[ -r "$manifiesto" && -n "$actual_node_major" ]]; then
+    version="$(release_field "$manifiesto" packageVersion)"
+    [[ "$componente" == frontend && -n "$(release_field "$manifiesto" frontendVersion)" ]] \
+      && version="$(release_field "$manifiesto" frontendVersion)"
+    campo "versión" "$version"
+    campo "commit" "$(commit_corto "$(release_field "$manifiesto" gitCommit)" "$(release_field "$manifiesto" gitDirty)")"
+    campo "construido" "$(release_field "$manifiesto" builtAt)"
+    desplegado="$(release_field "$manifiesto" deployedAt)"
+    [[ -n "$desplegado" ]] || desplegado="$(release_field "$manifiesto" adoptedAt)"
+    por="$(release_field "$manifiesto" deployedBy)"
+    campo "desplegado" "${desplegado:-no registrado}${por:+ por $por}"
+    artifact="$(release_field "$manifiesto" artifact)"
+    [[ -z "$artifact" ]] || campo "artifact" "$artifact"
+  else
+    campo "manifest" "no disponible (release anterior a la metadata)"
+  fi
+  if [[ "$estado_layout" == component ]]; then
+    app_layout_release_ready "$componente" "$activo" \
+      && ok "${componente^} activo completo" \
+      || bad "${componente^} activo incompleto"
+  fi
+  campo "anterior (rollback)" "${anterior:+${anterior##*/}}"
+  if [[ "$componente" == backend ]]; then
+    IFS='|' read -r minimo maximo <<< "$(app_schema_range_of "$manifiesto")"
+    if [[ -n "$minimo" ]]; then
+      [[ "$minimo" == "$maximo" ]] && campo "esquema admitido" "$minimo" \
+        || campo "esquema admitido" "${minimo}–${maximo}"
+    fi
+    systemctl is-active --quiet ${APP_SLUG}-api \
+      && ok "Servicio ${APP_SLUG}-api activo" || bad "Servicio ${APP_SLUG}-api inactivo"
+    systemctl is-enabled --quiet ${APP_SLUG}-api \
+      && ok "Servicio ${APP_SLUG}-api habilitado al arrancar" || bad "Servicio ${APP_SLUG}-api no habilitado"
+    curl --silent --show-error --fail "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 \
+      && ok "API saludable (health)" || bad "API no saludable (health)"
+    veredicto="$(app_schema_verdict "$minimo" "$maximo" "$esquema_aplicado")"
+    case "$veredicto" in
+      COMPATIBLE) ok "Backend compatible con el esquema aplicado ($esquema_aplicado)" ;;
+      UNKNOWN) campo "compatibilidad" "$(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
+      *) bad "Backend INCOMPATIBLE: $(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
+    esac
+  fi
 done
 
-nginx -t >/dev/null 2>&1 \
-  && ok "Configuración Nginx válida" \
-  || bad "Configuración Nginx inválida"
+seccion "DATABASE"
+if [[ "$esquema_aplicado" =~ ^[0-9]+$ ]]; then
+  ok "PostgreSQL accesible"
+  campo "esquema" "$esquema_aplicado"
+  ultima="$(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atqc \
+    "SELECT version || ' ' || name || ' (' || to_char(applied_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC)'
+       FROM schema_migrations ORDER BY version DESC LIMIT 1" 2>/dev/null || true)"
+  campo "última migración" "$ultima"
+else
+  bad "PostgreSQL no accesible"
+fi
+aplicada="$(app_layout_active_database)"
+campo "migrada con" "${aplicada:+${aplicada##*/}}"
+campo "historial" "$APP_ROOT/database/history.jsonl"
 
-psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null 2>&1 \
-  && ok "PostgreSQL accesible" \
-  || bad "PostgreSQL no accesible"
-
-curl --silent --show-error --fail \
-  "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 \
-  && ok "API saludable" \
-  || bad "API no saludable"
-
+seccion "PLATFORM"
+if [[ -n "$actual_node_major" ]]; then
+  [[ "$actual_node_major" == "$expected_node_major" ]] \
+    && ok "Node.js $(node -v) (major esperado $expected_node_major)" \
+    || bad "Node.js $(node -v); esperado major $expected_node_major"
+else
+  bad "Node.js ausente"
+fi
+postgres_version="$(psql "$DATABASE_URL" -X -Atqc 'SHOW server_version' 2>/dev/null || true)"
+campo "PostgreSQL" "${postgres_version:-no consultable}"
+nginx_version="$(nginx -v 2>&1 | sed -n 's#.*nginx/##p' | head -1)"
+campo "Nginx" "${nginx_version:-desconocido}"
+nginx -t >/dev/null 2>&1 && ok "Configuración Nginx válida" || bad "Configuración Nginx inválida"
+for service in nginx clamav-daemon clamav-freshclam; do
+  systemctl is-active --quiet "$service" \
+    && ok "Servicio $service activo" || bad "Servicio $service inactivo"
+  systemctl is-enabled --quiet "$service" \
+    && ok "Servicio $service habilitado al arrancar" || bad "Servicio $service no habilitado"
+done
 if curl --silent --show-error --fail \
   "http://127.0.0.1:$PORT/api/health/scanner" |
   node -e '
@@ -174,6 +225,17 @@ if curl --silent --show-error --fail \
 else
   bad "ClamAV no disponible"
 fi
+certificado="$(platform_certificates_served_path 2>/dev/null || true)"
+if [[ -n "$certificado" && -r "$certificado" ]] && command -v openssl >/dev/null 2>&1; then
+  vence="$(openssl x509 -enddate -noout -in "$certificado" 2>/dev/null | cut -d= -f2)"
+  campo "certificado" "$certificado, vence $vence"
+  openssl x509 -checkend $((14 * 86400)) -noout -in "$certificado" >/dev/null 2>&1 \
+    || bad "El certificado TLS vence en menos de 14 días"
+else
+  campo "certificado" "no legible desde aquí"
+fi
+plataforma="$(release_field "$APP_ROOT/shared/platform.json" appliedAt 2>/dev/null || true)"
+campo "plataforma aplicada" "${plataforma:-sin registro (se registra al terminar install.sh)}"
 
 # ---------------------------------------------------------------------------
 # El historial de despliegues, separado del estado actual.
@@ -206,7 +268,12 @@ ultimo_registro() {
       const partes = [
         registro.result ?? "?",
         registro.finishedAt ?? registro.startedAt ?? "sin fecha",
-        registro.targetRelease ? "release " + registro.targetRelease : "",
+        registro.operation === "ROLLBACK" ? "rollback de " + (registro.component ?? "?") : "",
+        registro.target ? "objetivo " + registro.target : "",
+        registro.releases && Object.keys(registro.releases).length
+          ? Object.entries(registro.releases).map(([c, r]) => c + " " + r).join(", ")
+          : (registro.release ? "release " + registro.release : ""),
+        registro.failedStage ? "etapa " + registro.failedStage : "",
         registro.stage ? "etapa " + registro.stage : "",
         registro.rollback && registro.rollback !== "not_required"
           ? "rollback " + registro.rollback : ""
@@ -228,8 +295,8 @@ if intento="$(ultimo_registro cualquiera)"; then
     *)
       echo
       echo "  Este intento no terminó bien. Eso NO significa que la release de"
-      echo "  arriba esté fallando: mira el apartado ESTADO ACTUAL, que es el"
-      echo "  que dice qué está corriendo ahora mismo."
+      echo "  arriba esté fallando: mira FRONTEND y BACKEND, que dicen qué está"
+      echo "  corriendo ahora mismo."
       ;;
   esac
 else
@@ -251,8 +318,8 @@ fi
 # por buena una prueba de restauración que nunca se hizo.
 # ---------------------------------------------------------------------------
 echo
-echo "RESPALDOS"
-echo "---------"
+echo "BACKUPS"
+echo "-------"
 estado_respaldo="${BACKUP_STATUS_PATH:-$APP_BACKUP_STATUS_FILE}"
 if [[ -r "$estado_respaldo" ]]; then
   ultima="$(release_field "$estado_respaldo" lastBackupAt)"

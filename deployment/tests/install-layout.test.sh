@@ -286,29 +286,32 @@ grep -q 'app_build_root' <<< "$COMPILAR" \
 # Separar dos identidades no termina al separarlas: termina cuando el
 # resultado del trabajo de una llega a manos de la otra.
 # ===========================================================================
-PERMISOS_RELEASE="$(tarea "$ROL" 'Ajustar permisos de backend y migraciones')"
+# Una sola implementación para instalar y desplegar: el rol y deploy.sh llaman
+# a finalize-release.sh. Que uno lo cumpliera y el otro no es cómo apareció
+# este fallo, así que ahora no pueden divergir.
+FINALIZE="$REPO_ROOT/deployment/scripts/finalize-release.sh"
+PERMISOS_RELEASE="$(tarea "$ROL" 'Ajustar propietarios y permisos del release')"
 [[ -n "$PERMISOS_RELEASE" ]] || fail "el rol no ajusta los permisos del release."
+grep -q 'finalize-release.sh' <<< "$PERMISOS_RELEASE" \
+  || fail "el rol no usa finalize-release.sh para los permisos del release."
+grep -qx 'finalize-release.sh' "$REPO_ROOT/deployment/scripts/installed-scripts.list" \
+  || fail "el rol no instala finalize-release.sh."
+# deploy.sh instala backend y frontend sueltos (backend/releases,
+# frontend/releases): el backend con el mismo endurecimiento de lib/release.sh.
+grep -q 'app_release_harden_backend "$INCOMING_DIR"' "$REPO_ROOT/deployment/scripts/components/backend.sh" \
+  || fail "el backend desplegado no se endurece como el instalado."
 
 # La carpeta del release, no solo su contenido.
-grep -qE 'chown root:\{\{ app_app_group \}\} \{\{ release' <<< "$PERMISOS_RELEASE" \
-  || fail "la carpeta del release no vuelve al grupo de la aplicación: el usuario de runtime no podría entrar."
-grep -qE 'chmod 0755 \{\{ release' <<< "$PERMISOS_RELEASE" \
+grep -q 'chown -R "root:$APP_USER" "$RELEASE_DIR"' "$FINALIZE" \
+  || fail "el release no vuelve al grupo de la aplicación: el usuario de runtime no podría entrar."
+grep -q 'chmod 0755 "$RELEASE_DIR"' "$FINALIZE" \
   || fail "la carpeta del release no queda atravesable por el usuario de la aplicación."
-
-# Y su contenido.
-grep -q 'chown -R root:{{ app_app_group }}' <<< "$PERMISOS_RELEASE" \
-  || fail "el contenido del release no vuelve al grupo de la aplicación."
+grep -q 'endurecer_release "$RELEASE_DIR"' "$FINALIZE" \
+  || fail "el contenido del release no se endurece."
 
 # Nada del release puede quedarse del usuario de compilación.
-if grep -qE 'chown[^\n]*app_build' <<< "$PERMISOS_RELEASE"; then
+if grep -qE 'chown[^\n]*BUILD' "$FINALIZE"; then
   fail "el release conserva propiedad del usuario de compilación."
 fi
-
-# El mismo contrato en deploy.sh, que hace el mismo trabajo por otro camino.
-# Que uno lo cumpla y el otro no es cómo apareció este fallo.
-grep -q 'chown -R "root:$APP_USER" "$RELEASE_DIR"' "$REPO_ROOT/deployment/scripts/deploy.sh" \
-  || fail "deploy.sh no devuelve el release al usuario de la aplicación."
-grep -q 'chmod 0755 "$RELEASE_DIR"' "$REPO_ROOT/deployment/scripts/deploy.sh" \
-  || fail "deploy.sh no deja el release atravesable."
 
 printf 'OK: la instalación deja los scripts, el staging, los permisos y los privilegios completos.\n'

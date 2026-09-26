@@ -77,26 +77,29 @@ test('un documento inválido se explica; uno normalizable se acepta', () => {
 
 test('edición posterior: declarada y vinculada no cambia; declarada sin vincular sigue coherente; legacy conserva su libertad', () => {
   const declared = { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '00112345673', identityDeclaredAt: '2026-09-18T00:00:00Z', identityLocked: true };
+  const legalName = 'María Pérez';
   // Mismos datos (aunque lleguen con guiones): no es un cambio.
-  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '001-1234567-3' }),
+  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '001-1234567-3', legalName }),
     { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '00112345673', declare: true });
   // Persona física ↔ empresa, cédula ↔ RNC o el número: bloqueado.
-  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130862346' }), { error: 'TENANT_IDENTITY_LOCKED' });
-  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '40200000005' }), { error: 'TENANT_IDENTITY_LOCKED' });
-  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: '', taxId: '' }), { error: 'TENANT_IDENTITY_LOCKED' });
+  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130862346', legalName }), { error: 'TENANT_IDENTITY_LOCKED' });
+  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '40200000005', legalName }), { error: 'TENANT_IDENTITY_LOCKED' });
+  assert.deepEqual(resolveIdentityUpdate(declared, { entityType: 'PERSON', taxIdType: '', taxId: '', legalName }), { error: 'TENANT_IDENTITY_LOCKED' });
 
   // Declarada pero aún sin facturación: puede corregirse, nunca quedar sin identificación ni incoherente.
   const unlocked = { ...declared, identityLocked: false };
-  assert.deepEqual(resolveIdentityUpdate(unlocked, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130-86234-6' }),
+  assert.deepEqual(resolveIdentityUpdate(unlocked, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130-86234-6', legalName }),
     { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130862346', declare: true });
-  assert.equal((resolveIdentityUpdate(unlocked, { entityType: 'PERSON', taxIdType: '', taxId: '' }) as { error: string }).error, 'TENANT_IDENTITY_INVALID');
-  assert.equal((resolveIdentityUpdate(unlocked, { entityType: 'COMPANY', taxIdType: 'CEDULA', taxId: '00112345673' }) as { error: string }).error, 'TENANT_IDENTITY_INVALID');
+  assert.equal((resolveIdentityUpdate(unlocked, { entityType: 'PERSON', taxIdType: '', taxId: '', legalName }) as { error: string }).error, 'TENANT_IDENTITY_INVALID');
+  assert.equal((resolveIdentityUpdate(unlocked, { entityType: 'COMPANY', taxIdType: 'CEDULA', taxId: '00112345673', legalName }) as { error: string }).error, 'TENANT_IDENTITY_INVALID');
+  assert.equal((resolveIdentityUpdate(unlocked, { entityType: 'PERSON', taxIdType: 'CEDULA', taxId: '00112345673', legalName: '' }) as { error: string }).error, 'TENANT_LEGAL_NAME_REQUIRED');
 
   // Tenant anterior a 133: sin identificación sigue siendo válido y no se declara nada.
   const legacy = { entityType: 'COMPANY', taxIdType: null, taxId: null, identityDeclaredAt: null, identityLocked: false };
   assert.deepEqual(resolveIdentityUpdate(legacy, { entityType: 'COMPANY', taxIdType: '', taxId: '' }),
     { entityType: 'COMPANY', taxIdType: '', taxId: '', declare: false });
   // Y si completa una identidad coherente, queda declarada desde ese momento (normalizada).
-  assert.deepEqual(resolveIdentityUpdate(legacy, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130-86234-6' }),
+  assert.deepEqual(resolveIdentityUpdate(legacy, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130-86234-6', legalName: 'Empresa de Prueba' }),
     { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130862346', declare: true });
+  assert.equal((resolveIdentityUpdate(legacy, { entityType: 'COMPANY', taxIdType: 'RNC', taxId: '130-86234-6', legalName: ' ' }) as { error: string }).error, 'TENANT_LEGAL_NAME_REQUIRED');
 });

@@ -82,6 +82,25 @@ introdúcelos en los prompts ocultos. No los agregues a
 
 ---
 
+## Publicar una versión
+
+En tu máquina, antes de instalar o actualizar cualquier servidor:
+
+```bash
+git switch main && git pull
+./deployment/scripts/set-version.sh <versión>
+git add -A && git commit -m "release AlgoCredito <versión>"
+git tag -a v<versión> -m "AlgoCredito <versión>"
+git push origin main && git push origin v<versión>
+./deployment/scripts/build-source-package.sh
+```
+
+`set-version.sh` cambia la versión en backend, frontend (package.json, locks,
+build-info) y `docs/PROJECT_STATE.md`. `build-source-package.sh` exige el tag
+`v<versión>` en el commit y deja el paquete en `artifacts/`.
+
+---
+
 ## Instalación nueva
 
 Servidor Debian 12 o 13, limpio.
@@ -94,7 +113,21 @@ elimina categorías inválidas como `LC_CTYPE=UTF-8` y Ansible deja
 `/etc/default/locale` consistente. Un warning escrito en stderr se conserva
 como diagnóstico; solo exit code distinto de cero marca fallo del comando.
 
-**1.** Sube el paquete y entra en él.
+**1.** Genera el paquete en tu máquina desde la versión publicada (commit con
+su tag `v<versión>`; lleva el baseline, que no está en Git), cópialo al
+servidor y descomprímelo:
+
+```bash
+./deployment/scripts/build-source-package.sh --tag v<versión>
+scp artifacts/algocredito-<versión>.tar.gz artifacts/algocredito-<versión>.tar.gz.sha256 usuario@servidor:/tmp/
+```
+
+```bash
+cd /tmp && sha256sum --check algocredito-<versión>.tar.gz.sha256
+sudo mkdir -p /usr/local/src/algocredito-<versión>
+sudo tar -xzf /tmp/algocredito-<versión>.tar.gz -C /usr/local/src/algocredito-<versión>
+cd /usr/local/src/algocredito-<versión>
+```
 
 **2.** Comprueba qué haría, sin que haga nada:
 
@@ -134,7 +167,9 @@ sudo /usr/local/lib/algocredito/restore.sh --test /var/backups/algocredito/datab
 
 El ciclo normal. Siempre estos cuatro pasos, siempre en este orden.
 
-**1.** Sube el paquete nuevo y entra en él.
+**1.** Sube el paquete nuevo y entra en él (igual que en la instalación nueva:
+`build-source-package.sh`, `scp`, `sha256sum --check`, `tar -xzf` en un
+directorio nuevo `/usr/local/src/algocredito-<versión>`).
 
 **2.** Comprueba qué haría:
 
@@ -159,10 +194,88 @@ sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
 sudo ./deployment/scripts/deploy.sh
 ```
 
+Si solo cambió una parte, genera su artifact en tu máquina y despliega solo
+esa parte (más rápido y con menos riesgo):
+
+```bash
+./deployment/scripts/build-artifact.sh frontend
+scp artifacts/algocredito-frontend-*.tar.gz* servidor:/tmp/
+sudo /usr/local/lib/algocredito/deploy.sh frontend /tmp/algocredito-frontend-<…>.tar.gz
+```
+
+Igual con `backend`, `database` y `deployment`. Cada artifact exige su
+`.sha256`. Frontend y backend vuelven atrás por separado:
+`sudo /usr/local/lib/algocredito/rollback.sh frontend|backend`. PostgreSQL,
+Nginx, certificados, ClamAV y paquetes del sistema se cambian con
+`install.sh`, nunca con `deploy.sh`.
+
 **No inviertas el orden.** `deploy.sh` compila con el usuario que crea
 `install.sh`.
 
 ---
+
+## Comandos de referencia
+
+Instalación nueva (o repetirla para aplicar cambios de plataforma):
+
+```bash
+sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
+```
+
+Qué se desplegaría, sin cambiar nada:
+
+```bash
+sudo ./deployment/scripts/deploy.sh --plan
+```
+
+Frontend, backend o base desde el árbol de fuentes (o con su artifact como
+segundo argumento):
+
+```bash
+sudo ./deployment/scripts/deploy.sh frontend
+```
+
+```bash
+sudo ./deployment/scripts/deploy.sh backend
+```
+
+```bash
+sudo ./deployment/scripts/deploy.sh database
+```
+
+```bash
+sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.3-<hash>.tar.gz
+```
+
+Todo junto (base, backend y frontend; compila solo lo que cambió):
+
+```bash
+sudo ./deployment/scripts/deploy.sh all
+```
+
+Volver atrás un componente sin tocar el otro:
+
+```bash
+sudo ./deployment/scripts/rollback.sh frontend
+```
+
+```bash
+sudo ./deployment/scripts/rollback.sh backend
+```
+
+Estado y verificación:
+
+```bash
+sudo /usr/local/lib/algocredito/status.sh
+```
+
+```bash
+sudo /usr/local/lib/algocredito/verify.sh backend
+```
+
+Un backend solo se activa si el esquema de PostgreSQL está dentro del rango
+que declara su manifest; si necesita migraciones, `deploy.sh` lo dice y hay que
+desplegar antes `database` (o `all`). Un deploy de backend nunca migra.
 
 ## Comprobar el estado
 
@@ -192,10 +305,14 @@ si el release llegó a activarse y si la base pudo quedar migrada a medias.
 **PostgreSQL nunca se revierte solo, y es deliberado**: deshacer migraciones
 automáticamente puede destruir datos escritos después de aplicarlas.
 
-Volver a la versión anterior de la aplicación:
+Volver a la versión anterior de un componente:
 
 ```bash
-sudo /usr/local/lib/algocredito/rollback.sh
+sudo /usr/local/lib/algocredito/rollback.sh backend
+```
+
+```bash
+sudo /usr/local/lib/algocredito/rollback.sh frontend
 ```
 
 Eso devuelve la aplicación. La base se queda como está.
@@ -215,38 +332,44 @@ sudo journalctl -u algocredito-api -n 30 --no-pager
 ```
 
 **`Cannot find module .../node_modules/algo`** — el release quedó sin
-dependencias. No debería poder pasar: `build-release.sh` se niega a marcarlo
-listo y `activate-release.sh` se niega a activarlo. Si aun así ocurre:
+dependencias. No debería poder pasar: `deploy.sh backend` comprueba cada
+dependencia declarada antes de mover `backend/current`. Si aun así ocurre, lo
+normal es volver al anterior (`rollback.sh backend`); para repararlo en su
+sitio:
 
 ```bash
-sudo npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix /opt/algocredito/current/backend
+sudo npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix /opt/algocredito/backend/current
 ```
 
 ```bash
-sudo chown -R root:algocredito /opt/algocredito/current/backend/node_modules && sudo systemctl restart algocredito-api
+sudo chown -R root:algocredito /opt/algocredito/backend/current/node_modules && sudo systemctl restart algocredito-api
 ```
 
 **`EACCES` o `permission denied`** — el release no quedó legible para el
 usuario de la aplicación:
 
 ```bash
-sudo chown -R root:algocredito /opt/algocredito/current && sudo chmod 0755 /opt/algocredito/current/ && sudo systemctl restart algocredito-api
+sudo chown -R root:algocredito "$(readlink -f /opt/algocredito/backend/current)" && sudo chmod 0755 "$(readlink -f /opt/algocredito/backend/current)" && sudo systemctl restart algocredito-api
 ```
 
-**Cualquier otra cosa, o si tienes prisa** — vuelve a la versión anterior:
+**Cualquier otra cosa, o si tienes prisa** — vuelve al backend anterior:
 
 ```bash
-sudo /usr/local/lib/algocredito/rollback.sh
+sudo /usr/local/lib/algocredito/rollback.sh backend
 ```
 
-Devuelve la aplicación anterior y verifica que responde. La base no se toca, y
+Devuelve el backend anterior y verifica que responde. La base no se toca, y
 no hace falta: las migraciones de un despliegue normal son compatibles con la
 versión anterior.
 
 ### Ver qué releases hay y cuáles sirven
 
 ```bash
-for d in /opt/algocredito/releases/*/; do printf '%s  listo=%s  dependencias=%s\n' "$(basename $d)" "$([ -f $d.ready ] && echo si || echo NO)" "$(sudo ls $d/backend/node_modules 2>/dev/null | wc -l)"; done
+for d in /opt/algocredito/backend/releases/*/; do printf '%s  listo=%s  dependencias=%s\n' "$(basename $d)" "$([ -f $d.ready ] && echo si || echo NO)" "$(sudo ls $d/node_modules 2>/dev/null | wc -l)"; done
+```
+
+```bash
+ls -l /opt/algocredito/backend/current /opt/algocredito/backend/previous /opt/algocredito/frontend/current /opt/algocredito/frontend/previous
 ```
 
 Un release con `listo=si` y `dependencias=0` está roto: no lo actives.
@@ -258,7 +381,7 @@ falta la mitad.
 
 | Qué | Cuándo | Lleva secretos |
 |---|---|---|
-| Previo al despliegue | cada `deploy.sh` | **sí** |
+| Previo al despliegue | cada `deploy.sh database` / `all` | **sí** |
 | Base de datos | temporizador diario | no |
 | Documentos privados | temporizador diario | no |
 | Configuración y secretos | con el previo | **sí** |

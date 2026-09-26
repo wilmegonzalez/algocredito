@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Simulacro de concientización | Seguridad digital</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172b3d;
+      background: #edf4f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+      background: radial-gradient(circle at top left, #d8f0ed, transparent 42%),
+                  radial-gradient(circle at bottom right, #dae7fb, transparent 45%),
+                  #edf4f7;
+    }
+    main {
+      width: min(100%, 760px);
+      overflow: hidden;
+      border: 1px solid #d9e5e9;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 24px 70px rgba(29, 64, 84, .11);
+    }
+    .hero {
+      padding: 42px 48px 34px;
+      color: #fff;
+      background: linear-gradient(135deg, #0b5960, #167c82 60%, #258e83);
+    }
+    .badge {
+      display: inline-block;
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, .55);
+      border-radius: 999px;
+      font-size: .76rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 550px;
+      margin: 22px 0 12px;
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .hero p {
+      max-width: 560px;
+      margin: 0;
+      color: #e6f5f3;
+      font-size: 1.08rem;
+      line-height: 1.6;
+    }
+    .content { padding: 36px 48px 42px; }
+    h2 { margin: 0 0 12px; font-size: 1.2rem; }
+    p, li { line-height: 1.65; }
+    p { margin: 0 0 18px; }
+    ul { padding-left: 22px; margin: 0 0 26px; }
+    li + li { margin-top: 8px; }
+    .status {
+      padding: 16px 18px;
+      border-left: 4px solid #198580;
+      border-radius: 8px;
+      background: #edf8f5;
+      color: #174c4b;
+    }
+    .status p { margin: 0; }
+    details {
+      margin-top: 28px;
+      padding-top: 23px;
+      border-top: 1px solid #e4ecef;
+    }
+    summary { cursor: pointer; font-weight: 700; }
+    details p { margin-top: 15px; }
+    .bookmarklet {
+      display: inline-block;
+      padding: 11px 17px;
+      border-radius: 9px;
+      background: #145f67;
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .bookmarklet:focus-visible, summary:focus-visible {
+      outline: 3px solid #f8bb4d;
+      outline-offset: 3px;
+    }
+    .note { margin: 14px 0 0; color: #526676; font-size: .9rem; }
+    @media (max-width: 600px) {
+      .hero { padding: 32px 26px; }
+      .content { padding: 30px 26px 34px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <span class="badge">Campaña interna de seguridad</span>
+      <h1>Has llegado a un simulacro de concientización</h1>
+      <p>Esta página forma parte de una actividad para reconocer enlaces inesperados y proteger la información de nuestras aplicaciones.</p>
+    </header>
+    <div class="content">
+      <h2>¿Qué debes recordar?</h2>
+      <ul>
+        <li>Antes de abrir un enlace, comprueba quién lo envió y a qué sitio te lleva.</li>
+        <li>No compartas contraseñas, códigos de acceso ni información de sesión en páginas inesperadas.</li>
+        <li>Si algo te genera dudas, consulta al equipo interno de seguridad.</li>
+      </ul>
+      <div class="status" role="status" aria-live="polite">
+        <p id="estado">Simulacro abierto. No se ha enviado ningún saludo desde esta página.</p>
+      </div>
+      <details>
+        <summary>Instrucciones para la prueba técnica</summary>
+        <p>Para comprobar las claves <code>saludo</code> y <code>saludo2</code>, arrastra este enlace a la barra de marcadores y ejecútalo en la pestaña original de SAFE:</p>
+        <a id="safe-bookmarklet" class="bookmarklet" href="#">Enviar saludos de prueba</a>
+        <p class="note">Si existen ambas claves, sus valores se envían al servidor de esta simulación y aparecen en su consola. Abrir esta página por sí solo no permite leer otra pestaña.</p>
+      </details>
+    </div>
+  </main>
+  <script src="/probe.js" defer></script>
+</body>
+</html>

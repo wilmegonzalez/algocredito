@@ -249,6 +249,16 @@
     - { path: "{{ app_app_root }}", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
     - { path: "{{ app_app_root }}/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
     - { path: "{{ app_app_root }}/shared", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    # Layout por componente: frontend y backend con releases y current propios;
+    # la base guarda con qué artifact se migró. Ver scripts/lib/layout.sh.
+    - { path: "{{ app_app_root }}/frontend", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/frontend/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/backend", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/backend/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/deployment", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/deployment/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
+    - { path: "{{ app_app_root }}/database", owner: "root", group: "{{ app_app_group }}", mode: "0750" }
+    - { path: "{{ app_app_root }}/database/artifacts", owner: "root", group: "{{ app_app_group }}", mode: "0750" }
     - { path: "{{ app_storage_root }}", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
     - { path: "{{ app_storage_root }}/private-files", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
     - { path: "{{ app_storage_root }}/tmp", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
