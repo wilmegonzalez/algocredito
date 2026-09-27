@@ -245,7 +245,7 @@ sudo ./deployment/scripts/deploy.sh database
 ```
 
 ```bash
-sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.4-<hash>.tar.gz
+sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.5-<hash>.tar.gz
 ```
 
 Todo junto (base, backend y frontend; compila solo lo que cambió):

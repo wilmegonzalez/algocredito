@@ -5,7 +5,8 @@ set -Eeuo pipefail
 # resuelve en un solo sitio. Sin ella, cambiar el nombre de la aplicación
 # obligaba a editar este archivo y una docena más.
 # shellcheck source=lib/identity.sh
-source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/identity.sh"
 # shellcheck source=lib/version-floors.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/version-floors.sh"
 # shellcheck source=lib/migration-policy.sh
@@ -179,16 +180,52 @@ rm -f "$VERSION_ERROR"
 VERSION_ERROR=""
 MIGRATION_AFTER_VERSION="$MIGRATION_BEFORE_VERSION"
 
-latest_migration_version() {
-  local file name latest=0 version
+load_migration_inventory() {
+  local file name version next=2
+  local -A by_version=()
+  MIGRATION_FILES=()
+  MIGRATION_PREFLIGHTS=()
   shopt -s nullglob
   for file in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
     name="$(basename "$file")"
-    [[ "$name" =~ ^algocredito_upgrade_([0-9]+)(_|\.sql$) ]] || continue
+    [[ "$name" =~ ^algocredito_upgrade_([0-9]+)(_[a-zA-Z0-9_]+)?\.sql$ ]] || {
+      echo "Nombre de migración inválido: $name" >&2
+      return 65
+    }
     version=$((10#${BASH_REMATCH[1]}))
-    ((version > latest)) && latest=$version
+    ((version >= 2)) && [[ -z "${by_version[$version]:-}" ]] || {
+      echo "Versión de migración duplicada o inválida: $name" >&2
+      return 65
+    }
+    by_version[$version]="$file"
   done
-  printf '%s' "$latest"
+  ((${#by_version[@]} > 0)) || { echo "No hay migraciones SQL." >&2; return 65; }
+  while ((${#MIGRATION_FILES[@]} < ${#by_version[@]})); do
+    [[ -n "${by_version[$next]:-}" ]] || {
+      echo "Falta archivo de migración para versión $next." >&2
+      return 65
+    }
+    MIGRATION_FILES+=("${by_version[$next]}")
+    next=$((next + 1))
+  done
+  LATEST_MIGRATION_VERSION=$((next - 1))
+  for file in "$DATABASE_DIR"/algocredito_preflight_*.sql; do
+    name="$(basename "$file")"
+    [[ "$name" =~ ^algocredito_preflight_([0-9]+)_[a-zA-Z0-9_]+\.sql$ ]] || {
+      echo "Nombre de preflight inválido: $name" >&2
+      return 65
+    }
+    version=$((10#${BASH_REMATCH[1]}))
+    [[ -n "${by_version[$version]:-}" ]] || {
+      echo "Preflight sin migración correspondiente: $name" >&2
+      return 65
+    }
+    [[ -z "${MIGRATION_PREFLIGHTS[$version]:-}" ]] || {
+      echo "Más de un preflight para versión $version." >&2
+      return 65
+    }
+    MIGRATION_PREFLIGHTS[$version]="$file"
+  done
 }
 
 read_baseline_manifest() {
@@ -219,7 +256,7 @@ PY
 
 IFS='|' read -r BASELINE_VERSION BASELINE_ARTIFACT BASELINE_ARTIFACT_CHECKSUM \
   BASELINE_SCHEMA_CHECKSUM < <(read_baseline_manifest)
-LATEST_MIGRATION_VERSION="$(latest_migration_version)"
+load_migration_inventory
 [[ "$BASELINE_VERSION" == "$LATEST_MIGRATION_VERSION" ]] || {
   echo "Baseline v$BASELINE_VERSION; release exige v$LATEST_MIGRATION_VERSION." >&2
   echo "Regenera el baseline canónico antes de publicar este release." >&2
@@ -260,6 +297,10 @@ actual_schema_checksum="$(app_baseline_schema_checksum "$DATABASE_DIR/$BASELINE_
 # - una fila baseline_vNNN y upgrades reales continuos posteriores.
 assert_valid_ledger() {
   local state baseline_count baseline_version baseline_name_version current gaps invalid
+  local baseline_integrity='sm.applied_at IS NULL'
+  if [[ "$(ledger_has_checksum)" == "t" ]]; then
+    baseline_integrity="sm.checksum IS NULL OR sm.checksum !~ '^[a-f0-9]{64}$' OR sm.applied_at IS NULL"
+  fi
   state="$("${PSQL[@]}" -Atqc \
     "WITH state AS (
        SELECT
@@ -283,8 +324,7 @@ assert_valid_ledger() {
               WHEN baseline_count = 1 AND EXISTS (
                 SELECT 1 FROM schema_migrations sm
                  WHERE sm.name ~ '^baseline_v[0-9]{3,}$'
-                   AND (sm.checksum IS NULL OR sm.checksum !~ '^[a-f0-9]{64}$'
-                        OR sm.applied_at IS NULL)
+                   AND ($baseline_integrity)
               ) THEN -1
               WHEN baseline_count = 0 AND minimum_version <> 1 THEN -1
               ELSE 0
@@ -309,6 +349,36 @@ assert_valid_ledger() {
     echo "ERROR: faltan migraciones intermedias: $gaps" >&2
     return 65
   }
+}
+
+ledger_has_checksum() {
+  "${PSQL[@]}" -Atqc \
+    "SELECT EXISTS (SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='schema_migrations'
+         AND column_name='checksum')"
+}
+
+public_object_count() {
+  "${PSQL[@]}" -Atqc \
+    "SELECT
+       (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+         WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f','i','I'))
+       + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname='public')
+       + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+            WHERE n.nspname='public' AND t.typtype='e')
+       + (SELECT count(*) FROM pg_extension e WHERE e.extnamespace='public'::regnamespace)"
+}
+
+legacy_v1_matches() {
+  local expected actual major
+  expected="$(cat "$SCRIPT_DIR/lib/legacy-v1-catalog.sha256")"
+  [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || return 1
+  major="$("${PSQL[@]}" -Atqc "SELECT current_setting('server_version_num')::int / 10000")"
+  [[ "$major" == "17" ]] || return 1
+  actual="$("${PSQL[@]}" -Atq \
+    -f "$SCRIPT_DIR/lib/legacy-v1-catalog.sql" | sha256sum | cut -d' ' -f1)" || return 1
+  [[ "$actual" == "$expected" ]]
 }
 
 migration_is_covered() {
@@ -341,7 +411,7 @@ if [[ "$DIAGNOSE" == "true" ]]; then
        )")"
     diagnostic_pending=0
     diagnostic_mismatch=""
-    for diagnostic_file in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
+    for diagnostic_file in "${MIGRATION_FILES[@]}"; do
       diagnostic_name="$(basename "$diagnostic_file")"
       [[ "$diagnostic_name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
       diagnostic_version=$((10#${BASH_REMATCH[1]}))
@@ -369,7 +439,16 @@ if [[ "$DIAGNOSE" == "true" ]]; then
     echo "Diagnóstico read-only: ledger válido; esquema v$MIGRATION_BEFORE_VERSION."
     echo "Migraciones pendientes: $diagnostic_pending."
   else
-    echo "Diagnóstico read-only: base sin schema_migrations; versión 0."
+    if [[ "$(public_object_count)" == "0" ]]; then
+      echo "Diagnóstico read-only: base vacía sin schema_migrations; versión 0."
+    elif legacy_v1_matches; then
+      echo "Diagnóstico read-only: esquema histórico v1 reconocido; upgrade 002 pendiente."
+    else
+      echo "Base con objetos sin ledger; no coincide con v1 canónica." >&2
+      MIGRATION_OUTCOME="diagnostic_found_invalid_ledger"
+      MIGRATION_FAILED_STAGE="legacy_schema_unrecognized"
+      exit 65
+    fi
   fi
   echo "No se aplicaron migraciones, verificaciones ni privilegios."
   exit 0
@@ -377,9 +456,19 @@ fi
 
 if [[ "$CHECK_PENDING" == "true" ]]; then
   if [[ "$schema_exists" == "no" ]]; then
+    if [[ "$(public_object_count)" != "0" ]] && ! legacy_v1_matches; then
+      echo "Base con objetos sin ledger; no coincide con v1 canónica." >&2
+      MIGRATION_OUTCOME="migration_rejected_by_policy"
+      MIGRATION_FAILED_STAGE="legacy_schema_unrecognized"
+      exit 65
+    fi
     MIGRATION_OUTCOME="migration_pending"
     MIGRATION_FAILED_STAGE=""
-    echo "Esquema limpio pendiente."
+    if [[ "$(public_object_count)" == "0" ]]; then
+      echo "Esquema limpio pendiente."
+    else
+      echo "Esquema histórico v1 reconocido; upgrade pendiente."
+    fi
     exit 0
   fi
   if ! assert_valid_ledger; then
@@ -388,7 +477,7 @@ if [[ "$CHECK_PENDING" == "true" ]]; then
     exit 65
   fi
   shopt -s nullglob
-  for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
+  for migration in "${MIGRATION_FILES[@]}"; do
     filename="$(basename "$migration")"
     if [[ "$filename" =~ ^algocredito_upgrade_([0-9]+)(_|\.sql$) ]]; then
       version=$((10#${BASH_REMATCH[1]}))
@@ -415,20 +504,39 @@ fi
 applied_any=false
 # Versiones aplicadas en esta pasada, con su huella, para sellarlas al final.
 applied_now=()
-# Las mismas versiones, sueltas, para verificarlas al terminar.
-applied_versions=()
 
 if [[ "$schema_exists" == "no" ]]; then
-  public_objects="$("${PSQL[@]}" -Atqc \
-    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f')")"
-  [[ "$public_objects" == "0" ]] || {
-    MIGRATION_OUTCOME="migration_rejected_by_policy"
-    MIGRATION_FAILED_STAGE="fresh_install_policy_rejected"
-    echo "La base no tiene schema_migrations, pero contiene objetos en public." >&2
-    echo "No es una instalación limpia demostrable; revisión manual requerida." >&2
-    exit 65
-  }
+  public_objects="$(public_object_count)"
+  if [[ "$public_objects" != "0" ]]; then
+    if ! legacy_v1_matches; then
+      MIGRATION_OUTCOME="migration_rejected_by_policy"
+      MIGRATION_FAILED_STAGE="legacy_schema_unrecognized"
+      echo "La base contiene objetos sin ledger y no coincide con v1 canónica." >&2
+      echo "No se aplicará SQL sobre un esquema histórico desconocido." >&2
+      exit 65
+    fi
+    echo "Esquema v1 original reconocido; creando ledger con migración 002..."
+    MIGRATION_ATTEMPTED="$(basename "${MIGRATION_FILES[0]}")"
+    MIGRATION_OUTCOME="migration_sql_started"
+    MIGRATION_FAILED_STAGE="migration_sql_failed"
+    if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
+      "${PSQL[@]}" -f "${MIGRATION_FILES[0]}"; then
+      echo "Falló bootstrap histórico 002. Release no activado." >&2
+      exit 70
+    fi
+    schema_exists=yes
+    if ! assert_valid_ledger || [[ "$(ledger_version "$MIGRATION_DATABASE_URL")" != "2" ]]; then
+      MIGRATION_OUTCOME="migration_sql_failed"
+      MIGRATION_FAILED_STAGE="legacy_bootstrap_invalid"
+      echo "Bootstrap 002 no creó ledger v1-v2 válido. Release no activado." >&2
+      exit 70
+    fi
+    applied_now+=("2:$(app_migration_file_checksum "${MIGRATION_FILES[0]}")")
+    MIGRATION_APPLIED_VERSIONS+=(2)
+    MIGRATION_OUTCOME="migration_committed"
+    MIGRATION_FAILED_STAGE=""
+    applied_any=true
+  else
   echo "Restaurando baseline canónico v$BASELINE_VERSION..."
   MIGRATION_ATTEMPTED="baseline_v$(printf '%03d' "$BASELINE_VERSION")"
   MIGRATION_OUTCOME="migration_sql_started"
@@ -458,7 +566,7 @@ if [[ "$schema_exists" == "no" ]]; then
   applied_any=true
   schema_exists=yes
   # Su verificación corre con las del resto de la pasada.
-  applied_versions+=("$BASELINE_VERSION")
+  fi
 fi
 
 if ! assert_valid_ledger; then
@@ -466,9 +574,12 @@ if ! assert_valid_ledger; then
   MIGRATION_FAILED_STAGE="ledger_validation_failed"
   exit 65
 fi
-baseline_ledger_checksum="$("${PSQL[@]}" -Atqc \
-  "SELECT coalesce(checksum,'') FROM schema_migrations
-    WHERE name = 'baseline_v$(printf '%03d' "$BASELINE_VERSION")'")"
+baseline_ledger_checksum=""
+if [[ "$(ledger_has_checksum)" == "t" ]]; then
+  baseline_ledger_checksum="$("${PSQL[@]}" -Atqc \
+    "SELECT coalesce(checksum,'') FROM schema_migrations
+      WHERE name = 'baseline_v$(printf '%03d' "$BASELINE_VERSION")'")"
+fi
 if [[ -n "$baseline_ledger_checksum" \
    && "$baseline_ledger_checksum" != "$BASELINE_SCHEMA_CHECKSUM" ]]; then
   MIGRATION_OUTCOME="migration_rejected_by_policy"
@@ -488,13 +599,7 @@ fi
 # omite y el script se comporta como antes: así una base atrasada puede
 # seguir migrando hasta llegar a la 082.
 # ---------------------------------------------------------------------------
-checksums_supported="$("${PSQL[@]}" -Atqc \
-  "SELECT EXISTS (
-     SELECT 1 FROM information_schema.columns
-     WHERE table_schema = 'public'
-       AND table_name = 'schema_migrations'
-       AND column_name = 'checksum'
-   )")"
+checksums_supported="$(ledger_has_checksum)"
 
 file_checksum() {
   app_migration_file_checksum "$1"
@@ -632,7 +737,11 @@ run_one_verification() {
   return 0
 }
 
-# Verifica las versiones que se le pasen. Sin argumentos no hace nada.
+# Las verificaciones antiguas hasta v136 no comparten contrato temporal:
+# verify 094 consulta una columna creada después; verify 081 deja de ser cierta
+# después. Se verifica el esquema final y, desde v137, cada nueva versión
+# inmediatamente después de aplicarla. Así futuras verificaciones no podrán
+# depender de cambios posteriores ni quedar obsoletas sin detectarse.
 run_verifications() {
   local version padded file failures=0 announced=false
   for version in "$@"; do
@@ -679,9 +788,8 @@ if [[ "$VERIFY_ONLY" == "true" ]]; then
   MIGRATION_FAILED_STAGE="verification_failed"
   echo "Modo --verify-only: verifica únicamente versiones ya aplicadas."
   echo "No aplica migraciones, no cambia privilegios y no activa releases."
-  mapfile -t all_versions < <("${PSQL[@]}" -Atqc \
-    "SELECT version FROM schema_migrations ORDER BY version")
-  if ! assert_no_version_gaps || ! run_verifications "${all_versions[@]}"; then
+  current_version="$(ledger_version "$MIGRATION_DATABASE_URL")"
+  if ! assert_no_version_gaps || ! run_verifications "$current_version"; then
     MIGRATION_OUTCOME="verification_failed"
     exit 65
   fi
@@ -764,7 +872,7 @@ check_backward_compatible() {
 }
 
 shopt -s nullglob
-for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
+for migration in "${MIGRATION_FILES[@]}"; do
   filename="$(basename "$migration")"
   if [[ "$filename" =~ ^algocredito_upgrade_([0-9]+)(_|\.sql$) ]]; then
     version=$((10#${BASH_REMATCH[1]}))
@@ -800,20 +908,21 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
     exit 65
   fi
 
-  preflight=""
-  case "$version" in
-    22) preflight="$DATABASE_DIR/algocredito_preflight_022_identity_clients_trial.sql" ;;
-    23) preflight="$DATABASE_DIR/algocredito_preflight_023_documents_contracts_disbursement.sql" ;;
-    24) preflight="$DATABASE_DIR/algocredito_preflight_024_deployment_usernames.sql" ;;
-    110) preflight="$DATABASE_DIR/algocredito_preflight_110_definitive_plans.sql" ;;
-    111) preflight="$DATABASE_DIR/algocredito_preflight_111_algoback_annual_price.sql" ;;
-  esac
-  if [[ -n "$preflight" && -f "$preflight" ]]; then
+  preflight="${MIGRATION_PREFLIGHTS[$version]:-}"
+  if [[ -n "$preflight" ]]; then
     echo "Ejecutando preflight $(basename "$preflight")..."
     MIGRATION_OUTCOME="migration_preflight_started"
     MIGRATION_FAILED_STAGE="migration_preflight_failed"
+    # Tres diagnósticos históricos usan tablas TEMP no persistentes.
+    # PostgreSQL prohíbe CREATE TEMP en modo read-only. Los demás,
+    # incluidos los futuros, se ejecutan bajo protección del servidor.
+    preflight_command=("${PSQL[@]}")
+    case "$version" in
+      37|38|41) ;;
+      *) preflight_command+=(-c 'SET default_transaction_read_only = on') ;;
+    esac
     if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
-      "${PSQL[@]}" -f "$preflight"; then
+      "${preflight_command[@]}" -f "$preflight"; then
       echo "Preflight falló para $filename. Release no activado." >&2
       exit 65
     fi
@@ -847,11 +956,17 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
   # Se anota para sellarla al final, no aquí: la columna `checksum` puede no
   # existir todavía si la 082 aún no ha corrido en esta misma pasada.
   applied_now+=("$version:$checksum")
-  applied_versions+=("$version")
   MIGRATION_APPLIED_VERSIONS+=("$version")
   MIGRATION_OUTCOME="migration_committed"
   MIGRATION_FAILED_STAGE=""
   echo "Migración confirmada: $filename."
+  if ((version >= 137)); then
+    if ! run_verifications "$version"; then
+      MIGRATION_OUTCOME="verification_failed"
+      MIGRATION_FAILED_STAGE="verification_failed"
+      exit 65
+    fi
+  fi
   applied_any=true
 done
 
@@ -892,7 +1007,7 @@ if [[ "$checksums_supported" == "t" ]]; then
   # próximo recorrido», cada vez, para siempre. Quien lo leía acababa buscando
   # un fallo donde solo había una promesa imposible.
   versiones_con_archivo="$(
-    for archivo in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
+    for archivo in "${MIGRATION_FILES[@]}"; do
       nombre="$(basename "$archivo")"
       [[ "$nombre" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
       printf '%d,' "$((10#${BASH_REMATCH[1]}))"
@@ -930,7 +1045,7 @@ fi
 # Y se verifica lo aplicado en esta pasada, antes de tocar privilegios: si el
 # esquema no quedó como describe la migración, no tiene sentido seguir.
 MIGRATION_FAILED_STAGE="verification_failed"
-if ! run_verifications "${applied_versions[@]:-}"; then
+if ! run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"; then
   MIGRATION_OUTCOME="verification_failed"
   exit 65
 fi

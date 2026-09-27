@@ -63,3 +63,7 @@
   canónica, no DB de desarrollo.
 - SHA-256 binario, `schemaSha256` reproducible y checksum de la fila
   `baseline_vNNN` coinciden con el mismo artefacto distribuido.
+- Antes de ejecutar upgrades, archivos numerados desde 002 hasta versión
+  objetivo deben ser únicos y continuos. Una base con objetos sin ledger solo
+  se adopta si coincide con la firma canónica de v1; no se inventa huella de
+  la v1 ni del SQL anterior a 082.

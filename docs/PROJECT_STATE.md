@@ -7,7 +7,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.4**.
+- Producto / objetivo estable: **1.3.5**.
 - PostgreSQL schema: **140**.
 - Baseline: `database/algocredito_baseline_v140.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
@@ -34,12 +34,16 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | Backend performance | READY | Backend unit 885/885 |
 | Frontend | READY | Frontend unit 1010/1010; build producción |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
-| Deployment | READY | 23/23 (lista de `TESTING.md` más contratos) |
+| Deployment | READY | Instalación limpia, upgrades históricos v1/v2 a v140, 137 a 140, matriz y contratos |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
 de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).
 Integración y E2E no se reejecutaron para estos schemas.
+El flujo de despliegue reconoce v1 original por firma estructural antes de
+crear el ledger; bases sin ledger que no coinciden se rechazan. El upgrade
+v1/v2 a v140 se comprobó en PostgreSQL temporal con rol migrador. Datos
+particulares de producción siguen sujetos a preflight y backup previo.
 
 ## Decisiones funcionales vigentes
 

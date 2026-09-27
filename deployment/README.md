@@ -665,14 +665,18 @@ restaura directamente `algocredito_baseline_vNNN.backup` en una transacción.
 Fresh install registra una sola entrada `baseline_vNNN`; no recorre ni finge
 90 upgrades históricos. En una base existente:
 
-1. Se valida forma del ledger: historia continua desde 1, o baseline único más
-   upgrades reales posteriores.
-2. Solo se ejecutan upgrades pendientes, en orden numérico.
-3. Se ejecutan los preflight conocidos antes de 022, 023 y 024.
+1. Si falta ledger, solo se reconoce v1 original cuando su firma estructural
+   coincide; entonces 002 crea filas v1 y v2. Otros esquemas se rechazan.
+2. Se valida ledger y se comprueba que archivos 002 a versión objetivo sean
+   únicos y continuos antes de ejecutar SQL.
+3. Solo se ejecutan upgrades pendientes, en orden numérico. Cada preflight
+   `algocredito_preflight_NNN_*.sql` se ejecuta en modo solo lectura antes de
+   su upgrade; 037, 038 y 041 son excepciones históricas con tablas temporales
+   no persistentes.
 4. Se comprueba la huella SHA-256 de cada migración ya aplicada. Si el archivo
    cambió después de correr, el despliegue se detiene: la base no tiene ese
    cambio y este script no reejecuta migraciones.
-5. Se ejecuta la verificación de cada migración aplicada.
+5. Se verifica esquema final. Desde 137, también cada versión al aplicarla.
 6. Se comprueba que la secuencia no tenga huecos desde 1 o desde baseline.
 7. Un conflicto detiene el despliegue; nunca modifica datos para “resolverlo”.
 8. Se otorgan privilegios mínimos al rol runtime.
@@ -715,7 +719,7 @@ sudo /usr/local/lib/algocredito/migrate.sh --diagnose \
   /opt/algocredito/database/applied
 ```
 
-`--verify-only` comprueba exclusivamente versiones ya registradas. No aplica
+`--verify-only` comprueba la versión final ya registrada. No aplica
 migraciones, privilegios ni activa releases. Una tarea Ansible fallida muestra
 el resumen; no afirma que PostgreSQL quedó igual sin comparar ambas versiones.
 
@@ -726,8 +730,11 @@ demuestra equivalencia contra cadena histórica completa.
 
 Cada migración trae un `algocredito_verify_NNN_*.sql` junto a ella. Antes nadie
 los ejecutaba, y el despliegue daba por buena una migración que hubiera quedado
-a medias. Ahora `migrate.sh` corre la verificación de lo que acaba de aplicar,
-**antes** de que `deploy.sh` active el release.
+a medias. `migrate.sh` verifica la versión final **antes** de activar el
+release. Desde v137, además verifica cada nueva migración inmediatamente.
+Los verificadores históricos hasta v136 no comparten contrato temporal:
+algunos dependen de columnas futuras y otros describen reglas sustituidas.
+La matriz valida por separado la historia estructural completa.
 
 Para auditar una base ya migrada sin aplicar nada:
 
@@ -1304,8 +1311,10 @@ bash deployment/tests/fresh-install.test.sh         # instalación limpia real
 `fresh-install.test.sh` restaura baseline actual y confirma ledger único, hash,
 versión y cero datos operativos. `migration-matrix.test.sh` construye bases v55,
 v56, v81 y v91, prueba rolling/maintenance, huecos, checksum alterado, rollback
-SQL y equivalencia estructural entre baseline e historia. CI ejecuta ambas en
-PostgreSQL efímero.
+SQL y equivalencia estructural entre baseline e historia.
+`upgrade-001-current.test.sh` prueba `migrate.sh` real desde v1/v2 con rol
+migrador, firma v1, ledger, huellas y rechazo de esquemas desconocidos. CI
+ejecuta estas pruebas en PostgreSQL efímero.
 
 `deployment-contract.test.sh` no prueba comportamiento: prueba que las
 decisiones difíciles siguen tomadas. Cada aserción corresponde a algo que se

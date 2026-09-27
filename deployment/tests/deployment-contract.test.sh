@@ -148,7 +148,7 @@ DATABASE_DIR="$REPO_ROOT/database"
 # despliegue daba por buena una que hubiera quedado a medias.
 contains "$MIGRATE" "run_verifications"
 contains "$MIGRATE" "assert_no_version_gaps"
-before "$MIGRATE" 'run_verifications "${applied_versions[@]:-}"' 'Aplicando privilegios mínimos'
+before "$MIGRATE" 'run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"' 'Aplicando privilegios mínimos'
 
 # `CREATE INDEX CONCURRENTLY` no puede correr dentro de una transacción. No se
 # permite `psql -1` para upgrades. `pg_restore --single-transaction` sí es

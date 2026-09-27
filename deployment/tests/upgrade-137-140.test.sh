@@ -257,9 +257,7 @@ info "runtime: subcuenta bajo grupo sí; bajo hoja no; plantilla global y sus ro
 # --- 6. Verificación completa y repetición sin cambios. ---------------------
 run_migrate "$REPO_ROOT" --verify-only > "$WORK_DIR/verify.out" 2>&1 \
   || { cat "$WORK_DIR/verify.out" >&2; fail "--verify-only falló."; }
-for version in 138 139 140; do
-  grep -Fq "OK algocredito_verify_${version}_" "$WORK_DIR/verify.out" || fail "verify $version no pasó."
-done
+grep -Fq 'OK algocredito_verify_140_' "$WORK_DIR/verify.out" || fail 'verify 140 no pasó.'
 run_migrate "$REPO_ROOT" > "$WORK_DIR/again.out" 2>&1 \
   || { cat "$WORK_DIR/again.out" >&2; fail "la segunda ejecución falló."; }
 [[ "$(summary)" == "$LATEST|$LATEST|no_change|None" ]] || fail "segunda ejecución: $(summary)"

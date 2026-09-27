@@ -204,9 +204,9 @@ info "137: 10/100/8,33 aceptado; 8,32 y equivalente > mensual rechazados."
 # --- 5. Verificación completa y repetición sin cambios. ---------------------
 run_migrate "$REPO_ROOT" --verify-only > "$WORK_DIR/verify.out" 2>&1 \
   || { cat "$WORK_DIR/verify.out" >&2; fail "--verify-only falló con los precios nuevos."; }
-grep -Fq 'OK algocredito_verify_137_' "$WORK_DIR/verify.out" || fail "verify 137 no pasó."
-# --verify-only recorre el ledger (baseline_v136 y 137); el verify 111, que la
-# 137 adapta, se ejecuta aparte en solo lectura sobre los precios nuevos.
+grep -Fq "OK algocredito_verify_${LATEST}_" "$WORK_DIR/verify.out" || fail "verify $LATEST no pasó."
+# --verify-only comprueba la versión final. El verify 111, que la 137 adapta,
+# se ejecuta aparte en solo lectura sobre los precios nuevos.
 migrator -c 'SET default_transaction_read_only = on' \
   -f "$REPO_ROOT/database/algocredito_verify_111_algoback_annual_price.sql" >/dev/null 2>"$WORK_DIR/v111.err" \
   || fail "verify 111 no pasó tras la 137: $(cat "$WORK_DIR/v111.err")"

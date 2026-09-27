@@ -45,6 +45,20 @@ las líneas aleatorias `\\restrict`/`\\unrestrict` de `pg_restore` 17. El SHA-25
 del archivo completo se conserva sin normalización. Los baselines sustituidos
 se archivan con nombre `algocredito_baseline_vNNN_before_*`, nunca como full.
 
+Una base v1 original sin `schema_migrations` se reconoce por firma estructural
+de PostgreSQL 17, sin mirar datos. Solo entonces se aplica 002 para crear
+ledger real; cualquier otro esquema sin ledger se rechaza. Inventario de
+migraciones exige versiones numéricas únicas y continuas antes de escribir;
+preflight se descubre por versión y se ejecuta en modo solo lectura, sin lista
+cerrada en el script. Diagnósticos históricos 037, 038 y 041 usan tablas
+temporales no persistentes. Antes de v82 la columna checksum no existe; a
+partir de v82 se sellan archivos ejecutados y los ya aplicados sin huella
+quedan marcados como observados.
+Verificaciones históricas hasta v136 solo se ejecutan sobre el esquema final:
+algunas fueron escritas para versiones posteriores o quedaron obsoletas.
+Desde v137 cada nueva verificación corre inmediatamente después de su SQL,
+además de verificar la versión final antes de otorgar privilegios.
+
 ## D-008 PostgreSQL decide integridad
 
 No sustituir constraints, exclusiones, locks o RLS por validación Angular. Una
