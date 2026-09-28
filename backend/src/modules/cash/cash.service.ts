@@ -22,6 +22,7 @@ import * as limitsService from './cash-limits.service.js';
 import * as auditsService from './cash-audits.service.js';
 import * as differencesRepository from './cash-differences.repository.js';
 import * as accountingLedger from '../accounting/accounting-ledger.service.js';
+import * as operationalAccounting from '../accounting/operational-accounting.service.js';
 import {
   cashCloseSchema,
   cashConfigurationSchema,
@@ -612,6 +613,10 @@ export async function addMovement(req: Request) {
       client, auth.tenantId, sessionId, true
     );
     assertOperator(req, session);
+    if (data.expenseId && !can(req, 'accounting.journal.post')) {
+      throw controlled(403,'ACCOUNTING_EXPENSE_PAYMENT_DENIED',
+        'No tienes permiso para pagar cuentas por pagar.');
+    }
     if (!['OPEN', 'REOPENED'].includes(session.status)) {
       throw controlled(409, 'CASH_SESSION_NOT_OPERABLE', 'Esta jornada ya no admite operaciones.');
     }
@@ -643,6 +648,29 @@ export async function addMovement(req: Request) {
     if (previo) {
       return { ...previo, amount: money(previo.amount), idempotentReplay: true };
     }
+    let bankGlAccountId: string | null = null;
+    let cashGlAccountId: string | null = null;
+    if (data.bankAccountId) {
+      const selectedBank = await client.query(
+        `SELECT gl_account_id FROM accounting_bank_accounts
+          WHERE tenant_id=$1 AND id=$2 AND branch_id=$3 AND currency=$4 AND is_active`,
+        [auth.tenantId,data.bankAccountId,session.branch_id,session.currency]
+      );
+      if (!selectedBank.rowCount) throw controlled(422,'ACCOUNTING_BANK_ACCOUNT_INVALID',
+        'El banco no corresponde a la sucursal y moneda de esta caja.');
+      bankGlAccountId=selectedBank.rows[0].gl_account_id;
+      const role=await client.query(
+        `SELECT account_id FROM accounting_account_roles
+          WHERE tenant_id=$1 AND role_code='CASHIER_CASH_CONTROL' AND currency=$2
+            AND status='ACTIVE' AND (branch_id=$3 OR branch_id IS NULL)
+          ORDER BY branch_id NULLS LAST LIMIT 1`,
+        [auth.tenantId,session.currency,session.branch_id]
+      );
+      if (!role.rowCount) throw controlled(409,'ACCOUNTING_CASH_ROLE_UNMAPPED',
+        'Falta cuenta contable de caja.');
+      cashGlAccountId=role.rows[0].account_id;
+    }
+
     const assignedCashierId = await cashiersRepository.assignedCashierForRegister(
       client, auth.tenantId, session.cash_register_id,
       String(session.operational_date).slice(0, 10)
@@ -733,6 +761,7 @@ export async function addMovement(req: Request) {
       evidenceUrls: data.evidenceUrls,
       actorId: auth.userId,
       idempotencyKey: data.idempotencyKey,
+      bankAccountId: data.bankAccountId ?? null,
       sequenceCode: null
     });
     // Dos peticiones simultáneas con la misma clave: la segunda espera a que
@@ -776,7 +805,27 @@ export async function addMovement(req: Request) {
       : data.movementType === 'WITHDRAWAL' && data.direction === 'INFLOW'
         ? 'BANK_WITHDRAWAL'
         : data.direction === 'INFLOW' ? 'CASH_INFLOW' : 'CASH_OUTFLOW';
-    await accountingLedger.recordAccountingEvent(client, {
+    if (data.expenseId) {
+      await operationalAccounting.settleExpenseWithCashMovement(client, {
+        tenantId: auth.tenantId, actorId: auth.userId, expenseId: data.expenseId,
+        cashMovementId: current.id,
+        businessDate: String(session.operational_date).slice(0, 10),
+        idempotencyKey: data.idempotencyKey, branchId: session.branch_id
+      });
+    } else if (bankGlAccountId && cashGlAccountId) {
+      await accountingLedger.recordExplicitAccountingEvent(client, {
+        tenantId:auth.tenantId,operationType:movementOperationType,
+        sourceType:'cash_movement',sourceId:current.id,branchId:session.branch_id,
+        currency:session.currency,amount:String(data.amount),
+        operationalDate:String(session.operational_date).slice(0,10),
+        description:`${data.category}: ${data.reason}`,actorId:auth.userId,
+        lines:movementOperationType==='BANK_DEPOSIT'
+          ? [{accountId:bankGlAccountId,direction:'DEBIT',amount:String(data.amount)},
+             {accountId:cashGlAccountId,direction:'CREDIT',amount:String(data.amount)}]
+          : [{accountId:cashGlAccountId,direction:'DEBIT',amount:String(data.amount)},
+             {accountId:bankGlAccountId,direction:'CREDIT',amount:String(data.amount)}]
+      });
+    } else await accountingLedger.recordAccountingEvent(client, {
       tenantId: auth.tenantId,
       operationType: movementOperationType,
       sourceType: 'cash_movement',
@@ -908,7 +957,11 @@ export async function reverseMovement(req: Request) {
       : previous.movement_type === 'WITHDRAWAL' && previous.direction === 'INFLOW'
         ? 'BANK_WITHDRAWAL'
         : previous.direction === 'INFLOW' ? 'CASH_INFLOW' : 'CASH_OUTFLOW';
-    await accountingLedger.reverseAccountingEvent(client, {
+    const expenseReversed = await operationalAccounting.reverseCashExpensePayment(client, {
+      tenantId: auth.tenantId, actorId: auth.userId, cashMovementId: movementId,
+      businessDate: String(session.operational_date).slice(0, 10), reason: data.reason
+    });
+    if (!expenseReversed) await accountingLedger.reverseAccountingEvent(client, {
       tenantId: auth.tenantId,
       operationType: reversedOperationType,
       sourceType: 'cash_movement',

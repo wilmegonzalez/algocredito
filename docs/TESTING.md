@@ -37,6 +37,7 @@ bash deployment/tests/migrate-empty-database.test.sh
 bash deployment/tests/upgrade-001-current.test.sh
 bash deployment/tests/upgrade-136-137.test.sh
 bash deployment/tests/upgrade-137-140.test.sh
+bash deployment/tests/upgrade-140-141.test.sh
 bash deployment/tests/fresh-install-pgss.test.sh
 bash deployment/tests/restore-extensions.test.sh
 bash deployment/tests/migration-matrix.test.sh

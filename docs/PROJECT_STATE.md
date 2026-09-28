@@ -1,6 +1,6 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-26**
+**Última actualización: 2026-09-27**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
@@ -8,10 +8,10 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 ## Línea estable
 
 - Producto / objetivo estable: **1.3.5**.
-- PostgreSQL schema: **140**.
-- Baseline: `database/algocredito_baseline_v140.backup`.
+- PostgreSQL schema: **141**.
+- Baseline: `database/algocredito_baseline_v141.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **140**.
+- `EXPECTED_SCHEMA_VERSION`: **141**.
 
 ## Stack
 
@@ -34,12 +34,17 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | Backend performance | READY | Backend unit 885/885 |
 | Frontend | READY | Frontend unit 1010/1010; build producción |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
-| Deployment | READY | Instalación limpia, upgrades históricos v1/v2 a v140, 137 a 140, matriz y contratos |
+| Deployment | READY | Instalación limpia v141, upgrade 140→141 y matriz histórica/checksums |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
 de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).
 Integración y E2E no se reejecutaron para estos schemas.
+Schema 141 pasó backend build y 48 pruebas unitarias dirigidas, 43 pruebas de
+PostgreSQL (incluidos gastos/Caja/nómina/conciliación) con rol sin BYPASSRLS,
+frontend typecheck/build y 13 pruebas dirigidas,
+baseline canónico, instalación limpia, upgrade 140→141 y matriz histórica.
+No se reejecutó la suite E2E completa.
 El flujo de despliegue reconoce v1 original por firma estructural antes de
 crear el ledger; bases sin ledger que no coinciden se rechazan. El upgrade
 v1/v2 a v140 se comprobó en PostgreSQL temporal con rol migrador. Datos
@@ -76,12 +81,28 @@ particulares de producción siguen sujetos a preflight y backup previo.
   provisión, castigo con maker-checker, recuperación), roles contables
   semánticos, plantilla `RD_LENDING_SME` 2026.2 (97 cuentas), política
   contable versionada por empresa y conciliación cartera vs mayor.
-- Baseline v140 se genera desde historia canónica, no desde DB de trabajo, y
+- Schema 141: gastos y cuentas por pagar, pagos bancarios de gastos y nómina,
+  mapeo de bancos a cuentas reales, dimensiones operativas y conciliación
+  bancaria sobre el mayor. Caja integra gasto autorizado y traslado a banco
+  sin reconocer ingreso o gasto por la transferencia.
+- La liquidación automática de nómina con adelantos queda bloqueada hasta
+  disponer de un desembolso contable de adelantos y su compensación.
+- Baseline v141 se genera desde historia canónica, no desde DB de trabajo, y
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
 
+## Bloqueo externo para pago web en producción
+
+- El modal de AlgoBack abre en `https://credito.algoback.com`. Confirmar el
+  origen HTTPS de la web de AlgoCrédito (`WEB_URL` de producción), autorizarlo
+  en AlgoBack y realizar prueba end to end con aprobación para cualquier cobro real.
+
 ## Pendientes conocidos no bloqueantes
+
+- Registro público sin RNC ni cédula sigue sujeto al contrato de identidad
+  `PERSON/CEDULA` o `COMPANY/RNC`; requiere decisión de producto y nueva
+  migración si se desea abrirlo a extranjeros.
 
 - `GET /reports` devuelve catálogo grande de clientes (~20k / 1.6 MB).
 - Banco de mora sin paginación.

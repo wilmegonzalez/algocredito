@@ -56,12 +56,13 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private expiryTimer: number | null = null;
   private destroyed = false;
   private generation = 0;
+  private newMethodId: number | null = null;
+  private previousMethodIds = new Set<number>();
 
   cardNumber = '';
   expiration = '';
   cvc = '';
   cardholderName = '';
-  markDefault = true;
 
   ngOnInit(): void { this.loadHistory(); }
 
@@ -96,7 +97,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     const card = {
       cardNumber: this.cardNumber.replace(/\s+/g, ''), expiration: this.expiration,
       cvc: this.cvc, nombreTarjetahabiente: this.cardholderName.trim(),
-      marcarPredeterminado: this.markDefault,
+      marcarPredeterminado: true,
       browserInfo: {
         language: navigator.language,
         colorDepth: screen.colorDepth,
@@ -106,6 +107,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
     };
     try {
+      this.previousMethodIds = new Set(this.methods.map(method => method.id));
+      this.newMethodId = null;
       const result = await this.remote.addPaymentMethod(card);
       this.clearCardFields();
       await this.handleAddResult(result);
@@ -192,6 +195,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private async handleAddResult(result: AddCardResult): Promise<void> {
     if (!result.requiresThreeDs) {
+      this.newMethodId = result.paymentMethod.id;
       await this.approved();
       return;
     }
@@ -205,6 +209,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       this.schedulePoll();
       return;
     }
+    if (result.paymentMethod) this.newMethodId = result.paymentMethod.id;
     if (result.state === 'aprobada') { await this.approved(); return; }
     if (result.state === 'rechazada') { this.rejected(); return; }
     if (result.step && result.frameUrl) this.showFrame(result.step, result.frameUrl);
@@ -242,6 +247,13 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.stopPolling();
     this.clearExpiryTimer();
     this.clearFrame();
+    try {
+      const methods = await this.remote.listPaymentMethods();
+      const added = this.newMethodId ?? methods.find(method => !this.previousMethodIds.has(method.id))?.id;
+      if (!added) throw new AlgoBackPaymentApiError('METHOD_INVALID');
+      await this.remote.makeDefault(added);
+      this.methods = await this.remote.listPaymentMethods();
+    } catch (error) { this.fail(error, true); return; }
     this.remote.clear();
     this.state = 'approved';
     try { await firstValueFrom(this.api.reconcileAlgoBackBilling()); }
@@ -278,6 +290,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private cleanupSensitiveState(): void {
+    this.newMethodId = null;
+    this.previousMethodIds.clear();
     this.generation++;
     this.stopPolling();
     this.clearExpiryTimer();

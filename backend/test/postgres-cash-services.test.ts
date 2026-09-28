@@ -429,6 +429,49 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
     assert.equal(await expectedCash(f, sessionId), '210000.00');
   });
 
+  await t.test('3b. depósito y gasto autorizado usan cuentas reales y no duplican el gasto', async () => {
+    const operations=await import('../src/modules/accounting/operational-accounting.service.js');
+    const account=async(code:string)=>(await q(f,
+      `SELECT id FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code=$2`,
+      [f.tenantId,code])).rows[0].id as string;
+    const date=(await q(f,`SELECT operational_date::text AS d FROM cash_sessions
+      WHERE tenant_id=$1 AND id=$2`,[f.tenantId,sessionId])).rows[0].d as string;
+    const bank=await withBranch(f,async()=>operations.createBankAccount(owner(f,{
+      branchId:f.branchId,name:'Banco de caja',currency:f.currency,
+      glAccountId:await account('1120')
+    })));
+    const deposit=await withBranch(f,()=>cashService.addMovement(owner(f,{
+      movementType:'DEPOSIT',direction:'OUTFLOW',category:'Depósito bancario',amount:2000,
+      reason:'Traspaso de caja a banco',bankAccountId:bank!.id,evidenceUrls:[],
+      denominationLines:[note(f,'2000.00',1)],idempotencyKey:randomUUID()
+    },{sessionId})));
+    assert.deepEqual(await journalLines(f,'cash_movement',deposit.id),[
+      'DEBIT 1120 2000.00','CREDIT 1105 2000.00']);
+    await withBranch(f,()=>cashService.reverseMovement(owner(f,{reason:'Prueba de reverso'},
+      {movementId:deposit.id})));
+    const expense=await withBranch(f,async()=>operations.createExpense(owner(f,{
+      branchId:f.branchId,businessDate:date,currency:f.currency,
+      description:'Gasto autorizado de prueba',expenseAccountId:await account('5300'),
+      payableAccountId:await account('2100'),baseAmount:'2000.00',
+      idempotencyKey:randomUUID()
+    })));
+    const cashPayment=await withBranch(f,()=>cashService.addMovement(owner(f,{
+      movementType:'AUTHORIZED_EXPENSE',direction:'OUTFLOW',category:'Gasto autorizado',
+      amount:2000,reason:'Pago de factura de prueba',expenseId:expense.id,
+      evidenceUrls:[],denominationLines:[note(f,'2000.00',1)],idempotencyKey:randomUUID()
+    },{sessionId})));
+    const paymentId=(await q(f,`SELECT id FROM accounting_operational_expense_payments
+      WHERE tenant_id=$1 AND cash_movement_id=$2`,[f.tenantId,cashPayment.id])).rows[0].id as string;
+    assert.deepEqual(await journalLines(f,'operational_expense_payment',paymentId),[
+      'DEBIT 2100 2000.00','CREDIT 1105 2000.00']);
+    assert.equal(await journal(f,'cash_movement',cashPayment.id),null);
+    await withBranch(f,()=>cashService.reverseMovement(owner(f,{reason:'Reverso de gasto'},
+      {movementId:cashPayment.id})));
+    assert.equal((await q(f,`SELECT status FROM accounting_operational_expenses
+      WHERE tenant_id=$1 AND id=$2`,[f.tenantId,expense.id])).rows[0].status,'PENDING');
+    assert.equal(await expectedCash(f,sessionId),'210000.00');
+  });
+
   // =========================================================================
   // 4. Cobros: efectivo y su anulación, bancario, tarjeta
   // =========================================================================

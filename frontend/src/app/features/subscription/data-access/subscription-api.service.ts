@@ -34,6 +34,12 @@ export class SubscriptionApiService extends ApiClient {
     );
   }
 
+  chargeFirstSubscription(operationId: string) {
+    return this.http.post<{ paymentId?: number; outcome?: 'APPROVED' | 'DECLINED' }>(
+      `${this.base}/subscription/billing/charge-first`, { operationId }
+    );
+  }
+
   algoBackPayments() {
     return this.http.get<AlgoBackPaymentHistory>(
       `${this.base}/subscription/billing/payments?page=1`

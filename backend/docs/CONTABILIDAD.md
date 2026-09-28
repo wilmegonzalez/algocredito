@@ -14,11 +14,11 @@ efectivo, transferencias, devoluciones, sobrantes, faltantes, depósitos y
 retiros bancarios, y cierres— genera un evento contable dentro de la misma
 transacción PostgreSQL que la confirma.
 
-El motor es genérico y desacoplado: Caja, Pagos y Préstamos solo declaran
-*"ocurrió esta operación, en esta sucursal, por este monto, referenciando
-este registro"*. Ninguno de esos módulos conoce cuentas ni asientos. Toda la
-resolución de qué cuenta debitar y cuál acreditar vive en el catálogo y el
-mapeo, configurables por tenant. Esto permite que AlgoCredito tenga
+El motor comparte hechos, períodos y diario entre módulos. Caja, Pagos y
+Préstamos declaran el origen y la operación; los casos nuevos de banco y gasto
+usan además las cuentas explícitas que el contable vinculó al banco, gasto,
+impuesto, retención o cuenta por pagar. El backend verifica cada cuenta y
+PostgreSQL asegura el cuadre y la unicidad. Esto permite que AlgoCredito tenga
 contabilidad interna hoy y, más adelante, exporte hacia un sistema externo
 sin tocar ningún módulo operativo.
 
@@ -448,3 +448,27 @@ reconocido sin asentar (hechos sin cuenta) y sin explicar (asientos manuales
 sobre la cartera, mapeos a otra cuenta, líneas sin préstamo). `…/loans` lista
 los préstamos con diferencia y `…/loans/:loanId` baja hasta las líneas, los
 ajustes y los hechos pendientes. Interfaz: Contabilidad → Cartera.
+## Operaciones y conciliación bancaria (141)
+
+`accounting_bank_accounts` vincula cada banco operativo con una hoja real del
+mayor (activo, débito, posteable) y una sucursal/moneda. El mapeo es inmutable
+en su cuenta y alcance. Caja usa el banco seleccionado para depósitos y retiros:
+Dr Banco / Cr Caja y Dr Caja / Cr Banco; nunca toca ingresos ni gastos.
+
+`accounting_operational_expenses` registra gasto o activo con impuestos y
+retenciones en líneas separadas. El pago directo acredita Banco; el pendiente
+acredita cuentas por pagar. `accounting_operational_expense_payments` cancela
+la obligación contra Banco o Caja. Un `AUTHORIZED_EXPENSE` de Caja exige el
+gasto pendiente y produce solo el asiento de pago, no otro gasto.
+
+`accounting_payroll_payments` cancela el neto devengado de una nómina aprobada
+contra Banco. Un período con adelantos queda bloqueado hasta modelar su
+desembolso y compensación contables; cerrar el período no equivale a pagarlo.
+
+`accounting_bank_reconciliations` registra fecha, saldo del extracto y estado;
+sus líneas vinculan referencias y fechas bancarias a líneas del diario. El
+reporte muestra saldo GL, movimientos registrados/conciliados y diferencia.
+Solo se cierra con saldo igual y todas las líneas hasta esa fecha conciliadas.
+Mientras está abierta se puede retirar una coincidencia errónea con auditoría.
+Una conciliación cerrada bloquea esas correcciones y los asientos bancarios
+retroactivos. Los hechos y pagos conservan origen → evento → diario.

@@ -22,6 +22,26 @@
             <option value="OUTFLOW">Salida</option>
           </select>
         </label>
+        @if (draft.movementType === 'AUTHORIZED_EXPENSE') {
+          <label class="full">Cuenta por pagar *
+            <select name="expenseId" [(ngModel)]="draft.expenseId" (ngModelChange)="selectExpense()" required>
+              <option value="">Selecciona un gasto pendiente</option>
+              @for (expense of pendingExpenses; track expense.id) {
+                <option [value]="expense.id">{{ expense.description }} · {{ expense.currency }} {{ expense.amountDue }}</option>
+              }
+            </select>
+            @if (!pendingExpenses.length) { <small>Registra primero el gasto pendiente en Contabilidad → Operaciones.</small> }
+          </label>
+        }
+        @if ((draft.movementType === 'DEPOSIT' && draft.direction === 'OUTFLOW') || (draft.movementType === 'WITHDRAWAL' && draft.direction === 'INFLOW')) {
+          <label class="full">Cuenta bancaria *
+            <select name="bankAccountId" [(ngModel)]="draft.bankAccountId" required>
+              <option value="">Selecciona banco</option>
+              @for (bank of banks; track bank.id) { <option [value]="bank.id">{{ bank.name }} · {{ bank.glAccountCode }}</option> }
+            </select>
+            @if (!banks.length) { <small>Vincula el banco en Contabilidad → Operaciones.</small> }
+          </label>
+        }
         <label>Categoría *<input name="category" [(ngModel)]="draft.category" required minlength="2" maxlength="80"></label>
         <label>Monto *<input name="amount" type="number" [(ngModel)]="draft.amount" required min="0.01" step="0.01"></label>
         <label class="full">Motivo *<textarea name="reason" [(ngModel)]="draft.reason" required minlength="3"></textarea></label>

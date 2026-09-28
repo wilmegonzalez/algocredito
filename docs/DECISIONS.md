@@ -59,6 +59,15 @@ algunas fueron escritas para versiones posteriores o quedaron obsoletas.
 Desde v137 cada nueva verificación corre inmediatamente después de su SQL,
 además de verificar la versión final antes de otorgar privilegios.
 
+## D-008 Contabilidad operativa y conciliación bancaria
+
+Caja, banco, gasto y nómina se asientan en el mayor común mediante hechos con
+origen único; el movimiento físico no crea un segundo asiento de gasto.
+Cada banco operativo se vincula a una hoja contable de activo real e inmutable.
+Conciliaciones cerradas impiden asientos bancarios retroactivos hasta su fecha.
+El pago automático de nóminas con adelantos se rechaza mientras no exista un
+hecho contable de desembolso y compensación de esos adelantos.
+
 ## D-008 PostgreSQL decide integridad
 
 No sustituir constraints, exclusiones, locks o RLS por validación Angular. Una
@@ -139,3 +148,11 @@ costo amortizado completo no exige cambiar el modelo. Una reestructuración no
 inventa ingreso: lo capitalizado no reconocido queda por realizar. El castigo
 usa primero la provisión y exige dos personas; lo cobrado después es
 recuperación.
+
+## D-015 Primer cobro web con AlgoBack
+
+Solo el propietario pide el primer cargo inmediato mediante acción explícita.
+Backend comprueba suscripción activa, tarjeta recurrente, ausencia de cobro
+aprobado y fecha automática todavía futura en RD. El comando usa operación
+durable: reintentos conservan su Idempotency-Key; un primer cargo aprobado o
+pendiente impide crear otro. Renovaciones y e-CF quedan en AlgoBack.

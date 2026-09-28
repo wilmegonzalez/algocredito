@@ -50,6 +50,12 @@ test('respuesta válida con los cuatro planes del contrato real', () => {
   );
 });
 
+test('acepta_sin_rnc viene de AlgoBack y debe ser booleano en cada plan', () => {
+  assert.equal(parse(mutated(value => { value.data[0].acepta_sin_rnc = false; })), true);
+  assert.equal(parse(mutated(value => { value.data[0].acepta_sin_rnc = 'true'; })), false);
+  assert.equal(parse(mutated(value => { delete value.data[0].acepta_sin_rnc; })), false);
+});
+
 test('el mapper traduce al modelo interno sin pedírselo a AlgoBack', () => {
   const [esencial, , , empresarial] = algoBackPlansContractFixture().data;
   assert.deepEqual(toInternalPlan(esencial!), {

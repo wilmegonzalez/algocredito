@@ -434,6 +434,53 @@ export async function recordAccountingEvent(
   return { posted: true, entryId, eventId: event.id };
 }
 
+/**
+ * Hechos operativos con más de dos líneas (gasto, impuesto y retención).
+ * Usa el mismo evento, período, diario, cuadre e idempotencia que Caja.
+ * Las cuentas y su clase se validan por el servicio de origen y por PostgreSQL.
+ */
+export async function recordExplicitAccountingEvent(
+  client: PoolClient,
+  input: RecordAccountingEventInput & {
+    lines: Array<{ accountId: string; direction: 'DEBIT' | 'CREDIT'; amount: string }>;
+  }
+): Promise<RecordAccountingEventResult> {
+  const amount = minorToMoneyText(moneyToMinor(input.amount));
+  if (moneyToMinor(amount) <= 0n || input.lines.length < 2) {
+    throw new Error('ACCOUNTING_EXPLICIT_LINES_INVALID');
+  }
+  let debits = 0n;
+  let credits = 0n;
+  for (const line of input.lines) {
+    const minor = moneyToMinor(line.amount);
+    if (minor <= 0n) throw new Error('ACCOUNTING_EXPLICIT_LINES_INVALID');
+    if (line.direction === 'DEBIT') debits += minor;
+    else credits += minor;
+  }
+  if (debits !== credits || debits !== moneyToMinor(amount)) {
+    throw new Error('ACCOUNTING_EXPLICIT_LINES_UNBALANCED');
+  }
+  const event = await repository.upsertEvent(client, {
+    tenantId: input.tenantId, branchId: input.branchId,
+    operationType: input.operationType, sourceType: input.sourceType, sourceId: input.sourceId,
+    businessDate: input.operationalDate, currency: input.currency, amount,
+    description: input.description,
+    idempotencyKey: idempotencyKeyFor(input.operationType, input.sourceType, input.sourceId),
+    controlRole: null, reversalOfEventId: null, actorId: input.actorId
+  });
+  if (event.sourceId !== input.sourceId || event.operationType !== input.operationType
+      || moneyToMinor(event.amount) !== moneyToMinor(amount)) {
+    throw new Error('ACCOUNTING_EVENT_IDEMPOTENCY_CONFLICT');
+  }
+  const done = settled(event);
+  if (done) return done;
+  const { entryId } = await postEvent(client, event, {
+    tenantId: input.tenantId, entryKind: 'POSTING', actorId: input.actorId,
+    lines: input.lines.map((line) => ({ ...line, branchId: input.branchId }))
+  });
+  return { posted: true, entryId, eventId: event.id };
+}
+
 export interface RecordAllocatedAccountingEventInput extends RecordAccountingEventInput {
   /**
    * Cuenta que recibe el dinero: el medio de cobro. Un hecho sin medio de

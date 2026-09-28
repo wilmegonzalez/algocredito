@@ -144,6 +144,18 @@ export async function readSubscriptionLink(client: PoolClient, tenantId: string)
   return result.rows[0] ?? null;
 }
 
+export async function conflictingFirstCharge(client:PoolClient,input:{
+  tenantId:string;subscriptionLinkId:string;operationId:string;
+}):Promise<boolean> {
+  const result=await client.query(
+    `SELECT 1 FROM algoback_operations WHERE tenant_id=$1
+       AND subscription_link_id=$2 AND command='CHARGE_SUBSCRIPTION'
+       AND id<>$3 AND status IN ('IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED','SUCCEEDED')
+     LIMIT 1`,[input.tenantId,input.subscriptionLinkId,input.operationId]
+  );
+  return Boolean(result.rowCount);
+}
+
 export async function planIntent(client: PoolClient, input: {
   tenantId: string; localPlanId: string; cycle: 'MONTHLY' | 'YEARLY';
 }): Promise<{externalPlan:ExternalPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string}> {
@@ -186,7 +198,8 @@ export async function markSubscriptionCreating(client:PoolClient,input:{
 
 export async function saveCreatedSubscription(client:PoolClient,input:{
   tenantId:string;externalSubscriptionId:number;externalTenantId:number;
-  response:AlgoBackResponse<'CREATE_SUBSCRIPTION'>['data'];correlationId:string;
+  response:Pick<AlgoBackResponse<'CREATE_SUBSCRIPTION'>['data'],
+    'plan'|'ciclo'|'estado'|'monto'|'moneda'|'proximo_cobro'>;correlationId:string;
 }):Promise<void> {
   const changed=await client.query(
     `UPDATE algoback_subscription_links link SET
@@ -225,6 +238,26 @@ export async function markSubscriptionFailure(client:PoolClient,input:{
   );
   await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_PROVISIONING_FAILED',
     input.status,{stage:input.stage,code:input.code});
+}
+
+export async function rejectPlanChange(client:PoolClient,input:{
+  tenantId:string;code:string;correlationId:string;
+}):Promise<void> {
+  await client.query(
+    `UPDATE algoback_subscription_links SET pending_plan=NULL,pending_cycle=NULL,
+       pending_apply=NULL,last_stage='CHANGE_PLAN_REJECTED',last_error_code=$2,
+       provisioning_status=CASE WHEN masked_recurring_card IS NULL
+         THEN 'PAYMENT_SETUP_PENDING' ELSE 'READY' END
+     WHERE tenant_id=$1`,[input.tenantId,input.code]
+  );
+  await client.query(
+    `UPDATE algoback_tenant_links SET last_stage='CHANGE_PLAN_REJECTED',
+       last_error_code=$2,provisioning_status=(SELECT provisioning_status
+         FROM algoback_subscription_links WHERE tenant_id=$1)
+     WHERE tenant_id=$1`,[input.tenantId,input.code]
+  );
+  await auditTransition(client,input.tenantId,input.correlationId,
+    'ALGOBACK_PLAN_CHANGE_REJECTED',input.code,{});
 }
 
 export async function saveSubscriptionProjection(client:PoolClient,input:{

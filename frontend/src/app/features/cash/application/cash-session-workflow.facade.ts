@@ -377,6 +377,13 @@ export class CashSessionWorkflowFacade {
     const movementScope = `cash-movement:${this.detail.session.id}`;
     this.cashApi.addCashMovement(this.detail.session.id, {
       ...this.movementDraft,
+      expenseId: this.movementDraft.movementType === 'AUTHORIZED_EXPENSE'
+        ? this.movementDraft.expenseId : undefined,
+      bankAccountId: (this.movementDraft.movementType === 'DEPOSIT'
+          && this.movementDraft.direction === 'OUTFLOW')
+        || (this.movementDraft.movementType === 'WITHDRAWAL'
+          && this.movementDraft.direction === 'INFLOW')
+        ? this.movementDraft.bankAccountId : undefined,
       amount: Number(this.movementDraft.amount),
       denominationLines,
       idempotencyKey: this.keys.keyFor(movementScope)

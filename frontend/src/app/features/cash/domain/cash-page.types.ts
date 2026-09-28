@@ -101,6 +101,8 @@ export interface CashMovementForm {
   category: string;
   amount: number | null;
   reason: string;
+  expenseId?: string;
+  bankAccountId?: string;
   evidenceUrls: string[];
   denominationLines: CashDenominationEntry[];
   /** Excepción ya autorizada que permite exceder el límite configurado. */

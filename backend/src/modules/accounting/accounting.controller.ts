@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import * as service from './accounting.service.js';
 import * as journal from './accounting-journal.service.js';
 import * as loans from './loan-accounting.service.js';
+import * as operational from './operational-accounting.service.js';
 
 const handler = (
   callback: (req: Parameters<RequestHandler>[0]) => Promise<unknown>,
@@ -15,6 +16,19 @@ const handler = (
 };
 
 export const getAccounts = handler(service.listAccounts);
+export const getBankAccounts = handler(operational.listBankAccounts);
+export const postBankAccount = handler(operational.createBankAccount, 201);
+export const getOperationalExpenses = handler(operational.listExpenses);
+export const postOperationalExpense = handler(operational.createExpense, 201);
+export const postOperationalExpenseBankPayment = handler(operational.payExpenseFromBank, 201);
+export const getPayrollPayables = handler(operational.listPayrollPayables);
+export const postPayrollBankPayment = handler(operational.payPayrollFromBank, 201);
+export const getBankReconciliations = handler(operational.listBankReconciliations);
+export const postBankReconciliation = handler(operational.createBankReconciliation, 201);
+export const getBankReconciliation = handler(operational.getBankReconciliation);
+export const postBankReconciliationMatch = handler(operational.matchBankMovement, 201);
+export const deleteBankReconciliationMatch = handler(operational.unmatchBankMovement);
+export const postBankReconciliationClose = handler(operational.closeBankReconciliation);
 export const postAccount = handler(service.createAccount, 201);
 export const patchAccount = handler(service.updateAccount);
 export const deleteAccount = handler(service.deleteAccount);

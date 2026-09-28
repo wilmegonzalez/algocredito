@@ -76,6 +76,16 @@ export const postPlanSubscription: RequestHandler = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+export const postFirstAlgoBackCharge: RequestHandler = async (req,res,next) => {
+  try {
+    requireAlgoBackBilling();
+    const data=z.object({operationId:z.string().uuid()}).strict().parse(req.body);
+    res.json(await new AlgoBackProvisioningService().chargeFirstSubscription({
+      tenantId:authOf(req).tenantId,operationId:data.operationId
+    }));
+  } catch (error) { next(error); }
+};
+
 export const postPlanCancellation: RequestHandler = async (req, res, next) => {
   try {
     requireAlgoBackBilling();

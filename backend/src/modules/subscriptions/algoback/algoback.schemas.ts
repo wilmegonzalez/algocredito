@@ -7,9 +7,8 @@ export const contextSchema = z.object({ correlationId: z.string().uuid(), tenant
 export const emptyBodySchema = z.object({}).strict();
 export const createCustomerSchema = z.object({
   nombre: z.string().trim().min(1).max(200),
-  /* Opcional: persona física y empresa sin RNC se dan de alta igual. */
-  rnc: z.string().regex(/^\d{9}$/).optional(),
-  email_notificaciones: z.string().email().optional()
+  rnc: z.string().max(100),
+  email_notificaciones: z.string().email()
 }).strict();
 export const externalPlanSchema = z.enum(EXTERNAL_PLAN_CODES);
 export const commercialModuleSchema = z.enum([
@@ -80,6 +79,7 @@ const price = decimal.positive().max(9_999_999_999.99)
   .refine(value => Math.abs(value * 100 - cents(value)) < 1e-6, 'ALGOBACK_PLAN_PRICE_PRECISION');
 const catalogPlanSchema = z.object({
   codigo: externalPlanSchema,
+  acepta_sin_rnc: z.boolean(),
   nombre: z.string().trim().min(1).max(120),
   moneda: z.literal('USD'),
   precios: z.object({
@@ -150,16 +150,20 @@ const catalogDataSchema = z.array(catalogPlanSchema).length(EXTERNAL_PLAN_CODES.
 export const responseSchemas = {
   GET_PLANS: z.object({ success: z.literal(true), data: catalogDataSchema }).strict(),
   GET_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
-    suscripcion_id: externalIdSchema, cliente: z.string().trim().min(1).max(200).optional(),
+    suscripcion_id: externalIdSchema, tenant_id: externalIdSchema.optional(),
+    cliente: z.string().trim().min(1).max(200).optional(),
     estado: externalStateSchema, plan: externalPlanSchema, ciclo: externalCycleSchema,
     monto: decimal, moneda: z.literal('USD'), proximo_cobro: date.nullable(),
     tarjeta_recurrente: maskedCard.nullable().optional(),
+    intentos_cobro_fallidos: z.number().int().nonnegative().optional(),
+    ultimo_error_cobro: z.string().max(500).nullable().optional(),
     pagos_recientes: z.array(payment).max(20).optional()
   }) }),
   GET_PAYMENTS: z.object({ success: z.literal(true), data: z.array(payment), paginacion: pagination }),
   CREATE_CUSTOMER: z.object({ success: z.literal(true), data: z.object({
     tenant_id: externalIdSchema, nombre: z.string().trim().min(1).max(200).optional(),
-    rnc: z.string().regex(/^\d{9}$/).optional()
+    rnc: z.string().max(100).optional(),
+    sin_rnc: z.boolean().optional(), existia: z.boolean().optional()
   }) }),
   CREATE_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, tenant_id: externalIdSchema,

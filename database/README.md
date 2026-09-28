@@ -260,7 +260,12 @@ y `psql`.
   (`accounting_chart_template_roles`), a la que pasan las empresas existentes.
   El cierre concilia la cartera sin los préstamos castigados. El baseline
   conserva la asignación de roles de la plantilla.
-- Baseline vigente: **140**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_141_operational_accounting.sql` y su verify: bancos
+  mapeados al mayor, gastos e impuestos/retenciones separados, cuentas por
+  pagar y pagos, pago bancario de nómina, dimensiones y conciliación bancaria.
+  Las versiones 001–140 permanecen inmutables; el upgrade 141 reemplaza solo
+  las guardas vigentes que requieren reconocer nuevos hechos.
+- Baseline vigente: **141**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
@@ -364,9 +369,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v140.backup.sha256
+sha256sum --check algocredito_baseline_v141.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v140.backup
+  --dbname=algocredito algocredito_baseline_v141.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

@@ -108,6 +108,12 @@ export interface AlgoBackBillingOverview {
   currency?: string | null;
   nextBillingOn?: string | null;
   recurringCard?: string | null;
+  chargeStatus?: {
+    failedAttempts: number | null;
+    lastError: string | null;
+    lastPaymentStatus: string | null;
+  } | null;
+  canChargeNow?: boolean;
   pendingChange?: {
     plan: string;
     cycle: string | null;

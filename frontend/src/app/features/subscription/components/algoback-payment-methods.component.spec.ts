@@ -86,6 +86,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('4111111111111111');
     expect(page.cardNumber).toBe(''); expect(page.cvc).toBe('');
     expect(api.reconcileAlgoBackBilling).toHaveBeenCalled();
+    expect(remote.makeDefault).toHaveBeenCalledOnceWith(31);
     expect(page.state).toBe('approved');
   });
 
@@ -106,6 +107,22 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     await Promise.all([page.onThreeDsFrameLoad(), page.onThreeDsFrameLoad()]);
     expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
     page.close();
+  });
+
+  it('tras 3DS aprobado marca siempre la tarjeta nueva como recurrente', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_124',
+      step: 'method', frameUrl: 'https://billing.example.test/3ds/method/sid_test_124' });
+    remote.continueThreeDs.and.resolveTo({ state: 'aprobada',
+      paymentMethod: { id: 42, brand: 'visa', last4: '4242', isDefault: false } });
+    const page=mount().componentInstance;
+    await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';
+    page.cardholderName='Persona Prueba';
+    await page.submitCard();
+    await page.onThreeDsFrameLoad();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(remote.makeDefault).toHaveBeenCalledOnceWith(42);
+    expect(page.state).toBe('approved');
   });
 
   it('doble submit se bloquea y destroy cancela transporte/polling', async () => {

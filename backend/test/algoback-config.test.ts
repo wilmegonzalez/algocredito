@@ -103,7 +103,7 @@ test('P3 expone payment-session y reconciliación solo con subscription.manage',
     '/subscription/billing/plan/cancel','/subscription/billing/plan/resume'
   ]) assert.ok(routes.includes(`'${route}'`),route);
   for (const route of ['/subscription/billing/payment-session',
-    '/subscription/billing/reconcile']) {
+    '/subscription/billing/reconcile','/subscription/billing/charge-first']) {
     const offset=routes.indexOf(`'${route}'`);
     assert.ok(offset>=0,route);
     assert.match(routes.slice(offset,offset+180),/allowPermission\('subscription\.manage'\)/);
@@ -135,7 +135,7 @@ test('las rutas de recuperación conservan RBAC pero no quedan detrás del modo 
     'src/modules/subscriptions/subscription.middleware.ts'),'utf8');
   for (const route of ['/subscription/billing/payment-session',
     '/subscription/billing/reconcile','/subscription/billing/plan',
-    '/subscription/billing/plan/resume']) {
+    '/subscription/billing/plan/resume','/subscription/billing/charge-first']) {
     assert.match(middleware,new RegExp(route.replaceAll('/','\\/')));
   }
   const routes=readFileSync(path.join(root,'src/modules/subscriptions/subscriptions.routes.ts'),'utf8');

@@ -67,6 +67,11 @@ subscriptionsRouter.post(
   billing.postPlanSubscription
 );
 subscriptionsRouter.post(
+  '/subscription/billing/charge-first',
+  allowPermission('subscription.manage'),
+  billing.postFirstAlgoBackCharge
+);
+subscriptionsRouter.post(
   '/subscription/billing/plan/cancel',
   allowPermission('subscription.manage'),
   billing.postPlanCancellation

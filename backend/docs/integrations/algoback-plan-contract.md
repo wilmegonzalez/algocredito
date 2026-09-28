@@ -15,6 +15,7 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
   "data": [
     {
       "codigo": "esencial",
+      "acepta_sin_rnc": true,
       "nombre": "Esencial",
       "moneda": "USD",
       "precios": { "mensual": 12, "anual": 120, "equivalente_mensual_anual": 10 },
@@ -23,6 +24,7 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
     },
     {
       "codigo": "profesional",
+      "acepta_sin_rnc": false,
       "nombre": "Profesional",
       "moneda": "USD",
       "precios": { "mensual": 24, "anual": 240, "equivalente_mensual_anual": 20 },
@@ -31,6 +33,7 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
     },
     {
       "codigo": "avanzado",
+      "acepta_sin_rnc": false,
       "nombre": "Avanzado",
       "moneda": "USD",
       "precios": { "mensual": 39, "anual": 390, "equivalente_mensual_anual": 32.5 },
@@ -39,6 +42,7 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
     },
     {
       "codigo": "empresarial",
+      "acepta_sin_rnc": false,
       "nombre": "Empresarial",
       "moneda": "USD",
       "precios": { "mensual": 69, "anual": 690, "equivalente_mensual_anual": 57.5 },
@@ -54,6 +58,8 @@ El catálogo debe contener una vez cada código: `esencial`, `profesional`,
 AlgoBack es la autoridad comercial y `nombre`, precios, límites y qué módulos
 trae cada plan se aceptan tal como vengan, sin compararlos con valores locales.
 Un cambio de precio en AlgoBack se refleja en AlgoCrédito sin desplegarlo.
+`acepta_sin_rnc` viene del catálogo remoto y decide qué planes admiten
+clientes sin RNC ni cédula; no se fija por código de plan.
 
 AlgoCrédito solo valida compatibilidad técnica. El schema es estricto en todos
 los niveles: un campo ausente o inesperado, un código adicional o repetido, un

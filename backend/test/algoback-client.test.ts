@@ -65,12 +65,13 @@ test('firma cubre exactamente querystring, UTF-8 y bytes enviados; sin credencia
     query: { desde: '2026-09-01', hasta: '2026-09-07', page: 2 } });
   let reads = 0;
   const result = await client.request({ ...context, operation: 'CREATE_CUSTOMER',
-    body: { get nombre() { reads++; return 'Crédito prueba'; }, rnc: '131234567' } });
+    body: { get nombre() { reads++; return 'Crédito prueba'; }, rnc: '131234567',
+      email_notificaciones: 'facturacion@example.test' } });
   assert.equal(reads, 1, 'input is parsed once and never reconstructed after signing');
   assert.deepEqual(result, { success: true, data: { tenant_id: 1301 } });
   assert.equal(observed[0].path, '/api/w/suscripciones/950/pagos?desde=2026-09-01&hasta=2026-09-07&page=2');
   assert.equal(observed[0].body, '');
-  assert.equal(observed[1].body, '{"nombre":"Crédito prueba","rnc":"131234567"}');
+  assert.equal(observed[1].body, '{"nombre":"Crédito prueba","rnc":"131234567","email_notificaciones":"facturacion@example.test"}');
   for (const request of observed) {
     const hash = createHash('sha256').update(Buffer.from(request.body, 'utf8')).digest('hex');
     assert.equal(request.signature, createHmac('sha256', secret)
@@ -184,7 +185,7 @@ test('timeout cancela transporte; POST #1 incierto jamás se reintenta', async t
   let count = 0;
   const { client } = await fixture(t, () => { count++; }, { timeoutMs: 40 });
   await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER',
-    body: { nombre: 'Prueba', rnc: '131234567' } }),
+    body: { nombre: 'Prueba', rnc: '131234567', email_notificaciones: 'test@example.test' } }),
     (error: AlgoBackError) => error.uncertain && error.code === 'ALGOBACK_TIMEOUT');
   assert.equal(count, 1);
 });
@@ -193,7 +194,7 @@ test('POST #1: 5xx y respuesta perdida/inválida quedan inciertos, sin retry', a
     let count = 0;
     const { client } = await fixture(t, (_request, response) => { count++; json(response, {}, status); });
     await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER',
-      body: { nombre: 'Prueba', rnc: '131234567' } }), (error: AlgoBackError) => error.uncertain);
+      body: { nombre: 'Prueba', rnc: '131234567', email_notificaciones: 'test@example.test' } }), (error: AlgoBackError) => error.uncertain);
     assert.equal(count, 1);
   }
 });
@@ -234,7 +235,6 @@ test('contratos bloqueados y datos de tarjeta rechazados antes de red', async t 
   await assert.rejects(client.request({ ...context, operation: 'CHARGE_SUBSCRIPTION', externalId: 950, body: {} }));
   await assert.rejects(client.request({ ...context, operation: 'CHARGE_SUBSCRIPTION', externalId: 950,
     body: {}, idempotencyKey: randomUUID() }));
-  // rnc es opcional, pero si viene tiene que ser un RNC: una cédula no pasa por RNC.
   await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER',
     body: { nombre: 'Persona', rnc: '00112345673' } }));
   await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER', body: { rnc: '131234567' } }));
@@ -246,7 +246,7 @@ test('contratos bloqueados y datos de tarjeta rechazados antes de red', async t 
   assert.notEqual(operationFingerprint(input), operationFingerprint({ ...input, target: '951' }));
 });
 
-test('CREATE_CUSTOMER sin rnc (persona física) se envía igual que una empresa', async t => {
+test('CREATE_CUSTOMER envía cédula textual con cero inicial y correo', async t => {
   let sent: Record<string, unknown> | null = null;
   const { client } = await fixture(t, (request, response, body) => {
     assert.equal(request.url, '/api/w/clientes');
@@ -254,9 +254,49 @@ test('CREATE_CUSTOMER sin rnc (persona física) se envía igual que una empresa'
     json(response, { success: true, data: { tenant_id: 1302, nombre: 'Persona' } });
   });
   const result = await client.request({ ...context, operation: 'CREATE_CUSTOMER',
-    body: { nombre: 'Persona', email_notificaciones: 'persona@example.test' } });
+    body: { nombre: 'Persona', rnc: '00112345673', email_notificaciones: 'persona@example.test' } });
   assert.equal(result.data.tenant_id, 1302);
-  assert.deepEqual(sent, { nombre: 'Persona', email_notificaciones: 'persona@example.test' });
+  assert.deepEqual(sent, { nombre: 'Persona', rnc: '00112345673', email_notificaciones: 'persona@example.test' });
+});
+
+test('CREATE_CUSTOMER conserva mensaje de validación de AlgoBack y permite documento vacío', async t => {
+  let sent: Record<string, unknown> | null = null;
+  const { client } = await fixture(t, (_request, response, body) => {
+    sent = JSON.parse(body) as Record<string, unknown>;
+    json(response, { code: 'VALIDATION_ERROR', message: 'El RNC debe tener 9 dígitos (u 11 si es cédula)' }, 400);
+  });
+  await assert.rejects(client.request({ ...context, operation: 'CREATE_CUSTOMER', body: {
+    nombre: 'Persona extranjera', rnc: '', email_notificaciones: 'persona@example.test'
+  } }), (error: AlgoBackError) => error.status === 400
+    && error.message === 'El RNC debe tener 9 dígitos (u 11 si es cédula)');
+  assert.equal(sent?.['rnc'], '');
+});
+
+test('YA_SUSCRITO conserva el id remoto sin repetir el POST', async t => {
+  let calls = 0;
+  const { client } = await fixture(t, (_request, response) => {
+    calls++;
+    json(response, { code: 'YA_SUSCRITO', suscripcion_id: 950 }, 409);
+  });
+  await assert.rejects(client.request({ ...context, operation: 'CREATE_SUBSCRIPTION', body: {
+    tenant_id: 1301, plan: 'esencial', ciclo: 'mensual', fecha_primer_cobro: '2026-11-01',
+    referencia_externa: randomUUID()
+  } }), (error: AlgoBackError) => error.code === 'YA_SUSCRITO'
+    && error.existingSubscriptionId === 950 && !error.uncertain);
+  assert.equal(calls, 1);
+});
+
+test('cobro rechazado conserva el motivo sin repetir el cargo', async t => {
+  let calls=0;
+  const {client}=await fixture(t,(_request,response)=>{
+    calls++;
+    json(response,{resultado:'declinado',message:'Fondos insuficientes'},402);
+  });
+  await assert.rejects(client.request({...context,operation:'CHARGE_SUBSCRIPTION',
+    externalId:950,body:{},idempotencyKey:randomUUID(),beforeAttempt:async()=>undefined}),
+  (error:AlgoBackError)=>error.status===402 && error.message==='Fondos insuficientes'
+    && !error.uncertain);
+  assert.equal(calls,1);
 });
 
 test('P2: #2 crea suscripción sin monto, moneda ni Idempotency-Key', async t => {

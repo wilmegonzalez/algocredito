@@ -489,10 +489,20 @@ async function describePreflight(
   if (!settings.rows[0]?.cashModuleEnabled) {
     warnings.push({ code: 'CASH_MODULE_DISABLED', count: 1, sample: [], message: 'El módulo de Caja está apagado: no hay libro físico que conciliar.' });
   }
-  // Banco: no existe subledger bancario en el producto; se informa, no bloquea.
-  warnings.push({
-    code: 'BANK_RECONCILIATION_NOT_AVAILABLE', count: 0, sample: [],
-    message: 'No existe subledger bancario: la conciliación bancaria no aplica todavía.'
+  const bankPending = await client.query(
+    `SELECT count(*)::int AS pending
+       FROM accounting_journal_lines line
+       JOIN accounting_journal_entries entry ON entry.tenant_id=line.tenant_id AND entry.id=line.entry_id
+       JOIN accounting_bank_accounts bank ON bank.tenant_id=line.tenant_id AND bank.gl_account_id=line.account_id
+       LEFT JOIN accounting_bank_reconciliation_lines matched
+         ON matched.tenant_id=line.tenant_id AND matched.journal_line_id=line.id
+      WHERE line.tenant_id=$1 AND entry.operational_date BETWEEN $2::date AND $3::date
+        AND entry.entry_kind='POSTING' AND matched.id IS NULL`,
+    [tenantId,period.periodStart,period.periodEnd]
+  );
+  if (bankPending.rows[0]?.pending > 0) warnings.push({
+    code:'BANK_RECONCILIATION_PENDING',count:bankPending.rows[0].pending,sample:[],
+    message:'Hay movimientos bancarios del período sin referencia conciliada.'
   });
   return {
     periodId: period.id,

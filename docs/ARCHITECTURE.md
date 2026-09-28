@@ -41,10 +41,25 @@ de PostgreSQL.
 
 ## Integraciones
 
+Contabilidad operativa (schema 141) expone bajo `/api/accounting` mapeos de
+banco, gastos con pago directo o por cuenta por pagar, pago bancario de nómina
+y conciliación por línea de diario. Caja recibe `bankAccountId` para traslados
+bancarios y `expenseId` para egresos de gasto autorizado. El backend deriva
+tenant, cuentas y dimensiones del origen dentro de una transacción.
+
+
 AlgoBack es frontera externa de suscripción/entitlements. Contrato específico:
 [algoback-plan-contract.md](../backend/docs/integrations/algoback-plan-contract.md).
 Precios SaaS no se mezclan con dinero de préstamos. Detalle:
 [ALGOBACK_BILLING_FINAL.md](../backend/docs/ALGOBACK_BILLING_FINAL.md).
+`GET /subscription/billing` expone `chargeStatus` desde
+`GET /api/w/suscripciones/:id` cuando AlgoBack responde: intentos fallidos,
+último error y estado del último pago. Si la consulta falla, el campo es `null`;
+el estado confirmado de la suscripción conserva su procedencia remota.
+`POST /subscription/billing/charge-first` permite al propietario pedir el
+primer cargo después de confirmar tarjeta recurrente. Reutiliza la operación
+durable y la clave idempotente para cualquier reintento. La respuesta de
+billing indica `canChargeNow` solo antes de la primera fecha automática.
 
 ## Documentación profunda reutilizada
 

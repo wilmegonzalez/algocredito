@@ -40,13 +40,15 @@ ejecuta contra PostgreSQL real.
 | Traspaso despachado (`cash_transfers` DISPATCHED, 128) | A | CASH_TRANSFER_DISPATCH | TRANSIT_CASH_IN + custodia de origen (`VAULT_CASH_OUT` / `CASHIER_CASH_OUT` / `OFFICER_CASH_OUT`) | `CASH_IN_TRANSIT_CONTROL` + control de la custodia de origen | entre custodias | roles | — | POSTED / UNMAPPED; REVERSED al devolverlo a su origen | S128§4; I128 |
 | Traspaso recibido (`cash_transfers` RECEIVED/RECONCILED, 128) | A | CASH_TRANSFER_RECEIPT | custodia de destino (`VAULT_CASH_IN` / `CASHIER_CASH_IN` / `OFFICER_CASH_IN`) + TRANSIT_CASH_OUT | control de la custodia de destino + `CASH_IN_TRANSIT_CONTROL` | entre custodias | roles | — | POSTED / UNMAPPED; REVERSED al reversar (con su tramo de despacho) | cash-services §9; S128§5–§6 |
 | Reconocimiento de efectivo histórico (`cash_legacy_regularizations`, 128) | A | LEGACY_CASH_REGULARIZATION | LEGACY_CASH_IN + custodia (`CASHIER_CASH_OUT` / `VAULT_CASH_OUT` / `OFFICER_CASH_OUT`) | `LEGACY_CASH_OPENING` + control de la custodia | ninguno (no hay movimiento físico: por eso existe el trámite) | roles | — | POSTED / UNMAPPED | S128§1–§3; I128 |
-| Movimiento de caja libre (`cash_movements` POSTED sin origen) | A | CASH_INFLOW / CASH_OUTFLOW / BANK_DEPOSIT / BANK_WITHDRAWAL | — | mapeo por tipo | Caja ± (banco ∓ en depósito/retiro) | mapeo | — | POSTED / UNMAPPED; REVERSED al reversar | cash-services §3 |
+| Movimiento de caja libre (`cash_movements` POSTED sin origen) | A | CASH_INFLOW / CASH_OUTFLOW / BANK_DEPOSIT / BANK_WITHDRAWAL | — | cuenta de caja y banco mapeado en 141 para depósito/retiro | Caja ± (banco ∓ en depósito/retiro) | Dr Banco / Cr Caja, o Dr Caja / Cr Banco, sin P&L | — | POSTED; REVERSED al reversar | cash-services §3; operational-accounting 141 |
 | Cierre de caja / de bóveda | B (constancia CHECKPOINT sin líneas) | CASHIER_CLOSURE / VAULT_CLOSURE | — | — | — | CHECKPOINT | — | sin evento (asiento de constancia) | cash-services §7, §12 |
 | Nómina aprobada (`payroll_periods` APPROVED/CLOSED) | A | PAYROLL_ACCRUAL | GROSS_EARNINGS, NET_PAYABLE, DEDUCTIONS_WITHHELD, ADVANCE_RECOVERY (memo: se acredita al neto, 122) | PAYROLL_EXPENSE, PAYROLL_NET_PAYABLE, PAYROLL_DEDUCTIONS_PAYABLE (sin cuenta por defecto); EMPLOYEE_ADVANCES_RECEIVABLE **bloqueado** | ninguno | Dr gasto bruto / Cr neto por pagar (neto + adelantos descontados), Cr retenciones | — | POSTED / UNMAPPED / NO_GL_EFFECT (bruto 0) | coverage §6; backfill |
 | Nómina anulada tras aprobarse | A | PAYROLL_ACCRUAL | (mismos) | — | ninguno | líneas invertidas | — | REVERSED / CANCELED | coverage §6 |
 | Traslado de préstamo entre sucursales (`loan_branch_transfers`, 124) | A | LOAN_BRANCH_TRANSFER | PRINCIPAL_DECREASE @ sucursal anterior, PRINCIPAL_INCREASE @ nueva (capital vivo) | LOAN_PRINCIPAL_RECEIVABLE (por sucursal) | ninguno | Dr cartera @ nueva / Cr cartera @ anterior; sin P&L, sin cuenta puente | cuadra por sucursal y en total | POSTED / UNMAPPED / NO_GL_EFFECT (sin capital vivo) | audit-fixes §2; backfill 124 |
 | Cobro asentado antes de la 120 con interés/mora/cargos acreditados a la cartera (124) | A (corrección formal) | LOAN_PAYMENT_RECLASSIFICATION (mismo origen `payment`) | PRINCIPAL_INCREASE (no capital), INTEREST, LATE_FEE, CHARGES, OTHER | LOAN_PRINCIPAL_RECEIVABLE, INTEREST_INCOME, LATE_FEE_INCOME, OTHER_CHARGE_INCOME | ninguno | Dr cartera (no capital) / Cr ingresos; el asiento histórico no se toca | corrige el descuadre histórico | POSTED / UNMAPPED (sin cuenta para algún rol) | backfill 124; verify 124 |
-| Pago de nómina (cierre) | D — **NOT IMPLEMENTED / BUSINESS BLOCKER**: el módulo no registra medio, cuenta de origen ni ejecución del pago; no se inventa un flujo. No es una inconsistencia contable: el hecho no existe todavía en el dominio | — | — | — | — | — | — | — | — |
+| Pago bancario de nómina aprobado y devengado (`accounting_payroll_payments`, 141) | A | PAYROLL_PAYMENT | — | PAYROLL_NET_PAYABLE + banco mapeado | Banco −neto | Dr neto por pagar / Cr Banco | — | POSTED; uno por período | operational-accounting 141; bloqueado si hay adelantos |
+| Gasto directo/pending (`accounting_operational_expenses`, 141) | A | OPERATIONAL_EXPENSE | — | cuenta de gasto/activo, impuesto, retención, cuenta por pagar o banco mapeado | banco −neto si directo | Dr gasto/activo e impuesto; Cr retención y Banco o cuenta por pagar | — | POSTED | operational-accounting 141 |
+| Pago posterior de gasto (`accounting_operational_expense_payments`, 141) | A | OPERATIONAL_EXPENSE_PAYMENT | — | cuenta por pagar + Caja/Banco | Caja/Banco −neto | Dr cuenta por pagar / Cr Caja/Banco | — | POSTED; reverso si Caja revierte | operational-accounting 141 |
 | Adelanto a empleado otorgado | D — **BUSINESS BLOCKER**: no pasa por caja ni banco; por eso `EMPLOYEE_ADVANCES_RECEIVABLE` no se asigna (122) y el descuento va al neto por pagar | — | — | — | — | — | — | — | — |
 | Cargo `WITHHELD_FROM_DISBURSEMENT` / `CAPITALIZED` | D — **fail closed** (122): rechazado al configurar el producto, al crear y al desembolsar (`LOAN_CHARGE_COLLECTION_UNSUPPORTED`) | — | — | — | — | — | — | — | coverage §5; `products.schemas.ts` |
 | Producto, plan de cuentas, mapeos, roles, cuotas del cronograma, cambio de tasa | C | — | — | — | — | — | — | — | — |
@@ -71,9 +73,9 @@ origen borrado— es bloqueador del cierre (`ORPHAN_ACCOUNTING_EVENTS`) y hace
 fallar la verificación 124.
 
 Pago de nómina: `payroll_periods.status = CLOSED` significa **cerrada para
-edición**, no pagada. No existe hecho de negocio ni contable de pago; la
-obligación (neto por pagar) sigue viva en el mayor hasta que ese flujo se
-modele. Cerrar una nómina no crea ningún evento contable (audit-fixes §9).
+edición**, no pagada. Solo `accounting_payroll_payments` cancela la obligación
+contra banco. El pago automático se bloquea cuando la nómina incluye
+adelantos, pues falta el desembolso contable inicial (141).
 
 ## Conciliación de cartera
 

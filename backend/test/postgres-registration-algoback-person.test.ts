@@ -120,7 +120,7 @@ test('Registro ALGOBACK PERSON: alta remota, prueba y sesión para agregar tarje
     [tenant])).rows[0] as { status: string; remote: string | null });
   assert.equal((await vinculo()).status, 'PENDING', 'nace pendiente de alta, no esperando identificación fiscal');
 
-  // AlgoBack: acepta el cliente sin rnc y crea la sesión de pago.
+  // AlgoBack recibe la cedula como texto y crea la sesión de pago.
   const remoteId = 800000 + Math.floor(Math.random() * 99999);
   const enviados: Array<{ operation: string; body: any }> = [];
   const algoback = { request: async (input: { operation: string; body?: any }) => {
@@ -140,8 +140,8 @@ test('Registro ALGOBACK PERSON: alta remota, prueba y sesión para agregar tarje
   assert.equal(estado.remote, String(remoteId));
   assert.notEqual(estado.status, 'WAITING_FISCAL_ID');
   const alta_remota = enviados.find(item => item.operation === 'CREATE_CUSTOMER')!;
-  assert.equal(alta_remota.body.rnc, undefined, 'la cédula no se manda como rnc');
-  assert.ok(!JSON.stringify(alta_remota.body).includes(cedula));
+  assert.equal(alta_remota.body.rnc, cedula, 'la cédula viaja como texto');
+  assert.equal(alta_remota.body.email_notificaciones, alta.email);
 
   // Prueba local sin suscripción remota: agregar tarjeta funciona.
   const sesion = await service.createPaymentSession({ tenantId: tenant, purpose: 'agregar_tarjeta' });

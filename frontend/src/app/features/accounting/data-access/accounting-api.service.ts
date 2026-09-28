@@ -2,6 +2,10 @@ import { Injectable } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
 import type {
   AccountingAccount,
+  AccountingBankAccount,
+  AccountingBankReconciliation,
+  AccountingOperationalExpense,
+  AccountingPayrollPayable,
   AccountingSettings,
   AccountingSettingsView,
   AccountingAccountRoleMapping,
@@ -32,6 +36,56 @@ import type {
 
 @Injectable({ providedIn: 'root' })
 export class AccountingApiService extends ApiClient {
+  bankAccounts() {
+    return this.http.get<AccountingBankAccount[]>(`${this.base}/accounting/bank-accounts`);
+  }
+
+  createBankAccount(body: {branchId:string;name:string;currency:string;glAccountId:string}) {
+    return this.http.post<AccountingBankAccount>(`${this.base}/accounting/bank-accounts`,body);
+  }
+
+  operationalExpenses() {
+    return this.http.get<AccountingOperationalExpense[]>(`${this.base}/accounting/operational-expenses`);
+  }
+
+  createOperationalExpense(body: Record<string,unknown>) {
+    return this.http.post<AccountingOperationalExpense>(`${this.base}/accounting/operational-expenses`,body);
+  }
+
+  payOperationalExpenseFromBank(expenseId:string,body:{bankAccountId:string;businessDate:string;idempotencyKey:string}) {
+    return this.http.post<unknown>(`${this.base}/accounting/operational-expenses/${expenseId}/bank-payment`,body);
+  }
+
+  payrollPayables() {
+    return this.http.get<AccountingPayrollPayable[]>(`${this.base}/accounting/payroll-payables`);
+  }
+
+  payPayrollFromBank(periodId:string,body:{bankAccountId:string;businessDate:string;idempotencyKey:string}) {
+    return this.http.post<unknown>(`${this.base}/accounting/payroll-periods/${periodId}/bank-payment`,body);
+  }
+
+  bankReconciliations(bankAccountId:string) {
+    return this.http.get<AccountingBankReconciliation[]>(`${this.base}/accounting/bank-reconciliations`,
+      {params:{bankAccountId}});
+  }
+
+  createBankReconciliation(body:{bankAccountId:string;statementDate:string;statementBalance:string}) {
+    return this.http.post<AccountingBankReconciliation>(`${this.base}/accounting/bank-reconciliations`,body);
+  }
+
+  matchBankMovement(id:string,body:{journalLineId:string;bankDate:string;bankReference:string}) {
+    return this.http.post<AccountingBankReconciliation>(`${this.base}/accounting/bank-reconciliations/${id}/matches`,body);
+  }
+
+  unmatchBankMovement(id:string,journalLineId:string) {
+    return this.http.delete<AccountingBankReconciliation>(
+      `${this.base}/accounting/bank-reconciliations/${id}/matches/${journalLineId}`);
+  }
+
+  closeBankReconciliation(id:string) {
+    return this.http.post<AccountingBankReconciliation>(`${this.base}/accounting/bank-reconciliations/${id}/close`,{});
+  }
+
   accounts() {
     return this.http.get<AccountingAccount[]>(`${this.base}/accounting/accounts`);
   }

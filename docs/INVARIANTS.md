@@ -45,6 +45,13 @@
   sus hechos, no de un saldo guardado. Cada ajuste parte de la posición real y
   mueve exactamente su importe. Un préstamo castigado no devenga ni se
   provisiona. Ninguna regla regulatoria de días se impone por defecto.
+- Operaciones (141): transferencia Caja → Banco debita Banco y acredita Caja;
+  el sentido inverso invierte ambos lados. Un gasto pendiente acredita la
+  cuenta por pagar y su pago posterior la debita; un gasto pagado acredita
+  Caja o Banco. Impuestos y retenciones tienen líneas propias. Cada pago y
+  conciliación usa un origen único; las coincidencias son corregibles solo
+  mientras está abierta. El cierre bancario exige saldo igual al mayor y
+  todas sus líneas conciliadas hasta la fecha del extracto.
 
 ## Identidad y auditoría
 
@@ -52,6 +59,14 @@
 - No reescribir snapshots, documentos, recibos, contratos ni auditoría para
   reflejar estado actual.
 - Idempotencia protege comandos repetibles; auditoría registra decisiones.
+
+## Suscripción AlgoBack
+
+- PAN, CVC y vencimiento de tarjeta viajan del navegador a AlgoBack; nunca al
+  backend, logs ni almacenamiento de AlgoCrédito.
+- Primer cargo inmediato solo con suscripción activa, tarjeta recurrente,
+  fecha automática futura y ningún cargo aprobado o pendiente previo.
+  Reintento de misma operación conserva Idempotency-Key; no se envían montos.
 
 ## Migraciones
 

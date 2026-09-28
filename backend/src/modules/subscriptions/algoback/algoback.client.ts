@@ -109,10 +109,30 @@ export class AlgoBackClient {
           const fallback = HTTP_CODES[response.status] ?? 'ALGOBACK_HTTP_ERROR';
           const remoteCode = typeof payload === 'object' && payload !== null && 'code' in payload
             ? payload.code : undefined;
+          const remote = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+          const rawMessage = remote['message'];
+          const customerMessage = operation === 'CREATE_CUSTOMER' && [400, 409].includes(response.status)
+            && typeof rawMessage === 'string' && rawMessage.length <= 500
+            && !rawMessage.includes(this.options.apiKey) && !rawMessage.includes(this.options.secret)
+            ? rawMessage.replace(/[\x00-\x1f\x7f]/g, ' ').trim() || null : null;
+          const existingCandidate=remote['suscripcion_id'] ?? (remote['data'] && typeof remote['data']==='object'
+            ? (remote['data'] as Record<string,unknown>)['suscripcion_id'] : undefined);
+          const existingId = operation === 'CREATE_SUBSCRIPTION' && response.status === 409
+            && remoteCode === 'YA_SUSCRITO' && externalIdSchema.safeParse(existingCandidate).success
+            ? existingCandidate as number : null;
           const transient = response.status === 429 || response.status >= 500;
-          const uncertain = request.method === 'POST' && (response.status >= 500 || response.status === 409);
+          const uncertain = request.method === 'POST' && (response.status >= 500
+            || (response.status === 409 && existingId === null && remoteCode !== 'RNC_EN_USO' && remoteCode !== 'PLAN_SOLO_CON_RNC'));
+          const chargeMessage=operation==='CHARGE_SUBSCRIPTION' && response.status===402
+            && typeof rawMessage==='string' && rawMessage.length<=500
+            && !rawMessage.includes(this.options.apiKey) && !rawMessage.includes(this.options.secret)
+            ? rawMessage.replace(/[\x00-\x1f\x7f]/g,' ').trim() || null : null;
+          const userMessage=remoteCode==='PLAN_SOLO_CON_RNC'
+            ? 'Este plan requiere RNC o cédula. Elige un plan que admita clientes sin RNC.'
+            : customerMessage ?? chargeMessage;
           throw new AlgoBackError('HTTP', safeRemoteCode(remoteCode, fallback), response.status,
-            transient && canRetry, uncertain, retryAfterMilliseconds(response.headers.get('retry-after'), this.now()));
+            transient && canRetry, uncertain, retryAfterMilliseconds(response.headers.get('retry-after'), this.now()),
+            userMessage, existingId);
         }
         const validated = responseSchemas[operation].safeParse(payload);
         if (!validated.success) {
@@ -140,7 +160,8 @@ export class AlgoBackClient {
         Math.floor(this.options.backoffMs * 2 ** (attempt - 1) * (0.5 + this.random() * 0.5)));
       if (!canRetry || !failure.retryable || attempt > this.options.maxRetries || delay > 60_000) {
         throw new AlgoBackError(failure.kind, failure.code, failure.httpStatus,
-          failure.retryable, hadUncertainAttempt, failure.retryAfterMs);
+          failure.retryable, hadUncertainAttempt, failure.retryAfterMs,
+          failure.remoteMessage, failure.existingSubscriptionId);
       }
       await this.sleep(delay);
     }

@@ -4,6 +4,21 @@ import * as controller from './accounting.controller.js';
 
 export const accountingRouter = Router();
 
+// Tesorería operativa 141: cuentas bancarias ligadas al mayor, gastos y AP.
+accountingRouter.get('/accounting/bank-accounts',allowPermission('accounting.view'),controller.getBankAccounts);
+accountingRouter.post('/accounting/bank-accounts',allowPermission('accounting.mappings.manage'),controller.postBankAccount);
+accountingRouter.get('/accounting/operational-expenses',allowPermission('accounting.view'),controller.getOperationalExpenses);
+accountingRouter.post('/accounting/operational-expenses',allowPermission('accounting.journal.create'),controller.postOperationalExpense);
+accountingRouter.post('/accounting/operational-expenses/:expenseId/bank-payment',allowPermission('accounting.journal.post'),controller.postOperationalExpenseBankPayment);
+accountingRouter.get('/accounting/payroll-payables',allowPermission('payroll.view'),controller.getPayrollPayables);
+accountingRouter.post('/accounting/payroll-periods/:periodId/bank-payment',allowPermission('payroll.approve'),allowPermission('accounting.journal.post'),controller.postPayrollBankPayment);
+accountingRouter.get('/accounting/bank-reconciliations',allowPermission('accounting.view'),controller.getBankReconciliations);
+accountingRouter.post('/accounting/bank-reconciliations',allowPermission('accounting.journal.create'),controller.postBankReconciliation);
+accountingRouter.get('/accounting/bank-reconciliations/:reconciliationId',allowPermission('accounting.view'),controller.getBankReconciliation);
+accountingRouter.post('/accounting/bank-reconciliations/:reconciliationId/matches',allowPermission('accounting.journal.post'),controller.postBankReconciliationMatch);
+accountingRouter.delete('/accounting/bank-reconciliations/:reconciliationId/matches/:journalLineId',allowPermission('accounting.journal.post'),controller.deleteBankReconciliationMatch);
+accountingRouter.post('/accounting/bank-reconciliations/:reconciliationId/close',allowPermission('accounting.period.manage'),controller.postBankReconciliationClose);
+
 accountingRouter.get(
   '/accounting/accounts', allowPermission('accounting.view'), controller.getAccounts
 );

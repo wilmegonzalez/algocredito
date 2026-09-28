@@ -966,6 +966,7 @@ export async function createMovement(
     evidenceUrls: string[];
     actorId: string;
     idempotencyKey: string;
+    bankAccountId?: string | null;
     sequenceCode?: string | null;
     /**
      * Qué hecho de negocio produjo esta salida o entrada.
@@ -989,8 +990,8 @@ export async function createMovement(
        tenant_id, branch_id, cash_session_id, movement_type, direction,
        category, amount, currency, operational_date, reason, evidence_urls,
        authorized_by, created_by, idempotency_key, sequence_code,
-       source_type, source_id
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11::text[],$12,$12,$13,$14,$15,$16)
+       source_type, source_id, bank_account_id
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11::text[],$12,$12,$13,$14,$15,$16,$17)
      ON CONFLICT (tenant_id, cash_session_id, idempotency_key)
      DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
      RETURNING
@@ -1023,7 +1024,8 @@ export async function createMovement(
       input.idempotencyKey,
       input.sequenceCode ?? null,
       input.sourceType ?? null,
-      input.sourceId ?? null
+      input.sourceId ?? null,
+      input.bankAccountId ?? null
     ]
   );
   await client.query(

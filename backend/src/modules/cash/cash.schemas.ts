@@ -202,6 +202,8 @@ export const cashMovementSchema = z.object({
   category: z.string().trim().min(2).max(80),
   amount: money,
   reason,
+  expenseId: uuid.optional(),
+  bankAccountId: uuid.optional(),
   evidenceUrls,
   denominationLines: z.array(denominationLineSchema).max(30).default([]),
   /**
@@ -212,6 +214,25 @@ export const cashMovementSchema = z.object({
   idempotencyKey: uuid
 }).strict().superRefine((data, context) => {
   assertUniqueDenominations(data.denominationLines, context, 'denominationLines');
+  if (data.movementType === 'AUTHORIZED_EXPENSE'
+      && (data.direction !== 'OUTFLOW' || !data.expenseId)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['expenseId'],
+      message: 'El gasto autorizado debe pagar una cuenta por pagar registrada.' });
+  }
+  if (data.expenseId && data.movementType !== 'AUTHORIZED_EXPENSE') {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['expenseId'],
+      message: 'Solo un gasto autorizado admite una cuenta por pagar.' });
+  }
+  const bankTransfer = (data.movementType === 'DEPOSIT' && data.direction === 'OUTFLOW')
+    || (data.movementType === 'WITHDRAWAL' && data.direction === 'INFLOW');
+  if (bankTransfer && !data.bankAccountId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['bankAccountId'],
+      message: 'Selecciona la cuenta bancaria vinculada al mayor.' });
+  }
+  if (!bankTransfer && data.bankAccountId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['bankAccountId'],
+      message: 'Esta operación no mueve una cuenta bancaria.' });
+  }
 });
 
 export const cashMovementReverseSchema = z.object({

@@ -32,7 +32,10 @@ const OPERATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   LOAN_FEE_AMORTIZATION: 'Amortización de comisiones diferidas',
   LOAN_CAPITALIZATION_REALIZATION: 'Realización de lo capitalizado',
   LOAN_CREDIT_LOSS_PROVISION: 'Provisión para pérdidas de crédito',
-  LOAN_CHARGE_OFF: 'Castigo de préstamo'
+  LOAN_CHARGE_OFF: 'Castigo de préstamo',
+  OPERATIONAL_EXPENSE: 'Gasto operativo',
+  OPERATIONAL_EXPENSE_PAYMENT: 'Pago de cuenta por pagar',
+  PAYROLL_PAYMENT: 'Pago de nómina'
 };
 
 export function accountingOperationTypeLabel(type: string): string {
@@ -66,7 +69,10 @@ const SOURCE_TYPE_LABELS: Readonly<Record<string, string>> = {
   payroll_period: 'Nómina',
   accounting_manual_entry: 'Asiento manual',
   loan_accounting_adjustment: 'Ajuste de cartera',
-  loan_charge_off: 'Castigo'
+  loan_charge_off: 'Castigo',
+  operational_expense: 'Gasto operativo',
+  operational_expense_payment: 'Pago de gasto',
+  payroll_payment: 'Pago de nómina'
 };
 
 export function accountingSourceTypeLabel(type: string): string {
@@ -82,7 +88,8 @@ export const ACCOUNTING_POSTING_OPERATION_TYPES = [
 ] as const;
 
 export const ACCOUNTING_ENTRY_OPERATION_TYPES = [
-  ...ACCOUNTING_POSTING_OPERATION_TYPES, 'CASHIER_CLOSURE', 'VAULT_CLOSURE'
+  ...ACCOUNTING_POSTING_OPERATION_TYPES, 'CASHIER_CLOSURE', 'VAULT_CLOSURE',
+  'OPERATIONAL_EXPENSE', 'OPERATIONAL_EXPENSE_PAYMENT', 'PAYROLL_PAYMENT'
 ] as const;
 
 const ACCOUNT_ROLE_LABELS: Readonly<Record<string, string>> = {

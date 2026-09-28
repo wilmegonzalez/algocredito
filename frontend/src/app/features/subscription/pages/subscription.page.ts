@@ -47,6 +47,7 @@ export class SubscriptionPage implements OnInit {
   billingCycle: BillingCycle = 'MONTHLY';
   billing: BillingOverview | null = null;
   billingBusy = false;
+  private chargeOperationId: string | null = null;
   get canManageSubscription(): boolean { return this.session.hasPermission('subscription.manage'); }
   uiState: BillingUiState = 'LOADING';
   simulation: DevSimulationInput = { plan: 'ESSENTIAL', cycle: 'MONTHLY', status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } };
@@ -239,6 +240,41 @@ export class SubscriptionPage implements OnInit {
     );
   }
 
+  async chargeNow(): Promise<void> {
+    const billing=this.algoBackBilling;
+    if (!billing || this.billingBusy || !billing.canChargeNow) return;
+    const confirmed=await this.confirmation.ask({
+      title:'Pagar suscripción ahora',
+      message:`AlgoBack cobrará el plan ${billing.plan ?? ''} en pesos dominicanos, al precio en USD más ITBIS 18% y la tasa del día.`,
+      confirmLabel:'Confirmar cobro'
+    });
+    if (!confirmed) return;
+    const tenantId=this.session.session()?.organization.id;
+    if (!tenantId) return;
+    const key=`algoback:first-charge:${tenantId}`;
+    const operationId=this.chargeOperationId ?? sessionStorage.getItem(key) ?? crypto.randomUUID();
+    this.chargeOperationId=operationId;
+    sessionStorage.setItem(key,operationId);
+    this.billingBusy=true;
+    this.subscriptionApi.chargeFirstSubscription(operationId).pipe(finalize(()=>{
+      this.billingBusy=false;this.cdr.detectChanges();
+    })).subscribe({
+      next:result=>{
+        sessionStorage.removeItem(key);this.chargeOperationId=null;
+        if (result.outcome==='APPROVED') this.toast.success('Cobro aprobado.');
+        else this.toast.error('AlgoBack no aprobó el cobro. Revisa la tarjeta.');
+        this.load();
+      },
+      error:error=>{
+        if (error.status===402 || error?.error?.code==='ALGOBACK_SUBSCRIPTION_ALREADY_PAID') {
+          sessionStorage.removeItem(key);this.chargeOperationId=null;
+        }
+        this.toast.error(apiErrorMessage(error,'No se pudo confirmar el cobro. Reintenta con la misma solicitud.'));
+        this.load();
+      }
+    });
+  }
+
   async cancelPlan(): Promise<void> {
     if (!this.algoBackBilling || this.billingBusy) return;
     const confirmed = await this.confirmation.ask({
@@ -313,6 +349,9 @@ export class SubscriptionPage implements OnInit {
     }
     if (billing?.recurringCard) {
       facts.push({ label: 'Método recurrente', value: billing.recurringCard });
+    }
+    if (billing?.chargeStatus?.lastPaymentStatus) {
+      facts.push({ label: 'Último cobro', value: billing.chargeStatus.lastPaymentStatus });
     }
     return facts;
   }

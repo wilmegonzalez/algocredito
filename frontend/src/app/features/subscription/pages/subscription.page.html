@@ -69,7 +69,7 @@
             @if (subscription.priceYearly) {
               <small>o {{ money(subscription.priceYearly) }} al año</small>
             }
-            <small>Precio final</small>
+            <small>{{ algoBackBilling ? 'Precio en USD + ITBIS 18%; cobro en DOP a la tasa del día' : 'Precio final' }}</small>
           } @else {
             <!-- La prueba no tiene precio, y un «US$ 0.00 / mes» la haría
                  parecer un plan gratuito permanente. -->
@@ -188,8 +188,25 @@
         abierta viene a pagarla, no a comparar precios.
       -->
       @if (algoBackBilling; as billing) {
+        @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
+          <div class="subscription-actions surface" role="status">
+            <strong>{{ billing.state === 'suspendida' ? 'Suscripción suspendida' : 'Cobro pendiente' }}</strong>
+            @if (billing.chargeStatus?.failedAttempts) {
+              <p>Intentos fallidos: {{ billing.chargeStatus!.failedAttempts }} de 5.</p>
+            }
+            @if (billing.chargeStatus?.lastError) { <p>{{ billing.chargeStatus!.lastError }}</p> }
+          </div>
+        }
         <app-algoback-payment-methods [billing]="billing"
           (billingChanged)="load()" />
+        @if (billing.canChargeNow) {
+          <div class="subscription-actions surface">
+            <p>También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.</p>
+            <button class="button primary" type="button" [disabled]="billingBusy" (click)="chargeNow()">
+              Pagar ahora
+            </button>
+          </div>
+        }
         <div class="subscription-actions surface">
           @if (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida') {
             <button class="button secondary" type="button" [disabled]="billingBusy"
@@ -204,7 +221,7 @@
       <div class="section-heading">
         <div>
           <h2>Planes disponibles</h2>
-          <p>Precios finales en dólares estadounidenses.</p>
+          <p>{{ algoBackBilling ? 'Precios en USD + ITBIS 18%. AlgoBack cobra en DOP a la tasa del día.' : 'Precios finales en dólares estadounidenses.' }}</p>
         </div>
         @if (anyPlanHasYearly) {
           <!--
@@ -236,6 +253,7 @@
             <div class="plan-title"><h3>{{ plan.name }}</h3>@if(plan.code === subscription.planCode){<span>PLAN ACTUAL</span>}</div>
             <div class="price">
               <strong>{{ money(monthlyEquivalent(plan), plan.currency) }}</strong>
+              @if (algoBackBilling) { <small>+ ITBIS</small> }
               <span>/ mes</span>
             </div>
             <!--

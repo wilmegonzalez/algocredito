@@ -5,7 +5,8 @@ export type AccountingOperationType =
   | 'OVERAGE' | 'SHORTAGE' | 'BANK_DEPOSIT' | 'BANK_WITHDRAWAL';
 
 export type AccountingEntryOperationType =
-  AccountingOperationType | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
+  AccountingOperationType | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE'
+  | 'OPERATIONAL_EXPENSE' | 'OPERATIONAL_EXPENSE_PAYMENT' | 'PAYROLL_PAYMENT';
 
 export type AccountingAccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'INCOME' | 'EXPENSE';
 export type AccountingNormalBalance = 'DEBIT' | 'CREDIT';
@@ -170,6 +171,40 @@ export interface AccountingCashReconciliation {
   custodies: AccountingCashReconciliationRow[];
   totals: Array<{ currency: string; subledgerBalance: string; ledgerBalance: string; difference: string; matches: boolean }>;
   exceptions: AccountingCashReconciliationRow[];
+}
+
+export interface AccountingBankAccount {
+  id: string; branchId: string; name: string; currency: string;
+  glAccountId: string; glAccountCode: string; isActive: boolean;
+}
+
+export interface AccountingOperationalExpense {
+  id: string; branchId: string; businessDate: string; description: string;
+  currency: string; baseAmount: string; taxAmount: string;
+  withholdingAmount: string; amountDue: string; status: 'PENDING' | 'PAID';
+  journalEntryId?: string | null; paymentId?: string | null;
+}
+
+export interface AccountingPayrollPayable {
+  id:string; code:string; status:'APPROVED'|'CLOSED'; currency:string;
+  payDate:string; branchId:string; netAmount:string; paymentId:string|null;
+  accrualStatus:string|null;
+}
+
+export interface AccountingBankMovement {
+  journalLineId: string; journalEntryId: string; entryNumber: number;
+  operationalDate: string; sourceType: string; sourceId: string;
+  debit: string; credit: string; branchId: string;
+  bankDate: string | null; bankReference: string | null;
+  matchedInReconciliationId: string | null;
+}
+
+export interface AccountingBankReconciliation {
+  id: string; bankAccountId: string; bankName: string; branchId: string;
+  currency: string; statementDate: string; statementBalance: string;
+  glBalance: string; registeredMovements: number; reconciledMovements: number;
+  unreconciledMovements: number; reconciledNet: string; difference: string;
+  status: 'OPEN' | 'RECONCILED'; movements: AccountingBankMovement[];
 }
 
 export interface AccountingTrialBalanceRow {

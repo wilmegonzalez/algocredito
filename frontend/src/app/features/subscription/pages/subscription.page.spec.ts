@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { SubscriptionPage } from './subscription.page';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import { SessionService } from '../../../core/session.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
 import type {
   AlgoBackBillingOverview, BillingOverview, SubscriptionDetails, SubscriptionPlan
 } from '../models/subscription.models';
@@ -188,6 +189,7 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
           simulate: () => of({}),
           paymentSession: () => of({ token:'test-only', expiresAt:'2026-01-01', modalBaseUrl:'https://example.test' }),
           algoBackPayments: () => of({ items: [], page: 1, limit: 20, total: 0, stale: false }),
+          chargeFirstSubscription: () => of({ outcome: 'APPROVED' }),
           changePlan: () => of(FACTURACION),
           cancelPlan: () => of(FACTURACION),
           resumePlan: () => of(FACTURACION)
@@ -213,6 +215,36 @@ describe('SubscriptionPage', () => {
     // dólares: mostrar «RD$ 12.00» donde hay doce dólares confunde las dos.
     expect(page.money(12)).toContain('US$');
     expect(page.money(12)).not.toContain('RD$');
+  });
+
+  it('muestra ITBIS y habilita pagar ahora solo con tarjeta y estado remoto confirmado', () => {
+    const ready={...FACTURACION,canChargeNow:true,
+      chargeStatus:{failedAttempts:0,lastError:null,lastPaymentStatus:null}};
+    const fixture=montar(suscripcion(),ready);
+    expect(fixture.nativeElement.textContent).toContain('ITBIS 18%');
+    const chargeButtons=()=>[...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .filter(button=>button.textContent?.trim()==='Pagar ahora');
+    expect(chargeButtons().length).toBe(1);
+  });
+
+  it('reintenta el cobro con la misma operación tras respuesta incierta', async () => {
+    const ready={...FACTURACION,canChargeNow:true,
+      chargeStatus:{failedAttempts:0,lastError:null,lastPaymentStatus:null}};
+    const fixture=montar(suscripcion(),ready);
+    const tenantId='00000000-0000-4000-8000-000000000099';
+    spyOn(TestBed.inject(SessionService),'session').and.returnValue({organization:{id:tenantId}} as never);
+    spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(true);
+    const api=TestBed.inject(SubscriptionApiService);
+    const charge=spyOn(api,'chargeFirstSubscription').and.returnValue(
+      throwError(()=>({status:503,error:{code:'ALGOBACK_UNCERTAIN'}})));
+    const key=`algoback:first-charge:${tenantId}`;
+    sessionStorage.removeItem(key);
+    try {
+      await fixture.componentInstance.chargeNow();
+      await fixture.componentInstance.chargeNow();
+      expect(charge).toHaveBeenCalledTimes(2);
+      expect(charge.calls.first().args[0]).toBe(charge.calls.mostRecent().args[0]);
+    } finally { sessionStorage.removeItem(key); }
   });
 
   it('el ciclo anual divide el total del año, no inventa otro precio', () => {

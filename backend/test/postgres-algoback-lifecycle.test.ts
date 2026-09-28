@@ -83,6 +83,8 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
   let externalPlan:'esencial'|'profesional'|'avanzado'|'empresarial'='esencial';
   let externalCycle:'mensual'|'anual'='mensual';
   let externalState:'activa'|'cancelada_pendiente'='activa';
+  let recurringCard:string|null=null;
+  let charged=false;
   const requests:{path:string;body:Record<string,unknown>}[]=[];
   const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',
     apiKey:'test_algoback_key_only',secret:'test_algoback_hmac_secret_not_real_108',
@@ -94,7 +96,7 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       if (path==='/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
       if (path==='/api/w/clientes') return Response.json({success:true,data:{
         // Sin rnc (persona física o empresa sin RNC) AlgoBack también crea el cliente.
-        tenant_id:body.rnc===undefined?71010+Number(String(body.nombre).split(' ').pop())
+        tenant_id:body.rnc==='' || String(body.rnc).length===11?71010+Number(String(body.nombre).split(' ').pop())
           :body.rnc==='130862354'?71003:body.rnc==='130862372'?71006:71001,
         nombre:'Tenant P2',rnc:body.rnc}});
       if (path==='/api/w/sesiones-pago') return Response.json({success:true,data:{
@@ -102,6 +104,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       if (path==='/api/w/suscripciones') return Response.json({success:true,data:{
         suscripcion_id:72001,tenant_id:71001,servicio:'AlgoCredito',plan:externalPlan,
         ciclo:externalCycle,monto:12,moneda:'USD',estado:'activa',proximo_cobro:'2026-10-01'}});
+      if (path.endsWith('/cobrar')) {
+        charged=true;
+        return Response.json({success:true,data:{pago_id:73002,resultado:'aprobado'}});
+      }
       if (path.endsWith('/plan')) {
         externalPlan=body.plan as typeof externalPlan; externalCycle=body.ciclo as typeof externalCycle;
         return Response.json({success:true,data:{suscripcion_id:72001,plan:externalPlan,
@@ -117,7 +123,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       }],paginacion:{page:1,limit:25,total:1}});
       return Response.json({success:true,data:{suscripcion_id:72001,cliente:'Tenant P2 0',
         estado:externalState,plan:externalPlan,ciclo:externalCycle,monto:12,moneda:'USD',
-        proximo_cobro:'2026-10-01',tarjeta_recurrente:null,pagos_recientes:[]}});
+        proximo_cobro:'2026-10-01',tarjeta_recurrente:recurringCard,
+        intentos_cobro_fallidos:0,ultimo_error_cobro:null,
+        pagos_recientes:charged?[{pago_id:73002,fecha:'2026-09-28T12:00:00Z',monto:850,
+          moneda:'DOP',estado:'completado'}]:[]}});
     }});
   const service=new AlgoBackProvisioningService(client);
 
@@ -136,16 +145,17 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.equal(state.rows[0].algoback_tenant_id,'71011');
     const sent=requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 1');
     assert.equal(sent.length,1);
-    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre']);
+    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre','rnc']);
+    assert.equal(sent[0]!.body.rnc,'');
   });
-  await t.test('PERSON declarada con cédula: se provisiona sin mandar la cédula como rnc',async()=>{
+  await t.test('PERSON declarada con cédula: se provisiona con la cédula como texto',async()=>{
     const linked=await service.provisionTenant(tenants[5]!);
     assert.equal(linked?.externalTenantId,'71015');
     assert.notEqual(linked?.provisioningStatus,'WAITING_FISCAL_ID');
     const sent=requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 5');
     assert.equal(sent.length,1);
-    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre']);
-    assert.ok(!JSON.stringify(sent[0]!.body).includes('00112345673'),'la cédula no viaja');
+    assert.deepEqual(Object.keys(sent[0]!.body).sort(),['email_notificaciones','nombre','rnc']);
+    assert.equal(sent[0]!.body.rnc,'00112345673');
     const billing=await service.billing(tenants[5]!);
     assert.equal('requiresFiscalId' in billing,false);
     assert.equal('personContractPending' in billing,false);
@@ -235,6 +245,19 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
         assert.equal(session.token,'token-efimero-de-prueba-0001');
       }
     } finally { config.ALGOBACK_BILLING_MODAL_BASE_URL=originalModal; }
+  });
+  await t.test('primer cobro usa una operación durable y repetirla no vuelve a cobrar',async()=>{
+    recurringCard='Visa ****1111';
+    const operationId=randomUUID();
+    const first=await service.chargeFirstSubscription({tenantId:tenants[0]!,operationId});
+    assert.equal(first.outcome,'APPROVED');
+    const second=await service.chargeFirstSubscription({tenantId:tenants[0]!,operationId});
+    assert.deepEqual(second,first);
+    assert.equal(requests.filter(item=>item.path.endsWith('/cobrar')).length,1);
+    await assert.rejects(service.chargeFirstSubscription({tenantId:tenants[0]!,operationId:randomUUID()}),
+      (error:any)=>error.code==='ALGOBACK_FIRST_CHARGE_ALREADY_REQUESTED');
+    recurringCard=null;
+    await service.syncSubscription(tenants[0]!);
   });
   await t.test('cancelada_pendiente conserva estado confirmado y no se convierte en final',async()=>{
     const result=await service.changeState({tenantId:tenants[0]!,action:'cancelar',reason:'Fin de servicio'});

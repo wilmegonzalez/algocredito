@@ -86,7 +86,8 @@ export async function claimOperation(client: PoolClient, row: OperationRow): Pro
       await finishOperation(client, row, 'RECONCILIATION_REQUIRED', {}, 'ALGOBACK_UNCERTAIN');
       return false;
     }
-  } else if (!['PENDING', 'FAILED_RETRYABLE'].includes(row.status)) {
+  } else if (!['PENDING', 'FAILED_RETRYABLE'].includes(row.status)
+      && !(row.status === 'RECONCILIATION_REQUIRED' && row.idempotency_key)) {
     throw new AlgoBackError('CONTRACT', 'ALGOBACK_OPERATION_BLOCKED');
   }
   const result = await client.query(

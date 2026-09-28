@@ -7,6 +7,7 @@ export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
   data: [
     {
       codigo: 'esencial',
+      acepta_sin_rnc: true,
       nombre: 'Esencial',
       moneda: 'USD',
       precios: { mensual: 12, anual: 120, equivalente_mensual_anual: 10 },
@@ -15,6 +16,7 @@ export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
     },
     {
       codigo: 'profesional',
+      acepta_sin_rnc: false,
       nombre: 'Profesional',
       moneda: 'USD',
       precios: { mensual: 24, anual: 240, equivalente_mensual_anual: 20 },
@@ -23,6 +25,7 @@ export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
     },
     {
       codigo: 'avanzado',
+      acepta_sin_rnc: false,
       nombre: 'Avanzado',
       moneda: 'USD',
       precios: { mensual: 39, anual: 390, equivalente_mensual_anual: 32.5 },
@@ -31,6 +34,7 @@ export const ALGOBACK_PLANS_CONTRACT_FIXTURE = {
     },
     {
       codigo: 'empresarial',
+      acepta_sin_rnc: false,
       nombre: 'Empresarial',
       moneda: 'USD',
       precios: { mensual: 69, anual: 690, equivalente_mensual_anual: 57.5 },

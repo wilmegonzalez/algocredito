@@ -444,6 +444,7 @@
     [uploading]="workflow.movementUploading"
     [error]="workflow.modalError"
     [cashRegisterName]="workflow.detail.session.cashRegisterName"
+    [branchId]="workflow.detail.session.branchId"
     [currency]="workflow.detail.session.currency"
     (closed)="workflow.showMovement = false"
     (submitted)="saveMovement($event)"

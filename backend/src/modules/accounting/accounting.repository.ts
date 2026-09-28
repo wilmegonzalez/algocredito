@@ -76,7 +76,10 @@ export type AccountingOperationType =
   | 'LOAN_FEE_AMORTIZATION'
   | 'LOAN_CAPITALIZATION_REALIZATION'
   | 'LOAN_CREDIT_LOSS_PROVISION'
-  | 'LOAN_CHARGE_OFF';
+  | 'LOAN_CHARGE_OFF'
+  | 'OPERATIONAL_EXPENSE'
+  | 'OPERATIONAL_EXPENSE_PAYMENT'
+  | 'PAYROLL_PAYMENT';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -1546,6 +1549,8 @@ export async function accountingCoverage(
          FROM cash_movements movimiento
          JOIN cash_sessions sesion ON sesion.tenant_id = movimiento.tenant_id AND sesion.id = movimiento.cash_session_id
         WHERE movimiento.tenant_id = $1 AND movimiento.source_type IS NULL
+          AND NOT EXISTS (SELECT 1 FROM accounting_operational_expense_payments ep
+                           WHERE ep.tenant_id=movimiento.tenant_id AND ep.cash_movement_id=movimiento.id)
           AND sesion.operational_date BETWEEN $2::date AND $3::date
        UNION ALL
        SELECT 'cash_vault_movement', movimiento.id, movimiento.status::text, movimiento.branch_id,
@@ -1582,6 +1587,24 @@ export async function accountingCoverage(
                OR diferencia.compensation_vault_movement_id IS NOT NULL
                OR diferencia.custody_kind = 'OFFICER')
           AND diferencia.operational_date BETWEEN $2::date AND $3::date
+       UNION ALL
+       SELECT 'operational_expense', gasto.id, gasto.status::text, gasto.branch_id,
+              gasto.currency, gasto.base_amount+gasto.tax_amount, gasto.business_date,
+              ARRAY['POSTED'], true
+         FROM accounting_operational_expenses gasto
+        WHERE gasto.tenant_id=$1 AND gasto.business_date BETWEEN $2::date AND $3::date
+       UNION ALL
+       SELECT 'operational_expense_payment', pago.id, pago.status::text, pago.branch_id,
+              pago.currency, pago.amount, pago.business_date,
+              CASE WHEN pago.status='POSTED' THEN ARRAY['POSTED'] ELSE ARRAY['REVERSED'] END,
+              (pago.status='POSTED')
+         FROM accounting_operational_expense_payments pago
+        WHERE pago.tenant_id=$1 AND pago.business_date BETWEEN $2::date AND $3::date
+       UNION ALL
+       SELECT 'payroll_payment', pago.id, 'POSTED'::text, pago.branch_id,
+              pago.currency, pago.amount, pago.business_date, ARRAY['POSTED'], true
+         FROM accounting_payroll_payments pago
+        WHERE pago.tenant_id=$1 AND pago.business_date BETWEEN $2::date AND $3::date
      ),
      evaluados AS (
        SELECT hecho.*, evento.id AS event_id, evento.status AS event_status
@@ -1785,7 +1808,8 @@ export async function cashReconciliation(
               WHERE evento.tenant_id = $1 AND evento.branch_id = c.branch_id
                 AND evento.currency = c.currency AND evento.status = 'UNMAPPED'
                 AND evento.source_type IN ('cash_vault_movement', 'cash_movement', 'cash_fund_delivery',
-                                           'cash_transfer', 'cash_reconciliation_difference', 'payment', 'loan_disbursement')
+                                           'cash_transfer', 'cash_reconciliation_difference', 'payment', 'loan_disbursement',
+                                           'operational_expense_payment')
             ) AS "pendingEvents"
        FROM custodias c
        JOIN branches sucursal ON sucursal.tenant_id = $1 AND sucursal.id = c.branch_id

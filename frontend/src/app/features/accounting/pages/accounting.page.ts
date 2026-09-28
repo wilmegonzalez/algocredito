@@ -27,6 +27,7 @@ import {
 import { AccountingBooksComponent } from '../components/accounting-books.component';
 import { ManualJournalComponent } from '../components/manual-journal.component';
 import { PortfolioAccountingComponent } from '../components/portfolio-accounting.component';
+import { OperationalAccountingComponent } from '../components/operational-accounting.component';
 import { accountingPeriodStatusLabel } from '../domain/accounting-ledger.logic';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import {
@@ -55,7 +56,7 @@ import type {
 } from '../models/accounting.models';
 import { ACCOUNTING_ACCOUNT_ROLES } from '../models/accounting.models';
 
-type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'REPORTES';
+type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'OPERACIONES' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'REPORTES';
 
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
@@ -65,7 +66,7 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 @Component({
   standalone: true,
   imports: [StatusBadgeComponent, MoneyPipe, MoneyAmountPipe,PageHeaderComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective,
-    AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent],
+    AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent, OperationalAccountingComponent],
   templateUrl: './accounting.page.html',
   styleUrls: ['./accounting.page.scss', './accounting-dialogs.scss']
 })
@@ -139,7 +140,7 @@ export class AccountingPage implements OnInit {
       PENDING_LEGACY_CASH: 'Efectivo histórico sin reconocer',
       CASH_IN_TRANSIT_MISMATCH: 'Efectivo en tránsito descuadrado',
       CASH_MODULE_DISABLED: 'Módulo de Caja apagado',
-      BANK_RECONCILIATION_NOT_AVAILABLE: 'Sin conciliación bancaria'
+      BANK_RECONCILIATION_PENDING: 'Banco sin conciliar'
     } as Record<string, string>)[code] ?? code;
   }
 

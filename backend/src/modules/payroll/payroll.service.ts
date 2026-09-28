@@ -61,9 +61,8 @@ const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
  * recalcula nada. Los roles de nómina no tienen cuenta por defecto, así que
  * el hecho queda UNMAPPED y visible hasta que el contable los asigne.
  *
- * El pago de la nómina NO se contabiliza: el módulo no registra por qué medio
- * ni desde qué cuenta se pagó, y un asiento contra caja o banco sin ese dato
- * sería inventado. Queda documentado como bloqueo de negocio.
+ * Desde 141 el pago bancario es un hecho separado. Solo se permite si el
+ * devengo está POSTED y no hay adelantos sin desembolso contable inicial.
  */
 async function recordPayrollAccrual(
   client: PoolClient,

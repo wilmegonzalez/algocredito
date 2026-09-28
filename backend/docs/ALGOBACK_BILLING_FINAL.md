@@ -20,7 +20,8 @@ root-only del backend. Sin API URL, modal URL, API key o secreto HMAC, un
 arranque `CLOUD` falla; no existe fallback a billing local.
 
 El navegador solicita a AlgoCredito solo una sesión efímera y después consume
-`/pago-externo/*` directamente en el origen HTTPS exacto de AlgoBack, con
+`/pago-externo/*` directamente en `https://credito.algoback.com`, origen del
+modal de AlgoBack confirmado por el usuario, con
 `Authorization: Bearer` y `credentials: omit`. PAN, expiración y CVC no pasan
 por el backend, logs, storage ni base de datos de AlgoCredito.
 
@@ -63,6 +64,23 @@ sus verificadores, notificaciones y ledger propios, separados de la autoridad
 web. Los pagos de cuotas de préstamos usan el módulo `payments` y tampoco
 pertenecen a billing SaaS.
 
+El alta S2S envía siempre `nombre`, `rnc` textual (9 dígitos RNC, 11 cédula,
+documento disponible o cadena vacía) y `email_notificaciones`. Las respuestas
+400/409 de alta, si ocurren durante una acción sincrónica, muestran el
+`message` de AlgoBack al propietario. El job de alta solo conserva un código
+seguro; no persiste mensajes remotos. Un 409
+`YA_SUSCRITO` se verifica mediante GET antes de vincular el ID existente.
+La pantalla muestra precios remotos en USD más ITBIS 18%, cobro en DOP, y
+consulta fallos/estado de pago mediante GET de suscripción. La tarjeta nueva
+se marca predeterminada tras alta o 3DS, siempre en el navegador.
+El propietario puede pedir el primer cobro inmediato con
+`POST /subscription/billing/charge-first`. El backend comprueba suscripción
+activa, tarjeta recurrente y cobros previos. Cada solicitud usa una operación
+durable y reintenta con la misma clave idempotente; un cobro aprobado o
+pendiente bloquea una segunda operación inicial. El botón solo se ofrece si
+`fecha_primer_cobro` sigue en el futuro en horario dominicano, para no
+competir con la corrida automática del día.
+
 ## Inventario y decisión final
 
 | Categoría | Piezas | Decisión |
@@ -74,8 +92,8 @@ pertenecen a billing SaaS.
 
 `BILLING_PROVIDER` permanece como detector fail-closed: solo acepta `NONE` en
 ejecución. Los valores históricos `AZUL`/`STRIPE` producen fallo de arranque y
-nunca inicializan un provider. Los comandos monetarios conocidos por el bridge
-AlgoBack no están expuestos por rutas, jobs ni workers de AlgoCredito.
+nunca inicializan un provider. Solo el primer cobro inmediato está expuesto;
+pagos manuales, anulaciones y reembolsos no se ofrecen al cliente.
 
 Endpoints web eliminados: métodos de pago locales, sesiones de registro local,
 auto-renovación, invoices y `card-return`. Endpoints conservados: estado,

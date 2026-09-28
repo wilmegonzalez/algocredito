@@ -1,0 +1,158 @@
+<section class="surface">
+  <div class="surface-header"><div><h2>Bancos y gastos operativos</h2>
+    <p>Las cuentas bancarias usan el mayor existente. Un gasto pendiente crea una cuenta por pagar; el pago la liquida.</p></div>
+  </div>
+  @if (error) { <p class="form-error" role="alert">{{ error }}</p> }
+  <div class="surface-body form-grid">
+    <h3 class="full">Cuenta bancaria</h3>
+    <label>Sucursal
+      <select name="bankBranch" [(ngModel)]="bankForm.branchId">
+        @for (branch of overview.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select>
+    </label>
+    <label>Nombre del banco o cuenta<input name="bankName" [(ngModel)]="bankForm.name" maxlength="140"></label>
+    <label>Moneda<input name="bankCurrency" [(ngModel)]="bankForm.currency" maxlength="3"></label>
+    <label>Cuenta contable de banco
+      <select name="bankGlAccount" [(ngModel)]="bankForm.glAccountId">
+        <option value="">Selecciona</option>
+        @for (account of assetAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+      </select>
+    </label>
+    <button class="button secondary" type="button" [disabled]="busy || !bankForm.name || !bankForm.glAccountId" (click)="saveBank()">Vincular banco</button>
+  </div>
+</section>
+
+<section class="surface">
+  <div class="surface-header"><div><h2>Gastos y cuentas por pagar</h2>
+    <p>Impuesto recuperable y retención llevan cuentas separadas. El pago en caja se hace desde la jornada de Caja.</p></div></div>
+  <div class="surface-body form-grid">
+    <label>Sucursal
+      <select name="expenseBranch" [(ngModel)]="expenseForm.branchId">
+        @for (branch of overview.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select>
+    </label>
+    <label>Fecha<input type="date" name="expenseDate" [(ngModel)]="expenseForm.businessDate"></label>
+    <label class="full">Descripción<input name="expenseDescription" [(ngModel)]="expenseForm.description" maxlength="500"></label>
+    <label>Cuenta de gasto o activo
+      <select name="expenseAccount" [(ngModel)]="expenseForm.expenseAccountId">
+        <option value="">Selecciona</option>
+        @for (account of expenseAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+      </select>
+    </label>
+    <label>Base<input name="expenseBase" type="number" min="0.01" step="0.01" [(ngModel)]="expenseForm.baseAmount"></label>
+    <label>Impuesto recuperable<input name="expenseTax" type="number" min="0" step="0.01" [(ngModel)]="expenseForm.taxAmount"></label>
+    <label>Cuenta de impuesto
+      <select name="expenseTaxAccount" [(ngModel)]="expenseForm.taxAccountId">
+        <option value="">Sin impuesto</option>
+        @for (account of assetAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+      </select>
+    </label>
+    <label>Retención<input name="expenseWithholding" type="number" min="0" step="0.01" [(ngModel)]="expenseForm.withholdingAmount"></label>
+    <label>Cuenta de retención
+      <select name="expenseWithholdingAccount" [(ngModel)]="expenseForm.withholdingAccountId">
+        <option value="">Sin retención</option>
+        @for (account of liabilityAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+      </select>
+    </label>
+    <label>Tratamiento
+      <select name="expenseMode" [(ngModel)]="paymentMode">
+        <option value="PENDING">Pendiente de pago</option>
+        <option value="BANK">Pagado por banco</option>
+      </select>
+    </label>
+    @if (paymentMode === 'PENDING') {
+      <label>Cuenta por pagar
+        <select name="expensePayable" [(ngModel)]="expenseForm.payableAccountId">
+          <option value="">Selecciona</option>
+          @for (account of liabilityAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+        </select>
+      </label>
+    } @else {
+      <label>Banco de pago
+        <select name="expensePaidBank" [(ngModel)]="expenseForm.paidFromBankAccountId">
+          <option value="">Selecciona</option>
+          @for (bank of banks; track bank.id) { <option [value]="bank.id">{{ bank.name }} · {{ bank.currency }}</option> }
+        </select>
+      </label>
+    }
+    <button class="button primary" type="button" [disabled]="busy || !expenseForm.description || !expenseForm.baseAmount || !expenseForm.expenseAccountId || (paymentMode==='PENDING' ? !expenseForm.payableAccountId : !expenseForm.paidFromBankAccountId)" (click)="saveExpense()">Registrar gasto</button>
+  </div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>FECHA</th><th>CONCEPTO</th><th>IMPORTE NETO</th><th>ESTADO</th><th>PAGO</th></tr></thead>
+    <tbody>@for (expense of expenses; track expense.id) {
+      <tr><td>{{ expense.businessDate }}</td><td>{{ expense.description }}</td><td>{{ expense.currency }} {{ expense.amountDue }}</td><td>{{ expense.status==='PAID' ? 'Pagado' : 'Pendiente' }}</td>
+        <td>@if (expense.status==='PENDING') {
+          <select #paymentBank aria-label="Banco para pagar el gasto">
+            <option value="">Selecciona banco</option>
+            @for (bank of banks; track bank.id) { @if (bank.branchId===expense.branchId && bank.currency===expense.currency) { <option [value]="bank.id">{{ bank.name }}</option> } }
+          </select>
+          <button class="button secondary small" type="button" [disabled]="busy" (click)="payFromBank(expense,paymentBank.value)">Pagar por banco</button>
+          <small>O usa Caja → Gasto autorizado.</small>
+        }</td></tr>
+    }</tbody>
+  </table></div>
+</section>
+
+<section class="surface">
+  <div class="surface-header"><div><h2>Nómina por pagar</h2>
+    <p>El devengo aprobado permanece como obligación hasta confirmar el pago bancario. Nóminas con adelantos sin desembolso contable se bloquean.</p></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>NÓMINA</th><th>FECHA</th><th>NETO</th><th>DEVENGO</th><th>PAGO</th></tr></thead>
+    <tbody>@for (payroll of payrollPayables; track payroll.id) {
+      <tr><td>{{ payroll.code }}</td><td>{{ payroll.payDate }}</td><td>{{ payroll.currency }} {{ payroll.netAmount }}</td><td>{{ payroll.accrualStatus }}</td>
+        <td>@if (payroll.paymentId) { Pagada } @else {
+          <select #payrollBank aria-label="Banco para pagar nómina">
+            <option value="">Selecciona banco</option>
+            @for (bank of banks; track bank.id) { @if (bank.branchId===payroll.branchId && bank.currency===payroll.currency) { <option [value]="bank.id">{{ bank.name }}</option> } }
+          </select>
+          <button class="button secondary small" type="button" [disabled]="busy || payroll.accrualStatus!=='POSTED'" (click)="payPayroll(payroll,payrollBank.value)">Pagar</button>
+        }</td></tr>
+    }</tbody>
+  </table></div>
+</section>
+
+<section class="surface">
+  <div class="surface-header"><div><h2>Conciliación bancaria</h2>
+    <p>Compara saldo del mayor con extracto y enlaza cada línea por fecha y referencia bancaria.</p></div></div>
+  <div class="surface-body form-grid">
+    <label>Banco
+      <select name="reconciliationBank" [(ngModel)]="selectedBankId" (ngModelChange)="loadReconciliations()">
+        <option value="">Selecciona</option>
+        @for (bank of banks; track bank.id) { <option [value]="bank.id">{{ bank.name }} · {{ bank.currency }}</option> }
+      </select>
+    </label>
+    <label>Fecha del extracto<input name="statementDate" type="date" [(ngModel)]="statementForm.statementDate"></label>
+    <label>Saldo del extracto<input name="statementBalance" type="number" step="0.01" [(ngModel)]="statementForm.statementBalance"></label>
+    <button class="button secondary" type="button" [disabled]="busy || !selectedBankId || !statementForm.statementBalance" (click)="startReconciliation()">Abrir conciliación</button>
+    @if (reconciliations.length) {
+      <label>Conciliación
+        <select name="selectedReconciliation" [ngModel]="selected?.id" (ngModelChange)="selectReconciliation($event)">
+          @for (reconciliation of reconciliations; track reconciliation.id) {
+            <option [value]="reconciliation.id">{{ reconciliation.statementDate }} · {{ reconciliation.status }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+  @if (selected; as report) {
+    <div class="surface-body">
+      <p>Mayor: {{ report.currency }} {{ report.glBalance }} · Extracto: {{ report.statementBalance }} · Diferencia: {{ report.difference }}</p>
+      <p>Movimientos registrados: {{ report.registeredMovements }} · Conciliados: {{ report.reconciledMovements }} · Pendientes: {{ report.unreconciledMovements }} · Estado: {{ report.status }}</p>
+      @if (report.status==='OPEN') { <button class="button secondary" type="button" [disabled]="busy || report.unreconciledMovements!==0 || +report.difference!==0" (click)="closeReconciliation()">Cerrar conciliación</button> }
+    </div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>FECHA GL</th><th>ASIENTO</th><th>DR</th><th>CR</th><th>FECHA BANCO</th><th>REFERENCIA</th><th></th></tr></thead>
+      <tbody>@for (movement of report.movements; track movement.journalLineId) {
+        <tr><td>{{ movement.operationalDate }}</td><td>{{ movement.entryNumber }}</td><td>{{ movement.debit }}</td><td>{{ movement.credit }}</td>
+          <td>@if (movement.bankReference) { {{ movement.bankDate }} } @else if (report.status==='OPEN') {
+            <input type="date" [name]="'bankDate-'+movement.journalLineId" [(ngModel)]="matchForm[movement.journalLineId].bankDate">
+          }</td>
+          <td>@if (movement.bankReference) { {{ movement.bankReference }} } @else if (report.status==='OPEN') {
+            <input [name]="'bankReference-'+movement.journalLineId" [(ngModel)]="matchForm[movement.journalLineId].bankReference" maxlength="160">
+          }</td>
+          <td>@if (!movement.bankReference && report.status==='OPEN') {
+            <button class="button secondary small" type="button" [disabled]="busy" (click)="match(movement.journalLineId)">Conciliar</button>
+          } @else if (movement.matchedInReconciliationId===report.id && report.status==='OPEN') {
+            <button class="button secondary small" type="button" [disabled]="busy" (click)="unmatch(movement.journalLineId)">Corregir</button>
+          }</td></tr>
+      }</tbody>
+    </table></div>
+  }
+</section>

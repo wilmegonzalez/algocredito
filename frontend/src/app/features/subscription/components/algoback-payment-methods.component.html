@@ -116,7 +116,7 @@
               <input name="cardholderName" autocomplete="cc-name" maxlength="120"
                 [(ngModel)]="cardholderName" [disabled]="busy" />
             </label>
-            <label class="default-check"><input name="makeDefault" type="checkbox" [(ngModel)]="markDefault" /> Usar para renovaciones</label>
+            <p class="muted">Esta tarjeta se usará para las próximas renovaciones.</p>
             <button class="button primary" type="submit" [disabled]="busy || !validCardForm">
               {{ busy ? 'Verificando…' : 'Verificar tarjeta' }}
             </button>
