@@ -108,15 +108,38 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(remote.clear).toHaveBeenCalled();
   });
 
-  it('pide una sesión nueva al pulsar Agregar tarjeta, antes de mostrar el formulario', async () => {
-    const page = mount().componentInstance;
+  it('al pulsar Agregar tarjeta abre el formulario y pide sesión sin repetir el GET', async () => {
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    const pendingSession = new Subject<typeof session>();
+    api.paymentSession.and.returnValues(of(session), pendingSession);
     await page.open();
-    await page.showAddForm();
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const addButton = Array.from(buttons)
+      .find(button => button.textContent?.includes('Agregar tarjeta'));
+    expect(addButton).toBeTruthy();
+    addButton!.click();
+    fixture.detectChanges();
+    expect(page.state).toBe('add');
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+    expect(page.busy).toBeTrue();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29';
+    page.cvc = '123'; page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    expect(remote.addPaymentMethod).not.toHaveBeenCalled();
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);
+    pendingSession.next(session);
+    pendingSession.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(api.paymentSession.calls.allArgs()).toEqual([
       ['agregar_tarjeta'], ['agregar_tarjeta']
     ]);
     expect(remote.setSession).toHaveBeenCalledTimes(2);
     expect(page.state).toBe('add');
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);
   });
 
   it('descarta una sesión que llega después de cerrar el modal', async () => {

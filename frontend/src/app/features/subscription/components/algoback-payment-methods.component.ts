@@ -89,8 +89,17 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   async showAddForm(): Promise<void> {
     if (this.busy) return;
-    await this.startSession('agregar_tarjeta');
-    if (!this.error) this.state = 'add';
+    // Open the form immediately; submit remains blocked until the fresh
+    // direct-to-AlgoBack session is ready. The method list was already
+    // loaded when the modal opened, so fetching it again here only delayed the
+    // form and never started card entry.
+    this.state = 'add';
+    this.busy = true;
+    this.error = '';
+    this.safeDetectChanges();
+    await this.startSession('agregar_tarjeta', false);
+    if (this.error) this.state = 'list';
+    this.safeDetectChanges();
   }
 
   async submitCard(): Promise<void> {
@@ -169,9 +178,13 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     return `${money(value, chargedCurrency)} / ${currencySymbol(sourceCurrency)}1`;
   }
 
-  private async startSession(purpose: PaymentSessionPurpose): Promise<void> {
+  private async startSession(
+    purpose: PaymentSessionPurpose,
+    refreshMethods = true
+  ): Promise<void> {
     this.busy = true;
     this.error = '';
+    this.safeDetectChanges();
     this.cleanupTransportOnly();
     const generation = this.generation;
     try {
@@ -182,7 +195,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       if (!this.modalOpen || this.destroyed || generation !== this.generation) return;
       this.remote.setSession(session);
       this.armExpiry(session.expiresAt);
-      await this.loadMethods();
+      if (refreshMethods) await this.loadMethods();
     } catch (error) { this.fail(error); }
     finally { this.busy = false; this.safeDetectChanges(); }
   }
