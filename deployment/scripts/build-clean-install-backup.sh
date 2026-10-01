@@ -36,10 +36,14 @@ SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL:-}"
 # una empresa nueva no puede inicializar su contabilidad: el alta fallaría con
 # ACCOUNTING_PROFILE_NOT_AVAILABLE. `accounting_chart_template_roles` (140) es
 # la asignación de roles de cada edición: sin ella la empresa nueva nacería sin
-# cuentas para cobros, devengo, provisión ni castigo.
+# cuentas para cobros, devengo, provisión ni castigo. `fiscal_document_types`
+# (142) es el catálogo de comprobantes NCF/e-CF: sin él no se registra ni se
+# emite ningún comprobante fiscal. `accounting_retention_classes` (144) es el
+# catálogo de conservación contable (mínimo 10 años por clase de registro): sin
+# él las guardas de borrado no sabrían qué fecha ni qué plazo aplicar.
 KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings
   accounting_chart_templates accounting_chart_template_accounts
-  accounting_chart_template_roles)
+  accounting_chart_template_roles fiscal_document_types accounting_retention_classes)
 
 log() { printf '[clean-install] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -317,8 +321,12 @@ CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq -c
      (SELECT CASE WHEN to_regclass('public.accounting_chart_template_accounts') IS NULL THEN -1
              ELSE (SELECT count(*) FROM accounting_chart_template_accounts) END),
      (SELECT CASE WHEN to_regclass('public.accounting_chart_template_roles') IS NULL THEN -1
-             ELSE (SELECT count(*) FROM accounting_chart_template_roles) END)")"
-IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles <<< "$CATALOGS"
+             ELSE (SELECT count(*) FROM accounting_chart_template_roles) END),
+     (SELECT CASE WHEN to_regclass('public.fiscal_document_types') IS NULL THEN -1
+             ELSE (SELECT count(*) FROM fiscal_document_types) END),
+     (SELECT CASE WHEN to_regclass('public.accounting_retention_classes') IS NULL THEN -1
+             ELSE (SELECT count(*) FROM accounting_retention_classes) END)")"
+IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes <<< "$CATALOGS"
 [[ "$denominations" -gt 0 ]] \
   || fail "El baseline no trae denominaciones: el módulo de caja nacería inoperable."
 # -1: esquema anterior a la 138, sin plantillas que conservar.
@@ -327,6 +335,12 @@ IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templ
 # -1: esquema anterior a la 140, sin asignación de roles que conservar.
 [[ "$template_roles" == -1 || "$template_roles" -gt 0 ]] \
   || fail "El baseline no trae los roles de la plantilla: una empresa nueva nacería sin cuentas de cartera."
+# -1: esquema anterior a la 142, sin catálogo fiscal que conservar.
+[[ "$fiscal_types" == -1 || "$fiscal_types" -gt 0 ]] \
+  || fail "El baseline no trae los tipos de comprobante fiscal: ninguna empresa podría emitir NCF ni e-CF."
+# -1: esquema anterior a la 144, sin catálogo de conservación que conservar.
+[[ "$retention_classes" == -1 || "$retention_classes" -gt 0 ]] \
+  || fail "El baseline no trae el catálogo de conservación contable: las guardas de borrado quedarían sin plazo."
 [[ "$mappings" -gt 0 ]] \
   || fail "El baseline no trae mapeos de planes: el catálogo comercial saldría vacío."
 # Y lo contrario: nada que finja una sincronización que nunca ocurrió.

@@ -95,7 +95,36 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   PORTFOLIO_OFFICER_NOT_ELIGIBLE: 'El usuario seleccionado no es un Oficial de negocios activo y autorizado para la sucursal de este expediente. Su rol no basta: la elegibilidad la da la función operativa.',
   OPERATIONAL_FUNCTION_OVERLAP_132: 'Esta persona ya tiene otra función operativa vigente en esas fechas. Finaliza la actual antes de asignar una nueva.',
   OPERATIONAL_FUNCTION_CONFLICT_132: 'Esta persona tiene funciones operativas en conflicto. Revisa sus asignaciones.',
-  CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_132: 'Se agotó la numeración de códigos de cajero de la empresa.'
+  CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_132: 'Se agotó la numeración de códigos de cajero de la empresa.',
+  // --- Capa fiscal (142) -------------------------------------------------------
+  FISCAL_CONFIGURATION_IMMUTABLE: 'Una configuración fiscal publicada no se edita: se publica la siguiente versión.',
+  FISCAL_CONFIGURATION_VERSION_INVALID: 'Otra persona publicó una versión al mismo tiempo: vuelve a intentarlo.',
+  FISCAL_COUNTERPARTY_REQUIRED: 'Ese tipo de comprobante exige identificar a la contraparte (RNC, cédula o proveedor del exterior).',
+  FISCAL_DOCUMENT_IMMUTABLE: 'Un comprobante fiscal no se edita ni se borra: se anula o se modifica con una nota.',
+  FISCAL_DOCUMENT_TOTALS_MISMATCH: 'Los totales del comprobante no coinciden con sus líneas.',
+  FISCAL_DOCUMENT_TYPE_IMMUTABLE: 'El catálogo de tipos de comprobante lo publican las migraciones.',
+  FISCAL_DOCUMENT_TYPE_NOT_ALLOWED: 'Ese tipo de comprobante no corresponde a la operación.',
+  FISCAL_DOCUMENT_VOID_DATE_INVALID: 'La anulación no puede ser anterior a la emisión del comprobante.',
+  FISCAL_IDENTITY_MISMATCH: 'El perfil tributario debe usar la identidad fiscal declarada de la empresa.',
+  FISCAL_IDENTITY_NOT_DECLARED: 'Declara primero la identidad fiscal (RNC o cédula) de la empresa.',
+  FISCAL_IR2_MAPPING_INVALID: 'La cuenta no corresponde a esa línea del IR-2 (clase, ejercicio o perfil distintos).',
+  FISCAL_ISSUER_MODE_MISMATCH: 'El perfil tributario no permite emitir ese tipo de comprobante (NCF o e-CF).',
+  FISCAL_JOURNAL_LINK_INVALID: 'El comprobante debe enlazar el asiento vigente de su operación.',
+  FISCAL_MODIFIED_DOCUMENT_INVALID: 'El comprobante modificado no corresponde a la nota.',
+  FISCAL_NCF_NOT_TAKEN: 'Ese NCF no pertenece a una secuencia autorizada o todavía no se ha asignado.',
+  FISCAL_NCF_VOIDED: 'Ese NCF ya fue anulado.',
+  FISCAL_NONDEDUCTIBLE_ACCOUNT_INVALID: 'Un gasto no deducible se define sobre una cuenta de gasto que admite movimientos.',
+  FISCAL_PERIOD_FILED: 'Ese período ya fue presentado a la DGII: una corrección requiere una declaración rectificativa.',
+  FISCAL_REPLACED_DOCUMENT_INVALID: 'Solo se sustituye un comprobante anulado del mismo sentido.',
+  FISCAL_REPORT_IMMUTABLE: 'Una exportación fiscal no se edita: se genera una nueva versión.',
+  FISCAL_SEQUENCE_IMMUTABLE: 'Una secuencia autorizada no cambia su rango ni retrocede.',
+  FISCAL_SEQUENCE_INVALID: 'La secuencia debe empezar en su primer número.',
+  FISCAL_SEQUENCE_OVERLAP: 'El rango se superpone con otra secuencia del mismo tipo.',
+  FISCAL_SEQUENCE_UNAVAILABLE: 'No hay una secuencia NCF autorizada y vigente con números disponibles para ese tipo.',
+  FISCAL_SOURCE_AMOUNT_MISMATCH: 'El comprobante no coincide con los importes de la operación que documenta.',
+  FISCAL_SOURCE_INVALID: 'La operación de origen no admite ese comprobante.',
+  FISCAL_TAX_ACCOUNT_INVALID: 'La cuenta no corresponde a ese impuesto (clase, estado o movimiento).',
+  FISCAL_TAX_CODE_INVALID: 'El código tributario no está vigente o no aplica a esa línea.'
 };
 
 /** Un `RAISE EXCEPTION` de dominio se reconoce por su forma: CÓDIGO_EN_MAYÚSCULAS. */

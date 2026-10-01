@@ -2,6 +2,14 @@
 
 ## Multitenancy
 
+- Una sola base de datos compartida por todas las empresas (multitenant en
+  filas, no una base por empresa). Todo diseño parte de eso: cada tabla nueva
+  con datos de empresa lleva `tenant_id`, claves y FK compuestas por tenant,
+  RLS con `FORCE ROW LEVEL SECURITY` y política `tenant_isolation`, sin
+  excepción. Proponer bases separadas exige decisión explícita del dueño.
+- Migraciones y procesos corren con roles sin `BYPASSRLS`: un recorrido por
+  empresas itera `organizations` y fija `app.tenant_id` antes de leer tablas
+  con RLS; nunca asume que verá filas de otras empresas.
 - Tenant viene de sesión/configuración backend, nunca de payload cliente.
 - Datos tenant-owned usan tenant scope, RLS y `FORCE ROW LEVEL SECURITY`.
 - No introducir `BYPASSRLS`, consultas cross-tenant ni fallback global.
@@ -52,6 +60,39 @@
   conciliación usa un origen único; las coincidencias son corregibles solo
   mientras está abierta. El cierre bancario exige saldo igual al mayor y
   todas sus líneas conciliadas hasta la fecha del extracto.
+- Reportes (143): todo estado financiero sale de líneas de asientos POSTING
+  (POSTED y sus reversos) y no guarda saldos. La presentación es un mapeo
+  cuenta o grupo → línea (la subcuenta hereda el del antecesor más cercano),
+  nunca un código fijo; la sección es la clase de la cuenta, así una
+  contracuenta resta dentro de su clase. Sin filtro parcial: activo = pasivo +
+  patrimonio (incluidos resultados sin cerrar) y el resultado presentado es el
+  del mayor. El flujo de efectivo iguala la variación del efectivo; lo que
+  ninguna regla clasifica se muestra sin clasificar, no se supone. Dinero en
+  centavos exactos; el redondeo de escala es solo de presentación.
+- Cierre y adopción (144): un ejercicio cerrado no admite hechos ni asientos
+  (salvo el reverso de su propio cierre) y sus períodos no se reabren, salvo el
+  del último día; reabrir un período cerrado exige permiso propio, motivo y
+  auditoría. El cierre anual lleva ingresos y gastos a resultado del ejercicio
+  por sucursal y el traslado a resultados acumulados va al ejercicio siguiente;
+  el estado de resultados no lo cuenta. La adopción nunca inventa historia:
+  apertura a una fecha de corte con lo derivado del subledger, lo declarado con
+  evidencia y la diferencia en patrimonio (nunca ingreso ni cuentas
+  controladas), o reconstrucción solo desde hechos canónicos completos; siempre
+  quien prepara no aprueba. Un hecho sin asiento sustituido por la apertura
+  cuenta como cubierto y su operación no se anula después. Soportes de asiento
+  y corridas de conciliación son de solo añadir. Los registros contables y sus
+  soportes se conservan al menos 10 años: ninguna operación normal los borra y
+  el plazo solo se amplía.
+- Fiscal (142): la fiscalidad es una capa separada; nunca escribe en el mayor
+  ni convierte una cuenta en un formato o una línea del IR-2 (siempre mapeo).
+  606/607/608/609 salen de comprobantes fiscales ligados a su hecho y a su
+  asiento, no de saldos. El comprobante de un cobro suma exactamente lo que el
+  cobro aplicó fuera del capital; el de un gasto, su base, ITBIS y retenciones.
+  Solo el interés puro tiene tratamiento fiscal por defecto (exento de ITBIS);
+  mora y cargos exigen regla propia. Un comprobante no se edita: se anula (608)
+  o se modifica con nota. Un NCF sale una sola vez de una secuencia autorizada.
+  Un período presentado no admite comprobantes nuevos ni ajustes. El perfil del
+  IR-2 (A1/B1 o A2/B2) lo elige la empresa.
 
 ## Identidad y auditoría
 

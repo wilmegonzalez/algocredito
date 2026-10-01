@@ -88,6 +88,9 @@ contains "$ARTIFACT_BUILD" "npm ci --no-audit --no-fund"
 contains "$ARTIFACT_BUILD" "npm test"
 contains "$ARTIFACT_BUILD" "npm run build"
 contains "$ARTIFACT_BUILD" "Chromium/Chrome es obligatorio"
+contains "$COMMON_ROLE" "- chromium"
+contains "$COMMON_ROLE" "/usr/bin/chromium --version"
+contains "$ANSIBLE_ROLE" "CHROME_BIN: /usr/bin/chromium"
 contains "$ARTIFACT_BUILD" "El build Angular no enlaza la hoja global de estilos."
 contains "$ARTIFACT_BUILD" "media=\"print\"|onload="
 # El nombre del usuario sale de identity.sh; lo que se comprueba es que la
@@ -98,6 +101,8 @@ before "$BUILD" '$APP_BUILD_USER no puede leer package.json o package-lock.json.
 contains "$RELEASE_LIB" 'npm ci --omit=dev --ignore-scripts'
 # Una sola implementación de compilación: la instalación usa build-artifact.sh.
 contains "$BUILD" '"$SCRIPTS/build-artifact.sh" "$component"'
+contains "$BUILD" 'build_log="$(mktemp "$APP_BUILD_DIR/tmp/build-${component}.XXXXXX.log")"'
+contains "$BUILD" 'Falló la compilación de $component; log conservado en $build_log'
 # Los artifacts no llevan node_modules: el servidor los instala desde el lock.
 contains "$BACKEND_MODULE" 'El artifact de backend trae node_modules; se instalan en el servidor.'
 contains "$ARTIFACT_LIB" 'Falta $checksum_file: sin suma no se despliega.'
@@ -453,6 +458,14 @@ contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_templates ac
 contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_template_roles)"
 contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_roles"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_chart_template_roles FROM"
+contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_template_roles fiscal_document_types"
+contains "$SCRIPTS/build-clean-install-backup.sh" "FROM fiscal_document_types"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON fiscal_document_types FROM"
+# 144: el catálogo de conservación contable viaja en el baseline, se comprueba
+# al restaurar y el runtime no lo escribe.
+contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_retention_classes"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_retention_classes FROM"
 contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_accounts"
 contains "$SCRIPTS/build-clean-install-backup.sh" 'FROM algoback_plan_mappings WHERE status='"'"'ACTIVE'"'"''
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "INTERNAL_PLATFORM_CURRENT_SECRET"

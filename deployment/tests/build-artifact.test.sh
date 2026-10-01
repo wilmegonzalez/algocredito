@@ -92,6 +92,26 @@ chmod +x "$PROJECT/deployment/scripts/deploy.sh"
 echo 'x' > "$PROJECT/deployment/tests/algo.test.sh"
 echo '# Deployment' > "$PROJECT/deployment/README.md"
 
+# La compilación corre desde un cwd que puede no ser accesible al usuario de
+# build (por ejemplo, el checkout privado del operador). Calcular la huella no
+# debe intentar volver a ese directorio al terminar.
+source "$SCRIPTS/lib/release.sh"
+LOCKED_CWD="$WORK/locked-cwd"
+mkdir -m 0700 "$LOCKED_CWD"
+if (
+  cd "$LOCKED_CWD"
+  chmod 000 "$LOCKED_CWD"
+  app_release_component_hash "$PROJECT/frontend" >/dev/null
+); then
+  HASH_WITH_PRIVATE_CWD=ok
+else
+  HASH_WITH_PRIVATE_CWD=failed
+fi
+chmod 0700 "$LOCKED_CWD"
+[[ "$HASH_WITH_PRIVATE_CWD" == ok ]] \
+  || fail "calcular la huella requiere permiso para regresar al cwd llamador"
+info "huella: no requiere acceso al cwd privado del operador."
+
 # Repositorio Git real: el manifest toma el commit de aquí, no de un valor escrito.
 if command -v git >/dev/null; then
   git -C "$PROJECT" init -q

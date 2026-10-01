@@ -195,6 +195,8 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   if (pgError.code === 'P0001' && error instanceof Error && error.message.startsWith('ACCOUNTING_')) {
     const accountingGuards: Record<string, string> = {
       ACCOUNTING_PERIOD_CLOSED: 'El período contable de esa fecha está cerrado o en cierre: no admite asientos nuevos.',
+      ACCOUNTING_REPORT_MAPPING_INVALID: 'La cuenta no pertenece a la sección de esa línea de reporte.',
+      ACCOUNTING_REPORT_LINE_IMMUTABLE: 'Una línea de reporte no cambia de estado, sección ni clave: crea otra.',
       ACCOUNTING_PERIOD_WORKFLOW_REQUIRED: 'El estado de un período contable solo cambia por el flujo formal de cierre o reapertura.',
       ACCOUNTING_PERIOD_INVALID_TRANSITION: 'Esa transición del período contable no está permitida.',
       ACCOUNTING_PERIOD_REOPEN_REASON_REQUIRED: 'Reabrir un período contable exige un motivo.',
@@ -262,7 +264,20 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
       ACCOUNTING_COMPONENT_ROLE_MISMATCH: 'El reparto contable no corresponde al rol de su componente.',
       ACCOUNTING_ROLE_ACCOUNT_CLASS_MISMATCH: 'Esa cuenta no puede representar ese rol: su clase o su naturaleza no corresponden.',
       ACCOUNTING_MAPPING_ACCOUNT_CLASS_MISMATCH: 'Desembolsos y cobros mueven cartera contra caja o banco: ambas cuentas deben ser de activo.',
-      ACCOUNTING_POLICY_IMMUTABLE: 'Una política contable publicada no se edita: se publica otra versión.'
+      ACCOUNTING_POLICY_IMMUTABLE: 'Una política contable publicada no se edita: se publica otra versión.',
+      // 144: cierre anual, adopción, soportes y retención
+      ACCOUNTING_FISCAL_YEAR_CLOSED: 'El ejercicio de esa fecha está cerrado: no admite asientos ni hechos contables nuevos.',
+      ACCOUNTING_YEAR_CLOSE_IMMUTABLE: 'Un cierre anual no se edita ni se borra: solo se reversa.',
+      ACCOUNTING_YEAR_END_ACCOUNT_INVALID: 'Las cuentas de resultado del ejercicio y resultados acumulados deben ser hojas de patrimonio activas y distintas.',
+      ACCOUNTING_ADOPTION_IMMUTABLE: 'La adopción contable no admite ese cambio.',
+      ACCOUNTING_ADOPTION_OFFSET_INVALID: 'La contrapartida de apertura debe ser una hoja de patrimonio activa y no controlada.',
+      ACCOUNTING_ADOPTION_LINE_INVALID: 'Esa línea de apertura no es válida: solo cuentas de balance no controladas y con la adopción en borrador.',
+      ACCOUNTING_ADOPTION_NOT_APPROVED: 'La apertura solo se asienta con la adopción aprobada por otra persona, en su fecha de corte.',
+      ACCOUNTING_ACCOUNT_INVALID: 'La cuenta contable no es válida para esa línea.',
+      ACCOUNTING_BANK_ACCOUNT_CONTROLLED: 'Esa cuenta está vinculada a un banco: solo sus hechos bancarios la mueven.',
+      ACCOUNTING_BANK_SOURCE_MISMATCH: 'El hecho bancario no corresponde a la cuenta de su banco.',
+      ACCOUNTING_RECORD_APPEND_ONLY: 'Ese registro contable es de solo añadir: no se edita ni se borra.',
+      ACCOUNTING_RETENTION_REQUIRED: 'El registro está sujeto a conservación contable (mínimo 10 años): no se borra ni se acorta su plazo.'
     };
     const code = error.message;
     res.status(409).json({

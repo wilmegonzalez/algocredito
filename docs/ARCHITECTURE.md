@@ -41,6 +41,30 @@ de PostgreSQL.
 
 ## Integraciones
 
+Cierre y control contable (schema 144) expone bajo `/api/accounting` cierre
+anual (`year-end`, `year-end/preview`, `year-end/closes`, reverso), adopción de
+la contabilidad (`adoptions`, integridad, aprobación con doble firma y
+reconstrucción por lotes), tablero de conciliación (`reconciliation-dashboard`),
+salud (`health`), auditoría y soportes de asiento (`entries/:entryId/audit`,
+`supports`) y política de conservación (`retention`). Todo es de la empresa
+entera (exige vista de todas las sucursales). Modelo en
+`backend/docs/CONTABILIDAD_MODELO.md`.
+
+Estados financieros (schema 143) exponen `GET /api/accounting/financial-statements/:statement`
+(situación, resultados, patrimonio, flujo, comprobación, diario, mayor, auxiliar
+de cartera) con fechas, comparativo, acumulado, moneda, escala y dimensiones;
+drill-down `/:statement/lines/:lineId/accounts` y `/accounts/:accountId/lines`
+(con la operación original); exportación `/:statement/export` (PDF/XLSX con la
+infraestructura de reportes) y configuración bajo
+`/api/accounting/financial-reporting`.
+
+Capa fiscal (schema 142) expone bajo `/api/accounting/fiscal` perfil
+tributario, códigos, tratamientos por concepto, secuencias NCF/e-NCF,
+comprobantes (desde cobro, de proveedor, manuales y anulación), formatos
+606/607/608/609 con vista previa, exportación TXT con SHA-256 y registro de
+presentación, IR-2 (líneas, mapeos, ajustes, reporte) y conciliaciones fiscal ↔
+contable. Configuración, formatos e IR-2 exigen vista de toda la empresa.
+
 Contabilidad operativa (schema 141) expone bajo `/api/accounting` mapeos de
 banco, gastos con pago directo o por cuenta por pagar, pago bancario de nómina
 y conciliación por línea de diario. Caja recibe `bankAccountId` para traslados

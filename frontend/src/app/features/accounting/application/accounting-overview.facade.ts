@@ -90,6 +90,11 @@ export class AccountingOverviewFacade {
     return this.canWriteAccounting && this.mayManagePeriods;
   }
 
+  /** 144: reabrir un período cerrado es excepcional y tiene permiso propio. */
+  get canReopenPeriods(): boolean {
+    return this.canWriteAccounting && this.may('accounting.period.reopen');
+  }
+
   get canResolveUnmapped(): boolean {
     return this.canWriteAccounting && this.mayResolveUnmapped;
   }

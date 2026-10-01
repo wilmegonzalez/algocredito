@@ -28,6 +28,9 @@ import { AccountingBooksComponent } from '../components/accounting-books.compone
 import { ManualJournalComponent } from '../components/manual-journal.component';
 import { PortfolioAccountingComponent } from '../components/portfolio-accounting.component';
 import { OperationalAccountingComponent } from '../components/operational-accounting.component';
+import { FiscalLayerComponent } from '../components/fiscal-layer.component';
+import { AccountingCloseComponent } from '../components/accounting-close.component';
+import { FinancialStatementsComponent } from '../components/financial-statements.component';
 import { accountingPeriodStatusLabel } from '../domain/accounting-ledger.logic';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import {
@@ -56,7 +59,7 @@ import type {
 } from '../models/accounting.models';
 import { ACCOUNTING_ACCOUNT_ROLES } from '../models/accounting.models';
 
-type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'OPERACIONES' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'REPORTES';
+type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'OPERACIONES' | 'FISCAL' | 'ESTADOS' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'CIERRE' | 'REPORTES';
 
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
@@ -66,7 +69,8 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 @Component({
   standalone: true,
   imports: [StatusBadgeComponent, MoneyPipe, MoneyAmountPipe,PageHeaderComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective,
-    AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent, OperationalAccountingComponent],
+    AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent, OperationalAccountingComponent, FiscalLayerComponent, FinancialStatementsComponent,
+    AccountingCloseComponent],
   templateUrl: './accounting.page.html',
   styleUrls: ['./accounting.page.scss', './accounting-dialogs.scss']
 })
@@ -510,7 +514,7 @@ export class AccountingPage implements OnInit {
   reopenPeriodReason = '';
 
   startReopenPeriod(period: AccountingPeriod): void {
-    if (!this.overview.canManagePeriods) return;
+    if (!this.overview.canReopenPeriods) return;
     this.reopeningPeriod = period;
     this.reopenPeriodReason = '';
     this.overview.modalError = '';
@@ -521,7 +525,7 @@ export class AccountingPage implements OnInit {
   }
 
   submitReopenPeriod(): void {
-    if (!this.overview.canManagePeriods || !this.reopeningPeriod) return;
+    if (!this.overview.canReopenPeriods || !this.reopeningPeriod) return;
     this.overview.reopenPeriod(this.reopeningPeriod, this.reopenPeriodReason, () => {
       this.reopeningPeriod = null;
     });

@@ -472,3 +472,94 @@ Solo se cierra con saldo igual y todas las líneas hasta esa fecha conciliadas.
 Mientras está abierta se puede retirar una coincidencia errónea con auditoría.
 Una conciliación cerrada bloquea esas correcciones y los asientos bancarios
 retroactivos. Los hechos y pagos conservan origen → evento → diario.
+
+## Capa fiscal dominicana (142)
+
+La fiscalidad no vive en el plan de cuentas. `fiscal_tax_profiles` versiona el
+perfil tributario sobre la identidad declarada (IR-1 persona, IR-2 empresa; el
+perfil A1/B1 o A2/B2 lo elige la empresa). `fiscal_tax_codes` y
+`fiscal_charge_tax_rules` versionan códigos y el tratamiento de cada concepto
+cobrado: por defecto solo el interés (`FINANCIAL_INTEREST_EXEMPT_ITBIS`); mora
+y cargos no se emiten sin regla. El ITBIS de un cargo es su cargo `TAX`.
+
+`fiscal_documents`/`_lines` registran NCF y e-NCF emitidos (desde
+`fiscal_ncf_sequences`, bajo bloqueo) y recibidos, con origen (`payment`,
+`operational_expense`, `manual`) y `journal_entry_id`. Al COMMIT la base exige
+totales = líneas, cobro sin capital = subtotal + ITBIS, gasto = base, ITBIS y
+retenciones, y el asiento vigente del mismo origen. Un comprobante se anula
+(608) o se modifica con nota; `fiscal_ncf_voids` registra números anulados sin
+usar. Los e-CF quedan `NOT_SENT`: no hay firma ni transmisión.
+
+`fiscal_report_exports` guarda cada TXT 606/607/608/609/IR2 con su SHA-256,
+validación y versión; solo uno sin errores se marca `FILED` con acuse, y desde
+entonces el período no admite comprobantes, anulaciones (608) ni ajustes
+(IR-2). El orden de columnas sigue los formatos de envío de datos; pasar la
+herramienta de pre-validación de la DGII antes de presentar.
+
+IR-2: `fiscal_ir2_lines` y `fiscal_ir2_account_mappings` por ejercicio y perfil;
+monto en libros desde el balance de comprobación, ajustes de
+`fiscal_adjustments`, `fiscal_depreciation_entries` (libros − fiscal) y
+`fiscal_nondeductible_rules`, y monto fiscal. Conciliaciones: 607 ↔ cobros y
+asientos, 606 ↔ gastos, ITBIS ↔ cuentas de `fiscal_tax_account_mappings`,
+IR-2 ↔ totales del mayor.
+
+## Estados financieros (143)
+
+Módulo `financial-reporting`. Cada estado se calcula al consultarlo desde
+`accounting_journal_lines` de asientos `POSTING` (POSTED y sus reversos), en
+una moneda (la base por defecto) y con filtros de sucursal, producto, oficial,
+caja y banco a nivel de línea.
+
+- Situación financiera al corte (y al corte comparativo): secciones por clase,
+  líneas por mapeo, «sin línea de reporte» aparte; resultado de ejercicios
+  anteriores y del ejercicio en curso sin cerrar dentro del patrimonio. Valida
+  activo = pasivo + patrimonio (advertencia, no error, con filtro parcial).
+- Resultados por período, comparativo (período anterior o mismo del año
+  anterior) y acumulado del ejercicio; contraprueba contra el mayor.
+- Cambios en el patrimonio: saldo inicial, movimientos por tipo de operación,
+  resultado del período, saldo final = patrimonio del estado de situación.
+- Flujo de efectivo directo: efectivo y equivalentes por cuenta (con su
+  subárbol), rol o banco mapeado; contrapartidas por reglas con precedencia
+  operación + cuenta > cuenta > rol > operación > clase; sin regla, «sin
+  clasificar» (error); traslados de efectivo fuera del filtro aparte. Valida
+  variación neta = efectivo final − inicial.
+- Balance de comprobación, libro diario y mayor con dimensiones; auxiliar de
+  cartera por préstamo contra la cuenta de control (conciliación operacional en
+  `/accounting/reports/portfolio-reconciliation`).
+
+Drill-down: línea → cuentas → líneas de diario con su asiento y la operación
+original (recibo, desembolso, ajuste de cartera, castigo, gasto, nómina, asiento
+manual…). Escala de presentación (centavos, unidades, miles) redondeando mitad
+alejándose de cero; la diferencia entre total y suma de líneas se advierte.
+
+## Cierre anual, adopción, conciliación, auditoría y retención (144)
+
+Módulo `accounting-close`. Modelo de conjunto y políticas en
+[CONTABILIDAD_MODELO.md](CONTABILIDAD_MODELO.md).
+
+- Cierre anual: `accounting_year_end_settings` (resultado del ejercicio y
+  resultados acumulados, hojas de patrimonio) y `accounting_fiscal_year_closes`
+  (inmutable salvo `CLOSED` → `REVERSED`). Hechos `FISCAL_YEAR_CLOSE` (último
+  día, por sucursal) y `FISCAL_YEAR_RESULT_TRANSFER` (primer día del siguiente),
+  asientos `CLOSING`. La base rechaza hechos y asientos dentro de un ejercicio
+  cerrado (`ACCOUNTING_FISCAL_YEAR_CLOSED`) y la reapertura de sus períodos
+  salvo el del último día.
+- Adopción: `accounting_adoptions` / `_lines`, estrategias
+  `OPENING_BALANCE_DATE` y `HISTORICAL_REPLAY`, maker-checker en CHECK de la
+  base, componentes `ADOPTION_*` para la posición de cartera, hechos sin asiento
+  sustituidos con auditoría y aceptados por los bloqueadores de período.
+- Soportes de asiento (`accounting_entry_supports`) y corridas de conciliación
+  (`accounting_reconciliation_runs`) de solo añadir.
+- Retención: `accounting_retention_classes` (global, inmutable, ≥ 10 años),
+  `accounting_retention_policies` (por empresa, solo se amplía) y guardas de
+  borrado sobre soportes y bitácora contable.
+- Permisos nuevos (solo los concede el propietario): `accounting.period.reopen`,
+  `accounting.year_close`, `accounting.adoption.prepare`,
+  `accounting.adoption.approve`, `accounting.retention.manage`.
+- API bajo `/api/accounting`: `year-end`, `year-end/settings`,
+  `year-end/preview`, `year-end/closes[/:id/reverse]`, `adoptions`,
+  `adoptions/integrity`, `adoptions/:id/{approve,replay,cancel}`,
+  `reconciliation-dashboard/{runs,latest}`, `health`,
+  `entries/:entryId/{audit,supports}`, `retention`.
+- Interfaz: Contabilidad → Cierre (salud y conciliación, cierre anual,
+  adopción, auditoría de asientos, conservación).

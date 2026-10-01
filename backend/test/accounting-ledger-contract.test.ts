@@ -78,7 +78,8 @@ test('cartera devengada (140): permisos y rutas', () => {
 });
 
 test('cartera devengada (140): el catálogo de componentes de Node es el de la base', () => {
-  const migration = database('algocredito_upgrade_140_loan_ledger_integration.sql');
+  // La 144 redefine el catálogo (componentes de apertura): manda la última definición.
+  const migration = database('algocredito_upgrade_144_accounting_close_adoption.sql');
   const block = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION accounting_component_role_140'), migration.indexOf(') AS r (component, role_code, direction, reversible)'));
   const rows = [...block.matchAll(/\('([A-Z_]+)', '([A-Z_]+)', '(DEBIT|CREDIT)', (true|false)\)/g)]
     .map((match) => [match[1], { role: match[2], direction: match[3], reversible: match[4] === 'true' }] as const);

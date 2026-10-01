@@ -149,6 +149,52 @@ inventa ingreso: lo capitalizado no reconocido queda por realizar. El castigo
 usa primero la provisión y exige dos personas; lo cobrado después es
 recuperación.
 
+## D-017 Estados financieros derivados y presentación por mapeo
+
+Los estados se calculan al consultarlos desde las líneas asentadas: no hay
+saldos ni estados guardados que puedan divergir del diario. La estructura de
+presentación es de la empresa (líneas con clave propia y mapeo por nodo del
+árbol), sembrada desde su propio plan, para que el catálogo evolucione sin
+tocar reportes. Mientras no existan asientos de cierre, el resultado no
+trasladado se presenta en patrimonio como resultado de ejercicios anteriores
+y del ejercicio. El flujo de efectivo usa método directo: la variación de
+efectivo de cada asiento se reparte entre sus contrapartidas, clasificadas por
+reglas de cuenta, rol semántico, clase o tipo de operación, no por numeración.
+Una moneda por estado, sin conversión.
+
+## D-018 Cierre anual, adopción y conservación contable
+
+El cierre anual es un par de hechos contables del propio registro de cierre:
+cierre de resultados por sucursal el último día (así el balance de cada
+sucursal sigue cuadrando) y traslado a resultados acumulados el primer día del
+siguiente; revertirlo es reversar ambos con enlace. La base, no la pantalla,
+rechaza hechos y asientos dentro de un ejercicio cerrado.
+Una empresa con historia adopta la contabilidad por una estrategia explícita:
+saldos de apertura a una fecha de corte (lo derivado se recalcula al aprobar y,
+si cambió, se rechaza) o reconstrucción desde hechos canónicos por lotes
+reanudables, siempre con integridad comprobada y doble firma. Los hechos sin
+asiento previos al corte se anulan con auditoría y cuentan como cubiertos; su
+operación ya no se anula (fallo cerrado) porque su efecto vive en la apertura.
+La conservación mínima de 10 años se protege en la base con guardas de borrado
+y un catálogo global inmutable; la depuración de lo vencido es un procedimiento
+de operación, no una acción de la aplicación. La salud contable es de la
+empresa (`/accounting/health`); la de plataforma es una función de base que
+recorre empresas con su contexto de RLS, sin tocar el contrato M2M existente.
+
+## D-016 Fiscalidad dominicana como capa sobre el mayor
+
+Contabilidad financiera y fiscalidad se relacionan por mapeos, no por identidad:
+el plan de cuentas no es un catálogo fiscal. Los formatos de envío (606, 607,
+608, 609) se originan en comprobantes fiscales ligados a su hecho de negocio y
+a su asiento, y se concilian con el mayor en vez de inferirse de saldos. El
+IR-2 parte del mayor mapeado a anexos y líneas configurables por ejercicio y
+suma ajustes fiscales (no deducibles, depreciación fiscal, exentos) que viven
+fuera del mayor. Perfil, códigos y tratamientos son de la empresa y
+versionados; solo el interés de préstamos trae un valor de partida (exento de
+ITBIS). Los tipos e-CF quedan modelados y marcados sin transmitir: firma y envío
+a la DGII requieren infraestructura que aún no existe. AlgoCrédito exporta,
+valida y deja huella; la presentación la hace la empresa y la registra.
+
 ## D-015 Primer cobro web con AlgoBack
 
 Solo el propietario pide el primer cargo inmediato mediante acción explícita.

@@ -452,7 +452,7 @@ export interface AccountingExportBatch {
 
 // --- Diario general (139) -------------------------------------------------------
 
-export type JournalEntryType = 'OPERATIONAL' | 'MANUAL' | 'OPENING_BALANCE' | 'REVERSAL' | 'CHECKPOINT';
+export type JournalEntryType = 'OPERATIONAL' | 'MANUAL' | 'OPENING_BALANCE' | 'REVERSAL' | 'CHECKPOINT' | 'CLOSING';
 
 export interface JournalBookLine {
   lineId: string;

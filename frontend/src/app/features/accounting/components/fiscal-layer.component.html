@@ -1,0 +1,458 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Fiscal DGII</h2>
+      <p>Capa fiscal separada del mayor: comprobantes NCF/e-CF ligados a su operación y a su asiento, formatos 606, 607,
+        608 y 609 validados, IR-2 desde el mayor más ajustes fiscales, y conciliaciones. Nada se presenta a la DGII desde aquí.</p>
+    </div>
+  </div>
+  <div class="acct-filters">
+    <div class="segmented" role="tablist" aria-label="Sección fiscal">
+      <button type="button" role="tab" [class.active]="section()==='PERFIL'" [attr.aria-selected]="section()==='PERFIL'" (click)="setSection('PERFIL')">Perfil y códigos</button>
+      <button type="button" role="tab" [class.active]="section()==='COMPROBANTES'" [attr.aria-selected]="section()==='COMPROBANTES'" (click)="setSection('COMPROBANTES')">Comprobantes</button>
+      <button type="button" role="tab" [class.active]="section()==='FORMATOS'" [attr.aria-selected]="section()==='FORMATOS'" (click)="setSection('FORMATOS')">Formatos DGII</button>
+      <button type="button" role="tab" [class.active]="section()==='IR2'" [attr.aria-selected]="section()==='IR2'" (click)="setSection('IR2')">IR-2</button>
+      <button type="button" role="tab" [class.active]="section()==='CONCILIACION'" [attr.aria-selected]="section()==='CONCILIACION'" (click)="setSection('CONCILIACION')">Conciliaciones</button>
+    </div>
+    @if (section() !== 'PERFIL') {
+      <label><span>PERÍODO (AAAAMM)</span><input name="period" [(ngModel)]="period" maxlength="6" (change)="setSection(section())"></label>
+      <label><span>EJERCICIO</span><input type="number" name="year" [(ngModel)]="year" (change)="setSection(section())"></label>
+    }
+  </div>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  <!-- ============================ PERFIL ============================ -->
+  @if (section() === 'PERFIL') {
+    @if (overview(); as view) {
+      @if (!view.organization.identityDeclared) {
+        <p class="form-warning">Declara primero la identidad fiscal (RNC o cédula) de la empresa: el perfil tributario la usa tal cual.</p>
+      }
+      <form class="form-grid fiscal-form" (ngSubmit)="publishProfile()">
+        <h3 class="full">Perfil tributario
+          @if (profile(); as current) {
+            <small class="cell-subtle">Versión {{ current.version }} · {{ fiscalValueLabel(current.taxpayerIdType) }} {{ current.taxpayerId }} · {{ fiscalValueLabel(current.incomeTaxForm) }}</small>
+          } @else { <small class="cell-subtle">sin publicar</small> }
+        </h3>
+        <label>Actividad económica<input name="activity" [(ngModel)]="profileForm.economicActivity" [disabled]="!canManage"></label>
+        <label>Código de actividad<input name="activityCode" [(ngModel)]="profileForm.economicActivityCode" [disabled]="!canManage"></label>
+        <label>Sector
+          <select name="sector" [(ngModel)]="profileForm.sector" [disabled]="!canManage">
+            <option value="FINANCIAL_NON_BANK">Financiero no bancario</option>
+            <option value="FINANCIAL_SUPERVISED">Financiero supervisado</option>
+            <option value="COMMERCE">Comercio</option><option value="SERVICES">Servicios</option><option value="OTHER">Otro</option>
+          </select>
+        </label>
+        <label>Régimen
+          <select name="regime" [(ngModel)]="profileForm.taxRegime" [disabled]="!canManage">
+            <option value="ORDINARY">Ordinario</option><option value="RST">Simplificado (RST)</option><option value="SPECIAL">Especial</option>
+          </select>
+        </label>
+        <label>Emisor
+          <select name="issuer" [(ngModel)]="profileForm.fiscalIssuerMode" [disabled]="!canManage">
+            @for (mode of ['NONE','NCF','ECF','MIXED']; track mode) { <option [value]="mode">{{ labels.issuer[mode] }}</option> }
+          </select>
+        </label>
+        <label>Anexos del IR-2
+          <select name="ir2" [(ngModel)]="profileForm.ir2StatementProfile" [disabled]="!canManage || view.organization.entityType === 'PERSON'">
+            <option value="">Sin decidir</option>
+            <option value="A1_B1">{{ labels.ir2['A1_B1'] }}</option><option value="A2_B2">{{ labels.ir2['A2_B2'] }}</option>
+          </select>
+          <small class="field-note">No se decide solo: un prestamista no es automáticamente A2/B2.</small>
+        </label>
+        <label>Cierre fiscal
+          <select name="yearEnd" [(ngModel)]="profileForm.fiscalYearEndMonth" [disabled]="!canManage">
+            <option [ngValue]="3">31 de marzo</option><option [ngValue]="6">30 de junio</option>
+            <option [ngValue]="9">30 de septiembre</option><option [ngValue]="12">31 de diciembre</option>
+          </select>
+        </label>
+        <label>Umbral de identificación en consumo<input name="threshold" [(ngModel)]="profileForm.consumerIdThreshold" [disabled]="!canManage"></label>
+        <label class="checkbox"><input type="checkbox" name="itbis" [(ngModel)]="profileForm.itbisRegistered" [disabled]="!canManage"> Contribuyente de ITBIS</label>
+        <label>Vigente desde<input type="date" name="from" [(ngModel)]="profileForm.effectiveFrom" [disabled]="!canManage"></label>
+        <label class="full">Motivo del cambio<input name="reason" [(ngModel)]="profileForm.changeReason" [disabled]="!canManage"></label>
+        @if (canManage) {
+          <div class="full"><button class="button primary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Publicar versión</button></div>
+        }
+      </form>
+
+      <h4 class="list-header">Tratamiento fiscal de lo que se cobra</h4>
+      @if (view.unclassifiedCategories.length) {
+        <p class="form-warning">Sin tratamiento: {{ view.unclassifiedCategories.map(labelOfCategory).join(', ') }}. Sus cobros no se documentan hasta configurarlo.</p>
+      }
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>CONCEPTO</th><th>TRATAMIENTO FISCAL</th><th>TIPO DE INGRESO</th><th>VERSIÓN</th></tr></thead>
+          <tbody>
+            @for (rule of activeRules(); track rule.id) {
+              <tr><td>{{ labels.charge[rule.chargeCategory] }}</td><td>{{ taxCodeLabel(rule.taxCode) }}</td><td>{{ incomeTypeLabel(rule.incomeType) }}</td><td>{{ rule.version }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (canManage) {
+        <form class="form-grid fiscal-form" (ngSubmit)="publishRule()">
+          <label>Concepto
+            <select name="ruleCategory" [(ngModel)]="ruleForm.chargeCategory">
+              @for (category of chargeCategories; track category) { <option [value]="category">{{ labels.charge[category] }}</option> }
+            </select>
+          </label>
+          <label>Código tributario
+            <select name="ruleCode" [(ngModel)]="ruleForm.taxCode">
+              @for (code of saleCodes(); track code.id) { <option [value]="code.code">{{ code.description || taxCodeLabel(code.code) }} · {{ labels.treatment[code.treatment] }}</option> }
+            </select>
+          </label>
+          <label>Tipo de ingreso (607)
+            <select name="ruleIncome" [(ngModel)]="ruleForm.incomeType">
+              @for (type of incomeTypes; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+            </select>
+          </label>
+          <label>Motivo<input name="ruleReason" [(ngModel)]="ruleForm.changeReason"></label>
+          <div class="full"><button class="button secondary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Publicar tratamiento</button></div>
+        </form>
+      }
+
+      <h4 class="list-header">Códigos tributarios vigentes</h4>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>TRATAMIENTO FISCAL</th><th>IMPUESTO</th><th>TRATAMIENTO</th><th class="numeric">TASA</th><th>APLICA A</th><th>BASE LEGAL</th></tr></thead>
+          <tbody>
+            @for (code of activeCodes(); track code.id) {
+              <tr><td>{{ code.description || taxCodeLabel(code.code) }} <small class="cell-subtle">Versión {{ code.version }}</small></td><td>{{ code.taxKind }}</td>
+                <td>{{ labels.treatment[code.treatment] }}</td><td class="numeric">{{ +code.rate | number:'1.0-2' }} %</td><td>{{ taxAppliesToLabel(code.appliesTo) }}</td>
+                <td><small class="cell-subtle">{{ legalBasisLabel(code.legalBasis) }}</small></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="list-header">Secuencias NCF / e-NCF</h4>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>TIPO</th><th>RANGO</th><th>SIGUIENTE</th><th class="numeric">DISPONIBLES</th><th>VENCE</th><th>AUTORIZACIÓN</th><th>ESTADO</th></tr></thead>
+          <tbody>
+            @for (sequence of view.sequences; track sequence.id) {
+              <tr><td>{{ documentTypeLabel(sequence.documentType) }}</td><td>{{ sequence.rangeFrom }}–{{ sequence.rangeTo }}</td><td>{{ sequence.nextNumber }}</td>
+                <td class="numeric">{{ sequence.remaining }}</td><td>{{ sequence.validUntil || '—' }}</td>
+                <td>{{ sequence.authorizationReference }}</td><td>{{ fiscalValueLabel(sequence.status) }}</td></tr>
+            } @empty { <tr><td colspan="7" class="cell-subtle">Sin secuencias autorizadas.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      @if (canManage) {
+        <form class="form-grid fiscal-form" (ngSubmit)="createSequence()">
+          <label>Tipo
+            <select name="seqType" [(ngModel)]="sequenceForm.documentType">
+              @for (type of view.documentTypes; track type.code) { <option [value]="type.code">{{ type.name }}</option> }
+            </select>
+          </label>
+          <label>Desde<input type="number" name="seqFrom" [(ngModel)]="sequenceForm.rangeFrom"></label>
+          <label>Hasta<input type="number" name="seqTo" [(ngModel)]="sequenceForm.rangeTo"></label>
+          <label>Vence<input type="date" name="seqUntil" [(ngModel)]="sequenceForm.validUntil"></label>
+          <label class="full">Referencia de autorización<input name="seqRef" [(ngModel)]="sequenceForm.authorizationReference"></label>
+          <div class="full"><button class="button secondary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Registrar secuencia</button></div>
+        </form>
+      }
+
+      <h4 class="list-header">Cuentas de impuestos (para conciliar)</h4>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>USO</th><th>CUENTA</th><th>ESTADO</th></tr></thead>
+          <tbody>
+            @for (item of view.taxAccounts; track item.id) {
+              <tr><td>{{ labels.purpose[item.purpose] }}</td><td>{{ item.accountCode }} · {{ item.accountName }}</td><td>{{ fiscalValueLabel(item.status) }}</td></tr>
+            } @empty { <tr><td colspan="3" class="cell-subtle">Sin mapeos: la conciliación del ITBIS lo informará.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      @if (canManage) {
+        <form class="form-grid fiscal-form" (ngSubmit)="mapTaxAccount()">
+          <label>Uso
+            <select name="purpose" [(ngModel)]="taxAccountForm.purpose">
+              @for (purpose of purposes; track purpose) { <option [value]="purpose">{{ labels.purpose[purpose] }}</option> }
+            </select>
+          </label>
+          <label>Cuenta
+            <select name="taxAccount" [(ngModel)]="taxAccountForm.accountId">
+              <option value="">Selecciona</option>
+              @for (account of postable; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+            </select>
+          </label>
+          <div class="full"><button class="button secondary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Mapear cuenta</button></div>
+        </form>
+      }
+    } @else {
+      <div class="surface-body"><div class="skeleton" style="height:180px"></div></div>
+    }
+  }
+
+  <!-- ========================== COMPROBANTES ========================== -->
+  @if (section() === 'COMPROBANTES') {
+    @if (canIssue) {
+      <div class="acct-filters">
+        <label><span>TIPO PARA COBROS</span>
+          <select name="pendingType" [(ngModel)]="pendingType">
+            @for (code of ['B01','B02','B14','B15','E31','E32','E44','E45']; track code) { <option [value]="code">{{ documentTypeLabel(code) }}</option> }
+          </select>
+        </label>
+        <button class="button primary" type="button" appModuleWriteAccess="accounting" [disabled]="busy()" (click)="issuePending()">Documentar cobros del período</button>
+      </div>
+    }
+    @if (voidForm; as form) {
+      <form class="form-grid fiscal-form" (ngSubmit)="confirmVoid()">
+        <h3 class="full">Anular comprobante (608)</h3>
+        <label>Tipo de anulación
+          <select name="voidCode" [(ngModel)]="form.voidReasonCode">
+            @for (reason of voidReasons; track reason[0]) { <option [value]="reason[0]">{{ reason[1] }}</option> }
+          </select>
+        </label>
+        <label>Motivo<input name="voidReason" [(ngModel)]="form.reason"></label>
+        <div class="full row-actions">
+          <button class="button secondary" type="button" (click)="voidForm = null">Cancelar</button>
+          <button class="button danger" type="submit" appModuleWriteAccess="accounting" [disabled]="busy() || form.reason.length < 3">Anular</button>
+        </div>
+      </form>
+    }
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>NCF</th><th>SENTIDO</th><th>FECHA</th><th>CONTRAPARTE</th><th class="numeric">SUBTOTAL</th><th class="numeric">ITBIS</th>
+          <th>ORIGEN</th><th>ASIENTO</th><th>ESTADO</th><th></th></tr></thead>
+        <tbody>
+          @for (document of documents(); track document.id) {
+            <tr>
+              <td>{{ document.ncf }} @if (document.ecfStatus === 'NOT_SENT') { <small class="cell-subtle">{{ ecfStatusLabel(document.ecfStatus) }}</small> }</td>
+              <td>{{ document.direction === 'ISSUED' ? 'Emitido' : 'Recibido' }}</td>
+              <td>{{ document.issueDate }}</td>
+              <td>{{ document.counterpartyTaxId || '—' }} <small class="cell-subtle">{{ document.counterpartyName }}</small></td>
+              <td class="numeric">{{ +document.subtotal | money }}</td><td class="numeric">{{ +document.itbisAmount | money }}</td>
+              <td>{{ fiscalValueLabel(document.sourceType) }}</td><td>{{ document.journalEntryNumber || '—' }}</td>
+              <td>{{ document.status === 'VALID' ? 'Válido' : voidReasonLabel(document.voidReasonCode) }}</td>
+              <td class="row-actions">
+                @if (canVoid && document.status === 'VALID') {
+                  <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="startVoid(document)">Anular</button>
+                }
+              </td>
+            </tr>
+          } @empty { <tr><td colspan="10" class="cell-subtle">Sin comprobantes en el período.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    @if (canIssue) {
+      <form class="form-grid fiscal-form" (ngSubmit)="recordReceived()">
+        <h3 class="full">Comprobante de proveedor (606)</h3>
+        <label>Gasto registrado
+          <select name="expense" [(ngModel)]="receivedForm.operationalExpenseId">
+            <option value="">Sin gasto (queda por conciliar)</option>
+            @for (expense of expenses(); track expense.id) { <option [value]="expense.id">{{ expense.businessDate }} · {{ expense.description }} · {{ expense.baseAmount }}</option> }
+          </select>
+        </label>
+        <label>Tipo<select name="rType" [(ngModel)]="receivedForm.documentType">
+          @for (code of ['B01','B03','B04','B14','B15','E31','E33','E34','E44','E45']; track code) { <option [value]="code">{{ documentTypeLabel(code) }}</option> }
+        </select></label>
+        <label>NCF<input name="rNcf" [(ngModel)]="receivedForm.ncf" maxlength="13"></label>
+        <label>Fecha<input type="date" name="rDate" [(ngModel)]="receivedForm.issueDate"></label>
+        <label>Identificación<select name="rIdType" [(ngModel)]="receivedForm.idType"><option value="RNC">RNC</option><option value="CEDULA">Cédula</option></select></label>
+        <label>RNC / cédula<input name="rTaxId" [(ngModel)]="receivedForm.taxId"></label>
+        <label>Proveedor<input name="rName" [(ngModel)]="receivedForm.name"></label>
+        <label>Tipo de gasto (606)<select name="rExpenseType" [(ngModel)]="receivedForm.expenseType">
+          @for (type of expenseTypes; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+        </select></label>
+        <label>Código<select name="rCode" [(ngModel)]="receivedForm.taxCode">
+          @for (code of purchaseCodes(); track code.id) { <option [value]="code.code">{{ taxCodeLabel(code.code) }}</option> }
+        </select></label>
+        <label>Monto facturado<input name="rBase" [(ngModel)]="receivedForm.baseAmount"></label>
+        <label>ITBIS facturado<input name="rItbis" [(ngModel)]="receivedForm.itbisAmount"></label>
+        <label>ITBIS retenido<input name="rItbisW" [(ngModel)]="receivedForm.itbisWithheld"></label>
+        <label>ISR retenido<input name="rIsr" [(ngModel)]="receivedForm.isrWithheld"></label>
+        <label>Tipo de retención ISR<input name="rIsrType" [(ngModel)]="receivedForm.isrWithholdingType" maxlength="2"></label>
+        <label>Fecha de pago<input type="date" name="rPaid" [(ngModel)]="receivedForm.paymentDate"></label>
+        <div class="full"><button class="button primary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Registrar comprobante</button></div>
+      </form>
+    }
+  }
+
+  <!-- ============================ FORMATOS ============================ -->
+  @if (section() === 'FORMATOS') {
+    <div class="acct-filters">
+      <label><span>FORMATO</span>
+        <select name="report" [(ngModel)]="report" (change)="loadReport()">
+          @for (code of reports; track code) { <option [value]="code">{{ labels.report[code] }}</option> }
+        </select>
+      </label>
+      @if (canExport) {
+        <button class="button primary" type="button" [disabled]="busy() || !!preview()?.validation?.errorCount" (click)="exportReport()">Exportar TXT</button>
+      }
+    </div>
+    @if (preview(); as result) {
+      <p class="books-total" [class.mismatch]="result.validation.errorCount">{{ validationSummary(result.validation).text }} · {{ result.rows.length }} registros</p>
+      @if (result.validation.issues.length) {
+        <ul class="acct-blockers">
+          @for (item of result.validation.issues; track $index) {
+            <li [class.danger]="item.severity === 'ERROR'">{{ item.severity === 'ERROR' ? 'Error' : 'Advertencia' }}: {{ item.message }}</li>
+          }
+        </ul>
+      }
+      <div class="table-wrap">
+        <table class="data-table compact-lines">
+          <tbody>
+            @for (row of result.rows; track $index) { <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }</tr> }
+          </tbody>
+        </table>
+      </div>
+      <h4 class="list-header">Exportaciones</h4>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>VERSIÓN</th><th>ESTADO</th><th>SHA-256</th><th>ACUSE</th><th></th></tr></thead>
+          <tbody>
+            @for (item of result.exports; track item.id) {
+              <tr><td>{{ item.version }}</td><td>{{ fiscalValueLabel(item.status) }}</td><td><small class="cell-subtle">{{ item.contentSha256.slice(0, 16) }}…</small></td>
+                <td>{{ item.filingReference || '—' }}</td>
+                <td class="row-actions">
+                  <button class="button secondary small" type="button" (click)="download(item)">Descargar</button>
+                  @if (canExport && item.status === 'GENERATED') {
+                    <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="markFiled(item)">Marcar presentado</button>
+                  }
+                </td></tr>
+            } @empty { <tr><td colspan="5" class="cell-subtle">Sin exportaciones.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ============================== IR-2 ============================== -->
+  @if (section() === 'IR2') {
+    @if (!statementProfile()) {
+      <p class="form-warning">Elige en el perfil tributario si el IR-2 usa los anexos A1/B1 o A2/B2.</p>
+    }
+    @if (ir2(); as report) {
+      <p class="books-total" [class.mismatch]="report.validation.errorCount">{{ labels.ir2[report.statementProfile] }} · {{ report.from }} a {{ report.to }} ·
+        {{ validationSummary(report.validation).text }}</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>ANEXO</th><th>LÍNEA</th><th>DESCRIPCIÓN</th><th class="numeric">LIBROS</th><th class="numeric">AJUSTE FISCAL</th><th class="numeric">FISCAL</th></tr></thead>
+          <tbody>
+            @for (row of report.rows; track row.ir2LineId) {
+              <tr><td>{{ row.annex }}</td><td>{{ row.lineCode }}</td><td>{{ row.description }}</td><td class="numeric">{{ +row.bookAmount | money }}</td>
+                <td class="numeric">{{ +row.fiscalAdjustment | money }}</td><td class="numeric">{{ +row.fiscalAmount | money }}</td></tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><td colspan="3">Resultado en libros</td><td class="numeric" colspan="3">{{ +report.bookResult | money }}</td></tr>
+            <tr><td colspan="3">Ajustes positivos / negativos</td><td class="numeric" colspan="3">{{ +report.positiveAdjustments | money }} / {{ +report.negativeAdjustments | money }}</td></tr>
+            <tr><td colspan="3"><strong>Renta neta imponible</strong></td><td class="numeric" colspan="3"><strong>{{ +report.taxableIncome | money }}</strong></td></tr>
+          </tfoot>
+        </table>
+      </div>
+      @if (report.unmapped.length) {
+        <h4 class="list-header">Cuentas sin línea del IR-2</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <tbody>
+              @for (account of report.unmapped; track account.accountId) {
+                <tr><td>{{ account.accountCode }} · {{ account.accountName }}</td><td class="numeric">{{ +account.balance | money }}</td>
+                  <td>@if (canManage) {
+                    <select [name]="'map-' + account.accountId" [(ngModel)]="mapping[account.accountId]">
+                      <option value="">Línea</option>
+                      @for (line of linesFor(sectionOfAccount(account.accountId)); track line.id) { <option [value]="line.id">{{ line.annex }} {{ line.lineCode }} · {{ line.description }}</option> }
+                    </select>
+                  }</td>
+                  <td class="row-actions">@if (canManage) { <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="mapAccount(account.accountId)">Mapear</button> }</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (canExport) {
+        <div class="acct-filters"><button class="button primary" type="button" [disabled]="busy() || !!report.validation.errorCount" (click)="exportIr2()">Exportar IR-2</button></div>
+      }
+    }
+    @if (canManage && statementProfile()) {
+      <form class="form-grid fiscal-form" (ngSubmit)="createLine()">
+        <h3 class="full">Línea del IR-2 ({{ year }})</h3>
+        <label>Anexo<select name="annex" [(ngModel)]="lineForm.annex">@for (annex of annexes(); track annex) { <option [value]="annex">{{ annex }}</option> }</select></label>
+        <label>Código<input name="lineCode" [(ngModel)]="lineForm.lineCode"></label>
+        <label>Sección<select name="lineSection" [(ngModel)]="lineForm.section">
+          @for (item of ['ASSET','LIABILITY','EQUITY','INCOME','COST','EXPENSE']; track item) { <option [value]="item">{{ item }}</option> }
+        </select></label>
+        <label>Descripción<input name="lineDescription" [(ngModel)]="lineForm.description"></label>
+        <div class="full"><button class="button secondary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Crear línea</button></div>
+      </form>
+      <form class="form-grid fiscal-form" (ngSubmit)="createAdjustment()">
+        <h3 class="full">Ajuste fiscal (fuera del mayor)</h3>
+        <label>Clase<select name="adjKind" [(ngModel)]="adjustmentForm.kind">
+          <option value="NON_DEDUCTIBLE_EXPENSE">Gasto no deducible</option><option value="DEPRECIATION_DIFFERENCE">Diferencia de depreciación</option>
+          <option value="EXEMPT_INCOME">Ingreso exento</option><option value="NON_TAXABLE_INCOME">Ingreso no gravable</option>
+          <option value="PRIOR_YEAR_LOSS">Pérdida de años anteriores</option><option value="OTHER">Otro</option>
+        </select></label>
+        <label>Efecto<select name="adjDirection" [(ngModel)]="adjustmentForm.direction">
+          <option value="POSITIVE">Positivo (aumenta la renta)</option><option value="NEGATIVE">Negativo (reduce la renta)</option>
+        </select></label>
+        <label>Monto<input name="adjAmount" [(ngModel)]="adjustmentForm.amount"></label>
+        <label>Descripción<input name="adjDescription" [(ngModel)]="adjustmentForm.description"></label>
+        <div class="full"><button class="button secondary" type="submit" appModuleWriteAccess="accounting" [disabled]="busy()">Registrar ajuste</button></div>
+      </form>
+    }
+  }
+
+  <!-- ========================= CONCILIACIONES ========================= -->
+  @if (section() === 'CONCILIACION') {
+    <div class="fiscal-cards">
+      @if (sales(); as value) {
+        <article class="fiscal-card" [class.mismatch]="!value.summary.reconciled">
+          <h3>607 ↔ cobros e ingresos</h3>
+          <p>{{ value.summary.reconciled ? 'Conciliado' : 'Con diferencias' }} · {{ value.summary.paymentsWithoutDocument }} cobros sin comprobante ·
+            {{ value.summary.documentsWithVoidedSource }} comprobantes de cobros anulados · {{ value.summary.unexplainedDifferences }} diferencias sin explicar</p>
+          <table class="data-table compact-lines">
+            <tbody>
+              @for (row of value.documents; track row.documentId) {
+                @if (row.difference !== '0.00') { <tr><td>{{ row.ncf }}</td><td class="numeric">{{ +row.documentAmount | money }}</td><td class="numeric">{{ +row.ledgerAmount | money }}</td><td>{{ row.explanation }}</td></tr> }
+              }
+              @for (row of value.paymentsWithoutDocument; track row.paymentId) { <tr><td>Recibo {{ row.receiptNumber }}</td><td class="numeric">{{ +row.nonPrincipal | money }}</td><td colspan="2">sin comprobante</td></tr> }
+              @for (row of value.documentsWithVoidedSource; track row.documentId) { <tr><td>{{ row.ncf }}</td><td colspan="3">cobro {{ row.receiptNumber }} anulado</td></tr> }
+            </tbody>
+          </table>
+        </article>
+      }
+      @if (purchases(); as value) {
+        <article class="fiscal-card" [class.mismatch]="!value.summary.reconciled">
+          <h3>606 ↔ gastos</h3>
+          <p>{{ value.summary.reconciled ? 'Conciliado' : 'Con diferencias' }} · {{ value.summary.expensesWithoutDocument }} gastos sin comprobante ·
+            {{ value.summary.documentsWithoutExpense }} comprobantes sin gasto · diferencia {{ +value.expenseDifference | money }}</p>
+          <table class="data-table compact-lines">
+            <tbody>
+              @for (row of value.expensesWithoutDocument; track row.expenseId) { <tr><td>{{ row.date }}</td><td>{{ row.description }}</td><td class="numeric">{{ +row.baseAmount | money }}</td></tr> }
+              @for (row of value.documentsWithoutExpense; track row.documentId) { <tr><td>{{ row.ncf }}</td><td>{{ row.counterpartyTaxId }}</td><td class="numeric">{{ +row.subtotal | money }}</td></tr> }
+            </tbody>
+          </table>
+        </article>
+      }
+      @if (itbis(); as value) {
+        <article class="fiscal-card" [class.mismatch]="!value.summary.reconciled">
+          <h3>ITBIS ↔ cuentas contables</h3>
+          <table class="data-table compact-lines">
+            <thead><tr><th>USO</th><th class="numeric">FISCAL</th><th class="numeric">MAYOR</th><th class="numeric">DIFERENCIA</th></tr></thead>
+            <tbody>
+              @for (row of value.rows; track row.purpose) {
+                <tr><td>{{ labels.purpose[row.purpose] }} @if (!row.mapped) { <small class="cell-subtle">sin cuenta</small> }</td>
+                  <td class="numeric">{{ +row.fiscalAmount | money }}</td><td class="numeric">{{ +row.ledgerAmount | money }}</td><td class="numeric">{{ +row.difference | money }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      }
+      @if (ir2Reconciliation(); as value) {
+        <article class="fiscal-card" [class.mismatch]="!value.summary.reconciled">
+          <h3>IR-2 ↔ estados financieros</h3>
+          <table class="data-table compact-lines">
+            <thead><tr><th>SECCIÓN</th><th class="numeric">MAYOR</th><th class="numeric">IR-2</th><th class="numeric">DIFERENCIA</th></tr></thead>
+            <tbody>
+              @for (row of value.sections; track row.section) {
+                <tr><td>{{ fiscalValueLabel(row.section) }}</td><td class="numeric">{{ +row.ledgerAmount | money }}</td><td class="numeric">{{ +row.ir2BookAmount | money }}</td><td class="numeric">{{ +row.difference | money }}</td></tr>
+              }
+            </tbody>
+          </table>
+          <p>Renta neta imponible: {{ +value.taxableIncome | money }}</p>
+        </article>
+      }
+    </div>
+  }
+</section>

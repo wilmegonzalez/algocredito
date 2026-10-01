@@ -194,7 +194,12 @@ export const COMPONENT_PLAN: Record<AccountingComponent, {
   WORKOUT_INTEREST_CAPITALIZED: { role: 'INTEREST_RECEIVABLE', direction: 'CREDIT' },
   WORKOUT_FEE_CAPITALIZED: { role: 'LOAN_FEE_RECEIVABLE', direction: 'CREDIT' },
   // 140: lo capitalizado por realizar del sustituido sale hacia el resultante.
-  CAPITALIZATION_TRANSFERRED: { role: 'WORKOUT_CAPITALIZATION', direction: 'DEBIT' }
+  CAPITALIZATION_TRANSFERRED: { role: 'WORKOUT_CAPITALIZATION', direction: 'DEBIT' },
+  // 144: posición de apertura de un préstamo al adoptar la contabilidad.
+  ADOPTION_PRINCIPAL: { role: 'LOAN_PRINCIPAL_RECEIVABLE', direction: 'DEBIT' },
+  ADOPTION_INTEREST: { role: 'INTEREST_RECEIVABLE', direction: 'DEBIT' },
+  ADOPTION_LATE_FEE: { role: 'LATE_FEE_RECEIVABLE', direction: 'DEBIT' },
+  ADOPTION_FEE: { role: 'LOAN_FEE_RECEIVABLE', direction: 'DEBIT' }
 };
 
 /** El rol de cada componente, para decir qué falta cuando queda UNMAPPED. */
@@ -439,10 +444,26 @@ export async function recordAccountingEvent(
  * Usa el mismo evento, período, diario, cuadre e idempotencia que Caja.
  * Las cuentas y su clase se validan por el servicio de origen y por PostgreSQL.
  */
+export interface ExplicitLine {
+  accountId: string;
+  direction: 'DEBIT' | 'CREDIT';
+  amount: string;
+  /** 144: sucursal y préstamo propios de la línea; por omisión los del hecho. */
+  branchId?: string | null;
+  loanId?: string | null;
+  description?: string | null;
+}
+
 export async function recordExplicitAccountingEvent(
   client: PoolClient,
   input: RecordAccountingEventInput & {
-    lines: Array<{ accountId: string; direction: 'DEBIT' | 'CREDIT'; amount: string }>;
+    lines: ExplicitLine[];
+    /**
+     * 144: reparto por préstamo que acompaña a las líneas cuando el hecho fija
+     * posiciones de cartera (la apertura por adopción). La base valida cada
+     * componente contra su catálogo y su posición.
+     */
+    components?: Array<{ component: AccountingComponent; amount: string; branchId: string; loanId: string }>;
   }
 ): Promise<RecordAccountingEventResult> {
   const amount = minorToMoneyText(moneyToMinor(input.amount));
@@ -474,9 +495,18 @@ export async function recordExplicitAccountingEvent(
   }
   const done = settled(event);
   if (done) return done;
+  if (input.components?.length) {
+    await repository.insertEventComponents(client, {
+      tenantId: input.tenantId, eventId: event.id,
+      components: input.components.map((component) => ({ ...component, direction: COMPONENT_PLAN[component.component].direction }))
+    });
+  }
   const { entryId } = await postEvent(client, event, {
     tenantId: input.tenantId, entryKind: 'POSTING', actorId: input.actorId,
-    lines: input.lines.map((line) => ({ ...line, branchId: input.branchId }))
+    lines: input.lines.map((line) => ({
+      accountId: line.accountId, direction: line.direction, amount: line.amount,
+      branchId: line.branchId ?? input.branchId, loanId: line.loanId ?? null, description: line.description ?? null
+    }))
   });
   return { posted: true, entryId, eventId: event.id };
 }
@@ -840,6 +870,14 @@ export async function reverseAccountingEvent(
     return { reversed: false, reason: 'NO_GL_EFFECT' };
   }
   if (original.status === 'CANCELED') {
+    // 144: un hecho sustituido por la apertura ya está dentro del saldo de
+    // apertura; deshacer su hecho de negocio sin asiento descuadraría el mayor.
+    if (!original.journalEntryId && await repository.adoptionCovers(client, input.tenantId, original.currency, original.businessDate)) {
+      throw {
+        status: 409, code: 'ACCOUNTING_ADOPTION_SUPERSEDED_FACT',
+        message: 'La operación es anterior a la apertura contable y su efecto ya está en los saldos de apertura: no se anula. Corrígela con una operación posterior.'
+      };
+    }
     return { reversed: false, reason: 'CANCELED', eventId: original.id };
   }
   if (!original.journalEntryId) {

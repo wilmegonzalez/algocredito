@@ -1,0 +1,343 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Cierre y control</h2>
+      <p>Salud contable, conciliaciones, cierre anual, adopción de la contabilidad, auditoría de asientos y conservación de
+        registros. Todo lo decide la base: esta pantalla muestra, pide motivos y respeta la doble firma.</p>
+    </div>
+  </div>
+  <div class="acct-filters">
+    <div class="segmented" role="tablist" aria-label="Sección de cierre y control">
+      <button type="button" role="tab" [class.active]="section()==='CONTROL'" [attr.aria-selected]="section()==='CONTROL'" (click)="setSection('CONTROL')">Salud y conciliación</button>
+      <button type="button" role="tab" [class.active]="section()==='CIERRE'" [attr.aria-selected]="section()==='CIERRE'" (click)="setSection('CIERRE')">Cierre anual</button>
+      <button type="button" role="tab" [class.active]="section()==='ADOPCION'" [attr.aria-selected]="section()==='ADOPCION'" (click)="setSection('ADOPCION')">Adopción</button>
+      <button type="button" role="tab" [class.active]="section()==='AUDITORIA'" [attr.aria-selected]="section()==='AUDITORIA'" (click)="setSection('AUDITORIA')">Auditoría de asientos</button>
+      <button type="button" role="tab" [class.active]="section()==='RETENCION'" [attr.aria-selected]="section()==='RETENCION'" (click)="setSection('RETENCION')">Conservación</button>
+    </div>
+  </div>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  <!-- ============================ CONTROL ============================ -->
+  @if (section() === 'CONTROL') {
+    @if (health(); as view) {
+      <h3 class="list-header">Salud contable <span class="status-pill" [attr.data-tone]="tone(view.status)">{{ severityLabels[view.status] }}</span></h3>
+      <div class="fiscal-cards">
+        @for (check of view.checks; track check.key) {
+          <div class="fiscal-card close-check" [attr.data-tone]="tone(check.status)">
+            <h3>{{ healthLabels[check.key] ?? check.key }}</h3>
+            <p>{{ check.detail }}</p>
+            <span class="status-pill" [attr.data-tone]="tone(check.status)">{{ severityLabels[check.status] }}</span>
+          </div>
+        }
+      </div>
+    }
+    <div class="close-actions">
+      <h3 class="list-header">Tablero de conciliación
+        @if (dashboard(); as board) {
+          <span class="status-pill" [attr.data-tone]="tone(board.status)">{{ severityLabels[board.status] }}</span>
+          <small class="cell-subtle">al {{ board.asOf }}{{ board.runAt ? ' · ejecutado ' + (board.runAt | date:'short') : '' }}</small>
+        }
+      </h3>
+      <button type="button" class="button secondary" (click)="runReconciliation()" [disabled]="busy()">Ejecutar conciliación</button>
+    </div>
+    @if (dashboard(); as board) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Control</th><th>Estado</th><th>Resultado</th></tr></thead>
+          <tbody>
+            @for (item of board.sections; track item.key) {
+              <tr>
+                <td>{{ item.label }}</td>
+                <td><span class="status-pill" [attr.data-tone]="tone(item.status)">{{ severityLabels[item.status] }}</span></td>
+                <td>{{ item.metric }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty-note">Todavía no hay una conciliación ejecutada.</p>
+    }
+  }
+
+  <!-- ============================ CIERRE ANUAL ============================ -->
+  @if (section() === 'CIERRE') {
+    @if (yearEnd(); as view) {
+      <form class="form-grid fiscal-form" (ngSubmit)="saveSettings()">
+        <h3 class="full">Cuentas del cierre anual</h3>
+        <label>Resultado del ejercicio
+          <select name="resultAccount" [(ngModel)]="settingsForm.resultAccountId" [disabled]="!canCloseYear" required>
+            <option value="">Selecciona…</option>
+            @for (account of equityAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+          </select>
+        </label>
+        <label>Resultados acumulados
+          <select name="retainedAccount" [(ngModel)]="settingsForm.retainedEarningsAccountId" [disabled]="!canCloseYear" required>
+            <option value="">Selecciona…</option>
+            @for (account of equityAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+          </select>
+        </label>
+        <div class="full">
+          <button type="submit" class="button secondary"
+            [disabled]="busy() || !canCloseYear || !settingsForm.resultAccountId || !settingsForm.retainedEarningsAccountId">Guardar cuentas</button>
+        </div>
+      </form>
+
+      <div class="acct-filters">
+        <label><span>EJERCICIO</span><input type="number" name="fiscalYear" [(ngModel)]="fiscalYear" (change)="loadPreview()"></label>
+      </div>
+      @if (preview(); as plan) {
+        <div class="fiscal-cards">
+          <div class="fiscal-card">
+            <h3>Ejercicio {{ plan.fiscalYear }} · {{ plan.currency }}</h3>
+            <p>{{ plan.periodStart }} — {{ plan.periodEnd }}; traslado el {{ plan.transferDate }}.</p>
+            <dl class="close-totals">
+              <dt>Ingresos</dt><dd>{{ +plan.incomeTotal | money }}</dd>
+              <dt>Gastos</dt><dd>{{ +plan.expenseTotal | money }}</dd>
+              <dt>Resultado</dt><dd><strong>{{ +plan.result | money }}</strong></dd>
+            </dl>
+          </div>
+          <div class="fiscal-card" [class.mismatch]="!plan.canClose">
+            <h3>{{ plan.canClose ? 'Listo para cerrar' : 'Pendiente antes de cerrar' }}</h3>
+            @if (plan.blockers.length) {
+              <ul class="acct-blockers">
+                @for (blocker of plan.blockers; track blocker.code) { <li class="danger">{{ blocker.message }}</li> }
+              </ul>
+            } @else {
+              <p>Todos los períodos cerrados salvo el último, que está en cierre blando; sin hechos pendientes.</p>
+            }
+            <button type="button" class="button primary" (click)="closeYear()" [disabled]="busy() || !canCloseYear || !plan.canClose">Cerrar ejercicio</button>
+          </div>
+        </div>
+      }
+      <h3 class="list-header">Cierres registrados</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Ejercicio</th><th>Moneda</th><th class="num">Resultado</th><th>Estado</th><th>Motivo</th><th></th></tr></thead>
+          <tbody>
+            @for (item of view.closes; track item.id) {
+              <tr>
+                <td>{{ item.fiscalYear }}</td><td>{{ item.currency }}</td><td class="num">{{ +item.resultAmount | money }}</td>
+                <td>{{ item.status === 'CLOSED' ? 'Cerrado' : 'Revertido' }}</td>
+                <td>{{ item.status === 'CLOSED' ? item.reason : item.reversalReason }}</td>
+                <td>@if (item.status === 'CLOSED' && canCloseYear) {
+                  <button type="button" class="button secondary small" (click)="reverseClose(item.id, item.fiscalYear)" [disabled]="busy()">Revertir</button>
+                }</td>
+              </tr>
+            } @empty { <tr><td colspan="6" class="empty-note">Ningún ejercicio cerrado.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ============================ ADOPCIÓN ============================ -->
+  @if (section() === 'ADOPCION') {
+    @if (adoptions(); as view) {
+      @if (view.current; as current) {
+        <div class="fiscal-cards">
+          <div class="fiscal-card" [class.mismatch]="current.status === 'DRAFT'">
+            <h3>{{ strategyLabels[current.strategy] }} · {{ adoptionStatusLabels[current.status] }}</h3>
+            <p>Corte {{ current.cutoverDate }} · {{ current.currency }}. Preparada el {{ current.preparedAt | date:'short' }}.</p>
+            @if (current.status === 'DRAFT') {
+              @if (current.preparedBy === currentUserId) {
+                <p>Tú la preparaste: la aprueba otra persona.</p>
+              } @else if (canApproveAdoption) {
+                <button type="button" class="button primary" (click)="approveAdoption(current.id)" [disabled]="busy()">Aprobar y asentar</button>
+              }
+              @if (canPrepareAdoption) {
+                <button type="button" class="button secondary small" (click)="cancelAdoption(current.id)" [disabled]="busy()">Anular</button>
+              }
+            }
+            @if (current.status === 'APPROVED' && current.strategy === 'HISTORICAL_REPLAY' && canApproveAdoption) {
+              <button type="button" class="button primary" (click)="replayAdoption(current.id)" [disabled]="busy()">Continuar reconstrucción</button>
+            }
+            @if (current.progress['lastError']) {
+              <p class="form-error">Detenida: {{ $any(current.progress['lastError']).message }}</p>
+            }
+          </div>
+        </div>
+        @if (current.lines?.length) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Origen</th><th>Cuenta</th><th>Sucursal</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evidencia</th></tr></thead>
+              <tbody>
+                @for (line of current.lines; track line.lineNumber) {
+                  <tr>
+                    <td>{{ lineLabels[line.kind] }}</td><td>{{ line.accountCode }} {{ accountLabel(line.accountId) }}</td>
+                    <td>{{ branchLabel(line.branchId) }}</td>
+                    <td class="num">{{ line.direction === 'DEBIT' ? (+line.amount | money) : '' }}</td>
+                    <td class="num">{{ line.direction === 'CREDIT' ? (+line.amount | money) : '' }}</td>
+                    <td>{{ line.evidence }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot><tr><td colspan="3">Total</td>
+                <td class="num">{{ +sideTotal(current.lines!, 'DEBIT') | money }}</td><td class="num">{{ +sideTotal(current.lines!, 'CREDIT') | money }}</td><td></td></tr></tfoot>
+            </table>
+          </div>
+        }
+      }
+      @if (!view.current || view.current.status === 'CANCELED') {
+        <form class="form-grid fiscal-form" (ngSubmit)="prepareAdoption()">
+          <h3 class="full">Adoptar la contabilidad</h3>
+          <p class="full field-note">Nunca se inventa historia: o se abren saldos auditables a una fecha de corte, o se reconstruye desde
+            hechos canónicos que la integridad demuestra completos.</p>
+          <label>Estrategia
+            <select name="strategy" [(ngModel)]="adoptionForm.strategy" (change)="integrityReport.set(null)">
+              <option value="OPENING_BALANCE_DATE">{{ strategyLabels['OPENING_BALANCE_DATE'] }}</option>
+              <option value="HISTORICAL_REPLAY">{{ strategyLabels['HISTORICAL_REPLAY'] }}</option>
+            </select>
+          </label>
+          <label>Fecha de corte<input type="date" name="cutover" [(ngModel)]="adoptionForm.cutoverDate" [max]="view.today" required></label>
+          <div class="full">
+            <button type="button" class="button secondary" (click)="checkIntegrity()" [disabled]="busy() || !adoptionForm.cutoverDate">Comprobar integridad</button>
+          </div>
+          @if (integrityReport(); as report) {
+            <div class="full">
+              <p [class.form-error]="!report.passed" [class.field-note]="report.passed">
+                {{ report.passed ? 'La integridad histórica permite esta estrategia.' : 'La integridad histórica no permite esta estrategia.' }}</p>
+              <ul class="acct-blockers">
+                @for (check of checks(); track check.code) {
+                  <li [class.danger]="check.blocking">{{ check.description }} ({{ check.count }})</li>
+                }
+              </ul>
+            </div>
+          }
+          @if (adoptionForm.strategy === 'OPENING_BALANCE_DATE') {
+            <label class="full">Contrapartida de apertura (patrimonio)
+              <select name="offset" [(ngModel)]="adoptionForm.openingOffsetAccountId" required>
+                <option value="">Selecciona…</option>
+                @for (account of equityAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+              </select>
+            </label>
+            @for (bank of adoptionForm.bankBalances; track bank.bankAccountId; let i = $index) {
+              <label>Saldo de extracto · {{ bankNames.get(bank.bankAccountId) }}<input name="bankBalance{{ i }}" [(ngModel)]="bank.balance" inputmode="decimal" required></label>
+              <label>Evidencia<input name="bankEvidence{{ i }}" [(ngModel)]="bank.evidence" maxlength="500" required></label>
+            }
+            <h4 class="full">Saldos declarados (cuentas de balance no controladas)</h4>
+            @for (line of adoptionForm.manualLines; track $index; let i = $index) {
+              <div class="full close-manual-line">
+                <select name="manualAccount{{ i }}" [(ngModel)]="line.accountId" aria-label="Cuenta">
+                  <option value="">Cuenta…</option>
+                  @for (account of balanceAccounts; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+                </select>
+                <select name="manualBranch{{ i }}" [(ngModel)]="line.branchId" aria-label="Sucursal">
+                  @for (branch of overview.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+                </select>
+                <select name="manualDirection{{ i }}" [(ngModel)]="line.direction" aria-label="Lado">
+                  <option value="DEBIT">Débito</option><option value="CREDIT">Crédito</option>
+                </select>
+                <input name="manualAmount{{ i }}" [(ngModel)]="line.amount" inputmode="decimal" aria-label="Importe" placeholder="0.00">
+                <input name="manualEvidence{{ i }}" [(ngModel)]="line.evidence" aria-label="Evidencia" placeholder="Evidencia" maxlength="500">
+                <button type="button" class="button secondary small" (click)="removeManualLine(i)">Quitar</button>
+              </div>
+            }
+            <div class="full"><button type="button" class="button secondary small" (click)="addManualLine()">Añadir saldo declarado</button></div>
+          }
+          <label class="full">Notas<textarea name="notes" [(ngModel)]="adoptionForm.notes" maxlength="1000"></textarea></label>
+          <div class="full">
+            <button type="submit" class="button primary"
+              [disabled]="busy() || !canPrepareAdoption || !integrityReport()?.passed
+                || (adoptionForm.strategy === 'OPENING_BALANCE_DATE' && !adoptionForm.openingOffsetAccountId)">Preparar adopción</button>
+          </div>
+        </form>
+      }
+      @if (view.adoptions.length) {
+        <h3 class="list-header">Historial</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Estrategia</th><th>Corte</th><th>Estado</th><th>Preparada</th><th>Aprobada</th></tr></thead>
+            <tbody>
+              @for (item of view.adoptions; track item.id) {
+                <tr><td>{{ strategyLabels[item.strategy] }}</td><td>{{ item.cutoverDate }}</td><td>{{ adoptionStatusLabels[item.status] }}</td>
+                  <td>{{ item.preparedAt | date:'short' }}</td><td>{{ item.approvedAt ? (item.approvedAt | date:'short') : '—' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+
+  <!-- ============================ AUDITORÍA ============================ -->
+  @if (section() === 'AUDITORIA') {
+    <form class="acct-filters" (ngSubmit)="loadAudit()">
+      <label><span>ASIENTO (ID)</span><input name="entryId" [(ngModel)]="entryId" placeholder="Identificador del asiento"></label>
+      <button type="submit" class="button secondary" [disabled]="!entryId.trim()">Ver rastro</button>
+    </form>
+    @if (audit(); as view) {
+      <div class="fiscal-cards">
+        <div class="fiscal-card">
+          <h3>Asiento {{ view.entry['entryNumber'] }} · {{ view.entry['status'] }}</h3>
+          <dl class="close-totals">
+            <dt>Fecha</dt><dd>{{ view.entry['date'] }}</dd>
+            <dt>Origen</dt><dd>{{ view.entry['sourceModule'] }} · {{ view.entry['sourceType'] }}</dd>
+            <dt>Preparó</dt><dd>{{ view.entry['createdByName'] ?? '—' }} · {{ view.entry['createdAt'] | date:'short' }}</dd>
+            <dt>Asentó</dt><dd>{{ view.entry['postedByName'] ?? '—' }} · {{ view.entry['postedAt'] | date:'short' }}</dd>
+            <dt>Correlación</dt><dd>{{ view.entry['correlationId'] ?? '—' }}</dd>
+            <dt>Reverso</dt><dd>{{ view.entry['reversedByEntryId'] ?? view.entry['reversalOfEntryId'] ?? '—' }}</dd>
+          </dl>
+        </div>
+        <div class="fiscal-card">
+          <h3>Soporte documental</h3>
+          <ul class="acct-blockers">
+            @for (support of view.supports; track support.kind + support.reference) {
+              <li>{{ supportLabel(support.kind) }} {{ support.reference }} — {{ support.description }}{{ support.derived ? ' (del sistema)' : '' }}</li>
+            } @empty { <li>Sin soportes.</li> }
+          </ul>
+          @if (canAddSupport) {
+            <form class="close-support" (ngSubmit)="addSupport()">
+              <select name="kind" [(ngModel)]="supportForm.kind" aria-label="Tipo">
+                @for (kind of supportKinds; track kind[0]) { <option [value]="kind[0]">{{ kind[1] }}</option> }
+              </select>
+              <input name="reference" [(ngModel)]="supportForm.reference" placeholder="Referencia" maxlength="200" aria-label="Referencia">
+              <input name="description" [(ngModel)]="supportForm.description" placeholder="Descripción" maxlength="500" aria-label="Descripción">
+              <input name="sha" [(ngModel)]="supportForm.contentSha256" placeholder="SHA-256 (opcional)" maxlength="64" aria-label="SHA-256">
+              <button type="submit" class="button secondary" [disabled]="busy() || !supportForm.reference || supportForm.description.length < 3">Añadir soporte</button>
+            </form>
+            <p class="field-note">Los soportes son de solo añadir: no se editan ni se borran.</p>
+          }
+        </div>
+      </div>
+      <h3 class="list-header">Rastro de auditoría</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Fecha</th><th>Acción</th><th>Usuario</th></tr></thead>
+          <tbody>
+            @for (item of view.trail; track $index) {
+              <tr><td>{{ item.createdAt | date:'short' }}</td><td>{{ item.action }}</td><td>{{ item.userName ?? '—' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ============================ CONSERVACIÓN ============================ -->
+  @if (section() === 'RETENCION') {
+    @if (retention(); as view) {
+      <form class="form-grid fiscal-form" (ngSubmit)="saveRetention()">
+        <h3 class="full">Política de conservación</h3>
+        <label>Años de conservación<input type="number" name="years" [(ngModel)]="retentionForm.retentionYears" min="10" max="50" [disabled]="!canManageRetention"></label>
+        <label class="full">Base legal<textarea name="legalBasis" [(ngModel)]="retentionForm.legalBasis" maxlength="500" [disabled]="!canManageRetention"></textarea></label>
+        <p class="full field-note">{{ view.purge }} El plazo solo se amplía; nunca baja de 10 años.</p>
+        <div class="full">
+          <button type="submit" class="button secondary"
+            [disabled]="busy() || !canManageRetention || retentionForm.retentionYears < view.policy.retentionYears || retentionForm.retentionYears > 50">Guardar política</button>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Registro</th><th class="num">Años</th><th class="num">Registros</th><th>Más antiguo</th><th>Se conserva hasta</th></tr></thead>
+          <tbody>
+            @for (item of view.classes; track item.code) {
+              <tr><td>{{ item.description }}</td><td class="num">{{ item.retentionYears }}</td><td class="num">{{ item.records }}</td>
+                <td>{{ item.oldest ?? '—' }}</td><td>{{ item.oldestRetainedUntil ?? '—' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

@@ -285,6 +285,7 @@
   # está en el grupo de la aplicación y por eso no llega a ninguno de los dos.
   become_user: "{{ app_build_user }}"
   environment:
+    CHROME_BIN: /usr/bin/chromium
     HOME: "{{ app_build_root }}"
     npm_config_cache: "{{ app_build_root }}/npm-cache"
   when: not app_release_ready.stat.exists

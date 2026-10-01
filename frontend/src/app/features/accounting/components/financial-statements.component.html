@@ -1,0 +1,239 @@
+<section class="surface">
+  <div class="surface-header">
+    <div>
+      <h2>Estados financieros</h2>
+      <p>Derivados solo de asientos asentados y de los mapeos de la empresa. Toca una línea para ver sus cuentas, una cuenta
+        para ver sus asientos y cada asiento lleva a la operación que lo originó.</p>
+    </div>
+    <div class="row-actions">
+      @if (canExport) {
+        <button class="button secondary small" type="button" (click)="download('xlsx')">Excel</button>
+        <button class="button secondary small" type="button" (click)="download('pdf')">PDF</button>
+      }
+      <button class="button secondary small" type="button" (click)="toggleConfiguration()">Mapeos</button>
+    </div>
+  </div>
+  <div class="acct-filters">
+    <div class="segmented statement-tabs" role="tablist" aria-label="Estado">
+      @for (item of statements; track item.code) {
+        <button type="button" role="tab" [class.active]="statement() === item.code" [attr.aria-selected]="statement() === item.code"
+          (click)="select(item.code)">{{ item.label }}</button>
+      }
+    </div>
+  </div>
+  <form class="acct-filters" (ngSubmit)="load()">
+    @if (kind() === 'RANGE' || statement() === 'BALANCE_SHEET') {
+      <label><span>{{ statement() === 'BALANCE_SHEET' ? 'PERÍODO DESDE' : 'DESDE' }}</span><input type="date" name="from" [(ngModel)]="filters.from"></label>
+    }
+    <label><span>{{ kind() === 'POINT' ? 'AL' : 'HASTA' }}</span><input type="date" name="to" [(ngModel)]="filters.to"></label>
+    <label><span>COMPARATIVO</span>
+      <select name="comparison" [(ngModel)]="filters.comparison">
+        <option value="NONE">Sin comparativo</option><option value="PREVIOUS_PERIOD">Período anterior</option>
+        <option value="PREVIOUS_YEAR">Mismo período del año anterior</option>
+      </select>
+    </label>
+    <label><span>SUCURSAL</span>
+      <select name="branch" [(ngModel)]="filters.branchId">
+        <option value="">Todas</option>
+        @for (branch of overview.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select>
+    </label>
+    <label><span>PRODUCTO</span>
+      <select name="product" [(ngModel)]="filters.productId">
+        <option value="">Todos</option>
+        @for (product of products(); track product.id) { <option [value]="product.id">{{ product.name }}</option> }
+      </select>
+    </label>
+    <label><span>ESCALA</span>
+      <select name="scale" [(ngModel)]="filters.scale">
+        <option value="CENTS">Centavos</option><option value="UNITS">Unidades</option><option value="THOUSANDS">Miles</option>
+      </select>
+    </label>
+    @if (statement() === 'INCOME_STATEMENT') {
+      <label class="checkbox"><input type="checkbox" name="ytd" [(ngModel)]="filters.ytd"> Acumulado del ejercicio</label>
+    }
+    @if (statement() === 'GENERAL_LEDGER') {
+      <label><span>CUENTA</span>
+        <select name="account" [(ngModel)]="filters.accountId">
+          <option value="">Selecciona</option>
+          @for (account of postable; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+        </select>
+      </label>
+    }
+    <button class="button primary" type="submit">Generar</button>
+  </form>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  @if (loading()) {
+    <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+  } @else if (report(); as current) {
+    <p class="books-total" [class.mismatch]="tone() === 'danger'">{{ current.source }} · {{ current.currency }}
+      @if (current.comparative) { · comparativo {{ current.comparative.from }} a {{ current.comparative.to }} }</p>
+    @if (current.validations.length) {
+      <ul class="acct-blockers">
+        @for (item of current.validations; track $index) {
+          <li [class.danger]="item.severity === 'ERROR'">{{ item.severity === 'ERROR' ? 'Error' : 'Advertencia' }}: {{ item.message }}</li>
+        }
+      </ul>
+    }
+
+    @switch (statement()) {
+      @case ('TRIAL_BALANCE') {
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>CUENTA</th><th class="numeric">SALDO INICIAL</th><th class="numeric">DÉBITOS</th><th class="numeric">CRÉDITOS</th><th class="numeric">SALDO FINAL</th></tr></thead>
+          <tbody>
+            @for (row of current.rows; track row['accountId']) {
+              <tr><td><button class="link-button" type="button" (click)="openAccount(row['accountId'])">{{ row['accountCode'] }} · {{ row['accountName'] }}</button></td>
+                <td class="numeric">{{ row['opening'] }}</td><td class="numeric">{{ row['debits'] }}</td><td class="numeric">{{ row['credits'] }}</td>
+                <td class="numeric" [class.negative]="isNegative(row['closing'])">{{ row['closing'] }}</td></tr>
+            }
+          </tbody>
+          <tfoot><tr><td>Totales</td><td class="numeric">{{ current.totals?.['opening'] }}</td><td class="numeric">{{ current.totals?.['debits'] }}</td>
+            <td class="numeric">{{ current.totals?.['credits'] }}</td><td class="numeric">{{ current.totals?.['closing'] }}</td></tr></tfoot>
+        </table></div>
+      }
+      @case ('JOURNAL') {
+        <div class="table-wrap"><table class="data-table compact-lines">
+          <thead><tr><th>ASIENTO</th><th>FECHA</th><th>DESCRIPCIÓN</th><th>CUENTA</th><th class="numeric">DÉBITO</th><th class="numeric">CRÉDITO</th></tr></thead>
+          <tbody>
+            @for (row of current.rows; track row['lineId']) {
+              <tr><td>{{ row['entryNumber'] }} @if (row['entryStatus'] === 'REVERSED') { <small class="cell-subtle">reversado</small> }</td>
+                <td>{{ row['date'] }}</td><td>{{ row['description'] }}</td><td>{{ row['accountCode'] }} · {{ row['accountName'] }}</td>
+                <td class="numeric">{{ row['debit'] }}</td><td class="numeric">{{ row['credit'] }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      @case ('GENERAL_LEDGER') {
+        <p class="books-total">Saldo inicial {{ current.openingBalance }}</p>
+        <div class="table-wrap"><table class="data-table compact-lines">
+          <thead><tr><th>FECHA</th><th>ASIENTO</th><th>DESCRIPCIÓN</th><th>OPERACIÓN</th><th class="numeric">DÉBITO</th><th class="numeric">CRÉDITO</th><th class="numeric">SALDO</th></tr></thead>
+          <tbody>
+            @for (row of current.rows; track row['lineId']) {
+              <tr><td>{{ row['date'] }}</td><td>{{ row['entryNumber'] }}</td><td>{{ row['description'] }}</td>
+                <td>@if (sourceRoute(row['source']); as route) { <a [routerLink]="route">{{ row['source']?.label }}</a> } @else { {{ row['source']?.label }} }</td>
+                <td class="numeric">{{ row['debit'] }}</td><td class="numeric">{{ row['credit'] }}</td><td class="numeric">{{ row['runningBalance'] }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      @case ('EQUITY_CHANGES') {
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>CONCEPTO</th>@for (column of columns(); track column.key) { <th class="numeric">{{ column.label }}</th> }<th class="numeric">TOTAL</th></tr></thead>
+          <tbody>
+            @for (row of current.rows; track row['key']) {
+              <tr [class.total-row]="row['key'] === 'CLOSING'"><td>{{ row['label'] }}</td>
+                @for (column of columns(); track column.key) { <td class="numeric">{{ row['amounts'][column.key] }}</td> }
+                <td class="numeric">{{ row['amounts']['TOTAL'] }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      @case ('PORTFOLIO_SUBLEDGER') {
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>CUENTA</th><th class="numeric">AUXILIAR</th><th class="numeric">SIN PRÉSTAMO</th><th class="numeric">MAYOR</th></tr></thead>
+          <tbody>
+            @for (account of current.accounts ?? []; track account['accountId']) {
+              <tr><td><button class="link-button" type="button" (click)="openAccount(account['accountId'])">{{ account['code'] }} · {{ account['name'] }}</button></td>
+                <td class="numeric">{{ account['subledger'] }}</td><td class="numeric">{{ account['withoutLoan'] }}</td><td class="numeric">{{ account['control'] }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+        <div class="table-wrap"><table class="data-table compact-lines">
+          <thead><tr><th>PRÉSTAMO</th>@for (account of current.accounts ?? []; track account['accountId']) { <th class="numeric">{{ account['code'] }}</th> }</tr></thead>
+          <tbody>
+            @for (row of current.rows; track row['loanId']) {
+              <tr><td><a [routerLink]="['/loans', row['loanId']]">{{ row['loanNumber'] }}</a></td>
+                @for (account of current.accounts ?? []; track account['accountId']) { <td class="numeric">{{ row['balances'][account['accountId']] }}</td> }</tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      @default {
+        <div class="table-wrap"><table class="data-table statement-table">
+          <thead><tr><th>CONCEPTO</th>@for (column of columns(); track column.key) { <th class="numeric">{{ column.label }}</th> }</tr></thead>
+          <tbody>
+            @for (row of current.rows; track $index) {
+              <tr [class.group-row]="row['kind'] === 'SECTION_TOTAL' || row['kind'] === 'TOTAL'" [class.unmapped-row]="row['kind'] === 'UNMAPPED'">
+                <td>
+                  @if (drillable() && (row['lineId'] || row['kind'] === 'UNMAPPED')) {
+                    <button class="link-button" type="button" (click)="openLine($any(row))">{{ row['label'] }}</button>
+                  } @else { {{ row['label'] }} }
+                </td>
+                @for (column of columns(); track column.key) {
+                  <td class="numeric" [class.negative]="isNegative(row['amounts'][column.key])">{{ row['amounts'][column.key] }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    }
+
+    @if (lineAccounts(); as drill) {
+      <div class="journal-entry">
+        <header><strong>{{ drill.line.label }}</strong><small class="cell-subtle">cuentas que forman la línea</small></header>
+        <table class="data-table compact-lines">
+          <tbody>
+            @for (account of drill.accounts; track account.accountId) {
+              <tr><td><button class="link-button" type="button" (click)="openAccount(account.accountId)">{{ account.accountCode }} · {{ account.accountName }}</button></td>
+                @for (column of drill.columns ?? [{ key: 'current', label: '' }]; track column.key) { <td class="numeric">{{ account.amounts[column.key] }}</td> }</tr>
+            } @empty { <tr><td class="cell-subtle">Sin cuentas con saldo.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (accountLines(); as detail) {
+      <div class="journal-entry">
+        <header><strong>{{ detail.account.code }} · {{ detail.account.name }}</strong><small class="cell-subtle">{{ detail.total }} líneas de diario</small></header>
+        <table class="data-table compact-lines">
+          <thead><tr><th>FECHA</th><th>ASIENTO</th><th>DESCRIPCIÓN</th><th>OPERACIÓN ORIGINAL</th><th class="numeric">DÉBITO</th><th class="numeric">CRÉDITO</th></tr></thead>
+          <tbody>
+            @for (line of detail.rows; track line.lineId) {
+              <tr><td>{{ line.date }}</td>
+                <td>{{ line.entryNumber }} @if (line.reversalOfEntryId) { <small class="cell-subtle">reverso</small> } @else if (line.entryStatus === 'REVERSED') { <small class="cell-subtle">reversado</small> }</td>
+                <td>{{ line.description }}</td>
+                <td>@if (sourceRoute(line.source); as route) { <a [routerLink]="route">{{ line.source?.label }}</a> } @else { {{ line.source?.label }} }</td>
+                <td class="numeric">{{ line.debit }}</td><td class="numeric">{{ line.credit }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  @if (showConfiguration() && configuration(); as config) {
+    <div class="journal-entry">
+      <header><strong>Mapeos de presentación</strong><small class="cell-subtle">cuenta o grupo → línea; las subcuentas heredan</small></header>
+      <table class="data-table compact-lines">
+        <tbody>
+          @for (mapping of config.mappings; track mapping.id) {
+            <tr><td>{{ mapping.statement === 'BALANCE_SHEET' ? 'Situación' : 'Resultados' }}</td><td>{{ mapping.accountCode }} · {{ mapping.accountName }}</td><td>{{ lineLabel(mapping.reportLineId) }}</td></tr>
+          }
+        </tbody>
+      </table>
+      <h4>Reglas del flujo de efectivo</h4>
+      <table class="data-table compact-lines">
+        <tbody>
+          @for (rule of config.cashFlowRules; track rule.id) {
+            <tr><td>{{ lineLabel(rule.reportLineId) }}</td><td>{{ cashFlowRuleLabel(rule) }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (canManage) {
+        <form class="acct-filters" (ngSubmit)="saveRule()">
+          <label><span>LÍNEA</span><select name="ruleLine" [(ngModel)]="ruleForm.reportLineId">
+            <option value="">Selecciona</option>
+            @for (line of cashFlowLines(); track line.id) { <option [value]="line.id">{{ cashFlowSectionLabel(line.section) }} · {{ line.label }}</option> }
+          </select></label>
+          <label><span>CUENTA O GRUPO</span><select name="ruleAccount" [(ngModel)]="ruleForm.accountId">
+            <option value="">—</option>
+            @for (account of postable; track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+          </select></label>
+          <label><span>TIPO DE OPERACIÓN</span><input name="ruleOperation" [(ngModel)]="ruleForm.operationType" placeholder="Opcional"></label>
+          <button class="button secondary" type="submit">Agregar regla</button>
+        </form>
+      }
+    </div>
+  }
+</section>

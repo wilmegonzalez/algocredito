@@ -68,10 +68,14 @@ export async function purgeExpiredAuditLogs(): Promise<number> {
              )`,
           [organization.id, AUTH_SESSION_RETENTION_DAYS]
         );
+        // 144: la auditoría de decisiones contables y fiscales se conserva al
+        // menos 10 años (retención contable); solo se limpia la operativa.
         const result = await client.query(
           `DELETE FROM audit_logs
            WHERE tenant_id = $1
-             AND created_at < CURRENT_TIMESTAMP - ($2::int * interval '1 day')`,
+             AND created_at < CURRENT_TIMESTAMP - ($2::int * interval '1 day')
+             AND NOT (action LIKE 'ACCOUNTING\\_%' OR action LIKE 'FISCAL\\_%' OR action LIKE 'LOAN\\_CHARGE\\_OFF\\_%'
+                      OR entity_type LIKE 'accounting-%' OR entity_type LIKE 'fiscal-%')`,
           [organization.id, AUDIT_RETENTION_DAYS]
         );
         deleted += result.rowCount ?? 0;

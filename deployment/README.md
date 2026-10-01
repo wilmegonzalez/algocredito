@@ -122,8 +122,10 @@ El camino soportado es instalar con el nombre nuevo y migrar los datos:
 sudo /usr/local/lib/algocredito/backup.sh
 
 # En el nuevo, tras instalar con el nombre nuevo
-sudo /usr/local/lib/algocredito/restore.sh --test  <archivo.dump>   # primero probar
-sudo /usr/local/lib/algocredito/restore.sh --into-env /etc/algocredito/migration.env <archivo.dump>
+BACKUP="$(sudo find /var/backups/algocredito/database -maxdepth 1 -type f -name '*.dump' -print | sort | tail -1)"
+test -n "$BACKUP"
+sudo /usr/local/lib/algocredito/restore.sh --test "$BACKUP"   # primero probar
+sudo /usr/local/lib/algocredito/restore.sh --into-env /etc/algocredito/migration.env "$BACKUP"
 ```
 
 ### La prueba de restauración
@@ -171,7 +173,9 @@ origen. Después se apunta el DNS y se retira el servidor viejo.
 
 ## Requisitos previos
 
-1. VM Debian 12 o 13 con acceso `sudo`.
+1. VM Debian 13 recomendada para instalaciones nuevas (Debian 12 sigue
+   soportado para infraestructura existente o restricciones validadas), con
+   acceso `sudo`.
 2. DNS del dominio apuntando a la IP pública de la VM.
 3. Puertos 80 y 443 accesibles. El puerto SSH configurado no debe bloquearse.
 4. El proyecto completo copiado a la VM.
@@ -1382,6 +1386,9 @@ la derecha dice dónde vive la corrección para que no vuelva a ocurrir.
 | `permission denied for table schema_migrations` tras restaurar | `pg_restore --no-privileges` borra los `GRANT` del rol de runtime | `restore.sh --into-env` los repone al terminar |
 | El backend se niega a arrancar tras migrar | Hueco en `schema_migrations`, o `EXPECTED_SCHEMA_VERSION` por delante del esquema | `migrate.sh` detecta huecos; `deploy.sh` escribe la versión esperada desde el release; una prueba de contrato exige que el valor por defecto coincida con la última migración |
 | El build de Angular muere sin explicación | OOM por falta de swap en una VM de 4 GB | `preflight.sh --install` planifica 4 GB y Ansible los crea antes de compilar; update bloquea si faltan |
+| `build-artifact.sh` termina con `cd: .../releases/...: Permission denied` | El helper de huella volvía al cwd privado del operador después de leer staging | `app_release_component_hash` calcula dentro de un subshell; prueba en `build-artifact.test.sh` cubre cwd sin permisos |
+| Ansible muestra solo `rc=1` al compilar | `build-release.sh` capturaba stdout del build en una sustitución y lo descartaba al fallar | Imprime el error completo y conserva el log del componente con modo `0600` en el área privada de build |
+| Las pruebas Angular fallan al lanzar ChromeHeadless | Chromium no estaba presente o su ruta no llegaba al proceso de pruebas | Ansible instala `chromium`, comprueba `/usr/bin/chromium` y exporta `CHROME_BIN` al usuario de build |
 | APT: `Conflicting values set for option Signed-By` | Dos definiciones NodeSource apuntaban al mismo repositorio con keyrings distintos | `normalize-nodesource.sh` limpia las definiciones heredadas antes del primer `apt-get update`; Ansible crea una sola fuente |
 | No hay ningún respaldo y nadie lo sabía | La unidad apuntaba a una ruta inexistente, Ansible no instalaba el temporizador y el directorio era de `root` mientras el servicio corre como usuario de aplicación | Los tres corregidos; prueba de contrato sobre la cadena completa |
 | Control Plane a AlgoCredito devuelve 403 | El hostname resolvía a la IP pública en vez de a loopback | `/etc/hosts` con `127.0.0.1 <dominio>` |

@@ -96,10 +96,16 @@ source "$SCRIPTS/lib/release.sh"
 source "$SCRIPTS/lib/artifact.sh"
 mkdir -p "$RELEASE_DIR" "$WORK_DIR/artifacts"
 for component in $BUILD_COMPONENTS; do
-  artifact="$(
-    TMPDIR="$WORK_DIR" "$SCRIPTS/build-artifact.sh" "$component" \
-      --source "$SOURCE_ROOT" --output "$WORK_DIR/artifacts" | tail -1
-  )"
+  build_log="$(mktemp "$APP_BUILD_DIR/tmp/build-${component}.XXXXXX.log")"
+  chmod 0600 "$build_log"
+  if ! TMPDIR="$WORK_DIR" "$SCRIPTS/build-artifact.sh" "$component" \
+      --source "$SOURCE_ROOT" --output "$WORK_DIR/artifacts" >"$build_log" 2>&1; then
+    cat "$build_log" >&2
+    echo "Falló la compilación de $component; log conservado en $build_log" >&2
+    exit 1
+  fi
+  artifact="$(tail -1 "$build_log")"
+  rm -f -- "$build_log"
   app_artifact_verify "$artifact" "$component" >/dev/null
   rm -rf -- "${RELEASE_DIR:?}/$component"
   app_artifact_extract "$artifact" "$component" "$RELEASE_DIR/$component"

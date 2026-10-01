@@ -25,6 +25,10 @@
     <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Libros</strong>
     <small>Balance, mayor y diario</small>
   </button>
+  <button type="button" [class.active]="activeTab==='ESTADOS'" [attr.aria-current]="activeTab==='ESTADOS' ? 'page' : null" (click)="setTab('ESTADOS')">
+    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Estados financieros</strong>
+    <small>Situación, resultados, patrimonio y flujo</small>
+  </button>
   <button type="button" [class.active]="activeTab==='ASIENTOS'" [attr.aria-current]="activeTab==='ASIENTOS' ? 'page' : null" (click)="setTab('ASIENTOS')">
     <strong><lucide-icon [img]="icons.PenLine" [size]="16" /> Asientos manuales</strong>
     <small>Ajustes y saldos de apertura</small>
@@ -37,6 +41,10 @@
     <strong><lucide-icon [img]="icons.ArrowLeftRight" [size]="16" /> Operaciones</strong>
     <small>Bancos, gastos y conciliación</small>
   </button>
+  <button type="button" [class.active]="activeTab==='FISCAL'" [attr.aria-current]="activeTab==='FISCAL' ? 'page' : null" (click)="setTab('FISCAL')">
+    <strong><lucide-icon [img]="icons.FileDown" [size]="16" /> Fiscal DGII</strong>
+    <small>NCF/e-CF, 606-609 e IR-2</small>
+  </button>
   <button type="button" [class.active]="activeTab==='SIN_CONTABILIZAR'"
     [attr.aria-current]="activeTab==='SIN_CONTABILIZAR' ? 'page' : null" (click)="setTab('SIN_CONTABILIZAR')">
     <strong><lucide-icon [img]="icons.CircleAlert" [size]="16" /> Requiere atención
@@ -47,6 +55,10 @@
   <button type="button" [class.active]="activeTab==='CONTROL'" [attr.aria-current]="activeTab==='CONTROL' ? 'page' : null" (click)="setTab('CONTROL')">
     <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Control</strong>
     <small>Cobertura y conciliaciones</small>
+  </button>
+  <button type="button" [class.active]="activeTab==='CIERRE'" [attr.aria-current]="activeTab==='CIERRE' ? 'page' : null" (click)="setTab('CIERRE')">
+    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Cierre</strong>
+    <small>Cierre anual, adopción y auditoría</small>
   </button>
   <button type="button" [class.active]="activeTab==='REPORTES'" [attr.aria-current]="activeTab==='REPORTES' ? 'page' : null" (click)="setTab('REPORTES')">
     <strong><lucide-icon [img]="icons.FileDown" [size]="16" /> Reportes</strong>
@@ -359,7 +371,7 @@
                       appModuleWriteAccess="accounting"
                       (click)="startClosePeriod(period)">Cerrar</button>
                   }
-                  @if (overview.mayManagePeriods && period.status === 'CLOSED') {
+                  @if (overview.canReopenPeriods && period.status === 'CLOSED') {
                     <button class="button secondary small" type="button"
                       appModuleWriteAccess="accounting"
                       (click)="startReopenPeriod(period)">Reabrir</button>
@@ -393,7 +405,21 @@
   <app-operational-accounting />
 }
 
+<!-- ==================== ESTADOS FINANCIEROS (143) ==================== -->
+@if (activeTab === 'ESTADOS') {
+  <app-financial-statements />
+}
+
+<!-- ==================== CAPA FISCAL DGII (142) ==================== -->
+@if (activeTab === 'FISCAL') {
+  <app-fiscal-layer />
+}
+
 <!-- ==================== SIN CONTABILIZAR ==================== -->
+@if (activeTab === 'CIERRE') {
+  <app-accounting-close />
+}
+
 @if (activeTab === 'SIN_CONTABILIZAR') {
   <section class="surface">
     <div class="surface-header">
@@ -1060,7 +1086,7 @@
       <div class="modal-header">
         <div>
           <h2>Reabrir el período {{ reopeningPeriod.periodStart }} — {{ reopeningPeriod.periodEnd }}</h2>
-          <p>Reabrir permite asentar de nuevo en ese período. Queda registrado con tu nombre y el motivo.</p>
+          <p>Reabrir un período cerrado es excepcional: exige un permiso propio y queda registrado con tu nombre y el motivo. Un período dentro de un ejercicio cerrado no se reabre, salvo el del último día.</p>
         </div>
         <button class="close-button" type="button" (click)="cancelReopenPeriod()">
           <lucide-icon [img]="icons.X" [size]="18" />
@@ -1069,14 +1095,14 @@
       <form (ngSubmit)="submitReopenPeriod()">
         <div class="modal-body form-grid">
           <label class="full">Motivo *
-            <textarea name="reopenReason" [(ngModel)]="reopenPeriodReason" required minlength="3" maxlength="500"></textarea>
+            <textarea name="reopenReason" [(ngModel)]="reopenPeriodReason" required minlength="10" maxlength="1000"></textarea>
           </label>
           @if (overview.modalError) { <p class="full form-error" role="alert">{{ overview.modalError }}</p> }
         </div>
         <div class="modal-footer">
           <button class="button secondary" type="button" (click)="cancelReopenPeriod()">Cancelar</button>
           <button class="button primary" type="submit" appModuleWriteAccess="accounting"
-            [disabled]="overview.saving || !overview.canManagePeriods || reopenPeriodReason.trim().length < 3">Reabrir período</button>
+            [disabled]="overview.saving || !overview.canReopenPeriods || reopenPeriodReason.trim().length < 10">Reabrir período</button>
         </div>
       </form>
     </section>

@@ -79,7 +79,14 @@ export type AccountingOperationType =
   | 'LOAN_CHARGE_OFF'
   | 'OPERATIONAL_EXPENSE'
   | 'OPERATIONAL_EXPENSE_PAYMENT'
-  | 'PAYROLL_PAYMENT';
+  | 'PAYROLL_PAYMENT'
+  /*
+   * 144: cierre anual (resultado al cierre y traslado a resultados
+   * acumulados) y apertura por adopción de la contabilidad a una fecha.
+   */
+  | 'FISCAL_YEAR_CLOSE'
+  | 'FISCAL_YEAR_RESULT_TRANSFER'
+  | 'ADOPTION_OPENING';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -200,7 +207,8 @@ export type AccountingComponent =
   | 'CHARGE_OFF_CAPITALIZATION' | 'CHARGE_OFF_PRINCIPAL' | 'CHARGE_OFF_INTEREST'
   | 'CHARGE_OFF_LATE_FEE' | 'CHARGE_OFF_FEE'
   // 140: reestructuración que capitaliza lo ya reconocido.
-  | 'WORKOUT_INTEREST_CAPITALIZED' | 'WORKOUT_FEE_CAPITALIZED' | 'CAPITALIZATION_TRANSFERRED';
+  | 'WORKOUT_INTEREST_CAPITALIZED' | 'WORKOUT_FEE_CAPITALIZED' | 'CAPITALIZATION_TRANSFERRED'
+  | 'ADOPTION_PRINCIPAL' | 'ADOPTION_INTEREST' | 'ADOPTION_LATE_FEE' | 'ADOPTION_FEE';
 
 /**
  * PENDING → UNMAPPED | POSTED | CANCELED | NO_GL_EFFECT; UNMAPPED → POSTED |
@@ -1020,6 +1028,15 @@ export async function markEventReversed(
 }
 
 /** Un hecho anulado antes de asentarse: cierra su pendiente en la cola. */
+/** 144: ¿una apertura completada cubre los hechos de esa fecha y moneda? */
+export async function adoptionCovers(client: PoolClient, tenantId: string, currency: string, date: string) {
+  const result = await client.query(
+    'SELECT accounting_adoption_covers_144($1, $2, $3::date) AS covers',
+    [tenantId, currency, date]
+  );
+  return Boolean(result.rows[0]?.covers);
+}
+
 export async function markEventCanceled(
   client: PoolClient,
   input: { tenantId: string; eventId: string; actorId: string }
@@ -1625,7 +1642,9 @@ export async function accountingCoverage(
             CASE WHEN event_id IS NULL THEN 'MISSING_EVENT' ELSE 'UNEXPECTED_STATUS' END AS problem
        FROM evaluados
       WHERE (event_id IS NULL AND event_required)
-         OR (event_id IS NOT NULL AND NOT (event_status = ANY(expected)))
+         OR (event_id IS NOT NULL AND NOT (event_status = ANY(expected))
+             -- 144: sin asiento, sustituido por la apertura de la adopción.
+             AND NOT (event_status = 'CANCELED' AND accounting_adoption_covers_144($1, currency, operational_date)))
       ORDER BY operational_date DESC, source_type, source_id
       LIMIT 500`,
     [input.tenantId, input.from, input.to]

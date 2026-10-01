@@ -1,6 +1,6 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-27**
+**Última actualización: 2026-09-30**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
@@ -8,10 +8,10 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 ## Línea estable
 
 - Producto / objetivo estable: **1.3.5**.
-- PostgreSQL schema: **141**.
-- Baseline: `database/algocredito_baseline_v141.backup`.
+- PostgreSQL schema: **144**.
+- Baseline: `database/algocredito_baseline_v144.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **141**.
+- `EXPECTED_SCHEMA_VERSION`: **144**.
 
 ## Stack
 
@@ -30,11 +30,11 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | PostgreSQL 329/329 |
-| Backend performance | READY | Backend unit 885/885 |
-| Frontend | READY | Frontend unit 1010/1010; build producción |
+| Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
+| Backend performance | BLOCKED | Backend unit 911/917: 6 fallas heredadas de 1.3.5/141 |
+| Frontend | READY | Frontend unit 1034/1034; build producción |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
-| Deployment | READY | Instalación limpia v141, upgrade 140→141 y matriz histórica/checksums |
+| Deployment | BLOCKED | v144: instalación limpia, upgrades 001→144, 141→142, 142→143 y 143→144, matriz; fallan heredadas `fresh-install-pgss` y `upgrade-137-140`; `upgrade-140-141` solo pasa ejecutado desde `database/` (ruta relativa heredada) |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
@@ -45,6 +45,25 @@ PostgreSQL (incluidos gastos/Caja/nómina/conciliación) con rol sin BYPASSRLS,
 frontend typecheck/build y 13 pruebas dirigidas,
 baseline canónico, instalación limpia, upgrade 140→141 y matriz histórica.
 No se reejecutó la suite E2E completa.
+Schema 142 (capa fiscal) pasó 12 casos PostgreSQL propios, lógica y contrato
+fiscal, suite PostgreSQL completa, frontend completo y build, baseline v142 y
+deployment. Las 6 fallas de backend unit (traducciones de auditoría y mensaje de
+`PAYROLL_ALREADY_PAID`, repetibilidad de la migración 141 publicada, mínimos de
+`operational-accounting.schemas`, ruta AlgoBack de cargo) y las de
+`fresh-install-pgss` y `upgrade-137-140` existen igual en el commit 1.3.5.
+E2E no se reejecutó.
+Schema 143 (estados financieros) pasó 13 casos PostgreSQL propios (ecuación,
+comparativos, períodos, contracuentas, saldos cero, reversos, multisucursal,
+filtros, drill-down, redondeo, flujo, patrimonio, exportación), lógica y
+contrato, suite PostgreSQL completa, frontend completo y build, baseline v143 y
+deployment.
+Schema 144 (cierre anual, adopción, conciliación, auditoría y retención) pasó
+20 casos PostgreSQL propios (cierre por sucursal, ejercicio cerrado, reapertura
+excepcional, reversión, soportes, adopción por apertura con doble firma y
+detección de cambios, hechos sustituidos en el cierre de período, anulación
+bloqueada, reconstrucción por lotes, tablero, salud, retención), lógica y
+contrato, suite PostgreSQL completa, frontend completo y build, baseline v144,
+upgrade 143→144 y matriz. E2E no se reejecutó.
 El flujo de despliegue reconoce v1 original por firma estructural antes de
 crear el ledger; bases sin ledger que no coinciden se rechazan. El upgrade
 v1/v2 a v140 se comprobó en PostgreSQL temporal con rol migrador. Datos
@@ -85,9 +104,25 @@ particulares de producción siguen sujetos a preflight y backup previo.
   mapeo de bancos a cuentas reales, dimensiones operativas y conciliación
   bancaria sobre el mayor. Caja integra gasto autorizado y traslado a banco
   sin reconocer ingreso o gasto por la transferencia.
+- Schema 142: capa fiscal dominicana sobre el mayor (perfil tributario, códigos
+  y tratamientos versionados, secuencias y comprobantes NCF/e-CF E31–E47 sin
+  transmisión, formatos 606/607/608/609 con huella y presentación registrada,
+  IR-2 con mapeo A1/B1 o A2/B2 y ajustes fiscales, conciliaciones fiscal ↔
+  contable). No escribe en el mayor ni presenta a la DGII.
+- Schema 143: estados financieros desde el diario asentado (situación,
+  resultados, patrimonio, flujo directo, comprobación, diario, mayor y auxiliar
+  de cartera) con comparativos, acumulado, dimensiones y drill-down hasta la
+  operación original; presentación por mapeos de línea y reglas de flujo
+  configurables por empresa; exportación PDF/XLSX.
+- Schema 144: cierre anual por sucursal con traslado a resultados acumulados y
+  ejercicio cerrado a hechos y asientos; reapertura de período con permiso
+  excepcional; adopción de la contabilidad por saldos de apertura o
+  reconstrucción histórica con integridad comprobada y doble firma; tablero de
+  conciliación y salud contable; soportes de asiento; conservación mínima de 10
+  años protegida en la base.
 - La liquidación automática de nómina con adelantos queda bloqueada hasta
   disponer de un desembolso contable de adelantos y su compensación.
-- Baseline v141 se genera desde historia canónica, no desde DB de trabajo, y
+- Baseline v144 se genera desde historia canónica, no desde DB de trabajo, y
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
@@ -103,6 +138,12 @@ particulares de producción siguen sujetos a preflight y backup previo.
 - Registro público sin RNC ni cédula sigue sujeto al contrato de identidad
   `PERSON/CEDULA` o `COMPANY/RNC`; requiere decisión de producto y nueva
   migración si se desea abrirlo a extranjeros.
+
+- Adopción por apertura: comisiones diferidas y provisión no se abren (la
+  primera corrida de provisión asienta la provisión completa); lo capitalizado
+  por realizar no se abre; no admite hechos posteriores al corte; una operación
+  anterior al corte ya no se anula. La depuración de registros vencidos no está
+  automatizada y la base legal de conservación debe validarla un asesor.
 
 - `GET /reports` devuelve catálogo grande de clientes (~20k / 1.6 MB).
 - Banco de mora sin paginación.

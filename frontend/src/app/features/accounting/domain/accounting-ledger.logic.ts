@@ -12,7 +12,7 @@ import type {
  */
 
 const JOURNAL_ENTRY_TYPE_LABELS: Readonly<Record<string, string>> = {
-  OPERATIONAL: 'Operativo', MANUAL: 'Manual', OPENING_BALANCE: 'Apertura', REVERSAL: 'Reverso', CHECKPOINT: 'Constancia'
+  OPERATIONAL: 'Operativo', MANUAL: 'Manual', OPENING_BALANCE: 'Apertura', REVERSAL: 'Reverso', CHECKPOINT: 'Constancia', CLOSING: 'Cierre'
 };
 export const journalEntryTypeLabel = (type: string) => JOURNAL_ENTRY_TYPE_LABELS[type] ?? type;
 

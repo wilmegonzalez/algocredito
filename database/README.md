@@ -265,7 +265,31 @@ y `psql`.
   pagar y pagos, pago bancario de nómina, dimensiones y conciliación bancaria.
   Las versiones 001–140 permanecen inmutables; el upgrade 141 reemplaza solo
   las guardas vigentes que requieren reconocer nuevos hechos.
-- Baseline vigente: **141**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_142_dominican_tax_layer.sql` y su verify: capa fiscal
+  dominicana separada del mayor. Perfil tributario versionado sobre la identidad
+  declarada; códigos tributarios y tratamiento por concepto cobrado (solo el
+  interés trae `FINANCIAL_INTEREST_EXEMPT_ITBIS` por defecto); catálogo global
+  `fiscal_document_types` (B01–B17, E31–E47); secuencias NCF/e-NCF;
+  comprobantes con líneas, origen (cobro, gasto o manual) y asiento, verificados
+  al COMMIT contra su hecho; anulaciones y números anulados (608); exportaciones
+  606/607/608/609/IR2 con SHA-256 y presentación que bloquea el período; mapeo
+  mayor → IR-2 (A1/B1 o A2/B2) y ajustes fiscales, depreciación fiscal y gastos
+  no deducibles fuera del mayor. Ninguna escritura en el diario.
+- `algocredito_upgrade_143_financial_reporting.sql` y su verify: estructura de
+  presentación de estados financieros por empresa (`accounting_report_lines`,
+  `accounting_report_account_mappings` con herencia por árbol y sección = clase
+  de la cuenta), efectivo y equivalentes y reglas de clasificación del flujo
+  (`accounting_cash_equivalents`, `accounting_cash_flow_rules`). Siembra desde
+  el árbol y los roles de cada empresa inicializada. No guarda saldos.
+- `algocredito_upgrade_144_accounting_close_adoption.sql` y su verify: cierre
+  anual (`accounting_year_end_settings`, `accounting_fiscal_year_closes`,
+  ejercicio cerrado a hechos y asientos), adopción de la contabilidad
+  (`accounting_adoptions` / `_lines`, maker-checker, hechos sustituidos
+  aceptados por los bloqueadores de período), soportes de asiento y corridas de
+  conciliación de solo añadir, catálogo global `accounting_retention_classes`,
+  política `accounting_retention_policies` y guardas de borrado de soportes y
+  bitácora contable, salud de plataforma `accounting_platform_health_144()`.
+- Baseline vigente: **144**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
@@ -276,7 +300,8 @@ y `psql`.
   `\\restrict`/`\\unrestrict` de PostgreSQL 17. Ambos se comprueban antes de migrar.
 - `algocredito_baseline_vNNN.backup`: baseline versionado para instalación
   limpia. Contiene esquema actual, planes, denominaciones, mapeos de planes,
-  plantillas del plan de cuentas con su asignación de roles y una sola entrada real
+  plantillas del plan de cuentas con su asignación de roles, tipos de comprobante
+  fiscal, catálogo de conservación contable y una sola entrada real
   `baseline_vNNN`; nunca finge upgrades históricos ni contiene datos operativos.
 - `algocredito_full.backup`: snapshot legacy conservado solo para recuperación
   de instalaciones anteriores; no forma parte del flujo nuevo.
@@ -369,9 +394,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v141.backup.sha256
+sha256sum --check algocredito_baseline_v144.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v141.backup
+  --dbname=algocredito algocredito_baseline_v144.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

@@ -38,6 +38,9 @@ bash deployment/tests/upgrade-001-current.test.sh
 bash deployment/tests/upgrade-136-137.test.sh
 bash deployment/tests/upgrade-137-140.test.sh
 bash deployment/tests/upgrade-140-141.test.sh
+bash deployment/tests/upgrade-141-142.test.sh
+bash deployment/tests/upgrade-142-143.test.sh
+bash deployment/tests/upgrade-143-144.test.sh
 bash deployment/tests/fresh-install-pgss.test.sh
 bash deployment/tests/restore-extensions.test.sh
 bash deployment/tests/migration-matrix.test.sh

@@ -76,7 +76,8 @@ accountingRouter.post(
 );
 accountingRouter.post(
   '/accounting/periods/:periodId/reopen',
-  allowPermission('accounting.period.manage'),
+  // 144: reabrir es excepcional: permiso propio, motivo sensible y auditoría.
+  allowPermission('accounting.period.reopen'),
   controller.postPeriodReopen
 );
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   dateText,
   reasonText,
+  sensitiveReasonText,
   uuid
 } from '../../shared/http/request-helpers.js';
 
@@ -44,11 +45,12 @@ export const accountingEntryOperationTypes = [
   'MANUAL_JOURNAL', 'OPENING_BALANCE',
   'LOAN_INTEREST_ACCRUAL', 'LOAN_LATE_FEE_ACCRUAL', 'LOAN_FEE_RECOGNITION',
   'LOAN_FEE_AMORTIZATION', 'LOAN_CAPITALIZATION_REALIZATION', 'LOAN_CREDIT_LOSS_PROVISION',
-  'LOAN_CHARGE_OFF', 'OPERATIONAL_EXPENSE', 'OPERATIONAL_EXPENSE_PAYMENT', 'PAYROLL_PAYMENT'
+  'LOAN_CHARGE_OFF', 'OPERATIONAL_EXPENSE', 'OPERATIONAL_EXPENSE_PAYMENT', 'PAYROLL_PAYMENT',
+  'FISCAL_YEAR_CLOSE', 'FISCAL_YEAR_RESULT_TRANSFER', 'ADOPTION_OPENING'
 ] as const;
 
 /** Tipo y módulo de origen de un asiento del diario (139). */
-export const journalEntryTypes = ['OPERATIONAL', 'MANUAL', 'OPENING_BALANCE', 'REVERSAL', 'CHECKPOINT'] as const;
+export const journalEntryTypes = ['OPERATIONAL', 'MANUAL', 'OPENING_BALANCE', 'REVERSAL', 'CHECKPOINT', 'CLOSING'] as const;
 export const journalSourceModules = ['PAYMENTS', 'LOANS', 'CASH', 'PAYROLL', 'ACCOUNTING', 'OTHER'] as const;
 
 /*
@@ -172,9 +174,9 @@ export const eventListSchema = z.object({
 export const closePeriodSchema = z.object({
   reason
 }).strict();
-/** Reabrir exige motivo (122): sin él la base tampoco lo admite. */
+/** Reabrir exige motivo (122) y, desde la 144, uno sustantivo: es una excepción auditada. */
 export const reopenPeriodSchema = z.object({
-  reason
+  reason: sensitiveReasonText(1000)
 }).strict();
 export const trialBalanceSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),

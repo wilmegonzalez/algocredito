@@ -1,0 +1,48 @@
+.statement-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.statement-tabs button { flex: 0 0 auto; white-space: nowrap; }
+.surface-header > div:first-child { min-width: 0; }
+.surface-header .row-actions { flex: 0 0 auto; }
+.acct-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-accent-surface);
+}
+.acct-filters label { display: grid; min-width: 0; gap: 6px; }
+.acct-filters label > span { color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.acct-filters input, .acct-filters select { width: 100%; min-width: 0; min-height: 40px; }
+.acct-filters .button { justify-self: start; min-height: 40px; }
+.acct-filters label.checkbox { display: flex; align-items: center; gap: 8px; }
+.books-total { margin: 14px 20px 8px; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; }
+.acct-blockers { margin: 8px 20px 12px; padding-left: 20px; }
+.table-wrap { max-width: 100%; }
+.statement-table td.numeric, .data-table td.numeric { font-variant-numeric: tabular-nums; }
+.negative { color: var(--text-danger-muted); }
+.unmapped-row td { background: var(--bg-warning-subtle); }
+.total-row td { font-weight: 750; }
+.acct-blockers li.danger { color: var(--text-danger-muted); }
+.acct-filters label.checkbox { display: flex; align-items: center; gap: 8px; }
+.journal-entry h4 { margin: 12px 0 6px; font-size: 13px; }
+
+@media (max-width: 700px) {
+  .surface-header { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .surface-header .row-actions { width: 100%; justify-content: flex-start; }
+  .acct-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
+  .acct-filters .button { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .acct-filters { grid-template-columns: 1fr; }
+  .books-total, .acct-blockers { margin-left: 14px; margin-right: 14px; }
+}

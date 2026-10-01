@@ -45,9 +45,12 @@ const MODULE_WRITE_PERMISSIONS: Readonly<Record<ModuleCode, ReadonlySet<string>>
   accounting: new Set([
     'accounting.settings.manage', 'accounting.accounts.manage', 'accounting.export',
     'accounting.mappings.manage',
-    'accounting.period.manage', 'accounting.unmapped.resolve',
+    'accounting.period.manage', 'accounting.period.reopen', 'accounting.year_close',
+    'accounting.adoption.prepare', 'accounting.adoption.approve', 'accounting.retention.manage',
+    'accounting.unmapped.resolve',
     'accounting.journal.create', 'accounting.journal.post', 'accounting.accrual.run',
-    'accounting.provision.manage', 'accounting.charge_off.request', 'accounting.charge_off.approve'
+    'accounting.provision.manage', 'accounting.charge_off.request', 'accounting.charge_off.approve',
+    'fiscal.manage', 'fiscal.documents.issue', 'fiscal.documents.void', 'fiscal.reports.export'
   ]),
   payroll: new Set(['payroll.manage', 'payroll.concepts.manage']),
   employees: new Set([

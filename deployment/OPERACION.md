@@ -103,7 +103,9 @@ build-info) y `docs/PROJECT_STATE.md`. `build-source-package.sh` exige el tag
 
 ## Instalación nueva
 
-Servidor Debian 12 o 13, limpio.
+Servidor limpio con **Debian 13 recomendado** para toda instalación nueva.
+Debian 12 sigue soportado para infraestructura existente o una restricción
+validada; no es la opción predeterminada para servidores nuevos.
 
 No instales Node.js, npm, PostgreSQL client, Ansible ni rsync manualmente. El
 instalador realiza un bootstrap mínimo y Ansible administra el resto.
@@ -146,6 +148,12 @@ no escribe nada.
 sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
 ```
 
+La instalación instala Chromium para ejecutar las pruebas Angular sin interfaz
+gráfica. Si una compilación falla, Ansible muestra el error del componente y
+conserva el log privado en `/var/lib/algocredito-build/tmp/build-<componente>.*.log`.
+No ejecutes `build-artifact.sh` desde `/usr/local/lib` como usuario de build:
+usa el árbol de staging bajo `/var/lib/algocredito-build/tmp/source-<release>`.
+
 **4.** Verifica:
 
 ```bash
@@ -159,7 +167,9 @@ sudo /usr/local/lib/algocredito/backup.sh
 ```
 
 ```bash
-sudo /usr/local/lib/algocredito/restore.sh --test /var/backups/algocredito/database/$(ls -t /var/backups/algocredito/database | head -1)
+BACKUP="$(sudo find /var/backups/algocredito/database -maxdepth 1 -type f -name '*.dump' -print | sort | tail -1)"
+test -n "$BACKUP"
+sudo /usr/local/lib/algocredito/restore.sh --test "$BACKUP"
 ```
 
 ---
@@ -393,13 +403,16 @@ Copia manual:
 
 ```bash
 sudo /usr/local/lib/algocredito/backup.sh
+sudo ls -lt /var/backups/algocredito/database/ | head -5
 ```
 
 Prueba de restauración — crea una base temporal, restaura ahí y la borra. No
 toca la de producción:
 
 ```bash
-sudo /usr/local/lib/algocredito/restore.sh --test <archivo.dump>
+BACKUP="$(sudo find /var/backups/algocredito/database -maxdepth 1 -type f -name '*.dump' -print | sort | tail -1)"
+test -n "$BACKUP"
+sudo /usr/local/lib/algocredito/restore.sh --test "$BACKUP"
 ```
 
 Restauración real sobre producción. **Destructiva**, pide confirmación escrita:

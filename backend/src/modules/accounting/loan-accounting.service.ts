@@ -915,7 +915,7 @@ interface LoanReconciliationRow {
  * mora devengados sin cobrar y cargos sin cobrar. Se calcula en lote: una
  * consulta por concepto, no una por préstamo.
  */
-async function expectedByLoan(client: PoolClient, tenantId: string, loanIds: string[], asOf: string) {
+export async function expectedByLoan(client: PoolClient, tenantId: string, loanIds: string[], asOf: string) {
   const policy = await repository.loanPolicy(client, tenantId);
   const principal = await repository.principalOutstandingByLoan(client, tenantId, loanIds);
   const schedule = await client.query(
@@ -980,7 +980,7 @@ async function expectedByLoan(client: PoolClient, tenantId: string, loanIds: str
   });
 }
 
-async function reconcile(client: PoolClient, tenantId: string, currency: string, loanIds: string[] | null) {
+export async function reconcile(client: PoolClient, tenantId: string, currency: string, loanIds: string[] | null) {
   const asOf = await tenantOperationalDate(client, tenantId);
   const ids = loanIds ?? await repository.reconciliationLoans(client, tenantId, currency);
   const expected = ids.length ? await expectedByLoan(client, tenantId, ids, asOf) : [];
@@ -1039,6 +1039,44 @@ function explain(row: { expected: bigint; recognized: bigint | null; ledger: big
 
 const text = (value: bigint) => minorToMoneyText(value);
 
+/** Resumen de la conciliación cartera ↔ mayor por concepto (140), reutilizable por el tablero (144). */
+export async function portfolioReconciliationSummary(client: PoolClient, tenantId: string, currency: string) {
+  const result = await reconcile(client, tenantId, currency, null);
+  const components = PORTFOLIO_COMPONENTS.map((component) => {
+    const rows = result.rows.filter((row) => row.component === component);
+    const totals = { expected: 0n, recognized: 0n, ledger: 0n, pendingAccrual: 0n, unposted: 0n, unexplained: 0n };
+    let loansWithDifference = 0;
+    for (const row of rows) {
+      const explained = explain(row);
+      totals.expected += row.expected;
+      totals.recognized += row.recognized ?? 0n;
+      totals.ledger += row.ledger;
+      totals.pendingAccrual += explained.pendingAccrual;
+      totals.unposted += explained.unposted;
+      totals.unexplained += explained.unexplained;
+      if (explained.difference !== 0n) loansWithDifference += 1;
+    }
+    const withoutLoan = result.withoutLoan.get(component) ?? 0n;
+    const ledger = totals.ledger + withoutLoan;
+    return {
+      component,
+      roleCode: COMPONENT_ROLE[component],
+      roleConfigured: (result.accounts.get(COMPONENT_ROLE[component]) ?? []).length > 0,
+      expected: text(totals.expected),
+      recognized: component === 'PRINCIPAL' ? null : text(totals.recognized),
+      ledger: text(ledger),
+      ledgerWithoutLoan: text(withoutLoan),
+      difference: text(totals.expected - ledger),
+      pendingAccrual: text(totals.pendingAccrual),
+      unposted: text(totals.unposted),
+      unexplained: text(totals.unexplained - withoutLoan),
+      loansWithDifference,
+      matches: totals.expected === ledger
+    };
+  });
+  return { result, components };
+}
+
 export async function portfolioReconciliation(req: Request) {
   const auth = authOf(req);
   const data = portfolioReconciliationSchema.parse(req.query);
@@ -1046,39 +1084,7 @@ export async function portfolioReconciliation(req: Request) {
     { mode: 'ALL', branchId: null, canViewAll: true, allowedBranchIds: [], branches: [] },
     () => accounting.accountingRepository.withTenant(auth.tenantId, async (client) => {
       const currency = data.currency ?? await baseCurrency(client, auth.tenantId);
-      const result = await reconcile(client, auth.tenantId, currency, null);
-      const components = PORTFOLIO_COMPONENTS.map((component) => {
-        const rows = result.rows.filter((row) => row.component === component);
-        const totals = { expected: 0n, recognized: 0n, ledger: 0n, pendingAccrual: 0n, unposted: 0n, unexplained: 0n };
-        let loansWithDifference = 0;
-        for (const row of rows) {
-          const explained = explain(row);
-          totals.expected += row.expected;
-          totals.recognized += row.recognized ?? 0n;
-          totals.ledger += row.ledger;
-          totals.pendingAccrual += explained.pendingAccrual;
-          totals.unposted += explained.unposted;
-          totals.unexplained += explained.unexplained;
-          if (explained.difference !== 0n) loansWithDifference += 1;
-        }
-        const withoutLoan = result.withoutLoan.get(component) ?? 0n;
-        const ledger = totals.ledger + withoutLoan;
-        return {
-          component,
-          roleCode: COMPONENT_ROLE[component],
-          roleConfigured: (result.accounts.get(COMPONENT_ROLE[component]) ?? []).length > 0,
-          expected: text(totals.expected),
-          recognized: component === 'PRINCIPAL' ? null : text(totals.recognized),
-          ledger: text(ledger),
-          ledgerWithoutLoan: text(withoutLoan),
-          difference: text(totals.expected - ledger),
-          pendingAccrual: text(totals.pendingAccrual),
-          unposted: text(totals.unposted),
-          unexplained: text(totals.unexplained - withoutLoan),
-          loansWithDifference,
-          matches: totals.expected === ledger
-        };
-      });
+      const { result, components } = await portfolioReconciliationSummary(client, auth.tenantId, currency);
       const chargedOff = await client.query(
         `SELECT count(*)::int AS loans, coalesce(sum(principal_amount), 0)::numeric(18,2)::text AS principal
            FROM loan_charge_offs castigo

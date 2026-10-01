@@ -29,6 +29,11 @@
       - util-linux
     state: present
 
+- name: Verificar Chromium para las pruebas del frontend
+  ansible.builtin.command: /usr/bin/chromium --version
+  register: app_chromium_version
+  changed_when: false
+
 - name: Configurar locale estable de Debian
   ansible.builtin.copy:
     dest: /etc/default/locale

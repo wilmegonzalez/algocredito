@@ -33,21 +33,25 @@ APP_SOURCE_RSYNC_EXCLUDES=(
 # bajo /var/... daba siempre la misma huella —vacía— cambiara lo que cambiara.
 app_release_component_hash() {
   local component_path="$1"
-  cd -- "$component_path" || return 1
-  find . \
-    -type f \
-    ! -path '*/node_modules/*' \
-    ! -path '*/dist/*' \
-    ! -path '*/.angular/*' \
-    ! -path '*/var/*' \
-    ! -name '.env' \
-    ! -name '*.backup' \
-    -print0 |
-    LC_ALL=C sort -z |
-    xargs -0 sha256sum |
-    sha256sum |
-    awk '{print $1}'
-  cd - >/dev/null
+  # Corre en subshell para no intentar regresar al directorio llamador. En una
+  # instalación limpia ese cwd puede ser el checkout privado del operador,
+  # inaccesible para el usuario aislado de compilación.
+  (
+    cd -- "$component_path" || exit 1
+    find . \
+      -type f \
+      ! -path '*/node_modules/*' \
+      ! -path '*/dist/*' \
+      ! -path '*/.angular/*' \
+      ! -path '*/var/*' \
+      ! -name '.env' \
+      ! -name '*.backup' \
+      -print0 |
+      LC_ALL=C sort -z |
+      xargs -0 sha256sum |
+      sha256sum |
+      awk '{print $1}'
+  )
 }
 
 # Un campo de .release.json, o `-` si no existe. Releases anteriores a un

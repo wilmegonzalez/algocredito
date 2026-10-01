@@ -93,3 +93,11 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_templ
 SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_template_roles FROM %I', :'app_role')
  WHERE to_regclass('public.accounting_chart_template_roles') IS NOT NULL
 \gexec
+-- 142: el catálogo de tipos de comprobante fiscal, igual.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON fiscal_document_types FROM %I', :'app_role')
+ WHERE to_regclass('public.fiscal_document_types') IS NOT NULL
+\gexec
+-- 144: el catálogo de conservación contable es global e inmutable.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_retention_classes FROM %I', :'app_role')
+ WHERE to_regclass('public.accounting_retention_classes') IS NOT NULL
+\gexec
