@@ -170,7 +170,7 @@ elif [[ "$MODE" == "install" && "$PREFLIGHT_MANAGE_SWAP" == "true" ]]; then
     fi
     blocker "$swap_file ya existe ($swap_state), pero el swap total es insuficiente. No se sobrescribirá; corrígelo antes de instalar."
   else
-    ok "Memoria: ${memory_mb} MB; Ansible creará 4 GB de swap antes del build."
+    ok "Memoria: ${memory_mb} MB; Ansible creará 4 GB de swap durante la instalación."
   fi
 else
   blocker "Memoria ${memory_mb} MB y swap ${swap_mb} MB. Activa MANAGE_SWAP=true o prepara al menos 3.5 GB de swap."
@@ -349,7 +349,11 @@ if [[ "$MODE" == "update" ]]; then
 
   if [[ "$(app_layout_state)" != empty ]]; then
     if app_layout_active_ready; then
-      ok "Activo: backend $(basename "$(app_layout_active_backend)"), frontend $(basename "$(app_layout_active_frontend)")."
+      if [[ "$(app_layout_state)" == unified ]]; then
+        ok "Release activo: $(basename "$(app_layout_current_release)")."
+      else
+        ok "Activo con el layout anterior; update.sh lo convertirá."
+      fi
     else
       blocker "El backend o el frontend activos están incompletos."
     fi

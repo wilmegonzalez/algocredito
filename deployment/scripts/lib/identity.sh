@@ -124,9 +124,6 @@ app_identity_load() {
   # la barrera: el entorno es 0640 de root:<grupo-app> y los documentos son
   # 0700 del usuario de la aplicación, así que fuera del grupo no hay lectura
   # posible. No hace falta ningún permiso especial, solo no estar dentro.
-  APP_BUILD_USER="$APP_SLUG-build"
-  APP_BUILD_GROUP="$APP_SLUG-build"
-  APP_BUILD_DIR="$raiz/var/lib/$APP_SLUG-build"
 
   APP_API_UNIT="$APP_SLUG-api.service"
   APP_BACKUP_UNIT="$APP_SLUG-backup.service"
@@ -158,7 +155,6 @@ app_identity_load() {
   export APP_ENV_FILE APP_MIGRATION_ENV_FILE APP_BACKUP_STATUS_FILE
   export APP_INSTALL_STATE_FILE APP_INSTALL_SECRET_DIR
   export APP_USER APP_GROUP
-  export APP_BUILD_USER APP_BUILD_GROUP APP_BUILD_DIR
   export APP_API_UNIT APP_BACKUP_UNIT APP_BACKUP_TIMER APP_NGINX_SITE
   export APP_DB_NAME APP_DB_APP_ROLE APP_DB_MIGRATION_ROLE APP_DB_BACKUP_ROLE
   export APP_SESSION_COOKIE APP_REFRESH_COOKIE

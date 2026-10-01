@@ -6,6 +6,7 @@ import { AccountingOverviewFacade } from '../application/accounting-overview.fac
 import { OperationalContextService } from '../../../core/operational-context.service';
 import { ToastService } from '../../../core/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import type {
   AccountingBankAccount, AccountingBankReconciliation, AccountingOperationalExpense,
   AccountingPayrollPayable
@@ -19,6 +20,8 @@ import type {
   styleUrls: ['../pages/accounting.page.scss','../pages/accounting-dialogs.scss']
 })
 export class OperationalAccountingComponent implements OnInit {
+  /** El concepto del gasto sigue el mínimo de motivo del backend (`reasonText`). */
+  readonly descriptionMin = REASON_MIN_LENGTH;
   private readonly api=inject(AccountingApiService);
   private readonly dates=inject(OperationalContextService);
   private readonly toast=inject(ToastService);

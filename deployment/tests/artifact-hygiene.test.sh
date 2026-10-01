@@ -2,10 +2,12 @@
 #
 # Qué viaja al servidor, qué plantillas existen y qué nombres están escritos a mano.
 #
-#   P2.6  El staging llevaba `.DS_Store` en cada carpeta, `coverage/`, `.git`
-#         entero y `archive/` con treinta volcados históricos de la base: 9 MB
-#         de datos que no forman parte del esquema y no pintan nada en un
-#         servidor de producción.
+#   P2.6  La copia de fuentes llevaba `.DS_Store` en cada carpeta, `coverage/`,
+#         `.git` entero y `archive/` con treinta volcados históricos de la base:
+#         9 MB de datos que no forman parte del esquema y no pintan nada en un
+#         servidor de producción. Hoy esa copia la hace build-artifact.sh al
+#         empaquetar, en el equipo de quien publica; el servidor no recibe
+#         fuentes, solo el paquete compilado.
 #   P2.7  Dos fuentes aparentemente válidas para la misma configuración.
 #   P2.8  Un nombre de instancia escrito a mano rompe APP_SLUG dinámico.
 #
@@ -16,7 +18,7 @@ set -Eeuo pipefail
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
-DEPLOY="$REPO_ROOT/deployment/scripts/deploy.sh"
+BUILD="$REPO_ROOT/deployment/scripts/build-artifact.sh"
 ROL="$REPO_ROOT/deployment/ansible/roles/algocredito/tasks/main.yml"
 
 fail() { printf 'FALLO higiene del artefacto: %s\n' "$*" >&2; exit 1; }
@@ -54,14 +56,12 @@ printf -- '-----BEGIN PRIVATE KEY-----\n' > "$ORIGEN/servidor.key"
 printf -- '-----BEGIN CERTIFICATE-----\n' > "$ORIGEN/servidor.pem"
 printf 'cache angular\n'          > "$ORIGEN/.angular/cache"
 
-# Exactamente las exclusiones con las que deploy.sh copia backend y frontend al
-# staging, extraídas de la lista compartida. Si allí se quita una, aquí deja de
-# excluirse y la prueba lo dice.
+# Exactamente las exclusiones con las que build-artifact.sh copia backend y
+# frontend antes de compilar, extraídas de la lista compartida. Si allí se
+# quita una, aquí deja de excluirse y la prueba lo dice.
 RELEASE_LIB="$REPO_ROOT/deployment/scripts/lib/release.sh"
-for modulo in backend frontend; do
-  grep -q '"${APP_SOURCE_RSYNC_EXCLUDES\[@\]}"' "$REPO_ROOT/deployment/scripts/components/$modulo.sh" \
-    || fail "components/$modulo.sh no copia la fuente con la lista de exclusiones compartida."
-done
+grep -q '"${APP_SOURCE_RSYNC_EXCLUDES\[@\]}"' "$BUILD" \
+  || fail "build-artifact.sh no copia la fuente con la lista de exclusiones compartida."
 EXCLUSIONES=()
 while read -r patron; do
   [[ -n "$patron" ]] && EXCLUSIONES+=("--exclude=$patron")
@@ -72,7 +72,7 @@ done < <(
     | sed 's/[[:space:]]*$//'
 )
 [[ "${#EXCLUSIONES[@]}" -ge 8 ]] \
-  || fail "solo se extrajeron ${#EXCLUSIONES[@]} exclusiones de deploy.sh; el extractor dejó de servir."
+  || fail "solo se extrajeron ${#EXCLUSIONES[@]} exclusiones de lib/release.sh; el extractor dejó de servir."
 
 mkdir -p "$DESTINO"
 rsync -a --delete "${EXCLUSIONES[@]}" "$ORIGEN/" "$DESTINO/"
@@ -84,23 +84,29 @@ PROHIBIDOS=(
 for patron in "${PROHIBIDOS[@]}"; do
   ENCONTRADO="$(find "$DESTINO" -name "$patron" -print -quit 2>/dev/null || true)"
   [[ -z "$ENCONTRADO" ]] \
-    || fail "el staging recibió $patron: ${ENCONTRADO#$DESTINO/}"
+    || fail "la copia de fuentes recibió $patron: ${ENCONTRADO#$DESTINO/}"
 done
 
 # Y lo que sí hace falta tiene que seguir estando: una exclusión demasiado
 # amplia rompería el despliegue de una forma mucho peor que la basura.
 for necesario in src/codigo.ts package.json package-lock.json; do
   [[ -f "$DESTINO/$necesario" ]] \
-    || fail "el staging perdió $necesario: alguna exclusión es demasiado amplia."
+    || fail "la copia de fuentes perdió $necesario: alguna exclusión es demasiado amplia."
 done
 info "rsync real: ${#PROHIBIDOS[@]} patrones prohibidos, ninguno llegó; lo necesario sí."
 
-# Los volcados históricos no pueden viajar tampoco desde el playbook.
-ANSIBLE_DB="$(awk '/Copiar migraciones al staging/,/^$/' "$ROL")"
-for patron in '*.backup' 'archive/' '*.dump'; do
-  grep -qF -- "--exclude=$patron" <<< "$ANSIBLE_DB" \
-    || fail "el playbook no excluye $patron al copiar la base."
-done
+# La base viaja como lista cerrada: migraciones, verificaciones, README,
+# manifiesto y el baseline que nombra. Ni archive/ ni volcados.
+DB_BUILD="$(awk '/^build_database\(\)/,/^}/' "$BUILD")"
+grep -qF -- "-name '*.sql' -o -name 'README.md' -o -name 'algocredito_baseline.json'" <<< "$DB_BUILD" \
+  || fail "build-artifact.sh no copia la base con una lista cerrada de archivos."
+grep -q 'archive\|\.dump' <<< "$(grep -v '^\s*#' <<< "$DB_BUILD")" \
+  && fail "build-artifact.sh menciona archive/ o volcados al empaquetar la base."
+# Y el servidor no copia fuentes: instala el paquete verificado.
+grep -q 'ansible.posix.synchronize' "$ROL" \
+  && fail "el playbook vuelve a copiar fuentes al servidor."
+grep -q 'install-release.sh' "$ROL" \
+  || fail "el playbook no instala el release con install-release.sh."
 
 # ===========================================================================
 # P2.7 — una sola fuente por configuración.
@@ -164,12 +170,12 @@ SLUG_ALTERNATIVO=otraempresa
 ALTERNATIVO="$(
   APP_SLUG="$SLUG_ALTERNATIVO" bash -c '
     source "'"$REPO_ROOT"'/deployment/scripts/lib/identity.sh"
-    printf "%s|%s|%s|%s|%s|%s|%s" \
+    printf "%s|%s|%s|%s|%s|%s" \
       "$APP_SLUG" "$APP_ETC_DIR" "$APP_LIB_DIR" "$APP_USER" \
-      "$APP_BUILD_USER" "$APP_API_UNIT" "$APP_DB_NAME"
+      "$APP_API_UNIT" "$APP_DB_NAME"
   '
 )"
-ESPERADO="$SLUG_ALTERNATIVO|/etc/$SLUG_ALTERNATIVO|/usr/local/lib/$SLUG_ALTERNATIVO|$SLUG_ALTERNATIVO|$SLUG_ALTERNATIVO-build|$SLUG_ALTERNATIVO-api.service|$SLUG_ALTERNATIVO"
+ESPERADO="$SLUG_ALTERNATIVO|/etc/$SLUG_ALTERNATIVO|/usr/local/lib/$SLUG_ALTERNATIVO|$SLUG_ALTERNATIVO|$SLUG_ALTERNATIVO-api.service|$SLUG_ALTERNATIVO"
 [[ "$ALTERNATIVO" == "$ESPERADO" ]] \
   || fail "con APP_SLUG=$SLUG_ALTERNATIVO la identidad no se resuelve entera: $ALTERNATIVO"
 

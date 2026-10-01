@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 /*
  * El limpiador no puede alcanzar la base de la aplicación.
  *
- * `build-release.sh` compila y prueba pasando a propósito una URL
+ * `build-artifact.sh` (desde package-release.sh) compila y prueba pasando a propósito una URL
  * inalcanzable en `DATABASE_URL` para que nada toque una base real. Cuando
  * este script aceptaba esa variable como alternativa, la compilación del
  * release se caía —y en un servidor con PostgreSQL local habría acabado
@@ -42,7 +42,7 @@ test('sin APP_TEST_DATABASE_URL se omite y devuelve 0', () => {
 
 test('DATABASE_URL no habilita el borrado', () => {
   /*
-   * La URL es la misma que usa `build-release.sh`: puerto 1, inalcanzable a
+   * La URL es la misma que usa `build-artifact.sh`: puerto 1, inalcanzable a
    * propósito. Si el script la usara, aquí habría un error de conexión —o,
    * peor, una conexión por socket que ignora el puerto.
    */

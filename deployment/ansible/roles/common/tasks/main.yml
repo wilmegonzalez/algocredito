@@ -8,9 +8,7 @@
   ansible.builtin.apt:
     name:
       - acl
-      - build-essential
       - ca-certificates
-      - chromium
       - curl
       - gnupg
       - iproute2
@@ -28,11 +26,6 @@
       - unzip
       - util-linux
     state: present
-
-- name: Verificar Chromium para las pruebas del frontend
-  ansible.builtin.command: /usr/bin/chromium --version
-  register: app_chromium_version
-  changed_when: false
 
 - name: Configurar locale estable de Debian
   ansible.builtin.copy:
@@ -52,7 +45,7 @@
   changed_when: false
   failed_when: app_locale_charmap.rc != 0 or app_locale_charmap.stdout != "UTF-8"
 
-- name: Consultar RAM y swap antes de compilar
+- name: Consultar RAM y swap
   ansible.builtin.shell: |
     set -o pipefail
     awk '
@@ -77,7 +70,7 @@
     fail_msg: >-
       RAM {{ app_memory_mb }} MB y swap {{ app_swap_mb }} MB.
       Activa MANAGE_SWAP o prepara al menos {{ app_min_swap_mb }} MB
-      antes del build.
+      para el servicio.
   when: not (app_manage_swap | bool)
 
 - name: Consultar archivo de swap administrado
@@ -117,7 +110,7 @@
     - app_memory_mb | int < 8192
     - app_swap_mb | int < app_min_swap_mb | int
 
-- name: Crear swapfile de build
+- name: Crear swapfile
   ansible.builtin.command:
     argv:
       - fallocate
@@ -166,13 +159,13 @@
   changed_when: false
   when: app_memory_mb | int < 8192
 
-- name: Confirmar memoria suficiente para el build
+- name: Confirmar memoria suficiente
   ansible.builtin.assert:
     that:
       - app_swap_after.stdout | int >= app_min_swap_mb | int
     fail_msg: >-
       Swap disponible {{ app_swap_after.stdout }} MB; se requieren al
-      menos {{ app_min_swap_mb }} MB antes de compilar Angular.
+      menos {{ app_min_swap_mb }} MB (PostgreSQL, ClamAV y el API).
   when: app_memory_mb | int < 8192
 
 - name: Configurar zona horaria UTC
@@ -201,47 +194,6 @@
     create_home: false
     state: present
 
-# ---------------------------------------------------------------------------
-# La identidad que compila, aparte de la que ejecuta.
-#
-# `npm ci` ejecuta los scripts de ciclo de vida de cada dependencia. Corriendo
-# como el usuario de la aplicación, un paquete comprometido del árbol heredaba
-# todo lo que ese usuario alcanza: el entorno con la credencial de PostgreSQL,
-# el secreto JWT, la clave del segundo factor y los documentos privados de
-# todos los clientes. Compilar no necesita ninguna de esas cosas.
-#
-# La separación es exactamente esta: el usuario de build **no** pertenece al
-# grupo de la aplicación. El entorno es 0640 de root:<grupo-app> y los
-# documentos 0700 del usuario de la aplicación, así que desde fuera del grupo
-# no hay lectura posible. No se le concede nada; simplemente no está dentro.
-# ---------------------------------------------------------------------------
-- name: Crear grupo de compilación
-  ansible.builtin.group:
-    name: "{{ app_build_group }}"
-    system: true
-    state: present
-
-- name: Crear usuario de compilación sin acceso interactivo
-  ansible.builtin.user:
-    name: "{{ app_build_user }}"
-    group: "{{ app_build_group }}"
-    # Sin `groups`: no se le añade a ningún grupo más, y menos al de la
-    # aplicación. Ahí está toda la protección.
-    system: true
-    shell: /usr/sbin/nologin
-    home: "{{ app_build_root }}"
-    create_home: false
-    state: present
-
-- name: Comprobar que el usuario de compilación no está en el grupo de la aplicación
-  # Una instalación antigua puede traerlo heredado de una configuración previa.
-  # Si estuviera dentro, todo lo anterior no serviría de nada y conviene que se
-  # note aquí y no tras una dependencia comprometida.
-  ansible.builtin.command: id -nG {{ app_build_user | quote }}
-  register: app_build_groups
-  changed_when: false
-  failed_when: app_app_group in app_build_groups.stdout.split()
-
 - name: Crear carpetas persistentes
   ansible.builtin.file:
     path: "{{ item.path }}"
@@ -254,16 +206,6 @@
     - { path: "{{ app_app_root }}", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
     - { path: "{{ app_app_root }}/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
     - { path: "{{ app_app_root }}/shared", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    # Layout por componente: frontend y backend con releases y current propios;
-    # la base guarda con qué artifact se migró. Ver scripts/lib/layout.sh.
-    - { path: "{{ app_app_root }}/frontend", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/frontend/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/backend", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/backend/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/deployment", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/deployment/releases", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    - { path: "{{ app_app_root }}/database", owner: "root", group: "{{ app_app_group }}", mode: "0750" }
-    - { path: "{{ app_app_root }}/database/artifacts", owner: "root", group: "{{ app_app_group }}", mode: "0750" }
     - { path: "{{ app_storage_root }}", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
     - { path: "{{ app_storage_root }}/private-files", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
     - { path: "{{ app_storage_root }}/tmp", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
@@ -272,15 +214,9 @@
     # no podía escribir en su propio directorio y el temporizador fallaba cada
     # noche sin que nadie lo mirara.
     - { path: "{{ app_backup_root }}", owner: "{{ app_app_user }}", group: "{{ app_app_group }}", mode: "0700" }
-    # 0755 para que el usuario de compilación pueda atravesarla y llegar a
-    # build-release.sh y a lib/. Cada script operativo dentro conserva su
-    # propio 0750 del grupo de la aplicación, así que atravesar no es leer.
+    # Cada script operativo dentro conserva su propio 0750 del grupo de la
+    # aplicación; la carpeta solo se atraviesa.
     - { path: "{{ app_scripts_root }}", owner: "root", group: "{{ app_app_group }}", mode: "0755" }
-    # Área de compilación: staging, caché de npm y HOME del usuario de build.
-    # 0750 suyo, para que el usuario de la aplicación tampoco lea aquí dentro.
-    - { path: "{{ app_build_root }}", owner: "{{ app_build_user }}", group: "{{ app_build_group }}", mode: "0750" }
-    - { path: "{{ app_build_root }}/tmp", owner: "{{ app_build_user }}", group: "{{ app_build_group }}", mode: "0750" }
-    - { path: "{{ app_build_root }}/npm-cache", owner: "{{ app_build_user }}", group: "{{ app_build_group }}", mode: "0750" }
     - { path: "/var/www/letsencrypt", owner: "www-data", group: "www-data", mode: "0755" }
 
 - name: Permitir SSH antes de activar UFW

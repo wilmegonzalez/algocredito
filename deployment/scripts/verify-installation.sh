@@ -55,8 +55,7 @@ warn() {
 # ---------------------------------------------------------------------------
 # Alcance: verify.sh [all|frontend|backend|database|platform]. Sin argumento,
 # todo, como siempre. Cada alcance comprueba lo suyo; `all` los recorre todos
-# y es lo que usan la instalación y `deploy.sh all`. Después de desplegar un
-# componente, deploy.sh verifica solo ese componente.
+# y es lo que usan la instalación y update.sh.
 # ---------------------------------------------------------------------------
 SCOPE="${1:-all}"
 case "$SCOPE" in
@@ -318,13 +317,11 @@ verify_backend() {
       });
     ' || fail "Healthcheck específico de ClamAV falló."
 
-  # Backend activo, en su layout (por componente o, antes de adoptarlo, la
-  # release compuesta anterior), completo y dentro de su rango de esquema.
+  # Backend del release activo (o, antes de adoptarlo, del layout por
+  # componente anterior), completo y dentro de su rango de esquema.
   [[ "$(app_layout_state)" != empty ]] || fail "No hay backend activo."
   [[ -f "$(app_layout_active_backend)/dist/server.js" ]] || fail "Backend compilado ausente."
-  if [[ "$(app_layout_state)" == component ]]; then
-    app_layout_release_ready backend "$(app_layout_current backend)" || fail "El backend activo está incompleto."
-  fi
+  app_layout_active_ready || fail "El release activo está incompleto."
   local minimum maximum applied verdict
   IFS='|' read -r minimum maximum <<< "$(app_schema_range_of "$(app_layout_active_backend_metadata)")"
   applied="$(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atqc \
@@ -355,9 +352,7 @@ verify_backend() {
 verify_frontend() {
   [[ "$(app_layout_state)" != empty ]] || fail "No hay frontend activo."
   [[ -f "$(app_layout_active_frontend)/index.html" ]] || fail "Frontend compilado ausente."
-  if [[ "$(app_layout_state)" == component ]]; then
-    app_layout_release_ready frontend "$(app_layout_current frontend)" || fail "El frontend activo está incompleto."
-  fi
+  app_layout_active_ready || fail "El release activo está incompleto."
   domain="$(node -e 'console.log(new URL(process.env.WEB_URL).hostname)')"
   frontend_api_base_url="${FRONTEND_API_BASE_URL:-$WEB_URL}"
   tls_options=()
@@ -390,7 +385,7 @@ verify_frontend() {
 }
 
 # ---------------------------------------------------------------------------
-# Base: conexión runtime, esquema igual al del artifact aplicado, rol de
+# Base: conexión runtime, esquema igual al del release activo, rol de
 # respaldo capaz de leerlo todo y, con temporizador, un respaldo real.
 # ---------------------------------------------------------------------------
 verify_database() {
@@ -421,7 +416,7 @@ verify_database() {
     'SELECT coalesce(max(version),0) FROM schema_migrations')"
   expected="$(app_release_schema_version "$(app_layout_active_database)" 2>/dev/null || true)"
   [[ -z "$expected" || "$applied" == "$expected" ]] \
-    || fail "PostgreSQL en el esquema $applied; el artifact de base aplicado trae hasta $expected."
+    || fail "PostgreSQL en el esquema $applied; el release activo trae hasta $expected."
   echo "OK base: esquema $applied, rol de respaldo y respaldo verificados."
 }
 

@@ -2,9 +2,8 @@
 # Compatibilidad backend ↔ esquema PostgreSQL.
 #
 # Cada backend declara en su manifest el rango de esquema con que funciona
-# (minimumSchemaVersion..maximumSchemaVersion). Lo usan deploy.sh antes de
-# instalar, rollback.sh antes de volver atrás, verify.sh backend, status.sh y
-# `deploy.sh --plan`: una sola regla. Releases anteriores a este manifest (o
+# (minimumSchemaVersion..maximumSchemaVersion). Lo usan rollback.sh antes de
+# volver atrás, verify.sh backend y status.sh: una sola regla. Releases anteriores a este manifest (o
 # adoptadas del layout anterior) solo declaran schemaVersion, que vale como
 # mínimo y máximo a la vez.
 

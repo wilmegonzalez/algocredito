@@ -28,6 +28,20 @@ evidencia real indique contrario. No revalides estados READY ni reconstruyas
 auditoría por defecto. Excepciones: defecto reproducible, test fallando,
 contradicción real o solicitud explícita.
 
+### Despliegue fácil de operar
+
+- Diseña instalación y actualización para que una persona junior pueda seguir
+  un camino corto, con defaults seguros y sin preparar claves o herramientas
+  que no sean imprescindibles. Explica cada prerrequisito en lenguaje directo.
+- Mantén un único flujo recomendado con scripts y documenta la ejecución
+  manual equivalente en los mismos pasos. El flujo manual no debe omitir
+  respaldos, validación de migraciones, salud, integridad ni rollback seguro.
+- Las firmas de paquetes son opcionales; las huellas SHA-256 y el origen de
+  descarga confiable siguen siendo obligatorios. Si un paquete está firmado, la
+  firma debe validarse y un fallo debe detener instalación o actualización.
+- Antes de añadir otra exigencia, demuestra por qué es necesaria y automatiza
+  su preparación cuando sea posible.
+
 ## Reglas inviolables
 
 - Código vigente vive en `backend/`, `frontend/`, `database/` y `deployment/`

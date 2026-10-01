@@ -220,8 +220,8 @@ BEGIN;
 CREATE TEMP TABLE payments (id uuid, tenant_id uuid);
 INSERT INTO pg_temp.payments VALUES ('$FANTASMA','$TENANT');
 CREATE TEMP TABLE accounting_periods (LIKE public.accounting_periods INCLUDING ALL);
-INSERT INTO pg_temp.accounting_periods (id, tenant_id, period_start, period_end, status)
-  SELECT id, tenant_id, period_start, period_end, 'OPEN' FROM public.accounting_periods WHERE tenant_id='$TENANT';
+INSERT INTO pg_temp.accounting_periods (id, tenant_id, period_start, period_end, status, fiscal_year)
+  SELECT id, tenant_id, period_start, period_end, 'OPEN', fiscal_year FROM public.accounting_periods WHERE tenant_id='$TENANT';
 INSERT INTO accounting_journal_entries (tenant_id, branch_id, entry_kind, operation_type, source_type, source_id, currency, operational_date, period_id, amount, description, idempotency_key, created_by, event_id)
 VALUES ('$TENANT', (SELECT id FROM public.branches WHERE tenant_id='$TENANT' AND is_main LIMIT 1), 'POSTING', 'LOAN_PAYMENT', 'payment', '$FANTASMA', 'DOP', CURRENT_DATE, (SELECT id FROM public.accounting_periods WHERE tenant_id='$TENANT'), 555, 'fabricado', 'SOMBRA-2', '$OWNER', '$EV_PAYMENT');
 ROLLBACK;")"

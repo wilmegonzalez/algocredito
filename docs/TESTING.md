@@ -25,10 +25,12 @@ npm run e2e
 
 # Deployment / baseline
 cd ../../
+./deployment/scripts/package-release.sh   # pruebas backend/frontend + build + paquete
 bash deployment/tests/deployment-contract.test.sh
-bash deployment/tests/deploy-components.test.sh
+bash deployment/tests/update-rollback.test.sh
+bash deployment/tests/failure-paths.test.sh
 bash deployment/tests/build-artifact.test.sh
-bash deployment/tests/build-source-package.test.sh
+bash deployment/tests/install-package.test.sh
 bash deployment/tests/ansible-collections.test.sh
 bash deployment/tests/about-links.test.sh
 bash deployment/tests/clean-install-backup.test.sh

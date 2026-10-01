@@ -15,10 +15,15 @@ for executable in git initdb pg_ctl createdb pg_restore psql sha256sum python3; 
 done
 
 # El backup v141 se distribuyó fuera de Git y puede no estar en el checkout.
-# Reconstruirlo desde el tag publicado evita depender de ese artefacto local.
-BASE_REV=v1.3.5
-git -C "$ROOT" rev-parse -q --verify "$BASE_REV^{commit}" >/dev/null \
-  || { echo "FALLO upgrade 141->142: falta tag local $BASE_REV (ejecuta git fetch --tags)." >&2; exit 1; }
+#
+# El punto de partida se fija por commit, no por tag: un tag es una etiqueta
+# que puede moverse (así le pasó a v1.3.5), y entonces la prueba dejaba de
+# partir de la versión 141 sin que nada en ella cambiara. b0f4d3c es el commit de la versión 1.3.5 previo al schema 142,
+# el último commit cuyo manifiesto declara el schema 141; su baseline tiene
+# que coincidir con la huella versionada de `algocredito_baseline_v141.backup.sha256`.
+BASE_REV=b0f4d3c498833844e6381769fe542fe616589885
+git -C "$ROOT" cat-file -e "$BASE_REV^{commit}" 2>/dev/null \
+  || { echo "FALLO upgrade 141->142: falta el commit $BASE_REV (ejecuta git fetch)." >&2; exit 1; }
 OLD="$WORK/old-release"
 mkdir -p "$OLD"
 git -C "$ROOT" archive "$BASE_REV" database deployment | tar -x -C "$OLD"
@@ -35,6 +40,9 @@ import json, sys
 print(json.load(open(sys.argv[1], encoding='utf-8'))['sha256'])
 PY
 )"
+EXPECTED_SHA="$(awk 'NR == 1 { print $1 }' "$ROOT/database/algocredito_baseline_v141.backup.sha256")"
+[[ "$BASELINE_SHA" == "$EXPECTED_SHA" ]] \
+  || { echo "FALLO upgrade 141->142: el manifiesto de $BASE_REV no coincide con la huella versionada del baseline v141." >&2; exit 1; }
 if [[ -s "$ROOT/database/algocredito_baseline_v141.backup" ]] \
    && [[ "$(sha256sum "$ROOT/database/algocredito_baseline_v141.backup" | cut -d' ' -f1)" == "$BASELINE_SHA" ]]; then
   cp "$ROOT/database/algocredito_baseline_v141.backup" "$BASELINE"

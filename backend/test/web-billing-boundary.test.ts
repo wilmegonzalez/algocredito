@@ -53,7 +53,38 @@ test('los comandos monetarios AlgoBack no tienen ruta, job ni consumidor product
   }
 
   const routes = read('src/modules/subscriptions/subscriptions.routes.ts');
-  assert.doesNotMatch(routes, /billing\/(?:charge|mark-paid|void|refund)/);
+  // Única excepción contractual (D-015): el propietario pide a AlgoBack el
+  // primer cobro de su suscripción. Cualquier otra ruta de cobro, pago manual,
+  // anulación o reembolso sigue prohibida.
+  assert.doesNotMatch(routes.replaceAll('/subscription/billing/charge-first', ''),
+    /billing\/(?:charge|mark-paid|void|refund)/);
+});
+
+test('el primer cobro web es un comando S2S a AlgoBack, sin importe ni tarjeta', () => {
+  const routes = read('src/modules/subscriptions/subscriptions.routes.ts');
+  assert.match(routes,
+    /'\/subscription\/billing\/charge-first',\s*allowPermission\('subscription\.manage'\),\s*billing\.postFirstAlgoBackCharge/);
+
+  // El controlador solo recibe la clave idempotente y delega en el bridge.
+  const controller = read('src/modules/subscriptions/billing.controller.ts');
+  const handler = controller.slice(controller.indexOf('export const postFirstAlgoBackCharge'),
+    controller.indexOf('export const postPlanCancellation'));
+  assert.match(handler, /z\.object\(\{operationId:z\.string\(\)\.uuid\(\)\}\)\.strict\(\)/);
+  assert.match(handler, /new AlgoBackProvisioningService\(\)\.chargeFirstSubscription/);
+  assert.doesNotMatch(handler, /amount|monto|price|precio|pan|cvc|card/i);
+
+  // AlgoBack decide el precio: el comando viaja sin cuerpo y solo por el
+  // cliente del bridge, con idempotencia y operación durable obligatorias.
+  const client = read('src/modules/subscriptions/algoback/algoback.client.ts');
+  assert.match(client, /CHARGE_SUBSCRIPTION: `\/api\/w\/suscripciones\/\$\{input\.externalId\}\/cobrar`/);
+  assert.match(client, /: emptyBodySchema;/);
+  assert.match(client, /ALGOBACK_IDEMPOTENCY_REQUIRED/);
+  assert.match(client, /ALGOBACK_DURABLE_OPERATION_REQUIRED/);
+  const service = read('src/modules/subscriptions/algoback/algoback-provisioning.service.ts');
+  const charge = service.slice(service.indexOf('async chargeFirstSubscription'));
+  assert.match(charge, /withOperationLock\(input\.tenantId,'first-subscription-charge'/);
+  assert.match(charge, /ALGOBACK_FIRST_CHARGE_ALREADY_REQUESTED/);
+  assert.match(charge, /ALGOBACK_AUTOMATIC_CHARGE_DUE/);
 });
 
 test('configuración local directa desapareció y Apple/Google permanecen', () => {

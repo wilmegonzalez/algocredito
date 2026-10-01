@@ -2,193 +2,127 @@
 set -Eeuo pipefail
 
 # ---------------------------------------------------------------------------
-# Vuelta atrás de un componente, independiente del otro.
+# Vuelve a la versión anterior de la aplicación.
 #
-#   sudo rollback.sh backend  [--target RELEASE]
-#   sudo rollback.sh frontend [--target RELEASE]
+#   sudo rollback.sh                     a /opt/<app>/previous
+#   sudo rollback.sh --target <id>       a un release concreto de /opt/<app>/releases
+#   sudo rollback.sh --list              qué releases hay y cuál está activo
 #
-# Sin --target vuelve a `previous` del componente. Usa exactamente la misma
-# activación que deploy.sh: backend mueve backend/current, reinicia y exige
-# health check (si el destino no arranca, recupera el que estaba); frontend
-# valida Nginx, mueve frontend/current, recarga y comprueba que se sirve.
+# Mueve /opt/<app>/current, reinicia el API y exige health check; si la
+# versión de destino no arranca, recupera la que estaba. Volver a ejecutarlo
+# deshace el rollback (previous pasa a ser la versión de la que se volvió).
 #
-# La base no tiene rollback: deshacer migraciones automáticamente puede
-# destruir datos escritos después de aplicarlas. `rollback.sh database` lo
-# explica y no hace nada.
+# La base de datos no se revierte: deshacer migraciones puede destruir datos
+# escritos después. Si la base ya está en un esquema que la versión de
+# destino no conoce, se niega (--allow-newer-schema solo si alguien comprobó
+# que esa versión lo tolera).
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/identity.sh
 source "$SCRIPT_DIR/lib/identity.sh"
 # shellcheck source=lib/release.sh
 source "$SCRIPT_DIR/lib/release.sh"
-# shellcheck source=lib/artifact.sh
-source "$SCRIPT_DIR/lib/artifact.sh"
 # shellcheck source=lib/layout.sh
 source "$SCRIPT_DIR/lib/layout.sh"
+# shellcheck source=lib/package.sh
+source "$SCRIPT_DIR/lib/package.sh"
 # shellcheck source=lib/compatibility.sh
 source "$SCRIPT_DIR/lib/compatibility.sh"
-for module in platform/nginx.sh platform/postgresql.sh components/frontend.sh components/backend.sh; do
-  # shellcheck source=/dev/null
-  source "$SCRIPT_DIR/$module"
-done
+# shellcheck source=platform/nginx.sh
+source "$SCRIPT_DIR/platform/nginx.sh"
+# shellcheck source=platform/postgresql.sh
+source "$SCRIPT_DIR/platform/postgresql.sh"
+# shellcheck source=components/frontend.sh
+source "$SCRIPT_DIR/components/frontend.sh"
+# shellcheck source=components/backend.sh
+source "$SCRIPT_DIR/components/backend.sh"
 umask 077
 
-APP_ROOT="$APP_LAYOUT_ROOT"
 STATE_ROOT="${STATE_ROOT:-$APP_STATE_DIR}"
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
-DEPLOY_HISTORY="${DEPLOY_HISTORY:-$APP_LOG_DIR/deployments.jsonl}"
-DEPLOY_LOCK="${DEPLOY_LOCK:-/run/lock/$APP_SLUG-deploy.lock}"
-COMPONENT=""
-TARGET_ARGUMENT=""
+UPDATE_LOCK="${UPDATE_LOCK:-/run/lock/$APP_SLUG-update.lock}"
+SELFTEST=false
+[[ "${APP_DEPLOY_SELFTEST:-}" == "1" ]] && SELFTEST=true
+TARGET_ID=""
 ALLOW_NEWER_SCHEMA=false
-ORIGINAL_RELEASE=""
-TARGET_RELEASE=""
-ROLLBACK_RESULT="FAILED"
-BACKEND_ACTIVATED=false
-FRONTEND_ACTIVATED=false
-STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-OPERATOR="${SUDO_USER:-root}"
+LIST=false
 
-usage() {
-  cat <<'EOF'
-Uso:
-  sudo rollback.sh backend  [--target RELEASE]
-  sudo rollback.sh frontend [--target RELEASE]
-  sudo rollback.sh backend  [--target RELEASE] --allow-newer-schema
-
-Sin --target vuelve al release anterior (previous) de ese componente.
-El otro componente no cambia. Nunca revierte PostgreSQL.
-
-Un backend se comprueba contra el esquema aplicado: si necesita migraciones
-que la base no tiene, no se activa. Si la base está por delante de lo que el
-backend declara, tampoco, salvo con --allow-newer-schema (las migraciones se
-escriben compatibles hacia atrás, pero es una decisión explícita).
-EOF
-}
-
-fail() {
-  echo "ERROR: $*" >&2
-  exit 1
-}
-
-record_rollback() {
-  [[ -e "$(dirname "$DEPLOY_HISTORY")" ]] || return 0
-  touch "$DEPLOY_HISTORY" 2>/dev/null || return 0
-  chmod 0640 "$DEPLOY_HISTORY" 2>/dev/null || true
-  chown "root:$APP_USER" "$DEPLOY_HISTORY" 2>/dev/null || true
-  STARTED_AT_VALUE="$STARTED_AT" \
-  FINISHED_AT_VALUE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  OPERATOR_VALUE="$OPERATOR" \
-  RESULT_VALUE="$ROLLBACK_RESULT" \
-  COMPONENT_VALUE="$COMPONENT" \
-  TARGET_VALUE="${TARGET_RELEASE##*/}" \
-  RESTORED_FROM_VALUE="${ORIGINAL_RELEASE##*/}" \
-    python3 - "$DEPLOY_HISTORY" <<'PY' || true
-import json
-import os
-import sys
-
-entry = {
-    "operation": "ROLLBACK",
-    "component": os.environ["COMPONENT_VALUE"] or None,
-    "startedAt": os.environ["STARTED_AT_VALUE"],
-    "finishedAt": os.environ["FINISHED_AT_VALUE"],
-    "operator": os.environ["OPERATOR_VALUE"],
-    "result": os.environ["RESULT_VALUE"],
-    "release": os.environ["TARGET_VALUE"] or None,
-    "previousRelease": os.environ["RESTORED_FROM_VALUE"] or None,
-}
-with open(sys.argv[1], "a", encoding="utf-8") as stream:
-    stream.write(json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n")
-PY
-}
-trap 'record_rollback' EXIT
-
+fail() { echo "ERROR: $*" >&2; exit 1; }
 while (($#)); do
   case "$1" in
-    backend|frontend)
-      [[ -z "$COMPONENT" ]] || fail "Indica un solo componente."
-      COMPONENT="$1"; shift ;;
-    database)
-      ROLLBACK_RESULT=NO_CHANGE
-      echo "La base de datos no tiene rollback, y a propósito: deshacer migraciones" >&2
-      echo "automáticamente puede destruir datos escritos después de aplicarlas." >&2
-      echo "Corrige hacia adelante, o restaura un respaldo con restore.sh sabiendo" >&2
-      echo "que pierde lo escrito desde que se hizo." >&2
-      exit 64 ;;
-    --target)
-      [[ $# -ge 2 ]] || fail "Falta valor para --target."
-      TARGET_ARGUMENT="$2"; shift 2 ;;
+    --target) [[ $# -ge 2 ]] || fail "Falta valor para --target."; TARGET_ID="$2"; shift 2 ;;
     --allow-newer-schema) ALLOW_NEWER_SCHEMA=true; shift ;;
-    -h|--help) usage; ROLLBACK_RESULT=NO_CHANGE; exit 0 ;;
-    *) usage >&2; fail "Opción desconocida: $1" ;;
+    --list) LIST=true; shift ;;
+    -h|--help) sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) fail "Opción desconocida: $1" ;;
   esac
 done
-[[ -n "$COMPONENT" ]] || { usage >&2; fail "Indica qué componente vuelve atrás: backend o frontend."; }
+[[ $EUID -eq 0 || "$SELFTEST" == "true" ]] || fail "Ejecuta con sudo."
 
-[[ $EUID -eq 0 || "${APP_DEPLOY_SELFTEST:-}" == "1" ]] || fail "rollback.sh debe ejecutarse como root."
-
-if [[ "${APP_DEPLOY_LOCK_HELD:-0}" != "1" ]]; then
-  install -d -o root -g root -m 0755 "$(dirname "$DEPLOY_LOCK")"
-  exec 9>"$DEPLOY_LOCK"
-  flock -n 9 || fail "Existe otro despliegue o rollback en ejecución."
-fi
-
-case "$(app_layout_state)" in
-  component) ;;
-  legacy) app_layout_adopt_legacy ;;
-  *) fail "No existe instalación estable." ;;
-esac
-
-ORIGINAL_RELEASE="$(app_layout_current "$COMPONENT")"
-if [[ -n "$TARGET_ARGUMENT" ]]; then
-  [[ "$TARGET_ARGUMENT" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || fail "Release inválido: $TARGET_ARGUMENT"
-  TARGET_RELEASE="$(app_layout_releases "$COMPONENT")/$TARGET_ARGUMENT"
-else
-  TARGET_RELEASE="$(app_layout_previous "$COMPONENT")"
-  [[ -n "$TARGET_RELEASE" ]] || fail "No existe un $COMPONENT anterior disponible."
-fi
-app_layout_release_ready "$COMPONENT" "$TARGET_RELEASE" \
-  || fail "El $COMPONENT ${TARGET_RELEASE##*/} no existe o no está completo."
-if [[ "$TARGET_RELEASE" == "$ORIGINAL_RELEASE" ]]; then
-  ROLLBACK_RESULT=NO_CHANGE
-  echo "El $COMPONENT ${TARGET_RELEASE##*/} ya está activo."
+CURRENT="$(app_layout_current_release)"
+if [[ "$LIST" == "true" ]]; then
+  for release in "$(app_layout_releases_dir)"/*/; do
+    release="${release%/}"
+    [[ -d "$release" ]] || continue
+    mark="  "
+    [[ "$release" == "$CURRENT" ]] && mark="* "
+    [[ "$release" == "$(app_layout_previous_release)" ]] && mark="< "
+    printf '%s%-40s %s\n' "$mark" "${release##*/}" "$(app_release_json_field "$release" deployedAt)"
+  done
+  echo "(* activo, < anterior)"
   exit 0
 fi
 
-[[ -r "$APP_ENV" ]] || fail "No se puede leer $APP_ENV."
+install -d -m 0755 "$(dirname "$UPDATE_LOCK")"
+exec 9>"$UPDATE_LOCK"
+flock -n 9 || fail "Hay una actualización o rollback en curso."
+
+[[ -n "$CURRENT" ]] || fail "No hay release activo en $(app_layout_releases_dir)."
+if [[ -n "$TARGET_ID" ]]; then
+  [[ "$TARGET_ID" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Identificador de release inválido."
+  TARGET="$(app_layout_releases_dir)/$TARGET_ID"
+else
+  TARGET="$(app_layout_previous_release)"
+  [[ -n "$TARGET" ]] || fail "No hay versión anterior registrada. Mira las disponibles: rollback.sh --list"
+fi
+[[ "$TARGET" != "$CURRENT" ]] || fail "${TARGET##*/} ya es la versión activa."
+app_layout_release_complete "$TARGET" || fail "El release ${TARGET##*/} no está completo."
+app_package_verify_installed_release "$TARGET" || fail "El release ${TARGET##*/} no supera la verificación de integridad."
+
 set -a
 # shellcheck disable=SC1090
 source "$APP_ENV"
 set +a
+: "${DATABASE_URL:?DATABASE_URL es obligatoria}"
 : "${PORT:=3000}"
 
-case "$COMPONENT" in
-  backend)
-    # Misma regla que deploy.sh: rango del manifest contra schema_migrations.
-    IFS='|' read -r target_minimum target_maximum <<< "$(app_schema_range_of "$TARGET_RELEASE/.release.json")"
-    applied_schema="$(platform_postgresql_schema_version)"
-    verdict="$(app_schema_verdict "$target_minimum" "$target_maximum" "$applied_schema")"
-    case "$verdict" in
-      COMPATIBLE) echo "Esquema $(app_schema_explain "$verdict" "$target_minimum" "$target_maximum" "$applied_schema")." ;;
-      BACKEND_TOO_OLD)
-        if [[ "$ALLOW_NEWER_SCHEMA" == "true" ]]; then
-          echo "AVISO: $(app_schema_explain "$verdict" "$target_minimum" "$target_maximum" "$applied_schema")."
-          echo "  Se continúa por --allow-newer-schema: PostgreSQL no se revierte."
-        else
-          fail "No se vuelve a ${TARGET_RELEASE##*/}: $(app_schema_explain "$verdict" "$target_minimum" "$target_maximum" "$applied_schema").
-  Las migraciones se escriben compatibles hacia atrás; si lo has comprobado,
-  repite con --allow-newer-schema."
-        fi ;;
-      *) fail "No se vuelve a ${TARGET_RELEASE##*/}: $(app_schema_explain "$verdict" "$target_minimum" "$target_maximum" "$applied_schema")." ;;
-    esac
-    backend_activate "$TARGET_RELEASE"
-    ;;
-  frontend)
-    frontend_activate "$TARGET_RELEASE"
-    ;;
+applied="$(platform_postgresql_schema_version)"
+IFS='|' read -r minimum maximum <<< "$(app_schema_range_of "$TARGET/.release.json")"
+verdict="$(app_schema_verdict "$minimum" "$maximum" "$applied")"
+case "$verdict" in
+  COMPATIBLE) echo "Esquema $(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied")." ;;
+  BACKEND_TOO_OLD)
+    [[ "$ALLOW_NEWER_SCHEMA" == "true" ]] \
+      || fail "$(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied").
+  La base ya se migró y ${TARGET##*/} no conoce ese esquema. Corrige hacia delante
+  con un paquete nuevo, o usa --allow-newer-schema si está comprobado que lo tolera."
+    echo "AVISO: --allow-newer-schema: ${TARGET##*/} correrá sobre el esquema $applied." ;;
+  *) fail "Rollback no verificable: $(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied")." ;;
 esac
 
-ROLLBACK_RESULT=SUCCESS
-echo "Rollback de $COMPONENT activo: ${TARGET_RELEASE##*/} (antes ${ORIGINAL_RELEASE##*/})."
-[[ "$COMPONENT" == frontend ]] || echo "Importante: PostgreSQL no fue revertido."
+echo "Volviendo de ${CURRENT##*/} a ${TARGET##*/}..."
+platform_nginx_require_valid
+app_layout_activate "$TARGET"
+if backend_restart_and_wait && platform_nginx_reload \
+   && { [[ "$SELFTEST" == "true" ]] || frontend_verify_served; }; then
+  app_layout_history "$(python3 -c 'import json,sys,datetime;print(json.dumps({"at":datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),"rollbackTo":sys.argv[1],"from":sys.argv[2],"operator":sys.argv[3]}))' \
+    "${TARGET##*/}" "${CURRENT##*/}" "${SUDO_USER:-root}")"
+  echo "En servicio: ${TARGET##*/}. Para deshacerlo: sudo $0"
+  exit 0
+fi
+echo "${TARGET##*/} no quedó sano. Recuperando ${CURRENT##*/}..." >&2
+app_layout_restore "$CURRENT"
+if backend_restart_and_wait && platform_nginx_reload; then
+  fail "${TARGET##*/} no arrancó; ${CURRENT##*/} vuelve a estar en servicio."
+fi
+fail "${TARGET##*/} no arrancó y ${CURRENT##*/} tampoco. Revisa: journalctl -u $APP_API_UNIT -n 100"

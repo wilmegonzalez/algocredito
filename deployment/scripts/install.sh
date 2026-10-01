@@ -76,10 +76,10 @@ en el momento o se piden ocultos, y solo viven en /etc/<app>/<app>.env.
 
 install.sh es el orquestador completo: instalación nueva, recuperación,
 bootstrap, plataforma (PostgreSQL, Nginx, systemd, certificados, ClamAV,
-Node.js, paquetes) y primera instalación de la aplicación. Para actualizar solo
-la aplicación sobre una instalación existente:
-
-  sudo ./deployment/scripts/deploy.sh frontend|backend|database|all
+Node.js, paquetes) y primera instalación de la aplicación. Se ejecuta desde un
+paquete generado con package-release.sh: todo llega compilado y probado, el
+servidor no compila nada. Para actualizar solo la aplicación:
+  sudo ./update.sh
 EOF
 }
 
@@ -189,8 +189,15 @@ elif [[ ! -r "$CONFIG_FILE" ]]; then
   echo "  o pasa las respuestas con --answers RUTA." >&2
   exit 66
 fi
-[[ -f "$PROJECT_ROOT/backend/package.json" ]] || {
-  echo "Ejecuta desde el proyecto completo de AlgoCredito." >&2
+# Un paquete de release: RELEASE.json y todo compilado. El árbol de fuentes no
+# se instala directamente: se empaqueta primero (package-release.sh), que es
+# donde corren las pruebas y el build.
+# shellcheck source=lib/package.sh
+source "$SCRIPT_DIR/lib/package.sh"
+[[ -f "$PROJECT_ROOT/RELEASE.json" || "$INSTALL_SELFTEST" == "true" ]] || {
+  echo "Ejecuta install.sh desde un paquete de release (la carpeta con RELEASE.json)." >&2
+  echo "  En tu equipo, desde el repositorio: ./deployment/scripts/package-release.sh" >&2
+  echo "  y copia al servidor el .tar.gz y su .sha256." >&2
   exit 66
 }
 
@@ -393,15 +400,36 @@ fi
 # no debe poder correr nada.
 if [[ -n "$ANSWERS_FILE" ]]; then
   [[ -r "$ANSWERS_FILE" ]] || { echo "No se puede leer $ANSWERS_FILE." >&2; exit 66; }
-  while IFS='=' read -r answer_key answer_value; do
-    [[ "$answer_key" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
+  while IFS= read -r answer_line || [[ -n "$answer_line" ]]; do
+    answer_line="${answer_line%$'\r'}"
+    [[ -z "$answer_line" || "$answer_line" == \#* ]] && continue
+    [[ "$answer_line" == *=* ]] || {
+      echo "Línea inválida en archivo de respuestas; usa CLAVE=valor." >&2
+      exit 65
+    }
+    answer_key="${answer_line%%=*}"
+    answer_value="${answer_line#*=}"
+    case "$answer_key" in
+      APP_SLUG|APP_DISPLAY_NAME|APP_NAME|DEPLOYMENT_MODE|DOMAIN|FRONTEND_API_BASE_URL|\
+      SUBSCRIPTION_BILLING_AUTHORITY|ALGOBACK_BILLING_API_BASE_URL|ALGOBACK_BILLING_MODAL_BASE_URL|\
+      NODE_MAJOR|DATABASE_MODE|REMOTE_APP_DB_ROLE|INTERNAL_PLATFORM_API_ENABLED|INTERNAL_PLATFORM_CLIENT_ID|\
+      CERTBOT_ENABLED|CERTBOT_EMAIL|CERTBOT_STAGING|TLS_CERTIFICATE_PATH|TLS_PRIVATE_KEY_PATH|\
+      SINGLE_TENANT_ID|SINGLE_TENANT_NAME|MANAGE_FIREWALL|MANAGE_SWAP|SSH_PORT|\
+      VENDOR_URL|SUPPORT_HELP_URL|SUPPORT_EMAIL|SUPPORT_ISSUE_URL|LEGAL_PRIVACY_URL|\
+      LEGAL_TERMS_URL|LEGAL_COOKIES_URL|LEGAL_LICENSES_URL)
+        ;;
+      *)
+        echo "Clave '$answer_key' no permitida en install.answers. Los secretos y variables internas van por entorno seguro." >&2
+        exit 65
+        ;;
+    esac
     # Comillas dobles y simples: quien edite a mano el archivo de respuestas
     # usará unas u otras, y dejar el apóstrofo dentro del valor produce un
     # error donde nadie lo relaciona con este archivo.
     answer_value="${answer_value%\"}"; answer_value="${answer_value#\"}"
     answer_value="${answer_value%\'}"; answer_value="${answer_value#\'}"
     printf -v "$answer_key" '%s' "$answer_value"
-  done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$ANSWERS_FILE")
+  done < "$ANSWERS_FILE"
   PROMPTS_INTERACTIVE=false
 fi
 
@@ -861,33 +889,25 @@ fi
   exit 65
 }
 
-RELEASE_HASH="$(
-  cd "$PROJECT_ROOT"
-  find \
-    backend \
-    frontend \
-    database \
-    deployment \
-    -type f \
-    ! -path '*/node_modules/*' \
-    ! -path '*/dist/*' \
-    ! -path '*/.angular/*' \
-    ! -name '.env' \
-    ! -name '*.backup' \
-    -print0 |
-    LC_ALL=C sort -z |
-    xargs -0 sha256sum |
-    sha256sum |
-    awk '{print substr($1,1,16)}'
-)"
-# La versión real del código, no un 1.0.0 fijo.
-#
-# Escrito a mano, toda instalación limpia nacía diciendo 1.0.0 llevara lo que
-# llevara dentro, y el primer `deploy.sh` la "subía" a la versión verdadera
-# como si hubiera habido un cambio. Se sigue la misma lógica que deploy.sh:
-# versión del paquete más el hash de la fuente.
-PACKAGE_VERSION="$(app_require_consistent_version "$PROJECT_ROOT")" || exit 65
-RELEASE_ID="$PACKAGE_VERSION-$RELEASE_HASH"
+# Versión e identidad del release, tal como las fijó el paquete: la versión de
+# package.json y la huella de su contenido. Antes de tocar nada se comprueba
+# que el paquete está íntegro.
+if [[ -f "$PROJECT_ROOT/RELEASE.json" ]]; then
+  app_package_verify "$PROJECT_ROOT" || exit 65
+fi
+if [[ -f "$PROJECT_ROOT/RELEASE.json" ]]; then
+  PACKAGE_VERSION="$(app_package_field "$PROJECT_ROOT" version)"
+  RELEASE_ID="$(app_package_field "$PROJECT_ROOT" releaseId)"
+else
+  # Solo en las pruebas del instalador (--dry-run con APP_INSTALL_SELFTEST),
+  # que recorren el árbol de fuentes: nunca instala nada.
+  PACKAGE_VERSION="$(app_require_consistent_version "$PROJECT_ROOT")" || exit 65
+  RELEASE_ID="$PACKAGE_VERSION-selftest"
+fi
+[[ "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$RELEASE_ID" == "$PACKAGE_VERSION"-* ]] || {
+  echo "RELEASE.json no declara versión y releaseId válidos." >&2
+  exit 65
+}
 
 # La version de esquema que trae este paquete: el numero mas alto de la cadena
 # de migraciones. El backend la compara con la base al arrancar y al reportar
@@ -1291,7 +1311,7 @@ if [[ -n "$SAVE_ANSWERS_FILE" ]]; then
       printf '%s=%s\n' "$about_key" "${!about_key}"
     done
   } >"$answers_temporary"
-  chmod 0640 "$answers_temporary"
+  chmod 0600 "$answers_temporary"
   mv -f "$answers_temporary" "$SAVE_ANSWERS_FILE"
   echo "Respuestas guardadas en $SAVE_ANSWERS_FILE (sin secretos)."
 fi
@@ -1320,13 +1340,13 @@ INSTALL_STATE_LAST_FAILED=""
 install_state_write INSTALLED
 INSTALL_FINISHED=true
 
-# Huella de la plataforma aplicada: `deploy.sh --plan` la compara para decir si
+# Huella de la plataforma aplicada: update.sh la compara para avisar si
 # el árbol nuevo trae cambios de Ansible o plantillas que requieren install.sh.
 # shellcheck source=lib/release.sh
 source "$SCRIPT_DIR/lib/release.sh"
 if [[ "$DRY_RUN" != "true" ]]; then
   app_platform_record "$(cd -- "$SCRIPT_DIR/.." && pwd)" "$APP_OPT_DIR/shared/platform.json" \
-    || echo "AVISO: no se pudo registrar la huella de plataforma; --plan la dará por desconocida." >&2
+    || echo "AVISO: no se pudo registrar la huella de plataforma; update.sh no podrá avisar de cambios de plataforma." >&2
 fi
 
 # Solo se eliminan archivos con marca y nombres creados por instalador.

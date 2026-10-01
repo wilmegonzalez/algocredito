@@ -7,8 +7,8 @@
 #
 #   P0.1  Los once scripts hacen `source .../lib/identity.sh` y el rol no
 #         copiaba `lib/`. En instalación limpia ninguno arrancaba.
-#   P0.2  `deploy.sh` llama a `migrate.sh` desde el staging y el rol no copiaba
-#         `deployment/` allí.
+#   P0.2  El release que se activa tiene que traer lo que migrate.sh necesita
+#         (database/) y los scripts que lo aplican tienen que estar instalados.
 #   P0.3  `backup.env` tiene la contraseña de la base y era legible por el
 #         grupo de la aplicación: cualquier proceso del backend podía leerla.
 #   P0.4  `ALTER DEFAULT PRIVILEGES` sin `FOR ROLE` solo cubre lo que crea
@@ -101,22 +101,23 @@ fi
 mv "$TRABAJO/identity.apartada" "$AISLADO/lib/identity.sh"
 
 # ===========================================================================
-# P0.2 — deployment/ llega al staging, con migrate.sh dentro y sin secretos.
+# P0.2 — el release llega del paquete verificado, con su base, y migrate.sh
+# está instalado. El servidor no recibe fuentes.
 # ===========================================================================
-COPIA_DEPLOY="$(tarea "$ROL" 'Copiar deployment al staging')"
-[[ -n "$COPIA_DEPLOY" ]] \
-  || fail "el rol no copia deployment/ al staging; deploy.sh no hallaría migrate.sh."
-
-grep -q 'deployment/' <<< "$COPIA_DEPLOY" \
-  || fail "la tarea de staging no copia deployment/."
-[[ -f "$REPO_ROOT/deployment/scripts/migrate.sh" ]] \
-  || fail "migrate.sh no está donde el staging lo copiaría."
-
-# Un .env del entorno de quien despliega no puede viajar al servidor.
-for excluido in '.env' '*.backup'; do
-  grep -qF -- "--exclude=$excluido" <<< "$COPIA_DEPLOY" \
-    || fail "el staging no excluye $excluido; arrastraría secretos ajenos."
-done
+INSTALAR_RELEASE="$(tarea "$ROL" 'Instalar el release precompilado')"
+[[ -n "$INSTALAR_RELEASE" ]] || fail "el rol no instala el release desde el paquete."
+grep -q 'install-release.sh' <<< "$INSTALAR_RELEASE" \
+  || fail "el rol no instala el release con install-release.sh."
+grep -q 'app_source_root' <<< "$INSTALAR_RELEASE" \
+  || fail "el rol no instala desde la carpeta del paquete."
+grep -qx 'install-release.sh' "$REPO_ROOT/deployment/scripts/installed-scripts.list" \
+  || fail "install-release.sh no se instala."
+grep -qx 'migrate.sh' "$REPO_ROOT/deployment/scripts/installed-scripts.list" \
+  || fail "migrate.sh no se instala."
+grep -q 'releases/{{ app_release_id }}/database' "$ROL" \
+  || fail "las migraciones no se aplican con la base del release."
+grep -q 'app_package_verify "$PACKAGE_DIR"' "$REPO_ROOT/deployment/scripts/install-release.sh" \
+  || fail "install-release.sh no verifica el paquete antes de copiarlo."
 
 # ===========================================================================
 # P0.3 — el entorno del respaldo no lo lee el usuario de la aplicación.
@@ -191,115 +192,29 @@ for aguja in '/usr/local/lib/algocredito' '/etc/algocredito' 'root:algocredito';
 done
 
 # ===========================================================================
-# Coherencia entre quién trabaja y de quién es el directorio.
+# El servidor no compila: no hay área de compilación ni usuario de build.
 #
-# Al separar compilar de ejecutar moví el staging al área de compilación pero
-# dejé la propiedad puesta al usuario de la aplicación, con modo 0700. El
-# resultado: Ansible copiaba todo correctamente, decía «changed» en cada paso,
-# y `build-release.sh` fallaba con «No se encontró el backend en la fuente»
-# porque el usuario de build no podía ni entrar en su propio directorio.
-#
-# Un refactor a medias no se ve leyendo la tarea que moví: se ve comparando la
-# ruta con el dueño. Eso es lo que comprueba esto.
+# Compilar y probar ocurre al empaquetar, en el equipo de quien publica. Una
+# identidad, un área o una tarea de compilación que reaparezcan en el rol
+# volverían a meter npm y código de terceros en producción.
 # ===========================================================================
-if ! python3 - "$ROL" "$COMUN" <<'PY'
-import re
-import sys
-
-fallos = []
-
-for ruta_archivo in sys.argv[1:]:
-    with open(ruta_archivo, encoding='utf8') as flujo:
-        contenido = flujo.read()
-
-    for bloque in contenido.split(chr(10) + '- name:'):
-        titulo = bloque.split(chr(10))[0].strip()
-
-        # Las tareas con un bucle de diccionarios llevan varias rutas en el
-        # mismo bloque, cada una con su propio dueño. Ahí se mira línea a
-        # línea; si no, una carpeta de la aplicación y otra de compilación en
-        # la misma tarea se confundirían entre sí.
-        lineas_item = [l for l in bloque.split(chr(10)) if l.lstrip().startswith('- { path:')]
-
-        if lineas_item:
-            for linea in lineas_item:
-                if 'app_build_root' in linea and 'app_app_user' in linea:
-                    fallos.append(
-                        '  ' + titulo[:56] + ': una carpeta del área de '
-                        'compilación se asigna al usuario de la aplicación.'
-                    )
-            continue
-
-        if 'app_build_root' not in bloque:
-            continue
-        for dueno in re.findall(r'owner:\s*"?\{\{\s*([a-z_]+)\s*\}\}"?', bloque):
-            if dueno in ('app_app_user', 'app_app_group'):
-                fallos.append(
-                    '  ' + titulo[:56] + ' está bajo el área de compilación y '
-                    'se asigna a ' + dueno + ': el usuario de build no entraría.'
-                )
-
-    # Y al revés: lo que corre como el usuario de compilación no puede
-    # trabajar sobre rutas del área de la aplicación.
-    for bloque in contenido.split(chr(10) + '- name:'):
-        titulo = bloque.split(chr(10))[0].strip()
-        if 'become_user: "{{ app_build_user }}"' not in bloque:
-            continue
-        if 'app_storage_root' in bloque:
-            fallos.append(
-                '  ' + titulo[:56] + ' corre como el usuario de compilación y '
-                'trabaja bajo el área de la aplicación.'
-            )
-
-if fallos:
-    print(chr(10).join(fallos), file=sys.stderr)
-    sys.exit(1)
-PY
-then
-  fail "el área de compilación y su dueño no coinciden."
-fi
-
-# El staging tiene que existir con dueño explícito: sin él hereda de root y el
-# usuario de build tampoco entra.
-STAGING="$(tarea "$ROL" 'Asegurar propiedad del staging')"
-[[ -n "$STAGING" ]] || fail "el rol no fija la propiedad del staging."
-grep -q 'app_build_user' <<< "$STAGING" \
-  || fail "el staging no pertenece al usuario de compilación."
-
-# Y quien compila tiene que ser quien lo posee.
-COMPILAR="$(tarea "$ROL" 'Compilar Angular y Node.js')"
-grep -q 'become_user: "{{ app_build_user }}"' <<< "$COMPILAR" \
-  || fail "la compilación no corre como el usuario de compilación."
-grep -q 'app_build_root' <<< "$COMPILAR" \
-  || fail "la compilación no lee del área de compilación."
+grep -nE 'app_build_(user|group|root)|become_user: "{{ app_build|Compilar Angular|build-release|chromium|build-essential' \
+  "$ROL" "$COMUN" "$REPO_ROOT/deployment/ansible/site.yml" \
+  && fail "el rol vuelve a compilar o a preparar un área de compilación."
 
 # ===========================================================================
-# Lo que compila el usuario de build, tiene que quedar legible para el que
-# ejecuta.
+# El release instalado queda legible para quien lo ejecuta.
 #
-# La carpeta del release nace del usuario de compilación —tiene que escribir
-# dentro— y se quedaba suya en 0750. El usuario de la aplicación no está en
-# ese grupo a propósito, así que no podía atravesarla para llegar a
-# dist/server.js: el release se activaba y systemd fallaba al arrancar, con
-# el API caído.
-#
-# Separar dos identidades no termina al separarlas: termina cuando el
-# resultado del trabajo de una llega a manos de la otra.
+# Una sola implementación de propietarios y permisos: finalize-release.sh, que
+# llama install-release.sh, el único que crea releases (desde la instalación y
+# desde update.sh). Que dos caminos lo hicieran a su manera es cómo apareció
+# el fallo de un release que systemd no podía arrancar.
 # ===========================================================================
-# Una sola implementación para instalar y desplegar: el rol y deploy.sh llaman
-# a finalize-release.sh. Que uno lo cumpliera y el otro no es cómo apareció
-# este fallo, así que ahora no pueden divergir.
 FINALIZE="$REPO_ROOT/deployment/scripts/finalize-release.sh"
-PERMISOS_RELEASE="$(tarea "$ROL" 'Ajustar propietarios y permisos del release')"
-[[ -n "$PERMISOS_RELEASE" ]] || fail "el rol no ajusta los permisos del release."
-grep -q 'finalize-release.sh' <<< "$PERMISOS_RELEASE" \
-  || fail "el rol no usa finalize-release.sh para los permisos del release."
+grep -q '"$SCRIPT_DIR/finalize-release.sh" "$PARTIAL"' "$REPO_ROOT/deployment/scripts/install-release.sh" \
+  || fail "install-release.sh no ajusta los permisos con finalize-release.sh."
 grep -qx 'finalize-release.sh' "$REPO_ROOT/deployment/scripts/installed-scripts.list" \
   || fail "el rol no instala finalize-release.sh."
-# deploy.sh instala backend y frontend sueltos (backend/releases,
-# frontend/releases): el backend con el mismo endurecimiento de lib/release.sh.
-grep -q 'app_release_harden_backend "$INCOMING_DIR"' "$REPO_ROOT/deployment/scripts/components/backend.sh" \
-  || fail "el backend desplegado no se endurece como el instalado."
 
 # La carpeta del release, no solo su contenido.
 grep -q 'chown -R "root:$APP_USER" "$RELEASE_DIR"' "$FINALIZE" \
@@ -309,9 +224,5 @@ grep -q 'chmod 0755 "$RELEASE_DIR"' "$FINALIZE" \
 grep -q 'endurecer_release "$RELEASE_DIR"' "$FINALIZE" \
   || fail "el contenido del release no se endurece."
 
-# Nada del release puede quedarse del usuario de compilación.
-if grep -qE 'chown[^\n]*BUILD' "$FINALIZE"; then
-  fail "el release conserva propiedad del usuario de compilación."
-fi
 
-printf 'OK: la instalación deja los scripts, el staging, los permisos y los privilegios completos.\n'
+printf 'OK: la instalación deja los scripts, el release, los permisos y los privilegios completos.\n'

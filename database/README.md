@@ -263,8 +263,8 @@ y `psql`.
 - `algocredito_upgrade_141_operational_accounting.sql` y su verify: bancos
   mapeados al mayor, gastos e impuestos/retenciones separados, cuentas por
   pagar y pagos, pago bancario de nómina, dimensiones y conciliación bancaria.
-  Las versiones 001–140 permanecen inmutables; el upgrade 141 reemplaza solo
-  las guardas vigentes que requieren reconocer nuevos hechos.
+  El contenido publicado de la migración 141 es inmutable. Cualquier corrección
+  posterior debe agregarse en una migración nueva, con preflight y verify.
 - `algocredito_upgrade_142_dominican_tax_layer.sql` y su verify: capa fiscal
   dominicana separada del mayor. Perfil tributario versionado sobre la identidad
   declarada; códigos tributarios y tratamiento por concepto cobrado (solo el
@@ -855,7 +855,7 @@ deben permanecer en la misma carpeta.
 ## Instalación limpia automatizada
 
 ```bash
-sudo ./deployment/scripts/install.sh --answers /ruta/install.answers
+sudo ./install.sh --answers /ruta/install.answers   # desde la carpeta del paquete
 ```
 
 El instalador invoca `migrate.sh`, valida `algocredito_baseline.json` y restaura
@@ -866,14 +866,14 @@ el baseline v91. No ejecuta `algocredito_install.sql` ni reproduce la historia.
 El flujo soportado crea y valida el respaldo antes de aplicar pendientes:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh
+sudo ./update.sh    # desde la carpeta del paquete (ver deployment/OPERACION.md)
 ```
 
-Si una pendiente es destructiva, el despliegue rolling se detiene. Después de
+Si una pendiente es destructiva, la actualización rolling se detiene. Después de
 planificar la indisponibilidad y revisar el respaldo:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh --maintenance-window
+sudo ./update.sh --maintenance-window
 ```
 
 Los comandos siguientes se conservan solo como referencia histórica; no deben

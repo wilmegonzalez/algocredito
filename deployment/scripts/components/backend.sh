@@ -1,85 +1,7 @@
 # shellcheck shell=bash
-# Componente backend (API Node.js). Lo usan deploy.sh y rollback.sh.
-#
-# Un release de backend es un artifact (dist, package.json, package-lock.json
-# y catálogo de permisos) más sus dependencias de producción, instaladas en el
-# servidor con `npm ci --omit=dev` por la identidad de compilación. Vive en
-# backend/releases/<id>/ con su .release.json dentro (lo lee runtime-info).
-# Se valida entero —dependencias, configuración y esquema— antes de mover
-# backend/current; si el health check falla después, se vuelve solo al
-# anterior. No compila Angular ni ejecuta migraciones.
-
-backend_source_hash() {
-  app_release_component_hash "$PROJECT_ROOT/backend"
-}
-
-backend_require_source() {
-  [[ -f "$PROJECT_ROOT/backend/package-lock.json" ]] \
-    || fail "Fuente incompleta: $PROJECT_ROOT/backend/package-lock.json"
-}
-
-# El backend, y lo que sus pruebas leen para comprobar que código, esquema e
-# interfaz no se contradigan: las migraciones (sin el baseline binario, que
-# ninguna prueba necesita), el código Angular y los scripts de despliegue.
-backend_stage() {
-  install -d -o "$BUILD_USER" -g "$BUILD_GROUP" -m 0750 \
-    "$STAGING_ROOT/backend" "$STAGING_ROOT/frontend/src" \
-    "$STAGING_ROOT/database" "$STAGING_ROOT/deployment"
-  rsync -a --delete "${APP_SOURCE_RSYNC_EXCLUDES[@]}" \
-    "$PROJECT_ROOT/backend/" \
-    "$STAGING_ROOT/backend/"
-  # Si el frontend también se compila ya está entero en el staging.
-  [[ -f "$STAGING_ROOT/frontend/package-lock.json" ]] || {
-    rsync -a --delete "$PROJECT_ROOT/frontend/src/" "$STAGING_ROOT/frontend/src/"
-    cp -p "$PROJECT_ROOT/frontend/package.json" "$STAGING_ROOT/frontend/package.json"
-  }
-  rsync -a \
-    --exclude '*.backup' --exclude 'archive/' --exclude '*.dump' \
-    --exclude .DS_Store --exclude .git \
-    "$PROJECT_ROOT/database/" \
-    "$STAGING_ROOT/database/"
-  rsync -a --delete \
-    "$PROJECT_ROOT/deployment/" \
-    "$STAGING_ROOT/deployment/"
-}
-
-# Instala un artifact verificado como backend/releases/<id>, sin activarlo.
-backend_install_release() {
-  local artifact="$1" release_id="$2" releases release
-  releases="$(app_layout_releases backend)"
-  release="$releases/$release_id"
-  if app_layout_release_ready backend "$release"; then
-    echo "Backend $release_id ya existe; se reutiliza tras validarlo."
-    COMPONENT_RELEASE="$release"
-    return 0
-  fi
-  rm -rf -- "$release"
-  INCOMING_DIR="$releases/.incoming-$release_id-$$"
-  app_artifact_extract "$artifact" backend "$INCOMING_DIR"
-  [[ -f "$INCOMING_DIR/dist/server.js" && -f "$INCOMING_DIR/package-lock.json" ]] \
-    || fail "El artifact de backend no trae dist/server.js y package-lock.json."
-  [[ ! -e "$INCOMING_DIR/node_modules" ]] \
-    || fail "El artifact de backend trae node_modules; se instalan en el servidor."
-
-  # `npm ci` descarga y escribe código de terceros: lo hace la identidad de
-  # compilación, que no lee el entorno ni los documentos de la aplicación.
-  chown -R "$BUILD_USER:$BUILD_GROUP" "$INCOMING_DIR"
-  sudo -u "$BUILD_USER" env \
-    HOME="$BUILD_ROOT" \
-    npm_config_cache="$BUILD_ROOT/npm-cache" \
-    CI=true \
-    /bin/bash -c 'source "$1"; app_release_install_backend_dependencies "$2"' \
-    _ "$SCRIPT_DIR/lib/release.sh" "$INCOMING_DIR"
-
-  app_component_write_metadata backend "$artifact" "$INCOMING_DIR/.release.json"
-  chown -R "root:$APP_GROUP" "$INCOMING_DIR"
-  app_release_harden_backend "$INCOMING_DIR"
-  touch "$INCOMING_DIR/.ready"
-  chmod 0640 "$INCOMING_DIR/.ready"
-  mv -- "$INCOMING_DIR" "$release"
-  INCOMING_DIR=""
-  COMPONENT_RELEASE="$release"
-}
+# Backend (API Node.js) del release activo: que esté completo, que su
+# configuración cargue, que el esquema sea compatible y que responda sano.
+# Lo usan update.sh y rollback.sh.
 
 # Lo mínimo para que el proceso pueda arrancar, antes de mover current: sin
 # esto systemd reintentaba en bucle —se contaron 806 veces— con el servicio
@@ -116,7 +38,7 @@ backend_validate_env() {
 # El manifest del backend declara minimumSchemaVersion..maximumSchemaVersion;
 # aquí se lee la versión aplicada en schema_migrations (solo lectura) y se
 # decide antes de instalar o mover nada. Nunca migra: si falta esquema, lo dice
-# y pide `deploy.sh database` o `deploy.sh all`.
+# y pide el paquete que las trae.
 backend_require_schema_compatible() {
   local minimum="$1" maximum="$2" applied verdict
   applied="$(platform_postgresql_schema_version)"
@@ -126,10 +48,7 @@ backend_require_schema_compatible() {
       echo "Esquema $(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied")." ;;
     NEEDS_DATABASE)
       fail "Backend incompatible: $(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied").
-  No se aplican migraciones desde un despliegue de backend. Primero:
-    sudo $SCRIPT_DIR/deploy.sh database <artifact-de-base>
-  o todo junto desde el árbol de fuentes:
-    sudo $SCRIPT_DIR/deploy.sh all" ;;
+  Actualiza con el paquete que trae esas migraciones: sudo ./update.sh" ;;
     BACKEND_TOO_OLD)
       fail "Backend incompatible: $(app_schema_explain "$verdict" "$minimum" "$maximum" "$applied").
   No se activa un backend que no conoce el esquema actual." ;;
@@ -158,32 +77,6 @@ backend_restart_and_wait() {
     sleep "${APP_API_HEALTH_INTERVAL:-5}"
   done
   return 1
-}
-
-# Activa un backend: mueve current, reinicia y exige health check. Si el nuevo
-# no queda sano, vuelve al anterior, reinicia y comprueba que se recuperó.
-backend_activate() {
-  local release="$1" before
-  backend_require_complete "$release"
-  before="$(app_layout_current backend)"
-  app_layout_activate backend "$release"
-  BACKEND_ACTIVATED=true
-  if backend_restart_and_wait; then
-    echo "Backend ${release##*/} activo y sano."
-    return 0
-  fi
-  echo "El backend nuevo no superó el health check. Volviendo al anterior..." >&2
-  if [[ -z "$before" ]]; then
-    ROLLBACK_RESULT="failed_manual_intervention"
-    fail "El backend ${release##*/} no arrancó y no hay uno anterior al que volver."
-  fi
-  app_layout_restore backend "$before"
-  if backend_restart_and_wait; then
-    ROLLBACK_RESULT="backend_restored"
-    fail "El backend ${release##*/} no superó el health check; se recuperó ${before##*/}, que responde sano."
-  fi
-  ROLLBACK_RESULT="failed_manual_intervention"
-  fail "El backend ${release##*/} falló y ${before##*/} tampoco arrancó. INDETERMINADO: revisa journalctl -u ${APP_SLUG}-api."
 }
 
 # ---------------------------------------------------------------------------

@@ -32,7 +32,7 @@
       </select>
     </label>
     <label>Fecha<input type="date" name="expenseDate" [(ngModel)]="expenseForm.businessDate"></label>
-    <label class="full">Descripción<input name="expenseDescription" [(ngModel)]="expenseForm.description" maxlength="500"></label>
+    <label class="full">Descripción<input name="expenseDescription" [(ngModel)]="expenseForm.description" [minlength]="descriptionMin" maxlength="500"></label>
     <label>Cuenta de gasto o activo
       <select name="expenseAccount" [(ngModel)]="expenseForm.expenseAccountId">
         <option value="">Selecciona</option>
@@ -75,7 +75,7 @@
         </select>
       </label>
     }
-    <button class="button primary" type="button" [disabled]="busy || !expenseForm.description || !expenseForm.baseAmount || !expenseForm.expenseAccountId || (paymentMode==='PENDING' ? !expenseForm.payableAccountId : !expenseForm.paidFromBankAccountId)" (click)="saveExpense()">Registrar gasto</button>
+    <button class="button primary" type="button" [disabled]="busy || expenseForm.description.trim().length < descriptionMin || !expenseForm.baseAmount || !expenseForm.expenseAccountId || (paymentMode==='PENDING' ? !expenseForm.payableAccountId : !expenseForm.paidFromBankAccountId)" (click)="saveExpense()">Registrar gasto</button>
   </div>
   <div class="table-wrap"><table class="data-table"><thead><tr><th>FECHA</th><th>CONCEPTO</th><th>IMPORTE NETO</th><th>ESTADO</th><th>PAGO</th></tr></thead>
     <tbody>@for (expense of expenses; track expense.id) {

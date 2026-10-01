@@ -177,6 +177,7 @@ for file in $(ls "$DATABASE_DIR" | sed -nE 's/^(algocredito_upgrade_([0-9]{3})_.
 done
 "${PSQL[@]}" -q 2>/dev/null <<SQL || fail "no se pudieron renovar los privilegios runtime."
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO app_runtime;
 REVOKE UPDATE, DELETE ON accounting_periods FROM app_runtime;
 REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions FROM app_runtime;

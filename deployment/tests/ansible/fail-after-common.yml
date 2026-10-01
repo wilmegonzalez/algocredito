@@ -8,15 +8,12 @@
     app_slug: "{{ test_app_slug }}"
     app_app_user: "{{ test_app_slug }}"
     app_app_group: "{{ test_app_slug }}"
-    app_build_user: "{{ test_app_slug }}-build"
-    app_build_group: "{{ test_app_slug }}-build"
     app_config_root: "/etc/{{ test_app_slug }}"
     app_app_root: "/opt/{{ test_app_slug }}"
     app_storage_root: "/var/lib/{{ test_app_slug }}"
     app_log_root: "/var/log/{{ test_app_slug }}"
     app_backup_root: "/var/backups/{{ test_app_slug }}"
     app_scripts_root: "/usr/local/lib/{{ test_app_slug }}"
-    app_build_root: "/var/lib/{{ test_app_slug }}-build"
     app_manage_firewall: false
     app_ssh_port: 22
     app_manage_swap: true

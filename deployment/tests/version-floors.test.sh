@@ -66,10 +66,10 @@ for engine in "$node_engine_backend" "$node_engine_frontend"; do
 done
 pass "ambos package.json fijan Node.js $APP_NODE_MAJOR_FLOOR"
 
-# Los guiones del instalador traen 24 como valor por omisión en cuatro sitios.
+# Los guiones del instalador traen 24 como valor por omisión en tres sitios.
 # No se refactorizan para leer esta librería —tocar el instalador por estética
 # tiene su propio riesgo— pero sí se comprueba que ninguno se quede atrás.
-for script in install.sh deploy.sh verify-installation.sh; do
+for script in install.sh status.sh verify-installation.sh; do
   grep -Eq "node-major[^0-9]*$APP_NODE_MAJOR_FLOOR|NODE_MAJOR[^0-9]*$APP_NODE_MAJOR_FLOOR|printf '$APP_NODE_MAJOR_FLOOR'" "$SCRIPTS/$script" \
     || fail "$script no usa $APP_NODE_MAJOR_FLOOR como versión de Node por omisión."
 done

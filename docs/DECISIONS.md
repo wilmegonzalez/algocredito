@@ -54,6 +54,10 @@ cerrada en el script. Diagnósticos históricos 037, 038 y 041 usan tablas
 temporales no persistentes. Antes de v82 la columna checksum no existe; a
 partir de v82 se sellan archivos ejecutados y los ya aplicados sin huella
 quedan marcados como observados.
+Una migración publicada que no cumple una regla introducida después (por
+ejemplo, la reejecución de la 141) no se reescribe: queda exenta en la prueba
+por su SHA-256 exacto, no por nombre, y cualquier corrección va en una
+migración nueva. Así una base que ya la registró nunca la rechaza por huella.
 Verificaciones históricas hasta v136 solo se ejecutan sobre el esquema final:
 algunas fueron escritas para versiones posteriores o quedaron obsoletas.
 Desde v137 cada nueva verificación corre inmediatamente después de su SQL,
@@ -83,29 +87,40 @@ precios). El catálogo de venta nunca concede módulos ni límites: eso lo hace 
 entitlement confirmado. Contratar o cambiar de plan confirma el catálogo con
 AlgoBack en el momento.
 
-## D-010 Artifacts y releases independientes por componente
+## D-010 Un paquete de release compilado una vez, sin etiquetas de Git
 
-Frontend, backend, database y deployment se empaquetan por separado
-(`build-artifact.sh`: tar.gz determinista, `.sha256`, `ARTIFACT.json`; backend
-sin node_modules, instalados en el servidor con `npm ci --omit=dev`). Frontend
-y backend tienen releases, `current` y `previous` propios en `/opt/<slug>` y se
-despliegan y revierten por separado; un backend que no supera el health check
-vuelve solo al anterior. La base no es un release: se respalda, se migra y se
-registra; no hay rollback de esquema. La plataforma solo la cambia
-`install.sh`. El layout anterior se adopta sin reinstalar mediante un `current`
-de compatibilidad.
-Una versión publicada es un commit con tag `v<versión>` en `origin`; el paquete
-fuente (`build-source-package.sh`) sale de ese tag y lleva el baseline, que no
-está en Git. Un tag publicado no se mueve: se publica una versión nueva.
+Las pruebas y el build se hacen una sola vez en el equipo del desarrollador
+(`package-release.sh`) y el servidor recibe un único `.tar.gz` con backend
+compilado y sus dependencias de producción ya instaladas, frontend compilado,
+migraciones con baseline y scripts. El servidor no compila, no ejecuta
+`npm ci` ni scripts de ciclo de vida, y no necesita Chromium ni usuario de
+build: menos piezas, misma huella en todos los servidores y una instalación
+que se puede hacer a mano. Por eso el empaquetado rechaza dependencias con
+código nativo o específicas de sistema operativo.
+La identidad del paquete es su contenido: `SHA256SUMS` enumera cada archivo y
+`RELEASE.json` declara el hash. La firma de publicación es opcional para no
+obligar a operadores pequeños a administrar claves; si el paquete incluye
+`RELEASE.sig`, el servidor la verifica con una clave confiada antes de usarlo.
+Sin firma, la huella detecta alteraciones accidentales, por lo que el paquete
+debe transferirse desde un origen confiable (por ejemplo, SSH). El checkout
+debe estar limpio; el commit es informativo y las etiquetas no intervienen. El
+servidor vuelve a comprobar el contenido instalado antes de activarlo o hacer
+rollback.
+En el servidor un release es una carpeta completa `/opt/<slug>/releases/<id>`;
+`current` y `previous` son enlaces y activar es un rename atómico. Aplicación
+(backend, frontend y esquema) se actualiza junta con `update.sh`; la
+plataforma solo la cambia `install.sh`. La base no es un release: se respalda,
+se migra antes de activar y no tiene rollback. El layout por componente
+anterior se adopta una vez, copiándolo, y sus rutas pasan a enlazar `current`.
 
-## D-011 Compatibilidad backend ↔ esquema declarada en el manifest
+## D-011 Compatibilidad aplicación ↔ esquema declarada en el paquete
 
-Cada backend declara `minimumSchemaVersion`/`maximumSchemaVersion` (por
-defecto la migración más alta de su código) y cada artifact su `gitCommit`
-leído de Git. `deploy.sh backend` y `rollback.sh backend` comparan ese rango con
-`schema_migrations` antes de tocar `current` y nunca migran: un backend que
-necesita esquema nuevo exige `deploy.sh database` o `all`. `deploy.sh --plan`
-es de solo lectura y la plataforma solo la aplica `install.sh`.
+`RELEASE.json` declara `minimumSchemaVersion`/`maximumSchemaVersion` (por
+defecto la migración más alta del paquete). `update.sh` rechaza un paquete más
+antiguo que la base y migra antes de activar; si falla tras migrar no vuelve
+atrás (la versión anterior no conoce el esquema) y exige corregir hacia
+delante. `rollback.sh` compara ese rango con `schema_migrations` antes de mover
+`current` y nunca migra.
 
 ## D-012 Plan de cuentas jerárquico sobre perfil versionado
 

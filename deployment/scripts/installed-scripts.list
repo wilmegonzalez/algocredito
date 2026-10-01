@@ -1,16 +1,16 @@
 # Scripts operativos que se instalan en /usr/local/lib/<slug> (0750 root:<grupo>).
-# Una sola lista para el rol Ansible (install.sh) y para `deploy.sh deployment`.
-# build-release.sh y build-artifact.sh van aparte: 0755, los ejecuta el
-# usuario de compilación.
+# Una sola lista para el rol Ansible (install.sh) y para update.sh
+# (lib/scripts.sh): los dos instalan exactamente esto.
 activate-release.sh
 backup.sh
-deploy.sh
 finalize-release.sh
+install-release.sh
 migrate.sh
 preflight.sh
 restore.sh
 rollback.sh
 status.sh
+update.sh
 verify.sh
 verify-backup-access.sh
 production-readiness.sh

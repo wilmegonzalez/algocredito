@@ -90,12 +90,6 @@
     app_db_migration_user: "{{ app_slug }}_migrator"
     app_db_backup_user: "{{ app_slug }}_backup"
 
-    # La identidad que compila. Deliberadamente fuera del grupo de la
-    # aplicación: es lo único que la separa del entorno y de los documentos.
-    app_build_user: "{{ app_slug }}-build"
-    app_build_group: "{{ app_slug }}-build"
-    app_build_root: "/var/lib/{{ app_slug }}-build"
-
     # Las tres conexiones remotas por defecto vacías. Solo se usan con
     # app_database_mode == "remote", donde las aporta el instalador; en
     # local se derivan de los roles que crea el propio playbook.

@@ -185,7 +185,18 @@ query() { "${PSQL[@]}" -Atqc "SELECT set_config('app.tenant_id','$TENANT',false)
 saldo() { query "SELECT coalesce(sum(CASE WHEN l.direction='DEBIT' THEN l.amount ELSE -l.amount END),0)::numeric(18,2)::text FROM accounting_journal_lines l JOIN accounting_chart_of_accounts a ON a.id=l.account_id JOIN accounting_journal_entries e ON e.id=l.entry_id WHERE a.code='$1' AND e.entry_kind='POSTING'"; }
 bloqueadores() { query "SELECT coalesce(string_agg(bloqueador->>'code', ',' ORDER BY bloqueador->>'code'), '') FROM jsonb_array_elements(accounting_period_blockers_124('$TENANT', (SELECT id FROM accounting_periods WHERE tenant_id='$TENANT'))) AS bloqueador"; }
 
-for file in $(ls "$DATABASE_DIR" | sed -nE 's/^(algocredito_upgrade_([0-9]{3})_.*\.sql)$/\2 \1/p' | sort -n | awk '$1 >= 128 { print $2 }'); do
+# La 128 se aplica y se reaplica sobre su propio esquema: repetirla no duplica
+# nada. Reaplicarla más tarde, sobre esquemas posteriores, no es un caso real
+# (migrate.sh nunca reejecuta una versión registrada) y chocaría con
+# vocabulario que versiones siguientes ampliaron a propósito.
+"${PSQL[@]}" -q -f "$DATABASE_DIR/algocredito_upgrade_128_cash_transit_and_legacy.sql" >/dev/null 2>"$WORK_DIR/migration.err" \
+  || { cat "$WORK_DIR/migration.err" >&2; fail "la 128 no se aplicó."; }
+antes_128="$("${PSQL[@]}" -Atqc "SELECT set_config('app.tenant_id','$TENANT',false); SELECT count(*) FROM accounting_journal_entries" | tail -1)"
+"${PSQL[@]}" -q -f "$DATABASE_DIR/algocredito_upgrade_128_cash_transit_and_legacy.sql" >/dev/null 2>"$WORK_DIR/migration.err" \
+  || { cat "$WORK_DIR/migration.err" >&2; fail "reaplicar la 128 falló."; }
+[[ "$("${PSQL[@]}" -Atqc "SELECT set_config('app.tenant_id','$TENANT',false); SELECT count(*) FROM accounting_journal_entries" | tail -1)" == "$antes_128" ]] \
+  || fail "reaplicar la 128 duplicó asientos."
+for file in $(ls "$DATABASE_DIR" | sed -nE 's/^(algocredito_upgrade_([0-9]{3})_.*\.sql)$/\2 \1/p' | sort -n | awk '$1 >= 129 { print $2 }'); do
   "${PSQL[@]}" -q -f "$DATABASE_DIR/$file" >/dev/null 2>"$WORK_DIR/migration.err" \
     || { cat "$WORK_DIR/migration.err" >&2; fail "$file no se aplicó."; }
 done
@@ -193,6 +204,7 @@ done
 # migrate.sh: la 128 crea una tabla que antes no existía.
 "${PSQL[@]}" -q 2>/dev/null <<SQL || fail "no se pudieron renovar los privilegios runtime."
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO app_runtime;
 REVOKE UPDATE, DELETE ON accounting_periods FROM app_runtime;
 REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions FROM app_runtime;
@@ -283,10 +295,6 @@ for version in 120 121 122 124 125 126 127 128; do
       || { tail -3 "$WORK_DIR/verify.err" >&2; fail "verify $version falló."; }
   done
 done
-antes="$(query "SELECT count(*) FROM accounting_journal_entries")"
-"${PSQL[@]}" -q -f "$DATABASE_DIR/algocredito_upgrade_128_cash_transit_and_legacy.sql" >/dev/null \
-  || fail "reaplicar la 128 falló."
-[[ "$(query "SELECT count(*) FROM accounting_journal_entries")" == "$antes" ]] || fail "reaplicar la 128 duplicó asientos."
 [[ "$("${PSQL[@]}" -Atqc "SELECT count(*) FROM pg_class WHERE relname IN ('accounting_events','accounting_journal_entries','cash_legacy_regularizations') AND relforcerowsecurity")" == "3" ]] \
   || fail "la RLS forzada dejó de estar activa."
 info "Verificaciones 120–128 en solo lectura, reaplicación idempotente y RLS forzada intacta."

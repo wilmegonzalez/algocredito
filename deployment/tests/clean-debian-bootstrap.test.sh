@@ -86,7 +86,7 @@ NODESOURCE_APT_ROOT="$apt_root" "$SCRIPTS/normalize-nodesource.sh" --node-major 
 pass "NodeSource queda único y rerun no cambia nada"
 
 # 4 GB RAM sin swap: instalación administrada continúa con plan explícito;
-# desactivarla bloquea antes del build.
+# desactivarla bloquea antes de instalar.
 meminfo="$WORK/meminfo"
 printf 'MemTotal:       4194304 kB\nSwapTotal:             0 kB\n' >"$meminfo"
 PREFLIGHT_MANAGE_SWAP=true APP_PREFLIGHT_SELFTEST=1 \
@@ -101,7 +101,7 @@ if PREFLIGHT_MANAGE_SWAP=false APP_PREFLIGHT_SELFTEST=1 \
   fail "preflight aceptó VM pequeña sin swap y sin gestión automática."
 fi
 grep -q 'MANAGE_SWAP=true' "$WORK/preflight-fail" || fail "mensaje de swap no es accionable."
-pass "VM de 4 GB se resuelve o bloquea antes del build"
+pass "VM de 4 GB se resuelve o bloquea antes de instalar"
 
 # Bootstrap incompleto: primer apt install falla; segundo intento continúa sin
 # limpieza manual. Los binarios posteriores están simulados porque esta prueba

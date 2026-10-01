@@ -7,28 +7,30 @@
 #         y entonces fallar por un servicio deshabilitado que se podía haber
 #         mirado antes. El rollback devuelve la aplicación; la base ya no.
 #   P1.4  El mensaje de fallo no distinguía qué había quedado tocado.
-#   P1.5  El build corría con la identidad de la aplicación, que puede leer el
-#         entorno con la credencial de PostgreSQL y los documentos privados.
+#   P1.5  El build corría en el servidor, con npm ejecutando código de terceros
+#         cerca del entorno con la credencial de PostgreSQL y los documentos
+#         privados. Hoy no se compila en el servidor: el paquete llega hecho.
 #   P1.6  Un chmod recursivo entraba en node_modules y quitaba el bit de
 #         ejecución que npm había puesto a propósito.
 #   P1.7  install.sh escribía la versión 1.0.0 fija.
-#   P1.8  `--version` podía nombrar un release con un número que no era el del
-#         código que llevaba dentro.
-#   P1.9  El staging de pruebas debe llevar siempre el contenido de database.
+#   P1.8  El nombre de un release podía no corresponder a lo que llevaba dentro.
+#         Hoy su id es la versión de package.json más la huella del contenido.
+#   P1.9  Las pruebas del backend deben llevar siempre el contenido de database.
 #   P1.10 package-lock.json declaraba una versión distinta de package.json.
 set -Eeuo pipefail
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
 SCRIPTS="$REPO_ROOT/deployment/scripts"
-DEPLOY_SCRIPT="$SCRIPTS/deploy.sh"
-# deploy.sh orquesta y el trabajo de cada parte vive en components/, platform/
-# y lib/release.sh. Las comprobaciones de contenido miran el conjunto, con
-# deploy.sh primero para que las de orden sigan leyendo el orquestador.
-DEPLOY="$(mktemp "${TMPDIR:-/tmp}/deploy-stack.XXXXXX")"
-cat "$DEPLOY_SCRIPT" "$SCRIPTS/lib/release.sh" "$SCRIPTS"/components/*.sh "$SCRIPTS"/platform/*.sh > "$DEPLOY"
+UPDATE_SCRIPT="$SCRIPTS/update.sh"
+# update.sh orquesta y el trabajo de cada parte vive en install-release.sh,
+# components/, platform/ y lib/. Las comprobaciones de contenido miran el
+# conjunto, con update.sh primero.
+DEPLOY="$(mktemp "${TMPDIR:-/tmp}/update-stack.XXXXXX")"
+cat "$UPDATE_SCRIPT" "$SCRIPTS/install-release.sh" "$SCRIPTS/lib/release.sh" "$SCRIPTS/lib/package.sh" \
+  "$SCRIPTS"/components/*.sh "$SCRIPTS"/platform/*.sh > "$DEPLOY"
 INSTALL="$SCRIPTS/install.sh"
-BUILD="$SCRIPTS/build-release.sh"
+PACKAGE="$SCRIPTS/package-release.sh"
 PREFLIGHT="$SCRIPTS/preflight.sh"
 VERIFY="$SCRIPTS/verify-installation.sh"
 ROL="$REPO_ROOT/deployment/ansible/roles/algocredito/tasks/main.yml"
@@ -106,46 +108,35 @@ grep -q 'nginx -t' "$PREFLIGHT" \
 # ===========================================================================
 # P1.4 — el mensaje de fallo dice qué quedó tocado.
 # ===========================================================================
-grep -q 'SCHEMA_VERSION_AFTER_FAILURE' "$DEPLOY" \
+grep -q 'SCHEMA_VERSION_AFTER' "$UPDATE_SCRIPT" \
   || fail "el mensaje de fallo no determina la versión posterior de la base."
-grep -q 'Consulta el resumen root-only de migrate.sh' "$DEPLOY" \
-  || fail "el mensaje de fallo no enlaza el resumen verificable."
-grep -q 'nunca se activó' "$DEPLOY" \
+grep -q 'restore.sh --test' "$UPDATE_SCRIPT" \
+  || fail "el mensaje de fallo no dice cómo comprobar el respaldo."
+grep -q 'sin cambios, sigue en servicio' "$UPDATE_SCRIPT" \
   || fail "el mensaje de fallo no distingue si el release llegó a activarse."
 
 # Y no puede recomendar comandos que no existen.
 while read -r invocado; do
   [[ -f "$SCRIPTS/$invocado" ]] \
     || fail "el mensaje de fallo recomienda $invocado, que no existe."
-done < <(grep -oE '\$SCRIPT_DIR/[a-z-]+\.sh' "$DEPLOY" | sed 's#.*/##' | sort -u)
+done < <(grep -oE '\$(SCRIPT_DIR|APP_LIB_DIR)/[a-z-]+\.sh' "$DEPLOY" | sed 's#.*/##' | sort -u)
 
 # ===========================================================================
-# P1.5 — compilar y ejecutar son identidades distintas.
+# P1.5 — el servidor no ejecuta npm ni código de terceros al instalar.
 # ===========================================================================
+# Las dependencias de producción se resuelven al empaquetar, sin scripts de
+# ciclo de vida, y el empaquetado se detiene si alguna los necesita.
+grep -q 'npm ci --omit=dev --ignore-scripts' "$SCRIPTS/lib/release.sh" \
+  || fail "las dependencias de producción se instalan ejecutando sus scripts."
+grep -q 'hasInstallScript' "$PACKAGE" \
+  || fail "package-release.sh no rechaza dependencias con scripts de instalación."
+for servidor in "$UPDATE_SCRIPT" "$SCRIPTS/install-release.sh" "$SCRIPTS/activate-release.sh" "$ROL"; do
+  if grep -vE '^\s*#' "$servidor" | grep -qE '\bnpm (ci|install|run|test)\b'; then
+    fail "$(basename "$servidor") ejecuta npm en el servidor."
+  fi
+done
 grep -q 'APP_BUILD_USER' "$SCRIPTS/lib/identity.sh" \
-  || fail "no existe una identidad de compilación separada."
-
-grep -q 'sudo -u "\$BUILD_USER"' "$DEPLOY" \
-  || fail "deploy.sh sigue compilando con la identidad de la aplicación."
-if grep -q 'sudo -u "\$APP_USER".*build-release' "$DEPLOY"; then
-  fail "deploy.sh sigue invocando el build como el usuario de la aplicación."
-fi
-
-grep -q 'become_user: "{{ app_build_user }}"' "$ROL" \
-  || fail "el playbook sigue compilando con la identidad de la aplicación."
-
-# Lo que da la protección: NO estar en el grupo de la aplicación.
-BLOQUE_USUARIO="$(awk '/- name: Crear usuario de compilación/,/^$/' "$COMUN")"
-[[ -n "$BLOQUE_USUARIO" ]] || fail "el playbook no crea el usuario de compilación."
-if grep -qE '^\s+groups:' <<< "$BLOQUE_USUARIO"; then
-  fail "al usuario de compilación se le añaden grupos secundarios; podría entrar en el de la aplicación."
-fi
-grep -q 'app_app_group in app_build_groups' "$COMUN" \
-  || fail "no se comprueba que el usuario de compilación quede fuera del grupo de la aplicación."
-
-# El área de compilación no puede ser la del usuario de la aplicación.
-grep -q 'WORK_DIR="$(mktemp -d "$APP_BUILD_DIR' "$BUILD" \
-  || fail "el área de compilación sigue dentro del estado de la aplicación."
+  && fail "vuelve a existir una identidad de compilación en el servidor."
 
 # El entorno sigue cerrado: si alguien lo abriera, la separación no serviría.
 grep -qE 'mode:\s*"0640"' <<< "$(awk '/dest: "\{\{ app_env_file \}\}"/,/notify/' "$ROL")" \
@@ -186,26 +177,29 @@ MODO_DIST="$(stat -f '%Lp' "$TRABAJO/backend/dist/app.js" 2>/dev/null \
 if grep -q 'RELEASE_ID="1\.0\.0-' "$INSTALL"; then
   fail "install.sh sigue escribiendo la versión 1.0.0 fija."
 fi
-grep -q 'app_require_consistent_version' "$INSTALL" \
-  || fail "install.sh no lee la versión real del código."
+grep -q 'app_package_field "$PROJECT_ROOT" version' "$INSTALL" \
+  || fail "install.sh no lee la versión del paquete."
+grep -q 'app_require_consistent_version' "$PACKAGE" \
+  || fail "package-release.sh no valida que la versión sea consistente."
 grep -q 'app_require_consistent_version' "$SCRIPTS/build-artifact.sh" \
   || fail "build-artifact.sh no valida que la versión sea consistente."
-# `--version` es opcional y no estricta, pero la metadata tiene que impedir
-# que el número mienta sin dejar rastro.
-grep -q 'app_warn_release_label' "$DEPLOY" \
-  || fail "--version no avisa cuando la etiqueta no corresponde al código."
-grep -qE '^\s*--version\)' "$DEPLOY" \
-  || fail "deploy.sh ya no acepta --version."
-grep -q 'REQUESTED_VERSION=""' "$DEPLOY" \
-  || fail "--version dejó de ser opcional."
+# El id del release es la versión más la huella del contenido, y se comprueba
+# al instalar: no se puede poner un nombre que no corresponda.
+grep -q 'no corresponde al contenido' "$SCRIPTS/lib/package.sh" \
+  || fail "un releaseId que no corresponde al contenido no se detecta."
+# Ninguna etiqueta de Git decide qué se instala.
+if grep -vE '^\s*#' "$PACKAGE" "$INSTALL" "$UPDATE_SCRIPT" | grep -qE 'git (tag|describe|ls-remote|fetch)|refs/tags'; then
+  fail "el empaquetado o la instalación dependen de etiquetas de Git."
+fi
 
 # `.release.json` conserva lo necesario para saber qué hay desplegado.
-METADATA="$(awk '/^payload = \{/,/^\}/' "$SCRIPTS/lib/artifact.sh")"
-for campo in packageVersion frontendVersion releaseId sourceHash schemaVersion artifactSha256 builtAt deployedBy; do
+METADATA="$(awk '/^keys = \(/,/^PY$/' "$SCRIPTS/install-release.sh")"
+for campo in version releaseId schemaVersion minimumSchemaVersion maximumSchemaVersion gitCommit builtAt \
+             packageVersion deployedAt origin; do
   grep -q "\"$campo\"" <<< "$METADATA" \
     || fail ".release.json no registra $campo."
 done
-grep -q '\.release\.json' "$ROL" \
+grep -q 'install-release.sh' "$ROL" \
   || fail "una instalación limpia no escribe .release.json; el backend informaría 1.0.0."
 
 # La librería de versiones, ejercitada de verdad sobre el repositorio.
@@ -304,16 +298,16 @@ for vecino in '"$SOURCE_ROOT/database/" "$WORK_DIR/src/database/"' \
   grep -qF "$vecino" <<< "$COPIA_BACKEND" \
     || fail "las pruebas del backend se compilarían sin $vecino."
 done
-# Y lo que no se despliega no se toca: cada componente tiene su release, y
-# build-release.sh no lee releases anteriores.
-if grep -q 'PREVIOUS_RELEASE' "$BUILD"; then
-  fail "build-release.sh lee el release anterior; como usuario de compilación no puede."
+# Y un release nuevo se compone solo del paquete: install-release.sh no copia
+# nada del release anterior.
+if grep -vE '^\s*#' "$SCRIPTS/install-release.sh" | grep -qE 'current|previous|PREVIOUS'; then
+  fail "install-release.sh mezcla el release nuevo con el anterior."
 fi
 
 # ===========================================================================
 # P2.2 — el catálogo de permisos viaja con la release.
 #
-# deploy.sh comparaba `backend/src/core/security/permissions.ts` entre release
+# El despliegue comparaba `backend/src/core/security/permissions.ts` entre release
 # nuevo y anterior. La release **no lleva src/**, así que las dos lecturas
 # fallaban siempre y el aviso no se imprimió nunca: código muerto con forma de
 # función.
@@ -324,14 +318,14 @@ EXTRACTOR="$SCRIPTS/lib/extract-permissions.js"
 grep -q 'extract-permissions.js' "$SCRIPTS/build-artifact.sh" \
   || fail "build-artifact.sh no extrae el catálogo de permisos."
 grep -q '\.permissions\.json' "$DEPLOY" \
-  || fail "deploy.sh no lee el catálogo de permisos de la release."
+  || fail "update.sh no lee el catálogo de permisos de la release."
 if grep -q 'permissions\.ts' <<< "$(grep -vE '^\s*#' "$DEPLOY")"; then
-  fail "deploy.sh sigue leyendo permissions.ts, que no viaja con la release."
+  fail "update.sh sigue leyendo permissions.ts, que no viaja con la release."
 fi
 
-# Un despliegue no puede repartir permisos por su cuenta.
+# Una actualización no puede repartir permisos por su cuenta.
 if grep -vE '^\s*#' "$DEPLOY" | grep -qiE 'INSERT INTO role_permissions|GRANT.*permission'; then
-  fail "deploy.sh asigna permisos automáticamente; debe limitarse a avisar."
+  fail "update.sh asigna permisos automáticamente; debe limitarse a avisar."
 fi
 
 # El extractor, ejercitado de verdad sobre los cuatro casos.
@@ -481,10 +475,12 @@ info "el archivo de respuestas aporta valores y tiene prioridad sobre install.co
 # El API arrancaba y moría con «Cannot find module .../dotenv/config», que es
 # lo que Node dice cuando no puede leer, no solo cuando no existe.
 # ===========================================================================
-# La instalación y el despliegue comparten la implementación: el rol llama a
-# finalize-release.sh, que usa lib/release.sh igual que deploy.sh.
-grep -q 'finalize-release.sh' "$ROL" \
-  || fail "el rol no usa finalize-release.sh: su node_modules quedaría sin lectura de grupo."
+# La instalación y la actualización comparten la implementación: las dos
+# pasan por install-release.sh, que llama a finalize-release.sh (lib/release.sh).
+grep -q 'install-release.sh' "$ROL" \
+  || fail "el rol no instala con install-release.sh: su node_modules quedaría sin lectura de grupo."
+grep -q '"$SCRIPT_DIR/finalize-release.sh" "$PARTIAL"' "$SCRIPTS/install-release.sh" \
+  || fail "install-release.sh no usa finalize-release.sh: node_modules quedaría sin lectura de grupo."
 grep -q 'lib/release.sh' "$SCRIPTS/finalize-release.sh" \
   || fail "finalize-release.sh no carga lib/release.sh."
 for archivo in "$DEPLOY" "$SCRIPTS/lib/release.sh"; do
@@ -530,4 +526,4 @@ modo() { stat -f '%Lp' "$1" 2>/dev/null || stat -c '%a' "$1"; }
 rm -rf "$NM"
 info "node_modules: el grupo lee, los binarios conservan ejecución, los datos no la ganan."
 
-printf 'OK: preflight alineado, identidades separadas, node_modules intacto y versión coherente.\n'
+printf 'OK: preflight alineado, sin compilar en el servidor, node_modules intacto y versión coherente.\n'

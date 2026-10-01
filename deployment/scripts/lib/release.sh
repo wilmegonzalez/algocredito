@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Utilidades de release compartidas por deploy.sh y sus componentes.
+# Utilidades de release compartidas por install-release.sh, update.sh y sus módulos.
 #
 # Un release es un directorio inmutable en releases/ con tres partes:
 # backend/, frontend/ y database/. `current` apunta a uno completo. Un
@@ -67,24 +67,6 @@ try:
 except (FileNotFoundError, json.JSONDecodeError, OSError):
     value = None
 print("-" if value in (None, "") else value)
-PY
-}
-
-# Commit del que salió un paquete fuente (build-source-package.sh), para un
-# árbol que no es repositorio Git. Lo escribió Git al empaquetar; aquí solo se
-# lee. Vacío si no hay paquete o el valor no es un commit completo.
-app_source_package_commit() {
-  python3 - "$1/deployment/SOURCE_PACKAGE.json" <<'PY' 2>/dev/null || true
-import json
-import re
-import sys
-
-try:
-    with open(sys.argv[1], encoding="utf-8") as stream:
-        value = json.load(stream).get("gitCommit") or ""
-except (FileNotFoundError, json.JSONDecodeError, OSError, AttributeError):
-    value = ""
-print(value if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) else "")
 PY
 }
 
@@ -211,16 +193,24 @@ app_release_missing_backend_dependencies() {
 # ---------------------------------------------------------------------------
 # Huella de la plataforma: lo que aplica install.sh (Ansible, plantillas de
 # Nginx y systemd, entornos). install.sh la registra al terminar en
-# /opt/<slug>/shared/platform.json; `deploy.sh --plan` la compara con la del
+# /opt/<slug>/shared/platform.json; update.sh la compara con la del
 # árbol que se va a desplegar para decir si hay cambios de plataforma
 # pendientes. Nunca aplica nada: la plataforma solo la cambia install.sh.
 # ---------------------------------------------------------------------------
 app_platform_hash() {
   local deployment_dir="$1" part
-  for part in ansible nginx systemd env; do
-    [[ -d "$deployment_dir/$part" ]] || continue
-    printf '%s %s\n' "$part" "$(app_release_component_hash "$deployment_dir/$part")"
-  done | sha256sum | awk '{ print $1 }'
+  {
+    for part in ansible nginx systemd; do
+      [[ -d "$deployment_dir/$part" ]] || continue
+      printf '%s %s\n' "$part" "$(app_release_component_hash "$deployment_dir/$part")"
+    done
+    # De env/ solo las plantillas: install.conf y las respuestas del operador
+    # pueden vivir ahí y no son plataforma.
+    if [[ -d "$deployment_dir/env" ]]; then
+      printf 'env %s\n' "$(cd "$deployment_dir/env" && find . -type f \( -name '*.j2' -o -name '*.example' \) -print0 \
+        | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{ print $1 }')"
+    fi
+  } | sha256sum | awk '{ print $1 }'
 }
 
 app_platform_record() {

@@ -212,7 +212,9 @@ info "b. segunda pasada: ledger y extensión idénticos."
 use_database heredada
 DB=heredada admin -c 'CREATE EXTENSION pg_stat_statements'
 run_migrate "$WORK_DIR/c1.out"
-[[ $MIGRATE_STATUS -eq 65 && "$(failed_stage)" == fresh_install_policy_rejected ]] \
+# Objetos sin ledger que no son la v1 canónica: migrate.sh los rechaza como
+# esquema heredado no reconocido (D-007), nunca restaura encima.
+[[ $MIGRATE_STATUS -eq 65 && "$(failed_stage)" == legacy_schema_unrecognized ]] \
   || fail "la base con extensión previa debía rechazarse (salió $MIGRATE_STATUS, $(failed_stage))."
 [[ "$(role_postgresql_cleanup)" == retirada ]] || fail "el retiro no actuó sobre la base heredada."
 run_migrate "$WORK_DIR/c2.out"
@@ -226,10 +228,10 @@ use_database ajena
 DB=ajena admin -c 'CREATE TABLE public.ajena (id int)'
 [[ -z "$(role_postgresql_cleanup)" ]] || fail "el retiro actuó sobre una base sin la extensión."
 run_migrate "$WORK_DIR/d.out"
-[[ $MIGRATE_STATUS -eq 65 && "$(failed_stage)" == fresh_install_policy_rejected ]] \
+[[ $MIGRATE_STATUS -eq 65 && "$(failed_stage)" == legacy_schema_unrecognized ]] \
   || fail "un objeto arbitrario en public no se rechazó (salió $MIGRATE_STATUS, $(failed_stage))."
 [[ "$(DB=ajena admin -c "SELECT to_regclass('public.ajena') IS NOT NULL")" == t ]] \
   || fail "algo retiró el objeto ajeno."
-info "d. objeto arbitrario en public: sigue rechazado como fresh_install_policy_rejected."
+info "d. objeto arbitrario en public: sigue rechazado como esquema no reconocido."
 
 echo "OK: pg_stat_statements se crea tras el baseline; la instalación nueva no se rechaza y repetir no cambia nada."

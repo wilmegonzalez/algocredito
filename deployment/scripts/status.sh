@@ -17,7 +17,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/platform/certificate
 
 APP_ROOT="${APP_ROOT:-$APP_OPT_DIR}"
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
-DEPLOY_HISTORY="${DEPLOY_HISTORY:-$APP_LOG_DIR/deployments.jsonl}"
+DEPLOY_HISTORY="${DEPLOY_HISTORY:-$APP_LOG_DIR/updates.jsonl}"
 EXIT_CODE=0
 
 ok() {
@@ -111,71 +111,52 @@ estado_layout="$(app_layout_state)"
 esquema_aplicado="$(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atqc \
   'SELECT coalesce(max(version),0) FROM schema_migrations' 2>/dev/null || true)"
 
-# Frontend y backend: qué release está activo de cada uno, de qué commit y
-# cuándo se desplegó. Van por separado porque se despliegan por separado.
-for componente in frontend backend; do
-  seccion "${componente^^}"
-  case "$estado_layout" in
-    component)
-      activo="$(app_layout_current "$componente")"
-      anterior="$(app_layout_previous "$componente")"
-      manifiesto="$(app_layout_metadata_path "$componente" "$activo")"
-      ;;
-    legacy)
-      activo="$(app_layout_legacy_release)"
-      anterior="$(readlink -f "$APP_ROOT/previous" 2>/dev/null || true)"
-      manifiesto="$activo/.release.json"
-      campo "layout" "anterior (release compuesta); el próximo deploy o rollback lo adopta"
-      ;;
-    *) activo=""; anterior=""; manifiesto="" ;;
-  esac
-  if [[ -z "$activo" ]]; then
-    bad "${componente^} sin release activo"
-    continue
-  fi
+# La aplicación es un release: backend, frontend y migraciones de la misma
+# versión, en /opt/<app>/current.
+seccion "APLICACIÓN"
+activo="$(app_layout_current_release)"
+anterior="$(app_layout_previous_release)"
+manifiesto="$activo/.release.json"
+case "$estado_layout" in
+  unified) ;;
+  component) campo "layout" "por componente (versión anterior); update.sh lo convierte al actualizar" ;;
+  *) bad "Sin release activo en $APP_ROOT/current" ;;
+esac
+minimo=""; maximo=""
+if [[ -n "$activo" ]]; then
   campo "release" "${activo##*/}"
-  if [[ -r "$manifiesto" && -n "$actual_node_major" ]]; then
-    version="$(release_field "$manifiesto" packageVersion)"
-    [[ "$componente" == frontend && -n "$(release_field "$manifiesto" frontendVersion)" ]] \
-      && version="$(release_field "$manifiesto" frontendVersion)"
-    campo "versión" "$version"
+  if [[ -r "$manifiesto" ]]; then
+    campo "versión" "$(release_field "$manifiesto" packageVersion)"
     campo "commit" "$(commit_corto "$(release_field "$manifiesto" gitCommit)" "$(release_field "$manifiesto" gitDirty)")"
     campo "construido" "$(release_field "$manifiesto" builtAt)"
-    desplegado="$(release_field "$manifiesto" deployedAt)"
-    [[ -n "$desplegado" ]] || desplegado="$(release_field "$manifiesto" adoptedAt)"
-    por="$(release_field "$manifiesto" deployedBy)"
-    campo "desplegado" "${desplegado:-no registrado}${por:+ por $por}"
-    artifact="$(release_field "$manifiesto" artifact)"
-    [[ -z "$artifact" ]] || campo "artifact" "$artifact"
-  else
-    campo "manifest" "no disponible (release anterior a la metadata)"
+    campo "en servicio desde" "$(release_field "$manifiesto" deployedAt) ($(release_field "$manifiesto" origin))"
   fi
-  if [[ "$estado_layout" == component ]]; then
-    app_layout_release_ready "$componente" "$activo" \
-      && ok "${componente^} activo completo" \
-      || bad "${componente^} activo incompleto"
-  fi
+  app_layout_release_complete "$activo" && ok "Release activo completo" || bad "Release activo incompleto"
   campo "anterior (rollback)" "${anterior:+${anterior##*/}}"
-  if [[ "$componente" == backend ]]; then
-    IFS='|' read -r minimo maximo <<< "$(app_schema_range_of "$manifiesto")"
-    if [[ -n "$minimo" ]]; then
-      [[ "$minimo" == "$maximo" ]] && campo "esquema admitido" "$minimo" \
-        || campo "esquema admitido" "${minimo}–${maximo}"
-    fi
-    systemctl is-active --quiet ${APP_SLUG}-api \
-      && ok "Servicio ${APP_SLUG}-api activo" || bad "Servicio ${APP_SLUG}-api inactivo"
-    systemctl is-enabled --quiet ${APP_SLUG}-api \
-      && ok "Servicio ${APP_SLUG}-api habilitado al arrancar" || bad "Servicio ${APP_SLUG}-api no habilitado"
-    curl --silent --show-error --fail "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 \
-      && ok "API saludable (health)" || bad "API no saludable (health)"
-    veredicto="$(app_schema_verdict "$minimo" "$maximo" "$esquema_aplicado")"
-    case "$veredicto" in
-      COMPATIBLE) ok "Backend compatible con el esquema aplicado ($esquema_aplicado)" ;;
-      UNKNOWN) campo "compatibilidad" "$(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
-      *) bad "Backend INCOMPATIBLE: $(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
-    esac
+  IFS='|' read -r minimo maximo <<< "$(app_schema_range_of "$manifiesto")"
+  if [[ -n "$minimo" ]]; then
+    [[ "$minimo" == "$maximo" ]] && campo "esquema admitido" "$minimo" \
+      || campo "esquema admitido" "${minimo}–${maximo}"
   fi
-done
+fi
+
+seccion "BACKEND"
+systemctl is-active --quiet ${APP_SLUG}-api \
+  && ok "Servicio ${APP_SLUG}-api activo" || bad "Servicio ${APP_SLUG}-api inactivo"
+systemctl is-enabled --quiet ${APP_SLUG}-api \
+  && ok "Servicio ${APP_SLUG}-api habilitado al arrancar" || bad "Servicio ${APP_SLUG}-api no habilitado"
+curl --silent --show-error --fail "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 \
+  && ok "API saludable (health)" || bad "API no saludable (health)"
+veredicto="$(app_schema_verdict "$minimo" "$maximo" "$esquema_aplicado")"
+case "$veredicto" in
+  COMPATIBLE) ok "Backend compatible con el esquema aplicado ($esquema_aplicado)" ;;
+  UNKNOWN) campo "compatibilidad" "$(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
+  *) bad "Backend INCOMPATIBLE: $(app_schema_explain "$veredicto" "$minimo" "$maximo" "$esquema_aplicado")" ;;
+esac
+
+seccion "FRONTEND"
+[[ -f "$APP_ROOT/current/frontend/index.html" ]] \
+  && ok "Frontend en $APP_ROOT/current/frontend" || bad "Frontend ausente en $APP_ROOT/current/frontend"
 
 seccion "DATABASE"
 if [[ "$esquema_aplicado" =~ ^[0-9]+$ ]]; then
@@ -188,9 +169,7 @@ if [[ "$esquema_aplicado" =~ ^[0-9]+$ ]]; then
 else
   bad "PostgreSQL no accesible"
 fi
-aplicada="$(app_layout_active_database)"
-campo "migrada con" "${aplicada:+${aplicada##*/}}"
-campo "historial" "$APP_ROOT/database/history.jsonl"
+campo "historial" "$APP_ROOT/history.jsonl"
 
 seccion "PLATFORM"
 if [[ -n "$actual_node_major" ]]; then
@@ -286,8 +265,8 @@ ultimo_registro() {
 }
 
 echo
-echo "ÚLTIMO INTENTO DE DESPLIEGUE"
-echo "----------------------------"
+echo "ÚLTIMA ACTUALIZACIÓN"
+echo "--------------------"
 if intento="$(ultimo_registro cualquiera)"; then
   echo "  $intento"
   case "$intento" in
@@ -295,16 +274,16 @@ if intento="$(ultimo_registro cualquiera)"; then
     *)
       echo
       echo "  Este intento no terminó bien. Eso NO significa que la release de"
-      echo "  arriba esté fallando: mira FRONTEND y BACKEND, que dicen qué está"
+      echo "  arriba esté fallando: mira APLICACIÓN y BACKEND, que dicen qué está"
       echo "  corriendo ahora mismo."
       ;;
   esac
 else
-  echo "  Sin despliegues registrados por deploy.sh."
+  echo "  Sin actualizaciones registradas por update.sh."
 fi
 
 echo
-echo "ÚLTIMO DESPLIEGUE CORRECTO"
+echo "ÚLTIMA ACTUALIZACIÓN CORRECTA"
 echo "--------------------------"
 if exitoso="$(ultimo_registro success)"; then
   echo "  $exitoso"

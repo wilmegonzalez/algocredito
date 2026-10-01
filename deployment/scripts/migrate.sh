@@ -774,7 +774,7 @@ run_verifications() {
 # ---------------------------------------------------------------------------
 # Huecos en la secuencia.
 #
-# El bucle aplica por número de archivo y `deploy.sh` comprueba el máximo. Ni
+# El bucle aplica por número de archivo y update.sh comprueba el máximo. Ni
 # uno ni otro detectan un agujero: con la 87 ausente y la 88 y la 89 puestas,
 # el máximo sigue siendo 89 y todo parece correcto. El arranque del backend sí
 # lo detecta, pero para entonces el release ya está activo.
@@ -823,7 +823,7 @@ fi
 #
 #   -- migration-window: maintenance
 #
-# Y entonces `deploy.sh` no la aplica sola: hay que ejecutarla a mano con el
+# Y entonces update.sh no la aplica sola: hay que usar --maintenance-window, con el
 # servicio detenido. Declararlo es una línea; el problema era que no había
 # forma de distinguir una cosa de la otra.
 #

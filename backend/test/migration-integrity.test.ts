@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
@@ -27,6 +28,48 @@ function upgradeFiles(): string[] {
 // migración nueva desde 107 debe poder reanudarse sin repetir efectos.
 const REPEATABLE_GUARD_FROM = 107;
 
+/**
+ * Migraciones posteriores a la regla que se publicaron sin cumplirla.
+ *
+ * Una migración distribuida no se edita: una base que ya la registró la
+ * rechazaría por huella distinta. Por eso la excepción no es por nombre sino
+ * por contenido: vale solo mientras el archivo conserve exactamente la huella
+ * publicada, y la prueba de abajo falla si alguien lo toca. Cualquier
+ * corrección va en una migración nueva.
+ *
+ * 141 (publicada en 1.3.5) va entera entre BEGIN y COMMIT: un fallo deshace
+ * también su fila de schema_migrations, así que nunca queda a medias y nunca
+ * se reejecuta sobre sí misma.
+ */
+const PUBLISHED_UNREPEATABLE: Readonly<Record<string, string>> = {
+  'algocredito_upgrade_141_operational_accounting.sql':
+    '88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24',
+};
+
+function sha256(file: string): string {
+  return createHash('sha256').update(readFileSync(`${databaseRoot}${file}`)).digest('hex');
+}
+
+/** Exenta de reejecución solo si es la publicada, byte a byte. */
+function publishedUnrepeatable(file: string): boolean {
+  const published = PUBLISHED_UNREPEATABLE[file];
+  return published !== undefined && sha256(file) === published;
+}
+
+test('las migraciones publicadas sin reejecución conservan su contenido', () => {
+  for (const [file, published] of Object.entries(PUBLISHED_UNREPEATABLE)) {
+    assert.equal(
+      sha256(file),
+      published,
+      `${file} cambió después de publicarse; restáuralo y crea una migración nueva`
+    );
+    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    assert.match(sql, /^\s*BEGIN\s*;/m, `${file} debe ir en una transacción`);
+    assert.match(sql, /^\s*COMMIT\s*;/m, `${file} debe ir en una transacción`);
+    assert.doesNotMatch(sql, /\bCONCURRENTLY\b/i, `${file} no puede salir de la transacción`);
+  }
+});
+
 /** Quita comentarios y literales para no confundirlos con sentencias. */
 function statements(sql: string): string {
   return sql
@@ -45,7 +88,7 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
   const offenders: string[] = [];
   for (const file of upgradeFiles()) {
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
-    if (version < REPEATABLE_GUARD_FROM) continue;
+    if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
     const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
     // `CONCURRENTLY` puede aparecer entre el tipo de objeto y la guarda, en
     // el CREATE y en el DROP. Sin contemplarlo, el patrón tomaba esa palabra
@@ -95,7 +138,7 @@ test('las migraciones nuevas pueden reejecutarse añadiendo restricciones', () =
   const offenders: string[] = [];
   for (const file of upgradeFiles()) {
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
-    if (version < REPEATABLE_GUARD_FROM) continue;
+    if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
     const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
     for (const match of sql.matchAll(/\bADD\s+CONSTRAINT\s+([A-Za-z_][\w]*)/gi)) {
       const guarded = new RegExp(

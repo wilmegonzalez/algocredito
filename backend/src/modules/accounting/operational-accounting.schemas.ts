@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateText, uuid } from '../../shared/http/request-helpers.js';
+import { dateText, reasonText, uuid } from '../../shared/http/request-helpers.js';
 
 const money = z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/);
 const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
@@ -15,7 +15,8 @@ export const expenseSchema = z.object({
   branchId: uuid,
   businessDate: dateText,
   currency,
-  description: z.string().trim().min(1).max(500),
+  // Concepto del gasto: es la descripción de su asiento, como la de un asiento manual.
+  description: reasonText(500),
   expenseAccountId: uuid,
   taxAccountId: uuid.optional(),
   withholdingAccountId: uuid.optional(),

@@ -3,16 +3,31 @@
 Este archivo es el único que hace falta leer para operar el sistema. No
 depende de ninguna conversación y no da nada por sabido.
 
-Todo comando de aquí se ejecuta **desde el servidor**, como root con `sudo`.
+Todo comando de aquí se ejecuta **desde el servidor**, como root con `sudo`,
+salvo «Generar el paquete», que es en tu equipo.
 
 ---
 
-## Antes que nada: el archivo de respuestas
+## Instalación interactiva: el camino más corto
 
-Una sola vez por servidor. Guarda las decisiones de la instalación para que
-ninguna actualización futura vuelva a preguntarlas.
+En un servidor Debian limpio, dentro de la carpeta del paquete, ejecuta:
 
-Vive en `/etc/algocredito/install.answers`, en `0600` de root, y **no lleva
+```bash
+sudo ./install.sh --save-answers /etc/algocredito/install.answers
+```
+
+El instalador pregunta la configuración, genera los secretos locales y guarda
+las respuestas no secretas para futuras ejecuciones. En `CLOUD`, pide la API
+key y el secreto HMAC de AlgoBack de forma oculta. Si prefieres no guardar las
+respuestas, ejecuta `sudo ./install.sh`. Si se interrumpe, repite el comando.
+
+## Instalación no interactiva: archivo de respuestas
+
+Úsalo solo para automatizar o revisar valores antes de aplicar la instalación.
+Guarda decisiones no secretas para que una actualización no vuelva a pedirlas;
+las contraseñas y claves se solicitan aparte y se protegen automáticamente.
+
+Se guarda en `/etc/algocredito/install.answers`, en `0600` de root, y **no lleva
 secretos**: las contraseñas y claves viven aparte y se reutilizan solas.
 
 ```ini
@@ -52,11 +67,11 @@ LEGAL_LICENSES_URL=https://algoback.com/algocredito/licencias
 Colócalo así:
 
 ```bash
-sudo install -o root -g root -m 0600 install.answers /etc/algocredito/install.answers
+sudo install -D -o root -g root -m 0600 install.answers /etc/algocredito/install.answers
 ```
 
-`install.conf` **ya no hace falta**. Con `--answers`, este archivo es la única
-fuente.
+`install.conf` **ya no hace falta**. Al usar `--answers`, este archivo es la
+única fuente de valores no secretos.
 
 Las ocho claves `VENDOR_URL`, `SUPPORT_*` y `LEGAL_*` son los enlaces de la
 pantalla «Acerca de» y son **opcionales**:
@@ -82,211 +97,218 @@ introdúcelos en los prompts ocultos. No los agregues a
 
 ---
 
-## Publicar una versión
+## Generar el paquete (en tu equipo)
 
-En tu máquina, antes de instalar o actualizar cualquier servidor:
+El servidor no compila nada. En tu equipo, desde la raíz del repositorio,
+ejecuta:
 
 ```bash
-git switch main && git pull
-./deployment/scripts/set-version.sh <versión>
-git add -A && git commit -m "release AlgoCredito <versión>"
-git tag -a v<versión> -m "AlgoCredito <versión>"
-git push origin main && git push origin v<versión>
-./deployment/scripts/build-source-package.sh
+./deployment/scripts/set-version.sh <versión>     # solo si cambias de versión
+./deployment/scripts/package-release.sh
 ```
 
-`set-version.sh` cambia la versión en backend, frontend (package.json, locks,
-build-info) y `docs/PROJECT_STATE.md`. `build-source-package.sh` exige el tag
-`v<versión>` en el commit y deja el paquete en `artifacts/`.
+No hace falta preparar claves para el flujo normal. Si la organización ya firma
+sus releases, puede definir `APP_RELEASE_SIGNING_KEY` y
+`APP_RELEASE_PUBLIC_KEY`; la clave pública debe estar previamente en el
+servidor como `/etc/<slug>/release-signing.pub`.
+
+Deja en `artifacts/`:
+
+- `algocredito-<versión>.tar.gz` — backend compilado con sus dependencias de
+  producción, frontend compilado, migraciones con el baseline y los scripts;
+- `algocredito-<versión>.tar.gz.sha256` — su huella.
+
+No depende de etiquetas de Git: exige un checkout limpio. La firma es
+opcional; siempre se genera una huella SHA-256 para detectar daños al copiar.
+Necesita Node.js 24 y Chrome/Chromium (pruebas del frontend) en tu equipo.
+
+Cópialo al servidor:
+
+```bash
+scp artifacts/algocredito-<versión>.tar.gz artifacts/algocredito-<versión>.tar.gz.sha256 usuario@servidor:~/
+```
+
+Y en el servidor:
+
+```bash
+sha256sum --check algocredito-<versión>.tar.gz.sha256
+tar -xzf algocredito-<versión>.tar.gz
+cd algocredito-<versión>
+```
+
+Para el flujo normal ya no se copia ni configura ninguna clave. Si el paquete
+se publicó firmado, `install.sh` y `update.sh` verifican automáticamente la
+firma con la clave pública que la organización haya aprovisionado.
+
+Dentro: `install.sh`, `update.sh`, `rollback.sh`, `INSTALAR.md` y las carpetas
+`backend/`, `frontend/`, `database/` y `deployment/`.
+
+---
+
+## Dónde queda todo
+
+```text
+/opt/algocredito/releases/<id>/     cada versión instalada, completa
+                 current  -> releases/<id>     la que está en servicio
+                 previous -> releases/<id>     a la que vuelve rollback.sh
+/etc/algocredito/                   entorno, secretos y respuestas (root)
+/var/lib/algocredito/               documentos privados de los clientes
+/var/backups/algocredito/           respaldos
+/usr/local/lib/algocredito/         scripts de operación (status, backup, rollback…)
+```
+
+systemd arranca `current/backend` y Nginx sirve `current/frontend`. Cambiar de
+versión es mover `current` y reiniciar el API.
 
 ---
 
 ## Instalación nueva
 
-Servidor limpio con **Debian 13 recomendado** para toda instalación nueva.
-Debian 12 sigue soportado para infraestructura existente o una restricción
-validada; no es la opción predeterminada para servidores nuevos.
+Servidor limpio con **Debian 13 recomendado** (Debian 12 sigue soportado). No
+instales nada a mano: el instalador pone Node.js, PostgreSQL, Nginx, ClamAV y
+Certbot.
 
-No instales Node.js, npm, PostgreSQL client, Ansible ni rsync manualmente. El
-instalador realiza un bootstrap mínimo y Ansible administra el resto.
-
-Locale administrado: `LANG=C.UTF-8`. Instalador captura valores heredados,
-elimina categorías inválidas como `LC_CTYPE=UTF-8` y Ansible deja
-`/etc/default/locale` consistente. Un warning escrito en stderr se conserva
-como diagnóstico; solo exit code distinto de cero marca fallo del comando.
-
-**1.** Genera el paquete en tu máquina desde la versión publicada (commit con
-su tag `v<versión>`; lleva el baseline, que no está en Git), cópialo al
-servidor y descomprímelo:
+**1.** Comprueba qué haría, sin que haga nada:
 
 ```bash
-./deployment/scripts/build-source-package.sh --tag v<versión>
-scp artifacts/algocredito-<versión>.tar.gz artifacts/algocredito-<versión>.tar.gz.sha256 usuario@servidor:~/
+sudo ./install.sh --answers /etc/algocredito/install.answers --dry-run
 ```
+
+Lee **Configuración resuelta**: debe decir `INSTALACIÓN NUEVA`, tus valores y
+el release del paquete. Sin archivo de respuestas, `sudo ./install.sh` pregunta.
+
+**2.** Instala:
 
 ```bash
-cd ~ && sha256sum --check algocredito-<versión>.tar.gz.sha256
-rm -rf ~/releases/algocredito-<versión>
-mkdir -p ~/releases/algocredito-<versión>
-tar -xzf ~/algocredito-<versión>.tar.gz -C ~/releases/algocredito-<versión>
-cd ~/releases/algocredito-<versión>
+sudo ./install.sh --answers /etc/algocredito/install.answers
 ```
 
-**2.** Comprueba qué haría, sin que haga nada:
+Si se corta, repite el mismo comando: reanuda.
 
-```bash
-sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers --dry-run
-```
-
-Lee el bloque **Configuración resuelta**. Debe decir `INSTALACIÓN NUEVA` y tus
-valores. Si algo no cuadra, corrige el archivo de respuestas y repite. `--dry-run`
-no escribe nada.
-
-**3.** Instala:
-
-```bash
-sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
-```
-
-La instalación instala Chromium para ejecutar las pruebas Angular sin interfaz
-gráfica. Si una compilación falla, Ansible muestra el error del componente y
-conserva el log privado en `/var/lib/algocredito-build/tmp/build-<componente>.*.log`.
-No ejecutes `build-artifact.sh` desde `/usr/local/lib` como usuario de build:
-usa el árbol de staging bajo `/var/lib/algocredito-build/tmp/source-<release>`.
-
-**4.** Verifica:
+**3.** Verifica:
 
 ```bash
 sudo /usr/local/lib/algocredito/verify-installation.sh
 ```
 
-**5.** Prueba la restauración. Sin esto, no tienes respaldos — tienes archivos:
+**4.** Prueba la restauración. Sin esto, no tienes respaldos — tienes archivos:
 
 ```bash
 sudo /usr/local/lib/algocredito/backup.sh
-```
-
-```bash
 BACKUP="$(sudo find /var/backups/algocredito/database -maxdepth 1 -type f -name '*.dump' -print | sort | tail -1)"
-test -n "$BACKUP"
 sudo /usr/local/lib/algocredito/restore.sh --test "$BACKUP"
 ```
 
 ---
 
-## Actualización
+## Actualizar
 
-El ciclo normal. Siempre estos cuatro pasos, siempre en este orden.
-
-**1.** Sube el paquete nuevo y entra en él (igual que en la instalación nueva:
-`build-source-package.sh`, `scp`, `sha256sum --check`, `tar -xzf` en un
-directorio nuevo `~/releases/algocredito-<versión>`).
-
-**2.** Comprueba qué haría:
+**Primera vez desde 1.3.5 o una base aplicada a mano.** `update.sh` compara la
+huella de cada migración ya aplicada con su archivo y se detiene, sin activar
+nada, si alguna difiere. Para saberlo antes, dentro de la carpeta del paquete:
 
 ```bash
-sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers --dry-run
+sudo -u postgres psql -d algocredito -Atc "SELECT version, coalesce(checksum,'(sin huella)') FROM schema_migrations WHERE version >= 137 ORDER BY version"
+sha256sum database/algocredito_upgrade_13[7-9]_*.sql database/algocredito_upgrade_14*.sql
 ```
 
-Debe decir `reinstalación sobre lo existente` y la misma modalidad y dominio
-de siempre. Si dice `INSTALACIÓN NUEVA` sobre un servidor que ya funciona,
-**para**: falta `/etc/algocredito/algocredito.env` o algo más grave pasa.
+Cada huella registrada debe coincidir con la de su archivo. «Sin huella» es
+válido: se registra la del archivo al actualizar. Una distinta no se corrige
+editando nada: avisa antes de seguir.
 
-**3.** Aplica la configuración. Crea el usuario de compilación e instala los
-scripts. Reutiliza todos los secretos existentes; no regenera ninguno:
+1.3.5 no instalaba `update.sh` en `/usr/local/lib/algocredito`; la primera vez
+`sudo ./update.sh` usa el del paquete y lo deja instalado. La forma con
+`/usr/local/lib/algocredito/update.sh <paquete>.tar.gz` sirve desde entonces.
+
+Dentro de la carpeta del paquete nuevo:
 
 ```bash
-sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
+sudo ./update.sh
 ```
 
-**4.** Despliega. Respalda, migra, compila, activa y verifica:
+O directamente con el archivo, desde cualquier sitio:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh
+sudo /usr/local/lib/algocredito/update.sh ~/algocredito-<versión>.tar.gz
 ```
 
-Si solo cambió una parte, genera su artifact en tu máquina y despliega solo
-esa parte (más rápido y con menos riesgo):
+Qué hace, en este orden:
+
+1. comprueba cada archivo del paquete contra su huella y que el servidor esté
+   listo (`preflight`: disco, servicios, Nginx, ClamAV, PostgreSQL);
+2. copia la versión a `/opt/algocredito/releases/<id>` (lo que está en
+   servicio no cambia);
+3. si hay migraciones nuevas, respalda la base y la configuración y las aplica;
+4. mueve `current` a la versión nueva, reinicia el API y recarga Nginx;
+5. exige que el API responda sano y que Nginx sirva el frontend nuevo;
+6. actualiza los scripts de `/usr/local/lib/algocredito` y borra versiones
+   viejas (conserva la activa, la anterior y las tres más recientes).
+
+Si la versión nueva no arranca y **no** hubo migraciones, vuelve sola a la
+anterior. Si hubo migraciones, no vuelve atrás (la versión anterior no conoce
+el esquema nuevo): lo dice, deja el respaldo indicado y se corrige con un
+paquete nuevo.
+
+Ejecutar el mismo paquete dos veces no cambia nada. Un paquete más antiguo que
+la base se rechaza.
+
+Migraciones largas, con el API detenido mientras migra:
 
 ```bash
-./deployment/scripts/build-artifact.sh frontend
-scp artifacts/algocredito-frontend-*.tar.gz* servidor:/tmp/
-sudo /usr/local/lib/algocredito/deploy.sh frontend /tmp/algocredito-frontend-<…>.tar.gz
+sudo ./update.sh --maintenance-window
 ```
 
-Igual con `backend`, `database` y `deployment`. Cada artifact exige su
-`.sha256`. Frontend y backend vuelven atrás por separado:
-`sudo /usr/local/lib/algocredito/rollback.sh frontend|backend`. PostgreSQL,
-Nginx, certificados, ClamAV y paquetes del sistema se cambian con
-`install.sh`, nunca con `deploy.sh`.
+**Cambios de plataforma.** Si el paquete trae cambios de Ansible o plantillas
+(Nginx, systemd, versión de Node.js), `update.sh` lo avisa y actualiza la
+aplicación igual. Para aplicarlos:
 
-**No inviertas el orden.** `deploy.sh` compila con el usuario que crea
-`install.sh`.
+```bash
+sudo ./install.sh --answers /etc/algocredito/install.answers
+```
+
+`install.sh` sobre un servidor instalado es una actualización completa e
+idempotente: plataforma más aplicación, reutilizando todos los secretos.
+
+**Servidores instalados con versiones anteriores** (layout `backend/current`,
+`frontend/current`): la primera actualización los convierte sola, sin tocar lo
+instalado. Las rutas antiguas siguen funcionando como enlaces a `current` hasta
+que `install.sh` vuelva a escribir systemd y Nginx con las nuevas.
 
 ---
 
-## Comandos de referencia
-
-Instalación nueva (o repetirla para aplicar cambios de plataforma):
+## Volver atrás
 
 ```bash
-sudo ./deployment/scripts/install.sh --answers /etc/algocredito/install.answers
+sudo /usr/local/lib/algocredito/rollback.sh            # a la versión anterior
+sudo /usr/local/lib/algocredito/rollback.sh --list     # qué versiones hay
+sudo /usr/local/lib/algocredito/rollback.sh --target <id>
 ```
 
-Qué se desplegaría, sin cambiar nada:
+Repetirlo deshace el rollback. Si la base ya está en un esquema que la versión
+de destino no conoce, se niega. La base de datos nunca se revierte sola.
+
+---
+
+## Actualización sin Ansible
+
+La actualización de aplicación sigue usando el mismo flujo protegido aunque
+el servidor no use Ansible:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh --plan
+sudo ./update.sh
 ```
 
-Frontend, backend o base desde el árbol de fuentes (o con su artifact como
-segundo argumento):
+Para volver a la versión anterior:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh frontend
+sudo /usr/local/lib/<slug>/rollback.sh
 ```
 
-```bash
-sudo ./deployment/scripts/deploy.sh backend
-```
+No ejecutes por separado copia, respaldo, migraciones, cambio de enlace ni
+reinicio: los orquestadores aplican el cerrojo, verifican compatibilidad y
+salud, y evitan una activación incompleta.
 
-```bash
-sudo ./deployment/scripts/deploy.sh database
-```
-
-```bash
-sudo ./deployment/scripts/deploy.sh backend /tmp/algocredito-backend-1.3.5-<hash>.tar.gz
-```
-
-Todo junto (base, backend y frontend; compila solo lo que cambió):
-
-```bash
-sudo ./deployment/scripts/deploy.sh all
-```
-
-Volver atrás un componente sin tocar el otro:
-
-```bash
-sudo ./deployment/scripts/rollback.sh frontend
-```
-
-```bash
-sudo ./deployment/scripts/rollback.sh backend
-```
-
-Estado y verificación:
-
-```bash
-sudo /usr/local/lib/algocredito/status.sh
-```
-
-```bash
-sudo /usr/local/lib/algocredito/verify.sh backend
-```
-
-Un backend solo se activa si el esquema de PostgreSQL está dentro del rango
-que declara su manifest; si necesita migraciones, `deploy.sh` lo dice y hay que
-desplegar antes `database` (o `all`). Un deploy de backend nunca migra.
+---
 
 ## Comprobar el estado
 
@@ -294,96 +316,39 @@ desplegar antes `database` (o `all`). Un deploy de backend nunca migra.
 sudo /usr/local/lib/algocredito/status.sh
 ```
 
-Cinco apartados, y conviene no confundirlos:
-
 - **ESTADO DE INSTALACIÓN** — `INSTALLED`, actualización en curso o
-  `FAILED_PARTIAL`, incluyendo etapa y esquema antes/después. Un estado parcial
-  se reanuda repitiendo `install.sh`; no equivale a producto instalado.
-- **ESTADO ACTUAL** — qué está corriendo ahora. Es el que importa.
-- **ÚLTIMO INTENTO DE DESPLIEGUE** — historial. Puede decir `FAILED` con el
-  sistema funcionando perfectamente, porque un despliegue fallido restaura la
-  versión anterior.
-- **ÚLTIMO DESPLIEGUE CORRECTO** — el último que terminó bien.
-- **RESPALDOS** — última copia y si la restauración se ha probado alguna vez.
+  `FAILED_PARTIAL`. Un estado parcial se reanuda repitiendo `install.sh`.
+- **APLICACIÓN / BACKEND / FRONTEND** — qué está corriendo ahora, su versión,
+  la anterior y si el esquema es compatible. Es lo que importa.
+- **ÚLTIMA ACTUALIZACIÓN** — historial. Puede decir `FAILED` con el sistema
+  funcionando: una actualización fallida vuelve a la versión anterior.
+- **RESPALDOS** — última copia y si la restauración se ha probado.
 
 ---
 
-## Si un despliegue falla
-
-`deploy.sh` imprime al final en qué estado quedó cada cosa. Léelo: distingue
-si el release llegó a activarse y si la base pudo quedar migrada a medias.
-
-**PostgreSQL nunca se revierte solo, y es deliberado**: deshacer migraciones
-automáticamente puede destruir datos escritos después de aplicarlas.
-
-Volver a la versión anterior de un componente:
-
-```bash
-sudo /usr/local/lib/algocredito/rollback.sh backend
-```
-
-```bash
-sudo /usr/local/lib/algocredito/rollback.sh frontend
-```
-
-Eso devuelve la aplicación. La base se queda como está.
-
----
-
-## Si el API no arranca tras un despliegue
-
-Primero, dónde estás:
+## Si el API no arranca
 
 ```bash
 sudo systemctl status algocredito-api --no-pager | head -12
-```
-
-```bash
 sudo journalctl -u algocredito-api -n 30 --no-pager
 ```
 
-**`Cannot find module .../node_modules/algo`** — el release quedó sin
-dependencias. No debería poder pasar: `deploy.sh backend` comprueba cada
-dependencia declarada antes de mover `backend/current`. Si aun así ocurre, lo
-normal es volver al anterior (`rollback.sh backend`); para repararlo en su
-sitio:
+Lo más rápido es volver a la versión anterior:
 
 ```bash
-sudo npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix /opt/algocredito/backend/current
-```
-
-```bash
-sudo chown -R root:algocredito /opt/algocredito/backend/current/node_modules && sudo systemctl restart algocredito-api
+sudo /usr/local/lib/algocredito/rollback.sh
 ```
 
 **`EACCES` o `permission denied`** — el release no quedó legible para el
 usuario de la aplicación:
 
 ```bash
-sudo chown -R root:algocredito "$(readlink -f /opt/algocredito/backend/current)" && sudo chmod 0755 "$(readlink -f /opt/algocredito/backend/current)" && sudo systemctl restart algocredito-api
+sudo /usr/local/lib/algocredito/finalize-release.sh "$(readlink -f /opt/algocredito/current)" && sudo systemctl restart algocredito-api
 ```
 
-**Cualquier otra cosa, o si tienes prisa** — vuelve al backend anterior:
-
-```bash
-sudo /usr/local/lib/algocredito/rollback.sh backend
-```
-
-Devuelve el backend anterior y verifica que responde. La base no se toca, y
-no hace falta: las migraciones de un despliegue normal son compatibles con la
-versión anterior.
-
-### Ver qué releases hay y cuáles sirven
-
-```bash
-for d in /opt/algocredito/backend/releases/*/; do printf '%s  listo=%s  dependencias=%s\n' "$(basename $d)" "$([ -f $d.ready ] && echo si || echo NO)" "$(sudo ls $d/node_modules 2>/dev/null | wc -l)"; done
-```
-
-```bash
-ls -l /opt/algocredito/backend/current /opt/algocredito/backend/previous /opt/algocredito/frontend/current /opt/algocredito/frontend/previous
-```
-
-Un release con `listo=si` y `dependencias=0` está roto: no lo actives.
+**`Cannot find module`** — no debería poder pasar: el paquete se comprueba
+archivo a archivo y la activación exige cada dependencia. Vuelve atrás y
+reinstala el paquete (`update.sh`).
 
 ## Respaldos
 
@@ -392,7 +357,7 @@ falta la mitad.
 
 | Qué | Cuándo | Lleva secretos |
 |---|---|---|
-| Previo al despliegue | cada `deploy.sh database` / `all` | **sí** |
+| Previo a la actualización | cada `update.sh` con migraciones | **sí** |
 | Base de datos | temporizador diario | no |
 | Documentos privados | temporizador diario | no |
 | Configuración y secretos | con el previo | **sí** |
@@ -431,10 +396,10 @@ de sesiones y la clave del segundo factor, en claro. Dentro del servidor está
 bien; fuera, no. Para cifrarlo:
 
 ```bash
-sudo APP_BACKUP_ENCRYPT_CMD='age -r age1tuclavepublica' ./deployment/scripts/deploy.sh
+sudo APP_BACKUP_ENCRYPT_CMD='age -r age1tuclavepublica' ./update.sh --backup
 ```
 
-Guarda la clave **fuera** del servidor. Si falla el cifrado, el despliegue se
+Guarda la clave **fuera** del servidor. Si falla el cifrado, la actualización se
 detiene en vez de dejar el archivo en claro creyendo que está protegido.
 
 ---
@@ -443,7 +408,7 @@ detiene en vez de dejar el archivo en claro creyendo que está protegido.
 
 **Migración nueva** — debe funcionar con la versión anterior de la aplicación,
 porque entre migrar y activar esa versión sigue corriendo. Para retirar algo,
-dos despliegues: añade en uno, retira en el siguiente. Si necesita parar el
+dos versiones: añade en una, retira en la siguiente. Si necesita parar el
 servicio, ponle `-- migration-window: maintenance` en la cabecera.
 
 **Verificación nueva** — primera línea: `-- verify-mode: read-only` o
@@ -452,11 +417,14 @@ servicio, ponle `-- migration-window: maintenance` en la cabecera.
 **Tabla nueva con `tenant_id`** — `ENABLE` y `FORCE ROW LEVEL SECURITY` con su
 política. Hay una prueba que lo exige.
 
-**Antes de subir nada** — desde la raíz del proyecto:
+**Antes de publicar** — desde la raíz del proyecto:
 
 ```bash
 for t in deployment/tests/*.test.sh; do bash "$t" || break; done
 ```
+
+`package-release.sh` ejecuta además las pruebas de backend y frontend: si
+alguna falla, no hay paquete.
 
 ---
 
@@ -467,7 +435,9 @@ for t in deployment/tests/*.test.sh; do bash "$t" || break; done
 | `install.sh` muestra `FAILED_PARTIAL` | repite mismo comando; revisa última etapa con `status.sh` |
 | Instalación legacy sin state file | `install.sh` ejecutará `verify.sh` antes de adoptar `INSTALLED` |
 | `No se permite cambiar modalidad` | `DEPLOYMENT_MODE` del archivo de respuestas ≠ el del `.env` |
-| `deploy.sh` falla al compilar | `install.sh` no se ejecutó antes |
+| `package-release.sh` se detiene | una prueba o el build fallaron: el log está arriba |
+| `update.sh`: `no es un paquete de release` | ejecútalo dentro de la carpeta extraída o pásale el `.tar.gz` |
+| `update.sh`: `no coincide con SHA256SUMS` | el paquete se dañó al copiarlo: vuelve a copiarlo y comprueba el `.sha256` |
 | `permission denied for table schema_migrations` | se restauró con el rol equivocado |
 | El respaldo sale casi vacío | el rol de respaldo perdió `BYPASSRLS` |
 | Subir archivos falla | ClamAV parado o sin firmas |

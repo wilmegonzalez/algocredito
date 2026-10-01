@@ -1,6 +1,6 @@
 # Versión del producto: de dónde sale y qué tiene que cumplir.
 #
-# Había tres respuestas distintas a la misma pregunta. `deploy.sh` leía
+# Había tres respuestas distintas a la misma pregunta. El despliegue leía
 # `package.json` del backend; `install.sh` escribía `1.0.0-<hash>` fijo, así
 # que toda instalación limpia nacía diciendo 1.0.0 fuera cual fuera el código;
 # y los `package-lock.json` decían 1.0.7 mientras los `package.json` decían

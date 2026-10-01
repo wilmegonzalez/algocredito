@@ -4,7 +4,7 @@ set -Eeuo pipefail
 # ---------------------------------------------------------------------------
 # Cambia la versión del producto en todos los sitios donde vive, de una vez.
 #
-#   ./deployment/scripts/set-version.sh <versión>      (por ejemplo 1.4.0)
+#   ./deployment/scripts/set-version.sh <versión>      (por ejemplo 1.3.6)
 #
 # La versión está en seis lugares y tienen que decir lo mismo:
 #   backend/package.json y backend/package-lock.json (version y packages[""])
@@ -35,7 +35,7 @@ while (($#)); do
 done
 [[ -n "$VERSION" ]] || { usage >&2; exit 64; }
 [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] \
-  || fail "Versión inválida: $VERSION. Usa MAYOR.MENOR.PARCHE, por ejemplo 1.4.0."
+  || fail "Versión inválida: $VERSION. Usa MAYOR.MENOR.PARCHE, por ejemplo 1.3.6."
 command -v python3 >/dev/null 2>&1 || fail "Falta python3."
 command -v node >/dev/null 2>&1 || fail "Falta node."
 
@@ -88,9 +88,7 @@ grep -q "FRONTEND_VERSION = '$VERSION'" "$SOURCE_ROOT/frontend/src/app/core/buil
   || fail "build-info.ts no quedó en $VERSION."
 
 echo "Versión: ${PREVIOUS:-?} -> $VERSION"
-echo "Revisa los cambios, prueba, y publica:"
+echo "Revisa los cambios y genera el paquete (pruebas, build y empaquetado):"
 echo "  git diff --stat"
-echo "  git add -A && git commit -m \"release AlgoCredito $VERSION\""
-echo "  git tag -a v$VERSION -m \"AlgoCredito $VERSION\""
-echo "  git push origin HEAD && git push origin v$VERSION"
-echo "  ./deployment/scripts/build-source-package.sh"
+echo "  ./deployment/scripts/package-release.sh"
+echo "El paquete queda en artifacts/; cópialo al servidor con su .sha256."

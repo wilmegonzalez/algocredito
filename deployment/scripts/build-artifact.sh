@@ -10,15 +10,15 @@ set -Eeuo pipefail
 #   ./deployment/scripts/build-artifact.sh deployment [--source RAIZ] [--output DIR]
 #
 # Deja en DIR (por defecto <raíz>/artifacts) `<slug>-<componente>-<id>.tar.gz`
-# y su `.sha256`. Es la única implementación de compilación: la usan quien
-# prepara artifacts en su máquina, deploy.sh cuando despliega desde el árbol
-# de fuentes y build-release.sh en la instalación.
+# y su `.sha256`. Es la única implementación de compilación (pruebas y build):
+# la usa package-release.sh, que compone con los cuatro el paquete que se
+# instala. Nunca corre en el servidor.
 #
 # Qué lleva cada uno, y nada más:
 #   frontend    los estáticos de Angular (dist), compilados tras sus pruebas.
 #   backend     dist/, package.json, package-lock.json y el catálogo de
-#               permisos. Sin node_modules: el servidor los instala con
-#               `npm ci --omit=dev` desde el lock, reproducible.
+#               permisos. package-release.sh añade node_modules de producción
+#               (`npm ci --omit=dev --ignore-scripts`) desde el mismo lock.
 #   database    migraciones, verificaciones, manifiesto y el baseline que
 #               nombra el manifiesto (con su SHA-256 comprobado).
 #   deployment  scripts, Ansible y plantillas (sin pruebas).
@@ -66,7 +66,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-$SOURCE_ROOT/artifacts}"
 
 # `npm ci` ejecuta scripts de terceros: nunca como root ni como el usuario de
 # la aplicación, que lee el entorno con las credenciales.
-[[ $EUID -ne 0 ]] || fail "No compiles como root. En el servidor, deploy.sh usa $APP_BUILD_USER."
+[[ $EUID -ne 0 ]] || fail "No compiles como root: el paquete se genera en tu equipo, con tu usuario."
 [[ "$(id -un)" != "$APP_USER" ]] || fail "No compiles como $APP_USER: puede leer los secretos de la aplicación."
 
 [[ -d "$SOURCE_ROOT/$COMPONENT" ]] || fail "No existe $SOURCE_ROOT/$COMPONENT."
@@ -156,7 +156,7 @@ build_backend() {
   install -m 0644 "$backend/package.json" "$CONTENT/package.json"
   install -m 0644 "$backend/package-lock.json" "$CONTENT/package-lock.json"
   # Catálogo de permisos, extraído ahora que el código fuente está a mano: el
-  # release no lleva src/, y deploy.sh lo compara para avisar de permisos nuevos.
+  # release no lleva src/, y update.sh lo compara para avisar de permisos nuevos.
   node "$SCRIPT_DIR/lib/extract-permissions.js" \
     "$backend/src/core/security/permissions.ts" "$CONTENT/.permissions.json" \
     || fail "No se pudo extraer el catálogo de permisos."
@@ -190,7 +190,7 @@ build_deployment() {
 # ---------------------------------------------------------------------------
 # Commit de Git del que sale el artifact. Se lee de Git, nunca se escribe a
 # mano: si el árbol es un repositorio, su HEAD y si el componente tiene cambios
-# sin commit. deploy.sh compila desde un staging que no es repositorio y pasa
+# sin commit. Quien compila desde una copia que no es repositorio puede pasar
 # los mismos datos, leídos del árbol original, en APP_GIT_COMMIT/APP_GIT_DIRTY.
 # Sin Git ni esos datos, el commit queda en null: desconocido, no inventado.
 # ---------------------------------------------------------------------------
@@ -206,11 +206,6 @@ if command -v git >/dev/null 2>&1 \
 elif [[ -n "${APP_GIT_COMMIT:-}" ]]; then
   GIT_COMMIT="$APP_GIT_COMMIT"
   GIT_DIRTY="${APP_GIT_DIRTY:-}"
-else
-  # Árbol extraído de un paquete fuente: su commit lo registró Git al
-  # empaquetar, y el paquete solo se genera sin cambios pendientes.
-  GIT_COMMIT="$(app_source_package_commit "$SOURCE_ROOT")"
-  [[ -z "$GIT_COMMIT" ]] || GIT_DIRTY=false
 fi
 [[ -z "$GIT_COMMIT" || "$GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Commit de Git inválido: $GIT_COMMIT"
 [[ -z "$GIT_DIRTY" || "$GIT_DIRTY" == true || "$GIT_DIRTY" == false ]] || fail "APP_GIT_DIRTY inválido."
@@ -248,7 +243,7 @@ payload = {
 }
 # El backend declara el rango de esquema con el que puede funcionar: el de las
 # migraciones que traía su código. Por defecto exacto (mínimo = máximo): deploy
-# se niega a activarlo sobre una base en otra versión y pide deploy.sh database.
+# no lo activa sobre una base fuera de ese rango.
 # APP_BACKEND_MAXIMUM_SCHEMA permite declarar a mano que un backend tolera un
 # esquema posterior, si alguien lo ha comprobado.
 if component in ("backend", "database") and env.get("SCHEMA_VALUE", "").isdigit():

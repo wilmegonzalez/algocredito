@@ -1,14 +1,15 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-09-30**
+**Última actualización: 2026-10-01**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.5**.
-- PostgreSQL schema: **144**.
+- Producto / objetivo estable: **1.3.6**.
+- PostgreSQL schema: **144** (1.3.6 no trae migraciones: SQL y baseline
+  idénticos a 1.3.5).
 - Baseline: `database/algocredito_baseline_v144.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
 - `EXPECTED_SCHEMA_VERSION`: **144**.
@@ -31,10 +32,10 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | Área | Estado | Evidencia |
 | --- | --- | --- |
 | Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
-| Backend performance | BLOCKED | Backend unit 911/917: 6 fallas heredadas de 1.3.5/141 |
+| Backend performance | READY | Backend unit 919/919 (130 de PostgreSQL omitidas sin DB); artifact backend local con `build-artifact.sh` |
 | Frontend | READY | Frontend unit 1034/1034; build producción |
 | Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
-| Deployment | BLOCKED | v144: instalación limpia, upgrades 001→144, 141→142, 142→143 y 143→144, matriz; fallan heredadas `fresh-install-pgss` y `upgrade-137-140`; `upgrade-140-141` solo pasa ejecutado desde `database/` (ruta relativa heredada) |
+| Deployment | PENDING | Pruebas dirigidas de paquete, install, update, rollback y contratos pasan; falta regenerar un paquete desde checkout limpio y validarlo en VM Debian real |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
@@ -47,11 +48,12 @@ baseline canónico, instalación limpia, upgrade 140→141 y matriz histórica.
 No se reejecutó la suite E2E completa.
 Schema 142 (capa fiscal) pasó 12 casos PostgreSQL propios, lógica y contrato
 fiscal, suite PostgreSQL completa, frontend completo y build, baseline v142 y
-deployment. Las 6 fallas de backend unit (traducciones de auditoría y mensaje de
-`PAYROLL_ALREADY_PAID`, repetibilidad de la migración 141 publicada, mínimos de
-`operational-accounting.schemas`, ruta AlgoBack de cargo) y las de
-`fresh-install-pgss` y `upgrade-137-140` existen igual en el commit 1.3.5.
-E2E no se reejecutó.
+deployment. E2E no se reejecutó. Las 6 fallas de backend unit heredadas de
+1.3.5 están resueltas (traducciones de auditoría, `PAYROLL_ALREADY_PAID`,
+mínimos de `operational-accounting.schemas`, ruta AlgoBack de cargo; la
+repetibilidad de la 141 se resuelve conservando el archivo publicado, exento
+solo mientras mantenga su huella), igual que `fresh-install-pgss`,
+`upgrade-137-140` y 127–131.
 Schema 143 (estados financieros) pasó 13 casos PostgreSQL propios (ecuación,
 comparativos, períodos, contracuentas, saldos cero, reversos, multisucursal,
 filtros, drill-down, redondeo, flujo, patrimonio, exportación), lógica y
@@ -64,6 +66,18 @@ detección de cambios, hechos sustituidos en el cierre de período, anulación
 bloqueada, reconstrucción por lotes, tablero, salud, retención), lógica y
 contrato, suite PostgreSQL completa, frontend completo y build, baseline v144,
 upgrade 143→144 y matriz. E2E no se reejecutó.
+La migración 141 conserva exactamente su contenido publicado. No se modifica
+una migración ya distribuida para resolver cambios posteriores; esos cambios
+requieren una migración nueva. El árbol local debe preservar su checksum para
+que el instalador no la rechace en bases que ya la registraron.
+Pendiente operativo: se reportó checksum `ca727bcd…` en la base local para la
+141, mientras el archivo de la versión rastreada es `88235c75…`. El SQL
+original que produjo el primero no aparece en Git ni en los paquetes locales;
+no se debe conciliar el checksum ni ejecutar la migración 141 en esa base
+hasta recuperar ese archivo original.
+Las pruebas de upgrade 140→141 y 141→142 parten de commits fijos (no de tags,
+que pueden moverse), validan el baseline contra su huella versionada y no
+dependen del directorio de ejecución.
 El flujo de despliegue reconoce v1 original por firma estructural antes de
 crear el ledger; bases sin ledger que no coinciden se rechazan. El upgrade
 v1/v2 a v140 se comprobó en PostgreSQL temporal con rol migrador. Datos
@@ -126,6 +140,13 @@ particulares de producción siguen sujetos a preflight y backup previo.
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
+- Distribución por paquete único (`package-release.sh`): compilado y probado en
+  el equipo del desarrollador, identificado por contenido (`RELEASE.json`,
+  `SHA256SUMS`); firma opcional para organizaciones con gestión de claves. El
+  servidor no compila; `install.sh`,
+  `update.sh` y `rollback.sh` operan sobre `/opt/<slug>/releases/<id>` con
+  `current`/`previous`. Retirados `deploy.sh`, `build-release.sh`,
+  `build-source-package.sh`, staging y usuario de build.
 
 ## Bloqueo externo para pago web en producción
 

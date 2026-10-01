@@ -124,7 +124,9 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   FISCAL_SOURCE_AMOUNT_MISMATCH: 'El comprobante no coincide con los importes de la operación que documenta.',
   FISCAL_SOURCE_INVALID: 'La operación de origen no admite ese comprobante.',
   FISCAL_TAX_ACCOUNT_INVALID: 'La cuenta no corresponde a ese impuesto (clase, estado o movimiento).',
-  FISCAL_TAX_CODE_INVALID: 'El código tributario no está vigente o no aplica a esa línea.'
+  FISCAL_TAX_CODE_INVALID: 'El código tributario no está vigente o no aplica a esa línea.',
+  // --- Nómina (141) --------------------------------------------------------
+  PAYROLL_ALREADY_PAID: 'La nómina ya tiene un pago bancario registrado: no se cancela ni cambia su neto, moneda o sucursal.'
 };
 
 /** Un `RAISE EXCEPTION` de dominio se reconoce por su forma: CÓDIGO_EN_MAYÚSCULAS. */

@@ -4,8 +4,8 @@ set -Eeuo pipefail
 # ---------------------------------------------------------------------------
 # Propietarios y permisos de un release recién construido.
 #
-# Una sola implementación para los dos caminos que crean releases: la
-# instalación (rol Ansible `algocredito`, lanzado por install.sh) y deploy.sh.
+# Una sola implementación: la llama install-release.sh, que es el único que
+# crea releases (desde install.sh por Ansible y desde update.sh).
 # Antes cada uno lo hacía a su manera, y al separar compilar de ejecutar al
 # playbook se le olvidó volver a dejar el directorio del release atravesable:
 # systemd no encontraba dist/server.js y el API quedaba caído con el release

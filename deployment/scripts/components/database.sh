@@ -1,81 +1,20 @@
 # shellcheck shell=bash
-# Componente database (esquema PostgreSQL). Lo usa deploy.sh; no se ejecuta solo.
+# Base de datos (esquema PostgreSQL) durante una actualización. Lo usa update.sh.
 #
-# Desplegar solo la base respalda PostgreSQL y la configuración, aplica las
-# migraciones pendientes con migrate.sh (que además reaplica y verifica los
-# privilegios del rol runtime), comprueba el esquema final y que el rol de
-# respaldo pueda leerlo, y publica un release nuevo cuyo backend y frontend son
-# copia del activo. No compila nada.
-#
-# Es el único componente que exige el baseline binario: migrate.sh lo valida
-# siempre (checksum y legibilidad) porque también es el que inicializa una base
-# vacía. frontend y backend no lo necesitan y no lo piden.
-
-database_source_hash() {
-  app_release_component_hash "$PROJECT_ROOT/database"
-}
-
-database_require_baseline() {
-  local manifest="$PROJECT_ROOT/database/algocredito_baseline.json" artifact
-  [[ -f "$manifest" ]] || fail "Fuente incompleta: $manifest"
-  artifact="$(python3 - "$manifest" <<'PY'
-import json
-import sys
-with open(sys.argv[1], encoding='utf-8') as stream:
-    print(json.load(stream)['artifact'])
-PY
-)"
-  [[ "$artifact" =~ ^algocredito_baseline_v[0-9]{3,}\.backup$ \
-     && -f "$PROJECT_ROOT/database/$artifact" ]] \
-    || fail "El manifiesto apunta a un baseline ausente o inválido."
-}
-
-# Migraciones, verificaciones, manifiesto y baseline, en el área de
-# compilación. `archive/` guarda volcados históricos que no forman parte del
-# esquema y no tienen por qué salir de la máquina de quien despliega.
-database_stage() {
-  install -d -o "$BUILD_USER" -g "$BUILD_GROUP" -m 0750 "$STAGING_ROOT/database"
-  rsync -a --delete \
-    --include 'algocredito_baseline_v*.backup' \
-    --exclude '*.backup' --exclude 'archive/' --exclude '*.dump' \
-    --exclude .DS_Store --exclude .git \
-    "$PROJECT_ROOT/database/" \
-    "$STAGING_ROOT/database/"
-}
-
-# Instala un artifact de base en database/artifacts/<id>. No es un release: no
-# se «activa» ni se vuelve atrás. Es el directorio con el que migrate.sh migra
-# y queda como registro de con qué se migró.
-database_install_artifact() {
-  local artifact="$1" artifact_id="$2" directory
-  directory="$(app_layout_database_artifacts)/$artifact_id"
-  if [[ -f "$directory/algocredito_baseline.json" ]]; then
-    COMPONENT_RELEASE="$directory"
-    return 0
-  fi
-  rm -rf -- "$directory"
-  INCOMING_DIR="$(app_layout_database_artifacts)/.incoming-$artifact_id-$$"
-  app_artifact_extract "$artifact" database "$INCOMING_DIR"
-  [[ -f "$INCOMING_DIR/algocredito_baseline.json" ]] \
-    || fail "El artifact de base no trae algocredito_baseline.json."
-  chown -R "root:$APP_GROUP" "$INCOMING_DIR"
-  chmod 0750 "$INCOMING_DIR"
-  find "$INCOMING_DIR" -type f -exec chmod 0640 {} +
-  mv -- "$INCOMING_DIR" "$directory"
-  INCOMING_DIR=""
-  COMPONENT_RELEASE="$directory"
-}
+# Respalda PostgreSQL y la configuración, aplica las migraciones pendientes con
+# migrate.sh (que además reaplica y verifica los privilegios del rol runtime),
+# comprueba el esquema final, que el rol de respaldo pueda leerlo, y registra
+# en el entorno el esquema que el backend debe exigir. No compila nada.
 
 # Registra con qué artifact quedó migrada la base.
 database_mark_applied() {
   local directory="$1" schema="$2"
-  app_layout_swap_link "$(app_layout_database_applied)" "$directory"
   app_layout_history "$(
-    ARTIFACT_VALUE="${directory##*/}" SCHEMA_VALUE="$schema" OPERATOR_VALUE="$OPERATOR" \
+    RELEASE_VALUE="$(basename "$(dirname "$directory")")" SCHEMA_VALUE="$schema" OPERATOR_VALUE="$OPERATOR" \
     DEPLOYMENT_VALUE="$DEPLOYMENT_ID" python3 -c 'import json,os
 from datetime import datetime,timezone
-print(json.dumps({"appliedAt":datetime.now(timezone.utc).isoformat(),"artifact":os.environ["ARTIFACT_VALUE"],
-"schemaVersion":int(os.environ["SCHEMA_VALUE"]),"deployment":os.environ["DEPLOYMENT_VALUE"],
+print(json.dumps({"migratedAt":datetime.now(timezone.utc).replace(microsecond=0).isoformat(),"release":os.environ["RELEASE_VALUE"],
+"schemaVersion":int(os.environ["SCHEMA_VALUE"]),"update":os.environ["DEPLOYMENT_VALUE"],
 "operator":os.environ["OPERATOR_VALUE"]},separators=(",",":")))'
   )"
 }
@@ -207,9 +146,8 @@ Y escribe su DATABASE_URL en $BACKUP_ENV_FILE."
     echo "  Es aceptable dentro del servidor (root, 0600). NO lo copies fuera así."
     echo "  Para cifrarlo, define APP_BACKUP_ENCRYPT_CMD (age, gpg, KMS...)."
   fi
-  RELEASE_ID_VALUE="${DATABASE_ARTIFACT_ID:-}" \
-  PREVIOUS_RELEASE_VALUE="$(basename "$(readlink -f "$(app_layout_database_applied)" 2>/dev/null || true)")" \
-  BACKEND_VALUE="$(basename "$(app_layout_current backend)")" \
+  RELEASE_ID_VALUE="${RELEASE_ID:-}" \
+  PREVIOUS_RELEASE_VALUE="$(basename "$(app_layout_current_release)")" \
   OPERATOR_VALUE="$OPERATOR" \
   CREATED_AT_VALUE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     python3 - "$BACKUP_DIR/metadata.json" <<'PY'
@@ -220,9 +158,8 @@ import sys
 payload = {
     "createdAt": os.environ["CREATED_AT_VALUE"],
     "operator": os.environ["OPERATOR_VALUE"],
-    "targetDatabaseArtifact": os.environ["RELEASE_ID_VALUE"] or None,
-    "databaseAppliedAtBackup": os.environ["PREVIOUS_RELEASE_VALUE"] or None,
-    "backendAtBackup": os.environ["BACKEND_VALUE"] or None,
+    "targetRelease": os.environ["RELEASE_ID_VALUE"] or None,
+    "releaseAtBackup": os.environ["PREVIOUS_RELEASE_VALUE"] or None,
 }
 with open(sys.argv[1], "w", encoding="utf-8") as stream:
     json.dump(payload, stream, ensure_ascii=False, indent=2)

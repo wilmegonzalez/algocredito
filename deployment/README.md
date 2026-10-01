@@ -2,7 +2,7 @@
 
 Esta carpeta instala la aplicación completa sobre una VM Debian limpia:
 
-- Angular compilado y servido por Nginx.
+- Angular, ya compilado en el paquete, servido por Nginx.
 - API Node.js ejecutada por `systemd`.
 - PostgreSQL local o remoto.
 - ClamAV mediante `clamdscan`.
@@ -12,23 +12,49 @@ Esta carpeta instala la aplicación completa sobre una VM Debian limpia:
 El instalador es idempotente. Ejecutarlo nuevamente no duplica usuarios,
 servicios, roles PostgreSQL, migraciones ni releases con el mismo contenido.
 
-## Layout del árbol de fuentes
+## El paquete
 
-`install.sh`, `deploy.sh` y `build-release.sh` esperan exactamente este layout
-en la raíz del proyecto (y lo reproducen igual en el staging de compilación):
+El servidor no compila. En tu equipo, desde la raíz del repositorio, crea el
+paquete con un solo comando:
 
-```text
-<PROJECT_ROOT>/
-├── backend/
-├── frontend/
-├── database/
-└── deployment/
+```bash
+./deployment/scripts/package-release.sh
 ```
 
-Es el único layout soportado. El layout anterior bajo `outputs/` no se detecta
-ni se admite mediante symlinks o carpetas de compatibilidad. Las rutas
+La firma es opcional. Quien ya administre claves de publicación puede definir
+`APP_RELEASE_SIGNING_KEY` y `APP_RELEASE_PUBLIC_KEY`; en ese caso el servidor
+también exige la clave pública confiada. Sin firma, se validan las huellas
+SHA-256 del paquete y se recomienda copiarlo por SSH desde un equipo confiable.
+
+ejecuta las pruebas, compila backend y frontend, instala las dependencias de
+producción del backend y deja un único archivo
+`artifacts/<slug>-<versión>.tar.gz` (más su `.sha256`):
+
+```text
+<slug>-<versión>/
+├── install.sh   update.sh   rollback.sh   INSTALAR.md
+├── RELEASE.json      versión, releaseId, esquema, Node.js y huella
+├── SHA256SUMS        huella de cada archivo
+├── RELEASE.sig       firma opcional de RELEASE.json
+├── backend/          dist/, package*.json, node_modules/ de producción
+├── frontend/         estáticos de Angular
+├── database/         migraciones, verificaciones, baseline y su manifiesto
+└── deployment/       scripts, Ansible y plantillas
+```
+
+No depende de etiquetas de Git y exige un checkout limpio. El `releaseId` se
+deriva del contenido; el commit es informativo.
+
+El servidor comprueba `SHA256SUMS` antes de usar un paquete y verifica otra
+vez los archivos instalados al activarlos o hacer rollback. Si el paquete
+incluye firma, también verifica `RELEASE.sig` contra
+`/etc/<slug>/release-signing.pub`. El empaquetado se niega si alguna dependencia de producción
+necesita compilar código nativo o es específica de sistema operativo, así que
+los mismos bytes funcionan en el servidor (Node.js del mismo major).
+
+Es el único layout soportado; el antiguo bajo `outputs/` no existe. Las rutas
 instaladas (`/opt`, `/etc`, `/var/lib`, `/var/backups`, systemd) no dependen de
-este layout.
+él.
 
 ## Versiones base
 
@@ -178,7 +204,8 @@ origen. Después se apunta el DNS y se retira el servidor viejo.
    acceso `sudo`.
 2. DNS del dominio apuntando a la IP pública de la VM.
 3. Puertos 80 y 443 accesibles. El puerto SSH configurado no debe bloquearse.
-4. El proyecto completo copiado a la VM.
+4. El paquete (`<slug>-<versión>.tar.gz` y su `.sha256`) copiado a la VM y
+   extraído.
 5. Para base remota: conexión privada o TLS válido, base creada, rol migrador
    con capacidad DDL y rol runtime ya creado.
 
@@ -188,15 +215,17 @@ El instalador administra esas dependencias. Debian limpio solo debe aportar
 
 ## Fases de una instalación limpia
 
-1. `install.sh` valida respuestas, fuentes y requisitos externos sin Node.js.
+1. `install.sh` comprueba el paquete (`SHA256SUMS`) y valida respuestas y
+   requisitos externos sin Node.js.
 2. `preflight.sh --install` comprueba Debian, disco, puertos y memoria. No exige
    herramientas que todavía instalará el sistema. También detecta locales
    inexistentes sin dejar que sus warnings contaminen comandos posteriores.
 3. `bootstrap-install.sh` normaliza NodeSource e instala solo
    `ansible-core`, Python 3, `python3-apt`, rsync y certificados CA.
 4. Ansible fija `LANG=C.UTF-8`, elimina `LC_CTYPE` inválidos, crea swap si hace
-   falta y aprovisiona Node.js, PostgreSQL, Nginx, ClamAV, usuarios, permisos,
-   build, migraciones y servicios.
+   falta y aprovisiona Node.js, PostgreSQL, Nginx, ClamAV, usuarios y
+   permisos; instala el release del paquete en `/opt/<slug>/releases/<id>`
+   (`install-release.sh`, sin compilar), migra y arranca los servicios.
 5. Verificación final confirma API, frontend, PostgreSQL, Nginx y scanner.
 
 ### Estado y reanudación
@@ -217,7 +246,7 @@ y se eliminan por nombre conocido únicamente después de verificación final.
 Nginx, ClamAV y verificación integral. Consulta estado parcial con:
 
 ```bash
-sudo ./deployment/scripts/status.sh
+sudo /usr/local/lib/<slug>/status.sh
 ```
 
 `--dry-run` termina antes del paso 3. No instala paquetes, no normaliza APT,
@@ -234,8 +263,9 @@ MANAGE_SWAP=true
 
 Ansible crea `/swapfile` de 4 GB, lo protege en `0600`, lo activa y asegura una
 sola entrada en `/etc/fstab`. Nunca sobrescribe un swapfile existente, activo o
-inactivo. Si existe pero no aporta capacidad suficiente, se detiene antes del
-build con instrucciones para corregirlo. Usa `MANAGE_SWAP=false` solo si la VM
+inactivo. Si existe pero no aporta capacidad suficiente, se detiene con
+instrucciones para corregirlo. PostgreSQL y ClamAV (que carga sus firmas en
+memoria) son los que lo necesitan. Usa `MANAGE_SWAP=false` solo si la VM
 ya dispone del swap requerido.
 
 ### NodeSource heredado
@@ -251,8 +281,10 @@ sistema `algocredito`, sin shell interactivo.
 
 ## Instalación más simple
 
+Dentro de la carpeta del paquete extraído:
+
 ```bash
-sudo ./deployment/scripts/install.sh
+sudo ./install.sh
 ```
 
 Va preguntando lo que necesita, con validación en el momento y valores por
@@ -264,8 +296,8 @@ Lo primero que pregunta es el nombre, porque de él cuelga todo lo demás.
 ### Repetir la misma instalación
 
 ```bash
-sudo ./deployment/scripts/install.sh --save-answers ~/instalacion.conf
-sudo ./deployment/scripts/install.sh --answers    ~/instalacion.conf
+sudo ./install.sh --save-answers ~/instalacion.conf
+sudo ./install.sh --answers    ~/instalacion.conf
 ```
 
 El archivo de respuestas **nunca contiene un secreto**. Las contraseñas de la
@@ -280,7 +312,7 @@ creados desde almacén root-only y no los muestra en terminal.
 ### Sin interacción
 
 ```bash
-sudo ./deployment/scripts/install.sh --answers ~/instalacion.conf --non-interactive
+sudo ./install.sh --answers ~/instalacion.conf --non-interactive
 ```
 
 Falla en vez de preguntar. Los secretos que no se puedan generar solos deben
@@ -403,7 +435,7 @@ sudo \
   APP_DATABASE_URL='postgresql://algocredito_app:...@db-privada:5432/algocredito' \
   APP_MIGRATION_DATABASE_URL='postgresql://algocredito_migrator:...@db-privada:5432/algocredito' \
   APP_BACKUP_DATABASE_URL='postgresql://algocredito_backup:...@db-privada:5432/algocredito' \
-  ./deployment/scripts/install.sh
+  ./install.sh
 ```
 
 En producción remota el backend exige TLS y validación del certificado.
@@ -417,16 +449,16 @@ que hace creer que hay una copia cuando falta la mitad.
 
 | # | Qué | Cuándo | Dónde | Secretos |
 |---|---|---|---|---|
-| 1 | Previo al despliegue | antes de migrar, en cada `deploy.sh database` / `all` | `/var/backups/<slug>/<fecha-id>/` | sí, ver abajo |
+| 1 | Previo a la actualización | antes de migrar, en cada `update.sh` con migraciones (o `--backup`) | `/var/backups/<slug>/<fecha-id>/` | sí, ver abajo |
 | 2 | Base de datos, periódico | temporizador diario | `/var/backups/<slug>/database/` | no |
 | 3 | Documentos privados | temporizador diario | `/var/backups/<slug>/files/` | no |
 | 4 | Configuración y secretos | solo con el previo (1) | junto al previo | **sí** |
 | 5 | Copia fuera del servidor | tu herramienta | fuera | depende de ti |
 | 6 | Prueba de restauración | a mano | base temporal | no |
 
-**1 — Previo al despliegue.** Volcado completo, `configuration.tar.gz` y
+**1 — Previo a la actualización.** Volcado completo, `configuration.tar.gz` y
 `metadata.json`, con `SHA256SUMS`. Se valida con `pg_restore --list` *antes* de
-tocar la base: un despliegue no avanza sin un respaldo comprobado.
+tocar la base: una actualización no migra sin un respaldo comprobado.
 
 **2 y 3 — Periódicos.** Los hace `backup.sh` desde el temporizador. Retención
 local de 7 días: es la red corta, para deshacer un error reciente sin salir del
@@ -441,13 +473,13 @@ razonable: quien pueda leerlo ya tiene la máquina.
 Lo que no es razonable es sacarlo así. Para cifrarlo:
 
 ```bash
-sudo APP_BACKUP_ENCRYPT_CMD='age -r age1tuclavepublica' ./deployment/scripts/deploy.sh
+sudo APP_BACKUP_ENCRYPT_CMD='age -r age1tuclavepublica' ./update.sh --backup
 ```
 
 El comando recibe el archivo por la entrada estándar y escribe el cifrado por
-la salida: sirve `age`, `gpg --encrypt`, o un cliente de KMS. Si falla, el
-despliegue **se detiene** en vez de dejar el archivo en claro haciendo creer
-que está protegido. Sin configurar, no se cifra y se avisa en cada despliegue.
+la salida: sirve `age`, `gpg --encrypt`, o un cliente de KMS. Si falla, la
+actualización **se detiene** en vez de dejar el archivo en claro haciendo creer
+que está protegido. Sin configurar, no se cifra y se avisa cada vez.
 
 No se elige la herramienta por ti: la gestión de claves es tuya, y una que no
 controles es peor que ninguna.
@@ -533,26 +565,17 @@ tienen por qué coincidir; exigirlo obligaría a subir versiones falsas solo par
 poder desplegar. La versión del producto es la del backend, y `.release.json`
 registra las dos.
 
-Lo que sí se comprueba, y detiene el despliegue, es que **cada componente
+Lo que sí se comprueba, y detiene el empaquetado, es que **cada componente
 cuadre consigo mismo**: `npm ci` lee el `package-lock.json`, así que un lock
 que declara otra versión instala un árbol que dice algo distinto de lo que se
 compiló. Al sincronizarlos se toca solo el campo de versión — nunca las
 dependencias.
 
-`--version` es opcional y no tiene que coincidir con el código: sirve para
-nombrar una reconstrucción, un `rc` o un despliegue de emergencia. Si no
-coincide se avisa y se continúa. La versión real queda registrada aparte:
-
-```json
-{
-  "releaseId":       "1.0.11",
-  "packageVersion":  "1.0.10",
-  "frontendVersion": "1.0.10"
-}
-```
-
-Un release puede llamarse como haga falta; lo que no puede es borrar el rastro
-de qué código lleva dentro.
+No hay versión manual en el servidor: el release se llama
+`<versión>-<huella>` y su `RELEASE.json` dice qué lleva. Dos paquetes con la
+misma versión y contenido distinto tienen `releaseId` distinto, así que nunca
+se confunden; aun así, `package-release.sh` no reemplaza un archivo publicado
+con otro contenido sin `--force`.
 
 ## Respaldos: aviso, no bloqueo
 
@@ -569,32 +592,17 @@ rollback devuelve la aplicación anterior; la base ya está migrada.
 
 ## Quién compila y quién ejecuta
 
-Son dos usuarios distintos del sistema:
+Se compila en tu equipo, con tus herramientas, y en ningún otro sitio. El
+servidor solo ejecuta: no tiene compiladores, Chromium ni un usuario de
+compilación, y no ejecuta `npm ci` ni scripts de ciclo de vida de paquetes
+(las dependencias llegan instaladas y `package-release.sh` exige que ninguna
+los necesite). Un paquete comprometido del árbol de npm no corre como root ni
+como el usuario de la aplicación al instalar.
 
 | Identidad | Qué hace | Qué alcanza |
 |---|---|---|
-| `<slug>-build` | `npm ci`, `npm test`, `npm run build` | el staging y su caché de npm |
+| tu equipo | pruebas, build y `package-release.sh` | el repositorio |
 | `<slug>` | ejecuta la API | el entorno, la base y los documentos privados |
-
-`npm ci` ejecuta los scripts de ciclo de vida de cada dependencia. Cuando eso
-corría con la identidad de la aplicación, un paquete comprometido del árbol
-heredaba todo lo que ese usuario alcanza: la credencial de PostgreSQL, el
-secreto JWT, la clave del segundo factor y los documentos privados de todos los
-clientes. Compilar no necesita ninguna de esas cosas.
-
-La separación es exactamente una: **`<slug>-build` no pertenece al grupo
-`<slug>`**. El entorno es `0640` de `root:<slug>` y los documentos `0700` de
-`<slug>`, así que desde fuera del grupo no hay lectura posible. No se le
-concede nada especial; simplemente no está dentro. `build-release.sh` se niega
-a arrancar si detecta lo contrario.
-
-Comprobarlo en el servidor:
-
-```bash
-id -nG algocredito-build
-```
-
-No debe aparecer `algocredito` en la lista.
 
 ## HTTPS
 
@@ -631,16 +639,16 @@ Nginx es el único punto público. La API escucha exclusivamente en
   migration.env           root:root       0600
   install.answers         root:root       0600 (sin secretos)
 /opt/algocredito/
-  frontend/{releases,current,previous}
-  backend/{releases,current,previous}
-  database/{artifacts,applied,history.jsonl}
-  deployment/{releases,current}
-  shared/                 platform.json y compatibilidad
+  releases/<id>/          backend/, frontend/, database/, .release.json, .ready
+  current  -> releases/<id>   en servicio (systemd: current/backend, Nginx: current/frontend)
+  previous -> releases/<id>   destino de rollback.sh
+  history.jsonl           una línea por activación o rollback
+  shared/                 platform.json (huella de la plataforma aplicada)
 /var/lib/algocredito/
   private-files/          archivos privados
-  tmp/                    compilación y escaneo
+  tmp/                    escaneo
 /var/log/algocredito/
-  deployments.jsonl       versión, fecha, operador y resultado
+  updates.jsonl           versión, fecha, operador y resultado
 /var/backups/algocredito/
   <fecha-id>/
     postgresql.dump
@@ -648,9 +656,9 @@ Nginx es el único punto público. La API escucha exclusivamente en
     metadata.json
     SHA256SUMS
 /usr/local/lib/algocredito/
-  deploy.sh  rollback.sh  status.sh  verify.sh  backup.sh  restore.sh
-  migrate.sh  preflight.sh  production-readiness.sh  …  (installed-scripts.list)
-  build-release.sh  build-artifact.sh  lib/  components/  platform/
+  update.sh  rollback.sh  status.sh  verify.sh  backup.sh  restore.sh
+  migrate.sh  preflight.sh  install-release.sh  activate-release.sh  …
+  (installed-scripts.list)  lib/  components/  platform/
 ```
 
 Además instala:
@@ -690,7 +698,7 @@ destructivo sigue bloqueado en rolling deploy. Para una base histórica como
 v55, usa backup verificado y ventana explícita:
 
 ```bash
-sudo ./deployment/scripts/deploy.sh --maintenance-window
+sudo ./update.sh --maintenance-window
 ```
 
 Script detiene API después del backup, demuestra estado inactivo y permite el
@@ -720,7 +728,7 @@ Diagnóstico read-only:
 
 ```bash
 sudo /usr/local/lib/algocredito/migrate.sh --diagnose \
-  /opt/algocredito/database/applied
+  /opt/algocredito/current/database
 ```
 
 `--verify-only` comprueba la versión final ya registrada. No aplica
@@ -769,7 +777,7 @@ sudo ./deployment/scripts/preflight.sh --update   # antes de actualizar
 sudo ./deployment/scripts/preflight.sh --install  # antes de instalar
 ```
 
-`deploy.sh` lo ejecuta solo, antes de compilar. Se puede correr aparte para
+`update.sh` lo ejecuta solo, antes de instalar nada. Se puede correr aparte para
 saber si la máquina está lista sin comprometerse a nada.
 
 Cada comprobación corresponde a un fallo que ocurrió de verdad y costó tiempo
@@ -778,10 +786,10 @@ que acordarse de leerlas:
 
 | Comprueba | Por qué |
 |---|---|
-| Swap ≥ 3.5 GB si hay menos de 8 GB de RAM | En instalación Ansible crea 4 GB si `MANAGE_SWAP=true`; en actualización la ausencia bloquea antes del build |
+| Swap ≥ 3.5 GB si hay menos de 8 GB de RAM | En instalación Ansible crea 4 GB si `MANAGE_SWAP=true`; en actualización la ausencia bloquea antes de migrar |
 | Espacio en `/opt`, `/var/lib`, `/var/backups` | El release nuevo y el respaldo no caben, y el fallo llega tarde |
 | Puertos 3000 y 5432 solo en loopback | Nginx debe ser el único punto público |
-| Node.js major esperado | Otra versión reconstruye módulos nativos distinto; el backend arranca y falla después |
+| Node.js major esperado | El paquete declara el major con que se probó; otro distinto arranca y falla después |
 | `clamdscan` responde | Si no, **toda** subida de archivos falla sin decir que la causa es el antivirus |
 | Huecos en `schema_migrations` | El backend se niega a arrancar, pero solo lo descubres tras activar |
 | Reloj sincronizado | Un reloj desviado invalida tokens y firmas M2M |
@@ -798,232 +806,105 @@ Aplicación y plataforma van por caminos distintos:
 
 | Capa | Qué incluye | Cómo se cambia |
 |---|---|---|
-| Aplicación | frontend, backend, esquema (migraciones), scripts de despliegue | `deploy.sh <componente> [artifact]` |
+| Aplicación | backend, frontend, esquema (migraciones), scripts de operación | `update.sh` |
 | Plataforma | PostgreSQL 17, Nginx, systemd, certificados/Certbot, ClamAV, Node.js, paquetes del SO, configuración base | `install.sh` (Ansible, idempotente) |
 
 `install.sh` sigue siendo el orquestador completo: instalación nueva,
-recuperación, bootstrap del servidor, plataforma y primera instalación de la
-aplicación.
+recuperación, plataforma y aplicación. Repetido sobre un servidor instalado es
+una actualización completa que reutiliza todos los secretos.
 
 ### Publicar una versión
 
-Una versión publicada es un commit con el tag `v<versión>` en `origin` y su
-paquete fuente. En tu máquina, desde `main` al día:
+En tu equipo:
 
 ```bash
-./deployment/scripts/set-version.sh 1.4.0     # package.json, locks, build-info.ts, PROJECT_STATE
-git add -A && git commit -m "release AlgoCredito 1.4.0"
-git tag -a v1.4.0 -m "AlgoCredito 1.4.0"
-git push origin main && git push origin v1.4.0
-./deployment/scripts/build-source-package.sh  # artifacts/algocredito-1.4.0.tar.gz + .sha256
+./deployment/scripts/set-version.sh 1.3.6     # package.json, locks, build-info.ts, PROJECT_STATE
+./deployment/scripts/package-release.sh       # artifacts/algocredito-1.3.6.tar.gz + .sha256
 ```
 
-`set-version.sh` cambia la versión en los seis sitios donde vive y comprueba
-que queden coherentes; no hace commit ni tag.
+`set-version.sh` cambia la versión en los sitios donde vive y comprueba que
+queden coherentes. Commit, etiqueta y push son decisión tuya y no afectan al
+paquete. Volver a empaquetar la misma versión con contenido distinto se niega
+(el archivo ya existe con otra huella) salvo `--force`; lo correcto es subir la
+versión.
 
-### Paquete fuente
-
-Lo que se copia al servidor para `install.sh` o para `deploy.sh` desde el árbol
-de fuentes. Se genera en tu máquina con `build-source-package.sh`, del commit
-actual (sin cambios pendientes) o, con `--tag vX.Y.Z`, del commit de ese tag
-aunque el árbol esté en otro sitio. El commit tiene que llevar el tag
-`v<versión>` de su `backend/package.json`; un tag que apunta a otro commit se
-rechaza (un tag publicado no se mueve). `--allow-untagged` solo para pruebas.
-
-Lleva `backend/`, `frontend/`, `database/` y `deployment/` tal como están en el
-commit (`git archive`: nunca `.env`, claves, `node_modules`, `dist` ni
-volcados), más el baseline que nombra `database/algocredito_baseline.json`
-con su SHA-256 comprobado —no está en Git y sin él una instalación nueva no
-puede crear la base— y `deployment/SOURCE_PACKAGE.json` (versión, tag, commit,
-baseline). Los artifacts compilados en el servidor desde ese árbol, que no es
-un repositorio, toman de ahí su `gitCommit`. Un paquete con el mismo nombre y
-otro contenido no se reemplaza. Determinista: mismo tag y baseline, mismo
-SHA-256, así que un paquete se puede reconstruir idéntico desde su tag.
-
-En el servidor, un directorio nuevo por versión:
+### Instalar o actualizar desde el paquete
 
 ```bash
-cd ~ && sha256sum --check algocredito-<versión>.tar.gz.sha256
-rm -rf ~/releases/algocredito-<versión>
-mkdir -p ~/releases/algocredito-<versión>
-tar -xzf ~/algocredito-<versión>.tar.gz -C ~/releases/algocredito-<versión>
+sha256sum --check algocredito-<versión>.tar.gz.sha256
+tar -xzf algocredito-<versión>.tar.gz && cd algocredito-<versión>
+sudo ./update.sh                    # o, en un servidor nuevo: sudo ./install.sh
 ```
 
-### Artifacts
+La firma y su clave solo se necesitan si se eligió publicar paquetes firmados;
+el instalador las verifica automáticamente. Para el flujo simple no hay que
+crear, copiar ni configurar claves.
 
-Cada componente se empaqueta por separado desde el repositorio local, con su
-`.sha256` al lado y un `ARTIFACT.json` dentro:
+También sin extraer: `sudo /usr/local/lib/algocredito/update.sh
+~/algocredito-<versión>.tar.gz`. El `./update.sh` del paquete pasa por el
+`update.sh` instalado, que verifica el paquete y relanza el que trae el
+paquete. Un servidor con 1.3.5 o anterior no tenía `update.sh` instalado: la
+primera vez se usa el del paquete (salvo que el servidor confíe en una clave de
+firma) y desde entonces queda instalado.
 
-```bash
-./deployment/scripts/build-artifact.sh frontend     # artifacts/algocredito-frontend-<versión>-<hash>.tar.gz
-./deployment/scripts/build-artifact.sh backend      # artifacts/algocredito-backend-<versión>-<hash>.tar.gz
-./deployment/scripts/build-artifact.sh database     # artifacts/algocredito-database-v<esquema>-<hash>.tar.gz
-./deployment/scripts/build-artifact.sh deployment   # artifacts/algocredito-deployment-<versión>-<hash>.tar.gz
-```
+### Qué hace `update.sh`
 
-| Artifact | Lleva | No lleva |
-|---|---|---|
-| frontend | estáticos de Angular compilados tras sus pruebas | fuentes, node_modules |
-| backend | `dist/`, `package.json`, `package-lock.json`, catálogo de permisos; declara el esquema que espera | node_modules (el servidor hace `npm ci --omit=dev` desde el lock), `src/`, pruebas |
-| database | migraciones, verificaciones, manifiesto y el baseline que nombra (SHA-256 comprobado) | volcados, `archive/`, baselines anteriores |
-| deployment | scripts, Ansible y plantillas | pruebas |
+1. Comprueba el paquete contra `SHA256SUMS` y toma un cerrojo exclusivo.
+2. Comprueba Node.js, PostgreSQL, Nginx y ClamAV; rechaza un paquete cuyo
+   esquema es más antiguo que la base; ejecuta `preflight.sh --update`.
+3. Adopta una sola vez el layout por componente de versiones anteriores.
+4. Si el release ya está activo: verifica, sincroniza scripts y registra
+   `NO_CHANGE`.
+5. Copia el paquete a `releases/<id>` sin tocar `current`
+   (`install-release.sh`): comprueba dependencias, aplica permisos
+   (`finalize-release.sh`) y marca `.ready`.
+6. Si hay migraciones pendientes (o `--backup`): respaldo de PostgreSQL y
+   `/etc/<slug>`, validado con `pg_restore --list` y SHA-256.
+7. Aplica solo migraciones pendientes y verifica el esquema.
+8. Mueve `current` (rename atómico), reinicia el API, recarga Nginx.
+9. Exige health check y que Nginx sirva el `index.html` nuevo.
+10. Sincroniza `/usr/local/lib/<slug>`, aplica retención (`current`,
+    `previous` y los `APP_KEEP_RELEASES`=3 más recientes) y registra el
+    resultado en `/var/log/<slug>/updates.jsonl`.
 
-Ninguno lleva secretos: `/etc/<slug>/<slug>.env` y los demás entornos se
-quedan en el servidor. El `<hash>` es la huella del código del componente y el
-empaquetado es determinista (misma fuente, mismo SHA-256).
+Si algo falla antes de activar, `current` no cambia. Si falla después y no se
+migró, vuelve solo al release anterior y lo verifica. Si el esquema ya avanzó,
+no vuelve atrás (la versión anterior no lo conoce): lo dice, conserva el
+respaldo y se corrige con un paquete nuevo. PostgreSQL nunca se revierte solo.
 
-### Desplegar
+Si el paquete trae cambios de Ansible o plantillas (`platform.json` difiere),
+`update.sh` lo avisa y pide `install.sh --answers …` para aplicarlos.
 
-Se copian al servidor el `.tar.gz` y su `.sha256`, y:
+### Compatibilidad aplicación ↔ PostgreSQL
 
-```bash
-sudo /usr/local/lib/algocredito/deploy.sh frontend   algocredito-frontend-<…>.tar.gz
-sudo /usr/local/lib/algocredito/deploy.sh backend    algocredito-backend-<…>.tar.gz
-sudo /usr/local/lib/algocredito/deploy.sh database   algocredito-database-<…>.tar.gz
-sudo /usr/local/lib/algocredito/deploy.sh deployment algocredito-deployment-<…>.tar.gz
-```
-
-Sin artifact, desde un árbol de fuentes en el servidor, `deploy.sh` lo genera
-con el usuario de compilación y lo despliega por el mismo camino (y no
-recompila lo que no cambió):
-
-```bash
-sudo ./deployment/scripts/deploy.sh frontend
-sudo ./deployment/scripts/deploy.sh backend
-sudo ./deployment/scripts/deploy.sh database
-sudo ./deployment/scripts/deploy.sh all        # database, backend y frontend (igual que sin argumento)
-```
-
-| | frontend | backend | database |
-|---|---|---|---|
-| Compila en el servidor | no (con artifact) | solo `npm ci --omit=dev` | nada |
-| Respaldo previo | no | no | sí |
-| Migraciones | no | no; se niega si su esquema no es el de la base | sí |
-| Reinicia el API | no | sí, con health check | solo con `--maintenance-window` |
-| Recarga Nginx | sí | no | no |
-| Si falla después de activar | vuelve solo al frontend anterior | vuelve solo al backend anterior, reinicia y verifica | — (no hay rollback de base) |
-| Necesita el baseline `.backup` | no | no | sí (va en su artifact) |
-
-### Compatibilidad backend ↔ PostgreSQL
-
-Cada artifact lleva un manifest (`ARTIFACT.json`) generado al compilar:
-`component`, `version`, `releaseId`, `gitCommit` (leído de Git; `null` si se
-compiló fuera de un repositorio, nunca inventado), `gitDirty`, `builtAt`,
-`sourceHash` y, en el backend, `minimumSchemaVersion`/`maximumSchemaVersion`
-(por defecto las dos iguales a la migración más alta que traía su código). Un
-manifest incompleto o incoherente se rechaza.
-
-Antes de instalar o activar un backend, `deploy.sh` lee `schema_migrations` y
-exige que el esquema aplicado esté dentro de ese rango. Si el backend necesita
-un esquema más nuevo, se detiene y pide `deploy.sh database` (o
-`deploy.sh all`); si la base está por delante, se detiene porque el backend es
-demasiado antiguo. Un despliegue de backend nunca migra. `rollback.sh backend`
-aplica la misma regla y solo acepta volver a un backend más antiguo que el
-esquema con `--allow-newer-schema`.
-
-### Plan, estado y verificación
-
-```bash
-sudo ./deployment/scripts/deploy.sh --plan                       # todo, desde el árbol de fuentes
-sudo /usr/local/lib/algocredito/deploy.sh --plan backend algocredito-backend-<…>.tar.gz
-```
-
-`--plan` dice qué componentes cambiarían (Frontend/Backend/Database/Platform:
-YES, NO, BLOQUEADO o DESCONOCIDO), por qué y qué acciones se harían. Solo lee:
-no toma el cerrojo, no compila, no migra, no reinicia y no escribe historial.
-«Platform» compara Ansible y plantillas con la huella que registró el último
-`install.sh`; si cambiaron, la acción es `install.sh --answers …`, nunca
-`deploy.sh` (`deploy.sh platform` solo lo explica).
-
-```bash
-sudo /usr/local/lib/algocredito/status.sh
-sudo /usr/local/lib/algocredito/verify.sh frontend   # también: backend, database, platform, all
-```
-
-`status.sh` muestra por separado Frontend (versión, commit, release,
-desplegado, anterior), Backend (lo mismo más rango de esquema, servicio,
-health y compatibilidad), Database (esquema, última migración, artifact
-aplicado), Backups y Platform (Node.js, PostgreSQL, Nginx, ClamAV,
-certificado). `verify.sh` sin argumento verifica todo, como la instalación;
-con un componente, solo lo suyo (deploy.sh verifica así lo que despliega).
+`RELEASE.json` declara `minimumSchemaVersion`/`maximumSchemaVersion` (por
+defecto la migración más alta del paquete). `update.sh` migra antes de activar,
+así que el backend nuevo siempre arranca sobre su esquema. `rollback.sh` lee
+`schema_migrations` y solo vuelve a una versión cuyo rango incluye el esquema
+aplicado, salvo `--allow-newer-schema`.
 
 ### Layout de releases
 
 ```text
 /opt/<slug>/
-  frontend/releases/<id>/   frontend/current  frontend/previous   (Nginx: frontend/current)
-  backend/releases/<id>/    backend/current   backend/previous    (systemd: backend/current)
-  database/artifacts/<id>/  database/applied  database/history.jsonl
-  deployment/releases/<id>/ deployment/current
-  shared/legacy-current/    current -> shared/legacy-current      (compatibilidad)
-  releases/                 layout anterior, intacto
+  releases/<id>/    un release completo: backend/, frontend/, database/
+  current  -> releases/<id>     (systemd: current/backend, Nginx: current/frontend)
+  previous -> releases/<id>
+  history.jsonl
 ```
 
-Frontend y backend tienen releases, `current` y `previous` propios, y se
-activan con un `rename(2)` atómico del enlace. Se conservan `current`,
-`previous` y los `APP_KEEP_RELEASES` (5) más recientes de cada componente; el
-resto se borra al desplegar. La base no es un release: se respalda, se migra y
-queda registrado con qué artifact (`database/applied`, `history.jsonl`).
+Cambiar de versión es mover `current` con un `rename(2)`. Un release no se
+modifica después de instalado.
 
-**Adopción del layout anterior.** La primera ejecución de `deploy.sh` o
-`rollback.sh` sobre una instalación con `releases/<id>` + `current` copia la
-release activa (y la anterior) a `backend/` y `frontend/`, sin modificarla, y
-convierte `current` en un directorio de compatibilidad
-(`current/backend -> backend/current`, `current/frontend -> frontend/current`):
-la unidad systemd y la configuración de Nginx instaladas siguen funcionando sin
-reinstalar. Las plantillas nuevas apuntan directamente a los componentes; se
-aplican la próxima vez que se ejecute `install.sh`.
+**Adopción del layout anterior.** Las instalaciones con `backend/current`,
+`frontend/current` y `database/applied` se adoptan en la primera ejecución de
+`update.sh`: se copia lo activo a `releases/<id>` sin moverlo (el API en marcha
+tiene módulos cargados desde ahí), `current` apunta a ese release y
+`backend/current`/`frontend/current` pasan a enlazar `current/backend` y
+`current/frontend`. La unidad systemd y Nginx instalados siguen funcionando;
+las plantillas nuevas se aplican la próxima vez que se ejecute `install.sh`.
 
-### Rollback
-
-```bash
-sudo /usr/local/lib/algocredito/rollback.sh backend               # al backend anterior
-sudo /usr/local/lib/algocredito/rollback.sh frontend --target <id> # a un frontend concreto
-```
-
-Cada componente vuelve atrás sin tocar el otro, con la misma activación que
-el despliegue. `rollback.sh database` no hace nada y explica por qué.
-
-### Orden seguro de la actualización (`all`)
-
-Cada componente ejecuta el subconjunto de estos pasos que le corresponde (ver
-la tabla de arriba).
-
-1. Adquiere un lock exclusivo para impedir despliegues simultáneos.
-2. Valida Debian, Node.js, secretos, symlinks, espacio libre y dependencias.
-3. Comprueba la versión estable, PostgreSQL, Nginx y ClamAV.
-4. Copia el código a un staging privado.
-5. Ejecuta `npm ci`, pruebas y build con el usuario de compilación, solo para
-   los componentes cuyo código cambió; los demás se copian del release activo.
-6. Crea un release nuevo sin modificar `current`.
-7. Respalda PostgreSQL en formato custom y `/etc/algocredito`.
-8. Valida ambos backups y sus sumas SHA-256.
-9. Aplica exclusivamente migraciones pendientes; si no existen, omite el
-   proceso de migración.
-10. Vuelve a ejecutar `nginx -t`.
-11. Cambia `current` atómicamente.
-12. Reinicia la API; recarga Nginx solo cuando su configuración es válida.
-13. Ejecuta health checks, smoke tests y prueba real de ClamAV.
-14. Registra versión, fecha, operador, backup y resultado.
-
-Si dependencias, pruebas, build, backup, migración, Nginx o ClamAV fallan antes
-de activar, `current` no cambia. Si una validación falla después de activar, se
-restaura automáticamente el release anterior y se reinicia, excepto cuando una
-ventana de mantenimiento ya avanzó PostgreSQL: en ese caso se detiene y exige
-corrección hacia adelante para no arrancar código incompatible.
-
-PostgreSQL no se revierte automáticamente. Una migración forward puede ser
-compatible con el release anterior; una migración destructiva exige un plan
-específico y una restauración aprobada.
-
-Ejecutar de nuevo el mismo código es seguro: si el release ya está activo, se
-verifica y se registra `NO_CHANGE`.
-
-Antes del `npm ci` productivo, `package.json` y `package-lock.json` quedan
-legibles por `algocredito`. Terminado el build, backend y archivos de base vuelven
-a `root:algocredito`, directorios `0750` y archivos `0640`.
-
-Para cambiar de Node 24 a otro major soportado decidido posteriormente:
+### Cambiar de Node.js
 
 ```ini
 NODE_MAJOR=26
@@ -1031,6 +912,8 @@ NODE_MAJOR=26
 
 Actualiza `deployment/env/install.conf` y ejecuta `install.sh`; Ansible cambia
 Node.js y registra el major administrado. No se permite una versión menor de 24.
+El paquete declara el major con que se probó y `update.sh` se niega si el del
+servidor no lo cumple.
 
 ## Verificar
 
@@ -1146,24 +1029,19 @@ URLs internas, credenciales, errores crudos, tenants ni información financiera.
 
 ## Rollback
 
-Para volver al release de aplicación anterior:
-
 ```bash
-sudo ./deployment/scripts/rollback.sh
+sudo /usr/local/lib/algocredito/rollback.sh             # a la versión anterior
+sudo /usr/local/lib/algocredito/rollback.sh --list      # releases disponibles
+sudo /usr/local/lib/algocredito/rollback.sh --target <id>
 ```
 
-Para elegir una versión concreta:
+Valida que el release esté completo, Nginx y la compatibilidad de esquema;
+mueve `current` atómicamente y deja el desplazado como `previous` (repetirlo
+deshace el rollback). Si el objetivo no inicia o no pasa las verificaciones,
+restaura el que estaba activo.
 
-```bash
-sudo ./deployment/scripts/rollback.sh --target 1.3.2
-```
-
-El script valida `.ready`, Nginx y todos los health checks, cambia `current`
-atómicamente y conserva el release desplazado como `previous`. Si el objetivo
-no inicia o no pasa las verificaciones, restaura el release que estaba activo.
-
-El rollback no revierte PostgreSQL. Antes de desplegar una migración
-incompatible debes realizar backup y planificar una migración forward-fix.
+El rollback no revierte PostgreSQL. Antes de publicar una migración
+incompatible con la versión anterior planifica una corrección hacia delante.
 
 ### Restauración PostgreSQL: solo intervención controlada
 
@@ -1251,51 +1129,49 @@ tabla de incidentes cubiertos: [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md
 
 ## Instalación manual, sin Ansible
 
-Existe una guía de instalación manual paso a paso para quien no quiera usar
-Ansible. Los scripts de esta carpeta y esa guía **producen el mismo resultado**:
-misma estructura de directorios, mismo layout de release, mismo usuario de
-servicio, mismos archivos de entorno.
+Los scripts y una instalación a mano producen el mismo resultado: misma
+estructura, mismo usuario de servicio, mismos archivos de entorno. `update.sh`
+no depende de Ansible: solo exige Debian 12/13, el usuario `algocredito`,
+`/opt/algocredito` y los archivos de `/etc/algocredito`.
 
-Eso significa que un servidor instalado a mano puede usar estos scripts a
-partir de ese momento, sin reinstalar nada. `deploy.sh` no depende de Ansible:
-solo exige Debian 12/13, el usuario `algocredito`, la estructura bajo
-`/opt/algocredito` y los dos archivos de `/etc/algocredito`.
+Incluso sin Ansible, toda actualización debe pasar por el orquestador instalado:
 
-Para que un servidor manual gane las herramientas, cópialas una vez:
+```bash
+sudo ./update.sh
+```
+
+No ejecutes por separado copia, respaldo, migraciones, activación ni reinicio:
+`update.sh` aplica el cerrojo, las comprobaciones de compatibilidad y salud, y
+define qué hacer si algo falla.
+
+Para que un servidor manual gane las herramientas, cópialas una vez (lista
+única en `scripts/installed-scripts.list`):
 
 ```bash
 sudo install -d -o root -g algocredito -m 0750 /usr/local/lib/algocredito
 sudo install -o root -g algocredito -m 0750 \
-  deployment/scripts/{activate-release,backup,build-release,migrate,preflight,production-readiness,restore,rollback,status,verify,verify-backup-access,verify-installation}.sh \
+  deployment/scripts/{activate-release,backup,finalize-release,install-release,migrate,preflight,production-readiness,restore,rollback,status,update,verify,verify-backup-access,verify-installation}.sh \
   /usr/local/lib/algocredito/
-# Las unidades son plantillas Jinja; aplícalas mediante install.sh/Ansible.
-```
-
-`deploy.sh` se instala con los demás (lista única en
-`scripts/installed-scripts.list`) y con un artifact no necesita el árbol de
-fuentes. Sin artifact, se ejecuta desde el árbol de fuentes, porque es de ahí de
-donde compila:
-
-```bash
-sudo ./deployment/scripts/deploy.sh backend --version 1.0.10
+# lib/, components/ y platform/ los copia update.sh; las unidades son plantillas Jinja (install.sh).
 ```
 
 ## Estado
 
 ```bash
-sudo ./deployment/scripts/status.sh
+sudo /usr/local/lib/algocredito/status.sh
 ```
 
-Muestra release actual/anterior, Node.js, servicios habilitados, PostgreSQL,
-API, ClamAV, Nginx y el último registro de despliegue. No muestra secretos.
+Muestra estado de instalación, aplicación (release actual/anterior, esquema y
+compatibilidad), backend (servicio, health), frontend, respaldos, plataforma y
+las últimas actualizaciones. No muestra secretos.
 
 ## Validación después de reiniciar Debian
 
 ```bash
 sudo reboot
 # Después de reconectar:
-sudo ./deployment/scripts/status.sh
-sudo ./deployment/scripts/verify.sh
+sudo /usr/local/lib/algocredito/status.sh
+sudo /usr/local/lib/algocredito/verify.sh
 ```
 
 `algocredito-api`, Nginx, ClamAV y freshclam están habilitados por systemd. La
@@ -1303,22 +1179,27 @@ verificación falla si cualquiera no regresó correctamente.
 
 ## Pruebas del proceso de despliegue
 
-Tres suites, todas ejecutables desde la raíz del proyecto y sin tocar nada
-instalado:
+Todas se ejecutan desde la raíz del proyecto, sin tocar nada instalado:
 
 ```bash
-bash deployment/tests/deployment-contract.test.sh   # contratos de los scripts
-bash deployment/tests/clean-install-backup.test.sh  # snapshot de instalación
-bash deployment/tests/fresh-install.test.sh         # instalación limpia real
+for t in deployment/tests/*.test.sh; do bash "$t" || break; done
 ```
 
-`fresh-install.test.sh` restaura baseline actual y confirma ledger único, hash,
-versión y cero datos operativos. `migration-matrix.test.sh` construye bases v55,
-v56, v81 y v91, prueba rolling/maintenance, huecos, checksum alterado, rollback
-SQL y equivalencia estructural entre baseline e historia.
-`upgrade-001-current.test.sh` prueba `migrate.sh` real desde v1/v2 con rol
-migrador, firma v1, ledger, huellas y rechazo de esquemas desconocidos. CI
-ejecuta estas pruebas en PostgreSQL efímero.
+Las principales:
+
+- `update-rollback.test.sh` — paquete íntegro y alterado, adopción del layout
+  anterior, actualización sin y con migraciones, relanzado desde `.tar.gz`,
+  vuelta automática frente a `not_safe`, paquete más antiguo rechazado,
+  rollback, deshacer, `--list` y retención.
+- `install-package.test.sh` — `install.sh` toma versión y release de
+  `RELEASE.json` y rechaza un paquete alterado.
+- `failure-paths.test.sh` — cada fallo antes de activar deja `current` igual.
+- `fresh-install.test.sh` — restaura el baseline actual y confirma ledger único,
+  hash, versión y cero datos operativos.
+- `migration-matrix.test.sh` — bases v55, v56, v81 y v91, rolling/maintenance,
+  huecos, checksum alterado y equivalencia estructural baseline ↔ historia.
+- `upgrade-001-current.test.sh` y `upgrade-NNN-MMM.test.sh` — `migrate.sh` real
+  con rol migrador sobre PostgreSQL efímero.
 
 `deployment-contract.test.sh` no prueba comportamiento: prueba que las
 decisiones difíciles siguen tomadas. Cada aserción corresponde a algo que se
@@ -1326,33 +1207,16 @@ rompió una vez —migraciones envueltas en una transacción, la mora escrita co
 cero, el respaldo apuntando a una ruta inexistente, `EXPECTED_SCHEMA_VERSION`
 por delante del esquema— y que volvería a romperse sin un guardián.
 
-Prueba contractual, segura y ejecutable sin modificar el servidor:
-
-```bash
-./deployment/tests/deployment-contract.test.sh
-```
-
-Comprueba sintaxis y garantías para:
-
-- actualización correcta y ejecución repetida;
-- fallo de `npm ci`, pruebas o build antes de activar;
-- migración fallida;
-- backend nuevo que no inicia y rollback automático;
-- Nginx inválido;
-- ClamAV detenido;
-- rollback atómico;
-- servicios habilitados tras reinicio.
-
 En una VM Debian descartable debe completarse además esta matriz real:
 
-1. Instalar y desplegar una versión A.
-2. Desplegar B y confirmar `SUCCESS`.
-3. Romper temporalmente un script de build y confirmar que `current` sigue en B.
+1. Instalar una versión A desde su paquete.
+2. Actualizar a B y confirmar `SUCCESS`.
+3. Alterar un archivo del paquete C y confirmar que se rechaza y B sigue activa.
 4. Añadir una migración deliberadamente inválida y confirmar que B sigue activa.
-5. Desplegar un backend que termina al iniciar y confirmar rollback a B.
+5. Instalar un backend que termina al iniciar y confirmar la vuelta a B.
 6. Validar que `nginx -t` inválido y `clamav-daemon` detenido abortan antes de activar.
-7. Ejecutar rollback manual, reiniciar Debian y correr `status.sh`/`verify.sh`.
-8. Ejecutar dos veces el mismo deploy y confirmar `NO_CHANGE`.
+7. Ejecutar `rollback.sh`, reiniciar Debian y correr `status.sh`/`verify.sh`.
+8. Ejecutar dos veces el mismo paquete y confirmar `NO_CHANGE`.
 
 No realices inyección de fallos en un servidor con datos reales.
 
@@ -1379,16 +1243,13 @@ la derecha dice dónde vive la corrección para que no vuelva a ocurrir.
 | Síntoma | Causa real | Dónde está resuelto |
 |---|---|---|
 | ClamAV: `Not a regular file ERROR` | `--fdpass` no funciona dentro del *mount namespace* del servicio endurecido | `--stream` en el código; prueba de contrato impide volver a `--fdpass`. No se debilita el sandbox |
-| `npm ci` dice que no existe el lockfile | `package-lock.json` quedó `root:root 0640`, ilegible para el usuario de servicio | `build-release.sh` lo deja legible y lo comprueba antes de `npm ci` |
-| Tests de Zod: `DATABASE_URL` / `JWT_SECRET` undefined | El entorno de test no se inyectó | Las variables se pasan explícitamente al build |
-| Tests con `ENOENT` sobre frontend, database o deployment | Staging parcial: algunas pruebas inspeccionan esas rutas | El staging conserva el workspace completo |
-| El CSS no carga y la consola culpa a la CSP | El build metió `onload` en línea en el HTML | `build-release.sh` rechaza el build si aparece `onload=` o `media="print"` |
+| Tests de Zod: `DATABASE_URL` / `JWT_SECRET` undefined | El entorno de test no se inyectó | `build-artifact.sh` pasa las variables explícitamente al build |
+| El CSS no carga y la consola culpa a la CSP | El build metió `onload` en línea en el HTML | `build-artifact.sh` rechaza el build si aparece `onload=` o `media="print"` |
 | `permission denied for table schema_migrations` tras restaurar | `pg_restore --no-privileges` borra los `GRANT` del rol de runtime | `restore.sh --into-env` los repone al terminar |
-| El backend se niega a arrancar tras migrar | Hueco en `schema_migrations`, o `EXPECTED_SCHEMA_VERSION` por delante del esquema | `migrate.sh` detecta huecos; `deploy.sh` escribe la versión esperada desde el release; una prueba de contrato exige que el valor por defecto coincida con la última migración |
-| El build de Angular muere sin explicación | OOM por falta de swap en una VM de 4 GB | `preflight.sh --install` planifica 4 GB y Ansible los crea antes de compilar; update bloquea si faltan |
-| `build-artifact.sh` termina con `cd: .../releases/...: Permission denied` | El helper de huella volvía al cwd privado del operador después de leer staging | `app_release_component_hash` calcula dentro de un subshell; prueba en `build-artifact.test.sh` cubre cwd sin permisos |
-| Ansible muestra solo `rc=1` al compilar | `build-release.sh` capturaba stdout del build en una sustitución y lo descartaba al fallar | Imprime el error completo y conserva el log del componente con modo `0600` en el área privada de build |
-| Las pruebas Angular fallan al lanzar ChromeHeadless | Chromium no estaba presente o su ruta no llegaba al proceso de pruebas | Ansible instala `chromium`, comprueba `/usr/bin/chromium` y exporta `CHROME_BIN` al usuario de build |
+| El backend se niega a arrancar tras migrar | Hueco en `schema_migrations`, o `EXPECTED_SCHEMA_VERSION` por delante del esquema | `migrate.sh` detecta huecos; `update.sh` escribe la versión esperada desde el release; una prueba de contrato exige que el valor por defecto coincida con la última migración |
+| El build de Angular muere sin explicación en el servidor | OOM al compilar en una VM de 4 GB | El servidor ya no compila: `package-release.sh` en tu equipo |
+| Ansible muestra solo `rc=1` al compilar | El build en el servidor descartaba su salida al fallar | El servidor ya no compila; el log del build queda en tu terminal |
+| `npm ci` o ChromeHeadless fallan en el servidor | Lockfile ilegible, Chromium ausente, red caída al instalar dependencias | El servidor no ejecuta `npm ci` ni pruebas: todo llega en el paquete |
 | APT: `Conflicting values set for option Signed-By` | Dos definiciones NodeSource apuntaban al mismo repositorio con keyrings distintos | `normalize-nodesource.sh` limpia las definiciones heredadas antes del primer `apt-get update`; Ansible crea una sola fuente |
 | No hay ningún respaldo y nadie lo sabía | La unidad apuntaba a una ruta inexistente, Ansible no instalaba el temporizador y el directorio era de `root` mientras el servicio corre como usuario de aplicación | Los tres corregidos; prueba de contrato sobre la cadena completa |
 | Control Plane a AlgoCredito devuelve 403 | El hostname resolvía a la IP pública en vez de a loopback | `/etc/hosts` con `127.0.0.1 <dominio>` |
@@ -1399,9 +1260,9 @@ la derecha dice dónde vive la corrección para que no vuelva a ocurrir.
 - El playbook soporta Debian 12 y 13.
 - La base remota debe estar preparada previamente con ambos roles.
 - El rollback automático es solo de aplicación, no de esquema.
-- El backup local previo al deploy no sustituye una política 3-2-1 ni pruebas
+- El backup local previo a la actualización no sustituye una política 3-2-1 ni pruebas
   periódicas de restauración.
 - Cambios de Nginx, systemd, Node.js, paquetes o ClamAV se aplican mediante
-  `install.sh`/Ansible, no mediante un deploy normal de aplicación.
+  `install.sh`/Ansible, no mediante `update.sh`.
 - Observabilidad centralizada y retención externa de backups dependen del
   entorno operativo.
