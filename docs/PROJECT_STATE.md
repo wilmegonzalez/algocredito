@@ -7,7 +7,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.6**.
+- Producto / objetivo estable: **1.3.7**.
 - PostgreSQL schema: **144** (1.3.6 no trae migraciones: SQL y baseline
   idénticos a 1.3.5).
 - Baseline: `database/algocredito_baseline_v144.backup`.
