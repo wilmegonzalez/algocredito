@@ -431,6 +431,7 @@ contains "$DEPLOYMENT_ROOT/env/app.env.j2" "ALGOBACK_BILLING_API_KEY={{ app_algo
 contains "$DEPLOYMENT_ROOT/env/frontend-runtime-config.json.j2" "app_frontend_api_base_url"
 contains "$NGINX_CONF" "location = /runtime-config.json"
 contains "$NGINX_CONF" "connect-src 'self' {{ app_frontend_api_base_url }}"
+contains "$NGINX_CONF" "{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}; frame-src 'self'"
 contains "$NGINX_CONF" "frame-src 'self'"
 contains "$NGINX_CONF" "app_algoback_billing_modal_base_url"
 not_contains "$NGINX_CONF" "connect-src *"

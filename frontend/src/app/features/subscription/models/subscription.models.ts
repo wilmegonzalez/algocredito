@@ -101,6 +101,8 @@ export interface SubscriptionPlan extends PlanQuotas {
 export interface AlgoBackBillingOverview {
   authority: 'ALGOBACK';
   provisioningStatus: string;
+  /** Tenant may be linked while a trial still has no remote subscription. */
+  subscriptionLinked: boolean;
   state?: string | null;
   plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | null;
   cycle?: 'mensual' | 'anual' | null;

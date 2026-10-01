@@ -45,6 +45,49 @@ describe('AlgoBackPaymentApiService', () => {
     expect(sessionStore).not.toHaveBeenCalled();
   });
 
+  it('lee la lista desde data y acepta una colección vacía', async () => {
+    fetchSpy.and.callFake(() => response({ success: true, data: [] }));
+    service.setSession(session());
+    await expectAsync(service.listPaymentMethods()).toBeResolvedTo([]);
+  });
+
+  it('valida estrictamente la envoltura y los métodos recibidos', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => response({ success: true, data: [
+      { id: 31, marca: 'visa', ultimos_4: '1111', predeterminado: true }
+    ] }));
+    await expectAsync(service.listPaymentMethods()).toBeResolvedTo([
+      { id: 31, brand: 'visa', last4: '1111', isDefault: true }
+    ]);
+
+    for (const body of [
+      { data: [] },
+      { success: 'true', data: [] },
+      { success: true, data: {} },
+      { success: true, data: [{ id: '31', marca: 'visa', ultimos_4: '1111' }] }
+    ]) {
+      fetchSpy.and.callFake(() => response(body));
+      await expectAsync(service.listPaymentMethods()).toBeRejectedWithError(
+        AlgoBackPaymentApiError, 'RESPONSE_INVALID'
+      );
+    }
+  });
+
+  it('distingue HTML de fallback y fallos reales de transporte', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => Promise.resolve(new Response('<!doctype html><html></html>', {
+      status: 200, headers: { 'Content-Type': 'text/html' }
+    })));
+    await expectAsync(service.listPaymentMethods()).toBeRejectedWithError(
+      AlgoBackPaymentApiError, 'MODAL_ROUTE_INVALID'
+    );
+
+    fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
+    await expectAsync(service.listPaymentMethods()).toBeRejectedWithError(
+      AlgoBackPaymentApiError, 'NETWORK_ERROR'
+    );
+  });
+
   it('envía PAN/CVC solo al origen AlgoBack y recoge exactamente browserInfo contractual', async () => {
     fetchSpy.and.callFake(() => response({ success: true,
       metodoPago: { id: 31, marca: 'visa', ultimos_4: '1111' } }));

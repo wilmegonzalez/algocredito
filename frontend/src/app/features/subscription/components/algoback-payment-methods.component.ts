@@ -76,7 +76,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.modalOpen = true;
     this.state = 'list';
     this.error = '';
-    await this.startSession(this.billing.recurringCard ? 'elegir_tarjeta' : 'agregar_tarjeta');
+    await this.startSession(
+      this.billing.subscriptionLinked && this.billing.recurringCard
+        ? 'elegir_tarjeta' : 'agregar_tarjeta'
+    );
   }
 
   close(): void {
@@ -128,7 +131,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     try {
       await this.remote.makeDefault(method.id);
       await this.loadMethods();
-      await firstValueFrom(this.api.reconcileAlgoBackBilling());
+      if (this.billing.subscriptionLinked) {
+        await firstValueFrom(this.api.reconcileAlgoBackBilling());
+      }
       this.billingChanged.emit();
     } catch (error) { this.fail(error); }
     finally { this.busy = false; this.safeDetectChanges(); }
@@ -187,6 +192,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private loadHistory(): void {
+    // AlgoBack payments belong to a remote subscription. A tenant in trial can
+    // already manage a card, but the history endpoint correctly rejects until
+    // the paid subscription exists.
+    if (!this.billing.subscriptionLinked) return;
     this.api.algoBackPayments().subscribe({
       next: history => { this.history = history; this.safeDetectChanges(); },
       error: () => { /* estado de cuenta secundario: la pantalla principal sigue disponible */ }
@@ -256,8 +265,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     } catch (error) { this.fail(error, true); return; }
     this.remote.clear();
     this.state = 'approved';
-    try { await firstValueFrom(this.api.reconcileAlgoBackBilling()); }
-    catch { /* no se declara READY; el backend seguirá pendiente hasta confirmar #4 */ }
+    if (this.billing.subscriptionLinked) {
+      try { await firstValueFrom(this.api.reconcileAlgoBackBilling()); }
+      catch { /* no se declara READY; el backend seguirá pendiente hasta confirmar #4 */ }
+    }
     this.billingChanged.emit();
     this.loadHistory();
   }
@@ -344,6 +355,7 @@ function paymentErrorMessage(code: string): string {
     REQUEST_TIMEOUT: 'La verificación tardó demasiado. Revisa el estado antes de reintentar.',
     NETWORK_ERROR: 'No fue posible conectar con el servicio de tarjetas.',
     IFRAME_ORIGIN_REJECTED: 'La página 3DS recibida no pertenece al origen autorizado.',
+    MODAL_ROUTE_INVALID: 'La dirección de pagos devolvió la página web en vez del servicio de tarjetas. Verifica con AlgoBack el origen y la ruta del API de pagos.',
     RESPONSE_INVALID: 'El servicio de tarjetas devolvió una respuesta no válida.'
   };
   return messages[code] ?? 'No fue posible completar la gestión del método de pago.';

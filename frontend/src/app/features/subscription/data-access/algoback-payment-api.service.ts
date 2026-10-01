@@ -210,6 +210,12 @@ export class AlgoBackPaymentApiService {
         },
         ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {})
       });
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+      if (contentType.includes('text/html')) {
+        // A successful SPA fallback can return index.html with HTTP 200. Do
+        // not report that misleadingly as a malformed AlgoBack JSON payload.
+        throw new AlgoBackPaymentApiError('MODAL_ROUTE_INVALID', response.status);
+      }
       let payload: unknown = null;
       try { payload = await response.json(); } catch { /* error is normalized below */ }
       if (!response.ok) {

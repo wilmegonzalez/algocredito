@@ -20,10 +20,13 @@ root-only del backend. Sin API URL, modal URL, API key o secreto HMAC, un
 arranque `CLOUD` falla; no existe fallback a billing local.
 
 El navegador solicita a AlgoCredito solo una sesión efímera y después consume
-`/pago-externo/*` directamente en `https://credito.algoback.com`, origen del
-modal de AlgoBack confirmado por el usuario, con
-`Authorization: Bearer` y `credentials: omit`. PAN, expiración y CVC no pasan
-por el backend, logs, storage ni base de datos de AlgoCredito.
+`/pago-externo/*` directamente en el origen público de tarjetas de AlgoBack,
+con `Authorization: Bearer` y `credentials: omit`. El origen confirmado en
+producción es `https://api-dgii.algoback.com`; el GET de métodos devuelve el
+envelope `{ success: true, data: [...] }`, donde una lista vacía es válida. El
+cuerpo contractual del POST para alta de tarjeta todavía no está documentado
+en este repositorio y no se debe alterar por conjetura. PAN, expiración y CVC
+no pasan por el backend, logs, storage ni base de datos de AlgoCredito.
 
 No hay webhooks AlgoBack. Los comandos, lecturas bajo demanda y jobs existentes
 reconcilian catálogo, suscripción, entitlements e historial. Una indisponibilidad

@@ -2,11 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { AlgoBackPaymentMethodsComponent } from './algoback-payment-methods.component';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
-import { AlgoBackPaymentApiService } from '../data-access/algoback-payment-api.service';
+import {
+  AlgoBackPaymentApiError, AlgoBackPaymentApiService
+} from '../data-access/algoback-payment-api.service';
 import type { AlgoBackBillingOverview } from '../models/subscription.models';
 
 const billing: AlgoBackBillingOverview = {
   authority: 'ALGOBACK', provisioningStatus: 'PAYMENT_SETUP_PENDING',
+  subscriptionLinked: true,
   state: 'activa', plan: 'profesional', cycle: 'mensual', amount: 25,
   currency: 'USD', nextBillingOn: '2026-10-01', recurringCard: null,
   freshness: 'FRESH', lastConfirmedAt: '2026-09-08T12:00:00Z'
@@ -44,12 +47,55 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  function mount() {
+  function mount(value: AlgoBackBillingOverview = billing) {
     const fixture = TestBed.createComponent(AlgoBackPaymentMethodsComponent);
-    fixture.componentRef.setInput('billing', billing);
+    fixture.componentRef.setInput('billing', value);
     fixture.detectChanges();
     return fixture;
   }
+
+  it('muestra estado vacío normal para success:true con data vacía', async () => {
+    const fixture = mount();
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No tienes métodos de pago registrados.');
+    expect(fixture.nativeElement.textContent).not.toContain('No fue posible conectar');
+    expect(fixture.nativeElement.textContent).toContain('Agregar tarjeta');
+  });
+
+  it('renderiza métodos devueltos dentro de data', async () => {
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 31, brand: 'Visa', last4: '1111', isDefault: true }
+    ]);
+    const fixture = mount();
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Visa · •••• 1111');
+    expect(fixture.nativeElement.textContent).not.toContain('No tienes métodos de pago registrados.');
+  });
+
+  it('muestra error controlado si AlgoBack entrega una estructura inválida', async () => {
+    remote.listPaymentMethods.and.rejectWith(
+      new AlgoBackPaymentApiError('RESPONSE_INVALID')
+    );
+    const fixture = mount();
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'El servicio de tarjetas devolvió una respuesta no válida.'
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('No tienes métodos de pago registrados.');
+  });
+
+  it('muestra mensaje de conexión ante un fallo de red', async () => {
+    remote.listPaymentMethods.and.rejectWith(new AlgoBackPaymentApiError('NETWORK_ERROR'));
+    const fixture = mount();
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'No fue posible conectar con el servicio de tarjetas.'
+    );
+  });
 
   it('solicita sesión con propósito y la descarta al cerrar', async () => {
     const page = mount().componentInstance;
@@ -60,6 +106,17 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
     expect(page.cardNumber).toBe(''); expect(page.cvc).toBe(''); expect(page.expiration).toBe('');
     expect(remote.clear).toHaveBeenCalled();
+  });
+
+  it('pide una sesión nueva al pulsar Agregar tarjeta, antes de mostrar el formulario', async () => {
+    const page = mount().componentInstance;
+    await page.open();
+    await page.showAddForm();
+    expect(api.paymentSession.calls.allArgs()).toEqual([
+      ['agregar_tarjeta'], ['agregar_tarjeta']
+    ]);
+    expect(remote.setSession).toHaveBeenCalledTimes(2);
+    expect(page.state).toBe('add');
   });
 
   it('descarta una sesión que llega después de cerrar el modal', async () => {
@@ -84,10 +141,28 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const sent = remote.addPaymentMethod.calls.mostRecent().args[0];
     expect(sent.cardNumber).toBe('4111111111111111'); expect(sent.cvc).toBe('123');
     expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('4111111111111111');
+    expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('123');
     expect(page.cardNumber).toBe(''); expect(page.cvc).toBe('');
     expect(api.reconcileAlgoBackBilling).toHaveBeenCalled();
     expect(remote.makeDefault).toHaveBeenCalledOnceWith(31);
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(3);
     expect(page.state).toBe('approved');
+  });
+
+  it('en prueba marca la tarjeta predeterminada sin llamar APIs de suscripción inexistente', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: false,
+      paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: false } });
+    const trialBilling = { ...billing, subscriptionLinked: false, provisioningStatus: 'TENANT_CREATED',
+      state: null, recurringCard: null, freshness: 'ABSENT' as const };
+    const page = mount(trialBilling).componentInstance;
+    await page.open();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
+    page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    expect(remote.makeDefault).toHaveBeenCalledOnceWith(31);
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(3);
+    expect(api.reconcileAlgoBackBilling).not.toHaveBeenCalled();
+    expect(api.algoBackPayments).not.toHaveBeenCalled();
   });
 
   it('modela method/challenge y no duplica continuar', async () => {

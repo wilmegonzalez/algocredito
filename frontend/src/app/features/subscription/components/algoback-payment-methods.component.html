@@ -89,7 +89,9 @@
                   </li>
                 }
               </ul>
-            } @else { <p class="muted">No hay tarjetas registradas.</p> }
+            } @else if (!error) {
+              <p class="muted">No tienes métodos de pago registrados.</p>
+            }
             <button class="button primary" type="button" [disabled]="busy" (click)="showAddForm()">
               <lucide-icon [img]="icons.Plus" [size]="15" /> Agregar tarjeta
             </button>

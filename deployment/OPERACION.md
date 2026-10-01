@@ -31,16 +31,19 @@ Se guarda en `/etc/algocredito/install.answers`, en `0600` de root, y **no lleva
 secretos**: las contraseñas y claves viven aparte y se reutilizan solas.
 
 ```ini
-DEPLOYMENT_MODE=CLOUD            # CLOUD o ON_PREMISES
+# CLOUD o ON_PREMISES
+DEPLOYMENT_MODE=CLOUD
 APP_SLUG=algocredito
 APP_DISPLAY_NAME=AlgoCredito
 DOMAIN=algocredito.tudominio.com
 FRONTEND_API_BASE_URL=https://api-algocredito.tudominio.com
-SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK # CLOUD; ON_PREMISES usa LOCAL sin cobro web
+# CLOUD usa ALGOBACK; ON_PREMISES usa LOCAL, sin cobro web
+SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK
 ALGOBACK_BILLING_API_BASE_URL=https://api-sandbox.algoback.example
 ALGOBACK_BILLING_MODAL_BASE_URL=https://pagos-sandbox.algoback.example
 NODE_MAJOR=24
-DATABASE_MODE=local              # local o remote
+# local o remote
+DATABASE_MODE=local
 REMOTE_APP_DB_ROLE=algocredito_app
 INTERNAL_PLATFORM_API_ENABLED=true
 INTERNAL_PLATFORM_CLIENT_ID=algocredito-control-plane
@@ -49,8 +52,9 @@ CERTBOT_EMAIL=tu@correo.com
 CERTBOT_STAGING=false
 TLS_CERTIFICATE_PATH=
 TLS_PRIVATE_KEY_PATH=
-SINGLE_TENANT_ID=                # solo ON_PREMISES
-SINGLE_TENANT_NAME=              # solo ON_PREMISES
+# solo ON_PREMISES
+SINGLE_TENANT_ID=
+SINGLE_TENANT_NAME=
 MANAGE_FIREWALL=true
 MANAGE_SWAP=true
 SSH_PORT=22
@@ -63,6 +67,13 @@ LEGAL_TERMS_URL=https://algoback.com/terminos
 LEGAL_COOKIES_URL=https://algoback.com/cookies
 LEGAL_LICENSES_URL=https://algoback.com/algocredito/licencias
 ```
+
+Una clave por línea, `CLAVE=valor`. Los comentarios van en su propia línea,
+empezando por `#`: lo que haya detrás del `=` es el valor completo, así que un
+comentario al final de la línea lo invalida. La API key y el secreto HMAC de
+AlgoBack no van aquí (el archivo los rechaza): en una instalación nueva
+`install.sh` los pide sin mostrarlos y los guarda en
+`/etc/algocredito/algocredito.env`; después se reutilizan.
 
 Colócalo así:
 

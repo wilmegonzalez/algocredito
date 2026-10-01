@@ -34,7 +34,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
 | Backend performance | READY | Backend unit 919/919 (130 de PostgreSQL omitidas sin DB); artifact backend local con `build-artifact.sh` |
 | Frontend | READY | Frontend unit 1034/1034; build producción |
-| Integración | READY | Integrada 143/143; E2E + responsive 55/55 |
+| Integración | PENDING | Integrada 143/143; E2E + responsive 55/55. En producción, payment-session y GET de métodos funcionan en `https://api-dgii.algoback.com`; falta confirmar el contrato exacto del POST de alta de tarjeta y validar el flujo real completo. |
 | Deployment | PENDING | Pruebas dirigidas de paquete, install, update, rollback y contratos pasan; falta regenerar un paquete desde checkout limpio y validarlo en VM Debian real |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 

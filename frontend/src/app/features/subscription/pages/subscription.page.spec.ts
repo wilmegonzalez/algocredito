@@ -91,6 +91,7 @@ function suscripcion(patch: Partial<SubscriptionDetails> = {}): SubscriptionDeta
 const FACTURACION: AlgoBackBillingOverview = {
   authority: 'ALGOBACK',
   provisioningStatus: 'READY',
+  subscriptionLinked: true,
   state: 'activa',
   plan: 'esencial',
   cycle: 'mensual',
@@ -138,7 +139,8 @@ describe('estados locales de Suscripción', () => {
   });
   it('prueba sin suscripción remota: método de pago disponible y sin exigir identificación fiscal', () => {
     const fixture = montar(suscripcion({ status: 'TRIALING' }), {
-      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED', freshness: 'ABSENT'
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
     });
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('app-algoback-payment-methods')).not.toBeNull();

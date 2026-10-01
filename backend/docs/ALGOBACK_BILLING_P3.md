@@ -16,6 +16,16 @@ base de datos.
 - PAN, expiración y CVC viven solo en el formulario, viajan Angular → AlgoBack
   y se borran después de enviar, cerrar, expirar o destruir el componente.
 
+## Contrato pendiente del alta de tarjeta
+
+El repositorio implementa y prueba localmente el POST directo a
+`/pago-externo/metodos-pago`, pero no contiene una especificación autorizada de
+AlgoBack para el cuerpo de ese POST ni para la forma del método devuelto. La
+implementación existente no demuestra por sí sola que esos nombres de campo
+sean el contrato vigente del proveedor. No se cambiará ni ampliará ese cuerpo
+por conjetura; hace falta la especificación o un ejemplo sandbox sin datos de
+tarjeta ni token.
+
 ## 3DS
 
 La máquina local usa `method`, `challenge`, `processing`, `approved`,
@@ -25,7 +35,10 @@ continuaciones concurrentes y consulta estado cada 2.5 segundos. Todo timer,
 request e iframe se elimina en estados terminales y al destruir el componente.
 
 Un 200 al registrar o elegir tarjeta no convierte localmente la suscripción en
-READY. Angular solicita reconciliación y el backend confirma el estado con #4.
+READY. Si ya existe una suscripción remota, Angular solicita reconciliación y
+el backend confirma el estado con #4. Durante la prueba puede agregarse una
+tarjeta antes de contratar; en ese caso no se consulta el historial ni se pide
+reconciliación hasta que exista la suscripción remota.
 
 ## Despliegue
 

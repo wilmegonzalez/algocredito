@@ -497,6 +497,7 @@ export class AlgoBackProvisioningService {
     }
     return link?{
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
+      subscriptionLinked:Boolean(link.externalSubscriptionId),
       state:link.externalStatus,plan:link.requestedPlan,cycle:link.requestedCycle,
       amount:link.externalAmount,currency:link.externalCurrency,nextBillingOn:link.nextBillingOn,
       recurringCard:link.maskedRecurringCard,pendingChange:link.pendingPlan?{
@@ -505,7 +506,8 @@ export class AlgoBackProvisioningService {
       canChargeNow:Boolean(link.firstChargeOn && link.firstChargeOn>dominicanToday()
         && link.externalStatus==='activa' && link.maskedRecurringCard && chargeStatus
         && chargeStatus.lastPaymentStatus!=='completado')
-    }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',freshness:'ABSENT' as const};
+    }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',
+      subscriptionLinked:false,freshness:'ABSENT' as const};
   }
 
   async integrationStatus(tenantId:string) {
