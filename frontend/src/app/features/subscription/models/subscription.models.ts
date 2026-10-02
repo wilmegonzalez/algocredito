@@ -168,6 +168,10 @@ export interface AlgoBackPaymentMethod {
   brand: string;
   last4: string;
   isDefault: boolean;
+  /** Present on the methods-list response; this does not alter eligibility rules. */
+  isActive?: boolean;
+  /** Informational verification state returned by AlgoBack. */
+  isVerified?: boolean;
 }
 
 export interface AlgoBackPaymentMirror {

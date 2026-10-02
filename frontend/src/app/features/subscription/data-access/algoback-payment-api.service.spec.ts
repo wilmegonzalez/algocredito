@@ -15,6 +15,20 @@ const response = (body: unknown, status = 200) => Promise.resolve(new Response(
 const listedMethod = (patch: Record<string, unknown> = {}) => ({
   id: 31, marca: 'visa', ultimos_4: '1111', predeterminado: true, ...patch
 });
+const productionListedMethod = () => ({
+  id: 36,
+  proveedor: 'azul',
+  ultimos_4: '0747',
+  marca: 'visa',
+  nombre_tarjetahabiente: 'Wilme Gonzalez',
+  mes_expiracion: '11',
+  anio_expiracion: '2028',
+  activo: true,
+  predeterminado: true,
+  verificado: true,
+  verificado_en: '2026-10-01T20:47:43.156Z',
+  creado_en: '2026-10-01T20:47:43.156Z'
+});
 const card: CardInput = {
   cardNumber: '4111111111111111', expiration: '12/29', cvc: '123',
   nombreTarjetahabiente: 'Persona Prueba', marcarPredeterminado: true,
@@ -54,6 +68,35 @@ describe('AlgoBackPaymentApiService', () => {
     await expectAsync(service.listPaymentMethods()).toBeResolvedTo([]);
   });
 
+  it('acepta y modela el fixture exacto observado en producción', async () => {
+    fetchSpy.and.callFake(() => response({ success: true, data: [productionListedMethod()] }));
+    service.setSession(session());
+
+    const methods = await service.listPaymentMethods();
+
+    expect(methods.length).toBe(1);
+    expect(methods[0]).toEqual({
+      id: 36, brand: 'visa', last4: '0747', isDefault: true,
+      isActive: true, isVerified: true
+    });
+    expect(methods[0].id).toBe(36);
+    expect(methods[0].last4).toBe('0747');
+    expect(methods[0].brand).toBe('visa');
+    expect(methods[0].isDefault).toBeTrue();
+  });
+
+  it('conserva verificado:false como dato informativo y no lo rechaza', async () => {
+    fetchSpy.and.callFake(() => response({ success: true, data: [
+      listedMethod({ activo: true, verificado: false })
+    ] }));
+    service.setSession(session());
+
+    await expectAsync(service.listPaymentMethods()).toBeResolvedTo([
+      { id: 31, brand: 'visa', last4: '1111', isDefault: true,
+        isActive: true, isVerified: false }
+    ]);
+  });
+
   it('mantiene token y vencimiento de tarjeta fuera de Storage', async () => {
     const setItem = spyOn(Storage.prototype, 'setItem');
     fetchSpy.and.callFake(() => response({ success: true, data: [listedMethod()] }));
@@ -76,8 +119,17 @@ describe('AlgoBackPaymentApiService', () => {
       { success: 'true', data: [] },
       { success: true, data: {} },
       { success: true, data: [{ id: '31', marca: 'visa', ultimos_4: '1111' }] },
+      { success: true, data: [{ ...listedMethod(), ultimos_4: 1111 }] },
       { success: true, data: [listedMethod({ predeterminado: undefined })] },
-      { success: true, data: [listedMethod({ anio_expiracion: 2030 })] }
+      { success: true, data: [listedMethod({ anio_expiracion: 2030 })] },
+      { success: true, data: [listedMethod({ mes_expiracion: '13' })] },
+      { success: true, data: [listedMethod({ activo: 'true' })] },
+      { success: true, data: [listedMethod({ verificado: 'true' })] },
+      { success: true, data: [listedMethod({ verificado_en: 'yesterday' })] },
+      { success: true, data: [listedMethod({ creado_en: '2026-02-30T20:47:43.156Z' })] },
+      { success: true, data: [listedMethod({ creado_en: '2026-10-01' })] },
+      { success: true, data: [listedMethod({ nombre_tarjetahabiente: 7 })] },
+      { success: true, data: [listedMethod({ proveedor: 'azul', inesperado: true })] }
     ]) {
       fetchSpy.and.callFake(() => response(body));
       await expectAsync(service.listPaymentMethods()).toBeRejectedWithError(

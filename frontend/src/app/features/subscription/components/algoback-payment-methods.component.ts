@@ -27,7 +27,8 @@ import {
 } from '../domain/subscription-presentation';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
 
-type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod, 'id' | 'brand' | 'last4' | 'isDefault'>;
+type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
+  'id' | 'brand' | 'last4' | 'isDefault' | 'isActive'>;
 
 type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
   | 'approved' | 'rejected' | 'expired' | 'error';
@@ -169,12 +170,23 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (!this.hasListedMethods) return 'Consulta AlgoBack para ver métodos registrados.';
     if (this.displayedMethods.length === 0) return 'Sin métodos activos registrados.';
     return this.displayedMethods.map(method =>
-      `${method.brand} · •••• ${method.last4}${method.isDefault ? ' · Predeterminada' : ' · Activa'}`
+      `${this.brandLabel(method.brand)} •••• ${method.last4}${this.maskedMethodStatusLabel(method)}`
     ).join(' · ');
   }
 
+  brandLabel(brand: string): string {
+    const value = brand.trim();
+    return value ? value.charAt(0).toLocaleUpperCase('es-DO') + value.slice(1) : value;
+  }
+
   methodStatusLabel(method: AlgoBackPaymentMethod): string {
+    if (method.isActive === false) return 'Inactiva';
     return method.isDefault ? 'Predeterminada' : 'Activa';
+  }
+
+  private maskedMethodStatusLabel(method: MaskedPaymentMethod): string {
+    if (method.isActive === false) return ' · Inactiva';
+    return method.isDefault ? ' · Predeterminada' : ' · Activa';
   }
 
   async submitCard(): Promise<void> {
@@ -227,7 +239,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (this.busy || !this.modalOpen || this.destroyed) return;
     const confirmed = await this.confirmation.ask({
       title: 'Eliminar método de pago',
-      message: `Se eliminará la tarjeta ${method.brand} terminada en ${method.last4}.`,
+      message: `Se eliminará la tarjeta ${this.brandLabel(method.brand)} terminada en ${method.last4}.`,
       detail: 'AlgoBack verificará si puede retirarla y actualizará la tarjeta recurrente si corresponde.',
       confirmLabel: 'Eliminar tarjeta', cancelLabel: 'Conservar tarjeta', tone: 'danger'
     });
@@ -337,7 +349,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private rememberMethodsForDisplay(methods: readonly AlgoBackPaymentMethod[]): void {
     this.displayedMethods = methods.map(method => ({
       id: method.id, brand: method.brand, last4: method.last4,
-      isDefault: method.isDefault
+      isDefault: method.isDefault, isActive: method.isActive
     }));
     this.hasListedMethods = true;
   }

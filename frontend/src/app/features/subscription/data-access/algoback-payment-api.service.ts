@@ -266,24 +266,93 @@ function validSid(value: unknown): string {
 }
 
 function readPaymentMethod(value: unknown): AlgoBackPaymentMethod {
-  const hasDefault = value !== null && typeof value === 'object' && 'predeterminado' in value;
-  if (!isRecord(value) || !Number.isSafeInteger(value['id']) || Number(value['id']) <= 0
-      || typeof value['marca'] !== 'string' || !/^\d{4}$/.test(String(value['ultimos_4']))
-      || (hasDefault && typeof value['predeterminado'] !== 'boolean')
-      || Object.keys(value).some(key => !['id', 'marca', 'ultimos_4', 'predeterminado'].includes(key))) {
+  if (!isRecord(value) || !hasOnlyKeys(value, PAYMENT_METHOD_KEYS)) {
     throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
   }
-  return {
-    id: Number(value['id']), brand: value['marca'].slice(0, 30),
-    last4: String(value['ultimos_4']), isDefault: value['predeterminado'] === true
-  };
+  return readPaymentMethodCore(value);
 }
 
 function readListedPaymentMethod(value: unknown): AlgoBackPaymentMethod {
-  const method = readPaymentMethod(value);
-  if (!isRecord(value) || typeof value['predeterminado'] !== 'boolean'
-      || Object.keys(value).length !== 4) {
+  if (!isRecord(value) || !hasOnlyKeys(value, LISTED_PAYMENT_METHOD_KEYS)
+      || typeof value['predeterminado'] !== 'boolean'
+      || !isOptionalString(value, 'proveedor')
+      || !isOptionalString(value, 'nombre_tarjetahabiente')
+      || !isOptionalMonth(value, 'mes_expiracion')
+      || !isOptionalYear(value, 'anio_expiracion')
+      || !isOptionalBoolean(value, 'activo')
+      || !isOptionalBoolean(value, 'verificado')
+      || !isOptionalIsoDateTime(value, 'verificado_en')
+      || !isOptionalIsoDateTime(value, 'creado_en')) {
     throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
   }
+  const method = readPaymentMethodCore(value);
+  if (typeof value['activo'] === 'boolean') method.isActive = value['activo'];
+  if (typeof value['verificado'] === 'boolean') method.isVerified = value['verificado'];
   return method;
+}
+
+const PAYMENT_METHOD_KEYS = ['id', 'marca', 'ultimos_4', 'predeterminado'];
+const LISTED_PAYMENT_METHOD_KEYS = [
+  ...PAYMENT_METHOD_KEYS, 'proveedor', 'nombre_tarjetahabiente', 'mes_expiracion',
+  'anio_expiracion', 'activo', 'verificado', 'verificado_en', 'creado_en'
+];
+
+function readPaymentMethodCore(value: Record<string, unknown>): AlgoBackPaymentMethod {
+  const id = value['id'];
+  const brand = value['marca'];
+  const last4 = value['ultimos_4'];
+  const isDefault = value['predeterminado'];
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0
+      || typeof brand !== 'string' || !brand.trim()
+      || typeof last4 !== 'string' || !/^\d{4}$/.test(last4)
+      || (isDefault !== undefined && typeof isDefault !== 'boolean')) {
+    throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+  }
+  return {
+    id, brand: brand.trim().slice(0, 30), last4,
+    isDefault: isDefault === true
+  };
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every(key => allowed.includes(key));
+}
+
+function isOptionalString(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || typeof value[key] === 'string';
+}
+
+function isOptionalBoolean(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || typeof value[key] === 'boolean';
+}
+
+function isOptionalMonth(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || (typeof value[key] === 'string'
+    && /^(0[1-9]|1[0-2])$/.test(value[key]));
+}
+
+function isOptionalYear(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || (typeof value[key] === 'string' && /^\d{4}$/.test(value[key]));
+}
+
+function isOptionalIsoDateTime(value: Record<string, unknown>, key: string): boolean {
+  if (!(key in value)) return true;
+  const candidate = value[key];
+  if (typeof candidate !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(candidate);
+  if (!match || !Number.isFinite(Date.parse(candidate))) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const offsetHour = match[8] === undefined ? 0 : Number(match[8]);
+  const offsetMinute = match[9] === undefined ? 0 : Number(match[9]);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth
+    && hour <= 23 && minute <= 59 && second <= 59
+    && offsetHour <= 23 && offsetMinute <= 59;
 }

@@ -76,8 +76,23 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const fixture = mount();
     await fixture.componentInstance.open();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Visa · •••• 1111');
+    expect(fixture.nativeElement.textContent).toContain('Visa •••• 1111');
     expect(fixture.nativeElement.textContent).not.toContain('No tienes métodos de pago registrados.');
+  });
+
+  it('muestra Visa terminada en 0747 como predeterminada y sin error de respuesta', async () => {
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 36, brand: 'visa', last4: '0747', isDefault: true,
+        isActive: true, isVerified: true }
+    ]);
+    const fixture = mount();
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Visa •••• 0747');
+    expect(text).toContain('Predeterminada');
+    expect(text).not.toContain('El servicio de tarjetas devolvió una respuesta no válida.');
   });
 
   it('no confunde una tarjeta registrada con una tarjeta asociada a una suscripción inexistente', () => {
@@ -101,7 +116,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('MÉTODOS DE PAGO REGISTRADOS');
-    expect(text).toContain('Visa · •••• 0747 · Predeterminada');
+    expect(text).toContain('Visa •••• 0747 · Predeterminada');
     expect(fixture.componentInstance.subscriptionCardSummary)
       .toBe('No aplica: todavía no hay una suscripción contratada.');
     expect(text).toContain('Eliminar');
@@ -180,6 +195,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   it('acepta un método activo aunque no esté predeterminado', async () => {
     remote.listPaymentMethods.and.resolveTo([
       { id: 77, brand: 'Visa', last4: '0747', isDefault: false,
+        isActive: true, isVerified: false
       }
     ]);
     const fixture = mount();

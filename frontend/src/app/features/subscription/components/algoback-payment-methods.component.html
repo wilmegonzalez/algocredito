@@ -87,7 +87,7 @@
                 @for (method of methods; track method.id) {
                   <li>
                     <span class="card-mark"><lucide-icon [img]="icons.CreditCard" [size]="17" /></span>
-                    <span><strong>{{ method.brand }} · •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
+                    <span><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
                     <span class="method-actions">
                       @if (!method.isDefault) {
                         <button type="button" class="link" [disabled]="busy" (click)="makeDefault(method)">Usar esta</button>
