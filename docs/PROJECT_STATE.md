@@ -7,7 +7,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.8**.
+- Producto / objetivo estable: **1.3.9**.
 - PostgreSQL schema: **144** (1.3.6 no trae migraciones: SQL y baseline
   idénticos a 1.3.5).
 - Baseline: `database/algocredito_baseline_v144.backup`.
@@ -33,8 +33,8 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | --- | --- | --- |
 | Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
 | Backend performance | READY | Backend unit 919/919 (130 de PostgreSQL omitidas sin DB); artifact backend local con `build-artifact.sh` |
-| Frontend | READY | Frontend unit 1034/1034; build producción |
-| Integración | PENDING | Integrada 143/143; E2E + responsive 55/55. En producción, payment-session y GET de métodos funcionan en `https://api-dgii.algoback.com`; falta confirmar el contrato exacto del POST de alta de tarjeta y validar el flujo real completo. |
+| Frontend | READY | Frontend unit 1063/1063; typecheck app/spec y build producción |
+| Integración | PENDING | Integrada 143/143; E2E + responsive 55/55. En producción, payment-session y GET de métodos funcionan en `https://api-dgii.algoback.com`; falta confirmar el contrato exacto del POST de alta y el de eliminación de tarjeta. La UI exige un método predeterminado antes de elegir plan, pero el backend aún permite crear suscripción directamente sin poder verificar ese método; validar contrato oficial para cerrar esa garantía y completar E2E real. |
 | Deployment | PENDING | Pruebas dirigidas de paquete, install, update, rollback y contratos pasan; falta regenerar un paquete desde checkout limpio y validarlo en VM Debian real |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 

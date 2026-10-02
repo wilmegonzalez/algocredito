@@ -18,8 +18,12 @@ import {
 } from '../data-access/algoback-payment-api.service';
 import type {
   AlgoBackBillingOverview, AlgoBackPaymentHistory, AlgoBackPaymentMethod,
-  PaymentSessionPurpose
+  PaymentMethodAvailability, PaymentSessionPurpose
 } from '../models/subscription.models';
+import {
+  billingOverviewStateLabel, paymentCycleLabel, paymentMethodSummary, paymentPlanLabel,
+  paymentStatusLabel
+} from '../domain/subscription-presentation';
 
 type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
   | 'approved' | 'rejected' | 'expired' | 'error';
@@ -39,6 +43,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   @Input({ required: true }) billing!: AlgoBackBillingOverview;
   @Output() readonly billingChanged = new EventEmitter<void>();
+  @Output() readonly paymentMethodAvailabilityChange =
+    new EventEmitter<PaymentMethodAvailability>();
 
   readonly icons = { CreditCard, Plus, ShieldCheck, X };
   methods: AlgoBackPaymentMethod[] = [];
@@ -76,10 +82,12 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.modalOpen = true;
     this.state = 'list';
     this.error = '';
+    this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     await this.startSession(
       this.billing.subscriptionLinked && this.billing.recurringCard
         ? 'elegir_tarjeta' : 'agregar_tarjeta'
     );
+    if (!this.error && this.state === 'list') this.billingChanged.emit();
   }
 
   close(): void {
@@ -100,6 +108,48 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     await this.startSession('agregar_tarjeta', false);
     if (this.error) this.state = 'list';
     this.safeDetectChanges();
+  }
+
+  /** Confirma justo antes de contratar que AlgoBack aún lista una tarjeta predeterminada. */
+  async confirmDefaultPaymentMethod(): Promise<PaymentMethodAvailability> {
+    if (this.busy || this.modalOpen || this.destroyed) return 'UNKNOWN';
+    this.busy = true;
+    this.error = '';
+    this.paymentMethodAvailabilityChange.emit('UNKNOWN');
+    try {
+      this.remote.clear();
+      const session = await firstValueFrom(this.api.paymentSession('agregar_tarjeta'));
+      if (this.destroyed) return 'UNKNOWN';
+      this.remote.setSession(session);
+      const methods = await this.remote.listPaymentMethods();
+      if (this.destroyed) return 'UNKNOWN';
+      this.methods = methods;
+      return this.emitPaymentMethodAvailability();
+    } catch {
+      this.paymentMethodAvailabilityChange.emit('UNKNOWN');
+      return 'UNKNOWN';
+    } finally {
+      this.remote.clear();
+      this.busy = false;
+      this.safeDetectChanges();
+    }
+  }
+
+  billingStateLabel(): string { return billingOverviewStateLabel(this.billing); }
+  planLabel(): string { return paymentPlanLabel(this.billing.plan); }
+  cycleLabel(): string { return paymentCycleLabel(this.billing.cycle); }
+  paymentStatusLabel(status: string | null | undefined): string {
+    return paymentStatusLabel(status);
+  }
+  paymentMethodLabel(method: string | null | undefined): string {
+    return paymentMethodSummary(method);
+  }
+
+  get subscriptionCardSummary(): string {
+    if (!this.billing.subscriptionLinked) {
+      return 'No aplica: todavía no hay una suscripción contratada.';
+    }
+    return this.billing.recurringCard ?? 'Sin tarjeta recurrente confirmada';
   }
 
   async submitCard(): Promise<void> {
@@ -202,6 +252,14 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private async loadMethods(): Promise<void> {
     this.methods = await this.remote.listPaymentMethods();
+    this.emitPaymentMethodAvailability();
+  }
+
+  private emitPaymentMethodAvailability(): PaymentMethodAvailability {
+    const availability = this.methods.some(method => method.isDefault) ? 'CONFIRMED'
+      : this.methods.length > 0 ? 'NO_DEFAULT' : 'NONE';
+    this.paymentMethodAvailabilityChange.emit(availability);
+    return availability;
   }
 
   private loadHistory(): void {
@@ -274,7 +332,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       const added = this.newMethodId ?? methods.find(method => !this.previousMethodIds.has(method.id))?.id;
       if (!added) throw new AlgoBackPaymentApiError('METHOD_INVALID');
       await this.remote.makeDefault(added);
-      this.methods = await this.remote.listPaymentMethods();
+      await this.loadMethods();
     } catch (error) { this.fail(error, true); return; }
     this.remote.clear();
     this.state = 'approved';
@@ -307,6 +365,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private fail(error: unknown, terminalThreeDs = false): void {
     const code = error instanceof AlgoBackPaymentApiError ? error.code : 'UNEXPECTED';
     this.error = paymentErrorMessage(code);
+    this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     if (terminalThreeDs || code === 'SESSION_EXPIRED') {
       this.stopPolling(); this.clearExpiryTimer(); this.clearFrame(); this.remote.clear();
       this.state = code === 'SESSION_EXPIRED' ? 'expired' : 'error';

@@ -61,7 +61,8 @@ export interface AuthSession {
 }
 
 export interface SubscriptionAccess {
-  status: 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+  status: 'TRIALING' | 'ACTIVE' | 'GRACE_PERIOD' | 'PAST_DUE'
+    | 'SUSPENDED' | 'CANCELED' | 'CANCELLED' | 'EXPIRED';
   trialStartsAt: string;
   trialEndsAt: string | null;
   currentPeriodEndsAt: string | null;

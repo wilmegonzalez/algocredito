@@ -26,6 +26,19 @@ sean el contrato vigente del proveedor. No se cambiará ni ampliará ese cuerpo
 por conjetura; hace falta la especificación o un ejemplo sandbox sin datos de
 tarjeta ni token.
 
+El frontend consulta también `GET /pago-externo/metodos-pago` con una
+payment-session nueva antes de enviar una selección de plan y exige que la
+respuesta incluya un método con `predeterminado: true`. La comprobación evita
+que el flujo web normal inicie el alta sin un método predeterminado observado
+recientemente; no la aplica el endpoint backend de selección de plan.
+
+No se encontró contrato ni implementación de eliminación de métodos de pago,
+ni consulta S2S documentada para que el backend verifique métodos antes de
+crear una suscripción. No se debe inventar una ruta `DELETE`, reglas para
+eliminar la tarjeta predeterminada ni una consulta remota de servidor. Para
+cerrar estos puntos, AlgoBack debe proporcionar sus operaciones y restricciones
+oficiales; ver `PROJECT_STATE.md`.
+
 ## 3DS
 
 La máquina local usa `method`, `challenge`, `processing`, `approved`,

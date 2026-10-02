@@ -217,3 +217,18 @@ Backend comprueba suscripción activa, tarjeta recurrente, ausencia de cobro
 aprobado y fecha automática todavía futura en RD. El comando usa operación
 durable: reintentos conservan su Idempotency-Key; un primer cargo aprobado o
 pendiente impide crear otro. Renovaciones y e-CF quedan en AlgoBack.
+
+## D-019 Requisito de método predeterminado antes de elegir plan web
+
+La interfaz web solo permite iniciar la contratación o cambio de plan después
+de obtener una payment-session reciente y confirmar por consulta directa a
+AlgoBack que hay un método de pago predeterminado. Una lista vacía ofrece
+agregar método; una lista con métodos sin predeterminado ofrece administrarlos.
+La tarjeta de tenant no se presenta como asociada a una suscripción inexistente.
+
+Esta decisión define el flujo de usuario; no convierte al estado leído por
+Angular en autoridad de servidor. El backend conserva el ciclo
+`PAYMENT_SETUP_PENDING` y aún puede crear una suscripción mediante una llamada
+directa. No se afirmará que la regla es inviolable hasta contar con una
+operación oficial de AlgoBack que permita al backend verificar el método sin
+recibir PAN/CVC. La eliminación de tarjeta también queda pendiente de contrato.

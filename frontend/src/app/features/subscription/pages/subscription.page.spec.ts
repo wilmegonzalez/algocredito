@@ -4,6 +4,7 @@ import { SubscriptionPage } from './subscription.page';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import { SessionService } from '../../../core/session.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
+import { AlgoBackPaymentApiService } from '../data-access/algoback-payment-api.service';
 import type {
   AlgoBackBillingOverview, BillingOverview, SubscriptionDetails, SubscriptionPlan
 } from '../models/subscription.models';
@@ -178,6 +179,11 @@ describe('estados locales de Suscripción', () => {
 });
 
 function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURACION) {
+  const remote = jasmine.createSpyObj<AlgoBackPaymentApiService>('AlgoBackPaymentApiService', [
+    'setSession', 'clear', 'listPaymentMethods', 'addPaymentMethod', 'threeDsStatus',
+    'continueThreeDs', 'makeDefault'
+  ]);
+  remote.listPaymentMethods.and.resolveTo([]);
   TestBed.configureTestingModule({
     imports: [SubscriptionPage, HttpClientTestingModule],
     providers: [
@@ -189,7 +195,7 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
           refreshPlans: () => of(PLANES),
           billing: () => of(billing),
           simulate: () => of({}),
-          paymentSession: () => of({ token:'test-only', expiresAt:'2026-01-01', modalBaseUrl:'https://example.test' }),
+          paymentSession: () => of({ token:'test-only', expiresAt:new Date(Date.now() + 60_000).toISOString(), modalBaseUrl:'https://example.test' }),
           algoBackPayments: () => of({ items: [], page: 1, limit: 20, total: 0, stale: false }),
           chargeFirstSubscription: () => of({ outcome: 'APPROVED' }),
           changePlan: () => of(FACTURACION),
@@ -200,7 +206,8 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
       {
         provide: SessionService,
         useValue: { session: () => null, save: () => undefined, hasPermission: () => true }
-      }
+      },
+      { provide: AlgoBackPaymentApiService, useValue: remote }
     ]
   });
   const fixture = TestBed.createComponent(SubscriptionPage);
@@ -227,6 +234,130 @@ describe('SubscriptionPage', () => {
     const chargeButtons=()=>[...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
       .filter(button=>button.textContent?.trim()==='Pagar ahora');
     expect(chargeButtons().length).toBe(1);
+  });
+
+  it('no expone TENANT_CREATED y explica que aún no hay suscripción comercial', () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('TENANT_CREATED');
+    expect(text).toContain('Cuenta vinculada; todavía no hay una suscripción contratada');
+  });
+
+  it('muestra cancelar renovación para una suscripción activa, lista y confirmada recientemente', () => {
+    const fixture = montar(suscripcion(), FACTURACION);
+    expect(fixture.nativeElement.textContent).toContain('Cancelar renovación');
+  });
+
+  it('muestra reactivar y la cancelación programada, no cancelar renovación', () => {
+    const fixture = montar(suscripcion(), { ...FACTURACION, state: 'cancelada_pendiente' });
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).toContain('Reactivar suscripción');
+    expect(fixture.nativeElement.textContent).toContain('Cancelación programada');
+  });
+
+  it('permite reactivar una suscripción suspendida, no cancelar renovación', () => {
+    const fixture = montar(suscripcion(), { ...FACTURACION, state: 'suspendida' });
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).toContain('Reactivar suscripción');
+  });
+
+  it('sin suscripción no muestra cancelar renovación', () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+  });
+
+  it('con lectura obsoleta oculta cancelar renovación', () => {
+    const fixture = montar(suscripcion(), { ...FACTURACION, freshness: 'STALE' });
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+  });
+
+  it('suscripción cancelada no muestra acciones de renovación', () => {
+    const fixture = montar(suscripcion({ status: 'CANCELED' }), {
+      ...FACTURACION, state: 'cancelada'
+    });
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Reactivar suscripción');
+  });
+
+  it('sin tarjeta bloquea Elegir plan y ofrece agregar un método', () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    fixture.componentInstance.paymentMethodAvailabilityChanged('NONE');
+    fixture.detectChanges();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.plan-card button')]
+      .filter(button => button.textContent?.includes('Elegir plan')) as HTMLButtonElement[];
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every(button => button.disabled)).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Agrega un método de pago antes de elegir un plan.');
+    expect(fixture.nativeElement.textContent).toContain('Agregar método de pago');
+  });
+
+  it('habilita Elegir plan tras confirmar tarjeta predeterminada para tenant sin suscripción', () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    fixture.componentInstance.paymentMethodAvailabilityChanged('CONFIRMED');
+    fixture.detectChanges();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.plan-card button')]
+      .filter(button => button.textContent?.includes('Elegir plan')) as HTMLButtonElement[];
+    expect(buttons.every(button => !button.disabled)).toBeTrue();
+  });
+
+  it('vuelve a confirmar el método con AlgoBack justo antes de crear la suscripción', async () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    const page = fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('CONFIRMED');
+    spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
+    const api = TestBed.inject(SubscriptionApiService);
+    const paymentSession = spyOn(api, 'paymentSession').and.returnValue(of({
+      token: 'sp_ephemeral_unit_test', expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      modalBaseUrl: 'https://billing.example.test'
+    }));
+    const changePlan = spyOn(api, 'changePlan').and.returnValue(of(FACTURACION));
+    const remote = TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 7, brand: 'Visa', last4: '0747', isDefault: true }
+    ]);
+
+    await page.changePlan(PLANES[1]!);
+    expect(paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    expect(remote.listPaymentMethods).toHaveBeenCalled();
+    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY');
+    expect(remote.clear).toHaveBeenCalled();
+  });
+
+  it('no crea una suscripción si AlgoBack ya no confirma tarjeta predeterminada', async () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    const page = fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('CONFIRMED');
+    spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
+    const api = TestBed.inject(SubscriptionApiService);
+    spyOn(api, 'paymentSession').and.returnValue(of({
+      token: 'sp_ephemeral_unit_test', expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      modalBaseUrl: 'https://billing.example.test'
+    }));
+    const changePlan = spyOn(api, 'changePlan').and.returnValue(of(FACTURACION));
+    const remote = TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
+    remote.listPaymentMethods.and.resolveTo([]);
+
+    await page.changePlan(PLANES[1]!);
+    expect(changePlan).not.toHaveBeenCalled();
+    expect(page.paymentMethodAvailability).toBe('NONE');
   });
 
   it('reintenta el cobro con la misma operación tras respuesta incierta', async () => {

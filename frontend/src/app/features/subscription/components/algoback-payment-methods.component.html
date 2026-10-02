@@ -10,10 +10,10 @@
   </header>
 
   <div class="billing-summary">
-    <div><small>PLAN Y CICLO</small><strong>{{ billing.plan || 'Pendiente' }} · {{ billing.cycle || 'sin ciclo' }}</strong></div>
+    <div><small>PLAN Y CICLO</small><strong>{{ planLabel() }} · {{ cycleLabel() }}</strong></div>
     <div><small>PRÓXIMO COBRO</small><strong>{{ billing.nextBillingOn || 'Sin fecha confirmada' }}</strong></div>
-    <div><small>TARJETA RECURRENTE</small><strong>{{ billing.recurringCard || 'Sin tarjeta confirmada' }}</strong></div>
-    <div><small>ESTADO</small><strong>{{ billing.state || billing.provisioningStatus }}</strong></div>
+    <div><small>TARJETA DE SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
+    <div><small>ESTADO</small><strong>{{ billingStateLabel() }}</strong></div>
   </div>
 
   @if (history?.items?.length) {
@@ -27,7 +27,7 @@
                 <small>Importe cobrado</small>
                 <strong>{{ formatMoney(payment.amount, payment.currency) }}</strong>
               </span>
-              <span class="payment-status">Estado · {{ payment.status }}</span>
+              <span class="payment-status">Estado · {{ paymentStatusLabel(payment.status) }}</span>
             </header>
 
             @if (payment.sourceAmount != null && payment.sourceCurrency) {
@@ -44,7 +44,7 @@
             }
 
             <div class="history-meta">
-              <span><small>Método</small><strong>{{ payment.method || 'No informado' }}</strong></span>
+              <span><small>Método</small><strong>{{ paymentMethodLabel(payment.method) }}</strong></span>
               <span><small>Fecha</small><strong>{{ payment.date }}</strong></span>
               @if (payment.encf) {
                 <span><small>e-CF</small><strong>{{ payment.encf }}</strong></span>

@@ -74,6 +74,48 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No tienes métodos de pago registrados.');
   });
 
+  it('no confunde una tarjeta registrada con una tarjeta asociada a una suscripción inexistente', () => {
+    const trialBilling = { ...billing, subscriptionLinked: false, provisioningStatus: 'TENANT_CREATED' as const,
+      state: null, recurringCard: 'VISA •••• 0747', freshness: 'ABSENT' as const };
+    const page = mount(trialBilling).componentInstance;
+    expect(page.subscriptionCardSummary)
+      .toBe('No aplica: todavía no hay una suscripción contratada.');
+  });
+
+  it('confirma la tarjeta predeterminada con una sesión nueva y elimina el token al terminar', async () => {
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true }
+    ]);
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    const result = await page.confirmDefaultPaymentMethod();
+    expect(result).toBe('CONFIRMED');
+    expect(api.paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    expect(remote.setSession).toHaveBeenCalledOnceWith(session);
+    expect(remote.listPaymentMethods).toHaveBeenCalledOnceWith();
+    expect(remote.clear).toHaveBeenCalled();
+    const persisted = (storage: Storage) => Array.from({ length: storage.length }, (_, index) => {
+      const key = storage.key(index);
+      return key === null ? '' : `${key} ${storage.getItem(key) ?? ''}`;
+    }).join(' ');
+    expect(persisted(localStorage)).not.toContain(session.token);
+    expect(persisted(sessionStorage)).not.toContain(session.token);
+  });
+
+  it('distingue que no hay métodos en la respuesta fresca de AlgoBack', async () => {
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    expect(await page.confirmDefaultPaymentMethod()).toBe('NONE');
+  });
+
+  it('distingue un método registrado que aún no está predeterminado', async () => {
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: false }
+    ]);
+    const fixture = mount();
+    expect(await fixture.componentInstance.confirmDefaultPaymentMethod()).toBe('NO_DEFAULT');
+  });
+
   it('muestra error controlado si AlgoBack entrega una estructura inválida', async () => {
     remote.listPaymentMethods.and.rejectWith(
       new AlgoBackPaymentApiError('RESPONSE_INVALID')
@@ -175,7 +217,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   it('en prueba marca la tarjeta predeterminada sin llamar APIs de suscripción inexistente', async () => {
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: false,
       paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: false } });
-    const trialBilling = { ...billing, subscriptionLinked: false, provisioningStatus: 'TENANT_CREATED',
+    const trialBilling = { ...billing, subscriptionLinked: false, provisioningStatus: 'TENANT_CREATED' as const,
       state: null, recurringCard: null, freshness: 'ABSENT' as const };
     const page = mount(trialBilling).componentInstance;
     await page.open();
@@ -260,7 +302,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(text).toContain('Método');
     expect(text).toContain('tarjeta');
     expect(text).toContain('2026-09-08T12:00:00Z');
-    expect(text).toContain('completado');
+    expect(text).toContain('Completado');
     expect(text).toContain('e-CF');
     expect(text).toContain('E310000000001');
   });

@@ -59,7 +59,7 @@
           }}</span>
           <h2>{{ subscription.planName }}</h2>
           <p>{{ subscriptionCopy }}</p>
-          <app-status-badge [value]="subscription.status" />
+          <app-status-badge [value]="subscription.status" [label]="subscriptionStatusDisplay" />
         </div>
         <div class="plan-price">
           @if (subscription.priceMonthly > 0) {
@@ -194,11 +194,14 @@
             @if (billing.chargeStatus?.failedAttempts) {
               <p>Intentos fallidos: {{ billing.chargeStatus!.failedAttempts }} de 5.</p>
             }
-            @if (billing.chargeStatus?.lastError) { <p>{{ billing.chargeStatus!.lastError }}</p> }
+            @if (billing.chargeStatus?.lastError) {
+              <p>El último cobro requiere atención. Revisa el método de pago.</p>
+            }
           </div>
         }
         <app-algoback-payment-methods [billing]="billing"
-          (billingChanged)="load()" />
+          (billingChanged)="refreshBillingOverview()"
+          (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
         @if (billing.canChargeNow) {
           <div class="subscription-actions surface">
             <p>También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.</p>
@@ -207,15 +210,17 @@
             </button>
           </div>
         }
-        <div class="subscription-actions surface">
-          @if (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida') {
+        @if (canResumeSubscription || canCancelRenewal) {
+          <div class="subscription-actions surface">
+            @if (canResumeSubscription) {
             <button class="button secondary" type="button" [disabled]="billingBusy"
               (click)="resumePlan()">Reactivar suscripción</button>
-          } @else {
+            } @else if (canCancelRenewal) {
             <button class="button secondary danger" type="button" [disabled]="billingBusy"
               (click)="cancelPlan()">Cancelar renovación</button>
-          }
-        </div>
+            }
+          </div>
+        }
       }
 
       <div class="section-heading">
@@ -225,9 +230,8 @@
         </div>
         @if (anyPlanHasYearly) {
           <!--
-            El ciclo solo cambia lo que se muestra. Contratar sigue pasando por
-            el administrador de la plataforma, así que pulsar aquí no
-            compromete ningún cobro.
+            El ciclo solo cambia lo que se muestra. La contratación se solicita
+            después de confirmar un método de pago predeterminado.
           -->
           <div class="cycle-switch" role="group" aria-label="Ciclo de facturación">
             <button type="button" [class.on]="billingCycle === 'MONTHLY'"
@@ -240,6 +244,15 @@
         }
         @if (algoBackBilling) { <span><lucide-icon [img]="icons.ShieldCheck" [size]="15" /> Cancela cuando quieras</span> }
       </div>
+      @if (algoBackBilling && !canSelectPaidPlan) {
+        <section id="plan-selection-blocked" class="notice info plan-selection-blocked" role="status">
+          <p>{{ planSelectionMessage }}</p>
+          @if (showPaymentMethodPlanAction) {
+            <button class="button secondary" type="button" [disabled]="billingBusy"
+              (click)="openPaymentMethods()">{{ paymentMethodPlanActionLabel }}</button>
+          }
+        </section>
+      }
       <section class="plans-grid">
         @for (plan of plans; track plan.code) {
           <article class="plan-card" [class.featured]="plan.code === 'PROFESSIONAL'" [class.current]="plan.code === subscription.planCode">
@@ -274,12 +287,12 @@
             <p>{{ planSummary(plan) }}</p>
             <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
             @if (algoBackBilling) { <button class="button secondary" type="button"
-              [disabled]="billingBusy || plan.code === subscription.planCode"
+              [disabled]="billingBusy || plan.code === subscription.planCode || !canSelectPaidPlan"
+              [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
               (click)="changePlan(plan)">
               {{ plan.code === subscription.planCode ? 'Plan seleccionado' : 'Elegir plan' }}
             </button> }
           </article>
         }
       </section>
-
     }

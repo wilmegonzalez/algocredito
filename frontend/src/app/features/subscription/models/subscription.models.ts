@@ -1,4 +1,18 @@
-export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+export type SubscriptionStatus =
+  | 'TRIALING' | 'ACTIVE' | 'GRACE_PERIOD' | 'PAST_DUE' | 'SUSPENDED'
+  | 'CANCELED' | 'CANCELLED' | 'EXPIRED';
+
+export type AlgoBackProvisioningStatus =
+  | 'PENDING' | 'WAITING_FISCAL_ID' | 'TENANT_CREATING' | 'TENANT_CREATED'
+  | 'SUBSCRIPTION_CREATING' | 'PAYMENT_SETUP_PENDING' | 'READY'
+  | 'FAILED_RETRYABLE' | 'FAILED_TERMINAL' | 'RECONCILIATION_REQUIRED'
+  | 'LINKED' | 'IN_PROGRESS';
+
+export type AlgoBackSubscriptionState =
+  | 'activa' | 'suspendida' | 'cancelada' | 'cancelada_pendiente'
+  | 'expirada' | 'vencida';
+
+export type PaymentMethodAvailability = 'UNKNOWN' | 'NONE' | 'NO_DEFAULT' | 'CONFIRMED';
 
 export type SubscriptionReadOnlyReason =
   | 'TRIAL_EXPIRED'
@@ -100,10 +114,10 @@ export interface SubscriptionPlan extends PlanQuotas {
 
 export interface AlgoBackBillingOverview {
   authority: 'ALGOBACK';
-  provisioningStatus: string;
+  provisioningStatus: AlgoBackProvisioningStatus;
   /** Tenant may be linked while a trial still has no remote subscription. */
   subscriptionLinked: boolean;
-  state?: string | null;
+  state?: AlgoBackSubscriptionState | null;
   plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | null;
   cycle?: 'mensual' | 'anual' | null;
   amount?: number | null;
@@ -113,7 +127,7 @@ export interface AlgoBackBillingOverview {
   chargeStatus?: {
     failedAttempts: number | null;
     lastError: string | null;
-    lastPaymentStatus: string | null;
+    lastPaymentStatus: 'completado' | 'anulado' | 'fallido' | 'pendiente' | null;
   } | null;
   canChargeNow?: boolean;
   pendingChange?: {

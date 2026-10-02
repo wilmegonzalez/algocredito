@@ -30,6 +30,23 @@ de `payments`, que pertenece al negocio de préstamos.
 5. La suscripción queda `PAYMENT_SETUP_PENDING` hasta confirmar un método de
    pago.
 
+## Precondición del flujo web de contratación
+
+La interfaz web exige ahora consultar los métodos con una payment-session
+nueva directamente desde el navegador a AlgoBack y encontrar un método marcado
+como predeterminado antes de enviar la selección de plan al backend. Sin
+métodos, la interfaz ofrece agregarlos; con métodos pero sin uno predeterminado,
+ofrece administrarlos.
+
+Esto ordena el flujo habitual como método predeterminado → selección de plan →
+creación de suscripción, pero no cambia el ciclo backend descrito arriba ni
+convierte la precondición en una regla de servidor. `changePlan` todavía puede
+crear una suscripción sin tarjeta cuando se invoca directamente. El repositorio
+no documenta una consulta S2S autorizada de métodos del tenant; no se debe
+inferir una ni confiar en una afirmación del navegador para endurecer esa ruta.
+La garantía backend queda pendiente de un contrato oficial de AlgoBack para
+verificar el método predeterminado sin pasar PAN/CVC por AlgoCrédito.
+
 Sesión de pago (`POST /subscription/billing/payment-session`): exige
 `algoback_tenant_id` (si falta, primero intenta el alta; si sigue sin él, 409
 `ALGOBACK_TENANT_NOT_LINKED`). Durante la prueba local (`TRIALING`) y sin
