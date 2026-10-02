@@ -218,17 +218,25 @@ aprobado y fecha automática todavía futura en RD. El comando usa operación
 durable: reintentos conservan su Idempotency-Key; un primer cargo aprobado o
 pendiente impide crear otro. Renovaciones y e-CF quedan en AlgoBack.
 
-## D-019 Requisito de método predeterminado antes de elegir plan web
+## D-019 Prevalidación de métodos de pago para contratar con AlgoBack
 
-La interfaz web solo permite iniciar la contratación o cambio de plan después
-de obtener una payment-session reciente y confirmar por consulta directa a
-AlgoBack que hay un método de pago predeterminado. Una lista vacía ofrece
-agregar método; una lista con métodos sin predeterminado ofrece administrarlos.
-La tarjeta de tenant no se presenta como asociada a una suscripción inexistente.
+Según la respuesta oficial de AlgoBack del 2026-10-02, antes de contratar la
+interfaz crea una payment-session nueva con `proposito: elegir_tarjeta` y el
+navegador consulta directamente `GET /pago-externo/metodos-pago`. Ese GET solo
+devuelve tarjetas activas y no incluye vencimiento ni recencia; una lista no
+vacía permite continuar la UX. Antes de crear una suscripción, el backend hace
+la consulta firmada `GET /api/w/clientes/:tenant_id/metodo-pago` y solo envía
+`POST /api/w/suscripciones` cuando `apta_para_cobro` es verdadero. AlgoBack
+selecciona la predeterminada o, si no hay, la tarjeta activa más reciente, y
+calcula el vencimiento en hora de República Dominicana. No se persiste la
+respuesta ni se confía en flags del navegador. La consulta y creación son dos
+llamadas separadas, no una operación atómica. El alta de tarjeta conserva el
+propósito `agregar_tarjeta`.
 
-Esta decisión define el flujo de usuario; no convierte al estado leído por
-Angular en autoridad de servidor. El backend conserva el ciclo
-`PAYMENT_SETUP_PENDING` y aún puede crear una suscripción mediante una llamada
-directa. No se afirmará que la regla es inviolable hasta contar con una
-operación oficial de AlgoBack que permita al backend verificar el método sin
-recibir PAN/CVC. La eliminación de tarjeta también queda pendiente de contrato.
+La respuesta oficial añade `DELETE /pago-externo/metodos-pago/:id`, autorizado
+solo por una sesión nueva `eliminar_tarjeta`. El navegador usa el ID real y
+refresca la lista tras éxito. AlgoBack es autoridad de restricciones y errores;
+no se simula una eliminación local. La misma sesión puede listar métodos y
+marcar la predeterminada según el contrato. Los métodos del tenant son
+distintos de `tarjeta_recurrente` en suscripción; este último viene de
+`GET /api/w/suscripciones/:id`.

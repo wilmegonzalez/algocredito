@@ -3,12 +3,7 @@ import type {
   AlgoBackPaymentMethod, AlgoBackPaymentSession
 } from '../models/subscription.models';
 
-export type ThreeDsState =
-  | 'metodo_pendiente'
-  | 'desafio_pendiente'
-  | 'procesando'
-  | 'aprobada'
-  | 'rechazada';
+export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente';
 export type ThreeDsStep = 'method' | 'challenge';
 
 export interface CardInput {
@@ -29,8 +24,8 @@ export interface CardInput {
 export interface ThreeDsFlow {
   requiresThreeDs: true;
   sid: string;
-  step: ThreeDsStep;
-  frameUrl: string;
+  methodFrameUrl: string;
+  challengeFrameUrl: string;
 }
 
 export type AddCardResult =
@@ -39,20 +34,24 @@ export type AddCardResult =
 
 export interface ThreeDsStatus {
   state: ThreeDsState;
-  step?: ThreeDsStep;
-  frameUrl?: string;
   paymentMethod?: AlgoBackPaymentMethod;
 }
 
 export class AlgoBackPaymentApiError extends Error {
-  constructor(readonly code: string, readonly status: number | null = null) {
+  constructor(
+    readonly code: string,
+    readonly status: number | null = null,
+    readonly providerMessage: string | null = null
+  ) {
     super(code);
     this.name = 'AlgoBackPaymentApiError';
   }
 }
 
-const ALLOWED_STATES = new Set<ThreeDsState>([
-  'metodo_pendiente', 'desafio_pendiente', 'procesando', 'aprobada', 'rechazada'
+const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente']);
+const PROVIDER_ERROR_CODES = new Set([
+  'PROPOSITO_INCORRECTO', 'DATOS_INVALIDOS', 'COBRO_EN_CURSO', 'NOT_FOUND',
+  'RECURRENTE_DE_OTRAS_EMPRESAS', 'TARJETA_EN_USO'
 ]);
 
 /**
@@ -95,7 +94,7 @@ export class AlgoBackPaymentApiService {
     if (!isRecord(payload) || payload['success'] !== true || !Array.isArray(payload['data'])) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
-    return payload['data'].map(readPaymentMethod);
+    return payload['data'].map(readListedPaymentMethod);
   }
 
   async addPaymentMethod(card: CardInput): Promise<AddCardResult> {
@@ -111,39 +110,24 @@ export class AlgoBackPaymentApiService {
     const payload = await this.request(
       `/pago-externo/3ds/${encodeURIComponent(validSid(sid))}/estado`, 'GET'
     );
-    if (!isRecord(payload) || payload['success'] !== true || !isRecord(payload['data'])) {
+    if (!isRecord(payload) || payload['success'] !== true) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
-    const data = payload['data'];
-    const state = data['estado'];
+    const state = payload['estado'];
     if (typeof state !== 'string' || !ALLOWED_STATES.has(state as ThreeDsState)) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
     const result: ThreeDsStatus = { state: state as ThreeDsState };
-    if (data['paso'] !== undefined) result.step = readStep(data['paso']);
-    const candidate = result.step === 'method' ? data['methodFormUrl'] : data['challengeUrl'];
-    if (candidate !== undefined) result.frameUrl = this.validFrameUrl(candidate);
-    if (data['metodoPago'] !== undefined) result.paymentMethod = readPaymentMethod(data['metodoPago']);
+    if (payload['metodoPago'] !== undefined) result.paymentMethod = readPaymentMethod(payload['metodoPago']);
     return result;
   }
 
-  async continueThreeDs(sid: string): Promise<ThreeDsStatus | ThreeDsFlow> {
-    const payload = await this.request(
-      `/pago-externo/3ds/${encodeURIComponent(validSid(sid))}/continuar`, 'POST', {}
-    );
-    if (!isRecord(payload) || payload['success'] !== true) {
-      throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
-    }
-    if (payload['requiere3DS'] === true) return this.readFlow(payload);
-    if (isRecord(payload['data'])) {
-      const data = payload['data'];
-      const state = data['estado'];
-      if (typeof state !== 'string' || !ALLOWED_STATES.has(state as ThreeDsState)) {
-        throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
-      }
-      return { state: state as ThreeDsState };
-    }
-    throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+  async continueThreeDs(sid: string): Promise<ThreeDsStatus> {
+    const valid = encodeURIComponent(validSid(sid));
+    // The contract defines the empty request body but not this response shape;
+    // the following #15 status GET is the documented source of the result.
+    await this.request(`/pago-externo/3ds/${valid}/continuar`, 'POST', {});
+    return this.threeDsStatus(sid);
   }
 
   async makeDefault(id: number): Promise<void> {
@@ -151,22 +135,37 @@ export class AlgoBackPaymentApiService {
     const payload = await this.request(
       `/pago-externo/metodos-pago/${id}/predeterminado`, 'POST', {}
     );
-    if (!isRecord(payload) || payload['success'] !== true) {
+    if (!isSuccessMessage(payload)) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
   }
 
+  async deletePaymentMethod(id: number): Promise<{ message: string }> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new AlgoBackPaymentApiError('METHOD_INVALID');
+    const payload = await this.request(`/pago-externo/metodos-pago/${id}`, 'DELETE');
+    if (!isSuccessMessage(payload)) throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+    return { message: payload['message'] };
+  }
+
   private readFlow(payload: Record<string, unknown>): ThreeDsFlow {
     const sid = validSid(payload['sid']);
-    const step = readStep(payload['paso']);
-    const candidate = step === 'method' ? payload['methodFormUrl'] : payload['challengeUrl'];
-    return { requiresThreeDs: true, sid, step, frameUrl: this.validFrameUrl(candidate) };
+    const iframes = payload['iframes'];
+    if (!isRecord(iframes) || typeof iframes['method'] !== 'string'
+        || typeof iframes['challenge'] !== 'string'
+        || Object.keys(iframes).some(key => key !== 'method' && key !== 'challenge')) {
+      throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+    }
+    return { requiresThreeDs: true, sid,
+      methodFrameUrl: this.validFrameUrl(iframes['method']),
+      challengeFrameUrl: this.validFrameUrl(iframes['challenge']) };
   }
 
   private validFrameUrl(value: unknown): string {
     if (typeof value !== 'string') throw new AlgoBackPaymentApiError('IFRAME_URL_INVALID');
     const expected = this.requireSession().modalBaseUrl;
-    const url = new URL(value);
+    let url: URL;
+    try { url = new URL(value, `${expected}/`); }
+    catch { throw new AlgoBackPaymentApiError('IFRAME_URL_INVALID'); }
     if (url.origin !== expected || url.protocol !== 'https:' || url.username || url.password) {
       throw new AlgoBackPaymentApiError('IFRAME_ORIGIN_REJECTED');
     }
@@ -191,7 +190,7 @@ export class AlgoBackPaymentApiService {
     return this.session!;
   }
 
-  private async request(path: string, method: 'GET' | 'POST', body?: unknown): Promise<unknown> {
+  private async request(path: string, method: 'GET' | 'POST' | 'DELETE', body?: unknown): Promise<unknown> {
     const session = this.requireSession();
     const controller = new AbortController();
     this.inFlight.add(controller);
@@ -219,12 +218,16 @@ export class AlgoBackPaymentApiService {
       let payload: unknown = null;
       try { payload = await response.json(); } catch { /* error is normalized below */ }
       if (!response.ok) {
-        const code = response.status === 401 ? 'SESSION_EXPIRED'
+        const remoteCode = isRecord(payload) && typeof payload['code'] === 'string'
+          && PROVIDER_ERROR_CODES.has(payload['code']) ? payload['code'] : null;
+        const code = remoteCode ?? (response.status === 401 ? 'SESSION_EXPIRED'
           : response.status === 404 ? 'METHOD_NOT_FOUND'
           : response.status === 422 ? 'CARD_INVALID'
           : response.status === 429 ? 'RATE_LIMITED'
-          : response.status >= 500 ? 'PROVIDER_UNAVAILABLE' : 'REQUEST_REJECTED';
-        throw new AlgoBackPaymentApiError(code, response.status);
+          : response.status >= 500 ? 'PROVIDER_UNAVAILABLE' : 'REQUEST_REJECTED');
+        const providerMessage = isRecord(payload)
+          ? safeProviderMessage(payload['message'], session.token) : null;
+        throw new AlgoBackPaymentApiError(code, response.status, providerMessage);
       }
       return payload;
     } catch (error) {
@@ -243,6 +246,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isSuccessMessage(value: unknown): value is Record<string, unknown> & { message: string } {
+  return isRecord(value) && value['success'] === true
+    && typeof value['message'] === 'string' && value['message'].trim().length > 0;
+}
+
+function safeProviderMessage(value: unknown, token: string): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  const message = value.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+  if (!message || message.includes(token) || /(?:\d[ -]?){12,19}/.test(message)) return null;
+  return message;
+}
+
 function validSid(value: unknown): string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{6,200}$/.test(value)) {
     throw new AlgoBackPaymentApiError('THREEDS_SESSION_INVALID');
@@ -250,20 +265,25 @@ function validSid(value: unknown): string {
   return value;
 }
 
-function readStep(value: unknown): ThreeDsStep {
-  if (value !== 'method' && value !== 'challenge') {
-    throw new AlgoBackPaymentApiError('THREEDS_STEP_INVALID');
-  }
-  return value;
-}
-
 function readPaymentMethod(value: unknown): AlgoBackPaymentMethod {
+  const hasDefault = value !== null && typeof value === 'object' && 'predeterminado' in value;
   if (!isRecord(value) || !Number.isSafeInteger(value['id']) || Number(value['id']) <= 0
       || typeof value['marca'] !== 'string' || !/^\d{4}$/.test(String(value['ultimos_4']))
-      || (value['predeterminado'] !== undefined
-        && typeof value['predeterminado'] !== 'boolean')) {
+      || (hasDefault && typeof value['predeterminado'] !== 'boolean')
+      || Object.keys(value).some(key => !['id', 'marca', 'ultimos_4', 'predeterminado'].includes(key))) {
     throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
   }
-  return { id: Number(value['id']), brand: value['marca'].slice(0, 30),
-    last4: String(value['ultimos_4']), isDefault: value['predeterminado'] === true };
+  return {
+    id: Number(value['id']), brand: value['marca'].slice(0, 30),
+    last4: String(value['ultimos_4']), isDefault: value['predeterminado'] === true
+  };
+}
+
+function readListedPaymentMethod(value: unknown): AlgoBackPaymentMethod {
+  const method = readPaymentMethod(value);
+  if (!isRecord(value) || typeof value['predeterminado'] !== 'boolean'
+      || Object.keys(value).length !== 4) {
+    throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+  }
+  return method;
 }

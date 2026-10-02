@@ -326,11 +326,11 @@ En `deployment/env/install.conf`:
 DEPLOYMENT_MODE=CLOUD
 APP_SLUG=algocredito
 APP_DISPLAY_NAME=AlgoCredito
-DOMAIN=app.algocredito.com
-FRONTEND_API_BASE_URL=https://api.algocredito.com
+DOMAIN=credito.algoback.com
+FRONTEND_API_BASE_URL=https://credito.algoback.com
 SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK
-ALGOBACK_BILLING_API_BASE_URL=https://api.algoback.com
-ALGOBACK_BILLING_MODAL_BASE_URL=https://pagos.algoback.com
+ALGOBACK_BILLING_API_BASE_URL=https://api-dgii.algoback.com
+ALGOBACK_BILLING_MODAL_BASE_URL=https://api-dgii.algoback.com
 DATABASE_MODE=local
 ```
 
@@ -343,9 +343,24 @@ Con autoridad `ALGOBACK`, la API key y el secreto HMAC no se escriben en el
 archivo de respuestas. En una instalación no interactiva se entregan como
 variables `ALGOBACK_BILLING_API_KEY` y `ALGOBACK_BILLING_HMAC_SECRET`; en un
 rerun el instalador conserva los valores root-only existentes. Nginx permite
-el origen exacto del modal en `connect-src` y `frame-src`, sin comodines ni
-ampliar `script-src`. AlgoBack, en su propio despliegue, debe permitir en CORS
-el origen exacto de `DOMAIN`; AlgoCredito no puede configurar ese servidor.
+los orígenes exactos `ALGOBACK_BILLING_API_BASE_URL` y
+`ALGOBACK_BILLING_MODAL_BASE_URL` en `connect-src` y `frame-src`, sin
+comodines ni ampliar `script-src`. En producción ambos apuntan a
+`https://api-dgii.algoback.com`; nunca deben apuntar al frontend
+`https://credito.algoback.com`. AlgoBack, en su propio despliegue, debe
+permitir en CORS el origen exacto de `DOMAIN`; AlgoCredito no puede configurar
+ese servidor.
+
+El reto 3DS de `/pagos-3ds/challenge/*` lo sirve AlgoBack. Su propio documento
+debe permitir `https://authentication.cardinalcommerce.com` en `frame-src`.
+Este repositorio controla Nginx/CSP de AlgoCrédito, no la CSP del challenge
+remoto; no se añade Cardinal a la CSP del frontend.
+
+La plantilla Nginx conserva el CSP y los headers también en
+`/runtime-config.json`, cuya ubicación reemplaza los headers heredados por
+Nginx. Antes de instalar el sitio, Ansible valida la plantilla renderizada
+junto con los demás sitios activos; un error conserva el archivo y el enlace
+anteriores, detiene la instalación y no recarga Nginx.
 
 El instalador deriva internamente:
 
@@ -1206,6 +1221,10 @@ decisiones difíciles siguen tomadas. Cada aserción corresponde a algo que se
 rompió una vez —migraciones envueltas en una transacción, la mora escrita como
 cero, el respaldo apuntando a una ruta inexistente, `EXPECTED_SCHEMA_VERSION`
 por delante del esquema— y que volvería a romperse sin un guardián.
+`install-flow.test.sh` ejecuta instalaciones secas con respuestas y confirma
+los orígenes AlgoBack. `nginx-render.test.sh` renderiza la CSP con Jinja2 cuando
+está disponible. `production-readiness-contract.test.sh` protege el gate de
+CSP, headers de seguridad y Nginx.
 
 En una VM Debian descartable debe completarse además esta matriz real:
 

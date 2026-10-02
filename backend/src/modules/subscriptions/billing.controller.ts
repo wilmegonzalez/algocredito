@@ -36,7 +36,7 @@ const paymentsQuerySchema = z.object({
 }).strict();
 
 const paymentSessionSchema = z.object({
-  purpose: z.enum(['agregar_tarjeta', 'elegir_tarjeta'])
+  purpose: z.enum(['agregar_tarjeta', 'elegir_tarjeta', 'eliminar_tarjeta'])
 }).strict();
 
 function requireAlgoBackBilling(): void {

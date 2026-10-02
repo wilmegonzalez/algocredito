@@ -39,8 +39,8 @@ DOMAIN=algocredito.tudominio.com
 FRONTEND_API_BASE_URL=https://api-algocredito.tudominio.com
 # CLOUD usa ALGOBACK; ON_PREMISES usa LOCAL, sin cobro web
 SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK
-ALGOBACK_BILLING_API_BASE_URL=https://api-sandbox.algoback.example
-ALGOBACK_BILLING_MODAL_BASE_URL=https://pagos-sandbox.algoback.example
+ALGOBACK_BILLING_API_BASE_URL=https://api-dgii.algoback.com
+ALGOBACK_BILLING_MODAL_BASE_URL=https://api-dgii.algoback.com
 NODE_MAJOR=24
 # local o remote
 DATABASE_MODE=local

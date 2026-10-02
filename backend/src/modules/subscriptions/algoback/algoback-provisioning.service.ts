@@ -21,7 +21,7 @@ export class AlgoBackIntegrationError extends Error {
 type Cycle='MONTHLY'|'YEARLY';
 type Apply='inmediato'|'proximo_ciclo';
 type StateAction='activar'|'suspender'|'cancelar';
-export type PaymentSessionPurpose='agregar_tarjeta'|'elegir_tarjeta';
+export type PaymentSessionPurpose='agregar_tarjeta'|'elegir_tarjeta'|'eliminar_tarjeta';
 
 function requireAlgoBack():void {
   if (config.SUBSCRIPTION_BILLING_AUTHORITY!=='ALGOBACK') {
@@ -192,11 +192,11 @@ export class AlgoBackProvisioningService {
     // contra el catálogo en caché que vio la pantalla.
     const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-provisioning',async()=>{
-      const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
+      const candidate=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const currentTarget=await persistence.ensureTenantLink(sql,input.tenantId);
         if (!currentTarget?.externalTenantId) throw new Error('ALGOBACK_TENANT_LINK_NOT_FOUND');
         const existing=await persistence.ensureSubscriptionLink(sql,currentTarget);
-        if (existing.externalSubscriptionId) return {done:true,link:existing,operation:null,body:null,plan:null};
+        if (existing.externalSubscriptionId) return {done:true,link:existing,body:null,plan:null};
         if (existing.provisioningStatus==='SUBSCRIPTION_CREATING') {
           await persistence.markSubscriptionFailure(sql,{tenantId:input.tenantId,
             status:'RECONCILIATION_REQUIRED',stage:'CREATE_SUBSCRIPTION',
@@ -216,15 +216,34 @@ export class AlgoBackProvisioningService {
         const body={tenant_id:Number(currentTarget.externalTenantId),plan:intent.externalPlan,
           ciclo:intent.externalCycle,fecha_primer_cobro:intent.firstChargeOn,
           referencia_externa:existing.externalReference};
+        return {done:false,link:existing,body,plan};
+      });
+      if (candidate.done) return this.syncSubscription(input.tenantId,correlationId);
+
+      // AlgoBack #21 is the server-to-server authority for the method it would
+      // charge. Do not persist its response or trust a browser-supplied flag.
+      const paymentMethod=await this.client.request({operation:'GET_PAYMENT_METHOD',
+        tenantId:input.tenantId,correlationId,externalId:candidate.body!.tenant_id});
+      if (paymentMethod.data.tenant_id!==candidate.body!.tenant_id) {
+        throw new AlgoBackIntegrationError(502,'ALGOBACK_TENANT_IDENTITY_MISMATCH',
+          'AlgoBack devolvió información de pago de otro tenant.');
+      }
+      if (!paymentMethod.data.apta_para_cobro) {
+        throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_METHOD_REQUIRED',
+          'Agrega una tarjeta activa y vigente antes de contratar el plan.');
+      }
+
+      const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const operation=await operations.prepareOperation(sql,{id:randomUUID(),tenantId:input.tenantId,
-          tenantLinkId:currentTarget.linkId,subscriptionLinkId:existing.id,
+          tenantLinkId:candidate.link.tenantLinkId,subscriptionLinkId:candidate.link.id,
           command:'CREATE_SUBSCRIPTION',correlationId,
           fingerprint:fingerprint({tenantId:input.tenantId,command:'CREATE_SUBSCRIPTION',
-            target:existing.externalReference,body})});
+            target:candidate.body!.referencia_externa,body:candidate.body})});
         if (!await operations.claimOperation(sql,operation)) throw new Error('ALGOBACK_UNCERTAIN');
         const link=await persistence.markSubscriptionCreating(sql,{tenantId:input.tenantId,
-          plan:intent.externalPlan,cycle:intent.externalCycle,firstChargeOn:intent.firstChargeOn,correlationId});
-        return {done:false,link,operation,body,plan};
+          plan:candidate.body!.plan,cycle:candidate.body!.ciclo,
+          firstChargeOn:candidate.body!.fecha_primer_cobro,correlationId});
+        return {done:false,link,operation,body:candidate.body,plan:candidate.plan};
       });
       if (prepared.done) return this.syncSubscription(input.tenantId,correlationId);
       let responseData:Pick<AlgoBackResponse<'CREATE_SUBSCRIPTION'>['data'],
@@ -589,18 +608,21 @@ export class AlgoBackProvisioningService {
     const link=target.subscription;
     if (!tenantId) throw new AlgoBackIntegrationError(409,'ALGOBACK_TENANT_NOT_LINKED',
       'La empresa todavía no está vinculada con AlgoBack.');
-    if (!link?.externalSubscriptionId) {
+    if (input.purpose==='eliminar_tarjeta') {
+      // Card removal belongs to the provider and does not require an active
+      // subscription; AlgoBack applies its own in-flight/usage restrictions.
+    } else if (!link?.externalSubscriptionId) {
       /*
        * Prueba del registro: el tenant ya existe en AlgoBack pero todavía no
-       * hay suscripción remota. POST /api/w/sesiones-pago solo necesita
-       * tenant_id y propósito, así que se puede guardar una tarjeta antes de
-       * contratar. Solo `agregar_tarjeta` (elegir la tarjeta recurrente es de
-       * una suscripción que exista), solo en TRIALING, y nunca con un alta de
-       * suscripción en curso o pendiente de reconciliación.
+       * hay suscripción remota. AlgoBack admite los propósitos
+       * `elegir_tarjeta` (prevalidar métodos antes de contratar) y
+       * `agregar_tarjeta` (alta de tarjeta) para el tenant ya provisionado.
+       * Ambos se limitan a TRIALING y se rechazan si el alta de suscripción
+       * está en curso o pendiente de reconciliación.
        */
       const creationUnresolved=link
         && ['SUBSCRIPTION_CREATING','RECONCILIATION_REQUIRED','FAILED_TERMINAL'].includes(link.provisioningStatus);
-      if (input.purpose!=='agregar_tarjeta' || target.localStatus!=='TRIALING' || creationUnresolved) {
+      if (target.localStatus!=='TRIALING' || creationUnresolved) {
         throw new AlgoBackIntegrationError(409,'ALGOBACK_SUBSCRIPTION_NOT_LINKED',
           'La suscripción todavía no está creada en AlgoBack.');
       }

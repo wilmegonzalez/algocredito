@@ -1,13 +1,13 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-01**
+**Última actualización: 2026-10-02**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.9**.
+- Producto / objetivo estable: **1.3.10**.
 - PostgreSQL schema: **144** (1.3.6 no trae migraciones: SQL y baseline
   idénticos a 1.3.5).
 - Baseline: `database/algocredito_baseline_v144.backup`.
@@ -32,9 +32,9 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | Área | Estado | Evidencia |
 | --- | --- | --- |
 | Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
-| Backend performance | READY | Backend unit 919/919 (130 de PostgreSQL omitidas sin DB); artifact backend local con `build-artifact.sh` |
-| Frontend | READY | Frontend unit 1063/1063; typecheck app/spec y build producción |
-| Integración | PENDING | Integrada 143/143; E2E + responsive 55/55. En producción, payment-session y GET de métodos funcionan en `https://api-dgii.algoback.com`; falta confirmar el contrato exacto del POST de alta y el de eliminación de tarjeta. La UI exige un método predeterminado antes de elegir plan, pero el backend aún permite crear suscripción directamente sin poder verificar ese método; validar contrato oficial para cerrar esa garantía y completar E2E real. |
+| Backend performance | READY | Suite backend 922 passed; 130 pruebas PostgreSQL omitidas sin habilitar `RUN_POSTGRES_TESTS`; build TypeScript |
+| Frontend | READY | Suite frontend 1075/1075; typecheck app/spec y build producción |
+| Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. Falta E2E real en sandbox. |
 | Deployment | PENDING | Pruebas dirigidas de paquete, install, update, rollback y contratos pasan; falta regenerar un paquete desde checkout limpio y validarlo en VM Debian real |
 | Sistema AlgoCrédito | READY | Línea estable validada |
 
@@ -148,11 +148,20 @@ particulares de producción siguen sujetos a preflight y backup previo.
   `current`/`previous`. Retirados `deploy.sh`, `build-release.sh`,
   `build-source-package.sh`, staging y usuario de build.
 
-## Bloqueo externo para pago web en producción
+## Dependencias externas para pago web en producción
 
-- El modal de AlgoBack abre en `https://credito.algoback.com`. Confirmar el
-  origen HTTPS de la web de AlgoCrédito (`WEB_URL` de producción), autorizarlo
-  en AlgoBack y realizar prueba end to end con aprobación para cualquier cobro real.
+- Los orígenes de API S2S y de pago del navegador son
+  `https://api-dgii.algoback.com`; no deben apuntar al frontend
+  `https://credito.algoback.com`, que puede devolver el fallback SPA para
+  `/pago-externo/*`. Deployment persiste ambos valores en el entorno backend y
+  permite explícitamente esos orígenes en la CSP de AlgoCrédito.
+- AlgoBack sirve `/pagos-3ds/challenge/*`; su propio documento debe permitir
+  `https://authentication.cardinalcommerce.com` en `frame-src`. Este
+  repositorio no administra la configuración de `api-dgii.algoback.com`, por
+  lo que esa directiva es una dependencia externa.
+- Confirmar el origen HTTPS de la web de AlgoCrédito (`WEB_URL`), autorizarlo
+  en CORS de AlgoBack y completar prueba end to end con aprobación para
+  cualquier cobro real.
 
 ## Pendientes conocidos no bloqueantes
 

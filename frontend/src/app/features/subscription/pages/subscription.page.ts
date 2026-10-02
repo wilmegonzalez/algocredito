@@ -88,7 +88,7 @@ export class SubscriptionPage implements OnInit {
 
   get canSelectPaidPlan(): boolean {
     const billing = this.algoBackBilling;
-    if (!billing || this.paymentMethodAvailability !== 'CONFIRMED') return false;
+    if (!billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
     if (!billing.subscriptionLinked) {
       return billing.provisioningStatus === 'TENANT_CREATED' && billing.freshness === 'ABSENT';
     }
@@ -103,11 +103,8 @@ export class SubscriptionPage implements OnInit {
     if (this.paymentMethodAvailability === 'NONE') {
       return 'Agrega un método de pago antes de elegir un plan.';
     }
-    if (this.paymentMethodAvailability === 'NO_DEFAULT') {
-      return 'Establece un método de pago como predeterminado antes de elegir un plan.';
-    }
     if (this.paymentMethodAvailability === 'UNKNOWN') {
-      return 'Confirma con AlgoBack un método de pago predeterminado antes de elegir un plan.';
+      return 'Consulta con AlgoBack si tienes un método de pago activo y vigente antes de elegir un plan.';
     }
     if (!billing) return 'La información de facturación no está disponible.';
     if (!billing.subscriptionLinked && billing.provisioningStatus !== 'TENANT_CREATED') {
@@ -128,7 +125,7 @@ export class SubscriptionPage implements OnInit {
   }
 
   get showPaymentMethodPlanAction(): boolean {
-    return !this.canSelectPaidPlan && this.paymentMethodAvailability !== 'CONFIRMED';
+    return !this.canSelectPaidPlan && this.paymentMethodAvailability !== 'AVAILABLE';
   }
 
   get paymentMethodPlanActionLabel(): string {
@@ -336,17 +333,15 @@ export class SubscriptionPage implements OnInit {
     this.cdr.detectChanges();
     let availability: PaymentMethodAvailability = 'UNKNOWN';
     try {
-      availability = await this.paymentMethodsComponent?.confirmDefaultPaymentMethod() ?? 'UNKNOWN';
+      availability = await this.paymentMethodsComponent?.precheckActivePaymentMethod() ?? 'UNKNOWN';
     } finally {
       this.billingBusy = false;
       this.cdr.detectChanges();
     }
-    if (availability !== 'CONFIRMED') {
+    if (availability !== 'AVAILABLE') {
       const message = availability === 'NONE'
         ? 'Agrega un método de pago antes de elegir un plan.'
-        : availability === 'NO_DEFAULT'
-          ? 'Marca un método de pago como predeterminado antes de elegir un plan.'
-          : 'No pudimos confirmar el método de pago con AlgoBack. Vuelve a consultarlo.';
+        : 'No pudimos confirmar el método de pago con AlgoBack. Vuelve a consultarlo.';
       this.toast.info(message);
       return;
     }

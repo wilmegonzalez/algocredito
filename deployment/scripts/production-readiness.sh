@@ -109,6 +109,7 @@ APP_GATE_DOMAIN="$(config_value APP_GATE_DOMAIN 2>/dev/null || true)"
 APP_GATE_API_DOMAIN="$(config_value APP_GATE_API_DOMAIN 2>/dev/null || true)"
 APP_GATE_FRONTEND_API_BASE_URL="$(config_value APP_GATE_FRONTEND_API_BASE_URL 2>/dev/null || true)"
 APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY="$(config_value APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY 2>/dev/null || true)"
+APP_GATE_ALGOBACK_API_BASE_URL="$(config_value APP_GATE_ALGOBACK_API_BASE_URL 2>/dev/null || true)"
 APP_GATE_ALGOBACK_MODAL_BASE_URL="$(config_value APP_GATE_ALGOBACK_MODAL_BASE_URL 2>/dev/null || true)"
 APP_GATE_NODE_MAJOR="$(config_value APP_GATE_NODE_MAJOR 2>/dev/null || true)"
 APP_GATE_EXPECTED_SCHEMA_VERSION="$(config_value APP_GATE_EXPECTED_SCHEMA_VERSION 2>/dev/null || true)"
@@ -132,6 +133,17 @@ APP_GATE_MAX_CLAMAV_SIGNATURE_AGE_HOURS="$(config_value APP_GATE_MAX_CLAMAV_SIGN
 [[ "$APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY" == LOCAL \
    || "$APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY" == ALGOBACK ]] \
   || fail "APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY inválido"
+if [[ "$APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY" == ALGOBACK ]]; then
+  [[ "$APP_GATE_ALGOBACK_API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] \
+    || fail "APP_GATE_ALGOBACK_API_BASE_URL inválido"
+  [[ "$APP_GATE_ALGOBACK_MODAL_BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] \
+    || fail "APP_GATE_ALGOBACK_MODAL_BASE_URL inválido"
+  [[ "${APP_GATE_ALGOBACK_API_BASE_URL,,}" != "https://$APP_GATE_DOMAIN" \
+     && "${APP_GATE_ALGOBACK_API_BASE_URL,,}" != "${APP_GATE_FRONTEND_API_BASE_URL,,}" \
+     && "${APP_GATE_ALGOBACK_MODAL_BASE_URL,,}" != "https://$APP_GATE_DOMAIN" \
+     && "${APP_GATE_ALGOBACK_MODAL_BASE_URL,,}" != "${APP_GATE_FRONTEND_API_BASE_URL,,}" ]] \
+    || fail "Los orígenes AlgoBack no pueden apuntar al frontend/API de AlgoCrédito"
+fi
 [[ "$APP_GATE_CERTBOT_ENABLED" == true || "$APP_GATE_CERTBOT_ENABLED" == false ]] \
   || fail "APP_GATE_CERTBOT_ENABLED inválido"
 [[ "$APP_GATE_MANAGE_FIREWALL" == true || "$APP_GATE_MANAGE_FIREWALL" == false ]] \
@@ -192,15 +204,22 @@ elif [[ "$APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY" == ALGOBACK ]]; then
   else
     fail "ALGOBACK exige BILLING_PROVIDER=NONE"
   fi
-  if [[ "${ALGOBACK_BILLING_MODAL_BASE_URL:-}" == "$APP_GATE_ALGOBACK_MODAL_BASE_URL" \
-     && "$APP_GATE_ALGOBACK_MODAL_BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+if [[ "${ALGOBACK_BILLING_MODAL_BASE_URL:-}" == "$APP_GATE_ALGOBACK_MODAL_BASE_URL" \
+     && "$APP_GATE_ALGOBACK_MODAL_BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ \
+     && "${ALGOBACK_BILLING_MODAL_BASE_URL,,}" != "${WEB_URL,,}" \
+     && "${ALGOBACK_BILLING_MODAL_BASE_URL,,}" != "${APP_GATE_FRONTEND_API_BASE_URL,,}" ]]; then
     pass "Origen público AlgoBack coincide con el despliegue"
   else
     fail "Origen público AlgoBack ausente, inseguro o distinto del esperado"
   fi
-  [[ "${ALGOBACK_BILLING_API_BASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+$ ]] \
-    && pass "API S2S AlgoBack usa un origen HTTPS exacto" \
-    || fail "API S2S AlgoBack ausente o insegura"
+  if [[ "${ALGOBACK_BILLING_API_BASE_URL:-}" == "$APP_GATE_ALGOBACK_API_BASE_URL" \
+     && "$APP_GATE_ALGOBACK_API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ \
+     && "${ALGOBACK_BILLING_API_BASE_URL,,}" != "${WEB_URL,,}" \
+     && "${ALGOBACK_BILLING_API_BASE_URL,,}" != "${APP_GATE_FRONTEND_API_BASE_URL,,}" ]]; then
+    pass "API S2S AlgoBack coincide y no apunta a AlgoCrédito"
+  else
+    fail "API S2S AlgoBack ausente, insegura, distinta o apunta a AlgoCrédito"
+  fi
   [[ ${#ALGOBACK_BILLING_API_KEY} -ge 16 && ${#ALGOBACK_BILLING_HMAC_SECRET} -ge 32 ]] \
     && pass "Credenciales S2S AlgoBack presentes" \
     || fail "Credenciales S2S AlgoBack incompletas"
@@ -320,33 +339,52 @@ else
 fi
 
 if [[ "$APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY" == ALGOBACK ]]; then
-  if python3 - "$TEMP_ROOT/frontend.headers" "$APP_GATE_ALGOBACK_MODAL_BASE_URL" <<'PY'
+  if python3 - "$TEMP_ROOT/frontend.headers" "$APP_GATE_ALGOBACK_API_BASE_URL" "$APP_GATE_ALGOBACK_MODAL_BASE_URL" <<'PY'
 import sys
 
 headers = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
 values = [line.split(":", 1)[1].strip() for line in headers
           if line.lower().startswith("content-security-policy:")]
-if not values:
+if len(values) != 1:
     raise SystemExit(1)
 directives = {}
-for item in values[-1].split(";"):
+directive_names = []
+for item in values[0].split(";"):
     parts = item.strip().split()
     if parts:
+        directive_names.append(parts[0])
         directives[parts[0]] = parts[1:]
-origin = sys.argv[2]
-if origin not in directives.get("connect-src", []):
+if len(directive_names) != len(set(directive_names)):
     raise SystemExit(1)
-if origin not in directives.get("frame-src", []):
-    raise SystemExit(1)
-if origin in directives.get("script-src", []):
+api_origin, modal_origin = (origin.lower() for origin in sys.argv[2:4])
+for directive in ("connect-src", "frame-src"):
+    origins = directives.get(directive, [])
+    if api_origin not in origins or modal_origin not in origins:
+        raise SystemExit(1)
+    if len(origins) != len(set(origins)):
+        raise SystemExit(1)
+if any(origin in directives.get("script-src", []) for origin in (api_origin, modal_origin)):
     raise SystemExit(1)
 if "*" in directives.get("connect-src", []) or "*" in directives.get("frame-src", []):
     raise SystemExit(1)
+if "https://authentication.cardinalcommerce.com" in directives.get("frame-src", []):
+    raise SystemExit(1)
+permissions = [line.split(":", 1)[1].strip() for line in headers
+               if line.lower().startswith("permissions-policy:")]
+if permissions != ["camera=(), microphone=(), geolocation=()"]:
+    raise SystemExit(1)
+required_headers = {
+    "strict-transport-security", "x-content-type-options", "x-frame-options",
+    "referrer-policy", "permissions-policy",
+}
+present_headers = {line.split(":", 1)[0].lower() for line in headers if ":" in line}
+if not required_headers.issubset(present_headers):
+    raise SystemExit(1)
 PY
   then
-    pass "CSP limita conexión e iframe al origen AlgoBack sin habilitar scripts"
+    pass "CSP permite los orígenes AlgoBack exactos, sin duplicar cabeceras ni relajar permisos"
   else
-    fail "CSP AlgoBack ausente, amplia o aplicada a script-src"
+    fail "CSP/Permissions-Policy AlgoBack ausente, duplicada o excesivamente amplia"
   fi
 fi
 
@@ -361,6 +399,7 @@ fi
 
 if curl --silent --show-error --fail \
    --resolve "$APP_GATE_DOMAIN:443:127.0.0.1" \
+   --dump-header "$TEMP_ROOT/runtime-config.headers" \
    "https://$APP_GATE_DOMAIN/runtime-config.json" \
    >"$TEMP_ROOT/runtime-config.json" 2>"$TEMP_ROOT/runtime-config.err" \
    && RUNTIME_CONFIG_FILE="$TEMP_ROOT/runtime-config.json" \
@@ -370,6 +409,27 @@ if curl --silent --show-error --fail \
         if (value.apiBaseUrl !== process.env.EXPECTED_API_URL) process.exit(1);
       '; then
   pass "Configuración runtime del API coincide"
+  if python3 - "$TEMP_ROOT/runtime-config.headers" <<'PY'
+import sys
+headers = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+required = {
+    "strict-transport-security", "x-content-type-options", "x-frame-options",
+    "referrer-policy", "permissions-policy", "content-security-policy",
+}
+present = {line.split(":", 1)[0].lower() for line in headers if ":" in line}
+if not required.issubset(present):
+    raise SystemExit(1)
+if sum(line.lower().startswith("content-security-policy:") for line in headers) != 1:
+    raise SystemExit(1)
+if not any(line.lower() == "permissions-policy: camera=(), microphone=(), geolocation=()"
+           for line in headers):
+    raise SystemExit(1)
+PY
+  then
+    pass "runtime-config conserva headers de seguridad y CSP única"
+  else
+    fail "runtime-config perdió headers de seguridad o tiene CSP duplicada"
+  fi
 else
   fail "runtime-config.json ausente o apunta a otro API"
 fi

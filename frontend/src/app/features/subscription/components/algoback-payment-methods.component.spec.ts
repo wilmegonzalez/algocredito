@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { AlgoBackPaymentMethodsComponent } from './algoback-payment-methods.component';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
 import {
   AlgoBackPaymentApiError, AlgoBackPaymentApiService
 } from '../data-access/algoback-payment-api.service';
@@ -23,11 +24,12 @@ const session = {
 describe('AlgoBackPaymentMethodsComponent', () => {
   let remote: jasmine.SpyObj<AlgoBackPaymentApiService>;
   let api: jasmine.SpyObj<SubscriptionApiService>;
+  let confirmation: jasmine.SpyObj<ConfirmationService>;
 
   beforeEach(() => {
     remote = jasmine.createSpyObj<AlgoBackPaymentApiService>('AlgoBackPaymentApiService', [
       'setSession', 'clear', 'listPaymentMethods', 'addPaymentMethod', 'threeDsStatus',
-      'continueThreeDs', 'makeDefault'
+      'continueThreeDs', 'makeDefault', 'deletePaymentMethod'
     ]);
     remote.listPaymentMethods.and.resolveTo([]);
     api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', [
@@ -36,11 +38,14 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     api.paymentSession.and.returnValue(of(session));
     api.algoBackPayments.and.returnValue(of({ items: [], page: 1, limit: 25, total: 0, stale: false }));
     api.reconcileAlgoBackBilling.and.returnValue(of(billing));
+    confirmation = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['ask']);
+    confirmation.ask.and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [AlgoBackPaymentMethodsComponent],
       providers: [
         { provide: AlgoBackPaymentApiService, useValue: remote },
-        { provide: SubscriptionApiService, useValue: api }
+        { provide: SubscriptionApiService, useValue: api },
+        { provide: ConfirmationService, useValue: confirmation }
       ]
     });
   });
@@ -65,7 +70,8 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('renderiza métodos devueltos dentro de data', async () => {
     remote.listPaymentMethods.and.resolveTo([
-      { id: 31, brand: 'Visa', last4: '1111', isDefault: true }
+      { id: 31, brand: 'Visa', last4: '1111', isDefault: true,
+      }
     ]);
     const fixture = mount();
     await fixture.componentInstance.open();
@@ -82,15 +88,78 @@ describe('AlgoBackPaymentMethodsComponent', () => {
       .toBe('No aplica: todavía no hay una suscripción contratada.');
   });
 
-  it('confirma la tarjeta predeterminada con una sesión nueva y elimina el token al terminar', async () => {
+  it('presenta método del tenant separado y permite solicitar eliminación contractual', async () => {
     remote.listPaymentMethods.and.resolveTo([
-      { id: 77, brand: 'Visa', last4: '0747', isDefault: true }
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true,
+      }
+    ]);
+    const trialBilling = { ...billing, subscriptionLinked: false,
+      provisioningStatus: 'TENANT_CREATED' as const, state: null,
+      recurringCard: null, freshness: 'ABSENT' as const };
+    const fixture = mount(trialBilling);
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('MÉTODOS DE PAGO REGISTRADOS');
+    expect(text).toContain('Visa · •••• 0747 · Predeterminada');
+    expect(fixture.componentInstance.subscriptionCardSummary)
+      .toBe('No aplica: todavía no hay una suscripción contratada.');
+    expect(text).toContain('Eliminar');
+  });
+
+  it('pide confirmación, sesión eliminar_tarjeta, borra por id AlgoBack y refresca la lista', async () => {
+    const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true };
+    remote.listPaymentMethods.and.callFake(async () =>
+      remote.listPaymentMethods.calls.count() === 1 ? [method] : []);
+    remote.deletePaymentMethod.and.resolveTo({ message: 'Metodo de pago eliminado' });
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    await page.open();
+    await page.deletePaymentMethod(method);
+    fixture.detectChanges();
+
+    expect(confirmation.ask).toHaveBeenCalledWith(jasmine.objectContaining({
+      title: 'Eliminar método de pago', confirmLabel: 'Eliminar tarjeta', tone: 'danger'
+    }));
+    expect(api.paymentSession.calls.allArgs()).toEqual([
+      ['elegir_tarjeta'], ['eliminar_tarjeta']
+    ]);
+    expect(remote.deletePaymentMethod).toHaveBeenCalledOnceWith(77);
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(2);
+    expect(page.methods).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Metodo de pago eliminado');
+    expect(remote.clear).toHaveBeenCalled();
+  });
+
+  it('muestra el mensaje real de TARJETA_EN_USO y ofrece agregar otra', async () => {
+    const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true };
+    remote.listPaymentMethods.and.resolveTo([method]);
+    remote.deletePaymentMethod.and.rejectWith(new AlgoBackPaymentApiError(
+      'TARJETA_EN_USO', 409, 'Agrega otra tarjeta antes de retirar esta.'
+    ));
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    await page.open();
+    await page.deletePaymentMethod(method);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent)
+      .toContain('Agrega otra tarjeta antes de retirar esta.');
+    expect(fixture.nativeElement.textContent).toContain('Agregar otra tarjeta');
+    expect(api.paymentSession.calls.allArgs()).toEqual([
+      ['elegir_tarjeta'], ['eliminar_tarjeta']
+    ]);
+  });
+
+  it('preconsulta #13 con una sesión elegir_tarjeta nueva y elimina el token al terminar', async () => {
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true,
+      }
     ]);
     const fixture = mount();
     const page = fixture.componentInstance;
-    const result = await page.confirmDefaultPaymentMethod();
-    expect(result).toBe('CONFIRMED');
-    expect(api.paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    const result = await page.precheckActivePaymentMethod();
+    expect(result).toBe('AVAILABLE');
+    expect(api.paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
     expect(remote.setSession).toHaveBeenCalledOnceWith(session);
     expect(remote.listPaymentMethods).toHaveBeenCalledOnceWith();
     expect(remote.clear).toHaveBeenCalled();
@@ -105,15 +174,17 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   it('distingue que no hay métodos en la respuesta fresca de AlgoBack', async () => {
     const fixture = mount();
     const page = fixture.componentInstance;
-    expect(await page.confirmDefaultPaymentMethod()).toBe('NONE');
+    expect(await page.precheckActivePaymentMethod()).toBe('NONE');
   });
 
-  it('distingue un método registrado que aún no está predeterminado', async () => {
+  it('acepta un método activo aunque no esté predeterminado', async () => {
     remote.listPaymentMethods.and.resolveTo([
-      { id: 77, brand: 'Visa', last4: '0747', isDefault: false }
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: false,
+      }
     ]);
     const fixture = mount();
-    expect(await fixture.componentInstance.confirmDefaultPaymentMethod()).toBe('NO_DEFAULT');
+    expect(await fixture.componentInstance.precheckActivePaymentMethod()).toBe('AVAILABLE');
+    expect(api.paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
   });
 
   it('muestra error controlado si AlgoBack entrega una estructura inválida', async () => {
@@ -142,7 +213,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   it('solicita sesión con propósito y la descarta al cerrar', async () => {
     const page = mount().componentInstance;
     await page.open();
-    expect(api.paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    expect(api.paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
     expect(remote.setSession).toHaveBeenCalledOnceWith(session);
     page.cardNumber = '4111111111111111'; page.cvc = '123'; page.expiration = '12/29';
     page.close();
@@ -176,7 +247,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(api.paymentSession.calls.allArgs()).toEqual([
-      ['agregar_tarjeta'], ['agregar_tarjeta']
+      ['elegir_tarjeta'], ['agregar_tarjeta']
     ]);
     expect(remote.setSession).toHaveBeenCalledTimes(2);
     expect(page.state).toBe('add');
@@ -232,9 +303,9 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('modela method/challenge y no duplica continuar', async () => {
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
-      step: 'method', frameUrl: 'https://billing.example.test/3ds/method/sid_test_123' });
-    remote.continueThreeDs.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
-      step: 'challenge', frameUrl: 'https://billing.example.test/3ds/challenge/sid_test_123' });
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_123',
+      challengeFrameUrl: 'https://billing.example.test/pagos-3ds/challenge/sid_test_123' });
+    remote.continueThreeDs.and.resolveTo({ state: 'pendiente' });
     const page = mount().componentInstance;
     await page.open();
     page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
@@ -251,7 +322,8 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('tras 3DS aprobado marca siempre la tarjeta nueva como recurrente', async () => {
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_124',
-      step: 'method', frameUrl: 'https://billing.example.test/3ds/method/sid_test_124' });
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_124',
+      challengeFrameUrl: 'https://billing.example.test/pagos-3ds/challenge/sid_test_124' });
     remote.continueThreeDs.and.resolveTo({ state: 'aprobada',
       paymentMethod: { id: 42, brand: 'visa', last4: '4242', isDefault: false } });
     const page=mount().componentInstance;

@@ -422,21 +422,56 @@ contains "$INSTALL" '"LOCAL" "LOCAL"'
 not_contains "$INSTALL" 'EXISTING_BILLING_AUTHORITY:-LOCAL'
 contains "$DEPLOYMENT_ROOT/ansible/site.yml" 'app_subscription_billing_authority: ""'
 contains "$DEPLOYMENT_ROOT/env/production-gate.conf.j2" 'APP_GATE_SUBSCRIPTION_BILLING_AUTHORITY='
+contains "$DEPLOYMENT_ROOT/env/production-gate.conf.j2" 'APP_GATE_ALGOBACK_API_BASE_URL='
 contains "$DEPLOYMENT_ROOT/scripts/production-readiness.sh" 'ALGOBACK exige BILLING_PROVIDER=NONE'
 contains "$DEPLOYMENT_ROOT/scripts/verify-installation.sh" 'BILLING_PROVIDER debe ser NONE'
 contains "$INSTALL" "printf 'ALGOBACK_BILLING_MODAL_BASE_URL=%s"
+contains "$INSTALL" "https://api-dgii.algoback.com"
+contains "$INSTALL" 'no puede apuntar al frontend/API de AlgoCrédito'
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "WEB_URL={{ app_frontend_origin }}"
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "COOKIE_SECURE=true"
+contains "$DEPLOYMENT_ROOT/env/app.env.j2" 'ALGOBACK_BILLING_API_BASE_URL={{ app_algoback_billing_api_base_url | quote }}'
+contains "$DEPLOYMENT_ROOT/env/app.env.j2" 'ALGOBACK_BILLING_MODAL_BASE_URL={{ app_algoback_billing_modal_base_url | quote }}'
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "ALGOBACK_BILLING_API_KEY={{ app_algoback_billing_api_key | quote }}"
 contains "$DEPLOYMENT_ROOT/env/frontend-runtime-config.json.j2" "app_frontend_api_base_url"
 contains "$NGINX_CONF" "location = /runtime-config.json"
-contains "$NGINX_CONF" "connect-src 'self' {{ app_frontend_api_base_url }}"
-contains "$NGINX_CONF" "{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}; frame-src 'self'"
-contains "$NGINX_CONF" "frame-src 'self'"
-contains "$NGINX_CONF" "app_algoback_billing_modal_base_url"
+contains "$NGINX_CONF" 'app_csp_connect_origins'
+contains "$NGINX_CONF" 'app_algoback_billing_api_base_url'
+contains "$NGINX_CONF" 'app_algoback_billing_modal_base_url'
+contains "$NGINX_CONF" 'unique | list'
+contains "$NGINX_CONF" '"connect-src " ~'
+contains "$NGINX_CONF" 'app_csp_connect_origins) | join'
+contains "$NGINX_CONF" '"frame-src " ~'
+contains "$NGINX_CONF" 'app_csp_frame_origins) | join'
+contains "$NGINX_CONF" 'add_header Content-Security-Policy "{{ app_frontend_csp }}" always;'
+contains "$NGINX_CONF" 'add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;'
+contains "$NGINX_CONF" 'add_header X-Frame-Options "DENY" always;'
+contains "$NGINX_CONF" 'add_header Referrer-Policy "no-referrer" always;'
+contains "$NGINX_CONF" 'app_frontend_csp'
 not_contains "$NGINX_CONF" "connect-src *"
 not_contains "$NGINX_CONF" "frame-src *"
+not_contains "$NGINX_CONF" 'authentication.cardinalcommerce.com'
 contains "$NGINX_CONF" "server_name {{ app_api_domain }};"
+
+NGINX_ROLE="$DEPLOYMENT_ROOT/ansible/roles/nginx/tasks/main.yml"
+NGINX_VALIDATOR="$SCRIPTS/platform/validate-nginx-site.sh"
+contains "$NGINX_ROLE" 'backup: true'
+contains "$NGINX_ROLE" 'validate: "{{ app_scripts_root }}/validate-nginx-site.sh %s {{ app_nginx_site }}"'
+contains "$NGINX_ROLE" 'rescue:'
+contains "$NGINX_ROLE" 'remote_src: true'
+contains "$NGINX_ROLE" 'Se restauró el sitio'
+contains "$NGINX_ROLE" 'Registrar sitio Nginx predeterminado anterior'
+contains "$NGINX_ROLE" 'Restaurar sitio Nginx predeterminado anterior'
+contains "$NGINX_ROLE" 'Notificar recarga solo después de validar el sitio'
+before "$NGINX_ROLE" 'Habilitar sitio de aplicación' 'Eliminar sitio Nginx predeterminado después de instalar el candidato'
+before "$NGINX_ROLE" 'Eliminar sitio Nginx predeterminado después de instalar el candidato' 'Validar configuración candidata antes de recargar'
+before "$NGINX_ROLE" 'Validar configuración candidata antes de recargar' 'Notificar recarga solo después de validar el sitio'
+contains "$DEPLOYMENT_ROOT/ansible/roles/nginx/handlers/main.yml" 'state: reloaded'
+bash -n "$NGINX_VALIDATOR"
+contains "$NGINX_VALIDATOR" 'Expected exactly one /etc/nginx/sites-enabled/* include'
+contains "$NGINX_VALIDATOR" 'nginx -t -p /etc/nginx/ -c "$staging/nginx.conf"'
+bash "$TEST_DIR/nginx-render.test.sh"
+pass "Nginx valida el candidato, restaura ante error y recarga solo tras validar"
 
 # Un archivo de respuestas con la contraseña de la base dentro acabaría en un
 # repositorio o en un correo. Los secretos se generan o se piden ocultos.

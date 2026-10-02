@@ -4,6 +4,7 @@ import { SubscriptionPage } from './subscription.page';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import { SessionService } from '../../../core/session.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
+import { ToastService } from '../../../core/toast.service';
 import { AlgoBackPaymentApiService } from '../data-access/algoback-payment-api.service';
 import type {
   AlgoBackBillingOverview, BillingOverview, SubscriptionDetails, SubscriptionPlan
@@ -300,25 +301,25 @@ describe('SubscriptionPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Agregar método de pago');
   });
 
-  it('habilita Elegir plan tras confirmar tarjeta predeterminada para tenant sin suscripción', () => {
+  it('habilita Elegir plan con método activo aunque no sea el predeterminado', () => {
     const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
       authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
       subscriptionLinked: false, freshness: 'ABSENT'
     });
-    fixture.componentInstance.paymentMethodAvailabilityChanged('CONFIRMED');
+    fixture.componentInstance.paymentMethodAvailabilityChanged('AVAILABLE');
     fixture.detectChanges();
     const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.plan-card button')]
       .filter(button => button.textContent?.includes('Elegir plan')) as HTMLButtonElement[];
     expect(buttons.every(button => !button.disabled)).toBeTrue();
   });
 
-  it('vuelve a confirmar el método con AlgoBack justo antes de crear la suscripción', async () => {
+  it('refresca #13 justo antes de contratar y deja que backend confirme aptitud con #21', async () => {
     const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
       authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
       subscriptionLinked: false, freshness: 'ABSENT'
     });
     const page = fixture.componentInstance;
-    page.paymentMethodAvailabilityChanged('CONFIRMED');
+    page.paymentMethodAvailabilityChanged('AVAILABLE');
     spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
     const api = TestBed.inject(SubscriptionApiService);
     const paymentSession = spyOn(api, 'paymentSession').and.returnValue(of({
@@ -328,23 +329,23 @@ describe('SubscriptionPage', () => {
     const changePlan = spyOn(api, 'changePlan').and.returnValue(of(FACTURACION));
     const remote = TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
     remote.listPaymentMethods.and.resolveTo([
-      { id: 7, brand: 'Visa', last4: '0747', isDefault: true }
+      { id: 7, brand: 'Visa', last4: '0747', isDefault: false }
     ]);
 
     await page.changePlan(PLANES[1]!);
-    expect(paymentSession).toHaveBeenCalledOnceWith('agregar_tarjeta');
+    expect(paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
     expect(remote.listPaymentMethods).toHaveBeenCalled();
     expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY');
     expect(remote.clear).toHaveBeenCalled();
   });
 
-  it('no crea una suscripción si AlgoBack ya no confirma tarjeta predeterminada', async () => {
+  it('no crea una suscripción si la lista fresca de AlgoBack no tiene métodos activos', async () => {
     const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
       authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
       subscriptionLinked: false, freshness: 'ABSENT'
     });
     const page = fixture.componentInstance;
-    page.paymentMethodAvailabilityChanged('CONFIRMED');
+    page.paymentMethodAvailabilityChanged('AVAILABLE');
     spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
     const api = TestBed.inject(SubscriptionApiService);
     spyOn(api, 'paymentSession').and.returnValue(of({
@@ -358,6 +359,57 @@ describe('SubscriptionPage', () => {
     await page.changePlan(PLANES[1]!);
     expect(changePlan).not.toHaveBeenCalled();
     expect(page.paymentMethodAvailability).toBe('NONE');
+  });
+
+  it('permite continuar con métodos activos sin predeterminada y deja el vencimiento a la validación S2S #21', async () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    const page = fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('AVAILABLE');
+    spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
+    const api = TestBed.inject(SubscriptionApiService);
+    spyOn(api, 'paymentSession').and.returnValue(of({
+      token: 'sp_ephemeral_unit_test', expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      modalBaseUrl: 'https://billing.example.test'
+    }));
+    const changePlan = spyOn(api, 'changePlan').and.returnValue(of(FACTURACION));
+    const remote = TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 1, brand: 'Visa', last4: '1111', isDefault: false },
+      { id: 2, brand: 'Visa', last4: '2222', isDefault: false }
+    ]);
+
+    await page.changePlan(PLANES[1]!);
+    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY');
+  });
+
+  it('muestra el rechazo #21 si la tarjeta activa ya no es apta al crear la suscripción', async () => {
+    const fixture = montar(suscripcion({ status: 'TRIALING', planCode: 'TRIAL' }), {
+      authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
+      subscriptionLinked: false, freshness: 'ABSENT'
+    });
+    const page = fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('AVAILABLE');
+    spyOn(TestBed.inject(ConfirmationService), 'ask').and.resolveTo(true);
+    const api = TestBed.inject(SubscriptionApiService);
+    spyOn(api, 'paymentSession').and.returnValue(of({
+      token: 'sp_ephemeral_unit_test', expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      modalBaseUrl: 'https://billing.example.test'
+    }));
+    const remote = TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
+    remote.listPaymentMethods.and.resolveTo([
+      { id: 7, brand: 'Visa', last4: '0747', isDefault: false }
+    ]);
+    const providerMessage = 'Agrega una tarjeta activa y vigente antes de contratar el plan.';
+    spyOn(api, 'changePlan').and.returnValue(throwError(() => ({ error: { message: providerMessage } })));
+    const toast = TestBed.inject(ToastService);
+    const showError = spyOn(toast, 'error');
+
+    await page.changePlan(PLANES[1]!);
+
+    expect(showError).toHaveBeenCalledOnceWith(providerMessage);
   });
 
   it('reintenta el cobro con la misma operación tras respuesta incierta', async () => {

@@ -581,12 +581,19 @@ else
     "LOCAL" "LOCAL"
 fi
 if [[ "$SUBSCRIPTION_BILLING_AUTHORITY" == "ALGOBACK" ]]; then
-  ALGOBACK_BILLING_API_BASE_URL="${ALGOBACK_BILLING_API_BASE_URL:-$(config_value ALGOBACK_BILLING_API_BASE_URL '')}"
-  prompt_value ALGOBACK_BILLING_API_BASE_URL "Origen del API AlgoBack" "" valid_https_origin
-  ALGOBACK_BILLING_MODAL_BASE_URL="${ALGOBACK_BILLING_MODAL_BASE_URL:-$(config_value ALGOBACK_BILLING_MODAL_BASE_URL '')}"
-  prompt_value ALGOBACK_BILLING_MODAL_BASE_URL "Origen público del modal AlgoBack" "" valid_https_origin
+  ALGOBACK_BILLING_API_BASE_URL="${ALGOBACK_BILLING_API_BASE_URL:-$(config_value ALGOBACK_BILLING_API_BASE_URL 'https://api-dgii.algoback.com')}"
+  prompt_value ALGOBACK_BILLING_API_BASE_URL "Origen del API AlgoBack" "https://api-dgii.algoback.com" valid_https_origin
+  ALGOBACK_BILLING_MODAL_BASE_URL="${ALGOBACK_BILLING_MODAL_BASE_URL:-$(config_value ALGOBACK_BILLING_MODAL_BASE_URL "$ALGOBACK_BILLING_API_BASE_URL")}"
+  prompt_value ALGOBACK_BILLING_MODAL_BASE_URL "Origen público del modal AlgoBack" "$ALGOBACK_BILLING_API_BASE_URL" valid_https_origin
   ALGOBACK_BILLING_API_BASE_URL="${ALGOBACK_BILLING_API_BASE_URL%/}"
   ALGOBACK_BILLING_MODAL_BASE_URL="${ALGOBACK_BILLING_MODAL_BASE_URL%/}"
+  ALGOBACK_BILLING_API_BASE_URL="${ALGOBACK_BILLING_API_BASE_URL,,}"
+  ALGOBACK_BILLING_MODAL_BASE_URL="${ALGOBACK_BILLING_MODAL_BASE_URL,,}"
+  for algoback_origin in "$ALGOBACK_BILLING_API_BASE_URL" "$ALGOBACK_BILLING_MODAL_BASE_URL"; do
+    if [[ "$algoback_origin" == "$FRONTEND_ORIGIN" || "$algoback_origin" == "$FRONTEND_API_BASE_URL" ]]; then
+      prompt_fail "El origen AlgoBack no puede apuntar al frontend/API de AlgoCrédito: $algoback_origin"
+    fi
+  done
   prompt_secret ALGOBACK_BILLING_API_KEY "API key S2S de AlgoBack"
   prompt_secret ALGOBACK_BILLING_HMAC_SECRET "secreto HMAC S2S de AlgoBack"
 else
@@ -1048,6 +1055,7 @@ printf '  %-26s %s\n' "Dominio:"          "$DOMAIN"
 printf '  %-26s %s\n' "API del frontend:" "$FRONTEND_API_BASE_URL"
 printf '  %-26s %s\n' "Billing SaaS:"      "$SUBSCRIPTION_BILLING_AUTHORITY"
 if [[ "$SUBSCRIPTION_BILLING_AUTHORITY" == "ALGOBACK" ]]; then
+  printf '  %-26s %s\n' "API de AlgoBack:" "$ALGOBACK_BILLING_API_BASE_URL"
   printf '  %-26s %s\n' "Modal de pagos:" "$ALGOBACK_BILLING_MODAL_BASE_URL"
 fi
 printf '  %-26s %s\n' "PostgreSQL:"       "$DATABASE_MODE"

@@ -73,8 +73,8 @@ DATABASE_MODE=local
 REMOTE_APP_DB_ROLE=app_app
 INTERNAL_PLATFORM_API_ENABLED=true
 INTERNAL_PLATFORM_CLIENT_ID=algocredito-control-plane
-ALGOBACK_BILLING_API_BASE_URL=https://billing-api.ejemplo.com
-ALGOBACK_BILLING_MODAL_BASE_URL=https://billing.ejemplo.com
+ALGOBACK_BILLING_API_BASE_URL=https://api-dgii.algoback.com
+ALGOBACK_BILLING_MODAL_BASE_URL=https://api-dgii.algoback.com
 CERTBOT_ENABLED=true
 CERTBOT_EMAIL=alguien@ejemplo.com
 CERTBOT_STAGING=false
@@ -159,6 +159,10 @@ DOMINIO="$(campo Dominio "$SALIDA")"
 
 [[ "$(campo 'API del frontend' "$SALIDA")" == "https://api-algocredito.ejemplo.com" ]] \
   || fail "FRONTEND_API_BASE_URL del archivo de respuestas se ignoró."
+[[ "$(campo 'API de AlgoBack' "$SALIDA")" == "https://api-dgii.algoback.com" ]] \
+  || fail "ALGOBACK_BILLING_API_BASE_URL del archivo de respuestas no se conservó."
+[[ "$(campo 'Modal de pagos' "$SALIDA")" == "https://api-dgii.algoback.com" ]] \
+  || fail "ALGOBACK_BILLING_MODAL_BASE_URL del archivo de respuestas no se conservó."
 
 [[ "$(campo 'PostgreSQL' "$SALIDA")" == "local" ]] \
   || fail "DATABASE_MODE del archivo de respuestas se ignoró."
@@ -175,6 +179,25 @@ if grep -q 'Define cómo se llama esta instancia' <<< "$SALIDA"; then
   fail "preguntó el nombre de la aplicación sobre una instalación existente."
 fi
 info "actualización con --answers: CLOUD, dominio y esquema correctos."
+
+# En una instalación nueva AlgoBack usa el origen productivo correcto por
+# defecto; ambos valores siguen aceptando overrides explícitos para sandbox.
+SIN_ORIGENES="$TRABAJO/sin-origenes.answers"
+sed '/^ALGOBACK_BILLING_.*BASE_URL=/d' "$RESPUESTAS" >"$SIN_ORIGENES"
+SALIDA="$(correr "$TRABAJO/origenes-default" --answers "$SIN_ORIGENES" --non-interactive)"
+[[ "$(campo 'API de AlgoBack' "$SALIDA")" == "https://api-dgii.algoback.com" \
+   && "$(campo 'Modal de pagos' "$SALIDA")" == "https://api-dgii.algoback.com" ]] \
+  || fail "los valores predeterminados de AlgoBack no apuntan a api-dgii.algoback.com."
+info "orígenes AlgoBack: defaults correctos y overrides compatibles."
+
+ORIGENES_INVALIDOS="$TRABAJO/origenes-invalidos.answers"
+sed -e 's#^ALGOBACK_BILLING_API_BASE_URL=.*#ALGOBACK_BILLING_API_BASE_URL=https://algocredito.ejemplo.com#' \
+    -e 's#^ALGOBACK_BILLING_MODAL_BASE_URL=.*#ALGOBACK_BILLING_MODAL_BASE_URL=https://algocredito.ejemplo.com#' \
+    "$RESPUESTAS" >"$ORIGENES_INVALIDOS"
+SALIDA="$(correr "$TRABAJO/origenes-invalidos" --answers "$ORIGENES_INVALIDOS" --non-interactive)"
+grep -q 'no puede apuntar al frontend/API de AlgoCrédito' <<<"$SALIDA" \
+  || fail "se aceptó el frontend de AlgoCrédito como origen AlgoBack."
+info "orígenes AlgoBack iguales al frontend: rechazados antes de aplicar cambios."
 
 # Cambiar únicamente el FQDN del API es una actualización soportada. No cambia
 # el dominio del frontend ni requiere tratar la instancia como nueva.

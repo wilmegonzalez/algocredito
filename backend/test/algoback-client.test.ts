@@ -407,6 +407,42 @@ test('P2: POST #2 incierto o 409 no se reintenta',async t=>{
   }
 });
 
+test('P3: GET #21 firma la lectura de la tarjeta efectiva sin cuerpo ni persistencia',async t=>{
+  const observed:{method:string;path:string;body:string;signature:string}[]=[];
+  const body={success:true,data:{tenant_id:1301,tiene_tarjeta:true,apta_para_cobro:true,
+    tarjeta:{metodo_pago_id:30,marca:'visa',ultimos_4:'5112',texto:'VISA ****5112',
+      vence:'12/2028',vencida:false,predeterminada:false},tarjetas_activas:2}};
+  const {client}=await fixture(t,(request,response,requestBody)=>{
+    observed.push({method:request.method!,path:request.url!,body:requestBody,
+      signature:String(request.headers['x-firma'])});
+    json(response,body);
+  });
+  const result=await client.request({...context,operation:'GET_PAYMENT_METHOD',externalId:1301});
+  assert.deepEqual(result,body);
+  assert.deepEqual(observed.map(({method,path,body})=>({method,path,body})),[
+    {method:'GET',path:'/api/w/clientes/1301/metodo-pago',body:''}
+  ]);
+  const hash=createHash('sha256').update('').digest('hex');
+  assert.equal(observed[0]!.signature,createHmac('sha256',secret)
+    .update(`GET\n/api/w/clientes/1301/metodo-pago\n${timestamp}\n${hash}`).digest('hex'));
+});
+
+test('P3: GET #21 rechaza datos inconsistentes o fuera del contrato',async t=>{
+  const valid={success:true,data:{tenant_id:1301,tiene_tarjeta:true,apta_para_cobro:true,
+    tarjeta:{metodo_pago_id:30,marca:'visa',ultimos_4:'5112',texto:'VISA ****5112',
+      vence:'12/2028',vencida:false,predeterminada:true},tarjetas_activas:1}};
+  for (const invalid of [
+    {success:true,data:{...valid.data,tiene_tarjeta:false}},
+    {success:true,data:{...valid.data,apta_para_cobro:false}},
+    {success:true,data:{...valid.data,tarjeta:{...valid.data.tarjeta,vencida:null}}},
+    {success:true,data:{...valid.data,tarjeta:{...valid.data.tarjeta,extra:'no contractual'}}}
+  ]) {
+    const {client}=await fixture(t,(_request,response)=>{json(response,invalid);});
+    await assert.rejects(client.request({...context,operation:'GET_PAYMENT_METHOD',externalId:1301}),
+      (error:AlgoBackError)=>error.code==='ALGOBACK_RESPONSE_INVALID');
+  }
+});
+
 test('P3: #12 firma una sesión sin idempotencia y nunca expone secretos',async t=>{
   let requests=0;
   const {client,logs}=await fixture(t,(request,response,body)=>{
@@ -423,6 +459,17 @@ test('P3: #12 firma una sesión sin idempotencia y nunca expone secretos',async 
   assert.equal(result.data.token,'sp_test_ephemeral_token_123456');
   assert.ok(!JSON.stringify(logs).includes(result.data.token));
   assert.ok(!JSON.stringify(logs).includes(apiKey));
+});
+
+test('P3: #12 admite propósito de eliminación sin enviar datos de tarjeta',async t=>{
+  const {client}=await fixture(t,(_request,response,body)=>{
+    assert.deepEqual(JSON.parse(body),{tenant_id:1301,proposito:'eliminar_tarjeta'});
+    json(response,{success:true,data:{token:'sp_test_ephemeral_token_123456',
+      expira_en:'2026-09-06T13:10:00Z'}});
+  });
+  const result=await client.request({...context,operation:'CREATE_PAYMENT_SESSION',
+    body:{tenant_id:1301,proposito:'eliminar_tarjeta'}});
+  assert.equal(result.data.token,'sp_test_ephemeral_token_123456');
 });
 
 test('P3: #12 no reintenta timeout, 5xx ni respuesta inválida',async t=>{

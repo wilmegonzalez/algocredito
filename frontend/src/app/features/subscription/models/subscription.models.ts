@@ -12,7 +12,9 @@ export type AlgoBackSubscriptionState =
   | 'activa' | 'suspendida' | 'cancelada' | 'cancelada_pendiente'
   | 'expirada' | 'vencida';
 
-export type PaymentMethodAvailability = 'UNKNOWN' | 'NONE' | 'NO_DEFAULT' | 'CONFIRMED';
+/** UI state from #13; AVAILABLE means listed active method, not #21 chargeability. */
+export type PaymentMethodAvailability =
+  | 'UNKNOWN' | 'NONE' | 'AVAILABLE';
 
 export type SubscriptionReadOnlyReason =
   | 'TRIAL_EXPIRED'
@@ -153,7 +155,7 @@ export interface LocalBillingOverview {
 }
 export type BillingOverview = AlgoBackBillingOverview | LocalBillingOverview;
 
-export type PaymentSessionPurpose = 'agregar_tarjeta' | 'elegir_tarjeta';
+export type PaymentSessionPurpose = 'agregar_tarjeta' | 'elegir_tarjeta' | 'eliminar_tarjeta';
 
 export interface AlgoBackPaymentSession {
   token: string;

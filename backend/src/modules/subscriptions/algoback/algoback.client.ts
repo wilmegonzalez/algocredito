@@ -186,6 +186,7 @@ export class AlgoBackClient {
       GET_PLANS: '/api/w/planes', CREATE_CUSTOMER: '/api/w/clientes',
       CREATE_SUBSCRIPTION: '/api/w/suscripciones',
       CREATE_PAYMENT_SESSION: '/api/w/sesiones-pago',
+      GET_PAYMENT_METHOD: `/api/w/clientes/${input.externalId}/metodo-pago`,
       GET_SUBSCRIPTION: `/api/w/suscripciones/${input.externalId}`,
       GET_PAYMENTS: `/api/w/suscripciones/${input.externalId}/pagos`,
       CHANGE_SUBSCRIPTION_STATE: `/api/w/suscripciones/${input.externalId}/estado`,

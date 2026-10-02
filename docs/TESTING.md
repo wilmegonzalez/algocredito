@@ -27,6 +27,9 @@ npm run e2e
 cd ../../
 ./deployment/scripts/package-release.sh   # pruebas backend/frontend + build + paquete
 bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/nginx-render.test.sh
+bash deployment/tests/install-flow.test.sh
+bash deployment/tests/production-readiness-contract.test.sh
 bash deployment/tests/update-rollback.test.sh
 bash deployment/tests/failure-paths.test.sh
 bash deployment/tests/build-artifact.test.sh

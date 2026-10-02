@@ -23,10 +23,29 @@ El navegador solicita a AlgoCredito solo una sesión efímera y después consume
 `/pago-externo/*` directamente en el origen público de tarjetas de AlgoBack,
 con `Authorization: Bearer` y `credentials: omit`. El origen confirmado en
 producción es `https://api-dgii.algoback.com`; el GET de métodos devuelve el
-envelope `{ success: true, data: [...] }`, donde una lista vacía es válida. El
-cuerpo contractual del POST para alta de tarjeta todavía no está documentado
-en este repositorio y no se debe alterar por conjetura. PAN, expiración y CVC
-no pasan por el backend, logs, storage ni base de datos de AlgoCredito.
+envelope `{ success: true, data: [...] }`, donde una lista vacía es válida.
+El contrato vigente de alta define los campos superiores del POST de tarjeta;
+la estructura exacta de `browserInfo` sigue pendiente de la especificación
+entregada con las credenciales. PAN, expiración y CVC no pasan por el backend,
+logs, storage ni base de datos de AlgoCredito.
+
+La respuesta oficial de AlgoBack del 2026-10-02 establece una sesión nueva
+`elegir_tarjeta` y una lectura directa Browser→AlgoBack de métodos activos
+antes de seleccionar plan. Esa lista vacía es un estado válido y solo gobierna
+UX. El backend consulta el endpoint S2S firmado
+`GET /api/w/clientes/:tenant_id/metodo-pago` antes de crear suscripción; solo
+continúa con `apta_para_cobro: true`. El endpoint describe la tarjeta que
+AlgoBack cobraría (predeterminada o más reciente activa) y su vencimiento. El
+resultado no se persiste ni se acepta desde el navegador. Esta prevalidación y
+la creación son dos solicitudes separadas, no atómicas.
+
+Alta directa de tarjeta conserva `agregar_tarjeta`. La eliminación ahora está
+documentada como `DELETE /pago-externo/metodos-pago/:id` y exige una nueva
+sesión `eliminar_tarjeta`; la ejecuta el navegador con el ID real y delega
+restricciones a AlgoBack. Los métodos del tenant se distinguen de
+`tarjeta_recurrente`, que procede del GET de la suscripción. La forma exacta
+de los campos internos de `browserInfo` sigue pendiente de la especificación
+que AlgoBack entrega con las credenciales.
 
 No hay webhooks AlgoBack. Los comandos, lecturas bajo demanda y jobs existentes
 reconcilian catálogo, suscripción, entitlements e historial. Una indisponibilidad

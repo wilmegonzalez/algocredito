@@ -7,10 +7,11 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import {
   LucideCreditCard as CreditCard, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
-  LucideX as X
+  LucideTrash2 as Trash, LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { currencySymbol, money } from '../../../shared/format/number-format';
+import { ConfirmationService } from '../../../core/confirmation.service';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import {
   AlgoBackPaymentApiError, AlgoBackPaymentApiService, type AddCardResult,
@@ -24,6 +25,9 @@ import {
   billingOverviewStateLabel, paymentCycleLabel, paymentMethodSummary, paymentPlanLabel,
   paymentStatusLabel
 } from '../domain/subscription-presentation';
+import { paymentMethodAvailability } from '../domain/payment-method-availability';
+
+type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod, 'id' | 'brand' | 'last4' | 'isDefault'>;
 
 type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
   | 'approved' | 'rejected' | 'expired' | 'error';
@@ -38,6 +42,7 @@ type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
 export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private readonly api = inject(SubscriptionApiService);
   private readonly remote = inject(AlgoBackPaymentApiService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -46,17 +51,22 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   @Output() readonly paymentMethodAvailabilityChange =
     new EventEmitter<PaymentMethodAvailability>();
 
-  readonly icons = { CreditCard, Plus, ShieldCheck, X };
+  readonly icons = { CreditCard, Plus, ShieldCheck, Trash, X };
   methods: AlgoBackPaymentMethod[] = [];
+  private displayedMethods: MaskedPaymentMethod[] = [];
+  private hasListedMethods = false;
   history: AlgoBackPaymentHistory | null = null;
   modalOpen = false;
   state: ModalState = 'list';
   busy = false;
   error = '';
+  success = '';
+  deleteBlockedByUse = false;
   sid = '';
   threeDsStep: ThreeDsStep | null = null;
   frameUrl: SafeResourceUrl | null = null;
   private rawFrameUrl = '';
+  private challengeFrameUrl = '';
   private continuedMethod = false;
   private pollTimer: number | null = null;
   private expiryTimer: number | null = null;
@@ -82,11 +92,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.modalOpen = true;
     this.state = 'list';
     this.error = '';
+    this.success = '';
+    this.deleteBlockedByUse = false;
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
-    await this.startSession(
-      this.billing.subscriptionLinked && this.billing.recurringCard
-        ? 'elegir_tarjeta' : 'agregar_tarjeta'
-    );
+    await this.startSession('elegir_tarjeta');
     if (!this.error && this.state === 'list') this.billingChanged.emit();
   }
 
@@ -104,32 +113,36 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.state = 'add';
     this.busy = true;
     this.error = '';
+    this.success = '';
+    this.deleteBlockedByUse = false;
     this.safeDetectChanges();
     await this.startSession('agregar_tarjeta', false);
     if (this.error) this.state = 'list';
     this.safeDetectChanges();
   }
 
-  /** Confirma justo antes de contratar que AlgoBack aún lista una tarjeta predeterminada. */
-  async confirmDefaultPaymentMethod(): Promise<PaymentMethodAvailability> {
+  /** Consulta una sesión nueva justo antes de contratar; la lectura solo gobierna la UX. */
+  async precheckActivePaymentMethod(): Promise<PaymentMethodAvailability> {
     if (this.busy || this.modalOpen || this.destroyed) return 'UNKNOWN';
     this.busy = true;
     this.error = '';
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     try {
       this.remote.clear();
-      const session = await firstValueFrom(this.api.paymentSession('agregar_tarjeta'));
+      const session = await firstValueFrom(this.api.paymentSession('elegir_tarjeta'));
       if (this.destroyed) return 'UNKNOWN';
       this.remote.setSession(session);
       const methods = await this.remote.listPaymentMethods();
       if (this.destroyed) return 'UNKNOWN';
       this.methods = methods;
+      this.rememberMethodsForDisplay(methods);
       return this.emitPaymentMethodAvailability();
     } catch {
       this.paymentMethodAvailabilityChange.emit('UNKNOWN');
       return 'UNKNOWN';
     } finally {
       this.remote.clear();
+      this.methods = [];
       this.busy = false;
       this.safeDetectChanges();
     }
@@ -150,6 +163,18 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       return 'No aplica: todavía no hay una suscripción contratada.';
     }
     return this.billing.recurringCard ?? 'Sin tarjeta recurrente confirmada';
+  }
+
+  get registeredPaymentMethodsSummary(): string {
+    if (!this.hasListedMethods) return 'Consulta AlgoBack para ver métodos registrados.';
+    if (this.displayedMethods.length === 0) return 'Sin métodos activos registrados.';
+    return this.displayedMethods.map(method =>
+      `${method.brand} · •••• ${method.last4}${method.isDefault ? ' · Predeterminada' : ' · Activa'}`
+    ).join(' · ');
+  }
+
+  methodStatusLabel(method: AlgoBackPaymentMethod): string {
+    return method.isDefault ? 'Predeterminada' : 'Activa';
   }
 
   async submitCard(): Promise<void> {
@@ -198,13 +223,58 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     finally { this.busy = false; this.safeDetectChanges(); }
   }
 
+  async deletePaymentMethod(method: AlgoBackPaymentMethod): Promise<void> {
+    if (this.busy || !this.modalOpen || this.destroyed) return;
+    const confirmed = await this.confirmation.ask({
+      title: 'Eliminar método de pago',
+      message: `Se eliminará la tarjeta ${method.brand} terminada en ${method.last4}.`,
+      detail: 'AlgoBack verificará si puede retirarla y actualizará la tarjeta recurrente si corresponde.',
+      confirmLabel: 'Eliminar tarjeta', cancelLabel: 'Conservar tarjeta', tone: 'danger'
+    });
+    if (!confirmed || this.destroyed || !this.modalOpen || this.busy) return;
+
+    this.busy = true;
+    this.error = '';
+    this.success = '';
+    this.deleteBlockedByUse = false;
+    this.remote.clear();
+    this.safeDetectChanges();
+    try {
+      // The deletion permission is purpose-bound and is fetched only after the
+      // user confirms. The same ephemeral token lists and removes the real id.
+      const session = await firstValueFrom(this.api.paymentSession('eliminar_tarjeta'));
+      if (this.destroyed || !this.modalOpen) return;
+      this.remote.setSession(session);
+      this.armExpiry(session.expiresAt);
+      const result = await this.remote.deletePaymentMethod(method.id);
+      await this.loadMethods();
+      this.success = result.message;
+      if (this.billing.subscriptionLinked) {
+        await firstValueFrom(this.api.reconcileAlgoBackBilling());
+      }
+      this.billingChanged.emit();
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.clearExpiryTimer();
+      this.remote.clear();
+      this.busy = false;
+      this.safeDetectChanges();
+    }
+  }
+
   async onThreeDsFrameLoad(): Promise<void> {
     if (this.threeDsStep !== 'method' || !this.rawFrameUrl || this.continuedMethod || this.busy) return;
     this.continuedMethod = true;
     this.busy = true;
     try {
       const status = await this.remote.continueThreeDs(this.sid);
-      await this.applyThreeDs(status);
+      if (status.state === 'pendiente' && this.challengeFrameUrl) {
+        this.showFrame('challenge', this.challengeFrameUrl);
+        this.schedulePoll();
+      } else {
+        await this.applyThreeDs(status);
+      }
     } catch (error) { this.fail(error, true); }
     finally { this.busy = false; this.safeDetectChanges(); }
   }
@@ -234,6 +304,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   ): Promise<void> {
     this.busy = true;
     this.error = '';
+    this.success = '';
+    this.deleteBlockedByUse = false;
     this.safeDetectChanges();
     this.cleanupTransportOnly();
     const generation = this.generation;
@@ -252,14 +324,22 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private async loadMethods(): Promise<void> {
     this.methods = await this.remote.listPaymentMethods();
+    this.rememberMethodsForDisplay(this.methods);
     this.emitPaymentMethodAvailability();
   }
 
   private emitPaymentMethodAvailability(): PaymentMethodAvailability {
-    const availability = this.methods.some(method => method.isDefault) ? 'CONFIRMED'
-      : this.methods.length > 0 ? 'NO_DEFAULT' : 'NONE';
+    const availability = paymentMethodAvailability(this.methods);
     this.paymentMethodAvailabilityChange.emit(availability);
     return availability;
+  }
+
+  private rememberMethodsForDisplay(methods: readonly AlgoBackPaymentMethod[]): void {
+    this.displayedMethods = methods.map(method => ({
+      id: method.id, brand: method.brand, last4: method.last4,
+      isDefault: method.isDefault
+    }));
+    this.hasListedMethods = true;
   }
 
   private loadHistory(): void {
@@ -285,15 +365,15 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private async applyThreeDs(result: ThreeDsFlow | ThreeDsStatus): Promise<void> {
     if ('requiresThreeDs' in result) {
       this.sid = result.sid;
-      this.showFrame(result.step, result.frameUrl);
+      this.challengeFrameUrl = result.challengeFrameUrl;
+      this.showFrame('method', result.methodFrameUrl);
       this.schedulePoll();
       return;
     }
     if (result.paymentMethod) this.newMethodId = result.paymentMethod.id;
     if (result.state === 'aprobada') { await this.approved(); return; }
     if (result.state === 'rechazada') { this.rejected(); return; }
-    if (result.step && result.frameUrl) this.showFrame(result.step, result.frameUrl);
-    else if (result.state === 'procesando') {
+    if (result.state === 'pendiente' && !this.frameUrl) {
       this.state = 'processing'; this.clearFrame();
     }
     this.schedulePoll();
@@ -364,7 +444,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private fail(error: unknown, terminalThreeDs = false): void {
     const code = error instanceof AlgoBackPaymentApiError ? error.code : 'UNEXPECTED';
-    this.error = paymentErrorMessage(code);
+    this.error = error instanceof AlgoBackPaymentApiError && error.providerMessage
+      ? error.providerMessage : paymentErrorMessage(code);
+    this.success = '';
+    this.deleteBlockedByUse = code === 'TARJETA_EN_USO';
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     if (terminalThreeDs || code === 'SESSION_EXPIRED') {
       this.stopPolling(); this.clearExpiryTimer(); this.clearFrame(); this.remote.clear();
@@ -382,6 +465,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.clearCardFields();
     this.methods = [];
     this.sid = '';
+    this.challengeFrameUrl = '';
     this.remote.clear();
   }
 
@@ -406,6 +490,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private clearFrame(): void {
     this.frameUrl = null; this.rawFrameUrl = ''; this.threeDsStep = null;
+    this.challengeFrameUrl = '';
   }
 
   private clearCardFields(): void {

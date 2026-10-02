@@ -2,7 +2,7 @@
   <header class="billing-heading">
     <div>
       <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Método de pago</h2>
-      <p>La tarjeta se administra directamente en AlgoBack. La aplicación solo recibe la confirmación enmascarada.</p>
+      <p>Los métodos se consultan directamente en AlgoBack; aquí se muestran de forma enmascarada.</p>
     </div>
     <button class="button secondary" type="button" [disabled]="busy" (click)="open()">
       <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar método de pago
@@ -12,7 +12,8 @@
   <div class="billing-summary">
     <div><small>PLAN Y CICLO</small><strong>{{ planLabel() }} · {{ cycleLabel() }}</strong></div>
     <div><small>PRÓXIMO COBRO</small><strong>{{ billing.nextBillingOn || 'Sin fecha confirmada' }}</strong></div>
-    <div><small>TARJETA DE SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
+    <div><small>MÉTODOS DE PAGO REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
+    <div><small>TARJETA RECURRENTE DE LA SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
     <div><small>ESTADO</small><strong>{{ billingStateLabel() }}</strong></div>
   </div>
 
@@ -73,6 +74,10 @@
 
       <div class="modal-body">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
+        @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
+        @if (deleteBlockedByUse && state === 'list' && !busy) {
+          <button class="button secondary" type="button" (click)="showAddForm()">Agregar otra tarjeta</button>
+        }
 
         @if (state === 'list') {
           @if (busy) { <p class="muted">Cargando métodos de pago…</p> }
@@ -82,10 +87,16 @@
                 @for (method of methods; track method.id) {
                   <li>
                     <span class="card-mark"><lucide-icon [img]="icons.CreditCard" [size]="17" /></span>
-                    <span><strong>{{ method.brand }} · •••• {{ method.last4 }}</strong><small>{{ method.isDefault ? 'Predeterminada' : 'Disponible' }}</small></span>
-                    @if (!method.isDefault) {
-                      <button type="button" class="link" [disabled]="busy" (click)="makeDefault(method)">Usar esta</button>
-                    }
+                    <span><strong>{{ method.brand }} · •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
+                    <span class="method-actions">
+                      @if (!method.isDefault) {
+                        <button type="button" class="link" [disabled]="busy" (click)="makeDefault(method)">Usar esta</button>
+                      }
+                      <button type="button" class="link danger" [disabled]="busy"
+                        (click)="deletePaymentMethod(method)">
+                        <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
+                      </button>
+                    </span>
                   </li>
                 }
               </ul>

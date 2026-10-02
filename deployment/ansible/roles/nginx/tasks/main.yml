@@ -6,12 +6,6 @@
     state: present
   when: app_certbot_enabled | bool
 
-- name: Eliminar sitio Nginx predeterminado
-  ansible.builtin.file:
-    path: /etc/nginx/sites-enabled/default
-    state: absent
-  notify: Recargar Nginx
-
 - name: Comprobar certificado Certbot existente
   ansible.builtin.stat:
     path: "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
@@ -235,13 +229,146 @@
     app_effective_tls_private_key_path: "{{ app_tls_private_key_path }}"
   when: not app_certbot_enabled | bool
 
-- name: Instalar configuración Nginx final
-  ansible.builtin.template:
-    src: "{{ playbook_dir }}/../nginx/app.conf.j2"
-    dest: /etc/nginx/sites-available/{{ app_nginx_site }}
+- name: Registrar enlace Nginx anterior
+  ansible.builtin.stat:
+    path: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+    follow: false
+  register: app_nginx_enabled_before
+
+- name: Registrar sitio Nginx predeterminado anterior
+  ansible.builtin.stat:
+    path: /etc/nginx/sites-enabled/default
+    follow: false
+  register: app_nginx_default_before
+
+- name: Comprobar que el sitio predeterminado es un enlace administrable
+  ansible.builtin.assert:
+    that:
+      - not app_nginx_default_before.stat.exists or app_nginx_default_before.stat.islnk
+    fail_msg: >-
+      /etc/nginx/sites-enabled/default existe y no es un enlace; se conserva
+      sin reemplazar.
+
+- name: Comprobar que el sitio habilitado es un enlace administrable
+  ansible.builtin.assert:
+    that:
+      - not app_nginx_enabled_before.stat.exists or app_nginx_enabled_before.stat.islnk
+    fail_msg: >-
+      /etc/nginx/sites-enabled/{{ app_nginx_site }} existe y no es un enlace;
+      se conserva sin reemplazar.
+
+- name: Instalar validador de sitio Nginx
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/platform/validate-nginx-site.sh"
+    dest: "{{ app_scripts_root }}/validate-nginx-site.sh"
     owner: root
     group: root
-    mode: "0644"
+    mode: "0755"
+
+- name: Instalar, validar y proteger la configuración Nginx final
+  block:
+    - name: Instalar plantilla Nginx con respaldo recuperable
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../nginx/app.conf.j2"
+        dest: /etc/nginx/sites-available/{{ app_nginx_site }}
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: "{{ app_scripts_root }}/validate-nginx-site.sh %s {{ app_nginx_site }}"
+      register: app_nginx_site_template
+
+    - name: Habilitar sitio de aplicación
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/{{ app_nginx_site }}
+        dest: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+        state: link
+      register: app_nginx_enabled_link
+
+    - name: Eliminar sitio Nginx predeterminado después de instalar el candidato
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: Validar configuración candidata antes de recargar
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+  rescue:
+    - name: Restaurar configuración Nginx anterior
+      ansible.builtin.copy:
+        src: "{{ app_nginx_site_template.backup_file }}"
+        dest: /etc/nginx/sites-available/{{ app_nginx_site }}
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - app_nginx_site_template is defined
+        - app_nginx_site_template.changed | default(false) | bool
+        - app_nginx_site_template.backup_file is defined
+
+    - name: Retirar configuración candidata sin respaldo previo
+      ansible.builtin.file:
+        path: /etc/nginx/sites-available/{{ app_nginx_site }}
+        state: absent
+      when:
+        - app_nginx_site_template is defined
+        - app_nginx_site_template.changed | default(false) | bool
+        - app_nginx_site_template.backup_file is not defined
+
+    - name: Eliminar respaldo tras restaurarlo
+      ansible.builtin.file:
+        path: "{{ app_nginx_site_template.backup_file }}"
+        state: absent
+      when: app_nginx_site_template.backup_file is defined
+
+    - name: Restaurar enlace Nginx anterior
+      ansible.builtin.file:
+        src: "{{ app_nginx_enabled_before.stat.lnk_target }}"
+        dest: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+        state: link
+      when:
+        - app_nginx_enabled_before.stat.exists
+        - app_nginx_enabled_before.stat.islnk
+
+    - name: Retirar enlace creado para la configuración inválida
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/{{ app_nginx_site }}
+        state: absent
+      when: not app_nginx_enabled_before.stat.exists
+
+    - name: Restaurar sitio Nginx predeterminado anterior
+      ansible.builtin.file:
+        src: "{{ app_nginx_default_before.stat.lnk_target }}"
+        dest: /etc/nginx/sites-enabled/default
+        state: link
+      when:
+        - app_nginx_default_before.stat.exists
+        - app_nginx_default_before.stat.islnk
+
+    - name: Confirmar que Nginx quedó con la configuración anterior
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Detener instalación por configuración Nginx inválida
+      ansible.builtin.fail:
+        msg: >-
+          La validación nginx -t rechazó o no pudo comprobar la configuración
+          candidata. Se restauró el sitio anterior y no se recargó Nginx.
+
+- name: Eliminar respaldo temporal tras validar la configuración
+  ansible.builtin.file:
+    path: "{{ app_nginx_site_template.backup_file }}"
+    state: absent
+  when: app_nginx_site_template.backup_file is defined
+
+- name: Notificar recarga solo después de validar el sitio
+  ansible.builtin.set_fact:
+    app_nginx_site_validated: true
+  changed_when: >-
+    app_nginx_site_template.changed or app_nginx_enabled_link.changed
+    or app_nginx_default_before.stat.exists
   notify: Recargar Nginx
 
 - name: Instalar configuración pública del Production Readiness Gate
@@ -251,13 +378,6 @@
     owner: root
     group: root
     mode: "0600"
-
-- name: Habilitar sitio de aplicación
-  ansible.builtin.file:
-    src: /etc/nginx/sites-available/{{ app_nginx_site }}
-    dest: /etc/nginx/sites-enabled/{{ app_nginx_site }}
-    state: link
-  notify: Recargar Nginx
 
 - name: Instalar hook de renovación Certbot
   ansible.builtin.copy:

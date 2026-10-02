@@ -125,6 +125,11 @@ if [[ "$SUBSCRIPTION_BILLING_AUTHORITY" == ALGOBACK ]]; then
     || fail "ALGOBACK_BILLING_API_BASE_URL debe ser un origen HTTPS exacto."
   [[ "${ALGOBACK_BILLING_MODAL_BASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+$ ]] \
     || fail "ALGOBACK_BILLING_MODAL_BASE_URL debe ser un origen HTTPS exacto."
+  [[ "${ALGOBACK_BILLING_API_BASE_URL,,}" != "${WEB_URL,,}" \
+     && "${ALGOBACK_BILLING_API_BASE_URL,,}" != "${FRONTEND_API_BASE_URL,,}" \
+     && "${ALGOBACK_BILLING_MODAL_BASE_URL,,}" != "${WEB_URL,,}" \
+     && "${ALGOBACK_BILLING_MODAL_BASE_URL,,}" != "${FRONTEND_API_BASE_URL,,}" ]] \
+    || fail "Los orígenes AlgoBack no pueden apuntar al frontend/API de AlgoCrédito."
   [[ ${#ALGOBACK_BILLING_API_KEY} -ge 16 && ${#ALGOBACK_BILLING_HMAC_SECRET} -ge 32 ]] \
     || fail "Credenciales S2S AlgoBack incompletas."
 fi

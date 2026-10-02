@@ -105,6 +105,20 @@
 
 - PAN, CVC y vencimiento de tarjeta viajan del navegador a AlgoBack; nunca al
   backend, logs ni almacenamiento de AlgoCrédito.
+- `sp_` vive solo en memoria. La sesión `elegir_tarjeta` consulta métodos
+  activos desde el navegador para la UX. Antes de crear una suscripción, el
+  backend consulta con firma `GET /api/w/clientes/:tenant_id/metodo-pago` y
+  solo sigue si `apta_para_cobro` es verdadero. No persiste esa respuesta ni
+  acepta un flag del navegador como autoridad. La comprobación y creación son
+  dos llamadas separadas, no atómicas.
+- El GET de métodos del navegador solo devuelve tarjetas activas y no informa
+  vencimiento ni recencia. La consulta S2S identifica la tarjeta que AlgoBack
+  cobraría (predeterminada o activa más reciente) y si está vencida.
+- Métodos del tenant y `tarjeta_recurrente` de suscripción son datos distintos;
+  para esta última manda el GET remoto de la suscripción.
+- La eliminación de tarjeta solo se permite desde navegador con una sesión
+  nueva `eliminar_tarjeta` y el DELETE contractual. Nunca simularla localmente;
+  AlgoBack aplica las restricciones.
 - Primer cargo inmediato solo con suscripción activa, tarjeta recurrente,
   fecha automática futura y ningún cargo aprobado o pendiente previo.
   Reintento de misma operación conserva Idempotency-Key; no se envían montos.

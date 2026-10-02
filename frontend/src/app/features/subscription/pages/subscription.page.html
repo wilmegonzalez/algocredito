@@ -230,8 +230,8 @@
         </div>
         @if (anyPlanHasYearly) {
           <!--
-            El ciclo solo cambia lo que se muestra. La contratación se solicita
-            después de confirmar un método de pago predeterminado.
+            El ciclo solo cambia lo que se muestra. Antes de contratar se
+            vuelve a consultar directamente a AlgoBack si hay un método activo y vigente.
           -->
           <div class="cycle-switch" role="group" aria-label="Ciclo de facturación">
             <button type="button" [class.on]="billingCycle === 'MONTHLY'"

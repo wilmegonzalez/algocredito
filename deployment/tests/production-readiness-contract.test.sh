@@ -17,6 +17,8 @@ for required in \
   'LocalSocket' 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' 'openssl x509' \
   'APP_GATE_MIN_FREE_MB' 'NTPSynchronized' '/swapfile' \
   'verify-backup-access.sh' 'systemctl start "$APP_BACKUP_UNIT"' \
+  'APP_GATE_ALGOBACK_API_BASE_URL' 'authentication.cardinalcommerce.com' \
+  'geolocation=()' 'runtime-config conserva headers de seguridad' \
   'lastBackupOk' 'production-gate.conf'; do
   contains "$GATE" "$required"
 done

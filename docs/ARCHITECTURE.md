@@ -76,6 +76,19 @@ AlgoBack es frontera externa de suscripción/entitlements. Contrato específico:
 [algoback-plan-contract.md](../backend/docs/integrations/algoback-plan-contract.md).
 Precios SaaS no se mezclan con dinero de préstamos. Detalle:
 [ALGOBACK_BILLING_FINAL.md](../backend/docs/ALGOBACK_BILLING_FINAL.md).
+Antes de contratar, Angular crea una payment-session `elegir_tarjeta` y el
+navegador consulta directamente los métodos activos de AlgoBack. Una lista no
+vacía permite continuar la UX; antes de crear una suscripción, el backend
+consulta con firma `GET /api/w/clientes/:tenant_id/metodo-pago` y solo ejecuta
+`POST /api/w/suscripciones` si `apta_para_cobro` es verdadero. AlgoBack devuelve
+la tarjeta que cobraría (predeterminada o, si no hay, la activa más reciente)
+y su condición de vencimiento. Esta respuesta no se persiste ni se acepta
+desde el navegador. Verificación y creación son dos llamadas separadas, no una
+operación atómica. Los métodos del tenant se muestran separados de
+`tarjeta_recurrente`, que proviene del GET de la suscripción. El alta usa
+`agregar_tarjeta`; la eliminación usa una sesión nueva `eliminar_tarjeta` y
+`DELETE /pago-externo/metodos-pago/:id` directamente desde el navegador.
+AlgoBack aplica las restricciones y la UI actualiza la lista tras un borrado.
 `GET /subscription/billing` expone `chargeStatus` desde
 `GET /api/w/suscripciones/:id` cuando AlgoBack responde: intentos fallidos,
 último error y estado del último pago. Si la consulta falla, el campo es `null`;

@@ -35,7 +35,9 @@ export const changeSubscriptionPlanSchema = z.object({
   ciclo: externalCycleSchema,
   aplicar: z.enum(['inmediato', 'proximo_ciclo'])
 }).strict();
-export const paymentSessionPurposeSchema = z.enum(['agregar_tarjeta', 'elegir_tarjeta']);
+export const paymentSessionPurposeSchema = z.enum([
+  'agregar_tarjeta', 'elegir_tarjeta', 'eliminar_tarjeta'
+]);
 export const createPaymentSessionSchema = z.object({
   tenant_id: externalIdSchema,
   proposito: paymentSessionPurposeSchema
@@ -149,6 +151,32 @@ const catalogDataSchema = z.array(catalogPlanSchema).length(EXTERNAL_PLAN_CODES.
   });
 export const responseSchemas = {
   GET_PLANS: z.object({ success: z.literal(true), data: catalogDataSchema }).strict(),
+  GET_PAYMENT_METHOD: z.object({ success: z.literal(true), data: z.object({
+    tenant_id: externalIdSchema,
+    tiene_tarjeta: z.boolean(),
+    apta_para_cobro: z.boolean(),
+    tarjeta: z.object({
+      metodo_pago_id: externalIdSchema,
+      marca: z.string().trim().min(1).max(40),
+      ultimos_4: z.string().regex(/^\d{4}$/),
+      texto: z.string().trim().min(1).max(80),
+      vence: z.string().regex(/^(0[1-9]|1[0-2])\/\d{4}$/).nullable(),
+      vencida: z.boolean().nullable(),
+      predeterminada: z.boolean()
+    }).strict().nullable(),
+    tarjetas_activas: z.number().int().nonnegative()
+  }).strict().superRefine((value, context) => {
+    if (!value.tiene_tarjeta) {
+      if (value.tarjeta !== null || value.tarjetas_activas !== 0 || value.apta_para_cobro) {
+        context.addIssue({ code: 'custom', message: 'ALGOBACK_PAYMENT_METHOD_STATE_INVALID' });
+      }
+      return;
+    }
+    if (!value.tarjeta || value.tarjetas_activas < 1
+        || value.apta_para_cobro !== (value.tarjeta.vencida === false)) {
+      context.addIssue({ code: 'custom', message: 'ALGOBACK_PAYMENT_METHOD_STATE_INVALID' });
+    }
+  }) }).strict(),
   GET_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, tenant_id: externalIdSchema.optional(),
     cliente: z.string().trim().min(1).max(200).optional(),

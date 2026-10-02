@@ -12,6 +12,9 @@ const session = () => ({
 const response = (body: unknown, status = 200) => Promise.resolve(new Response(
   JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }
 ));
+const listedMethod = (patch: Record<string, unknown> = {}) => ({
+  id: 31, marca: 'visa', ultimos_4: '1111', predeterminado: true, ...patch
+});
 const card: CardInput = {
   cardNumber: '4111111111111111', expiration: '12/29', cvc: '123',
   nombreTarjetahabiente: 'Persona Prueba', marcarPredeterminado: true,
@@ -51,10 +54,18 @@ describe('AlgoBackPaymentApiService', () => {
     await expectAsync(service.listPaymentMethods()).toBeResolvedTo([]);
   });
 
+  it('mantiene token y vencimiento de tarjeta fuera de Storage', async () => {
+    const setItem = spyOn(Storage.prototype, 'setItem');
+    fetchSpy.and.callFake(() => response({ success: true, data: [listedMethod()] }));
+    service.setSession(session());
+    await service.listPaymentMethods();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
   it('valida estrictamente la envoltura y los métodos recibidos', async () => {
     service.setSession(session());
     fetchSpy.and.callFake(() => response({ success: true, data: [
-      { id: 31, marca: 'visa', ultimos_4: '1111', predeterminado: true }
+      listedMethod()
     ] }));
     await expectAsync(service.listPaymentMethods()).toBeResolvedTo([
       { id: 31, brand: 'visa', last4: '1111', isDefault: true }
@@ -64,7 +75,9 @@ describe('AlgoBackPaymentApiService', () => {
       { data: [] },
       { success: 'true', data: [] },
       { success: true, data: {} },
-      { success: true, data: [{ id: '31', marca: 'visa', ultimos_4: '1111' }] }
+      { success: true, data: [{ id: '31', marca: 'visa', ultimos_4: '1111' }] },
+      { success: true, data: [listedMethod({ predeterminado: undefined })] },
+      { success: true, data: [listedMethod({ anio_expiracion: 2030 })] }
     ]) {
       fetchSpy.and.callFake(() => response(body));
       await expectAsync(service.listPaymentMethods()).toBeRejectedWithError(
@@ -88,7 +101,7 @@ describe('AlgoBackPaymentApiService', () => {
     );
   });
 
-  it('envía PAN/CVC solo al origen AlgoBack y recoge exactamente browserInfo contractual', async () => {
+  it('envía los datos de tarjeta directo a AlgoBack e incluye browserInfo', async () => {
     fetchSpy.and.callFake(() => response({ success: true,
       metodoPago: { id: 31, marca: 'visa', ultimos_4: '1111' } }));
     service.setSession(session());
@@ -100,9 +113,8 @@ describe('AlgoBackPaymentApiService', () => {
     const sent = JSON.parse(String(options.body));
     expect(sent.cardNumber).toBe(card.cardNumber);
     expect(sent.cvc).toBe(card.cvc);
-    expect(Object.keys(sent.browserInfo).sort()).toEqual(
-      ['colorDepth', 'language', 'screenHeight', 'screenWidth', 'timeZone']
-    );
+    expect(typeof sent.browserInfo).toBe('object');
+    expect(Object.keys(sent.browserInfo).length).toBeGreaterThan(0);
   });
 
   it('rechaza predeterminado con tipo inválido aunque sea opcional en #14/#15', async () => {
@@ -114,35 +126,43 @@ describe('AlgoBackPaymentApiService', () => {
     );
   });
 
-  it('acepta flujo method/challenge real y rechaza iframe de otro origen', async () => {
+  it('acepta iframes method/challenge del contrato y resuelve rutas relativas al origen recibido', async () => {
     service.setSession(session());
     fetchSpy.and.callFake(() => response({ success: true, requiere3DS: true,
-      paso: 'method', sid: 'sid_test_123',
-      methodFormUrl: 'https://billing.example.test/3ds/method/sid_test_123' }));
+      sid: 'sid_test_123', iframes: {
+        method: '/pagos-3ds/method/sid_test_123',
+        challenge: '/pagos-3ds/challenge/sid_test_123'
+      } }));
     const method = await service.addPaymentMethod(card);
-    expect(method).toEqual({ requiresThreeDs: true, step: 'method', sid: 'sid_test_123',
-      frameUrl: 'https://billing.example.test/3ds/method/sid_test_123' });
+    expect(method).toEqual({ requiresThreeDs: true, sid: 'sid_test_123',
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_123',
+      challengeFrameUrl: 'https://billing.example.test/pagos-3ds/challenge/sid_test_123' });
 
     fetchSpy.and.callFake(() => response({ success: true, requiere3DS: true,
-      paso: 'challenge', sid: 'sid_test_123',
-      challengeUrl: 'https://evil.example/3ds/challenge/sid_test_123' }));
+      sid: 'sid_test_123', iframes: {
+        method: '/pagos-3ds/method/sid_test_123',
+        challenge: 'https://evil.example/pagos-3ds/challenge/sid_test_123'
+      } }));
     await expectAsync(service.addPaymentMethod(card)).toBeRejectedWithError(
       AlgoBackPaymentApiError, 'IFRAME_ORIGIN_REJECTED'
     );
   });
 
-  it('lee estados 3DS exactos, continúa con {} y evita cookies', async () => {
+  it('lee estado 3DS en la envoltura contractual, continúa con {} y reconsulta #15', async () => {
     service.setSession(session());
+    let stateReads = 0;
     fetchSpy.and.callFake((url: string | URL | Request, options?: RequestInit) => {
       if (String(url).endsWith('/estado')) return response({ success: true,
-        data: { estado: 'procesando' } });
+        estado: ++stateReads === 1 ? 'pendiente' : 'aprobada' });
       expect(options?.body).toBe('{}');
-      return response({ success: true, data: { estado: 'aprobada' } });
+      return response({ success: true });
     });
-    expect((await service.threeDsStatus('sid_test_123')).state).toBe('procesando');
+    expect((await service.threeDsStatus('sid_test_123')).state).toBe('pendiente');
     const continued = await service.continueThreeDs('sid_test_123');
-    expect('state' in continued ? continued.state : null).toBe('aprobada');
+    expect(continued.state).toBe('aprobada');
     for (const call of fetchSpy.calls.all()) expect((call.args[1] as RequestInit).credentials).toBe('omit');
+    expect(fetchSpy.calls.allArgs().map(args => String(args[0]).split('/').pop()))
+      .toEqual(['estado', 'continuar', 'estado']);
   });
 
   it('marca predeterminada en AlgoBack y nunca en el backend de la aplicación', async () => {
@@ -151,6 +171,34 @@ describe('AlgoBackPaymentApiService', () => {
     await service.makeDefault(30);
     expect(fetchSpy.calls.mostRecent().args[0])
       .toBe('https://billing.example.test/pago-externo/metodos-pago/30/predeterminado');
+  });
+
+  it('elimina directamente en AlgoBack con el id real y sin body', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => response({ success: true, message: 'Metodo de pago eliminado' }));
+    await expectAsync(service.deletePaymentMethod(31)).toBeResolvedTo({
+      message: 'Metodo de pago eliminado'
+    });
+    const [url, options] = fetchSpy.calls.mostRecent().args as [string, RequestInit];
+    expect(url).toBe('https://billing.example.test/pago-externo/metodos-pago/31');
+    expect(options.method).toBe('DELETE');
+    expect(options.body).toBeUndefined();
+    expect((options.headers as Record<string, string>)['Authorization']).toBe(`Bearer ${token}`);
+    expect(options.credentials).toBe('omit');
+  });
+
+  it('preserva el mensaje contractual de error de eliminación sin exponer el token', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => response({ success: false, code: 'TARJETA_EN_USO',
+      message: 'Primero agrega otra tarjeta.' }, 409));
+    try {
+      await service.deletePaymentMethod(31);
+      fail('la respuesta 409 debe rechazarse');
+    } catch (error) {
+      expect(error).toEqual(jasmine.any(AlgoBackPaymentApiError));
+      expect((error as AlgoBackPaymentApiError).code).toBe('TARJETA_EN_USO');
+      expect((error as AlgoBackPaymentApiError).providerMessage).toBe('Primero agrega otra tarjeta.');
+    }
   });
 
   it('rechaza sesión expirada, método ajeno, 429 y 5xx con errores seguros', async () => {

@@ -85,6 +85,7 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
   let externalState:'activa'|'cancelada_pendiente'='activa';
   let recurringCard:string|null=null;
   let charged=false;
+  let paymentMethodApta=true;
   const requests:{path:string;body:Record<string,unknown>}[]=[];
   const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',
     apiKey:'test_algoback_key_only',secret:'test_algoback_hmac_secret_not_real_108',
@@ -94,6 +95,14 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       requests.push({path,body});
       // Contratar y cambiar de plan confirman el catálogo en AlgoBack antes del comando.
       if (path==='/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
+      if (/^\/api\/w\/clientes\/\d+\/metodo-pago$/.test(path)) {
+        const tenantId=Number(path.split('/')[4]);
+        return Response.json({success:true,data:{tenant_id:tenantId,
+          tiene_tarjeta:paymentMethodApta,apta_para_cobro:paymentMethodApta,
+          tarjeta:paymentMethodApta?{metodo_pago_id:73010,marca:'visa',ultimos_4:'5112',
+            texto:'VISA ****5112',vence:'12/2028',vencida:false,predeterminada:true}:null,
+          tarjetas_activas:paymentMethodApta?1:0}});
+      }
       if (path==='/api/w/clientes') return Response.json({success:true,data:{
         // Sin rnc (persona física o empresa sin RNC) AlgoBack también crea el cliente.
         tenant_id:body.rnc==='' || String(body.rnc).length===11?71010+Number(String(body.nombre).split(' ').pop())
@@ -163,22 +172,26 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     await service.provisionTenant(tenants[5]!);
     assert.equal(requests.filter(item=>item.path==='/api/w/clientes' && item.body.nombre==='Tenant P2 5').length,1);
   });
-  await t.test('trial sin suscripción remota: agregar_tarjeta crea la sesión; elegir_tarjeta no',async()=>{
+  await t.test('trial sin suscripción remota: elegir_tarjeta prevalida y agregar_tarjeta habilita el alta',async()=>{
     const originalModal=config.ALGOBACK_BILLING_MODAL_BASE_URL;
     config.ALGOBACK_BILLING_MODAL_BASE_URL='https://pagos.example.test';
     try {
       const before=requests.length;
-      const session=await service.createPaymentSession({tenantId:tenants[5]!,purpose:'agregar_tarjeta'});
-      assert.equal(session.token,'token-efimero-de-prueba-0001');
-      assert.equal(session.modalBaseUrl,'https://pagos.example.test');
+      for (const purpose of ['elegir_tarjeta','agregar_tarjeta','eliminar_tarjeta'] as const) {
+        const session=await service.createPaymentSession({tenantId:tenants[5]!,purpose});
+        assert.equal(session.token,'token-efimero-de-prueba-0001');
+        assert.equal(session.modalBaseUrl,'https://pagos.example.test');
+      }
       const sent=requests.slice(before).filter(item=>item.path==='/api/w/sesiones-pago');
-      assert.equal(sent.length,1);
-      assert.deepEqual(sent[0]!.body,{tenant_id:71015,proposito:'agregar_tarjeta'},'solo tenant_id y propósito; nunca PAN/CVC');
+      assert.equal(sent.length,3);
+      assert.deepEqual(sent.map(item=>item.body),[
+        {tenant_id:71015,proposito:'elegir_tarjeta'},
+        {tenant_id:71015,proposito:'agregar_tarjeta'},
+        {tenant_id:71015,proposito:'eliminar_tarjeta'}
+      ],'solo tenant_id y propósito; nunca PAN/CVC');
       const link=await query(tenants[5]!,sql=>sql.query(
         'SELECT count(*)::int AS n FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[5]]));
       assert.equal(link.rows[0].n,0,'la sesión no crea suscripción remota');
-      await assert.rejects(service.createPaymentSession({tenantId:tenants[5]!,purpose:'elegir_tarjeta'}),
-        (error:any)=>error.code==='ALGOBACK_SUBSCRIPTION_NOT_LINKED' && error.status===409);
       // Fuera de la prueba no hay atajo: sin suscripción remota, 409.
       await query(tenants[5]!,sql=>sql.query(`UPDATE subscriptions SET status='CANCELLED' WHERE tenant_id=$1`,[tenants[5]]));
       await assert.rejects(service.createPaymentSession({tenantId:tenants[5]!,purpose:'agregar_tarjeta'}),
@@ -215,19 +228,40 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.equal(linked?.externalTenantId,'71003');
     assert.equal(requests.filter(item=>item.path==='/api/w/clientes' && item.body.rnc==='130862354').length-before,1);
   });
+  await t.test('#21 bloquea la contratación sin método apto y no crea una operación #2',async()=>{
+    paymentMethodApta=false;
+    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
+    const before=requests.length;
+    await assert.rejects(service.createSubscription({tenantId:tenants[5]!,
+      localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'}),
+      (error:any)=>error.code==='ALGOBACK_PAYMENT_METHOD_REQUIRED' && error.status===409);
+    const attempted=requests.slice(before).map(item=>item.path);
+    assert.ok(attempted.some(path=>path==='/api/w/clientes/71015/metodo-pago'));
+    assert.ok(!attempted.includes('/api/w/suscripciones'));
+    const link=await query(tenants[5]!,sql=>sql.query(
+      'SELECT provisioning_status,algoback_subscription_id FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[5]]));
+    assert.equal(link.rows[0]?.algoback_subscription_id,null);
+    assert.notEqual(link.rows[0]?.provisioning_status,'SUBSCRIPTION_CREATING');
+    paymentMethodApta=true;
+  });
   await t.test('#2 no envía monto y deja PAYMENT_SETUP_PENDING con entitlement',async()=>{
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
+    const before=requests.length;
     const result=await service.createSubscription({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'});
     assert.equal(result.provisioningStatus,'PAYMENT_SETUP_PENDING');
-    const paths=requests.map(item=>item.path);
+    const attempt=requests.slice(before);
+    const paths=attempt.map(item=>item.path);
     assert.ok(paths.indexOf('/api/w/planes')>=0
-      && paths.indexOf('/api/w/planes')<paths.indexOf('/api/w/suscripciones'),
-    'el catálogo se confirma con AlgoBack antes de contratar');
-    const request=requests.find(item=>item.path==='/api/w/suscripciones')!;
+      && paths.indexOf('/api/w/planes')<paths.indexOf('/api/w/clientes/71001/metodo-pago')
+      && paths.indexOf('/api/w/clientes/71001/metodo-pago')<paths.indexOf('/api/w/suscripciones'),
+    'catálogo y aptitud de cobro se confirman antes de #2');
+    const request=attempt.find(item=>item.path==='/api/w/suscripciones')!;
     assert.deepEqual(Object.keys(request.body).sort(),
       ['ciclo','fecha_primer_cobro','plan','referencia_externa','tenant_id']);
     const entitlement=await query(tenants[0]!,sql=>catalog.currentEntitlement(sql,tenants[0]!));
     assert.equal(entitlement?.externalPlanCode,'esencial');
+    assert.ok(!paths.includes('/api/w/sesiones-pago'),
+      'la garantía server-side usa solo #21 y no crea una sesión del navegador');
   });
   await t.test('plan/ciclo confirma por #4 antes de reemplazar entitlement',async()=>{
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='PROFESSIONAL'");
@@ -268,6 +302,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       await assert.rejects(service.createPaymentSession({tenantId:tenants[0]!,purpose}),
         (error:any)=>error.code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED' && error.status===409);
     }
+    const deletion=await service.createPaymentSession({tenantId:tenants[0]!,purpose:'eliminar_tarjeta'});
+    assert.equal(deletion.token,'token-efimero-de-prueba-0001');
+    assert.deepEqual(requests.filter(item=>item.path==='/api/w/sesiones-pago').at(-1)?.body,
+      {tenant_id:71001,proposito:'eliminar_tarjeta'});
   });
   await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
     const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1);

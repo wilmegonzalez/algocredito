@@ -5,9 +5,11 @@ base de datos.
 
 ## Fronteras
 
-- Angular pide `POST /api/subscription/billing/payment-session` con uno de dos
-  propósitos. El backend obtiene el tenant de la sesión, exige
-  `subscription.manage`, vínculo y estado válido, y llama #12 con HMAC.
+- Angular pide `POST /api/subscription/billing/payment-session` con uno de tres
+  propósitos (`elegir_tarjeta`, `agregar_tarjeta`, `eliminar_tarjeta`). El
+  backend obtiene el tenant de la sesión y exige `subscription.manage` y
+  vínculo. Elegir/agregar aplican reglas de suscripción; la eliminación delega
+  elegibilidad al contrato #22 de AlgoBack. Luego llama #12 con HMAC.
 - La respuesta interna contiene únicamente `token`, `expiresAt` y
   `modalBaseUrl`. Ninguna credencial S2S sale del backend.
 - Angular guarda el token solo en una propiedad privada en memoria. Usa
@@ -16,28 +18,43 @@ base de datos.
 - PAN, expiración y CVC viven solo en el formulario, viajan Angular → AlgoBack
   y se borran después de enviar, cerrar, expirar o destruir el componente.
 
-## Contrato pendiente del alta de tarjeta
+## Contrato oficial de alta y elegibilidad
 
-El repositorio implementa y prueba localmente el POST directo a
-`/pago-externo/metodos-pago`, pero no contiene una especificación autorizada de
-AlgoBack para el cuerpo de ese POST ni para la forma del método devuelto. La
-implementación existente no demuestra por sí sola que esos nombres de campo
-sean el contrato vigente del proveedor. No se cambiará ni ampliará ese cuerpo
-por conjetura; hace falta la especificación o un ejemplo sandbox sin datos de
-tarjeta ni token.
+La respuesta oficial de AlgoBack del 2026-10-02 especifica para el POST
+directo `/pago-externo/metodos-pago` los campos `cardNumber`, `expiration`,
+`cvc`, `nombreTarjetahabiente`, `marcarPredeterminado` y `browserInfo`. La forma
+interna de `browserInfo` se entrega junto con credenciales; mientras esa
+especificación no esté incorporada aquí, los campos concretos de navegador
+requieren confirmación de AlgoBack antes de afirmar validación real. El
+formulario envía los datos directamente a AlgoBack y los borra después.
 
-El frontend consulta también `GET /pago-externo/metodos-pago` con una
-payment-session nueva antes de enviar una selección de plan y exige que la
-respuesta incluya un método con `predeterminado: true`. La comprobación evita
-que el flujo web normal inicie el alta sin un método predeterminado observado
-recientemente; no la aplica el endpoint backend de selección de plan.
+Antes de contratar, Angular crea una sesión nueva `elegir_tarjeta` y consulta
+`GET /pago-externo/metodos-pago` desde el navegador. La respuesta solo incluye
+métodos activos y no permite validar fecha de vencimiento ni recencia; el
+frontend usa una lista no vacía solo como prevalidación UX. Inmediatamente
+antes de crear una suscripción, backend llama mediante HMAC el nuevo
+`GET /api/w/clientes/:tenant_id/metodo-pago` (#21). El esquema valida tenant,
+tarjeta seleccionada, vencimiento, número de tarjetas y `apta_para_cobro`.
+Solo se envía #2 si AlgoBack devuelve `apta_para_cobro: true`. El resultado se
+usa en memoria y no se persiste ni se confía en un valor del navegador. #21 y
+#2 son peticiones distintas y la condición no es atómica.
 
-No se encontró contrato ni implementación de eliminación de métodos de pago,
-ni consulta S2S documentada para que el backend verifique métodos antes de
-crear una suscripción. No se debe inventar una ruta `DELETE`, reglas para
-eliminar la tarjeta predeterminada ni una consulta remota de servidor. Para
-cerrar estos puntos, AlgoBack debe proporcionar sus operaciones y restricciones
-oficiales; ver `PROJECT_STATE.md`.
+AlgoBack cobra la tarjeta predeterminada o, si ninguna está marcada, la activa
+más reciente. Su respuesta #21 describe exactamente esa tarjeta y calcula su
+vigencia con fecha de República Dominicana. Una tarjeta sin vencimiento legible
+no es apta. La tarjeta recurrente de una suscripción sigue derivándose de
+`GET /api/w/suscripciones/:id`, distinto de la lista de métodos del tenant.
+
+## Eliminación de tarjeta
+
+La respuesta oficial ahora define `DELETE /pago-externo/metodos-pago/:id`
+con un token de payment-session cuyo propósito es exclusivamente
+`eliminar_tarjeta`. La UI pide confirmación y una sesión nueva, llama la ruta
+directamente desde el navegador con el ID real, muestra el mensaje contractual
+y vuelve a consultar #13. Se preservan los errores remotos `403`, `404` y
+`409` sin simular cambios locales. AlgoBack es autoridad de cobros en curso,
+suscripciones activas/suspendidas y dependencias de otras empresas. Al borrar
+una predeterminada, AlgoBack asigna la más reciente según el contrato.
 
 ## 3DS
 

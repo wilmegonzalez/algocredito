@@ -17,6 +17,27 @@ map $uri $app_cache_control {
     default                                          "";
 }
 
+{# 'self' already covers the AlgoCredito frontend origin. Keep the exact
+   remote origins unique when API and payment hosts are the same. #}
+{% set app_frontend_origin_csp = app_frontend_origin | lower %}
+{% set app_frontend_api_origin_csp = app_frontend_api_base_url | lower %}
+{% set app_algoback_origins = [app_algoback_billing_api_base_url | lower, app_algoback_billing_modal_base_url | lower] if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' else [] %}
+{% set app_csp_connect_origins = ([app_frontend_api_origin_csp] + app_algoback_origins) | reject('equalto', app_frontend_origin_csp) | unique | list %}
+{% set app_csp_frame_origins = app_algoback_origins | reject('equalto', app_frontend_origin_csp) | unique | list %}
+{% set app_frontend_csp = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src " ~ ((["'self'"] + app_csp_connect_origins) | join(' ')),
+  "frame-src " ~ ((["'self'"] + app_csp_frame_origins) | join(' '))
+] | join('; ') %}
+
 server {
     listen 80;
     listen [::]:80;
@@ -54,9 +75,9 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
-    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     add_header Cache-Control $app_cache_control always;
-    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' {{ app_frontend_api_base_url }}{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}; frame-src 'self'{% if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' %} {{ app_algoback_billing_modal_base_url }}{% endif %}" always;
+    add_header Content-Security-Policy "{{ app_frontend_csp }}" always;
 
     # Configuración pública, mutable y fuera del release. Nunca contiene
     # secretos y jamás se cachea: cambiar FQDN del API no recompila Angular.
@@ -66,6 +87,10 @@ server {
         add_header Cache-Control "no-store, max-age=0" always;
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
         add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "{{ app_frontend_csp }}" always;
     }
 
     location /api/ {
@@ -161,6 +186,7 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
 
     location /api/ {
