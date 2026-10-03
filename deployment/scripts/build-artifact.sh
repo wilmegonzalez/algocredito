@@ -88,6 +88,10 @@ copy_source() {
 
 build_frontend() {
   copy_source frontend
+  # El prebuild (check:entitlements) compara la copia del frontend con el
+  # contrato que publica el backend; sin él, el build no puede comprobarlo.
+  mkdir -p "$WORK_DIR/src/backend/src/shared"
+  cp -p "$SOURCE_ROOT/backend/src/shared/entitlements.contract.ts" "$WORK_DIR/src/backend/src/shared/"
   local version
   version="$(app_component_version "$SOURCE_ROOT/frontend")"
   RELEASE_ID="$version-$SHORT_HASH"; VERSION="$version"

@@ -66,6 +66,10 @@ for component in backend frontend; do
 done
 echo "export const PERMISSIONS = [{ key: 'clients.read' }, { key: 'loans.write' }];" \
   > "$PROJECT/backend/src/core/security/permissions.ts"
+# El build del frontend comprueba su copia del contrato de entitlements contra
+# la del backend: el artifact frontend tiene que llevarse ese archivo a compilar.
+mkdir -p "$PROJECT/backend/src/shared"
+echo 'export const ENTITLEMENTS = [];' > "$PROJECT/backend/src/shared/entitlements.contract.ts"
 echo 'test' > "$PROJECT/backend/test/a.test.ts"
 echo 'cuentas' > "$PROJECT/backend/local-accounts.json"
 echo '-----BEGIN PRIVATE KEY-----' > "$PROJECT/backend/servidor.key"
