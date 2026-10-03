@@ -555,7 +555,7 @@ export async function createSession(
       const asiento = evaluateSeatAccess({
         isOwner: false,
         seatPosition: numero(fila?.puesto),
-        limit: subscription.planRestrictions.limits.users,
+        limit: subscription.entitlements.limits.users,
         hasActiveOwner: fila?.hayDuenno === true
       });
       if (!asiento.allowed) {
@@ -565,7 +565,7 @@ export async function createSession(
             allowed: false,
             used: asiento.seatPosition,
             limit: asiento.limit,
-            scope: subscription.status === 'TRIALING' ? 'TRIAL' : 'PLAN'
+            scope: subscription.entitlements.scope
           },
           config.SUBSCRIPTION_BILLING_AUTHORITY === 'ALGOBACK'
             ? await recommendedExternalPlan(client, {

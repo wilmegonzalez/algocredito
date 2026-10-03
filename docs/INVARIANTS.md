@@ -103,6 +103,16 @@
 
 ## Suscripción AlgoBack
 
+- Módulos, cupos y escritura consumen `EffectiveEntitlements` del resolver
+  canónico backend. El catálogo de venta y textos `features` no autorizan.
+- Features incluidas y permiso de escritura son distintos: consultas conservan
+  su regla actual; mutaciones exigen vigencia, inclusión, RBAC y reglas propias.
+- Solo `null` significa ilimitado. Proyección/código incompatible, cupo ausente
+  o inválido fallan cerrados. Conteos autoritativos ocurren después del lock de
+  suscripción, dentro de la transacción de alta/reactivación.
+- Frontend consume la proyección del backend y el contrato técnico generado;
+  nunca autoriza por precio cero/positivo, fecha local o nombre comercial.
+
 - PAN, CVC y vencimiento de tarjeta viajan del navegador a AlgoBack; nunca al
   backend, logs ni almacenamiento de AlgoCrédito.
 - `sp_` vive solo en memoria. La sesión `elegir_tarjeta` consulta métodos
@@ -116,16 +126,49 @@
   cobraría (predeterminada o activa más reciente) y si está vencida.
 - Métodos del tenant y `tarjeta_recurrente` de suscripción son datos distintos;
   para esta última manda el GET remoto de la suscripción.
+- Un comando activar/suspender/cancelar mantiene su marca pendiente hasta que
+  el GET remoto confirma el estado correspondiente; una respuesta antigua no
+  desbloquea otro comando. Cancelación admite pendiente de corte o final.
+- Un vínculo PENDING sin ID remoto ni operación de alta no elimina una prueba
+  vigente cuando falla el precheck de tarjeta. Un alta intentada/incierta o un
+  ID remoto requieren entitlement confirmado: nunca se convierten en trial.
+- Mensajes externos con PAN/CVC/CVV, tokens `sp_` o credenciales se descartan
+  antes de presentarse al cliente; no se usan como mensajes de diagnóstico.
 - La eliminación de tarjeta solo se permite desde navegador con una sesión
   nueva `eliminar_tarjeta` y el DELETE contractual. Nunca simularla localmente;
   AlgoBack aplica las restricciones.
 - Primer cargo inmediato solo con suscripción activa, tarjeta recurrente,
   fecha automática futura y ningún cargo aprobado o pendiente previo.
   Reintento de misma operación conserva Idempotency-Key; no se envían montos.
+- `INTERNAL_FULL` requiere suscripción AlgoBack confirmada; nunca se concede
+  por flags, UI, precio cero aislado o alta local. Catálogo público,
+  recomendaciones y comandos comerciales lo excluyen server-side.
+- Su precio es cero, límites ilimitados y seis módulos incluidos. Permisos,
+  RLS, maker-checker y reglas financieras siguen aplicándose normalmente.
+- Vinculación inicial requiere API interna M2M firmada, tenant remoto verificado,
+  motivo, actor y auditoría transaccional. Asignación/revocación remota y su
+  autorización pertenecen a AlgoBack; la reconciliación reemplaza el entitlement.
+
+## Deployment operacional
+
+- Una respuesta pública no concatena políticas contradictorias de Nginx y
+  backend. Nginx posee políticas comunes; CSP API procede de su documento
+  backend, sin heredar CSP frontend. API/interno no usan gzip.
+- Readiness exige HTTP 2xx y JSON objeto con `status:"ok"`; update exige además
+  systemd activo. No registrar SUCCESS antes de health válido.
+- No sellar restauración probada sin restore real exitoso; evidencia de fixture
+  aislada no modifica ni certifica el estado de respaldo de producción.
+- Rollback sólo activa aplicación compatible; nunca revierte schema ni oculta
+  fallos históricos. Validación local no sustituye servicios Debian reales.
 
 ## Migraciones
 
 - Nunca editar migration publicada. Crear siguiente migration.
+- Una versión de schema (`algocredito_upgrade_NNN_*.sql`, su preflight y su
+  verify) es inmutable desde que se crea y queda lista para aplicar, aunque
+  aún no se haya publicado. Ningún cambio posterior edita una versión
+  existente (ni la 144 ni la 100): todo ajuste, corrección o retirada va en la
+  siguiente versión de schema, aplicada en el próximo upgrade.
 - Antes de constraint sobre datos existentes: preflight no mutante.
 - Cada cambio schema: migration, verify, baseline/manifest/checksum,
   `EXPECTED_SCHEMA_VERSION`, fresh install y matriz proporcional.

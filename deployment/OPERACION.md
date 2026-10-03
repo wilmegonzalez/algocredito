@@ -156,7 +156,37 @@ Dentro: `install.sh`, `update.sh`, `rollback.sh`, `INSTALAR.md` y las carpetas
 
 ---
 
+## Health y headers operacionales
+
+Update espera systemd activo y HTTP 2xx con JSON `status:"ok"`, por defecto
+90 segundos cada 2 segundos. Status, verify y gate usan el mismo contrato, con
+peticiones de 10 segundos como máximo. HTTP 200 con página de arranque o JSON
+incorrecto no demuestra salud. Errores transitorios de conexión se mantienen
+silenciosos; un fallo final muestra diagnóstico de systemd/journal.
+
+El template Nginx posee HSTS/DENY/nosniff/referrer/permissions en el borde. API
+transmite una sola CSP definida por backend, preservando documentos/recibos;
+no agrega la política frontend. El documento frontend mantiene AlgoBack en
+connect-src/frame-src y camera/microphone bloqueadas. API/interno no se
+comprimen. No añadir una segunda copia de estos headers en otro proxy.
+
+Las pruebas locales no certifican backup operativo ni servicios reales del
+servidor. `restore.sh --test` sólo prueba el dump que recibe; usar un backup
+reciente de origen confiable con su checksum y entorno protegido. Nunca
+reescribir `restoreTestedAt` a mano ni copiar el sello de una fixture.
+Evidencia y bloqueos actuales:
+[production-operational-closure.md](reports/production-operational-closure.md).
+
 ## Dónde queda todo
+
+En RELEASE.json se declaran los conteos packageFiles, runtimeFiles,
+deploymentFiles y otherFiles, calculados desde SHA256SUMS. El paquete incluye
+scripts y plataforma; el release instalado solo copia backend/, frontend/ y
+database/. Por eso los conteos del paquete y del runtime pueden diferir. Los
+conteos incluyen solo archivos enumerados en SHA256SUMS; RELEASE.json,
+SHA256SUMS y RELEASE.sig (si existe) son metadatos y no se cuentan. Los
+paquetes anteriores que aún no declaran estos conteos se clasifican
+directamente desde SHA256SUMS.
 
 ```text
 /opt/algocredito/releases/<id>/     cada versión instalada, completa
@@ -254,6 +284,14 @@ Qué hace, en este orden:
 5. exige que el API responda sano y que Nginx sirva el frontend nuevo;
 6. actualiza los scripts de `/usr/local/lib/algocredito` y borra versiones
    viejas (conserva la activa, la anterior y las tres más recientes).
+
+Después de reiniciar, la actualización espera hasta 90 segundos y revisa cada
+2 segundos el estado de systemd y GET /api/health. Solo acepta HTTP 2xx con
+{"status":"ok"}. APP_API_HEALTH_TIMEOUT_SECONDS y
+APP_API_HEALTH_INTERVAL_SECONDS permiten ajustar espera e intervalo desde
+/etc/algocredito/algocredito.env (límites: 1–600 y 1–30 segundos). Si systemd
+entra en failed o vence el tiempo, el upgrade falla y aplica el rollback
+automático cuando el esquema permite volver atrás.
 
 Si la versión nueva no arranca y **no** hubo migraciones, vuelve sola a la
 anterior. Si hubo migraciones, no vuelve atrás (la versión anterior no conoce

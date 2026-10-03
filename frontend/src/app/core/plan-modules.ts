@@ -1,3 +1,5 @@
+import { OPTIONAL_FEATURE_CATALOG, OPTIONAL_FEATURE_KEYS, optionalFeatureForApiPath, type OptionalFeatureKey } from '../shared/models/entitlements.contract';
+
 /*
  * Los módulos que un plan puede incluir o no, y la ruta por la que se entra.
  *
@@ -11,11 +13,8 @@
  * obligar a desplegar el frontend para que el mensaje deje de nombrar un plan
  * equivocado.
  */
-export const MODULE_CODES = [
-  'accounting', 'payroll', 'employees', 'collections', 'portfolio', 'cash'
-] as const;
-
-export type ModuleCode = typeof MODULE_CODES[number];
+export const MODULE_CODES = OPTIONAL_FEATURE_KEYS;
+export type ModuleCode = OptionalFeatureKey;
 
 export type ModuleWriteState =
   | 'LOADING'
@@ -23,25 +22,12 @@ export type ModuleWriteState =
   | 'READ_ONLY'
   | 'ENTITLEMENT_UNAVAILABLE';
 
-export const MODULO_POR_RUTA: Readonly<Record<string, ModuleCode>> = {
-  '/contabilidad': 'accounting',
-  '/nomina': 'payroll',
-  '/empleados': 'employees',
-  '/cobranza': 'collections',
-  '/condonaciones': 'collections',
-  '/metas-cobro': 'collections',
-  '/gestion-cartera': 'portfolio',
-  '/caja': 'cash'
-};
-
-export const NOMBRE_MODULO: Readonly<Record<string, string>> = {
-  accounting: 'Contabilidad',
-  payroll: 'Nómina',
-  employees: 'Empleados',
-  collections: 'Mora y cobranza',
-  portfolio: 'Gestión de cartera',
-  cash: 'Caja y conciliación'
-};
+export const MODULO_POR_RUTA: Readonly<Record<string, ModuleCode>> = Object.fromEntries(
+  OPTIONAL_FEATURE_KEYS.flatMap(key => OPTIONAL_FEATURE_CATALOG[key].routes.map(route => [route, key]))
+);
+export const NOMBRE_MODULO: Readonly<Record<string, string>> = Object.fromEntries(
+  OPTIONAL_FEATURE_KEYS.map(key => [key, OPTIONAL_FEATURE_CATALOG[key].label])
+);
 
 /** El módulo al que pertenece una ruta, o `null` si está en el núcleo. */
 export function moduloDeRuta(ruta: string): ModuleCode | null {
@@ -55,24 +41,9 @@ export function moduloDeRuta(ruta: string): ModuleCode | null {
   return encontrada ? MODULO_POR_RUTA[encontrada]! : null;
 }
 
-/** Fronteras HTTP de los módulos premium. Solo se usa para prevención UX. */
-const MODULO_POR_API: readonly [string, ModuleCode][] = [
-  ['/accounting', 'accounting'],
-  ['/payroll', 'payroll'],
-  ['/employees', 'employees'],
-  ['/collections', 'collections'],
-  ['/collection-goals', 'collections'],
-  ['/workouts', 'collections'],
-  ['/portfolio-aging', 'portfolio'],
-  ['/portfolio-management', 'portfolio'],
-  ['/cash', 'cash']
-];
-
+/** Same API boundaries as backend; core reports/workouts keep existing semantics. */
 export function moduloDeApiPath(path: string): ModuleCode | null {
-  const limpio = path.split('?')[0]!.replace(/\/+$/, '');
-  const match = MODULO_POR_API.find(([base]) =>
-    limpio === base || limpio.endsWith(base)
-    || limpio.startsWith(`${base}/`) || limpio.includes(`${base}/`)
-  );
-  return match?.[1] ?? null;
+  const normalized = path.split('?')[0]!.split('#')[0]!;
+  const api = normalized.lastIndexOf('/api/');
+  return optionalFeatureForApiPath(api < 0 ? normalized : normalized.slice(api + 4));
 }

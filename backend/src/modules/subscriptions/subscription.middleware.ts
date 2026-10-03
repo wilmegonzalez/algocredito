@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { withTenant } from '../../core/database/database.js';
 import type { AuthenticatedRequest } from '../../shared/types.js';
 import { refreshSubscriptionAccess } from './subscription-policy.service.js';
+import { getEffectiveEntitlements } from './effective-entitlements.service.js';
 import { config } from '../../core/config/environment.js';
 import { AlgoBackEntitlementService } from './algoback/algoback-catalog.service.js';
 
@@ -62,9 +63,10 @@ export async function requireWritableSubscription(
     // Solo hace falta saber si se puede escribir; los usos completos se
     // consultan únicamente para explicar un bloqueo.
     const writable = await withTenant(auth.tenantId, (client) =>
-      refreshSubscriptionAccess(client, auth.tenantId, { includeUsage: false })
+      getEffectiveEntitlements(client, auth.tenantId)
     );
-    if (writable?.canWrite) {
+    res.locals.effectiveEntitlements = writable;
+    if (writable.canWrite) {
       next();
       return;
     }

@@ -4,6 +4,7 @@ import { repository } from '../../../core/database/repository.js';
 import { AlgoBackError } from './algoback.errors.js';
 import { minimalResultSchema } from './algoback.schemas.js';
 import { MONEY_COMMANDS, type AlgoBackCommand, type MinimalResult, type OperationRow, type OperationStatus } from './algoback.types.js';
+import { subscriptionBillingMode } from '../plan-catalog.contract.js';
 
 export const algobackRepository = {
   withTenant: repository.withTenant.bind(repository),
@@ -31,14 +32,17 @@ export const algobackRepository = {
 };
 
 export async function subscriptionTarget(client: PoolClient, tenantId: string, linkId: string) {
-  const result = await client.query<{ algoback_subscription_id: string }>(
-    `SELECT link.algoback_subscription_id FROM algoback_subscription_links link
+  const result = await client.query<{ algoback_subscription_id: string; requested_plan: string | null }>(
+    `SELECT link.algoback_subscription_id, link.requested_plan FROM algoback_subscription_links link
      JOIN subscriptions s ON s.tenant_id = link.tenant_id AND s.id = link.subscription_id
      WHERE link.tenant_id = $1 AND link.id = $2 AND s.billing_authority = 'ALGOBACK'
      FOR UPDATE OF s`, [tenantId, linkId]
   );
   const target = result.rows[0]?.algoback_subscription_id;
   if (!target) throw new AlgoBackError('CONTRACT', 'ALGOBACK_LINK_NOT_FOUND');
+  if (subscriptionBillingMode(result.rows[0]!.requested_plan) === 'INTERNAL') {
+    throw new AlgoBackError('CONTRACT', 'ALGOBACK_PLAN_ADMIN_ONLY');
+  }
   return Number(target);
 }
 

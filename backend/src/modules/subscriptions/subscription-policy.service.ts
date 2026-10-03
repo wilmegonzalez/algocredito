@@ -1,3 +1,5 @@
+import type { EffectiveEntitlements, EntitlementSource } from '../../shared/entitlements.contract.js';
+import { resolveEffectiveEntitlements } from './effective-entitlements.policy.js';
 import { OPTIONAL_MODULE_KEYS } from './plan-limits.service.js';
 import { devSimulation } from './dev-subscription.service.js';
 import type { PoolClient } from 'pg';
@@ -24,6 +26,7 @@ export type SubscriptionStatus =
   | 'EXPIRED';
 
 export interface SubscriptionAccess {
+  entitlements: EffectiveEntitlements;
   status: SubscriptionStatus;
   trialStartsAt: string;
   trialEndsAt: string | null;
@@ -142,6 +145,7 @@ export async function refreshSubscriptionAccess(
      * escritura en una cartera de 30.000 préstamos).
      */
     includeUsage?: boolean;
+    includeRecommendations?: boolean;
   } = {}
 ): Promise<SubscriptionAccess | null> {
   const includeUsage = options.includeUsage !== false;
@@ -286,10 +290,7 @@ export async function refreshSubscriptionAccess(
             ) AS "resourceUsage",
             (
               SELECT COALESCE(jsonb_object_agg(faltante, plan_minimo), '{}'::jsonb)
-              FROM unnest(ARRAY[
-                'accounting', 'payroll', 'employees',
-                'collections', 'portfolio', 'cash'
-              ]::text[]) AS faltante
+              FROM unnest($3::text[]) AS faltante
               CROSS JOIN LATERAL (
                 SELECT jsonb_build_object('code', candidato.code, 'name', candidato.name)
                 FROM plans candidato
@@ -304,7 +305,7 @@ export async function refreshSubscriptionAccess(
      FROM subscriptions s
      JOIN plans p ON p.id = s.plan_id
      WHERE s.tenant_id = $1`,
-    [tenantId, includeUsage]
+    [tenantId, includeUsage, options.includeRecommendations === false ? [] : OPTIONAL_MODULE_KEYS]
   );
   const row = result.rows[0];
   if (!row) return null;
@@ -387,11 +388,12 @@ export async function refreshSubscriptionAccess(
       }
     }
   } as SubscriptionAccess;
-  if (row.billingAuthority !== 'ALGOBACK') return localAccess;
+  if (row.billingAuthority !== 'ALGOBACK') return withEffectiveEntitlements(localAccess,
+    simulation ? 'DEVELOPMENT_SIMULATION' : 'LOCAL_LEGACY');
 
   const entitlement = await currentEntitlement(client, tenantId);
   if (!entitlement && await isAlgoBackRegistrationTrial(client, tenantId, row.status)) {
-    return { ...localAccess, billingConfirmation: 'PENDING' };
+    return withEffectiveEntitlements({ ...localAccess, billingConfirmation: 'PENDING' }, 'REGISTRATION_TRIAL');
   }
   if (!entitlement) {
     throw new AlgoBackEntitlementError(
@@ -401,12 +403,9 @@ export async function refreshSubscriptionAccess(
   }
   const included = entitlement.enabledModules;
   const blocked = OPTIONAL_MODULE_KEYS.filter((module) => !included.includes(module));
-  const moduleEntries = await Promise.all(blocked.map(async module => [
-    module,
-    await recommendedExternalPlan(client, { module })
-  ] as const));
   const externalModuleUpgrades: Record<string, {code:string;name:string}> = {};
-  for (const [module, plan] of moduleEntries) {
+  if (options.includeRecommendations !== false) for (const module of blocked) {
+    const plan = await recommendedExternalPlan(client, { module });
     if (plan) externalModuleUpgrades[module] = plan;
   }
   const externalStatus: SubscriptionStatus = ({
@@ -418,7 +417,7 @@ export async function refreshSubscriptionAccess(
     ? Math.max(0, Math.ceil((new Date(`${entitlement.nextBillingOn}T00:00:00Z`).getTime()
       - Date.now()) / 86_400_000))
     : 0;
-  return {
+  return withEffectiveEntitlements({
     ...localAccess,
     status: externalStatus,
     planCode: entitlement.localPlanCode,
@@ -457,5 +456,20 @@ export async function refreshSubscriptionAccess(
       },
       usage: localAccess.planRestrictions.usage
     }
-  };
+  }, 'ALGOBACK_SUBSCRIPTION', entitlement.confirmedAt);
+}
+
+
+/** Additive contract: legacy fields remain projections of the same resolved decision. */
+function withEffectiveEntitlements(access: SubscriptionAccess, source: EntitlementSource, confirmedAt?: string): SubscriptionAccess {
+  const limits = access.planRestrictions.limits;
+  const entitlements = resolveEffectiveEntitlements({
+    source, planCode: access.planCode, status: access.status,
+    includedModules: access.includedModules,
+    limits: { users: limits.users, clients: limits.clients, activeLoans: limits.loans,
+      branches: limits.branches, loanProducts: limits.loanProducts },
+    scope: access.planRestrictions.scope, canWrite: access.canWrite, readOnlyReason: access.readOnlyReason,
+    ...(confirmedAt ? { confirmedAt, freshness: entitlementFreshness(confirmedAt) } : {})
+  });
+  return { ...access, entitlements, canWrite: entitlements.canWrite, readOnlyReason: entitlements.readOnlyReason };
 }

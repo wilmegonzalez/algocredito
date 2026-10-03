@@ -1,20 +1,11 @@
 import type { PoolClient } from 'pg';
-import { devSimulation } from './dev-subscription.service.js';
 import { config } from '../../core/config/environment.js';
-import {
-  evaluateResourceLimit,
-  type LimitDecision,
-  type LimitedResource
-} from './plan-limits.service.js';
-import {
-  currentEntitlement,
-  isAlgoBackRegistrationTrial,
-  recommendedExternalPlan
-} from './algoback/algoback-catalog.repository.js';
-import {
-  AlgoBackEntitlementError,
-  entitlementAllowsWrites
-} from './algoback/algoback-catalog.service.js';
+import { devSimulation } from './dev-subscription.service.js';
+import type { LimitKey } from '../../shared/entitlements.contract.js';
+import type { LimitDecision, LimitedResource } from './plan-limits.service.js';
+import { recommendedExternalPlan } from './algoback/algoback-catalog.repository.js';
+import { getEffectiveEntitlements } from './effective-entitlements.service.js';
+import { assertWritableEntitlements, evaluateEntitlementLimit } from './effective-entitlements.policy.js';
 
 /*
  * Cuántos hay ya y cuántos permite el plan, dentro de la transacción que va a
@@ -43,32 +34,12 @@ const COUNT_SQL: Record<LimitedResource, string> = {
                    WHERE tenant_id = $1 AND is_active = true`
 };
 
-const TRIAL_COLUMN: Record<LimitedResource, string | null> = {
-  CLIENTS: 'trial_client_limit',
-  BRANCHES: 'trial_branch_limit',
-  USERS: 'trial_user_limit',
-  // La prueba no acota los productos de préstamo por su cuenta: hereda el
-  // cupo del plan sobre el que se apoya, que es el más barato.
-  LOAN_PRODUCTS: null
+const LIMIT_KEY: Record<LimitedResource, LimitKey> = {
+  CLIENTS: 'clients', BRANCHES: 'branches', USERS: 'users', LOAN_PRODUCTS: 'loanProducts'
 };
-
-const PLAN_COLUMN: Record<LimitedResource, string | null> = {
-  CLIENTS: 'max_clients',
-  BRANCHES: 'max_branches',
-  USERS: 'max_users',
-  LOAN_PRODUCTS: 'max_loan_products'
+const PLAN_COLUMN: Record<LimitedResource, 'max_clients'|'max_branches'|'max_users'|'max_loan_products'> = {
+  CLIENTS: 'max_clients', BRANCHES: 'max_branches', USERS: 'max_users', LOAN_PRODUCTS: 'max_loan_products'
 };
-
-const ENTITLEMENT_LIMIT: Record<LimitedResource, keyof Pick<
-  import('./algoback/algoback-catalog.types.js').EntitlementSnapshot,
-  'maxClients' | 'maxBranches' | 'maxUsers' | 'maxLoanProducts'
->> = {
-  CLIENTS: 'maxClients',
-  BRANCHES: 'maxBranches',
-  USERS: 'maxUsers',
-  LOAN_PRODUCTS: 'maxLoanProducts'
-};
-
 const EXTERNAL_COLUMN: Record<LimitedResource,
   'max_clients'|'max_branches'|'max_users'|'max_loan_products'> = {
   CLIENTS: 'max_clients', BRANCHES: 'max_branches',
@@ -89,73 +60,20 @@ export async function evaluatePlanResource(
   if (!config.DEPLOYMENT.subscriptionsEnabled) {
     return { allowed: true, used: 0, limit: null, scope: 'PLAN', upgradeTo: null };
   }
-  const trialColumn = TRIAL_COLUMN[resource];
-  const planColumn = PLAN_COLUMN[resource];
-  const suscripcion = await client.query<{
-    status: string;
-    billing_authority: 'LOCAL_LEGACY' | 'ALGOBACK';
-    trial_limit: number | null;
-    plan_limit: number | null;
-  }>(
-    `SELECT s.status, s.billing_authority,
-            ${trialColumn ? `s.${trialColumn}` : 'NULL::int'} AS trial_limit,
-            ${planColumn ? `p.${planColumn}` : 'NULL::int'} AS plan_limit
-       FROM subscriptions s
-       JOIN plans p ON p.id = s.plan_id
-      WHERE s.tenant_id = $1
-        FOR UPDATE OF s`,
-    [tenantId]
-  );
-  const fila = suscripcion.rows[0];
-  if (!fila) {
-    return { allowed: true, used: 0, limit: null, scope: 'PLAN', upgradeTo: null };
-  }
-  const conteo = await client.query<{ usados: number }>(
-    COUNT_SQL[resource],
-    [tenantId]
-  );
-  const entitlement = fila.billing_authority === 'ALGOBACK'
-    ? await currentEntitlement(client, tenantId)
-    : null;
-  // Prueba del registro sin nada contratado en AlgoBack: mandan los cupos de
-  // la prueba local, igual que en la sesión (isAlgoBackRegistrationTrial).
-  const pruebaDeRegistro = fila.billing_authority === 'ALGOBACK' && !entitlement
-    && await isAlgoBackRegistrationTrial(client, tenantId, fila.status);
-  if (fila.billing_authority === 'ALGOBACK' && !pruebaDeRegistro) {
-    if (!entitlement || !entitlementAllowsWrites(entitlement)) {
-      throw new AlgoBackEntitlementError(
-        'ALGOBACK_ENTITLEMENT_UNAVAILABLE',
-        'No hay un entitlement vigente confirmado para autorizar esta operación.'
-      );
-    }
-    const used = Number(conteo.rows[0]?.usados ?? 0);
-    const limit = entitlement[ENTITLEMENT_LIMIT[resource]];
-    const decision: LimitDecision = {
-      allowed: limit === null || used < limit,
-      used,
-      limit,
-      scope: 'PLAN'
-    };
-    return {
-      ...decision,
-      upgradeTo: decision.allowed ? null : await recommendedExternalPlan(client, {
-        limitColumn: EXTERNAL_COLUMN[resource], used
-      })
-    };
-  }
-  const simulation = devSimulation(tenantId);
-  const key = ({CLIENTS:'clients',BRANCHES:'branches',USERS:'users',LOAN_PRODUCTS:'loanProducts'} as const)[resource];
-  const decision = evaluateResourceLimit({
-    subscriptionStatus: simulation?.status ?? fila.status,
-    current: Math.max(Number(conteo.rows[0]?.usados ?? 0), simulation?.usage[key] ?? 0),
-    trialLimit: fila.trial_limit === null ? null : Number(fila.trial_limit),
-    planLimit: simulation ? simulation.limits[key] : fila.plan_limit === null ? null : Number(fila.plan_limit)
-  });
-  if (decision.allowed) return { ...decision, upgradeTo: null };
-  return {
-    ...decision,
-    upgradeTo: await cheapestPlanWithRoom(client, planColumn, decision.used)
-  };
+  // Lock first, resolve and count in later statements with a fresh snapshot.
+  await client.query('SELECT id FROM subscriptions WHERE tenant_id=$1 FOR UPDATE', [tenantId]);
+  const entitlements = await getEffectiveEntitlements(client, tenantId);
+  assertWritableEntitlements(entitlements);
+  const counted = await client.query<{ usados: number }>(COUNT_SQL[resource], [tenantId]);
+  const simulation = entitlements.source === 'DEVELOPMENT_SIMULATION'
+    ? devSimulation(tenantId) : null;
+  const usageKey = ({ CLIENTS: 'clients', BRANCHES: 'branches', USERS: 'users', LOAN_PRODUCTS: 'loanProducts' } as const)[resource];
+  const used = Math.max(Number(counted.rows[0]?.usados ?? 0), simulation?.usage[usageKey] ?? 0);
+  const decision = evaluateEntitlementLimit(entitlements, LIMIT_KEY[resource], used);
+  return { ...decision, upgradeTo: decision.allowed ? null
+    : entitlements.source === 'ALGOBACK_SUBSCRIPTION'
+      ? await recommendedExternalPlan(client, { limitColumn: EXTERNAL_COLUMN[resource], used })
+      : await cheapestPlanWithRoom(client, PLAN_COLUMN[resource], used) };
 }
 
 /**

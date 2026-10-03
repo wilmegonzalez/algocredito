@@ -81,6 +81,8 @@ describe('AppShellComponent', () => {
             session: () => sessionValue,
             hasPermission,
             canWrite: () => canWriteValue,
+            canWriteModule: (module: string) => canWriteValue
+              && !sessionValue.subscription?.planRestrictions?.blockedModules?.includes(module),
             cashModuleEnabled: () => sessionValue.organization.cashModuleEnabled === true,
             moduleExcludedByPlan: (modulo: string) =>
               sessionValue.subscription?.planRestrictions
@@ -123,7 +125,8 @@ describe('AppShellComponent', () => {
           { path: 'inicio', children: [] },
           { path: 'clientes', children: [] },
           { path: 'prestamos', children: [] },
-          { path: 'caja', children: [] }
+          { path: 'caja', children: [] },
+          { path: 'contabilidad', children: [] }
         ])
       ]
     })
@@ -242,7 +245,7 @@ describe('AppShellComponent', () => {
 
     const labels = fixture.componentInstance.visibleNavGroups
       .flatMap((group) => group.items.map((item) => item.label));
-    expect(labels).not.toContain('Caja y conciliación');
+    expect(labels).not.toContain('Caja');
 
     sessionValue = {
       ...sessionValue,
@@ -250,7 +253,18 @@ describe('AppShellComponent', () => {
     };
     expect(fixture.componentInstance.visibleNavGroups
       .flatMap((group) => group.items.map((item) => item.label)))
-      .toContain('Caja y conciliación');
+      .toContain('Caja');
+    expect(fixture.componentInstance.visibleNavGroups
+      .find((group) => group.label === 'CAJA Y BÓVEDA')?.items.map((item) => item.label))
+      .toEqual(['Caja']);
+
+    sessionValue = {
+      ...sessionValue,
+      permissions: [...sessionValue.permissions, 'cash.vault.manage', 'cash.registers.manage']
+    };
+    expect(fixture.componentInstance.visibleNavGroups
+      .find((group) => group.label === 'CAJA Y BÓVEDA')?.items.map((item) => item.label))
+      .toEqual(['Caja', 'Bóveda y efectivo', 'Administración']);
   });
 
   it('marca con candado los módulos que el período de prueba no incluye', () => {
@@ -288,14 +302,16 @@ describe('AppShellComponent', () => {
     const items = fixture.componentInstance.visibleNavGroups
       .flatMap((group) => group.items);
     for (const bloqueado of [
-      'Contabilidad', 'Nómina', 'Empleados', 'Mora y cobranza', 'Metas de cobro',
-      'Condonación de mora', 'Gestión de cartera', 'Caja y conciliación'
+      'Configuración', 'Nómina', 'Empleados', 'Mora y cobranza', 'Metas de cobro',
+      'Condonación de mora', 'Gestión de cartera', 'Caja'
     ]) {
       const entrada = items.find((item) => item.label === bloqueado);
       // Sigue en el menú: esconderlo dejaba sin saber qué falta por contratar.
       expect(entrada).withContext(bloqueado).toBeDefined();
       expect(entrada!.locked).withContext(bloqueado).toBeTrue();
     }
+    expect(fixture.componentInstance.visibleNavGroups
+      .find((group) => group.label === 'CONTABILIDAD')?.items.every((item) => item.locked)).toBeTrue();
     /*
      * El análisis de cartera NO se bloquea aunque la gestión sí: es un reporte,
      * y los reportes están en el núcleo desde el plan más barato.
@@ -325,8 +341,8 @@ describe('AppShellComponent', () => {
     const items = fixture.componentInstance.visibleNavGroups
       .flatMap((group) => group.items);
     for (const visible of [
-      'Contabilidad', 'Nómina', 'Empleados', 'Mora y cobranza',
-      'Gestión de cartera', 'Caja y conciliación'
+      'Configuración', 'Nómina', 'Empleados', 'Mora y cobranza',
+      'Gestión de cartera', 'Caja'
     ]) {
       const entrada = items.find((item) => item.label === visible);
       expect(entrada).withContext(visible).toBeDefined();
@@ -337,8 +353,8 @@ describe('AppShellComponent', () => {
   it('no deja encabezados de grupo sin nada debajo', () => {
     /*
      * Un título con la lista vacía hace pensar que falta algo o que la
-     * pantalla se cargó a medias. Con estos permisos, «FINANZAS» y
-     * «PERSONAL» no deben aparecer siquiera.
+     * pantalla se cargó a medias. Con estos permisos, «CAJA Y BÓVEDA»,
+     * «CONTABILIDAD» y «PERSONAL» no deben aparecer siquiera.
      */
     const fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
@@ -348,7 +364,8 @@ describe('AppShellComponent', () => {
       expect(group.items.length).toBeGreaterThan(0);
     }
     const titles = groups.map((group) => group.label);
-    expect(titles).not.toContain('FINANZAS');
+    expect(titles).not.toContain('CAJA Y BÓVEDA');
+    expect(titles).not.toContain('CONTABILIDAD');
     expect(titles).not.toContain('PERSONAL');
     /*
      * «CONFIGURACIÓN» sí queda, con «Acerca de» dentro. Es deliberado: esa
@@ -375,7 +392,15 @@ describe('AppShellComponent', () => {
 
     expect(groupOf('Clientes')).toBe('CARTERA');
     expect(groupOf('Pagos')).toBe('CARTERA');
-    expect(groupOf('Contabilidad')).toBe('FINANZAS');
+    expect(groupOf('Configuración')).toBe('CONTABILIDAD');
+    const accounting = definitions.find((group) => group.label === 'CONTABILIDAD')!;
+    expect(accounting.items.map((item) => item.label))
+      .toEqual(['Configuración', 'Registros', 'Consultas', 'Control y cierre']);
+    expect(accounting.items.map((item) => item.query?.['grupo']))
+      .toEqual(['configuracion', 'registros', 'consultas', 'control']);
+    expect(definitions.find((group) => group.label === 'CAJA Y BÓVEDA')?.items
+      .map((item) => item.label)).toEqual(['Caja', 'Bóveda y efectivo', 'Administración']);
+    expect(definitions.some((group) => group.label === 'FINANZAS')).toBeFalse();
     expect(groupOf('Reportes')).toBe('ANÁLISIS');
     expect(groupOf('Nómina')).toBe('PERSONAL');
     // El centro operativo vigila trabajos y alertas: no atiende clientes.
@@ -447,7 +472,7 @@ describe('AppShellComponent', () => {
   describe('secciones plegables', () => {
     beforeEach(() => {
       /*
-       * Con el módulo de Caja encendido, para que «FINANZAS» tenga enlaces
+       * Con el módulo de Caja encendido, para que «CAJA Y BÓVEDA» tenga enlaces
        * visibles: un grupo sin nada debajo no aparece en el menú y no serviría
        * para comprobar que solo hay una sección abierta.
        */
@@ -477,8 +502,8 @@ describe('AppShellComponent', () => {
       shell.toggleGroup('CARTERA');
       expect(shell.isGroupOpen('CARTERA')).toBe(true);
 
-      shell.toggleGroup('FINANZAS');
-      expect(shell.isGroupOpen('FINANZAS')).toBe(true);
+      shell.toggleGroup('CAJA Y BÓVEDA');
+      expect(shell.isGroupOpen('CAJA Y BÓVEDA')).toBe(true);
       expect(shell.isGroupOpen('CARTERA')).toBe(false);
 
       // Y nunca hay dos abiertas, sea cual sea el recorrido.
@@ -546,7 +571,7 @@ describe('AppShellComponent', () => {
       fixture.detectChanges();
       const shell = fixture.componentInstance;
       const cartera = shell.visibleNavGroups.find((grupo) => grupo.label === 'CARTERA')!;
-      const finanzas = shell.visibleNavGroups.find((grupo) => grupo.label === 'FINANZAS')!;
+      const caja = shell.visibleNavGroups.find((grupo) => grupo.label === 'CAJA Y BÓVEDA')!;
 
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/prestamos');
@@ -555,8 +580,32 @@ describe('AppShellComponent', () => {
       // Se marca dónde estás, pero el menú sigue cerrado: abrir es decisión
       // de quien lo usa.
       expect(shell.hasActiveItem(cartera)).toBe(true);
-      expect(shell.hasActiveItem(finanzas)).toBe(false);
+      expect(shell.hasActiveItem(caja)).toBe(false);
       expect(shell.isGroupOpen('CARTERA')).toBe(false);
+    });
+
+    it('marca un único grupo contable y conserva enlaces directos anteriores', async () => {
+      sessionValue = { ...shellSession,
+        permissions: [...shellSession.permissions, 'accounting.view'] } as Session;
+      const fixture = TestBed.createComponent(AppShellComponent);
+      fixture.detectChanges();
+      const shell = fixture.componentInstance;
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/contabilidad?tab=ESTADOS');
+      fixture.detectChanges();
+
+      const accounting = shell.visibleNavGroups.find((group) => group.label === 'CONTABILIDAD')!;
+      expect(accounting.items.length).toBe(4);
+      expect(accounting.items.filter((item) => shell.isItemActive(item)).map((item) => item.label))
+        .toEqual(['Consultas']);
+      expect(visit).toHaveBeenCalledWith(jasmine.objectContaining({
+        id: '/contabilidad?grupo=consultas', label: 'Consultas'
+      }));
+      shell.toggleGroup('CONTABILIDAD');
+      expect(shell.isGroupOpen('CONTABILIDAD')).toBeTrue();
+      await router.navigateByUrl('/contabilidad?tab=FISCAL');
+      expect(accounting.items.filter((item) => shell.isItemActive(item)).map((item) => item.label))
+        .toEqual(['Control y cierre']);
     });
   });
 
@@ -587,7 +636,7 @@ describe('AppShellComponent', () => {
     const rest = groups.slice(1).flatMap((group) => group.items.map((item) => item.label));
     expect(rest).not.toContain('Resumen');
     expect(rest).not.toContain('Mis tareas');
-    expect(rest).toContain('Caja y conciliación');
+    expect(rest).toContain('Caja');
     expect(fixture.componentInstance.contextParts).toEqual([
       { label: 'Sucursal', value: 'Sucursal Principal' },
       { label: 'Fecha operativa', value: jasmine.stringMatching(/17/) },
@@ -638,7 +687,7 @@ describe('AppShellComponent', () => {
 
   it('los enlaces con consulta se activan solo en su sección y las pantallas quedan en recientes', async () => {
     functionCode = 'CASH_OFFICER';
-    sessionValue = { ...shellSession, organization: { ...shellSession.organization, cashModuleEnabled: true }, permissions: ['dashboard.view', 'cash.view'] } as Session;
+    sessionValue = { ...shellSession, organization: { ...shellSession.organization, cashModuleEnabled: true }, permissions: ['dashboard.view', 'cash.view', 'cash.vault.manage'] } as Session;
     const fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
     const router = TestBed.inject(Router);
@@ -647,6 +696,10 @@ describe('AppShellComponent', () => {
     const items = fixture.componentInstance.visibleNavGroups[0].items;
     const active = items.filter((item) => fixture.componentInstance.isItemActive(item)).map((item) => item.label);
     expect(active).toEqual(['Bóveda']);
+    const cashGroup = fixture.componentInstance.visibleNavGroups
+      .find((group) => group.label === 'CAJA Y BÓVEDA')!;
+    expect(cashGroup.items.filter((item) => fixture.componentInstance.isItemActive(item)).map((item) => item.label))
+      .toEqual(['Bóveda y efectivo']);
     expect(visit).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'SCREEN', id: '/caja?vista=cash', label: 'Bóveda' }));
     fixture.componentInstance.toggleFavoriteScreen(new Event('click'), items[1]);
     expect(toggleFavorite).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'SCREEN', route: '/caja', label: 'Cajas' }));

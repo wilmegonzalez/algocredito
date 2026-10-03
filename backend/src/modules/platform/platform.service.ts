@@ -4,14 +4,15 @@ import { config } from '../../core/config/environment.js';
 import { APPLICATION_VERSION } from '../../core/config/runtime-info.js';
 import { AlgoBackCatalogService } from '../subscriptions/algoback/algoback-catalog.service.js';
 import type { CatalogProjection } from '../subscriptions/algoback/algoback-catalog.types.js';
+import { isCustomerSelectablePlan } from '../subscriptions/plan-catalog.contract.js';
 
 /*
  * Catálogo de venta tal como lo publica AlgoBack. Es solo lo que se ofrece:
  * `includedModules` no concede nada a nadie; los módulos de una empresa salen
  * de su entitlement confirmado.
  */
-function catalogPlansResponse(catalog: CatalogProjection) {
-  return catalog.plans.map((plan) => ({
+export function catalogPlansResponse(catalog: CatalogProjection) {
+  return catalog.plans.filter(plan => isCustomerSelectablePlan(plan.externalPlanCode)).map((plan) => ({
     id: plan.localPlanId,
     code: plan.localPlanCode,
     externalPlanCode: plan.externalPlanCode,

@@ -97,6 +97,48 @@ el estado confirmado de la suscripción conserva su procedencia remota.
 primer cargo después de confirmar tarjeta recurrente. Reutiliza la operación
 durable y la clave idempotente para cualquier reintento. La respuesta de
 billing indica `canChargeNow` solo antes de la primera fecha automática.
+La preparación local de un link PENDING sin ID ni intento de alta remoto no
+retira la prueba vigente si falla el precheck. Billing sincroniza diferencias
+de tarjeta/ciclo/fecha/importe confirmadas en #4 y cierra comandos de estado
+pendientes solo ante el estado remoto esperado. Matriz y alcance local:
+[billing-e2e-matrix.md](../backend/docs/integrations/billing-e2e-matrix.md).
+
+Schema 145 admite opcionalmente `internal_full` desde el mismo
+`GET /api/w/planes` y GET de suscripción: cero precios, seis módulos y cinco
+límites ilimitados. El entitlement confirmado usa los guards existentes.
+El catálogo público y las recomendaciones filtran el subconjunto comercial;
+los comandos de cliente rechazan seleccionar el interno y modificar/cobrar
+una suscripción interna. Billing expone `billingMode` para la presentación.
+`POST /internal/platform/tenants/:tenantId/subscription/algoback-link`
+reutiliza la autenticación M2M firmada para confirmar una suscripción ya real,
+verifica la identidad del cliente remoto y registra actor/motivo en transacción.
+No crea ni asigna el plan en AlgoBack. Contrato y pendientes del servidor externo:
+[algoback-internal-plan-design.md](../backend/docs/integrations/algoback-internal-plan-design.md).
+
+La sesión y `GET /api/subscription` incorporan `subscription.entitlements`
+versión 1, sin retirar los campos anteriores. `getEffectiveEntitlements`
+reutiliza la selección de autoridad de `refreshSubscriptionAccess`; módulos,
+recursos, asientos y originación consumen sus features/cupos. Los locks y conteos
+permanecen en backend. Angular usa `EntitlementsService`, con el catálogo tipado
+generado desde el contrato backend, y no recalcula acceso por precio o plan.
+Inventario, claves, fuentes, TTL, errores y pruebas:
+[effective-entitlements.md](../backend/docs/integrations/effective-entitlements.md).
+
+## Transporte HTTP y readiness de deployment
+
+Nginx posee HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy y
+Permissions-Policy en las respuestas públicas. En API oculta sus equivalentes
+upstream y emite una copia explícita; no hereda la CSP del frontend. El backend
+posee la CSP de cada documento API y los demás headers de Helmet; Nginx transmite
+esa CSP una sola vez y aplica fallback restrictivo sólo a errores sin upstream.
+Los locations API/interno deshabilitan gzip; estáticos conservan compresión.
+
+Update, status, verify y gate comparten el parser de health: HTTP 2xx y objeto
+JSON `status:"ok"`. Update espera systemd activo con presupuesto 90 s/intervalo
+2 s configurables; verificadores one-shot limitan la petición a 10 s. Rollback
+nunca revierte schema y sólo reactiva una versión compatible.
+Evidencia local y límites respecto al servidor:
+[production-operational-closure.md](../deployment/reports/production-operational-closure.md).
 
 ## Documentación profunda reutilizada
 

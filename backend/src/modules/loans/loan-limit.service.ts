@@ -1,3 +1,5 @@
+import { limitAllowsAdditional } from '../../shared/entitlements.contract.js';
+
 export type LoanLimitDecision =
   | { allowed: true }
   | {
@@ -29,7 +31,7 @@ export function evaluateLoanCreationLimit(input: {
   maxActiveLoans: number | null;
 }): LoanLimitDecision {
   if (input.subscriptionStatus === 'TRIALING') {
-    return input.activeLoans >= input.trialLoanLimit
+    return !limitAllowsAdditional(input.trialLoanLimit, input.activeLoans)
       ? {
           allowed: false,
           reason: 'TRIAL_ACTIVE_LIMIT',
@@ -39,14 +41,13 @@ export function evaluateLoanCreationLimit(input: {
       : { allowed: true };
   }
   if (
-    input.maxActiveLoans !== null
-    && input.activeLoans >= input.maxActiveLoans
+    !limitAllowsAdditional(input.maxActiveLoans, input.activeLoans)
   ) {
     return {
       allowed: false,
       reason: 'PLAN_ACTIVE_LIMIT',
       used: input.activeLoans,
-      limit: input.maxActiveLoans
+      limit: input.maxActiveLoans ?? 0
     };
   }
   return { allowed: true };

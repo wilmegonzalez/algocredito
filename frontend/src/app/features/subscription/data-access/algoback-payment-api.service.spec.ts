@@ -281,4 +281,19 @@ describe('AlgoBackPaymentApiService', () => {
       AlgoBackPaymentApiError, 'SESSION_EXPIRED'
     );
   });
+
+  it('no propaga PAN, CVC/CVV ni otros tokens sp_ en mensajes del proveedor', async () => {
+    service.setSession(session());
+    for (const message of ['PAN 4111111111111111 rechazado', 'CVC: 123 inválido',
+      'CVV=1234', 'sp_other_ephemeral_token']) {
+      fetchSpy.and.callFake(() => response({ success: false, message }, 403));
+      try {
+        await service.listPaymentMethods();
+        fail('debe rechazar el error remoto');
+      } catch (error) {
+        expect(error instanceof AlgoBackPaymentApiError).toBeTrue();
+        expect((error as AlgoBackPaymentApiError).providerMessage).toBeNull();
+      }
+    }
+  });
 });

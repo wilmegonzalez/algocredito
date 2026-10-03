@@ -5,6 +5,8 @@ import type { AlgoBackResponse } from './algoback.schemas.js';
 import type { RequestOperation } from './algoback.types.js';
 import { AlgoBackError } from './algoback.errors.js';
 import type { ExternalPlanCode } from './algoback-catalog.types.js';
+import { isCustomerSelectablePlan, subscriptionBillingMode } from '../plan-catalog.contract.js';
+import type { ExternalCommercialPlanCode } from '../plan-catalog.contract.js';
 
 export const provisioningRepository = repository;
 
@@ -158,7 +160,7 @@ export async function conflictingFirstCharge(client:PoolClient,input:{
 
 export async function planIntent(client: PoolClient, input: {
   tenantId: string; localPlanId: string; cycle: 'MONTHLY' | 'YEARLY';
-}): Promise<{externalPlan:ExternalPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string}> {
+}): Promise<{externalPlan:ExternalCommercialPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string}> {
   const result=await client.query<{
     externalPlan:ExternalPlanCode; trialEndsOn:string|null;
   }>(
@@ -172,6 +174,9 @@ export async function planIntent(client: PoolClient, input: {
   );
   const row=result.rows[0];
   if (!row) throw new Error('ALGOBACK_PLAN_MAPPING_NOT_FOUND');
+  if (!isCustomerSelectablePlan(row.externalPlan)) {
+    throw new AlgoBackError('CONTRACT', 'ALGOBACK_PLAN_ADMIN_ONLY');
+  }
   if (!row.trialEndsOn) throw new Error('ALGOBACK_FIRST_CHARGE_DATE_REQUIRED');
   return {externalPlan:row.externalPlan,
     externalCycle:input.cycle==='MONTHLY'?'mensual':'anual',firstChargeOn:row.trialEndsOn};
@@ -267,7 +272,15 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
     `UPDATE algoback_subscription_links SET external_status=$2,requested_plan=$3::varchar,
        requested_cycle=$4::varchar,external_amount=$5,external_currency=$6,next_billing_on=$7,
        masked_recurring_card=$8::varchar,last_synced_at=CURRENT_TIMESTAMP,last_error_code=NULL,
-       provisioning_status=CASE WHEN provisioning_status='PAYMENT_SETUP_PENDING'
+       last_stage=CASE
+         WHEN last_stage='STATE_ACTIVAR_PENDING' AND $2::varchar='activa'
+           THEN 'SUBSCRIPTION_SYNCED'
+         WHEN last_stage='STATE_SUSPENDER_PENDING' AND $2::varchar='suspendida'
+           THEN 'SUBSCRIPTION_SYNCED'
+         WHEN last_stage='STATE_CANCELAR_PENDING' AND $2::varchar IN ('cancelada_pendiente','cancelada')
+           THEN 'SUBSCRIPTION_SYNCED'
+         ELSE last_stage END,
+       provisioning_status=CASE WHEN $10::boolean THEN 'READY' WHEN provisioning_status='PAYMENT_SETUP_PENDING'
          AND $8::varchar IS NOT NULL THEN 'READY' ELSE provisioning_status END,
        pending_plan=CASE WHEN pending_plan=$3::varchar AND pending_cycle=$4::varchar THEN NULL ELSE pending_plan END,
        pending_cycle=CASE WHEN pending_plan=$3::varchar AND pending_cycle=$4::varchar THEN NULL ELSE pending_cycle END,
@@ -275,7 +288,7 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
      WHERE tenant_id=$1 AND algoback_subscription_id=$9 RETURNING id`,
     [input.tenantId,input.data.estado,input.data.plan,input.data.ciclo,input.data.monto,
       input.data.moneda,input.data.proximo_cobro,input.data.tarjeta_recurrente ?? null,
-      input.data.suscripcion_id]
+      input.data.suscripcion_id,subscriptionBillingMode(input.data.plan)==='INTERNAL']
   );
   if (!result.rowCount) throw new Error('ALGOBACK_SUBSCRIPTION_ID_MISMATCH');
   await client.query(

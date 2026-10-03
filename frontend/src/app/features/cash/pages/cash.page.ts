@@ -14,9 +14,19 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OperationalContextService } from '../../../core/operational-context.service';
 import { ActivatedRoute, Router } from '@angular/router';
+import type { LucideIconInput } from '@lucide/angular';
+import {
+  LucideCalendarClock as CalendarClock,
+  LucideCreditCard as CreditCard,
+  LucideScale as Scale,
+  LucideSettings2 as Settings2,
+  LucideVault as Vault
+} from '@lucide/angular';
+import { IconComponent } from '../../../shared/ui/icon.component';
 import { CashOverviewFacade } from '../application/cash-overview.facade';
 import { CashSessionWorkflowFacade } from '../application/cash-session-workflow.facade';
 import { CashVaultFacade } from '../application/cash-vault.facade';
+import { CASH_GROUPS, cashGroupForSection, type CashWorkspaceSection } from '../domain/cash-navigation';
 import { CashActionDialogComponent } from '../components/cash-action-dialog.component';
 import {
   CashCashierTransferDialogComponent
@@ -66,6 +76,7 @@ import type {
   standalone: true,
   imports: [
     PageHeaderComponent,
+    IconComponent,
     CashOverviewComponent,
     CashCashiersComponent,
     CashOfficersComponent,
@@ -117,24 +128,31 @@ export class CashPage implements OnInit {
   private readonly loadedSections = new Set<CashWorkspaceSection>();
   activeSection: CashWorkspaceSection = 'operation';
 
+  get activeGroup() { return cashGroupForSection(this.activeSection) ?? CASH_GROUPS[0]; }
+
+  get groupSections(): readonly CashWorkspaceNavigationItem[] {
+    const group = this.activeGroup;
+    return this.sections.filter((section) => group.sections.some((id) => id === section.id));
+  }
+
   get sections(): readonly CashWorkspaceNavigationItem[] {
     const sections: CashWorkspaceNavigationItem[] = [
-      { id: 'operation', label: 'Operación', description: 'Caja actual y acciones del día', visible: true },
-      { id: 'sessions', label: 'Jornadas', description: 'Aperturas, cierres e historial', visible: true },
+      { id: 'operation', label: 'Operación', description: 'Caja actual y acciones del día', icon: CreditCard, visible: true },
+      { id: 'sessions', label: 'Jornadas', description: 'Aperturas, cierres e historial', icon: CalendarClock, visible: true },
       {
-        id: 'reconciliation', label: 'Conciliación', description: 'Arqueos y diferencias',
+        id: 'reconciliation', label: 'Conciliación', description: 'Arqueos y diferencias', icon: Scale,
         visible: this.overview.canRequestAudits || this.overview.canResolveAudits
           || this.overview.canReviewDifferences || this.overview.canApproveDifferences
           || this.overview.canCloseDifferences
       },
       {
-        id: 'cash', label: 'Efectivo', description: 'Bóveda, custodia y transferencias',
+        id: 'cash', label: 'Efectivo', description: 'Bóveda, custodia y transferencias', icon: Vault,
         visible: this.vault.canManageVault || this.vault.canOpenCustody
           || this.overview.canRequestTransfers || this.overview.canApproveTransfers
           || this.vault.pendingToConfirm.length > 0 || this.vault.pendingSent.length > 0
       },
       {
-        id: 'administration', label: 'Administración', description: 'Cajas, personal y límites',
+        id: 'administration', label: 'Administración', description: 'Cajas, personal y límites', icon: Settings2,
         visible: this.overview.canManage || this.overview.canManageCashiers
           || this.overview.canManageOfficers || this.overview.canManageLimits
           || this.overview.canApproveLimitExceptions
@@ -172,7 +190,11 @@ export class CashPage implements OnInit {
     ).subscribe((params) => {
       const requested = params.get('vista') as CashWorkspaceSection | null;
       const permitted = this.sections.some((section) => section.id === requested);
-      this.activateSection(permitted && requested ? requested : 'operation');
+      const requestedGroup = CASH_GROUPS.find((group) => group.id === params.get('grupo'));
+      const defaultSection = requestedGroup?.defaultSection ?? 'operation';
+      const nextSection = permitted && requested ? requested
+        : this.sections.some((section) => section.id === defaultSection) ? defaultSection : 'operation';
+      this.activateSection(nextSection);
       this.openDeepLink(params.get('sesion'), params.get('diferencia'), params.get('entrega'));
       // «Traspasos» del menú: misma sección de efectivo, desplazada a los traslados.
       if (params.get('foco') === 'traslados') {
@@ -204,11 +226,13 @@ export class CashPage implements OnInit {
 
   selectSection(section: CashWorkspaceSection): void {
     if (!this.sections.some((item) => item.id === section)) return;
+    const group = cashGroupForSection(section);
+    if (!group) return;
     this.activateSection(section);
-    void this.router.navigate([], {
-      relativeTo: this.route,
+    void this.router.navigate(['/caja'], {
       // Al cambiar de sección a mano, los enlaces profundos ya cumplieron.
-      queryParams: { vista: section === 'operation' ? null : section, foco: null, sesion: null, diferencia: null, entrega: null },
+      queryParams: { grupo: group.id, vista: section === 'operation' ? null : section,
+        foco: null, sesion: null, diferencia: null, entrega: null },
       queryParamsHandling: 'merge'
     });
   }
@@ -515,16 +539,10 @@ export class CashPage implements OnInit {
   }
 }
 
-type CashWorkspaceSection =
-  | 'operation'
-  | 'sessions'
-  | 'reconciliation'
-  | 'cash'
-  | 'administration';
-
 interface CashWorkspaceNavigationItem {
   id: CashWorkspaceSection;
   label: string;
   description: string;
+  icon: LucideIconInput;
   visible: boolean;
 }

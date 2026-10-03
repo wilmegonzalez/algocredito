@@ -13,6 +13,8 @@ source "$SCRIPT_DIR/lib/identity.sh"
 source "$SCRIPT_DIR/lib/layout.sh"
 # shellcheck source=lib/release.sh
 source "$SCRIPT_DIR/lib/release.sh"
+# shellcheck source=components/backend.sh
+source "$SCRIPT_DIR/components/backend.sh"
 
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
 EXPECTED_NODE_MAJOR="${EXPECTED_NODE_MAJOR:-$(cat $APP_ETC_DIR/node-major 2>/dev/null || printf '24')}"
@@ -296,8 +298,7 @@ verify_backend() {
     fail "Backend expuesto públicamente en puerto ${PORT:-3000}."
   fi
 
-  curl --silent --show-error --fail \
-    "http://127.0.0.1:${PORT:-3000}/api/health" >/dev/null \
+  backend_health_request_is_ready "http://127.0.0.1:${PORT:-3000}/api/health" \
     || fail "Healthcheck directo falló."
 
   domain="$(node -e 'console.log(new URL(process.env.WEB_URL).hostname)')"
@@ -306,9 +307,8 @@ verify_backend() {
     'console.log(new URL(process.env.FRONTEND_API_BASE_URL).hostname)')"
   tls_options=()
   [[ "${VERIFY_TLS_INSECURE:-false}" == "true" ]] && tls_options+=(--insecure)
-  curl --silent --show-error --fail "${tls_options[@]}" \
-    --resolve "$api_domain:443:127.0.0.1" \
-    "https://$api_domain/api/health" >/dev/null \
+  backend_health_request_is_ready "https://$api_domain/api/health" \
+    "${tls_options[@]}" --resolve "$api_domain:443:127.0.0.1" \
     || fail "Healthcheck HTTPS por Nginx falló."
 
   curl --silent --show-error --fail \

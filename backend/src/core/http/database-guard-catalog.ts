@@ -11,6 +11,8 @@
  * nunca se filtra el texto crudo de la base.
  */
 export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
+  INTERNAL_FULL_STORE_FORBIDDEN: 'El acceso interno no puede publicarse como producto de tienda.',
+  INTERNAL_FULL_REMOTE_REQUIRED: 'El acceso interno requiere una suscripción real confirmada con AlgoBack.',
   TENANT_IDENTITY_LOCKED_133: 'La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.',
   // --- Jornadas, cierres y movimientos ------------------------------------
   CASH_SESSION_IMMUTABLE: 'La jornada de caja ya no admite cambios.',
@@ -138,3 +140,4 @@ export function databaseGuardMessage(code: string): string {
   return DATABASE_GUARD_MESSAGES[code]
     ?? 'La operación no está permitida en el estado actual del registro.';
 }
+// Internal plans are remote subscriptions, never local/store products.

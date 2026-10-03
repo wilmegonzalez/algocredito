@@ -13,6 +13,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   testMatch: /.*\.e2e\.ts/,
+  // Billing con simulador contractual usa su harness y configuración aislados.
+  testIgnore: '**/billing/**',
   // En serie: comparten la misma base y el mismo servidor.
   workers: 1,
   fullyParallel: false,

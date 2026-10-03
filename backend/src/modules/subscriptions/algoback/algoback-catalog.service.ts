@@ -6,6 +6,7 @@ import * as persistence from './algoback-catalog.repository.js';
 import type { CatalogFreshness, CatalogProjection, EntitlementSnapshot } from './algoback-catalog.types.js';
 import { AlgoBackError, normalizeAlgoBackError } from './algoback.errors.js';
 import { configuredAlgoBackClient } from './algoback.service.js';
+import { EXTERNAL_PLAN_CODES } from '../plan-catalog.contract.js';
 
 const SYSTEM_CATALOG_CONTEXT='00000000-0000-4000-8000-000000000000';
 const CATALOG_JOIN_POLL_MS=200;
@@ -161,7 +162,8 @@ export class AlgoBackCatalogService {
         plans:normalized.plans
       });
       const saved=await this.read();
-      if (saved.plans.length!==4) {
+      if (saved.plans.length!==normalized.plans.length
+          || EXTERNAL_PLAN_CODES.some(code => !saved.plans.some(plan => plan.externalPlanCode === code))) {
         throw new AlgoBackError('CONTRACT','ALGOBACK_PLAN_MAPPING_INCOMPLETE');
       }
       return saved;

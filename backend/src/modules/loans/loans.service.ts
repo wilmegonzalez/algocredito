@@ -64,8 +64,7 @@ import {
   settledLateFeeByInstallment,
   withPublicLateFee
 } from './late-fee.repository.js';
-import { currentEntitlement } from '../subscriptions/algoback/algoback-catalog.repository.js';
-import { entitlementAllowsWrites } from '../subscriptions/algoback/algoback-catalog.service.js';
+import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 
 /*
  * Por qué se encuentra un préstamo al cobrar: número, nombre o documento
@@ -916,61 +915,20 @@ export const postLoans: RequestHandler = async (req, res, next) => {
        * dos. La segunda sentencia sí toma instantánea nueva, ya con lo que
        * la otra transacción confirmó.
        */
-      const allowance = config.DEPLOYMENT.subscriptionsEnabled
-        ? await (async () => {
-          const suscripcion = await client.query(
-            `SELECT s.status, s.billing_authority, s.trial_loan_limit, p.max_active_loans,
-                    CASE
-                      WHEN s.status = 'TRIALING' AND s.trial_ends_at > CURRENT_TIMESTAMP THEN true
-                      WHEN s.status = 'ACTIVE' AND p.price_monthly > 0
-                        AND (s.current_period_ends_at IS NULL OR s.current_period_ends_at > CURRENT_TIMESTAMP)
-                        THEN true
-                      ELSE false
-                    END AS can_write
-             FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-             WHERE s.tenant_id = $1 FOR UPDATE OF s`,
-            [auth.tenantId]
-          );
-          if (!suscripcion.rows[0]) return suscripcion;
-          const conteos = await client.query(
-            `SELECT (SELECT COUNT(*)::int
-                       FROM loans
-                      WHERE tenant_id = $1
-                        AND status IN (${LIVE_LOAN_STATUSES_SQL})) AS active_count`,
-            [auth.tenantId]
-          );
-          if (suscripcion.rows[0].billing_authority === 'ALGOBACK') {
-            const external = await currentEntitlement(client, auth.tenantId);
-            return {
-              rows: [{
-                status: 'ACTIVE',
-                trial_loan_limit: 0,
-                max_active_loans: external?.maxActiveLoans ?? 0,
-                can_write: Boolean(external && entitlementAllowsWrites(external)),
-                ...conteos.rows[0]
-              }]
-            };
-          }
-          const simulation = devSimulation(auth.tenantId);
-          return {
-            rows: [{ ...suscripcion.rows[0], ...conteos.rows[0],
-              ...(simulation ? {
-                status: simulation.status,
-                max_active_loans: simulation.limits.loans,
-                can_write: simulation.status === 'ACTIVE',
-                active_count: Math.max(conteos.rows[0].active_count, simulation.usage.loans)
-              } : {}) }]
-          };
-        })()
-        : {
-          rows: [{
-            status: 'ACTIVE',
-            trial_loan_limit: 0,
-            max_active_loans: null,
-            can_write: true,
-            active_count: 0
-          }]
-        };
+      // Subscription lock precedes both resolution and the live-loan count.
+      if (config.DEPLOYMENT.subscriptionsEnabled) {
+        await client.query('SELECT id FROM subscriptions WHERE tenant_id=$1 FOR UPDATE', [auth.tenantId]);
+      }
+      const effective = await getEffectiveEntitlements(client, auth.tenantId);
+      const counted = await client.query<{ active_count: number }>(
+        `SELECT COUNT(*)::int AS active_count FROM loans WHERE tenant_id=$1
+          AND status IN (${LIVE_LOAN_STATUSES_SQL})`, [auth.tenantId]);
+      const simulation = devSimulation(auth.tenantId);
+      const allowance = { rows: [{ status: effective.scope === 'TRIAL' ? 'TRIALING' : 'ACTIVE',
+        trial_loan_limit: effective.limits.activeLoans ?? 0,
+        max_active_loans: effective.limits.activeLoans,
+        can_write: effective.canWrite,
+        active_count: Math.max(Number(counted.rows[0]?.active_count ?? 0), simulation?.usage.loans ?? 0) }] };
       const entitlement = allowance.rows[0];
       if (!entitlement?.can_write) {
         return { error: 'SUBSCRIPTION_INACTIVE' } as const;

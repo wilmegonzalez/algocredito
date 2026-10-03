@@ -1,6 +1,6 @@
 <app-page-header
   eyebrow="CONTROL OPERATIVO"
-  title="Caja y conciliación"
+  [title]="activeGroup.title"
   [description]="activeSectionDescription">
   @if (activeSection === 'administration' && overview.canManage) {
     <button class="button secondary" type="button" (click)="overview.openSettings()">Configurar caja</button>
@@ -10,8 +10,9 @@
   </button>
 </app-page-header>
 
+@if (groupSections.length > 1) {
 <nav class="workspace-navigation" aria-label="Secciones de caja" role="tablist">
-  @for (section of sections; track section.id) {
+  @for (section of groupSections; track section.id) {
     <button
       type="button"
       role="tab"
@@ -21,17 +22,19 @@
       [class.active]="activeSection === section.id"
       (click)="selectSection(section.id)"
     >
-      <strong>{{ section.label }}</strong>
+      <strong><lucide-icon [img]="section.icon" [size]="16" /> {{ section.label }}</strong>
       <small>{{ section.description }}</small>
     </button>
   }
 </nav>
+}
 
 <main
   class="cash-workspace"
-  role="tabpanel"
+  [attr.role]="groupSections.length > 1 ? 'tabpanel' : 'region'"
   [id]="'cash-panel-' + activeSection"
-  [attr.aria-labelledby]="'cash-tab-' + activeSection"
+  [attr.aria-labelledby]="groupSections.length > 1 ? 'cash-tab-' + activeSection : null"
+  [attr.aria-label]="groupSections.length === 1 ? activeGroup.title : null"
   [attr.data-section]="activeSection"
 >
   @if (activeSection === 'administration') {

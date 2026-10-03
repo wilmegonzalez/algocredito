@@ -1,0 +1,292 @@
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import pg from 'pg';
+import { openSidebarLink } from '../navigation';
+
+const work = process.env.BILLING_E2E_WORK;
+if (!work?.startsWith('/tmp/algocredito-billing-e2e.')) throw new Error('Use el harness local aislado.');
+const ready: { uiOrigin: string; cardOrigin: string; tenantId: string; username: string; password: string } =
+  JSON.parse(readFileSync(resolve(work, 'ready.json'), 'utf8'));
+type Card = { id: number; marca: string; ultimos_4: string; predeterminado: boolean; verificado?: boolean };
+type State = { cards: Card[]; subscription: null | { estado: string; plan: string; ciclo: string; proximo_cobro: string };
+  records: { method: string; path: string; bodyKeys: string[]; hmacValid?: boolean }[];
+  fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
+  expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
+  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean };
+const read = (): State => JSON.parse(readFileSync(resolve(work!, 'state.json'), 'utf8'));
+const update = (input: Partial<State>) => writeFileSync(resolve(work!, 'state.json'),
+  JSON.stringify({ ...read(), ...input }), { mode: 0o600 });
+const card: Card = { id: 31, marca: 'visa', ultimos_4: '0747', predeterminado: true };
+let context: BrowserContext, page: Page;
+let subscriptionPosts: { hasDpop: boolean; hasCredentials: boolean; bodyKeys: string[]; containsCard: boolean }[] = [];
+let paymentPosts: { hasDpop: boolean; hasS2s: boolean; hasCookie: boolean; bodyKeys: string[] }[] = [];
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async ({ browser }) => {
+  context = await browser.newContext({ ignoreHTTPSErrors: true, storageState: undefined });
+  page = await context.newPage();
+  // Only metadata; never retain token/header/body values in test artifacts.
+  page.on('request', request => {
+    const headers = request.headers();
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/subscription/') && request.method() === 'POST') {
+      const body = request.postDataJSON() ?? {};
+      subscriptionPosts.push({ hasDpop: Boolean(headers['dpop']), hasCredentials: Boolean(headers['authorization']),
+        bodyKeys: Object.keys(body), containsCard: Object.keys(body).some(key => /cardNumber|cvc|expiration/.test(key)) });
+    }
+    if (path === '/pago-externo/metodos-pago' && request.method() === 'POST') {
+      paymentPosts.push({ hasDpop: Boolean(headers['dpop']), hasS2s: Boolean(headers['x-firma'] || headers['x-api-key']),
+        hasCookie: Boolean(headers['cookie']), bodyKeys: Object.keys(request.postDataJSON() ?? {}) });
+    }
+  });
+  await page.goto(`${ready.uiOrigin}/acceso`);
+  await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.username);
+  await page.getByLabel(/^Contraseña/i).fill(ready.password);
+  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.waitForURL(/\/inicio/);
+});
+test.afterAll(async () => { await context?.close(); });
+
+async function billing() {
+  // Preserve the live rotating/DPoP-bound session; full reloads would create
+  // unnecessary auth refreshes and exhaust the unchanged rate limit.
+  await openSidebarLink(page, /^Resumen$/);
+  await openSidebarLink(page, /^Suscripción$/);
+  await expect(page.getByRole('heading', { name: 'Suscripción', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Administrar método de pago', exact: true })).toBeVisible();
+}
+async function open() {
+  await page.getByRole('button', { name: 'Administrar método de pago', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Métodos de pago' })).toBeVisible();
+  await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
+}
+async function close() { await page.getByRole('dialog', { name: 'Métodos de pago' }).getByRole('button', { name: 'Cerrar', exact: true }).first().click(); }
+async function enterCard() {
+  await page.getByRole('dialog').getByRole('button', { name: 'Agregar tarjeta', exact: true }).click();
+  await page.getByLabel('Número de tarjeta', { exact: true }).fill('4111111111111111');
+  await page.getByLabel('Expiración', { exact: true }).fill('12/99');
+  await page.getByLabel('CVC', { exact: true }).fill('123');
+  await page.getByLabel('Nombre del tarjetahabiente', { exact: true }).fill('Persona Prueba');
+  await page.getByRole('button', { name: 'Verificar tarjeta', exact: true }).click();
+}
+async function selectPlan(name = 'Esencial') {
+  const offer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  await offer.getByRole('button', { name: 'Elegir plan', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar cambio', exact: true }).click();
+}
+function noTechnicalText(text: string) { expect(text).not.toMatch(/TENANT_CREATED|PAYMENT_SETUP_PENDING|\bREADY\b|RECONCILIATION_REQUIRED/); }
+
+test('A/H: prueba sin tarjeta ni contrato no ofrece cancelar/elegir', async () => {
+  await billing(); await open();
+  await expect(page.getByText('No tienes métodos de pago registrados.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+  await close();
+  for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
+  noTechnicalText(await page.locator('main').innerText());
+});
+
+for (const entry of [
+  { id: 'B/D', cards: [card], expected: 'Predeterminada' },
+  { id: 'C/E', cards: [{ ...card, predeterminado: false }, { ...card, id: 32, ultimos_4: '4242', predeterminado: false }], expected: 'Activa' },
+  { id: 'G', cards: [{ ...card, verificado: false }], expected: 'Predeterminada' }
+]) test(`${entry.id}: muestra tarjetas reales del simulador, sin default/verificado no inventa bloqueo`, async () => {
+  update({ cards: entry.cards }); await billing(); await open();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(entry.expected, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('No tienes métodos de pago registrados.')).toHaveCount(0);
+  await close(); await expect(page.getByRole('button', { name: 'Elegir plan', exact: true }).first()).toBeEnabled();
+});
+
+test('F: lista no vacía habilita UX, #21 vencida bloquea #2 server-side', async () => {
+  update({ cards: [card], expiredCard: true }); await billing(); await open(); await close();
+  const before = read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST').length;
+  await selectPlan();
+  await expect(page.getByText('Agrega una tarjeta activa y vigente antes de contratar el plan.')).toBeVisible();
+  expect(read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST')).toHaveLength(before);
+  expect(read().subscription).toBeNull(); update({ expiredCard: false });
+});
+
+test('C/D/E: seleccionar entre varias tarjetas actualiza predeterminada en AlgoBack', async () => {
+  update({ cards: [{ ...card, predeterminado: false },
+    { ...card, id: 32, ultimos_4: '4242', predeterminado: false }] });
+  await billing(); await open();
+  await page.getByRole('dialog').getByRole('button', { name: 'Usar esta', exact: true }).last().click();
+  await expect(page.getByRole('dialog').getByText('Predeterminada', { exact: true })).toBeVisible();
+  expect(read().cards.find(method => method.predeterminado)?.id).toBe(32);
+  await close();
+});
+
+for (const fault of [
+  { id: '401/sp expirado', status: 401 }, { id: '403', status: 403 }, { id: '409', status: 409 },
+  { id: '402', status: 402 }, { id: '429', status: 429 }, { id: '500', status: 500 },
+  { id: 'malformada', malformed: true }
+]) test(`red #13 ${fault.id}: error visible, termina loading y permite sesión nueva`, async () => {
+  update({ cards: [card], fault: { path: '/pago-externo/metodos-pago', status: fault.status, malformed: fault.malformed } });
+  await billing(); await open();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  if (fault.status === 401) {
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).first()).toBeEnabled();
+  } else await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
+  await expect(page.getByText('No tienes métodos de pago registrados.')).toHaveCount(0);
+  await close(); update({ fault: undefined }); await open();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible(); await close();
+});
+
+test('timeout browser #13: aborta en 15s y se recupera sin asumir éxito', async () => {
+  update({ fault: { path: '/pago-externo/metodos-pago', delayMs: 16_000 } });
+  await billing(); await page.getByRole('button', { name: 'Administrar método de pago', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/tardó demasiado/, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
+  await close(); update({ fault: undefined });
+});
+
+test('Q: borrar una entre varias conserva la otra y confirma la lista remota', async () => {
+  update({ cards: [card, { ...card, id: 32, ultimos_4: '4242', predeterminado: false }] });
+  await billing(); await open();
+  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
+  await expect(page.getByText('Método de pago eliminado')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 4242')).toHaveCount(0);
+  expect(read().cards).toEqual([card]); await close();
+  await expect(page.getByRole('button', { name: 'Elegir plan', exact: true }).first()).toBeEnabled();
+});
+
+test('R: borrar última tarjeta en trial usa sesión nueva y deja selección bloqueada', async () => {
+  update({ cards: [card] }); await billing(); await open();
+  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
+  await expect(page.getByText('Método de pago eliminado')).toBeVisible();
+  expect(read().cards).toEqual([]); await close();
+  await expect(page.getByRole('button', { name: 'Elegir plan', exact: true }).first()).toBeDisabled();
+});
+
+test('S: TARJETA_EN_USO no borra ni inventa éxito', async () => {
+  update({ cards: [card], deleteBlocked: 'TARJETA_EN_USO' }); await billing(); await open();
+  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
+  await expect(page.getByText('Agrega otra tarjeta antes de retirar esta.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Agregar otra tarjeta', exact: true })).toBeVisible();
+  expect(read().cards).toHaveLength(1); await close(); update({ deleteBlocked: undefined });
+});
+
+test('alta directa: PAN/CVC solo Browser→simulador, predeterminada y limpieza', async () => {
+  update({ cards: [], threeDs: undefined }); await billing(); await open(); await enterCard();
+  await expect(page.getByText('Tarjeta verificada', { exact: true })).toBeVisible();
+  expect(read().cards[0].predeterminado).toBe(true);
+  await close();
+  expect(paymentPosts.at(-1)).toEqual({ hasDpop: false, hasS2s: false, hasCookie: false,
+    bodyKeys: ['cardNumber', 'expiration', 'cvc', 'nombreTarjetahabiente', 'marcarPredeterminado', 'browserInfo'] });
+});
+
+test('T/V: method→challenge pendiente; sesión expira, limpia iframe y deja reintentar', async () => {
+  update({ cards: [], threeDs: 'pending', shortSession: true }); await billing(); await open(); await enterCard();
+  await expect(page.getByText('No se completó la verificación', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/sesión expiró/);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(read().cards).toHaveLength(0); await close(); update({ shortSession: false });
+});
+
+test('V: 3DS rechazado no crea ni selecciona método', async () => {
+  update({ cards: [], threeDs: 'reject' }); await billing(); await open(); await enterCard();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/fue rechazada/);
+  expect(read().cards).toHaveLength(0); await close();
+});
+
+test('T/U: 3DS aprobado crea y marca nueva tarjeta, sin duplicar continuar', async () => {
+  update({ cards: [], threeDs: 'approve' }); await billing(); await open();
+  const before = read().records.filter(item => item.path.endsWith('/continuar')).length;
+  await enterCard(); await expect(page.getByText('Tarjeta verificada', { exact: true })).toBeVisible();
+  expect(read().cards).toEqual([{ id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: true }]);
+  expect(read().records.filter(item => item.path.endsWith('/continuar'))).toHaveLength(before + 1);
+  await close(); update({ threeDs: undefined });
+});
+
+test('flujo #21→#2→#4: alta real de proyección, estado activo y auditoría', async () => {
+  await billing(); await open(); await close(); await selectPlan();
+  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
+  expect(read().subscription?.estado).toBe('activa');
+  const records = read().records;
+  const createIndex = records.findIndex(item => item.path === '/api/w/suscripciones' && item.method === 'POST');
+  expect(records.slice(0, createIndex).some(item => item.path === '/api/w/clientes/71001/metodo-pago')).toBe(true);
+  expect(records[createIndex].bodyKeys.sort()).toEqual(['ciclo', 'fecha_primer_cobro', 'plan', 'referencia_externa', 'tenant_id']);
+  noTechnicalText(await page.locator('main').innerText());
+});
+
+test('P: cambia plan y ciclo, entitlement se confirma con GET', async () => {
+  await open(); await close(); await page.getByRole('button', { name: 'Anual', exact: true }).click();
+  await selectPlan('Profesional');
+  await expect(page.locator('.current-plan').getByRole('heading', { name: 'Profesional', exact: true })).toBeVisible();
+  expect(read().subscription?.plan).toBe('profesional'); expect(read().subscription?.ciclo).toBe('anual');
+});
+
+test('N: primer cobro sintético 402 no se presenta como aprobado', async () => {
+  await expect(page.getByRole('button', { name: 'Pagar ahora', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pagar ahora', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar cobro', exact: true }).click();
+  await expect(page.getByText('Tarjeta de prueba rechazada.')).toBeVisible();
+  await expect(page.getByText('Cobro aprobado.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Intentos fallidos: 1 de 5/)).toBeVisible();
+});
+
+test('J/O: cancelar renovación y reactivar usan estados confirmados', async () => {
+  await page.getByRole('button', { name: 'Cancelar renovación', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Solicitar cancelación', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+  expect(read().subscription?.estado).toBe('cancelada_pendiente');
+  await page.getByRole('button', { name: 'Reactivar suscripción', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reactivar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
+  expect(read().subscription?.estado).toBe('activa');
+});
+
+for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
+  test(`K/L/M: ${estado} no ofrece cancelar ni elegir; respeta modo consulta`, async () => {
+    update({ subscription: { ...read().subscription!, estado } }); await billing();
+    await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+    await expect(page.getByText('Tu espacio está en modo de solo consulta')).toBeVisible();
+    for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
+    if (estado === 'suspendida') await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
+    noTechnicalText(await page.locator('main').innerText());
+  });
+
+test('seguridad: DPoP/HMAC presentes, sp_ no persiste y administración inaccesible', async () => {
+  expect(subscriptionPosts.length).toBeGreaterThan(5);
+  expect(subscriptionPosts.every(item => item.hasDpop && item.hasCredentials && !item.containsCard)).toBe(true);
+  expect(read().records.filter(item => item.path.startsWith('/api/w/')).every(item => item.hmacValid)).toBe(true);
+  const persisted = await page.evaluate(() => [localStorage, sessionStorage].flatMap(storage =>
+    Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)!) ?? '')).join(' '));
+  expect(persisted).not.toContain('sp_local_'); expect(persisted).not.toContain('4111111111111111');
+  const denied = await context.request.post(`${ready.uiOrigin}/internal/platform/tenants/${ready.tenantId}/subscription/algoback-link`,
+    { data: { externalSubscriptionId: 72001, reason: 'Browser must not administer' } });
+  expect([401, 403, 404]).toContain(denied.status());
+  const dbUrl = JSON.parse(readFileSync(resolve(work!, 'database.json'), 'utf8')).url;
+  const pool = new pg.Pool({ connectionString: dbUrl });
+  const sql = await pool.connect();
+  try {
+    await sql.query('BEGIN'); await sql.query("SELECT set_config('app.tenant_id',$1,true)", [ready.tenantId]);
+    const events = await sql.query('SELECT action,metadata FROM audit_logs WHERE tenant_id=$1', [ready.tenantId]);
+    expect(events.rows.some(row => row.action === 'ALGOBACK_SUBSCRIPTION_CREATED')).toBe(true);
+    expect(events.rows.some(row => row.action === 'ALGOBACK_CANCELLATION_REQUESTED')).toBe(true);
+    expect(events.rows.some(row => row.action === 'ALGOBACK_SUBSCRIPTION_ACTIVATED')).toBe(true);
+    const audit = JSON.stringify(events.rows);
+    expect(audit).not.toContain('sp_local_'); expect(audit).not.toContain('4111111111111111'); expect(audit).not.toContain('"cvc"');
+    await sql.query('ROLLBACK');
+  } finally { sql.release(); await pool.end(); }
+});
+
+test('sesión AlgoCrédito vencida: vuelve a acceso sin dejar loading permanente', async () => {
+  const dbUrl = JSON.parse(readFileSync(resolve(work!, 'database.json'), 'utf8')).url;
+  const pool = new pg.Pool({ connectionString: dbUrl });
+  const sql = await pool.connect();
+  try {
+    await sql.query('BEGIN'); await sql.query("SELECT set_config('app.tenant_id',$1,true)", [ready.tenantId]);
+    await sql.query('UPDATE auth_sessions SET expires_at=now()-interval \'1 second\',refresh_expires_at=now()-interval \'1 second\' WHERE tenant_id=$1', [ready.tenantId]);
+    await sql.query('COMMIT');
+  } finally { sql.release(); await pool.end(); }
+  await page.goto(`${ready.uiOrigin}/suscripcion`);
+  await expect(page).toHaveURL(/\/acceso/);
+  await expect(page.getByRole('button', { name: /Entrar a mi cuenta/ })).toBeVisible();
+});

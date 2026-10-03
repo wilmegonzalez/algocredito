@@ -3,7 +3,7 @@ import type { AlgoBackResponse } from './algoback.schemas.js';
 import type { ExternalPlanCode } from './algoback-catalog.types.js';
 import type { ModuleKey } from '../plan-limits.service.js';
 import { AlgoBackError } from './algoback.errors.js';
-import { EXTERNAL_PLAN_CODES, INCLUDED_FEATURES_BY_EXTERNAL_PLAN } from '../plan-catalog.contract.js';
+import { EXTERNAL_PLAN_CODES, EXTERNAL_SUBSCRIPTION_PLAN_CODES, INTERNAL_FULL_PLAN, INCLUDED_FEATURES_BY_EXTERNAL_PLAN } from '../plan-catalog.contract.js';
 
 /**
  * Un plan tal como lo publica AlgoBack en GET /api/w/planes (ya validado).
@@ -37,7 +37,7 @@ export interface InternalCatalogPlan {
   modulos: readonly ModuleKey[];
 }
 
-const ORDER: readonly ExternalPlanCode[] = EXTERNAL_PLAN_CODES;
+const ORDER: readonly ExternalPlanCode[] = EXTERNAL_SUBSCRIPTION_PLAN_CODES;
 
 export function toInternalPlan(remote: RemotePlan): InternalCatalogPlan {
   return {
@@ -54,7 +54,8 @@ export function toInternalPlan(remote: RemotePlan): InternalCatalogPlan {
       sucursales: remote.limites.branches,
       productos: remote.limites.loanProducts
     },
-    incluye: INCLUDED_FEATURES_BY_EXTERNAL_PLAN[remote.codigo],
+    incluye: remote.codigo === INTERNAL_FULL_PLAN.externalCode
+      ? INCLUDED_FEATURES_BY_EXTERNAL_PLAN.empresarial : INCLUDED_FEATURES_BY_EXTERNAL_PLAN[remote.codigo],
     modulos: [...remote.modulos] as ModuleKey[]
   };
 }
@@ -62,8 +63,10 @@ export function toInternalPlan(remote: RemotePlan): InternalCatalogPlan {
 export function normalizeCatalog(remotePlans: readonly RemotePlan[]) {
   const plans = remotePlans.map(toInternalPlan);
   const codes = plans.map(plan => plan.plan);
-  if (plans.length !== ORDER.length || new Set(codes).size !== ORDER.length
-      || ORDER.some(code => !codes.includes(code))) {
+  if (plans.length < EXTERNAL_PLAN_CODES.length || plans.length > ORDER.length
+      || new Set(codes).size !== plans.length
+      || codes.some(code => !ORDER.includes(code))
+      || EXTERNAL_PLAN_CODES.some(code => !codes.includes(code))) {
     throw new AlgoBackError('INVALID_RESPONSE', 'ALGOBACK_CATALOG_INCOMPLETE');
   }
   const normalized = [...plans]

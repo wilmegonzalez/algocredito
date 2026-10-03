@@ -1,7 +1,7 @@
 import type { ModuleKey } from '../plan-limits.service.js';
-import type { ExternalCommercialPlanCode } from '../plan-catalog.contract.js';
+import type { ExternalSubscriptionPlanCode } from '../plan-catalog.contract.js';
 
-export type ExternalPlanCode = ExternalCommercialPlanCode;
+export type ExternalPlanCode = ExternalSubscriptionPlanCode;
 
 export interface CatalogPlanProjection {
   externalPlanCode: ExternalPlanCode;

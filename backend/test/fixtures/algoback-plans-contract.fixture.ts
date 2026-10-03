@@ -66,3 +66,13 @@ export function algoBackPlansCurrentResponseFixture() {
     }))
   };
 }
+
+/** Synthetic contract fixture, not evidence of a deployed AlgoBack plan. */
+export function algoBackInternalFullCatalogFixture() {
+  const catalog=algoBackPlansContractFixture();
+  const enterprise=catalog.data[3]!;
+  return {success:true as const,data:[...catalog.data,{
+    ...enterprise,codigo:'internal_full' as const,nombre:'Acceso interno',
+    precios:{mensual:0,anual:0,equivalente_mensual_anual:0}
+  }]};
+}

@@ -26,6 +26,8 @@ contains "$GATE" "printf 'PASS"
 contains "$GATE" "printf 'WARN"
 contains "$GATE" "printf 'FAIL"
 contains "$GATE" '((FAIL_COUNT == 0))'
+contains "$GATE" 'backend_health_request_is_ready "http://127.0.0.1:$PORT/api/health"'
+contains "$ROOT/deployment/scripts/verify-installation.sh" 'backend_health_request_is_ready "https://$api_domain/api/health"'
 
 # E2E final debe usar VM/systemd/PostgreSQL/ClamAV reales. Ninguna sustitución
 # de comandos, contenedor sin systemd ni servidor PostgreSQL falso.

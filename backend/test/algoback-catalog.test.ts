@@ -78,10 +78,10 @@ test('los cinco recursos se validan en backend y el frontend no es autoridad', (
   ].map(path => readFileSync(new URL(path,import.meta.url),'utf8'));
   for (const source of sources) assert.match(source,/evaluatePlanResource\(/);
   const loans=readFileSync(new URL('../src/modules/loans/loans.service.ts',import.meta.url),'utf8');
-  assert.match(loans,/currentEntitlement\(client, auth\.tenantId\)/);
-  assert.match(loans,/entitlementAllowsWrites\(external\)/);
+  assert.match(loans,/getEffectiveEntitlements\(client, auth\.tenantId\)/);
+  assert.match(loans,/can_write: effective\.canWrite/);
   const auth=readFileSync(new URL('../src/modules/auth/auth-flow.service.ts',import.meta.url),'utf8');
-  assert.match(auth,/limit: subscription\.planRestrictions\.limits\.users/);
+  assert.match(auth,/limit: subscription\.entitlements\.limits\.users/);
 });
 
 test('ningún HTTP remoto ocurre dentro de la transacción que toma locks', () => {

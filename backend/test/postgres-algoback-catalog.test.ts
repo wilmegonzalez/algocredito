@@ -105,7 +105,7 @@ test('AlgoBack P1: catálogo, entitlement, RLS y límite concurrente real', {ski
     const mapping=await pool.query(`SELECT p.code,m.external_plan_code FROM algoback_plan_mappings m
       JOIN plans p ON p.id=m.local_plan_id WHERE m.status='ACTIVE' ORDER BY p.price_monthly`);
     assert.deepEqual(mapping.rows.map(row=>[row.code,row.external_plan_code]),
-      [['ESSENTIAL','esencial'],['PROFESSIONAL','profesional'],['ADVANCED','avanzado'],['ENTERPRISE','empresarial']]);
+      [['INTERNAL_FULL','internal_full'],['ESSENTIAL','esencial'],['PROFESSIONAL','profesional'],['ADVANCED','avanzado'],['ENTERPRISE','empresarial']]);
   });
 
   await t.test('los límites efectivos salen del snapshot, no del plan local',async()=>{

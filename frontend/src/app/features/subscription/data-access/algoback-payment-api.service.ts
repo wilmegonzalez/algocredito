@@ -254,7 +254,9 @@ function isSuccessMessage(value: unknown): value is Record<string, unknown> & { 
 function safeProviderMessage(value: unknown, token: string): string | null {
   if (typeof value !== 'string' || value.length > 500) return null;
   const message = value.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
-  if (!message || message.includes(token) || /(?:\d[ -]?){12,19}/.test(message)) return null;
+  if (!message || message.includes(token) || /(?:\d[ -]?){12,19}/.test(message)
+      || /\b(?:cvc|cvv)\s*[:=]?\s*\d{3,4}\b/i.test(message)
+      || /\bsp_[A-Za-z0-9_-]+/.test(message)) return null;
   return message;
 }
 

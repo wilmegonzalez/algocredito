@@ -44,7 +44,7 @@ BEGIN
   IF missing > 0 THEN RAISE EXCEPTION 'FALLO 107: faltan % constraints',missing; END IF;
 
   IF EXISTS (SELECT 1 FROM schema_migrations WHERE version>=110) THEN
-    IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE') <> 4
+    IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE' AND external_plan_code<>'internal_full') <> 4
        OR (SELECT count(*)
              FROM algoback_plan_mappings m JOIN plans p ON p.id=m.local_plan_id
             WHERE m.status='ACTIVE'
@@ -56,7 +56,7 @@ BEGIN
               )) <> 4 THEN
       RAISE EXCEPTION 'FALLO 107/110: mapping explícito definitivo incompleto';
     END IF;
-  ELSIF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE') <> 3
+  ELSIF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE' AND external_plan_code<>'internal_full') <> 3
      OR NOT EXISTS (
        SELECT 1 FROM algoback_plan_mappings m JOIN plans p ON p.id=m.local_plan_id
        WHERE p.code='STARTER' AND m.external_plan_code='emprendedor' AND m.status='ACTIVE'

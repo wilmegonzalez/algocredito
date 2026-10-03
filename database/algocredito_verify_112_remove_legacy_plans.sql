@@ -11,7 +11,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM plans WHERE code IN ('STARTER','PRO','BUSINESS')) THEN
     RAISE EXCEPTION 'FALLO 112: quedan planes legacy';
   END IF;
-  IF (SELECT count(*) FROM plans)<>5 OR EXISTS (
+  IF (SELECT count(*) FROM plans WHERE code<>'INTERNAL_FULL')<>5 OR EXISTS (
     SELECT 1 FROM (VALUES ('TRIAL'),('ESSENTIAL'),('PROFESSIONAL'),('ADVANCED'),('ENTERPRISE')) expected(code)
     WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plans.code=expected.code)
   ) THEN RAISE EXCEPTION 'FALLO 112: catálogo local final no contiene exactamente cinco planes'; END IF;
@@ -24,7 +24,7 @@ BEGIN
     RAISE EXCEPTION 'FALLO 112: queda emprendedor en runtime';
   END IF;
 
-  IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE')<>4
+  IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE' AND external_plan_code<>'internal_full')<>4
      OR EXISTS (
        SELECT 1 FROM (VALUES
          ('ESSENTIAL','esencial'),('PROFESSIONAL','profesional'),

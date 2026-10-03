@@ -3,7 +3,7 @@ import { config } from '../../../core/config/environment.js';
 import { AlgoBackClient } from './algoback.client.js';
 import { AlgoBackCatalogService } from './algoback-catalog.service.js';
 import type { CatalogPlanProjection, EntitlementSnapshot } from './algoback-catalog.types.js';
-import { saveEntitlement } from './algoback-catalog.repository.js';
+import { saveEntitlement, tenantInRegistrationTrial } from './algoback-catalog.repository.js';
 import { AlgoBackError, normalizeAlgoBackError } from './algoback.errors.js';
 import * as operations from './algoback.repository.js';
 import * as persistence from './algoback-provisioning.repository.js';
@@ -11,6 +11,7 @@ import { AlgoBackBillingService, configuredAlgoBackClient } from './algoback.ser
 import { operationFingerprint } from './algoback.signature.js';
 import type { AlgoBackCommand } from './algoback.types.js';
 import type { AlgoBackResponse } from './algoback.schemas.js';
+import { isCustomerSelectablePlan, subscriptionBillingMode } from '../plan-catalog.contract.js';
 
 export class AlgoBackIntegrationError extends Error {
   constructor(readonly status:number,readonly code:string,message:string) {
@@ -60,6 +61,37 @@ export class AlgoBackProvisioningService {
     this.catalog=new AlgoBackCatalogService(client);
   }
 
+  /** Fresh remote state controls commercial commands, never browser flags. */
+  private async requireCommercialSubscription(tenantId:string,correlationId:string):Promise<void> {
+    const entitlement=await this.syncSubscription(tenantId,correlationId);
+    if (!isCustomerSelectablePlan(entitlement.externalPlanCode)) {
+      throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
+        'Esta suscripción solo puede ser administrada en AlgoBack.');
+    }
+  }
+
+  /** Used only by the authenticated internal machine API to link an existing
+   * remote subscription. This never creates or assigns a plan in AlgoBack. */
+  async remoteSubscriptionForLink(tenantId:string,externalSubscriptionId:number,correlationId:string) {
+    requireAlgoBack();
+    const target=await this.ensureLocalState(tenantId);
+    if (!target?.externalTenantId) throw new AlgoBackIntegrationError(409,
+      'ALGOBACK_TENANT_NOT_LINKED','El cliente remoto debe estar vinculado antes de confirmar la suscripción.');
+    const [catalog,response]=await Promise.all([
+      this.catalog.get({requireFresh:true,forceRefresh:true,correlationId}),
+      this.client.request({operation:'GET_SUBSCRIPTION',externalId:externalSubscriptionId,tenantId,correlationId})
+    ]);
+    if (response.data.suscripcion_id!==externalSubscriptionId
+        || response.data.tenant_id!==Number(target.externalTenantId)) {
+      throw new AlgoBackIntegrationError(409,'ALGOBACK_TENANT_IDENTITY_MISMATCH',
+        'La suscripción remota no acredita pertenecer al tenant solicitado.');
+    }
+    const plan=catalog.plans.find(plan=>plan.externalPlanCode===response.data.plan);
+    if (!plan) throw new AlgoBackIntegrationError(409,'ALGOBACK_PLAN_MAPPING_NOT_FOUND',
+      'El plan remoto no tiene mapping confirmado.');
+    return {target,plan,data:response.data};
+  }
+
   async ensureLocalState(tenantId:string):Promise<persistence.ProvisioningTarget|null> {
     requireAlgoBack();
     return persistence.provisioningRepository.withTenant(tenantId,
@@ -74,6 +106,7 @@ export class AlgoBackProvisioningService {
         sql=>persistence.readSubscriptionLink(sql,input.tenantId));
       if (!link?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
         'ALGOBACK_SUBSCRIPTION_NOT_LINKED','Primero crea la suscripción en AlgoBack.');
+      await this.requireCommercialSubscription(input.tenantId,correlationId);
       const billing=new AlgoBackBillingService(this.client);
       const existing=await operations.algobackRepository.withTenant(input.tenantId,
         sql=>operations.getOperation(sql,input.tenantId,input.operationId));
@@ -183,6 +216,12 @@ export class AlgoBackProvisioningService {
 
   async createSubscription(input:{tenantId:string;localPlanId:string;cycle:Cycle;correlationId?:string}) {
     requireAlgoBack(); const correlationId=input.correlationId ?? randomUUID();
+    const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
+    const selected=catalog.plans.find(plan=>plan.localPlanId===input.localPlanId);
+    if (selected && !isCustomerSelectablePlan(selected.externalPlanCode)) {
+      throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
+        'Este plan solo puede ser asignado administrativamente en AlgoBack.');
+    }
     const target=await this.provisionTenant(input.tenantId,correlationId);
     if (!target?.externalTenantId) {
       throw new AlgoBackIntegrationError(409,'ALGOBACK_PROVISIONING_REQUIRED',
@@ -190,7 +229,6 @@ export class AlgoBackProvisioningService {
     }
     // Operación comercial: el plan se confirma contra AlgoBack ahora, no
     // contra el catálogo en caché que vio la pantalla.
-    const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-provisioning',async()=>{
       const candidate=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const currentTarget=await persistence.ensureTenantLink(sql,input.tenantId);
@@ -265,7 +303,7 @@ export class AlgoBackProvisioningService {
               throw new AlgoBackIntegrationError(409,'ALGOBACK_SUBSCRIPTION_CONFLICT',
                 'La suscripción existente no coincide con la solicitada.');
             }
-            responseData={...existing.data,tenant_id:prepared.body!.tenant_id};
+            responseData={...existing.data,plan:prepared.body!.plan,tenant_id:prepared.body!.tenant_id};
           } catch (reconciliationError) {
             const cause=reconciliationError instanceof AlgoBackIntegrationError
               ? reconciliationError.code : normalizeAlgoBackError(reconciliationError).code;
@@ -331,11 +369,16 @@ export class AlgoBackProvisioningService {
     const target=await persistence.provisioningRepository.withTenant(input.tenantId,
       sql=>persistence.readSubscriptionLink(sql,input.tenantId));
     if (!target?.externalSubscriptionId) return this.createSubscription(input);
+    await this.requireCommercialSubscription(input.tenantId,correlationId);
     const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',async()=>{
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const link=await persistence.readSubscriptionLink(sql,input.tenantId);
         if (!link?.externalSubscriptionId) throw new Error('ALGOBACK_SUBSCRIPTION_NOT_LINKED');
+        if (!isCustomerSelectablePlan(link.requestedPlan)) {
+          throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
+            'Esta suscripción solo puede ser administrada en AlgoBack.');
+        }
         const unresolved=await persistence.unresolvedSubscriptionCommand(sql,{
           tenantId:input.tenantId,subscriptionLinkId:link.id});
         if (unresolved) throw new AlgoBackIntegrationError(409,
@@ -406,11 +449,16 @@ export class AlgoBackProvisioningService {
 
   async changeState(input:{tenantId:string;action:StateAction;reason:string;correlationId?:string}) {
     requireAlgoBack(); const correlationId=input.correlationId ?? randomUUID();
+    await this.requireCommercialSubscription(input.tenantId,correlationId);
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',async()=>{
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const link=await persistence.readSubscriptionLink(sql,input.tenantId);
         if (!link?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
           'ALGOBACK_SUBSCRIPTION_NOT_LINKED','La suscripción todavía no está creada en AlgoBack.');
+        if (!isCustomerSelectablePlan(link.requestedPlan)) {
+          throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
+            'Esta suscripción solo puede ser administrada en AlgoBack.');
+        }
         const unresolved=await persistence.unresolvedSubscriptionCommand(sql,{
           tenantId:input.tenantId,subscriptionLinkId:link.id});
         if (unresolved) throw new AlgoBackIntegrationError(409,
@@ -496,20 +544,32 @@ export class AlgoBackProvisioningService {
     }
     const target=await persistence.provisioningRepository.withTenant(tenantId,
       sql=>persistence.ensureTenantLink(sql,tenantId));
+    // A link prepared before #21 is not a remote subscription. A rejected
+    // precheck must leave the valid registration trial able to try again.
+    if (link && !link.externalSubscriptionId && link.provisioningStatus==='PENDING'
+        && await tenantInRegistrationTrial(tenantId)) link=null;
     let chargeStatus:{failedAttempts:number|null;lastError:string|null;lastPaymentStatus:string|null}|null=null;
     if (link?.externalSubscriptionId) {
       try {
         const remote=await this.client.request({operation:'GET_SUBSCRIPTION',tenantId,correlationId,
           externalId:Number(link.externalSubscriptionId)});
-        if (remote.data.suscripcion_id===Number(link.externalSubscriptionId)
-            && remote.data.pagos_recientes) {
-          chargeStatus={failedAttempts:remote.data.intentos_cobro_fallidos ?? null,
-            lastError:remote.data.ultimo_error_cobro ?? null,
-            lastPaymentStatus:remote.data.pagos_recientes?.[0]?.estado ?? null};
-          if (remote.data.estado!==link.externalStatus) {
+        if (remote.data.suscripcion_id===Number(link.externalSubscriptionId)) {
+          if (remote.data.pagos_recientes) {
+            chargeStatus={failedAttempts:remote.data.intentos_cobro_fallidos ?? null,
+              lastError:remote.data.ultimo_error_cobro ?? null,
+              lastPaymentStatus:remote.data.pagos_recientes?.[0]?.estado ?? null};
+          }
+          if (remote.data.estado!==link.externalStatus || remote.data.plan!==link.requestedPlan
+              || remote.data.ciclo!==link.requestedCycle || remote.data.proximo_cobro!==link.nextBillingOn
+              || remote.data.monto!==Number(link.externalAmount) || remote.data.moneda!==link.externalCurrency
+              || (remote.data.tarjeta_recurrente!==undefined
+                && remote.data.tarjeta_recurrente!==link.maskedRecurringCard)) {
             await this.syncSubscription(tenantId,correlationId);
             link=await persistence.provisioningRepository.withTenant(tenantId,
               sql=>persistence.readSubscriptionLink(sql,tenantId));
+            freshness=link?.lastSyncedAt
+              ? (dateAge(link.lastSyncedAt)<=config.ALGOBACK_PLAN_CATALOG_FRESH_MS?'FRESH':
+                dateAge(link.lastSyncedAt)<=config.ALGOBACK_ENTITLEMENT_MAX_AGE_MS?'STALE':'EXPIRED'):'ABSENT';
           }
         }
       } catch { /* health remains unknown; the confirmed projection is still shown */ }
@@ -518,11 +578,13 @@ export class AlgoBackProvisioningService {
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
       subscriptionLinked:Boolean(link.externalSubscriptionId),
       state:link.externalStatus,plan:link.requestedPlan,cycle:link.requestedCycle,
+      billingMode:subscriptionBillingMode(link.requestedPlan),
       amount:link.externalAmount,currency:link.externalCurrency,nextBillingOn:link.nextBillingOn,
       recurringCard:link.maskedRecurringCard,pendingChange:link.pendingPlan?{
         plan:link.pendingPlan,cycle:link.pendingCycle,apply:link.pendingApply}:null,
       freshness,lastConfirmedAt:link.lastSyncedAt,chargeStatus,
-      canChargeNow:Boolean(link.firstChargeOn && link.firstChargeOn>dominicanToday()
+      canChargeNow:Boolean(isCustomerSelectablePlan(link.requestedPlan)
+        && link.firstChargeOn && link.firstChargeOn>dominicanToday()
         && link.externalStatus==='activa' && link.maskedRecurringCard && chargeStatus
         && chargeStatus.lastPaymentStatus!=='completado')
     }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',

@@ -80,6 +80,31 @@ for line in sums_bytes.decode("utf-8").splitlines():
         fail(f"SHA256SUMS repite la ruta {match.group(2)!r}.")
     listed[match.group(2)] = match.group(1)
 
+def classify(paths):
+    runtime = sum(path.startswith(("backend/", "frontend/", "database/")) for path in paths)
+    deployment = sum(path.startswith("deployment/") for path in paths)
+    return {
+        "packageFiles": len(paths),
+        "runtimeFiles": runtime,
+        "deploymentFiles": deployment,
+        "otherFiles": len(paths) - runtime - deployment,
+    }
+
+def validate_declared_counts(manifest, paths):
+    actual = classify(paths)
+    fields = tuple(actual)
+    declared = [field in manifest for field in fields]
+    if any(declared) and not all(declared):
+        fail("RELEASE.json contiene una clasificación de archivos incompleta.")
+    if all(declared):
+        for field, expected in actual.items():
+            value = manifest.get(field)
+            if type(value) is not int or value != expected:
+                fail(f"RELEASE.json declara {field}={value!r}, pero SHA256SUMS contiene {expected}.")
+    return actual
+
+counts = validate_declared_counts(release, listed)
+
 present = set()
 for root, directories, files in os.walk(package, followlinks=False):
     for name in directories:
@@ -139,8 +164,13 @@ for required in ("backend/dist/server.js", "backend/package.json", "frontend/ind
                 "database/algocredito_baseline.json", "deployment/scripts/install.sh"):
     if required not in listed:
         fail(f"El paquete no trae {required}.")
-print(f"Paquete {release_id} íntegro ({len(listed)} archivos)." +
-      (" Firma verificada." if os.path.isfile(signature) else ""))
+print(f"Paquete {release_id} íntegro:")
+print(f"  total:       {counts['packageFiles']} archivos")
+print(f"  runtime:     {counts['runtimeFiles']} archivos")
+print(f"  deployment/plataforma: {counts['deploymentFiles']} archivos")
+print(f"  otros:       {counts['otherFiles']} archivos")
+if os.path.isfile(signature):
+    print("  Firma verificada.")
 PY
 }
 
@@ -151,7 +181,7 @@ app_package_verify_installed_release() {
   local release="$1"
   [[ -f "$release/RELEASE.json" && -f "$release/SHA256SUMS" ]] || return 0
   python3 - "$release" "$APP_ETC_DIR/release-signing.pub" <<'PY'
-import hashlib, json, os, re, subprocess, sys
+import filecmp, hashlib, json, os, re, subprocess, sys
 root, public_key = sys.argv[1:3]
 def fail(message):
     print(message, file=sys.stderr)
@@ -167,6 +197,28 @@ for line in lines:
             or any(part in ("", ".", "..") for part in match.group(2).split("/"))):
         fail("SHA256SUMS del release instalado es inválido o contiene rutas repetidas.")
     listed[match.group(2)] = match.group(1)
+
+def classify(paths):
+    runtime = sum(path.startswith(("backend/", "frontend/", "database/")) for path in paths)
+    deployment = sum(path.startswith("deployment/") for path in paths)
+    return {
+        "packageFiles": len(paths),
+        "runtimeFiles": runtime,
+        "deploymentFiles": deployment,
+        "otherFiles": len(paths) - runtime - deployment,
+    }
+
+counts = classify(listed)
+fields = tuple(counts)
+declared_counts = [field in release for field in fields]
+if any(declared_counts) and not all(declared_counts):
+    fail("RELEASE.json contiene una clasificación de archivos incompleta.")
+if all(declared_counts):
+    for field, expected in counts.items():
+        value = release.get(field)
+        if type(value) is not int or value != expected:
+            fail(f"RELEASE.json declara {field}={value!r}, pero SHA256SUMS contiene {expected}.")
+
 content = hashlib.sha256(("".join(line + "\n" for line in lines)).encode()).hexdigest()
 if release.get("contentSha256") != content:
     fail("La huella del release instalado no corresponde a SHA256SUMS.")
@@ -194,12 +246,55 @@ for key in ("version", "releaseId", "schemaVersion", "baselineVersion",
     if deployed.get(key) != release.get(key):
         fail(f"La metadata operativa del release no coincide con RELEASE.json: {key}")
 checked = 0
-for relative, expected in listed.items():
-    if not relative.startswith(("backend/", "frontend/", "database/")):
+runtime_expected = {
+    relative for relative in listed
+    if relative.startswith(("backend/", "frontend/", "database/"))
+}
+allowed_metadata = {
+    "RELEASE.json", "SHA256SUMS", "RELEASE.sig", ".release.json", ".ready", ".permissions.json",
+}
+for entry in os.scandir(root):
+    name = entry.name
+    if name in ("backend", "frontend", "database"):
+        if not entry.is_dir(follow_symlinks=False):
+            fail(f"La carpeta runtime {name}/ falta o no es un directorio regular.")
         continue
+    if name == "deployment":
+        fail("El release runtime contiene deployment/, que solo pertenece al paquete.")
+    if name not in allowed_metadata or not entry.is_file(follow_symlinks=False):
+        fail(f"Contenido ajeno al runtime en la raíz del release: {name}")
+
+runtime_actual = set()
+for component in ("backend", "frontend", "database"):
+    component_root = os.path.join(root, component)
+    for current, directories, files in os.walk(component_root, followlinks=False):
+        for name in directories:
+            path = os.path.join(current, name)
+            if os.path.islink(path):
+                fail(f"Enlace simbólico inesperado en el release runtime: {os.path.relpath(path, root)}")
+        for name in files:
+            path = os.path.join(current, name)
+            relative = os.path.relpath(path, root)
+            if not os.path.isfile(path) or os.path.islink(path):
+                fail(f"Archivo no regular en el release runtime: {relative}")
+            runtime_actual.add(relative)
+        directories.sort()
+expected_permissions = os.path.join(root, "backend", ".permissions.json")
+root_permissions = os.path.join(root, ".permissions.json")
+if os.path.lexists(root_permissions):
+    if (not os.path.isfile(root_permissions) or os.path.islink(root_permissions)
+            or not os.path.isfile(expected_permissions)
+            or not filecmp.cmp(root_permissions, expected_permissions, shallow=False)):
+        fail("El catálogo .permissions.json del runtime no coincide con backend/.permissions.json.")
+missing_runtime = sorted(runtime_expected - runtime_actual)
+extra_runtime = sorted(runtime_actual - runtime_expected)
+if missing_runtime:
+    fail(f"Falta un archivo runtime del paquete: {missing_runtime[0]}")
+if extra_runtime:
+    fail(f"Hay un archivo runtime que no pertenece al paquete: {extra_runtime[0]}")
+for relative in sorted(runtime_expected):
+    expected = listed[relative]
     path = os.path.join(root, relative)
-    if not os.path.isfile(path) or os.path.islink(path):
-        fail(f"Falta un archivo regular del release instalado: {relative}")
     if os.path.commonpath((os.path.realpath(root), os.path.realpath(path))) != os.path.realpath(root):
         fail(f"Ruta fuera del release instalado: {relative}")
     digest = hashlib.sha256()
@@ -211,7 +306,7 @@ for relative, expected in listed.items():
     checked += 1
 if checked == 0:
     fail("SHA256SUMS no contiene archivos del release instalado.")
-print(f"Release instalado íntegro ({checked} archivos).")
+print(f"Release runtime instalado íntegro ({checked} archivos).")
 PY
 }
 
@@ -244,6 +339,9 @@ content = "".join(lines).encode("utf-8")
 with open(os.path.join(package, "SHA256SUMS"), "wb") as stream:
     stream.write(content)
 digest = hashlib.sha256(content).hexdigest()
+runtime_files = sum(path.startswith(("backend/", "frontend/", "database/")) for path in paths)
+deployment_files = sum(path.startswith("deployment/") for path in paths)
+other_files = len(paths) - runtime_files - deployment_files
 epoch = os.environ.get("SOURCE_DATE_EPOCH")
 moment = (datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc) if epoch
           else datetime.datetime.now(datetime.timezone.utc))
@@ -253,6 +351,10 @@ release = {
     "version": version,
     "releaseId": f"{version}-{digest[:12]}",
     "contentSha256": digest,
+    "packageFiles": len(paths),
+    "runtimeFiles": runtime_files,
+    "deploymentFiles": deployment_files,
+    "otherFiles": other_files,
     "schemaVersion": int(schema),
     "baselineVersion": int(baseline),
     "minimumSchemaVersion": int(minimum),

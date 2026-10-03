@@ -40,8 +40,8 @@
           <span><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span>
           <div>
             <strong>Tu espacio está en modo de solo consulta</strong>
-            <p>{{ uiState === 'LOCAL_DEV_SIMULATION' ? 'El estado simulado bloquea cambios. Puedes seleccionar Activa o restablecer la simulación.' : 'La suscripción no permite cambios. Puedes revisar la información y gestionar tu plan.' }}</p>
-            @if (subscription.minimumPaidPlan) {
+            <p>{{ internalAccess ? 'El acceso interno no permite cambios. Su administración corresponde a AlgoBack.' : uiState === 'LOCAL_DEV_SIMULATION' ? 'El estado simulado bloquea cambios. Puedes seleccionar Activa o restablecer la simulación.' : 'La suscripción no permite cambios. Puedes revisar la información y gestionar tu plan.' }}</p>
+            @if (!internalAccess && subscription.minimumPaidPlan) {
               <small>Plan mínimo disponible: {{ subscription.minimumPaidPlan.name }} · {{ money(subscription.minimumPaidPlan.priceMonthly) }}/mes.</small>
             }
           </div>
@@ -62,7 +62,9 @@
           <app-status-badge [value]="subscription.status" [label]="subscriptionStatusDisplay" />
         </div>
         <div class="plan-price">
-          @if (subscription.priceMonthly > 0) {
+          @if (internalAccess) {
+            <div class="amount"><strong>Acceso interno</strong></div>
+          } @else if (subscription.priceMonthly > 0) {
             <div class="amount">
               <strong>{{ money(subscription.priceMonthly) }}</strong><span>/ mes</span>
             </div>
@@ -188,6 +190,7 @@
         abierta viene a pagarla, no a comparar precios.
       -->
       @if (algoBackBilling; as billing) {
+        @if (!internalAccess) {
         @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
           <div class="subscription-actions surface" role="status">
             <strong>{{ billing.state === 'suspendida' ? 'Suscripción suspendida' : 'Cobro pendiente' }}</strong>
@@ -221,8 +224,10 @@
             }
           </div>
         }
+        }
       }
 
+      @if (!internalAccess) {
       <div class="section-heading">
         <div>
           <h2>Planes disponibles</h2>
@@ -295,4 +300,5 @@
           </article>
         }
       </section>
+      }
     }

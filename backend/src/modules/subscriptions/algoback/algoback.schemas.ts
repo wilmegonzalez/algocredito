@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { OPTIONAL_FEATURE_KEYS } from '../../../shared/entitlements.contract.js';
 import type { RequestOperation } from './algoback.types.js';
-import { EXTERNAL_PLAN_CODES } from '../plan-catalog.contract.js';
+import { EXTERNAL_PLAN_CODES, EXTERNAL_SUBSCRIPTION_PLAN_CODES, INTERNAL_FULL_PLAN } from '../plan-catalog.contract.js';
 
 export const externalIdSchema = z.number().int().positive().safe();
 export const contextSchema = z.object({ correlationId: z.string().uuid(), tenantId: z.string().uuid() }).strict();
@@ -11,9 +12,8 @@ export const createCustomerSchema = z.object({
   email_notificaciones: z.string().email()
 }).strict();
 export const externalPlanSchema = z.enum(EXTERNAL_PLAN_CODES);
-export const commercialModuleSchema = z.enum([
-  'accounting', 'payroll', 'employees', 'collections', 'portfolio', 'cash'
-]);
+export const subscriptionPlanSchema = z.enum(EXTERNAL_SUBSCRIPTION_PLAN_CODES);
+export const commercialModuleSchema = z.enum(OPTIONAL_FEATURE_KEYS as [typeof OPTIONAL_FEATURE_KEYS[number], ...typeof OPTIONAL_FEATURE_KEYS[number][]]);
 export const externalCycleSchema = z.enum(['mensual', 'anual']);
 export const externalStateSchema = z.enum([
   'activa', 'suspendida', 'cancelada', 'cancelada_pendiente', 'expirada', 'vencida'
@@ -77,10 +77,10 @@ export const REMOTE_LIMIT_KEYS = {
 } as const satisfies Record<keyof z.infer<typeof remoteLimitsSchema>, string>;
 /* Importes en USD con céntimos: numeric(12,2) en algoback_plan_catalog. */
 const cents = (value: number) => Math.round(value * 100);
-const price = decimal.positive().max(9_999_999_999.99)
+const price = decimal.max(9_999_999_999.99)
   .refine(value => Math.abs(value * 100 - cents(value)) < 1e-6, 'ALGOBACK_PLAN_PRICE_PRECISION');
 const catalogPlanSchema = z.object({
-  codigo: externalPlanSchema,
+  codigo: subscriptionPlanSchema,
   acepta_sin_rnc: z.boolean(),
   nombre: z.string().trim().min(1).max(120),
   moneda: z.literal('USD'),
@@ -103,9 +103,9 @@ const catalogPlanSchema = z.object({
    * modulos. `incluye` es texto comercial; AlgoCrédito usa el suyo
    * (INCLUDED_FEATURES_BY_EXTERNAL_PLAN) y nunca autoriza con él.
    */
-  plan: externalPlanSchema.optional(),
-  precio_mensual: decimal.positive().optional(),
-  precio_anual_por_mes: decimal.positive().optional(),
+  plan: subscriptionPlanSchema.optional(),
+  precio_mensual: decimal.optional(),
+  precio_anual_por_mes: decimal.optional(),
   incluye: z.array(z.string().trim().min(1).max(200)).max(40).optional()
 }).strict().superRefine((plan, context) => {
   if ((plan.plan !== undefined && plan.plan !== plan.codigo)
@@ -135,16 +135,25 @@ const catalogPlanSchema = z.object({
    * contrato.
    */
   const { mensual, anual, equivalente_mensual_anual: equivalente } = plan.precios;
+  if (plan.codigo === INTERNAL_FULL_PLAN.externalCode) {
+    if (mensual !== 0 || anual !== 0 || equivalente !== 0
+        || Object.values(plan.limites).some(limit => limit !== null)
+        || plan.modulos.length !== commercialModuleSchema.options.length) {
+      context.addIssue({ code: 'custom', message: 'ALGOBACK_INTERNAL_FULL_INVALID' });
+    }
+  } else if (mensual <= 0 || anual <= 0 || equivalente <= 0) {
+    context.addIssue({ code: 'custom', message: 'ALGOBACK_COMMERCIAL_PRICE_REQUIRED' });
+  }
   const anualDesdeEquivalente = cents(anual) === cents(equivalente) * 12;
   const equivalenteDesdeAnual = cents(equivalente) === Math.round(cents(anual) / 12);
   if (cents(equivalente) > cents(mensual) || !(anualDesdeEquivalente || equivalenteDesdeAnual)) {
     context.addIssue({ code: 'custom', message: 'ALGOBACK_PLAN_PRICES_INCOHERENT' });
   }
 });
-const catalogDataSchema = z.array(catalogPlanSchema).length(EXTERNAL_PLAN_CODES.length)
+const catalogDataSchema = z.array(catalogPlanSchema).min(EXTERNAL_PLAN_CODES.length).max(EXTERNAL_SUBSCRIPTION_PLAN_CODES.length)
   .superRefine((plans, context) => {
     const codes = plans.map(plan => plan.codigo);
-    if (new Set(codes).size !== EXTERNAL_PLAN_CODES.length
+    if (new Set(codes).size !== codes.length
         || EXTERNAL_PLAN_CODES.some(code => !codes.includes(code))) {
       context.addIssue({ code: 'custom', message: 'ALGOBACK_CATALOG_INCOMPLETE' });
     }
@@ -173,19 +182,25 @@ export const responseSchemas = {
       return;
     }
     if (!value.tarjeta || value.tarjetas_activas < 1
-        || value.apta_para_cobro !== (value.tarjeta.vencida === false)) {
+        || value.apta_para_cobro !== (value.tarjeta.vencida === false)
+        || (value.apta_para_cobro && value.tarjeta.vence === null)) {
       context.addIssue({ code: 'custom', message: 'ALGOBACK_PAYMENT_METHOD_STATE_INVALID' });
     }
   }) }).strict(),
   GET_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, tenant_id: externalIdSchema.optional(),
     cliente: z.string().trim().min(1).max(200).optional(),
-    estado: externalStateSchema, plan: externalPlanSchema, ciclo: externalCycleSchema,
+    estado: externalStateSchema, plan: subscriptionPlanSchema, ciclo: externalCycleSchema,
     monto: decimal, moneda: z.literal('USD'), proximo_cobro: date.nullable(),
     tarjeta_recurrente: maskedCard.nullable().optional(),
     intentos_cobro_fallidos: z.number().int().nonnegative().optional(),
     ultimo_error_cobro: z.string().max(500).nullable().optional(),
     pagos_recientes: z.array(payment).max(20).optional()
+  }).superRefine((subscription, context) => {
+    if (subscription.plan === INTERNAL_FULL_PLAN.externalCode
+        && (subscription.monto !== 0 || subscription.proximo_cobro !== null)) {
+      context.addIssue({ code: 'custom', message: 'ALGOBACK_INTERNAL_BILLING_INVALID' });
+    }
   }) }),
   GET_PAYMENTS: z.object({ success: z.literal(true), data: z.array(payment), paginacion: pagination }),
   CREATE_CUSTOMER: z.object({ success: z.literal(true), data: z.object({

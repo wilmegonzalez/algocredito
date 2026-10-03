@@ -1,3 +1,4 @@
+import type { EffectiveEntitlements } from './entitlements.contract';
 import type { OrganizationPolicies } from './organization-policy.models';
 
 export interface Session {
@@ -61,6 +62,7 @@ export interface AuthSession {
 }
 
 export interface SubscriptionAccess {
+  entitlements?: EffectiveEntitlements;
   status: 'TRIALING' | 'ACTIVE' | 'GRACE_PERIOD' | 'PAST_DUE'
     | 'SUSPENDED' | 'CANCELED' | 'CANCELLED' | 'EXPIRED';
   trialStartsAt: string;

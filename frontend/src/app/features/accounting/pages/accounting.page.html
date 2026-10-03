@@ -1,69 +1,26 @@
 <app-page-header
   eyebrow="CONTABILIDAD"
-  title="Integración contable"
-  description="Catálogo, reglas de contabilización, períodos y control de asientos.">
+  [title]="activeGroup.title"
+  description="Operaciones, libros, fiscalidad y control contable.">
   <button class="button secondary" type="button" (click)="refresh()" [disabled]="loadingOverview">
     <lucide-icon [img]="icons.RefreshCw" [size]="16" />
     {{ loadingOverview ? 'Actualizando…' : 'Actualizar' }}
   </button>
 </app-page-header>
 
-<nav class="workspace-navigation accounting-navigation" aria-label="Secciones de contabilidad">
-  <button type="button" [class.active]="activeTab==='CUENTAS'" [attr.aria-current]="activeTab==='CUENTAS' ? 'page' : null" (click)="setTab('CUENTAS')">
-    <strong><lucide-icon [img]="icons.FolderTree" [size]="16" /> Plan de cuentas</strong>
-    <small>Configuración y catálogo</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='MAPEO'" [attr.aria-current]="activeTab==='MAPEO' ? 'page' : null" (click)="setTab('MAPEO')">
-    <strong><lucide-icon [img]="icons.ArrowLeftRight" [size]="16" /> Mapeo</strong>
-    <small>Operaciones y reglas</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='PERIODOS'" [attr.aria-current]="activeTab==='PERIODOS' ? 'page' : null" (click)="setTab('PERIODOS')">
-    <strong><lucide-icon [img]="icons.CalendarClock" [size]="16" /> Períodos</strong>
-    <small>Apertura y cierre</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='LIBRO'" [attr.aria-current]="activeTab==='LIBRO' ? 'page' : null" (click)="setTab('LIBRO')">
-    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Libros</strong>
-    <small>Balance, mayor y diario</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='ESTADOS'" [attr.aria-current]="activeTab==='ESTADOS' ? 'page' : null" (click)="setTab('ESTADOS')">
-    <strong><lucide-icon [img]="icons.BookOpen" [size]="16" /> Estados financieros</strong>
-    <small>Situación, resultados, patrimonio y flujo</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='ASIENTOS'" [attr.aria-current]="activeTab==='ASIENTOS' ? 'page' : null" (click)="setTab('ASIENTOS')">
-    <strong><lucide-icon [img]="icons.PenLine" [size]="16" /> Asientos manuales</strong>
-    <small>Ajustes y saldos de apertura</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='CARTERA'" [attr.aria-current]="activeTab==='CARTERA' ? 'page' : null" (click)="setTab('CARTERA')">
-    <strong><lucide-icon [img]="icons.Landmark" [size]="16" /> Cartera</strong>
-    <small>Devengo, provisión y castigos</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='OPERACIONES'" [attr.aria-current]="activeTab==='OPERACIONES' ? 'page' : null" (click)="setTab('OPERACIONES')">
-    <strong><lucide-icon [img]="icons.ArrowLeftRight" [size]="16" /> Operaciones</strong>
-    <small>Bancos, gastos y conciliación</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='FISCAL'" [attr.aria-current]="activeTab==='FISCAL' ? 'page' : null" (click)="setTab('FISCAL')">
-    <strong><lucide-icon [img]="icons.FileDown" [size]="16" /> Fiscal DGII</strong>
-    <small>NCF/e-CF, 606-609 e IR-2</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='SIN_CONTABILIZAR'"
-    [attr.aria-current]="activeTab==='SIN_CONTABILIZAR' ? 'page' : null" (click)="setTab('SIN_CONTABILIZAR')">
-    <strong><lucide-icon [img]="icons.CircleAlert" [size]="16" /> Requiere atención
-      @if (overview.unmapped.length) { <span class="tab-badge">{{ overview.unmapped.length }}</span> }
-    </strong>
-    <small>Operaciones pendientes</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='CONTROL'" [attr.aria-current]="activeTab==='CONTROL' ? 'page' : null" (click)="setTab('CONTROL')">
-    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Control</strong>
-    <small>Cobertura y conciliaciones</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='CIERRE'" [attr.aria-current]="activeTab==='CIERRE' ? 'page' : null" (click)="setTab('CIERRE')">
-    <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Cierre</strong>
-    <small>Cierre anual, adopción y auditoría</small>
-  </button>
-  <button type="button" [class.active]="activeTab==='REPORTES'" [attr.aria-current]="activeTab==='REPORTES' ? 'page' : null" (click)="setTab('REPORTES')">
-    <strong><lucide-icon [img]="icons.FileDown" [size]="16" /> Reportes</strong>
-    <small>Resumen y exportación</small>
-  </button>
+<nav class="workspace-navigation accounting-navigation" [attr.aria-label]="'Secciones de ' + activeGroup.label.toLowerCase() + ' contable'">
+  @for (tab of activeGroup.tabs; track tab.id) {
+    <button type="button" [class.active]="activeTab === tab.id"
+      [attr.aria-current]="activeTab === tab.id ? 'page' : null"
+      (click)="selectTab(tab.id)">
+      <strong><lucide-icon [img]="tab.icon" [size]="16" /> {{ tab.label }}
+        @if (tab.id === 'SIN_CONTABILIZAR' && overview.unmapped.length) {
+          <span class="tab-badge">{{ overview.unmapped.length }}</span>
+        }
+      </strong>
+      <small>{{ tab.description }}</small>
+    </button>
+  }
 </nav>
 
 <section class="workspace-summary accounting-overview" aria-label="Estado contable actual">

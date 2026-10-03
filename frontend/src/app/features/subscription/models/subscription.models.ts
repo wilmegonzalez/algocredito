@@ -1,3 +1,4 @@
+import type { EffectiveEntitlements } from '../../../shared/models/entitlements.contract';
 export type SubscriptionStatus =
   | 'TRIALING' | 'ACTIVE' | 'GRACE_PERIOD' | 'PAST_DUE' | 'SUSPENDED'
   | 'CANCELED' | 'CANCELLED' | 'EXPIRED';
@@ -20,6 +21,7 @@ export type SubscriptionReadOnlyReason =
   | 'TRIAL_EXPIRED'
   | 'PERIOD_EXPIRED'
   | 'SUBSCRIPTION_INACTIVE'
+  | 'ENTITLEMENT_UNAVAILABLE'
   | null;
 
 export interface TrialLoanUsage {
@@ -47,6 +49,7 @@ export interface PlanQuotas {
 }
 
 export interface SubscriptionDetails {
+  entitlements?: EffectiveEntitlements;
   status: SubscriptionStatus;
   /**
    * Confirmación con AlgoBack. `PENDING`: prueba del registro sin nada
@@ -120,7 +123,9 @@ export interface AlgoBackBillingOverview {
   /** Tenant may be linked while a trial still has no remote subscription. */
   subscriptionLinked: boolean;
   state?: AlgoBackSubscriptionState | null;
-  plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | null;
+  plan?: 'esencial' | 'profesional' | 'avanzado' | 'empresarial' | 'internal_full' | null;
+  /** Commercial presentation policy resolved by the backend; never authorizes features. */
+  billingMode?: 'COMMERCIAL' | 'INTERNAL';
   cycle?: 'mensual' | 'anual' | null;
   amount?: number | null;
   currency?: string | null;

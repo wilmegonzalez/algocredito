@@ -14,6 +14,8 @@ source "$SCRIPT_DIR/lib/layout.sh"
 source "$SCRIPT_DIR/lib/locale.sh"
 # shellcheck source=lib/install-state.sh
 source "$SCRIPT_DIR/lib/install-state.sh"
+# shellcheck source=components/backend.sh
+source "$SCRIPT_DIR/components/backend.sh"
 
 GATE_CONFIG="${APP_GATE_CONFIG_FILE:-$APP_ETC_DIR/production-gate.conf}"
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
@@ -321,8 +323,7 @@ if [[ "$APP_GATE_DATABASE_MODE" == local ]]; then
   fi
 fi
 
-curl --silent --show-error --fail "http://127.0.0.1:$PORT/api/health" \
-  >"$TEMP_ROOT/api-health.json" 2>"$TEMP_ROOT/api-health.err" \
+backend_health_request_is_ready "http://127.0.0.1:$PORT/api/health" \
   && pass "API health correcto" \
   || fail "API health falló"
 

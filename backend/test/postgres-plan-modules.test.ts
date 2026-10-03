@@ -58,36 +58,16 @@ test('PostgreSQL: los módulos fuera del plan se miran pero no se tocan', {
   let tenantId = '';
   let createdTenant = false;
   try {
-    const empresas = await cliente.query<{ id: string }>(
-      'SELECT id FROM organizations WHERE is_active = true ORDER BY id'
-    );
-    for (const empresa of empresas.rows) {
-      await cliente.query(
-        `SELECT set_config('app.tenant_id', $1, false)`, [empresa.id]
-      );
-      const sinModulos = await cliente.query(
-        `SELECT 1 FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-          WHERE s.tenant_id = $1 AND p.included_modules = '{}'::text[]`,
-        [empresa.id]
-      );
-      if (sinModulos.rowCount) { tenantId = empresa.id; break; }
-    }
-    if (!tenantId) {
-      tenantId = randomUUID();
-      await cliente.query(
-        `INSERT INTO organizations(id,name,slug,currency,timezone)
-         VALUES($1,'Módulos Esencial',$2,'DOP','America/Santo_Domingo')`,
-        [tenantId, `modules-${tenantId}`]
-      );
-      await cliente.query(`SELECT set_config('app.tenant_id',$1,false)`,[tenantId]);
-      await cliente.query(
-        `INSERT INTO subscriptions(tenant_id,plan_id,status,current_period_ends_at)
-         SELECT $1,id,'ACTIVE',CURRENT_TIMESTAMP+interval '30 days'
-           FROM plans WHERE code='ESSENTIAL'`,
-        [tenantId]
-      );
-      createdTenant = true;
-    }
+    // Fixture propio: otros archivos pueden dejar trials AlgoBack inciertos.
+    // La prueba de módulos LOCAL nunca debe adoptar esos tenants.
+    tenantId = randomUUID();
+    await cliente.query(`INSERT INTO organizations(id,name,slug,currency,timezone)
+      VALUES($1,'Módulos Esencial',$2,'DOP','America/Santo_Domingo')`, [tenantId, `modules-${tenantId}`]);
+    await cliente.query(`SELECT set_config('app.tenant_id',$1,false)`, [tenantId]);
+    await cliente.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority,current_period_ends_at)
+      SELECT $1,id,'ACTIVE','LOCAL_LEGACY',CURRENT_TIMESTAMP+interval '30 days'
+      FROM plans WHERE code='ESSENTIAL'`, [tenantId]);
+    createdTenant = true;
   } finally {
     cliente.release();
   }

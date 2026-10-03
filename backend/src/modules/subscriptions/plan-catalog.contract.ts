@@ -10,6 +10,17 @@ export const EXTERNAL_PLAN_CODES = [
 ] as const;
 export type ExternalCommercialPlanCode = (typeof EXTERNAL_PLAN_CODES)[number];
 
+/** Read-only internal product: never accepted by customer purchase commands. */
+export const INTERNAL_FULL_PLAN = { localCode: 'INTERNAL_FULL', externalCode: 'internal_full' } as const;
+export const EXTERNAL_SUBSCRIPTION_PLAN_CODES = [...EXTERNAL_PLAN_CODES, INTERNAL_FULL_PLAN.externalCode] as const;
+export type ExternalSubscriptionPlanCode = (typeof EXTERNAL_SUBSCRIPTION_PLAN_CODES)[number];
+export function isCustomerSelectablePlan(code: string | null | undefined): code is ExternalCommercialPlanCode {
+  return EXTERNAL_PLAN_CODES.some(plan => plan === code);
+}
+export function subscriptionBillingMode(code: string | null | undefined): 'INTERNAL' | 'COMMERCIAL' {
+  return code === INTERNAL_FULL_PLAN.externalCode ? 'INTERNAL' : 'COMMERCIAL';
+}
+
 export const PLAN_EXTERNAL_MAPPING: Readonly<Record<CommercialPlanCode, ExternalCommercialPlanCode>> = {
   ESSENTIAL: 'esencial',
   PROFESSIONAL: 'profesional',

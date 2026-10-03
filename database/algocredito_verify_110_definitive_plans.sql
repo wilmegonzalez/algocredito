@@ -40,7 +40,7 @@ BEGIN
     RAISE EXCEPTION 'FALLO 110: trial no está separado o cambió sus límites';
   END IF;
 
-  IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE')<>4
+  IF (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE' AND external_plan_code<>'internal_full')<>4
      OR EXISTS (
        SELECT 1 FROM (VALUES
          ('ESSENTIAL','esencial'),('PROFESSIONAL','profesional'),

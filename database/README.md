@@ -289,7 +289,14 @@ y `psql`.
   conciliación de solo añadir, catálogo global `accounting_retention_classes`,
   política `accounting_retention_policies` y guardas de borrado de soportes y
   bitácora contable, salud de plataforma `accounting_platform_health_144()`.
-- Baseline vigente: **144**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_145_internal_full_plan.sql`, preflight y verify: añade
+  mapping oculto `INTERNAL_FULL` / `internal_full`, seis módulos, límites
+  ilimitados y precio cero. Extiende solo códigos de lectura AlgoBack; selección
+  pendiente permanece comercial. Constraints y triggers impiden publicación,
+  productos Apple/Google y asignación local. No crea suscripciones ni snapshots;
+  el acceso requiere confirmación remota. Pruebas en
+  `deployment/tests/upgrade-144-145.test.sh`.
+- Baseline vigente: **145**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
@@ -394,9 +401,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v144.backup.sha256
+sha256sum --check algocredito_baseline_v145.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v144.backup
+  --dbname=algocredito algocredito_baseline_v145.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { MfaChallenge, Session } from '../shared/models/auth-session.models';
+import { EntitlementsService } from './entitlements.service';
 import { DpopService } from './dpop.service';
 import type { ModuleCode, ModuleWriteState } from './plan-modules';
 
@@ -86,7 +87,8 @@ export class SessionService {
   readonly session = this.state.asReadonly();
   readonly isAuthenticated = computed(() => Boolean(this.state()?.membershipId));
 
-  constructor(private readonly dpop: DpopService) {
+  constructor(private readonly dpop: DpopService, private readonly entitlements: EntitlementsService) {
+    this.entitlements.connect(this.state);
     // Limpia cualquier JWT o dato persistido por versiones anteriores.
     localStorage.removeItem(STORAGE_KEY);
   }
@@ -152,20 +154,11 @@ export class SessionService {
    * mezcla con `hasPermission`.
    */
   moduleExcludedByPlan(modulo: string): boolean {
-    const restricciones = this.state()?.subscription?.planRestrictions;
-    return restricciones?.blockedModules?.includes(modulo) === true;
+    return !this.entitlements.has(modulo);
   }
 
   moduleWriteState(module: ModuleCode): ModuleWriteState {
-    const current = this.state();
-    if (!current) return 'LOADING';
-    if (current.deployment?.subscriptionsEnabled === false) return 'ALLOWED';
-    const subscription = current.subscription;
-    if (!subscription || subscription.readOnlyReason === 'ENTITLEMENT_UNAVAILABLE') {
-      return 'ENTITLEMENT_UNAVAILABLE';
-    }
-    if (!this.canWrite() || this.moduleExcludedByPlan(module)) return 'READ_ONLY';
-    return 'ALLOWED';
+    return this.entitlements.writeState(module);
   }
 
   canWriteModule(module: ModuleCode): boolean {
@@ -189,21 +182,7 @@ export class SessionService {
   }
 
   canWrite(): boolean {
-    if (this.state()?.deployment?.subscriptionsEnabled === false) return true;
-    const subscription = this.state()?.subscription;
-    if (!subscription) return false;
-    if (!subscription.canWrite) return false;
-    if (subscription.status === 'TRIALING') {
-      return Boolean(
-        subscription.trialEndsAt
-        && new Date(subscription.trialEndsAt).getTime() > Date.now()
-      );
-    }
-    if (subscription.status === 'ACTIVE') {
-      return subscription.priceMonthly > 0 && (!subscription.currentPeriodEndsAt
-        || new Date(subscription.currentPeriodEndsAt).getTime() > Date.now());
-    }
-    return false;
+    return this.entitlements.canWrite();
   }
 
   markSubscriptionReadOnly(subscription?: Session['subscription']): void {

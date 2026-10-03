@@ -21,6 +21,14 @@ Amplía a análisis global solo si usuario solicita auditoría, tests contradice
 documentación, aparece defecto transversal reproducible, o cambio toca invariante
 arquitectónica/financiera importante.
 
+## Versiones de schema inmutables
+
+Una versión de schema es inmutable desde que se crea y queda lista para
+aplicar. Prohibido editar una existente (por ejemplo, tocar la 100 o la 144
+para un cambio nuevo): crea la siguiente versión (`NNN+1`) con su preflight y
+verify, y aplícala en el próximo upgrade. Sin excepciones por comodidad,
+limpieza o idempotencia; ver [docs/INVARIANTS.md](docs/INVARIANTS.md).
+
 ## Durante tarea
 
 `PROJECT_STATE.md`, `DECISIONS.md` e `INVARIANTS.md` son autoridad hasta que

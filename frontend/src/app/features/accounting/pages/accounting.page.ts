@@ -5,24 +5,20 @@ import { OperationalContextService } from '../../../core/operational-context.ser
 import { shiftCalendarDate } from '../../../shared/utils/calendar-date';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import {
-  LucideBookOpen as BookOpen,
   LucideLandmark as Landmark,
   LucideCalendarClock as CalendarClock,
   LucideArrowLeftRight as ArrowLeftRight,
   LucideCircleAlert as CircleAlert,
-  LucideFileDown as FileDown,
   LucideRefreshCw as RefreshCw,
-  LucideShieldCheck as ShieldCheck,
   LucideX as X,
   LucideChevronRight as ChevronRight,
   LucideChevronDown as ChevronDown,
   LucidePlus as Plus,
   LucideTrash2 as Trash2,
-  LucideSettings as Settings,
-  LucideFolderTree as FolderTree,
-  LucidePenLine as PenLine
+  LucideSettings as Settings
 } from '@lucide/angular';
 import { AccountingBooksComponent } from '../components/accounting-books.component';
 import { ManualJournalComponent } from '../components/manual-journal.component';
@@ -32,6 +28,7 @@ import { FiscalLayerComponent } from '../components/fiscal-layer.component';
 import { AccountingCloseComponent } from '../components/accounting-close.component';
 import { FinancialStatementsComponent } from '../components/financial-statements.component';
 import { accountingPeriodStatusLabel } from '../domain/accounting-ledger.logic';
+import { ACCOUNTING_GROUPS, accountingGroupForTab, type AccountingTab } from '../domain/accounting-navigation';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import {
   ACCOUNTING_POSTING_OPERATION_TYPES,
@@ -59,8 +56,6 @@ import type {
 } from '../models/accounting.models';
 import { ACCOUNTING_ACCOUNT_ROLES } from '../models/accounting.models';
 
-type AccountingTab = 'CUENTAS' | 'MAPEO' | 'PERIODOS' | 'LIBRO' | 'ASIENTOS' | 'CARTERA' | 'OPERACIONES' | 'FISCAL' | 'ESTADOS' | 'SIN_CONTABILIZAR' | 'CONTROL' | 'CIERRE' | 'REPORTES';
-
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { ModuleWriteAccessDirective } from '../../../shared/ui/module-write-access.directive';
@@ -80,15 +75,18 @@ export class AccountingPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly confirmation = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly icons = {
-    BookOpen, Landmark, CalendarClock, ArrowLeftRight, CircleAlert, FileDown, RefreshCw, ShieldCheck, X,
-    ChevronRight, ChevronDown, Plus, Trash2, Settings, FolderTree, PenLine
+    Landmark, CalendarClock, ArrowLeftRight, CircleAlert, RefreshCw, X,
+    ChevronRight, ChevronDown, Plus, Trash2, Settings
   };
 
   readonly postingOperationTypes = ACCOUNTING_POSTING_OPERATION_TYPES;
 
   activeTab: AccountingTab = 'CUENTAS';
+  get activeGroup() { return accountingGroupForTab(this.activeTab) ?? ACCOUNTING_GROUPS[0]; }
 
   get activeAccounts(): number {
     return this.overview.accounts.filter((account) => account.isActive).length;
@@ -156,6 +154,18 @@ export class AccountingPage implements OnInit {
 
   ngOnInit(): void {
     this.overview.load();
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const requested = params.get('tab');
+        const groupFromTab = accountingGroupForTab(requested);
+        const requestedGroup = params.get('grupo');
+        const group = groupFromTab ?? ACCOUNTING_GROUPS.find((entry) => entry.id === requestedGroup)
+          ?? ACCOUNTING_GROUPS[0];
+        const tab = groupFromTab ? requested as AccountingTab : group.tabs[0].id;
+        this.setTab(tab);
+        this.cdr.markForCheck();
+      });
     this.overview.viewChanges$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.cdr.detectChanges());
@@ -167,6 +177,12 @@ export class AccountingPage implements OnInit {
       this.loadUnaccountedDefaultRange();
     }
     if (tab === 'CONTROL') this.runControl();
+  }
+
+  selectTab(tab: AccountingTab): void {
+    const group = accountingGroupForTab(tab);
+    if (!group) return;
+    void this.router.navigate(['/contabilidad'], { queryParams: { grupo: group.id, tab } });
   }
 
   // --- Control contable ----------------------------------------------------

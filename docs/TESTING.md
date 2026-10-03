@@ -19,6 +19,8 @@ APP_TEST_DATABASE_URL='postgresql://…/algocredito_test' npm run test:postgres
 # Frontend
 cd ../frontend
 npm run typecheck
+npm run typecheck:spec
+npm run check:entitlements
 npm test -- --watch=false --browsers=ChromeHeadless
 npm run build -- --configuration production
 npm run e2e
@@ -28,6 +30,10 @@ cd ../../
 ./deployment/scripts/package-release.sh   # pruebas backend/frontend + build + paquete
 bash deployment/tests/deployment-contract.test.sh
 bash deployment/tests/nginx-render.test.sh
+bash deployment/tests/nginx-operational.test.sh
+bash deployment/tests/health-contract.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
 bash deployment/tests/install-flow.test.sh
 bash deployment/tests/production-readiness-contract.test.sh
 bash deployment/tests/update-rollback.test.sh
@@ -46,6 +52,7 @@ bash deployment/tests/upgrade-140-141.test.sh
 bash deployment/tests/upgrade-141-142.test.sh
 bash deployment/tests/upgrade-142-143.test.sh
 bash deployment/tests/upgrade-143-144.test.sh
+bash deployment/tests/upgrade-144-145.test.sh
 bash deployment/tests/fresh-install-pgss.test.sh
 bash deployment/tests/restore-extensions.test.sh
 bash deployment/tests/migration-matrix.test.sh
@@ -72,3 +79,51 @@ Detalle: [e2e/README.md](../frontend/e2e/README.md).
 - Para invariante PostgreSQL, mocks/unit tests no son evidencia suficiente.
 - No ejecutar toda la matriz por cambio trivial sin dependencia transversal.
 - Documentar resultado real; no convertir suites no ejecutadas en PASS.
+
+El harness 144→145 crea un clúster PostgreSQL temporal: preflight, upgrade,
+verify y repetibilidad; prueba HTTP M2M, rechazo a clientes/otro tenant, guards,
+límites, RLS, prohibición de asignación local/tiendas y revocación con privilegios
+runtime reales. Reejecuta catálogo/lifecycle con fixtures y dueño de objetos sin
+BYPASSRLS para su limpieza. Solo utiliza respuestas AlgoBack sintéticas;
+no verifica asignación ni controles del servidor externo. Las specs de billing
+verifican DOM sin ofertas/controles comerciales y retorno al plan comercial.
+Incluye también el resolver canónico con HTTP directo, estados y fuentes;
+regresión de cupos/módulos, originación y simulador DEV. Después de modificar
+`backend/src/shared/entitlements.contract.ts`, genera su vista con
+`node frontend/scripts/sync-entitlements-contract.mjs`; no edites la copia.
+
+## Billing: E2E local aislado
+
+`bash deployment/tests/billing-local-e2e.test.sh` crea PostgreSQL temporal desde
+baseline verificado, usa runtime sin BYPASSRLS y ejecuta Angular/Express reales
+con login/rotación/DPoP. AlgoBack/3DS son un simulador de loopback: no hay tráfico
+ni cobros reales. Requiere Node 24, PostgreSQL 17, OpenSSL, sha256sum y Chrome.
+El certificado autofirmado y la excepción TLS viven solo en la suite dedicada.
+No persiste tokens/tarjetas en traces, HAR o storage y no eleva rate limits.
+La suite PostgreSQL `postgres-billing-matrix` solo admite este entorno efímero.
+Matriz A–V, fallos, resultados y gaps externos:
+[billing-e2e-matrix.md](../backend/docs/integrations/billing-e2e-matrix.md).
+
+## Cierre operacional aislado
+
+`postgres-complete.test.sh` crea clúster loopback, verifica baseline vigente y
+ejecuta el runner canónico con `APP_TEST_DISPOSABLE_DATABASE=1`; no usa `.env` ni
+DB existente. Requiere CLI PostgreSQL 17, Node 24/dependencias backend, Python y
+sha256sum. Resultado actual: 95 archivos, 408 PASS, cero skips. Los 133 skips de
+backend unit son 132 raíces DB (subtests se expanden al habilitarlas) y una
+revisión Dart sin sujeto en este checkout.
+
+`backup-restore-runtime.test.sh` usa backup/restore oficiales reales con datos
+sintéticos, catálogos/RLS/constraints/ownership/grants/secuencias/runtime; sella
+sólo estado temporal. No certifica backup operativo. En macOS puede requerir
+`PGGSSENCMODE=disable PGCONNECT_TIMEOUT=5` para el clúster local efímero.
+
+`nginx-operational.test.sh` necesita Nginx (`NGINX_TEST_BINARY` permite binario
+temporal) y Python/Jinja2 (`PYTHON`); prueba template canónico, nginx -t, TLS,
+ambos layouts, headers, SPA/API, caché y gzip. `health-contract.test.sh` usa
+HTTP/curl reales en loopback. Dependencias faltantes producen OMITIDA, nunca
+PASS. Las suites de VM siguen requiriendo Debian marcado desechable y root;
+contratos locales con comandos controlados no prueban systemd/ClamAV real.
+
+Resultados por script, diferencia local/servidor y veredicto BLOCKED:
+[production-operational-closure.md](../deployment/reports/production-operational-closure.md).

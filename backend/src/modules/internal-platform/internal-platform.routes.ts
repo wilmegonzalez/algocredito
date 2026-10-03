@@ -49,3 +49,7 @@ internalPlatformRouter.post(
   '/tenants/:tenantId/subscription/change-plan',
   controller.postChangeSubscriptionPlan
 );
+internalPlatformRouter.post(
+  '/tenants/:tenantId/subscription/algoback-link',
+  controller.postLinkAlgoBackSubscription
+);

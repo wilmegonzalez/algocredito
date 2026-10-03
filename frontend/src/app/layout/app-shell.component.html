@@ -63,7 +63,7 @@
                  [class.open]="group.pinned || isGroupOpen(group.label)"
                  [attr.inert]="group.pinned || isGroupOpen(group.label) ? null : ''">
             <div class="nav-items-inner">
-            @for (item of group.items; track item.path) {
+            @for (item of group.items; track item.path + item.label) {
               @if (item.locked) {
                 <!--
                   El módulo se abre, con candado y en modo consulta.
@@ -164,16 +164,14 @@
               un expediente conocido viven ahora en el mismo sitio.
             -->
             <app-quick-access-menu />
-            <!--
-              Dónde y como quién se trabaja, en una línea: sucursal, fecha
-              operativa, caja y código de cajero. Compacto a propósito; el
-              detalle completo vive en Inicio.
-            -->
+            <!-- Fecha operativa y contexto de caja/cajero; la sucursal múltiple tiene selector propio. -->
             @if (contextParts.length) {
-              <div class="context-chip" aria-label="Contexto operativo">
+              <div class="context-chip" aria-label="Fecha y contexto operativo">
                 <lucide-icon [img]="icons.CalendarDays" [size]="14" />
                 @for (part of contextParts; track part.label) {
-                  <span class="context-part"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
+                  @if (!(part.label === 'Sucursal' && branchContext && branchContext.branches.length > 1)) {
+                    <span class="context-part"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
+                  }
                 }
               </div>
             }

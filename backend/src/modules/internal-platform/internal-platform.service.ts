@@ -15,6 +15,9 @@ import {
 } from './operational-health.service.js';
 import type { ListTenantsInput } from './internal-platform.schemas.js';
 import { config } from '../../core/config/environment.js';
+import { AlgoBackProvisioningService } from '../subscriptions/algoback/algoback-provisioning.service.js';
+import * as provisioning from '../subscriptions/algoback/algoback-provisioning.repository.js';
+import { saveEntitlementWithClient } from '../subscriptions/algoback/algoback-catalog.repository.js';
 
 interface RequestMetadata {
   requestId: string;
@@ -405,4 +408,43 @@ export function changeSubscriptionPlan(input: MutationInput & { planCode: string
       return freshSnapshot(client, input.tenantId);
     }
   );
+}
+
+export async function linkAlgoBackSubscription(input: MutationInput & {externalSubscriptionId:number}) {
+  mutationContext(input);
+  // All remote reads finish before the idempotent database transaction begins.
+  let remote:Awaited<ReturnType<AlgoBackProvisioningService['remoteSubscriptionForLink']>>;
+  try {
+    remote=await new AlgoBackProvisioningService().remoteSubscriptionForLink(
+      input.tenantId,input.externalSubscriptionId,input.requestId);
+  } catch(error) {
+    await recordFailure(input,'PLATFORM_ALGOBACK_SUBSCRIPTION_LINKED',error);
+    throw error;
+  }
+  return mutateTenant(input,'SUBSCRIPTION_ALGOBACK_LINK','PLATFORM_ALGOBACK_SUBSCRIPTION_LINKED',async client=>{
+    const target=await provisioning.ensureTenantLink(client,input.tenantId);
+    if (!target || target.externalTenantId!==remote.target.externalTenantId) {
+      throw new InternalPlatformError(409,'ALGOBACK_TENANT_LINK_CHANGED','El vínculo del tenant cambió durante la confirmación.');
+    }
+    const link=await provisioning.ensureSubscriptionLink(client,target);
+    if (link.externalSubscriptionId && Number(link.externalSubscriptionId)!==input.externalSubscriptionId) {
+      throw new InternalPlatformError(409,'ALGOBACK_SUBSCRIPTION_ALREADY_LINKED','Ya existe otra suscripción remota vinculada.');
+    }
+    if (link.pendingPlan || await provisioning.unresolvedSubscriptionCommand(client,{
+      tenantId:input.tenantId,subscriptionLinkId:link.id})) {
+      throw new InternalPlatformError(409,'ALGOBACK_COMMAND_IN_PROGRESS','Hay un cambio comercial pendiente de resolución.');
+    }
+    input.metadata={...input.metadata,previousPlan:link.requestedPlan,previousStatus:link.externalStatus,
+      confirmedPlan:remote.data.plan,confirmedStatus:remote.data.estado};
+    await client.query(`UPDATE algoback_subscription_links SET algoback_subscription_id=$2,
+      provisioning_status='READY',last_stage='ADMIN_REMOTE_LINK' WHERE tenant_id=$1`,
+      [input.tenantId,input.externalSubscriptionId]);
+    await provisioning.saveSubscriptionProjection(client,{tenantId:input.tenantId,data:remote.data,correlationId:input.requestId});
+    await saveEntitlementWithClient(client,{tenantId:input.tenantId,
+      subscriptionId:target.subscriptionId,subscriptionLinkId:link.id,
+      externalSubscriptionId:input.externalSubscriptionId,plan:remote.plan,
+      billingCycle:remote.data.ciclo,externalStatus:remote.data.estado,
+      nextBillingOn:remote.data.proximo_cobro,correlationId:input.requestId});
+    return freshSnapshot(client,input.tenantId);
+  });
 }

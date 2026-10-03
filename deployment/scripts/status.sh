@@ -14,6 +14,9 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/layout.sh"
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/compatibility.sh"
 # shellcheck source=platform/certificates.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/platform/certificates.sh"
+# Reuse the readiness JSON contract; a 200 startup/error page is not healthy.
+# shellcheck source=components/backend.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/components/backend.sh"
 
 APP_ROOT="${APP_ROOT:-$APP_OPT_DIR}"
 APP_ENV="${APP_ENV:-$APP_ENV_FILE}"
@@ -145,7 +148,7 @@ systemctl is-active --quiet ${APP_SLUG}-api \
   && ok "Servicio ${APP_SLUG}-api activo" || bad "Servicio ${APP_SLUG}-api inactivo"
 systemctl is-enabled --quiet ${APP_SLUG}-api \
   && ok "Servicio ${APP_SLUG}-api habilitado al arrancar" || bad "Servicio ${APP_SLUG}-api no habilitado"
-curl --silent --show-error --fail "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 \
+backend_health_request_is_ready "http://127.0.0.1:$PORT/api/health" \
   && ok "API saludable (health)" || bad "API no saludable (health)"
 veredicto="$(app_schema_verdict "$minimo" "$maximo" "$esquema_aplicado")"
 case "$veredicto" in

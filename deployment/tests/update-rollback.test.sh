@@ -39,6 +39,7 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$WORK/release
 openssl pkey -in "$WORK/release-private.pem" -pubout -out "$WORK/release-public.pem" 2>/dev/null
 export APP_RELEASE_SIGNING_KEY="$WORK/release-private.pem" APP_RELEASE_PUBLIC_KEY="$WORK/release-public.pem"
 export CALLS="$WORK/calls.log" DB_VERSION_FILE="$WORK/db-version" FAKE_ROOT="$WORK/root"
+export HEALTH_COUNTS="$WORK/health-counts"
 PREFIX="$FAKE_ROOT"
 APP="$PREFIX/opt/algocredito"
 ETC="$PREFIX/etc/algocredito"
@@ -73,6 +74,47 @@ shim() { cat > "$BIN/$1"; chmod +x "$BIN/$1"; }
 shim systemctl <<'EOF'
 #!/usr/bin/env bash
 echo "systemctl $*" >> "$CALLS"
+if [[ "$1" == "show" && " $* " == *"ActiveState"* ]]; then
+  release="$(basename "$(readlink -f "$FAKE_ROOT/opt/algocredito/current")")"
+  release_dir="$FAKE_ROOT/opt/algocredito/releases/$release"
+  if [[ -e "$release_dir/backend/dist/SYSTEMD_NEVER_ACTIVE" ]]; then
+    echo "active-state $release activating" >> "$CALLS"
+    echo activating
+    exit 0
+  fi
+  if [[ -e "$release_dir/backend/dist/SYSTEMD_FAIL_FIRST" ]]; then
+    state_file="$HEALTH_COUNTS/systemd-$release"
+    count=0
+    [[ ! -f "$state_file" ]] || count="$(cat "$state_file")"
+    count=$((count + 1))
+    echo "$count" > "$state_file"
+    if (( count >= 2 )); then
+      echo "active-state $release failed" >> "$CALLS"
+      echo failed
+    else
+      echo "active-state $release activating" >> "$CALLS"
+      echo activating
+    fi
+    exit 0
+  fi
+  echo "active-state $release active" >> "$CALLS"
+  echo active
+  exit 0
+fi
+if [[ "$1" == "is-active" && " $* " == *" algocredito-api.service "* ]]; then
+  release_dir="$(readlink -f "$FAKE_ROOT/opt/algocredito/current")"
+  [[ ! -e "$release_dir/backend/dist/SYSTEMD_NEVER_ACTIVE" \
+      && ! -e "$release_dir/backend/dist/SYSTEMD_FAIL_FIRST" ]]
+  exit
+fi
+if [[ "$1" == "status" ]]; then
+  echo "estado simulado de $2" >&2
+fi
+EOF
+shim journalctl <<'EOF'
+#!/usr/bin/env bash
+echo "journalctl $*" >> "$CALLS"
+echo "journal simulado" >&2
 EOF
 shim nginx <<'EOF'
 #!/usr/bin/env bash
@@ -82,9 +124,51 @@ EOF
 shim curl <<'EOF'
 #!/usr/bin/env bash
 url="${@: -1}"
-echo "curl $url" >> "$CALLS"
+release_dir="$(readlink -f "$FAKE_ROOT/opt/algocredito/current")"
+release="$(basename "$release_dir")"
+echo "curl $release $url" >> "$CALLS"
 case "$url" in
-  */api/health) [[ ! -e "$FAKE_ROOT/opt/algocredito/current/backend/dist/UNHEALTHY" ]] || exit 22 ;;
+  */api/health/scanner)
+    printf '{"status":"ok","scanner":"available"}'
+    ;;
+  */api/health)
+    if [[ -n "${FAKE_STATUS_HEALTH_BODY:-}" ]]; then
+      printf '%s\n200' "$FAKE_STATUS_HEALTH_BODY"
+      exit 0
+    fi
+    if [[ -e "$release_dir/backend/dist/UNHEALTHY" ]]; then
+      printf '{"status":"unavailable"}\n503'
+      exit 0
+    fi
+    if [[ -e "$release_dir/backend/dist/BAD_HEALTH_PAYLOAD" ]]; then
+      printf '{"status":"booting"}\n200'
+      exit 0
+    fi
+    if [[ -f "$release_dir/backend/dist/HEALTH_DELAY_ATTEMPTS" ]]; then
+      counter="$HEALTH_COUNTS/curl-$release"
+      count=0
+      [[ ! -f "$counter" ]] || count="$(cat "$counter")"
+      count=$((count + 1))
+      echo "$count" > "$counter"
+      if (( count <= $(cat "$release_dir/backend/dist/HEALTH_DELAY_ATTEMPTS") )); then
+        printf 'curl: (7) Failed to connect to the starting backend\n' >&2
+        exit 7
+      fi
+      # The first healthy response must precede the SUCCESS history record.
+      if (( count == $(cat "$release_dir/backend/dist/HEALTH_DELAY_ATTEMPTS") + 1 )); then
+        if ! python3 - "$FAKE_ROOT/var/log/algocredito/updates.jsonl" "$release" <<'PY'
+import json, sys
+rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+assert not any(row.get('release') == sys.argv[2] and row.get('result') == 'SUCCESS' for row in rows)
+PY
+        then
+          touch "$HEALTH_COUNTS/early-success-$release"
+          exit 1
+        fi
+      fi
+    fi
+    printf '{"status":"ok"}\n200'
+    ;;
 esac
 exit 0
 EOF
@@ -134,9 +218,9 @@ EOF
 source "$SCRIPTS/lib/identity.sh"
 # shellcheck source=/dev/null
 source "$SCRIPTS/lib/package.sh"
-# make_package VERSION ESQUEMA MARCA [unhealthy] -> carpeta del paquete
+# make_package VERSION ESQUEMA MARCA [health-mode] -> carpeta del paquete
 make_package() {
-  local version="$1" schema="$2" marker="$3" unhealthy="${4:-}" package
+  local version="$1" schema="$2" marker="$3" health_mode="${4:-}" package
   package="$WORK/packages/$marker/algocredito-$version"
   rm -rf "$package"
   mkdir -p "$package/backend/dist/core/config" "$package/backend/node_modules/dep" "$package/frontend" \
@@ -144,7 +228,15 @@ make_package() {
   echo "// servidor $marker" > "$package/backend/dist/server.js"
   echo 'export {};' > "$package/backend/dist/core/config/environment.js"
   echo 'module.exports = 1;' > "$package/backend/node_modules/dep/index.js"
-  [[ -z "$unhealthy" ]] || echo 1 > "$package/backend/dist/UNHEALTHY"
+  case "$health_mode" in
+    "") ;;
+    unhealthy) touch "$package/backend/dist/UNHEALTHY" ;;
+    bad-payload) touch "$package/backend/dist/BAD_HEALTH_PAYLOAD" ;;
+    never-start) touch "$package/backend/dist/SYSTEMD_NEVER_ACTIVE" ;;
+    systemd-failed) touch "$package/backend/dist/SYSTEMD_FAIL_FIRST" ;;
+    delayed) echo 2 > "$package/backend/dist/HEALTH_DELAY_ATTEMPTS" ;;
+    *) fail "modo de health de prueba desconocido: $health_mode" ;;
+  esac
   printf '{"name":"backend","version":"%s","engines":{"node":">=1"},"dependencies":{"dep":"1.0.0"}}\n' "$version" \
     > "$package/backend/package.json"
   printf '{"permissions":["uno","%s"]}\n' "$marker" > "$package/backend/.permissions.json"
@@ -165,7 +257,7 @@ make_package() {
 }
 
 installation() {
-  rm -rf "$PREFIX"; : > "$CALLS"
+  rm -rf "$PREFIX" "$HEALTH_COUNTS"; mkdir -p "$HEALTH_COUNTS"; : > "$CALLS"
   mkdir -p "$APP/shared" "$PREFIX/var/lib/algocredito/tmp" "$PREFIX/var/backups/algocredito" \
     "$PREFIX/var/log/algocredito" "$ETC" "$WORK/lock"
   cp "$APP_RELEASE_PUBLIC_KEY" "$ETC/release-signing.pub"
@@ -210,7 +302,7 @@ run() {
   local script="$1"; shift
   env PATH="$BIN:$PATH" APP_DEPLOY_SELFTEST=1 APP_SLUG=algocredito \
     APP_ROOT_PREFIX="$PREFIX" APP_INSTANCE_ANCHOR="$WORK/no-anchor" UPDATE_LOCK="$WORK/lock/update.lock" \
-    APP_API_HEALTH_INTERVAL=0 APP_API_HEALTH_ATTEMPTS=1 SHELL=/bin/bash \
+    APP_API_HEALTH_TIMEOUT_SECONDS="${TEST_HEALTH_TIMEOUT_SECONDS:-3}" APP_API_HEALTH_INTERVAL_SECONDS=1 SHELL=/bin/bash \
     bash "$script" "$@" > "$WORK/out.log" 2>&1
 }
 must() { run "$@" || { cat "$WORK/out.log" >&2; fail "$(basename "$1") $* falló."; }; }
@@ -222,7 +314,28 @@ tree_hash() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 s
 
 # --- 1. Integridad del paquete -------------------------------------------------
 P140="$(make_package 1.4.0 137 v140)"
-app_package_verify "$P140" "$APP_RELEASE_PUBLIC_KEY" >/dev/null || fail "un paquete recién sellado no se verifica."
+app_package_verify "$P140" "$APP_RELEASE_PUBLIC_KEY" > "$WORK/package-verification.log" \
+  || fail "un paquete recién sellado no se verifica."
+grep -q '^  total: ' "$WORK/package-verification.log" || fail "no mostró el total del paquete."
+grep -q '^  runtime: ' "$WORK/package-verification.log" || fail "no mostró el conteo runtime."
+grep -q '^  deployment/plataforma: ' "$WORK/package-verification.log" \
+  || fail "no mostró el conteo deployment/plataforma."
+python3 - "$P140/RELEASE.json" "$P140/SHA256SUMS" <<'PY' || fail "los conteos del manifest no separan paquete y runtime."
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    manifest = json.load(stream)
+with open(sys.argv[2], encoding="utf-8") as stream:
+    paths = [line.split("  ", 1)[1] for line in stream.read().splitlines()]
+runtime = sum(path.startswith(("backend/", "frontend/", "database/")) for path in paths)
+deployment = sum(path.startswith("deployment/") for path in paths)
+if (manifest.get("packageFiles") != len(paths)
+        or manifest.get("runtimeFiles") != runtime
+        or manifest.get("deploymentFiles") != deployment
+        or manifest.get("otherFiles") != len(paths) - runtime - deployment
+        or manifest["packageFiles"] <= manifest["runtimeFiles"]
+        or manifest["deploymentFiles"] == 0):
+    raise SystemExit(1)
+PY
 id140="$(app_package_field "$P140" releaseId)"
 [[ "$id140" =~ ^1\.4\.0-[0-9a-f]{12}$ ]] || fail "releaseId con formato inesperado: $id140"
 echo 'respuestas del operador' > "$P140/deployment/env/install.conf"
@@ -234,6 +347,17 @@ echo '// alterado' >> "$WORK/tampered/backend/dist/server.js"
 rm -rf "$WORK/tampered"; cp -R "$P140" "$WORK/tampered"
 echo 'extra' > "$WORK/tampered/backend/dist/extra.js"
 ! app_package_verify "$WORK/tampered" >/dev/null 2>&1 || fail "un archivo de más en backend/ pasó la verificación."
+rm -rf "$WORK/tampered"; cp -R "$P140" "$WORK/tampered"
+python3 - "$WORK/tampered/RELEASE.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as stream:
+    data = json.load(stream)
+data["runtimeFiles"] += 1
+with open(path, "w", encoding="utf-8") as stream:
+    json.dump(data, stream)
+PY
+! app_package_verify "$WORK/tampered" >/dev/null 2>&1 || fail "un conteo runtime falso pasó la verificación."
 rm -rf "$WORK/tampered"; cp -R "$P140" "$WORK/tampered"
 python3 - "$WORK/tampered/RELEASE.json" <<'PY'
 import json, sys
@@ -284,6 +408,29 @@ grep -q v140 "$APP/frontend/current/index.html" || fail "frontend/current (ruta 
 grep -q v140 "$APP/current/frontend/index.html" || fail "current/frontend (ruta nueva de Nginx) no sirve el release nuevo."
 [[ -f "$APP/releases/legacy132/backend/dist/server.js" ]] || fail "la adopción tocó un release del layout previo."
 [[ -L "$APP/shared/legacy-current/backend" ]] || fail "la adopción escribió dentro del directorio de compatibilidad."
+[[ ! -e "$APP/releases/$id140/deployment" ]] || fail "deployment/ se copió al runtime."
+grep -q '^Release runtime instalado íntegro (' "$WORK/out.log" \
+  || fail "no identificó claramente la integridad del runtime."
+APP_ETC_DIR="$ETC" app_package_verify_installed_release "$APP/releases/$id140" \
+  > "$WORK/runtime-verification.log" || fail "el release instalado no pasó su verificación."
+grep -q '^Release runtime instalado íntegro (' "$WORK/runtime-verification.log" \
+  || fail "no mostró el conteo de archivos runtime."
+cp -a "$APP/releases/$id140" "$WORK/runtime-missing"
+rm "$WORK/runtime-missing/frontend/index.html"
+if APP_ETC_DIR="$ETC" app_package_verify_installed_release "$WORK/runtime-missing" >/dev/null 2>&1; then
+  fail "un archivo runtime faltante pasó la verificación."
+fi
+cp -a "$APP/releases/$id140" "$WORK/runtime-with-extra"
+echo inesperado > "$WORK/runtime-with-extra/frontend/extra.js"
+if APP_ETC_DIR="$ETC" app_package_verify_installed_release "$WORK/runtime-with-extra" >/dev/null 2>&1; then
+  fail "un archivo runtime ajeno a SHA256SUMS pasó la verificación."
+fi
+cp -a "$APP/releases/$id140" "$WORK/runtime-with-deployment"
+mkdir -p "$WORK/runtime-with-deployment/deployment"
+echo inesperado > "$WORK/runtime-with-deployment/deployment/install.sh"
+if APP_ETC_DIR="$ETC" app_package_verify_installed_release "$WORK/runtime-with-deployment" >/dev/null 2>&1; then
+  fail "deployment/ instalado dentro del runtime pasó la verificación."
+fi
 ! called '^pg_dump' || fail "sin migraciones no debía respaldar."
 called '^preflight --update' || fail "no comprobó el servidor antes de actualizar."
 called '^systemctl restart algocredito-api' || fail "no reinició el API."
@@ -313,42 +460,115 @@ called "^migrate $APP/releases/$id141/database" || fail "no migró con la base d
 grep -q '^EXPECTED_SCHEMA_VERSION=139$' "$ETC/algocredito.env" || fail "no registró el esquema esperado."
 grep -q '"result":"SUCCESS"' "$PREFIX/var/log/algocredito/updates.jsonl" || fail "no registró la actualización."
 info "migraciones con respaldo previo, esquema registrado y paquete .tar.gz relanzado."
+must_fail "$LIB/rollback.sh" --target "$id140"
+grep -q 'demasiado antiguo\|solo admite hasta' "$WORK/out.log" \
+  || fail "rollback a un esquema anterior no se negó."
+[[ "$(current)" == "$id141" ]] || fail "el rollback rechazado movió current."
 
-# --- 5. La versión nueva no arranca ---------------------------------------------
-PBAD="$(make_package 1.4.2 139 v142 unhealthy)"
+# --- 5. Readiness: retardo, servicio inactivo/failed y HTTP no exitoso ---------
+PDELAYED="$(make_package 1.4.2 139 v142 delayed)"
+iddelayed="$(app_package_field "$PDELAYED" releaseId)"
+TEST_HEALTH_TIMEOUT_SECONDS=5 must "$PDELAYED/deployment/scripts/update.sh"
+[[ ! -e "$HEALTH_COUNTS/early-success-$iddelayed" ]] \
+  || fail "registró SUCCESS antes de la primera respuesta saludable."
+if grep -q 'curl: (7)' "$WORK/out.log"; then
+  fail "mostró un error curl transitorio durante el arranque normal."
+fi
+[[ "$(current)" == "$iddelayed" ]] || fail "el backend que tardó en iniciar no quedó activo."
+grep -Eq 'OK API saludable después de [1-9][0-9]* segundos\.' "$WORK/out.log" \
+  || fail "no reportó que esperó al API retrasado."
+[[ "$(grep -c "^curl $iddelayed http://127.0.0.1:3000/api/health$" "$CALLS")" -eq 3 ]] \
+  || fail "no reintentó el health check hasta que el backend quedó listo."
+info "API retrasada: reintentos hasta readiness y actualización exitosa."
+
+PNEVER="$(make_package 1.4.3 139 v143 never-start)"
+idnever="$(app_package_field "$PNEVER" releaseId)"
+must_fail "$PNEVER/deployment/scripts/update.sh"
+[[ "$(current)" == "$iddelayed" ]] || fail "el servicio que nunca arrancó no restauró el release previo."
+grep -q 'API no alcanzó estado saludable en 3 segundos' "$WORK/out.log" \
+  || fail "no falló con el timeout de readiness."
+python3 - "$PREFIX/var/log/algocredito/updates.jsonl" "$idnever" <<'PY' \
+  || fail "un release que no llegó a readiness no quedó registrado como fallido."
+import json, sys
+path, release_id = sys.argv[1:]
+with open(path, encoding="utf-8") as stream:
+    rows = [json.loads(line) for line in stream if line.strip()]
+matches = [row for row in rows if row.get("release") == release_id]
+if len(matches) != 1 or matches[0].get("result") != "FAILED":
+    raise SystemExit(1)
+PY
+! grep -q "^curl $idnever http://127.0.0.1:3000/api/health$" "$CALLS" \
+  || fail "consultó HTTP mientras systemd seguía en activating."
+grep -q 'vuelve a estar en servicio' "$WORK/out.log" || fail "no informó el rollback tras timeout."
+info "API sin arranque: timeout acotado y rollback automático."
+
+PFAILED="$(make_package 1.4.4 139 v144 systemd-failed)"
+idfailed="$(app_package_field "$PFAILED" releaseId)"
+must_fail "$PFAILED/deployment/scripts/update.sh"
+[[ "$(current)" == "$iddelayed" ]] || fail "systemd failed no restauró el release previo."
+grep -q 'entró en estado failed' "$WORK/out.log" || fail "no abortó al detectar systemd failed."
+[[ "$(grep -c "^active-state $idfailed failed$" "$CALLS")" -eq 1 ]] \
+  || fail "no detectó systemd failed anticipadamente."
+info "systemd failed: aborto temprano y rollback."
+
+PHTTP="$(make_package 1.4.5 139 v145 unhealthy)"
+idhttp="$(app_package_field "$PHTTP" releaseId)"
+must_fail "$PHTTP/deployment/scripts/update.sh"
+[[ "$(current)" == "$iddelayed" ]] || fail "HTTP no exitoso no restauró el release previo."
+grep -q 'API no alcanzó estado saludable en 3 segundos' "$WORK/out.log" \
+  || fail "HTTP 503 no agotó el timeout con fallo."
+[[ "$(grep -c "^curl $idhttp http://127.0.0.1:3000/api/health$" "$CALLS")" -ge 3 ]] \
+  || fail "HTTP 503 no se reintentó."
+! grep -q 'curl: (' "$WORK/out.log" || fail "se expusieron errores transitorios de curl durante retries."
+grep -q 'vuelve a estar en servicio' "$WORK/out.log" || fail "HTTP 503 no ejecutó rollback."
+info "HTTP no exitoso: espera acotada, salida silenciosa y rollback."
+
+PBAD="$(make_package 1.4.6 139 v146 bad-payload)"
 must_fail "$PBAD/deployment/scripts/update.sh"
-[[ "$(current)" == "$id141" ]] || fail "sin migraciones debía volver a 1.4.1."
-grep -q 'vuelve a estar en servicio' "$WORK/out.log" || fail "no informó la vuelta atrás."
-PBADM="$(make_package 1.4.3 140 v143 unhealthy)"
+[[ "$(current)" == "$iddelayed" ]] || fail "payload health inválido no restauró el release previo."
+grep -q 'API no alcanzó estado saludable en 3 segundos' "$WORK/out.log" \
+  || fail "payload health distinto de status=ok se aceptó."
+
+# status.sh must use the same JSON contract, even with HTTP 200.
+for body in '{"status":"booting"}' '<html>startup</html>' '{}'; do
+  FAKE_STATUS_HEALTH_BODY="$body" must_fail "$SCRIPTS/status.sh"
+  grep -q 'FALLO API no saludable' "$WORK/out.log" \
+    || fail "status.sh consideró saludable un payload HTTP 200 inválido."
+done
+FAKE_STATUS_HEALTH_BODY='{"status":"ok"}' must "$SCRIPTS/status.sh"
+cp "$WORK/out.log" "$WORK/status.log"
+grep -q 'OK    API saludable (health)' "$WORK/status.log" || fail "status.sh no aceptó JSON saludable."
+grep -q "release:.*$iddelayed" "$WORK/status.log" || fail "status.sh no mostró current tras rollback."
+grep -q 'FAILED' "$WORK/status.log" || fail "status.sh ocultó el último intento fallido."
+info "status.sh distingue HTTP 200 inválido, release recuperado e historial fallido."
+
+PBADM="$(make_package 1.4.7 140 v147 unhealthy)"
 idbadm="$(app_package_field "$PBADM" releaseId)"
 must_fail "$PBADM/deployment/scripts/update.sh"
 [[ "$(current)" == "$idbadm" ]] || fail "con la base ya migrada no debía volver atrás."
 grep -q 'no se vuelve atrás automáticamente' "$WORK/out.log" || fail "no explicó por qué no vuelve atrás."
-info "vuelta automática solo cuando no hubo migraciones."
+info "rollback solo antes del avance de esquema; tras migrar se falla hacia delante."
 
 # --- 6. Paquete más antiguo que la base -----------------------------------------
 must_fail "$P140/deployment/scripts/update.sh"
 grep -q 'es más antiguo que lo instalado' "$WORK/out.log" || fail "aceptó un paquete más antiguo que la base."
 
 # --- 7. rollback.sh --------------------------------------------------------------
-P144="$(make_package 1.4.4 140 v144)"
+P144="$(make_package 1.4.8 140 v148)"
 id144="$(app_package_field "$P144" releaseId)"
 must "$P144/deployment/scripts/update.sh"
 [[ "$(current)" == "$id144" ]] || fail "1.4.4 no quedó activo."
-# previous es la 1.4.3, que no arranca: el rollback se intenta y se recupera.
+# previous es la 1.4.7, que no está saludable: el rollback se intenta y se recupera.
 must_fail "$LIB/rollback.sh"
-[[ "$(current)" == "$id144" ]] || fail "un rollback a una versión que no arranca no recuperó la activa."
+[[ "$(current)" == "$id144" ]] || fail "un rollback a una versión no saludable no recuperó la activa."
 grep -q 'vuelve a estar en servicio' "$WORK/out.log" || fail "no informó la recuperación."
-P145="$(make_package 1.4.5 140 v145)"
+P145="$(make_package 1.4.9 140 v149)"
 id145="$(app_package_field "$P145" releaseId)"
 must "$P145/deployment/scripts/update.sh"
 must "$LIB/rollback.sh"
 [[ "$(current)" == "$id144" && "$(previous)" == "$id145" ]] || fail "rollback no volvió a la versión anterior."
 must "$LIB/rollback.sh"
 [[ "$(current)" == "$id145" ]] || fail "repetir rollback no lo deshizo."
-must_fail "$LIB/rollback.sh" --target "$id141"
-grep -q 'demasiado antiguo\|solo admite hasta' "$WORK/out.log" || fail "rollback a un esquema desconocido no se negó."
-[[ "$(current)" == "$id145" ]] || fail "un rollback rechazado movió current."
 must "$LIB/rollback.sh" --list
 grep -q "^\* $id145" "$WORK/out.log" || fail "--list no marca el release activo."
 info "rollback, deshacer el rollback y negativa ante un esquema más nuevo."

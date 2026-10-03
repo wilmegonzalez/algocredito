@@ -1,0 +1,654 @@
+{
+  "date": "2026-10-03",
+  "environment": "macOS; PostgreSQL 17 temporal; Node 24.18; Nginx 1.28.0 temporal; Jinja2 3.1.6 temporal",
+  "version": "1.3.11",
+  "schema": 145,
+  "verdict": "BLOCKED",
+  "backend": {
+    "pass": 945,
+    "fail": 0,
+    "skip": 133,
+    "skipBreakdown": {
+      "postgresRootTestsExecutedSeparately": 132,
+      "missingMobileDartSource": 1
+    }
+  },
+  "frontend": {
+    "pass": 1092,
+    "fail": 0
+  },
+  "postgres": {
+    "files": 95,
+    "cases": 408,
+    "pass": 408,
+    "fail": 0,
+    "skip": 0,
+    "blocked": 0,
+    "conditionalRootTests": 132,
+    "unconditionalSourceRootTests": 4,
+    "nestedCases": 272,
+    "groups": {
+      "Financiero / contabilidad / caja / cartera": [
+        "postgres-accounting-audit-fixes.test.ts",
+        "postgres-accounting-chart.test.ts",
+        "postgres-accounting-close.test.ts",
+        "postgres-accounting-core.test.ts",
+        "postgres-accounting-coverage.test.ts",
+        "postgres-accounting-journal.test.ts",
+        "postgres-accounting-period-lock.test.ts",
+        "postgres-accounting-source-integrity.test.ts",
+        "postgres-accounting-year-close-adoption.test.ts",
+        "postgres-accounting.test.ts",
+        "postgres-cash-audits.test.ts",
+        "postgres-cash-cashiers.test.ts",
+        "postgres-cash-contract-gaps.test.ts",
+        "postgres-cash-custody-handoff.test.ts",
+        "postgres-cash-differences.test.ts",
+        "postgres-cash-disbursement.test.ts",
+        "postgres-cash-ledger-immutability.test.ts",
+        "postgres-cash-leg-guards.test.ts",
+        "postgres-cash-limits.test.ts",
+        "postgres-cash-operational-type.test.ts",
+        "postgres-cash-reconciliation.test.ts",
+        "postgres-cash-services.test.ts",
+        "postgres-cash-transfers.test.ts",
+        "postgres-cash-transit-and-legacy.test.ts",
+        "postgres-cash-vault-custody.test.ts",
+        "postgres-financial-integrity.test.ts",
+        "postgres-financial-reconciliation.test.ts",
+        "postgres-financial-reporting.test.ts",
+        "postgres-fiscal-layer.test.ts",
+        "postgres-implicit-cash-position.test.ts",
+        "postgres-loan-accounting.test.ts",
+        "postgres-loan-disbursement.test.ts",
+        "postgres-loan-insert-parameters.test.ts",
+        "postgres-loan-search.test.ts",
+        "postgres-operational-accounting.test.ts",
+        "postgres-payment-concurrency.test.ts",
+        "postgres-payroll-lifecycle.test.ts",
+        "postgres-portfolio-aging.test.ts",
+        "postgres-portfolio-management.test.ts",
+        "postgres-portfolio-rates.test.ts",
+        "postgres-receipt-cashier.test.ts",
+        "postgres-vault-inventory-day.test.ts"
+      ],
+      "Integración / integridad / módulos restantes": [
+        "postgres-agenda.test.ts",
+        "postgres-aging-buckets-race.test.ts",
+        "postgres-amortization-view.test.ts",
+        "postgres-audit-sections.test.ts",
+        "postgres-branches.test.ts",
+        "postgres-business-officers.test.ts",
+        "postgres-client-lifecycle.test.ts",
+        "postgres-clients-approval-filter.test.ts",
+        "postgres-collection-branch-scope.test.ts",
+        "postgres-collection-goals.test.ts",
+        "postgres-collections-charges-waterfall.test.ts",
+        "postgres-collections-search.test.ts",
+        "postgres-credit-operations.test.ts",
+        "postgres-dominican-production.test.ts",
+        "postgres-employees.test.ts",
+        "postgres-frequency-regression.test.ts",
+        "postgres-geolocation.test.ts",
+        "postgres-global-search.test.ts",
+        "postgres-home-dashboard.test.ts",
+        "postgres-internal-full-plan.test.ts",
+        "postgres-internal-platform.test.ts",
+        "postgres-job-queue.test.ts",
+        "postgres-notification-retention.test.ts",
+        "postgres-notifications-reports.test.ts",
+        "postgres-provenance-and-leg-integrity.test.ts",
+        "postgres-reporting-suite.test.ts",
+        "postgres-tasks-center.test.ts",
+        "postgres-tasks-summary-http.test.ts",
+        "postgres-team-roster.test.ts",
+        "postgres-timeline.test.ts",
+        "postgres-transfer-evidence.test.ts",
+        "postgres-weekly-late-fee-flow.test.ts",
+        "postgres-work-inbox.test.ts",
+        "postgres-worker-stability.test.ts"
+      ],
+      "Billing / suscripciones / planes / provisioning": [
+        "postgres-algoback-catalog-refresh.test.ts",
+        "postgres-algoback-catalog.test.ts",
+        "postgres-algoback-lifecycle.test.ts",
+        "postgres-algoback.test.ts",
+        "postgres-billing-matrix.test.ts",
+        "postgres-dev-subscription.test.ts",
+        "postgres-effective-entitlements.test.ts",
+        "postgres-identity-trial.test.ts",
+        "postgres-plan-limits.test.ts",
+        "postgres-plan-modules.test.ts",
+        "postgres-registration-algoback-person.test.ts",
+        "postgres-registration-algoback.test.ts",
+        "postgres-subscription-store.test.ts"
+      ],
+      "Seguridad / RLS / identidad / permisos": [
+        "postgres-document-center.test.ts",
+        "postgres-membership-roles.test.ts",
+        "postgres-mfa-security.test.ts",
+        "postgres-rls-coverage.test.ts",
+        "postgres-rls-isolation-matrix.test.ts",
+        "postgres-tenant-identity.test.ts"
+      ]
+    }
+  },
+  "deployment": {
+    "counts": {
+      "PASS": 53,
+      "SKIP JUSTIFICADO": 1,
+      "BLOQUEADO": 2
+    },
+    "scripts": [
+      {
+        "test": "about-links.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-backfill-121.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-backfill-124.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-legacy-and-leg-guards-129.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-legacy-and-transit-128.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-source-integrity-127.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "accounting-transfer-evidence-and-coverage-130.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "algoback-p0.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "ansible-collections.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "artifact-hygiene.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "backup-restore-runtime.test.sh",
+        "status": "PASS",
+        "evidence": "Fin backup/restore aislado: 2026-10-03T23:07:40Z — PASS, base temporal eliminada"
+      },
+      {
+        "test": "backup-role-access.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "billing-local-e2e.test.sh",
+        "status": "SKIP JUSTIFICADO",
+        "reason": "31/31 en la fase previa; preservado y fuera del cierre operacional."
+      },
+      {
+        "test": "build-artifact.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "clamav-role.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "clean-debian-bootstrap.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "clean-install-backup.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "debian-vm-install.test.sh",
+        "status": "BLOQUEADO",
+        "reason": "Requiere VM Debian 12/13 desechable, marcada, root y systemd reales. Host actual macOS; no existe VM autorizada preparada."
+      },
+      {
+        "test": "deployment-contract.test.sh",
+        "status": "PASS",
+        "evidence": "Todos los contratos de despliegue fueron validados."
+      },
+      {
+        "test": "embedded-snippets.test.sh",
+        "status": "PASS",
+        "evidence": "OK: 22 fragmentos incrustados analizados por su intérprete."
+      },
+      {
+        "test": "failure-paths.test.sh",
+        "status": "PASS",
+        "evidence": "OK: 30 caminos de fallo comprobados."
+      },
+      {
+        "test": "fresh-install-pgss.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "fresh-install.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "health-contract.test.sh",
+        "status": "PASS",
+        "evidence": "PASS: health HTTP/JSON real, 2xx/3xx/503/HTML/malformed/array/null/startup y conexión rechazada silenciosa."
+      },
+      {
+        "test": "install-flow.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "install-layout.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "install-package.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "install-state-machine.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "locale-and-stderr.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "migrate-empty-database.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "migration-matrix.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "migration-observability.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "nginx-operational.test.sh",
+        "status": "PASS",
+        "evidence": "PASS Nginx real: split=True, nginx -t, SPA/API/headers/cache/gzip/redirect/TLS1.2/1.3"
+      },
+      {
+        "test": "nginx-render.test.sh",
+        "status": "PASS",
+        "evidence": "OK: CSP renderizada para ALGOBACK/LOCAL, hosts únicos, runtime-config y Permissions-Policy estricta."
+      },
+      {
+        "test": "postgres-complete.test.sh",
+        "status": "PASS",
+        "evidence": "ℹ duration_ms 146877.333583"
+      },
+      {
+        "test": "postgresql-preload-order.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "production-install-guest.test.sh",
+        "status": "BLOQUEADO",
+        "reason": "Requiere VM Debian 12/13 desechable, marcada, root y systemd reales. Host actual macOS; no existe VM autorizada preparada."
+      },
+      {
+        "test": "production-readiness-contract.test.sh",
+        "status": "PASS",
+        "evidence": "OK: Production Readiness Gate y E2E QEMU real cumplen contrato."
+      },
+      {
+        "test": "provenance-and-leg-integrity-131.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "rebranding-contract.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "release-integrity.test.sh",
+        "status": "PASS",
+        "evidence": "OK: preflight alineado, sin compilar en el servidor, node_modules intacto y versión coherente."
+      },
+      {
+        "test": "remote-database.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "restore-credentials.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "restore-determinism.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "restore-extensions.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "update-rollback.test.sh",
+        "status": "PASS",
+        "evidence": "update.sh y rollback.sh OK"
+      },
+      {
+        "test": "upgrade-001-current.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-136-137.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-137-140.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-140-141.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-141-142.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-142-143.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-143-144.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "upgrade-144-145.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "verify-readonly.test.sh",
+        "status": "PASS",
+        "exit": 0
+      },
+      {
+        "test": "version-floors.test.sh",
+        "status": "PASS",
+        "exit": 0
+      }
+    ]
+  },
+  "restore": {
+    "isolatedCanonicalBackupRestore": "PASS",
+    "operationalRecentBackup": "BLOQUEADO POR ENTORNO",
+    "source": "Synthetic schema 145 disposable cluster, official backup.sh + restore.sh --test",
+    "productionStatusModified": false,
+    "temporaryResourcesRemoved": true
+  },
+  "existingPackage": {
+    "version": "1.3.11",
+    "releaseId": "1.3.11-b40548d0f506",
+    "schemaVersion": 144,
+    "baselineVersion": 144,
+    "minimumSchemaVersion": 144,
+    "maximumSchemaVersion": 144,
+    "gitCommit": "a7b5578c0fe0d0928351ffa34c51cb85f4b33de3",
+    "gitDirty": false,
+    "builtAt": "2026-10-02T21:01:20+00:00",
+    "packageFiles": null,
+    "runtimeFiles": null,
+    "deploymentFiles": null,
+    "otherFiles": null,
+    "actualCountsFromSHA256SUMS": {
+      "total": 4136,
+      "runtime": 4048,
+      "deployment": 84,
+      "other": 4
+    },
+    "sha256Checks": "PASS",
+    "runtimeStaging": "PASS 4048 files; no activation",
+    "currentPackage": "BLOCKED: dirty checkout; existing artifact has schema 144"
+  },
+  "publicHeaders": {
+    "checkedAt": "2026-10-03T23:10:08.982601+00:00",
+    "responses": [
+      {
+        "url": "https://credito.algoback.com/",
+        "headers": {
+          "Content-Security-Policy": [
+            "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api-dgii.algoback.com; frame-src 'self' https://api-dgii.algoback.com"
+          ],
+          "Strict-Transport-Security": [
+            "max-age=31536000; includeSubDomains"
+          ],
+          "X-Frame-Options": [
+            "DENY"
+          ],
+          "X-Content-Type-Options": [
+            "nosniff"
+          ],
+          "Referrer-Policy": [
+            "no-referrer"
+          ],
+          "Permissions-Policy": [
+            "camera=(), microphone=(), geolocation=()"
+          ],
+          "Cross-Origin-Opener-Policy": [],
+          "Cross-Origin-Resource-Policy": [],
+          "X-DNS-Prefetch-Control": [],
+          "X-Download-Options": [],
+          "X-Permitted-Cross-Domain-Policies": [],
+          "X-XSS-Protection": [],
+          "Server": [
+            "nginx"
+          ]
+        }
+      },
+      {
+        "url": "https://credito.algoback.com/api/health",
+        "headers": {
+          "Content-Security-Policy": [
+            "default-src 'none';base-uri 'none';font-src 'self' https: data:;form-action 'none';frame-ancestors 'none';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests",
+            "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api-dgii.algoback.com; frame-src 'self' https://api-dgii.algoback.com"
+          ],
+          "Strict-Transport-Security": [
+            "max-age=31536000; includeSubDomains",
+            "max-age=31536000; includeSubDomains"
+          ],
+          "X-Frame-Options": [
+            "SAMEORIGIN",
+            "DENY"
+          ],
+          "X-Content-Type-Options": [
+            "nosniff",
+            "nosniff"
+          ],
+          "Referrer-Policy": [
+            "no-referrer",
+            "no-referrer"
+          ],
+          "Permissions-Policy": [
+            "camera=(), microphone=(), geolocation=()"
+          ],
+          "Cross-Origin-Opener-Policy": [
+            "same-origin"
+          ],
+          "Cross-Origin-Resource-Policy": [
+            "cross-origin"
+          ],
+          "X-DNS-Prefetch-Control": [
+            "off"
+          ],
+          "X-Download-Options": [
+            "noopen"
+          ],
+          "X-Permitted-Cross-Domain-Policies": [
+            "none"
+          ],
+          "X-XSS-Protection": [
+            "0"
+          ],
+          "Server": [
+            "nginx"
+          ]
+        }
+      }
+    ]
+  },
+  "tls": [
+    {
+      "host": "credito.algoback.com",
+      "protocol": "TLSv1.2",
+      "cipher": "ECDHE-ECDSA-AES256-GCM-SHA384",
+      "subject": [
+        [
+          [
+            "commonName",
+            "credito.algoback.com"
+          ]
+        ]
+      ],
+      "issuer": [
+        [
+          [
+            "countryName",
+            "US"
+          ]
+        ],
+        [
+          [
+            "organizationName",
+            "Let's Encrypt"
+          ]
+        ],
+        [
+          [
+            "commonName",
+            "YE2"
+          ]
+        ]
+      ],
+      "SAN": [
+        [
+          "DNS",
+          "credito.algoback.com"
+        ]
+      ],
+      "notBefore": "Oct  1 13:46:31 2026 GMT",
+      "notAfter": "Dec 30 13:46:30 2026 GMT",
+      "chainAndHostnameVerified": true
+    },
+    {
+      "host": "credito.algoback.com",
+      "protocol": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "subject": [
+        [
+          [
+            "commonName",
+            "credito.algoback.com"
+          ]
+        ]
+      ],
+      "issuer": [
+        [
+          [
+            "countryName",
+            "US"
+          ]
+        ],
+        [
+          [
+            "organizationName",
+            "Let's Encrypt"
+          ]
+        ],
+        [
+          [
+            "commonName",
+            "YE2"
+          ]
+        ]
+      ],
+      "SAN": [
+        [
+          "DNS",
+          "credito.algoback.com"
+        ]
+      ],
+      "notBefore": "Oct  1 13:46:31 2026 GMT",
+      "notAfter": "Dec 30 13:46:30 2026 GMT",
+      "chainAndHostnameVerified": true
+    }
+  ],
+  "tlsLegacy": [
+    {
+      "requested": "TLSv1",
+      "result": "REJECTED",
+      "reason": "TLSV1_ALERT_PROTOCOL_VERSION"
+    },
+    {
+      "requested": "TLSv1_1",
+      "result": "REJECTED",
+      "reason": "TLSV1_ALERT_PROTOCOL_VERSION"
+    }
+  ],
+  "protectedFiles": {
+    "count": 332,
+    "changed": 0
+  },
+  "shellSyntax": {
+    "scripts": 103,
+    "result": "PASS"
+  },
+  "shellcheck": {
+    "result": "SKIP",
+    "reason": "shellcheck no está instalado"
+  },
+  "noCommitPushTagDeploy": true,
+  "gitDiffCheck": "PASS"
+}

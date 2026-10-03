@@ -1,11 +1,10 @@
 <div #picker class="account-picker">
   <button type="button" class="account-switch"
     (click)="open = !open"
-    [attr.aria-expanded]="open" aria-label="Abrir cuenta y espacio de trabajo">
+    [attr.aria-expanded]="open" aria-label="Abrir menú de cuenta y empresa">
     <span class="tenant-logo">{{ organizationInitial }}</span>
     <span class="workspace-copy">
-      <small>ESPACIO DE TRABAJO</small>
-      <strong>{{ session.session()?.organization?.name }}</strong>
+      <strong [title]="session.session()?.organization?.name">{{ session.session()?.organization?.name }}</strong>
     </span>
     <span class="account-divider"></span>
     <span class="avatar top-avatar">{{ userInitials }}</span>

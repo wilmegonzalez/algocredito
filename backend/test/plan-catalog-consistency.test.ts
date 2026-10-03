@@ -28,8 +28,11 @@ test('referencia de módulos (simulador) cubre solo los seis códigos conocidos'
   assert.deepEqual(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN.profesional,['collections','portfolio','cash']);
   for (const code of ['avanzado','empresarial'] as const) assert.deepEqual(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN[code],['collections','portfolio','cash','accounting','employees','payroll']);
   assert.deepEqual(new Set(Object.values(DEV_REFERENCE_MODULES_BY_EXTERNAL_PLAN).flat()),new Set(OPTIONAL_MODULE_KEYS));
-  const labels=frontendModules.match(/NOMBRE_MODULO[\s\S]*?\{([\s\S]*?)\};/)?.[1] ?? '';
-  for (const module of OPTIONAL_MODULE_KEYS) assert.match(labels,new RegExp(`^\\s*${module}:`,'m'));
+  const canonical=read('backend/src/shared/entitlements.contract.ts');
+  const generated=read('frontend/src/app/shared/models/entitlements.contract.ts');
+  assert.equal(generated, '// Generated from backend/src/shared/entitlements.contract.ts; do not edit.\n'+canonical);
+  assert.match(frontendModules,/OPTIONAL_FEATURE_CATALOG/);
+
 });
 
 test('migración 110 fija precios, límites, nombres y mappings definitivos',()=>{
@@ -41,7 +44,7 @@ test('migración 110 fija precios, límites, nombres y mappings definitivos',()=
   ];
   for (const [code,name,monthly,yearly,limits] of expected) assert.match(migration,new RegExp(`'${code}','${name}','USD',${monthly},${yearly},${limits}`));
   assert.match(migration,/UPDATE plans SET is_active=false,is_listed=false[\s\S]*'STARTER','PRO','BUSINESS'/);
-  assert.match(verify,/count\(\*\) FROM algoback_plan_mappings WHERE status='ACTIVE'\)<>4/);
+  assert.match(verify,/count\(\*\) FROM algoback_plan_mappings WHERE status='ACTIVE' AND external_plan_code<>'internal_full'\)<>4/);
 });
 
 test('migración 112 elimina filas legacy y cierra códigos externos runtime',()=>{

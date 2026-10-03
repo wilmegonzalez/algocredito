@@ -1,16 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
-import { devSimulation } from './dev-subscription.service.js';
 import { withTenant } from '../../core/database/database.js';
 import type { AuthenticatedRequest } from '../../shared/types.js';
 import { config } from '../../core/config/environment.js';
 import { isReadOnlyRequest, optionalModuleFor } from './plan-limits.service.js';
 import { cheapestPlanWithModule } from './plan-limits.repository.js';
-import {
-  currentEntitlement,
-  isAlgoBackRegistrationTrial,
-  recommendedExternalPlan
-} from './algoback/algoback-catalog.repository.js';
-import { entitlementAllowsWrites } from './algoback/algoback-catalog.service.js';
+import { recommendedExternalPlan } from './algoback/algoback-catalog.repository.js';
+import { getEffectiveEntitlements } from './effective-entitlements.service.js';
+import { assertFeature, canUseFeature } from './effective-entitlements.policy.js';
+import type { EffectiveEntitlements } from '../../shared/entitlements.contract.js';
 
 /**
  * Cierra la escritura en los módulos que el plan contratado no incluye.
@@ -46,70 +43,32 @@ export async function blockModulesOutsidePlan(
 
   try {
     const auth = (req as AuthenticatedRequest).auth;
-    const estado = await withTenant(auth.tenantId, async (client) => {
-      const result = await client.query<{
-        incluido: boolean;
-        billingAuthority: 'LOCAL_LEGACY' | 'ALGOBACK';
-        status: string;
-      }>(
-        `SELECT $2 = ANY(p.included_modules) AS incluido,
-                s.billing_authority AS "billingAuthority",
-                s.status
-           FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-          WHERE s.tenant_id = $1`,
-        [auth.tenantId, blocked.key]
-      );
-      const row = result.rows[0];
-      const entitlement = row?.billingAuthority === 'ALGOBACK'
-        ? await currentEntitlement(client, auth.tenantId)
-        : null;
-      // Prueba del registro sin contrato en AlgoBack: módulos de la prueba local.
-      const pruebaDeRegistro = row?.billingAuthority === 'ALGOBACK' && !entitlement
-        && await isAlgoBackRegistrationTrial(client, auth.tenantId, row.status);
-      if (row?.billingAuthority === 'ALGOBACK' && !pruebaDeRegistro) {
-        const incluido = entitlement?.enabledModules.includes(blocked.key) === true;
-        return {
-          incluido,
-          entitlementWritable: Boolean(entitlement && entitlementAllowsWrites(entitlement)),
-          requiredPlan: incluido ? null : await recommendedExternalPlan(client, {
-            module: blocked.key
-          })
-        };
-      }
-      const simulation = devSimulation(auth.tenantId);
-      const incluido = simulation ? simulation.modules.includes(blocked.key) : row?.incluido === true;
-      // El plan que hace falta solo se busca cuando va a hacer falta decirlo.
-      return {
-        incluido,
-        entitlementWritable: simulation ? simulation.status === 'ACTIVE' : true,
-        requiredPlan: incluido
-          ? null
-          : await cheapestPlanWithModule(client, blocked.key)
-      };
-    });
-    if (estado.incluido && estado.entitlementWritable) {
+    const entitlements: EffectiveEntitlements = res.locals?.effectiveEntitlements
+      ?? await withTenant(auth.tenantId, client => getEffectiveEntitlements(client, auth.tenantId));
+    const incluido = canUseFeature(entitlements, blocked.key);
+    if (incluido && entitlements.canWrite) {
       next();
       return;
     }
     if (isReadOnlyRequest(req.method)) {
       // La lectura sigue, pero la respuesta lleva la marca: el cliente pinta
       // la pantalla en modo consulta sin tener que deducirlo de la sesión.
-      if (!estado.incluido) {
+      if (!incluido) {
         res.setHeader('X-Module-Read-Only', blocked.key);
       }
       next();
       return;
     }
 
-    if (!estado.entitlementWritable) {
-      res.status(503).json({
-        code: 'ALGOBACK_ENTITLEMENT_UNAVAILABLE',
-        message: 'No hay una confirmación vigente del plan para registrar cambios.'
-      });
-      return;
+    try { assertFeature(entitlements, blocked.key); }
+    catch (error) {
+      if ((error as {code?: string}).code !== 'MODULE_NOT_IN_PLAN') { next(error); return; }
     }
 
-    const plan = estado.requiredPlan;
+    const plan = await withTenant(auth.tenantId, client =>
+      entitlements.source === 'ALGOBACK_SUBSCRIPTION'
+        ? recommendedExternalPlan(client, { module: blocked.key })
+        : cheapestPlanWithModule(client, blocked.key));
     res.status(402).json({
       code: 'MODULE_NOT_IN_PLAN',
       module: blocked.key,

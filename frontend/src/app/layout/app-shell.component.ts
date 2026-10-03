@@ -2,6 +2,8 @@ import { OperationalContextService } from '../core/operational-context.service';
 import { RecentItemsService } from '../shared/services/recent-items.service';
 import { WORK_GROUP_LABEL, WORK_NAVIGATION, branchChangeMessage, workItemMatches, type WorkNavItem } from './work-navigation';
 import { TasksBadgeService } from '../features/operations/application/tasks-badge.service';
+import { ACCOUNTING_GROUPS, accountingGroupForTab } from '../features/accounting/domain/accounting-navigation';
+import { CASH_GROUPS, cashGroupForSection } from '../features/cash/domain/cash-navigation';
 import { ChangeDetectorRef, Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import type { LucideIconInput } from '@lucide/angular';
@@ -18,14 +20,13 @@ import {
   LucideFolderOpen as FolderOpen, LucideStore as Store,
   LucidePackage as Package, LucideBadgeDollarSign as BadgeDollarSign,
   LucideInfo as Info,
-  LucideCreditCard as CreditCard, LucideMenu as Menu,
+  LucideMenu as Menu,
   LucideX as X, LucideBell as Bell,
   LucideShieldCheck as ShieldCheck, LucideHistory as History,
   LucideBuilding2 as Building2, LucideUserRound as UserRound,
   LucideClock3 as Clock3, LucidePhoneCall as PhoneCall,
   LucideChartNoAxesCombined as ChartNoAxesCombined,
   LucideMapPinned as MapPinned,
-  LucideBookOpen as BookOpen,
   LucideRocket as Rocket,
   LucideListChecks as ListChecks,
   LucideActivity as Activity,
@@ -97,7 +98,8 @@ export class AppShellComponent implements OnInit {
        * pero «Acerca de» no enseña ni un dato de la empresa y tiene que estar
        * al alcance de cualquiera que necesite reportar un problema.
        */
-      label: string; path: string; icon: LucideIconInput; permission?: string;
+      label: string; path: string; query?: Record<string, string>;
+      icon: LucideIconInput; permission?: string;
       /**
        * Permisos alternativos. El centro de documentos junta siete orígenes,
        * cada uno con el suyo, y basta con tener alguno: quien solo pueda ver
@@ -139,17 +141,18 @@ export class AppShellComponent implements OnInit {
       ]
     },
     {
-      /*
-       * Dónde está el dinero y si cuadra. «Finanzas» y no «Tesorería»:
-       * tesorería es solo el manejo del efectivo, y aquí vive también la
-       * contabilidad. Finanzas es la palabra que en una empresa pequeña
-       * abarca las dos cosas sin que nadie tenga que pensarlo.
-       */
-      label: 'FINANZAS',
-      items: [
-        { label: 'Caja y conciliación', path: '/caja', icon: CreditCard, permission: 'cash.view' },
-        { label: 'Contabilidad', path: '/contabilidad', icon: BookOpen, permission: 'accounting.view' }
-      ]
+      label: 'CAJA Y BÓVEDA',
+      items: CASH_GROUPS.map((group) => ({
+        label: group.label, path: '/caja', query: { grupo: group.id },
+        icon: group.icon, permission: 'cash.view'
+      }))
+    },
+    {
+      label: 'CONTABILIDAD',
+      items: ACCOUNTING_GROUPS.map((group) => ({
+        label: group.label, path: '/contabilidad', query: { grupo: group.id },
+        icon: group.icon, permission: 'accounting.view'
+      }))
     },
     {
       /*
@@ -214,10 +217,10 @@ export class AppShellComponent implements OnInit {
   /**
    * La sección abierta del menú, o ninguna.
    *
-   * El menú completo son siete grupos y más de treinta enlaces: con todo
+   * El menú completo reúne varios grupos y más de treinta enlaces: con todo
    * desplegado hay que recorrer la lista entera para llegar a Configuración,
    * y en una pantalla de portátil ni siquiera cabe. Cerrado de partida se ve
-   * el mapa del trabajo —Cartera, Finanzas, Análisis…— de un vistazo.
+   * el mapa del trabajo —Cartera, Caja y bóveda, Contabilidad, Análisis…— de un vistazo.
    *
    * Solo una abierta a la vez: abrir la siguiente cierra la anterior, así que
    * el menú nunca crece más de lo que mide la pantalla y no hay que ir
@@ -241,7 +244,8 @@ export class AppShellComponent implements OnInit {
 
   toggleGroup(label: string): void {
     if (!label) return;
-    this.openGroup.set(this.openGroup() === label ? null : label);
+    const opening = this.openGroup() !== label;
+    this.openGroup.set(opening ? label : null);
   }
 
   /** Cuántos enlaces esconde una sección cerrada, para decirlo en el menú. */
@@ -420,15 +424,14 @@ export class AppShellComponent implements OnInit {
     const work = this.workGroup;
     const workPaths = new Set(work?.items.map((item) => item.path + (item.query ? '?' : '')) ?? []);
     const groups = this.navGroups
-      .map((group) => ({
-        label: group.label,
-        pinned: false,
-        items: group.items
+      .map((group) => {
+        const items = group.items
           .filter((item) => this.canSee(item))
           // Lo que ya está en «Mi trabajo» no se repite en el grupo de partida.
           .filter((item) => group.label !== '' || !workPaths.has(item.path))
-          .map((item) => ({ ...item, query: undefined as Record<string, string> | undefined, locked: this.isLocked(item) }))
-      }))
+          .map((item) => ({ ...item, locked: this.isLocked(item) }));
+        return { label: group.label, pinned: false, items };
+      })
       .filter((group) => group.items.length > 0);
     return work ? [work, ...groups] : groups;
   }
@@ -451,7 +454,31 @@ export class AppShellComponent implements OnInit {
 
   /** Enlace activo: ruta y, si la lleva, su consulta. */
   isItemActive(item: { path: string; query?: Record<string, string> }): boolean {
+    if (item.path === '/contabilidad' && item.query?.['grupo']) {
+      return this.accountingGroupFromUrl(this.rutaActual()) === item.query['grupo'];
+    }
+    if (item.path === '/caja' && item.query?.['grupo']) {
+      return this.cashGroupFromUrl(this.rutaActual()) === item.query['grupo'];
+    }
     return workItemMatches(item, this.rutaActual());
+  }
+
+  private accountingGroupFromUrl(url: string): string | null {
+    const parsed = new URL(url, 'http://localhost');
+    if (parsed.pathname !== '/contabilidad') return null;
+    const fromTab = accountingGroupForTab(parsed.searchParams.get('tab'));
+    if (fromTab) return fromTab.id;
+    const group = parsed.searchParams.get('grupo');
+    return ACCOUNTING_GROUPS.find((entry) => entry.id === group)?.id ?? ACCOUNTING_GROUPS[0].id;
+  }
+
+  private cashGroupFromUrl(url: string): string | null {
+    const parsed = new URL(url, 'http://localhost');
+    if (parsed.pathname !== '/caja') return null;
+    const fromSection = cashGroupForSection(parsed.searchParams.get('vista'));
+    if (fromSection) return fromSection.id;
+    const group = parsed.searchParams.get('grupo');
+    return CASH_GROUPS.find((entry) => entry.id === group)?.id ?? CASH_GROUPS[0].id;
   }
 
   /** Clave de favorito de una pantalla: ruta con su consulta. */
@@ -474,12 +501,11 @@ export class AppShellComponent implements OnInit {
 
   /** Las pantallas abiertas quedan en «Recientes» del acceso rápido. */
   private recordVisitedScreen(): void {
-    const url = this.rutaActual();
     const items = [
       ...(this.workGroup?.items ?? []),
       ...this.navGroups.flatMap((group) => group.items)
     ];
-    const match = items.find((item) => workItemMatches(item, url));
+    const match = items.find((item) => this.isItemActive(item));
     if (!match) return;
     const key = this.screenKey(match);
     this.recents.visit({ kind: 'SCREEN', id: key, label: match.label, route: key });
@@ -516,7 +542,7 @@ export class AppShellComponent implements OnInit {
   }
 
   private canSee(item: {
-    path: string; permission?: string; anyPermission?: readonly string[];
+    path: string; query?: Record<string, string>; permission?: string; anyPermission?: readonly string[];
   }): boolean {
     const permitido = item.anyPermission
       ? item.anyPermission.some((permiso) => this.session.hasPermission(permiso))
@@ -531,7 +557,23 @@ export class AppShellComponent implements OnInit {
       return this.session.session()?.deployment?.subscriptionsEnabled === true;
     }
     if (item.path === '/caja') {
-      return this.session.cashModuleEnabled();
+      if (!this.session.cashModuleEnabled()) return false;
+      const group = item.query?.['grupo'];
+      if (!group || group === 'caja') return true;
+      const owner = this.session.session()?.role === 'OWNER';
+      const canWriteCash = this.session.canWriteModule('cash');
+      if (group === 'boveda') {
+        return canWriteCash && (owner || [
+          'cash.vault.manage', 'cash.custody.open', 'cash.transfers.request', 'cash.transfers.approve'
+        ].some((permission) => this.session.hasPermission(permission)));
+      }
+      if (group === 'administracion') {
+        return this.session.hasPermission('cash.registers.manage')
+          || (canWriteCash && (owner || [
+            'cash.cashiers.manage', 'cash.officers.manage', 'cash.limits.manage', 'cash.limits.approve-exception'
+          ].some((permission) => this.session.hasPermission(permission))));
+      }
+      return false;
     }
     /*
      * El módulo excluido del plan NO se filtra aquí: sale en el menú con

@@ -2,11 +2,10 @@
 .avatar, .tenant-logo { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-accent-strong); color: var(--text-accent-soft); font-weight: 800; font-size: 11px; }
 .tenant-logo.small { width: 32px; height: 32px; border-radius: 9px; }
 .account-picker { position: relative; }
-.account-switch { height: 46px; min-width: 285px; display: flex; align-items: center; gap: 9px; padding: 4px 8px 4px 5px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); text-align: left; cursor: pointer; transition: .15s; }
+.account-switch { height: 46px; min-width: 285px; display: flex; align-items: center; gap: 10px; padding: 4px 9px 4px 5px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); cursor: pointer; transition: .15s; }
 .account-switch:hover, .account-switch[aria-expanded="true"] { border-color: var(--border-accent-soft); box-shadow: 0 7px 22px rgba(26, 47, 35, .07); }
-.workspace-copy { min-width: 0; flex: 1; display: grid; }
-.workspace-copy small { color: var(--text-neutral-soft); font-size: 11px; letter-spacing: .09em; font-weight: 800; }
-.workspace-copy strong { max-width: 135px; color: var(--text-accent-deep); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-copy { min-width: 0; flex: 1; display: grid; place-items: center; }
+.workspace-copy strong { width: 100%; max-width: 155px; color: var(--text-accent-deep); font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-divider { width: 1px; height: 25px; background: var(--bg-neutral-border); }
 .top-avatar { width: 34px; height: 34px; border-radius: 9px; background: var(--bg-accent-strong); color: var(--text-accent-soft); }
 .account-menu { position: absolute; right: 0; top: calc(100% + 12px); width: 310px; padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); box-shadow: 0 18px 52px rgba(21, 39, 30, .16); display: grid; gap: 3px; }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import {
   changePlanSchema,
+  linkAlgoBackSubscriptionSchema,
   extensionSchema,
   listTenantsSchema,
   operationalComponentSchema,
@@ -198,4 +199,16 @@ export const postChangeSubscriptionPlan: RequestHandler = async (request, res, n
   } catch (error) {
     next(error);
   }
+};
+
+export const postLinkAlgoBackSubscription: RequestHandler = async (request,res,next) => {
+  try {
+    const req=request as InternalPlatformRequest;
+    const data=linkAlgoBackSubscriptionSchema.parse(req.body);
+    sendMutation(res,await service.linkAlgoBackSubscription({
+      ...mutationInput(req,String(res.locals.requestId),data.reason),
+      externalSubscriptionId:data.externalSubscriptionId,
+      metadata:{externalSubscriptionId:data.externalSubscriptionId}
+    }));
+  } catch(error) { next(error); }
 };

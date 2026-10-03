@@ -35,14 +35,14 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM algoback_plan_catalog
-     WHERE price_yearly<=0 OR NOT (
+     WHERE external_plan_code<>'internal_full' AND (price_yearly<=0 OR NOT (
        price_yearly=round(price_yearly_per_month*12,2)
-       OR price_yearly_per_month=round(price_yearly/12,2))
+       OR price_yearly_per_month=round(price_yearly/12,2)))
   ) OR EXISTS (
     SELECT 1 FROM subscription_entitlement_snapshots
-     WHERE price_yearly<=0 OR NOT (
+     WHERE external_plan_code<>'internal_full' AND (price_yearly<=0 OR NOT (
        price_yearly=round(price_yearly_per_month*12,2)
-       OR price_yearly_per_month=round(price_yearly/12,2))
+       OR price_yearly_per_month=round(price_yearly/12,2)))
   ) THEN
     RAISE EXCEPTION 'FALLO 137: precio anual inconsistente';
   END IF;

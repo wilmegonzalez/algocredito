@@ -251,7 +251,8 @@ test('el middleware deja pasar la lectura y solo corta la escritura', () => {
   assert.match(fuente, /requiredPlan: plan/);
   assert.match(fuente, /cheapestPlanWithModule/);
   assert.match(fuente, /recommendedExternalPlan/);
-  assert.match(fuente, /entitlementWritable/);
+  assert.match(fuente, /getEffectiveEntitlements/);
+  assert.match(fuente, /assertFeature/);
 });
 
 test('el plan que hace falta sale de la base de datos, no del código', () => {
@@ -377,7 +378,7 @@ test('el cupo se comprueba fuera de la prueba, no solo durante ella', () => {
   // local y, bajo AlgoBack, usa el snapshot confirmado en vez del plan legado.
   assert.match(
     fuente,
-    /limit: subscription\.planRestrictions\.limits\.users/
+    /limit: subscription\.entitlements\.limits\.users/
   );
   // Y el puesto se ordena, no se cuenta: por antigüedad y con el propietario
   // delante, para que entren las mismas personas todos los días.

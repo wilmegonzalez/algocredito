@@ -65,14 +65,20 @@ for database in canonical fresh; do
   pg_dump -s --no-owner --no-privileges -d "$database" | grep -vE '^\\(un)?restrict [A-Za-z0-9]+$' >"$WORK/$database.sql"
 done
 cmp "$WORK/canonical.sql" "$WORK/fresh.sql"
-psql -X -v ON_ERROR_STOP=1 -d fresh -c 'CREATE ROLE p0_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+# Las comprobaciones históricas anteriores pertenecen a 106. El código actual
+# necesita el schema actual: no ejecutar el runtime vigente sobre ese fixture.
+createdb runtime_current
+(cd "$DATABASE" && sha256sum --check --status algocredito_baseline_v145.backup.sha256)
+pg_restore --exit-on-error --no-owner --no-privileges -d runtime_current \
+  "$DATABASE/algocredito_baseline_v145.backup"
+psql -X -v ON_ERROR_STOP=1 -d runtime_current -c 'CREATE ROLE p0_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
  GRANT USAGE ON SCHEMA public TO p0_runtime;
  GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO p0_runtime;
  GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO p0_runtime;' >/dev/null
 (
   cd "$BACKEND"
   DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test RUN_POSTGRES_TESTS=1 \
-  DATABASE_URL="postgresql://p0_runtime@127.0.0.1:$PORT/fresh" \
+  DATABASE_URL="postgresql://p0_runtime@127.0.0.1:$PORT/runtime_current" \
   JWT_SECRET=test-jwt-secret-never-use-in-production BILLING_PROVIDER=NONE \
   SUBSCRIPTION_BILLING_AUTHORITY=LOCAL \
     node --import tsx --test test/postgres-algoback.test.ts

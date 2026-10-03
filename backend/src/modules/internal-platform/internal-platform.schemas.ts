@@ -26,3 +26,7 @@ export const changePlanSchema = z.object({
   planCode: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9_]{1,39}$/),
   reason
 }).strict();
+export const linkAlgoBackSubscriptionSchema = z.object({
+  externalSubscriptionId: z.number().int().positive().safe(),
+  reason
+}).strict();

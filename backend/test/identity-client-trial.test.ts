@@ -180,7 +180,7 @@ test('PostgreSQL migration has normalized unique indexes and immutable usage led
     path.join(root, 'src/modules/loans/loans.service.ts'),
     'utf8'
   );
-  assert.match(loanSource, /FOR UPDATE OF s/);
+  assert.match(loanSource, /SELECT id FROM subscriptions WHERE tenant_id=\$1 FOR UPDATE/);
   // El registro histórico se sigue escribiendo: dice cuántos originó una
   // empresa durante la prueba, que es otra pregunta.
   assert.match(loanSource, /INSERT INTO trial_loan_usage/);

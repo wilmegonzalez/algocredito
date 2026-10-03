@@ -70,9 +70,13 @@ export class SubscriptionPage implements OnInit {
     return this.billing?.authority === 'ALGOBACK' ? this.billing : null;
   }
 
+  get internalAccess(): boolean {
+    return this.algoBackBilling?.billingMode === 'INTERNAL';
+  }
+
   get canCancelRenewal(): boolean {
     const billing = this.algoBackBilling;
-    return Boolean(billing?.subscriptionLinked
+    return Boolean(!this.internalAccess && billing?.subscriptionLinked
       && billing.provisioningStatus === 'READY'
       && billing.state === 'activa'
       && billing.freshness === 'FRESH');
@@ -80,7 +84,7 @@ export class SubscriptionPage implements OnInit {
 
   get canResumeSubscription(): boolean {
     const billing = this.algoBackBilling;
-    return Boolean(billing?.subscriptionLinked
+    return Boolean(!this.internalAccess && billing?.subscriptionLinked
       && billing.provisioningStatus === 'READY'
       && (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida')
       && billing.freshness === 'FRESH');
@@ -88,7 +92,7 @@ export class SubscriptionPage implements OnInit {
 
   get canSelectPaidPlan(): boolean {
     const billing = this.algoBackBilling;
-    if (!billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
+    if (this.internalAccess || !billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
     if (!billing.subscriptionLinked) {
       return billing.provisioningStatus === 'TENANT_CREATED' && billing.freshness === 'ABSENT';
     }
@@ -125,7 +129,7 @@ export class SubscriptionPage implements OnInit {
   }
 
   get showPaymentMethodPlanAction(): boolean {
-    return !this.canSelectPaidPlan && this.paymentMethodAvailability !== 'AVAILABLE';
+    return !this.internalAccess && !this.canSelectPaidPlan && this.paymentMethodAvailability !== 'AVAILABLE';
   }
 
   get paymentMethodPlanActionLabel(): string {
@@ -216,9 +220,11 @@ export class SubscriptionPage implements OnInit {
     label: string; used: number; limit: number | null;
   }[] {
     const suscripcion = this.subscription;
-    const limites = suscripcion?.planRestrictions?.limits;
+    const effective = suscripcion?.entitlements;
+    const limites = effective ? { ...effective.limits, loans: effective.limits.activeLoans }
+      : suscripcion?.planRestrictions?.limits;
     if (!suscripcion || !limites) return [];
-    const enPrueba = suscripcion.planRestrictions?.scope === 'TRIAL';
+    const enPrueba = (effective?.scope ?? suscripcion.planRestrictions?.scope) === 'TRIAL';
     // Las sucursales salen siempre: desde la 099 también los planes de pago
     // tienen techo, y antes solo se veían durante la prueba.
     return [
@@ -245,7 +251,7 @@ export class SubscriptionPage implements OnInit {
       {
         label: 'PRODUCTOS DE PRÉSTAMO',
         used: suscripcion.loanProductCount,
-        limit: limites.loanProducts ?? null
+        limit: limites.loanProducts === undefined ? 0 : limites.loanProducts
       }
     ];
   }
@@ -262,7 +268,9 @@ export class SubscriptionPage implements OnInit {
     key: string; label: string; requiredPlan: { code: string; name: string } | null;
   }[] {
     const ascensos = this.subscription?.moduleUpgrades ?? {};
-    return (this.subscription?.planRestrictions?.blockedModules ?? [])
+    return (this.subscription?.entitlements
+      ? Object.entries(this.subscription.entitlements.features).filter(([, enabled]) => !enabled).map(([key]) => key)
+      : this.subscription?.planRestrictions?.blockedModules ?? [])
       .filter((clave) => Boolean(NOMBRE_MODULO[clave]))
       .map((clave) => ({
         key: clave,
@@ -358,7 +366,7 @@ export class SubscriptionPage implements OnInit {
 
   async chargeNow(): Promise<void> {
     const billing=this.algoBackBilling;
-    if (!billing || this.billingBusy || !billing.canChargeNow) return;
+    if (this.internalAccess || !billing || this.billingBusy || !billing.canChargeNow) return;
     const confirmed=await this.confirmation.ask({
       title:'Pagar suscripción ahora',
       message:`AlgoBack cobrará el plan ${billing.plan ?? ''} en pesos dominicanos, al precio en USD más ITBIS 18% y la tasa del día.`,
@@ -440,7 +448,7 @@ export class SubscriptionPage implements OnInit {
 
   get billingFacts(): { label: string; value: string; hint?: string }[] {
     const suscripcion = this.subscription;
-    if (!suscripcion) return [];
+    if (!suscripcion || this.internalAccess) return [];
     const billing = this.algoBackBilling;
     const facts: { label: string; value: string; hint?: string }[] = [];
     if (suscripcion.status === 'TRIALING') {
@@ -485,6 +493,7 @@ export class SubscriptionPage implements OnInit {
       return `Prueba activa hasta el ${this.formatDate(subscription.trialEndsAt)} · ${subscription.daysRemaining} día${subscription.daysRemaining === 1 ? '' : 's'} restante${subscription.daysRemaining === 1 ? '' : 's'}`;
     }
     if (!subscription.canWrite) {
+      if (this.internalAccess) return 'Acceso interno inactivo';
       return subscription.readOnlyReason === 'TRIAL_EXPIRED'
         ? `La prueba finalizó el ${this.formatDate(subscription.trialEndsAt)}`
         : 'La suscripción necesita reactivación';

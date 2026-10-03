@@ -25,6 +25,14 @@ reproducible o se modifica invariante arquitectónica/financiera.
 No revalides estados READY por defecto. Solo amplía análisis ante defecto
 reproducible, test fallando, contradicción real o solicitud explícita.
 
+## Versiones de schema inmutables
+
+Una versión de schema es inmutable desde que se crea y queda lista para
+aplicar. Prohibido editar una existente (por ejemplo, tocar la 100 o la 144
+para un cambio nuevo): crea la siguiente versión (`NNN+1`) con su preflight y
+verify, y aplícala en el próximo upgrade. Sin excepciones por comodidad,
+limpieza o idempotencia; ver [docs/INVARIANTS.md](docs/INVARIANTS.md).
+
 ## Cierre obligatorio
 
 Antes de responder, comprueba versión, schema, baseline, API, arquitectura,

@@ -582,8 +582,12 @@ contains "$UPDATE" 'app_layout_restore "$PREVIOUS_RELEASE"'
 contains "$UPDATE" 'ROLLBACK_RESULT="not_safe"'
 contains "$ROLLBACK_SCRIPT" 'app_layout_activate "$TARGET"'
 contains "$ROLLBACK_SCRIPT" 'app_layout_restore "$CURRENT"'
-contains "$BACKEND_MODULE" "systemctl restart \${APP_SLUG}-api"
-contains "$BACKEND_MODULE" '"http://127.0.0.1:$PORT/api/health"'
+contains "$BACKEND_MODULE" 'systemctl restart "$unit"'
+contains "$BACKEND_MODULE" 'APP_API_HEALTH_TIMEOUT_SECONDS:-90'
+contains "$BACKEND_MODULE" 'systemctl show --property=ActiveState --value "$unit"'
+contains "$BACKEND_MODULE" 'backend_health_payload_is_ready "$body"'
+contains "$BACKEND_MODULE" 'curl --silent --max-time "$remaining" --connect-timeout "$remaining"'
+not_contains "$BACKEND_MODULE" 'curl --silent --show-error --fail'
 pass "Versión que no inicia vuelve automáticamente a la anterior"
 
 contains "$SCRIPTS/platform/nginx.sh" 'nginx -t >/dev/null 2>&1 || fail'

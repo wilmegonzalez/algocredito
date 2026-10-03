@@ -39,6 +39,17 @@ const HTTP_CODES: Record<number, string> = {
 };
 const MAX_RESPONSE_BYTES = 1_048_576;
 
+/** Provider text is untrusted even on an otherwise documented rejection. */
+function safeUserMessage(value: unknown, credentials: readonly string[]): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  const message = value.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+  if (!message || credentials.some(secret => message.includes(secret))
+      || /(?:\d[ -]?){12,19}/.test(message)
+      || /\b(?:cvc|cvv)\s*[:=]?\s*\d{3,4}\b/i.test(message)
+      || /\bsp_[A-Za-z0-9_-]+/.test(message)) return null;
+  return message;
+}
+
 /** Single outbound boundary. No arbitrary URLs, redirects, card or modal calls. */
 export class AlgoBackClient {
   private readonly origin: string;
@@ -112,9 +123,7 @@ export class AlgoBackClient {
           const remote = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
           const rawMessage = remote['message'];
           const customerMessage = operation === 'CREATE_CUSTOMER' && [400, 409].includes(response.status)
-            && typeof rawMessage === 'string' && rawMessage.length <= 500
-            && !rawMessage.includes(this.options.apiKey) && !rawMessage.includes(this.options.secret)
-            ? rawMessage.replace(/[\x00-\x1f\x7f]/g, ' ').trim() || null : null;
+            ? safeUserMessage(rawMessage, [this.options.apiKey, this.options.secret]) : null;
           const existingCandidate=remote['suscripcion_id'] ?? (remote['data'] && typeof remote['data']==='object'
             ? (remote['data'] as Record<string,unknown>)['suscripcion_id'] : undefined);
           const existingId = operation === 'CREATE_SUBSCRIPTION' && response.status === 409
@@ -124,9 +133,7 @@ export class AlgoBackClient {
           const uncertain = request.method === 'POST' && (response.status >= 500
             || (response.status === 409 && existingId === null && remoteCode !== 'RNC_EN_USO' && remoteCode !== 'PLAN_SOLO_CON_RNC'));
           const chargeMessage=operation==='CHARGE_SUBSCRIPTION' && response.status===402
-            && typeof rawMessage==='string' && rawMessage.length<=500
-            && !rawMessage.includes(this.options.apiKey) && !rawMessage.includes(this.options.secret)
-            ? rawMessage.replace(/[\x00-\x1f\x7f]/g,' ').trim() || null : null;
+            ? safeUserMessage(rawMessage, [this.options.apiKey, this.options.secret]) : null;
           const userMessage=remoteCode==='PLAN_SOLO_CON_RNC'
             ? 'Este plan requiere RNC o cédula. Elige un plan que admita clientes sin RNC.'
             : customerMessage ?? chargeMessage;

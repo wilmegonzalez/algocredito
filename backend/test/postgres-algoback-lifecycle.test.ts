@@ -82,7 +82,7 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
 
   let externalPlan:'esencial'|'profesional'|'avanzado'|'empresarial'='esencial';
   let externalCycle:'mensual'|'anual'='mensual';
-  let externalState:'activa'|'cancelada_pendiente'='activa';
+  let externalState:'activa'|'cancelada_pendiente'|'cancelada'|'suspendida'='activa';
   let recurringCard:string|null=null;
   let charged=false;
   let paymentMethodApta=true;
@@ -297,6 +297,9 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     const result=await service.changeState({tenantId:tenants[0]!,action:'cancelar',reason:'Fin de servicio'});
     assert.equal(result.state,'cancelada_pendiente');
     assert.equal(result.entitlement.externalStatus,'cancelada_pendiente');
+    const confirmed=await query(tenants[0]!,sql=>sql.query(
+      'SELECT last_stage FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+    assert.equal(confirmed.rows[0].last_stage,'SUBSCRIPTION_SYNCED');
     // Suscripción remota cancelada: la sesión de pago sigue bloqueada.
     for (const purpose of ['agregar_tarjeta','elegir_tarjeta'] as const) {
       await assert.rejects(service.createPaymentSession({tenantId:tenants[0]!,purpose}),
@@ -306,6 +309,42 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.equal(deletion.token,'token-efimero-de-prueba-0001');
     assert.deepEqual(requests.filter(item=>item.path==='/api/w/sesiones-pago').at(-1)?.body,
       {tenant_id:71001,proposito:'eliminar_tarjeta'});
+  });
+  await t.test('GET antiguo no confirma cancelación; GET coincidente permite reactivar',async()=>{
+    await query(tenants[0]!,sql=>sql.query(
+      "UPDATE algoback_subscription_links SET last_stage='STATE_CANCELAR_PENDING' WHERE tenant_id=$1",[tenants[0]]));
+    externalState='activa';
+    await service.syncSubscription(tenants[0]!);
+    const pending=await query(tenants[0]!,sql=>sql.query(
+      'SELECT last_stage FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+    assert.equal(pending.rows[0].last_stage,'STATE_CANCELAR_PENDING');
+    await assert.rejects(service.changeState({tenantId:tenants[0]!,action:'activar',reason:'No confirmado'}),
+      (error:any)=>error.code==='ALGOBACK_COMMAND_IN_PROGRESS');
+    externalState='cancelada_pendiente';
+    const resumed=await service.changeState({tenantId:tenants[0]!,action:'activar',reason:'Continuar servicio'});
+    assert.equal(resumed.confirmationPending,false);
+    assert.equal(resumed.entitlement.externalStatus,'activa');
+    const confirmed=await query(tenants[0]!,sql=>sql.query(
+      'SELECT last_stage FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+    assert.equal(confirmed.rows[0].last_stage,'SUBSCRIPTION_SYNCED');
+  });
+  await t.test('proyección confirma suspensión y cancelación final solo en el estado esperado',async()=>{
+    for (const [stage,state,expected] of [
+      ['STATE_SUSPENDER_PENDING','activa','STATE_SUSPENDER_PENDING'],
+      ['STATE_SUSPENDER_PENDING','suspendida','SUBSCRIPTION_SYNCED'],
+      ['STATE_ACTIVAR_PENDING','suspendida','STATE_ACTIVAR_PENDING'],
+      ['STATE_CANCELAR_PENDING','cancelada','SUBSCRIPTION_SYNCED']
+    ] as const) {
+      await query(tenants[0]!,sql=>sql.query(
+        'UPDATE algoback_subscription_links SET last_stage=$2 WHERE tenant_id=$1',[tenants[0],stage]));
+      externalState=state;
+      await service.syncSubscription(tenants[0]!);
+      const link=await query(tenants[0]!,sql=>sql.query(
+        'SELECT last_stage FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+      assert.equal(link.rows[0].last_stage,expected);
+    }
+    externalState='activa';
+    await service.syncSubscription(tenants[0]!);
   });
   await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
     const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1);

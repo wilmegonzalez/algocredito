@@ -27,9 +27,18 @@ test('catálogo AlgoBack: TTL, refresh, last-known-good, contratación y entitle
 
   /* Cliente falso con la misma validación de contrato que el real. */
   const remote={body:algoBackPlansCurrentResponseFixture() as any,offline:false};
+  const remoteSubscriptions=new Map<number,number>();
   const calls:string[]=[];
-  const client={request:async(input:{operation:string})=>{
+  const client={request:async(input:{operation:string;externalId?:number})=>{
     calls.push(input.operation);
+    // El guard comercial confirma la suscripción antes del catálogo de venta.
+    // La falla inyectada aquí pertenece al catálogo, no al GET de estado.
+    if (input.operation==='GET_SUBSCRIPTION' && remoteSubscriptions.has(input.externalId!)) {
+      return responseSchemas.GET_SUBSCRIPTION.parse({success:true,data:{
+        suscripcion_id:input.externalId,tenant_id:remoteSubscriptions.get(input.externalId!),
+        plan:'esencial',ciclo:'mensual',estado:'activa',monto:12,moneda:'USD',
+        proximo_cobro:'2099-01-01',tarjeta_recurrente:'Visa ****0747'}});
+    }
     if (remote.offline) throw new AlgoBackError('TRANSPORT','ALGOBACK_UNAVAILABLE',null,true);
     if (input.operation!=='GET_PLANS') throw new AlgoBackError('TRANSPORT','ALGOBACK_UNAVAILABLE',null,true);
     const parsed=responseSchemas.GET_PLANS.safeParse(remote.body);
@@ -176,6 +185,7 @@ test('catálogo AlgoBack: TTL, refresh, last-known-good, contratación y entitle
         (tenant_id,tenant_link_id,subscription_id,algoback_subscription_id,external_reference)
         VALUES($1,$2,$3,$4,$5) RETURNING id`,
       [tenant,tenantLink.rows[0]!.id,subscription.rows[0]!.id,externalBase+100+index,randomUUID()]);
+      remoteSubscriptions.set(externalBase+100+index,externalBase+index);
       return {tenant,subscriptionId:subscription.rows[0]!.id,subscriptionLinkId:subLink.rows[0]!.id};
     });
   };
@@ -198,7 +208,8 @@ test('catálogo AlgoBack: TTL, refresh, last-known-good, contratación y entitle
         (error:unknown)=>error instanceof AlgoBackEntitlementError && error.code==='ALGOBACK_CATALOG_STALE');
       // Se intentó confirmar el catálogo (aunque la caché estaba fresca) y no
       // se envió ningún comando comercial con información vieja.
-      assert.deepEqual(calls,['GET_PLANS']);
+      assert.deepEqual(calls,tenantId===changing.tenant
+        ? ['GET_SUBSCRIPTION','GET_PLANS'] : ['GET_PLANS']);
     }
   });
 

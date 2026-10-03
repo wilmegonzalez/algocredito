@@ -1,3 +1,5 @@
+import { OPTIONAL_FEATURE_CATALOG, OPTIONAL_FEATURE_KEYS, limitAllowsAdditional, type OptionalFeatureKey } from '../../shared/entitlements.contract.js';
+
 /*
  * Qué cabe en cada plan y qué módulos incluye.
  *
@@ -61,7 +63,7 @@ export function evaluateResourceLimit(input: {
   const enPrueba = input.subscriptionStatus === 'TRIALING';
   const limite = enPrueba ? input.trialLimit : input.planLimit;
   return {
-    allowed: limite === null || input.current < limite,
+    allowed: limitAllowsAdditional(limite, input.current),
     used: input.current,
     limit: limite,
     scope: enPrueba ? 'TRIAL' : 'PLAN'
@@ -114,9 +116,7 @@ export function evaluateSeatAccess(input: {
   };
 }
 
-export type ModuleKey =
-  | 'accounting' | 'payroll' | 'employees'
-  | 'collections' | 'portfolio' | 'cash';
+export type ModuleKey = OptionalFeatureKey;
 
 export interface OptionalModule {
   key: ModuleKey;
@@ -138,38 +138,9 @@ export interface OptionalModule {
  * reportes están en el núcleo. Lo que el plan cierra es la gestión, que es
  * la que mueve carteras y reasigna oficiales.
  */
-export const OPTIONAL_MODULES: readonly OptionalModule[] = [
-  {
-    key: 'accounting',
-    label: 'Contabilidad',
-    matches: /^\/accounting(\/|$)/
-  },
-  {
-    key: 'payroll',
-    label: 'Nómina',
-    matches: /^\/payroll(\/|$)/
-  },
-  {
-    key: 'employees',
-    label: 'Empleados',
-    matches: /^\/employees(\/|$)/
-  },
-  {
-    key: 'collections',
-    label: 'Mora y cobranza',
-    matches: /^\/(collections|collection-goals)(\/|$)|^\/loans\/[^/]+\/collections(\/|$)/
-  },
-  {
-    key: 'portfolio',
-    label: 'Gestión de cartera',
-    matches: /^\/(portfolio-management|portfolio-transfers|portfolio-officer-history|portfolio-rates)(\/|$)/
-  },
-  {
-    key: 'cash',
-    label: 'Caja y conciliación',
-    matches: /^\/(cash|reconciliation)(\/|$)/
-  }
-];
+export const OPTIONAL_MODULES: readonly OptionalModule[] = OPTIONAL_FEATURE_KEYS.map(key => ({
+  key, label: OPTIONAL_FEATURE_CATALOG[key].label, matches: new RegExp(OPTIONAL_FEATURE_CATALOG[key].api)
+}));
 
 /** El módulo opcional al que pertenece una ruta, o `null` si está en el núcleo. */
 export function optionalModuleFor(path: string): OptionalModule | null {
@@ -178,7 +149,7 @@ export function optionalModuleFor(path: string): OptionalModule | null {
 
 /** Claves de los módulos que un plan puede incluir o no. */
 export const OPTIONAL_MODULE_KEYS: readonly ModuleKey[] =
-  OPTIONAL_MODULES.map((modulo) => modulo.key);
+  OPTIONAL_FEATURE_KEYS;
 
 /** Etiqueta legible de un módulo, para los mensajes de bloqueo. */
 export function moduleLabel(key: string): string {

@@ -57,26 +57,112 @@ backend_require_schema_compatible() {
   esac
 }
 
+backend_health_payload_is_ready() {
+  python3 -c '
+import json, sys
+try:
+    payload = json.load(sys.stdin)
+except (json.JSONDecodeError, UnicodeDecodeError):
+    raise SystemExit(1)
+raise SystemExit(0 if isinstance(payload, dict) and payload.get("status") == "ok" else 1)
+' <<<"$1"
+}
+
+# One-shot health checks (status, verification and the operational gate) use
+# the same HTTP 2xx + JSON contract as update readiness, with a bounded request.
+backend_health_request_is_ready() {
+  local url="$1" response body http_status
+  shift
+  response="$(curl --silent --max-time 10 --write-out $'\n%{http_code}' \
+    "$@" "$url" 2>/dev/null)" || return 1
+  http_status="${response##*$'\n'}"
+  body="${response%$'\n'*}"
+  [[ "$http_status" =~ ^2[0-9]{2}$ ]] && backend_health_payload_is_ready "$body"
+}
+
+backend_health_diagnostics() {
+  local unit="$1"
+  echo "Diagnóstico de $unit:" >&2
+  systemctl status "$unit" --no-pager --full >&2 || true
+  journalctl -u "$unit" -n 40 --no-pager >&2 || true
+}
+
+# Espera un máximo acotado por APP_API_HEALTH_TIMEOUT_SECONDS (90 s por
+# defecto), consultando cada APP_API_HEALTH_INTERVAL_SECONDS (2 s). La API
+# solo se considera lista con systemd activo, HTTP 2xx y el JSON contractual
+# {"status":"ok"}. Las fallas transitorias de curl se mantienen silenciosas.
+backend_wait_until_healthy() {
+  local unit="${APP_API_UNIT:-${APP_SLUG}-api}"
+  local timeout="${APP_API_HEALTH_TIMEOUT_SECONDS:-90}"
+  local interval="${APP_API_HEALTH_INTERVAL_SECONDS:-2}"
+  local url="http://127.0.0.1:${PORT}/api/health"
+  local started="$SECONDS" elapsed remaining state response body http_status wait_seconds
+
+  if [[ ! "$timeout" =~ ^[1-9][0-9]*$ ]] || (( timeout > 600 )); then
+    echo "ERROR APP_API_HEALTH_TIMEOUT_SECONDS debe ser un entero entre 1 y 600." >&2
+    return 1
+  fi
+  if [[ ! "$interval" =~ ^[1-9][0-9]*$ ]] || (( interval > 30 )); then
+    echo "ERROR APP_API_HEALTH_INTERVAL_SECONDS debe ser un entero entre 1 y 30." >&2
+    return 1
+  fi
+
+  echo "Esperando API..."
+  while :; do
+    state="$(systemctl show --property=ActiveState --value "$unit" 2>/dev/null)" || state="unknown"
+    if [[ "$state" == "failed" ]]; then
+      echo "ERROR $unit entró en estado failed antes de que la API estuviera saludable." >&2
+      backend_health_diagnostics "$unit"
+      return 1
+    fi
+
+    elapsed=$((SECONDS - started))
+    remaining=$((timeout - elapsed))
+    (( remaining > 0 )) || break
+
+    if [[ "$state" == "active" ]] && systemctl is-active --quiet "$unit"; then
+      response="$(curl --silent --max-time "$remaining" --connect-timeout "$remaining" \
+        --write-out $'\n%{http_code}' "$url" 2>/dev/null)" || true
+      http_status="${response##*$'\n'}"
+      body="${response%$'\n'*}"
+      if [[ "$http_status" =~ ^2[0-9]{2}$ ]] && backend_health_payload_is_ready "$body"; then
+        elapsed=$((SECONDS - started))
+        echo "OK API saludable después de ${elapsed} segundos."
+        return 0
+      fi
+    fi
+
+    elapsed=$((SECONDS - started))
+    (( elapsed < timeout )) || break
+    remaining=$((timeout - elapsed))
+    wait_seconds="$interval"
+    (( wait_seconds <= remaining )) || wait_seconds="$remaining"
+    (( wait_seconds == 0 )) || sleep "$wait_seconds"
+  done
+
+  echo "ERROR API no alcanzó estado saludable en ${timeout} segundos." >&2
+  backend_health_diagnostics "$unit"
+  return 1
+}
+
 backend_require_healthy() {
-  curl --silent --show-error --fail \
-    "http://127.0.0.1:$PORT/api/health" >/dev/null \
+  backend_wait_until_healthy \
     || fail "${1:-La versión estable no supera el health check.}"
 }
 
 # Reinicia y espera. Devuelve 1 si no queda sano (no aborta: quien llama decide).
 backend_restart_and_wait() {
-  systemctl daemon-reload
-  systemctl restart ${APP_SLUG}-api || true
+  local unit="${APP_API_UNIT:-${APP_SLUG}-api}"
+  if ! systemctl daemon-reload; then
+    echo "ERROR no se pudo recargar la configuración de systemd." >&2
+    backend_health_diagnostics "$unit"
+    return 1
+  fi
+  # El readiness posterior decide el resultado: incluso si restart reporta
+  # error, se comprueba si el servicio quedó realmente activo y saludable.
+  systemctl restart "$unit" >/dev/null 2>&1 || true
   API_STOPPED_FOR_MAINTENANCE=false
-  for _attempt in $(seq 1 "${APP_API_HEALTH_ATTEMPTS:-18}"); do
-    if systemctl is-active --quiet ${APP_SLUG}-api \
-      && curl --silent --show-error --fail \
-        "http://127.0.0.1:$PORT/api/health" >/dev/null; then
-      return 0
-    fi
-    sleep "${APP_API_HEALTH_INTERVAL:-5}"
-  done
-  return 1
+  backend_wait_until_healthy
 }
 
 # ---------------------------------------------------------------------------

@@ -1,18 +1,17 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-02**
+**Última actualización: 2026-10-03**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.11**.
-- PostgreSQL schema: **144** (1.3.6 no trae migraciones: SQL y baseline
-  idénticos a 1.3.5).
-- Baseline: `database/algocredito_baseline_v144.backup`.
+- Producto / objetivo estable: **1.3.12**.
+- PostgreSQL schema: **145**.
+- Baseline: `database/algocredito_baseline_v145.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **144**.
+- `EXPECTED_SCHEMA_VERSION`: **145**.
 
 ## Stack
 
@@ -31,12 +30,12 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | PostgreSQL 377/377 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
-| Backend performance | READY | Suite backend 922 passed; 130 pruebas PostgreSQL omitidas sin habilitar `RUN_POSTGRES_TESTS`; build TypeScript |
-| Frontend | READY | Suite frontend 1075/1075; typecheck app/spec y build producción |
-| Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. Falta E2E real en sandbox. |
-| Deployment | PENDING | Pruebas dirigidas de paquete, install, update, rollback y contratos pasan; falta regenerar un paquete desde checkout limpio y validarlo en VM Debian real |
-| Sistema AlgoCrédito | READY | Línea estable validada |
+| Database performance | READY | Runner PostgreSQL completo: 408/408, 95 archivos, cero skips, clúster temporal schema 145 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
+| Backend performance | READY | Suite backend 945 passed; 133 skips: 132 raíces PostgreSQL ejecutadas por separado y 1 revisión Dart sin proyecto móvil en su ruta; build TypeScript |
+| Frontend | READY | Suite completa 1092/1092, typecheck app/spec, contrato de entitlements y build producción. Los tres fallos concurrentes previos del menú contable ya no se reproducen; `check:architecture` sigue pendiente por el `any` preexistente en `financial-reporting.models.ts:36`, fuera de suscripciones |
+| Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
+| Deployment | BLOCKED | 53 scripts PASS, 1 skip billing previo, 2 bloqueados por VM Debian; restore oficial real de fixture schema 145 y Nginx/TLS reales locales pasan. Falta restore de backup operativo, VM/servicios reales y paquete actual desde checkout limpio; paquete existente sólo schema 144. Headers API públicos siguen duplicados, corrección local sin desplegar |
+| Sistema AlgoCrédito | READY | Línea funcional validada; certificación operacional de producción BLOCKED |
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
 de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).
@@ -66,6 +65,37 @@ detección de cambios, hechos sustituidos en el cierre de período, anulación
 bloqueada, reconstrucción por lotes, tablero, salud, retención), lógica y
 contrato, suite PostgreSQL completa, frontend completo y build, baseline v144,
 upgrade 143→144 y matriz. E2E no se reejecutó.
+Schema 145 (plan interno AlgoBack) pasó 9 casos PostgreSQL con privilegios
+runtime reales y RLS, 24 casos existentes de catálogo/lifecycle con rol sin
+BYPASSRLS, backend completo, specs de suscripciones y build frontend, baseline canónico v145, instalación
+limpia, upgrade 144→145 repetible y matriz histórica. Las respuestas AlgoBack
+son fixtures: falta creación/asignación real y E2E contra ese servidor.
+Detalle de alcance y controles externos pendientes:
+[algoback-internal-plan-design.md](../backend/docs/integrations/algoback-internal-plan-design.md).
+La centralización de entitlements no cambia schema: publica el contrato aditivo
+`subscription.entitlements`, un resolver backend y un store UX. Pasó backend
+completo y frontend completo/build, más 16 casos PostgreSQL runtime y 44 de
+regresión (RLS, HTTP directo, estados, cupos, originación/concurrencia y DEV).
+No se reejecutó E2E real con AlgoBack. Modelo y deuda de compatibilidad:
+[effective-entitlements.md](../backend/docs/integrations/effective-entitlements.md).
+Billing pasó validación exclusivamente local con Angular/Express/DPoP reales,
+PostgreSQL efímero y simulador contractual AlgoBack/3DS: 31 casos navegador,
+12 de la matriz PostgreSQL, 16 runtime de interno/entitlements y 46 de regresión.
+Se corrigieron pérdida de trial por precheck rechazado, mensajes sensibles,
+aptitud inconsistente, tarjeta recurrente desactualizada y bloqueo de reactivación
+tras cancelación confirmada. Render Nginx/CSP verificado; no se contactó AlgoBack
+ni se cobró realmente. TOCTOU, browserInfo/issuer y validación externa siguen
+pendientes. Matriz A–V, prioridades y deuda UX/DTO:
+[billing-e2e-matrix.md](../backend/docs/integrations/billing-e2e-matrix.md).
+El cierre operacional del 2026-10-03 no modifica billing ni SQL. Pasó la suite
+PostgreSQL completa, backend/frontend, build/typechecks, restore oficial aislado
+con runtime/RLS/ownership y Nginx real con ambos layouts. Se corrigió ownership
+de headers del proxy y el health HTTP 2xx/JSON de status/verify/gate. El paquete
+existente tiene SHA256SUMS válido (4136 = 4048 runtime + 84 deployment + 4 otros),
+pero schema 144; no certifica el checkout actual 145. No hubo commit ni deploy.
+Restore de backup operativo y validación Debian/systemd/ClamAV/TLS del host
+permanecen bloqueados. Informe y dependencias exactas:
+[production-operational-closure.md](../deployment/reports/production-operational-closure.md).
 La migración 141 conserva exactamente su contenido publicado. No se modifica
 una migración ya distribuida para resolver cambios posteriores; esos cambios
 requieren una migración nueva. El árbol local debe preservar su checksum para
@@ -136,7 +166,12 @@ particulares de producción siguen sujetos a preflight y backup previo.
   años protegida en la base.
 - La liquidación automática de nómina con adelantos queda bloqueada hasta
   disponer de un desembolso contable de adelantos y su compensación.
-- Baseline v144 se genera desde historia canónica, no desde DB de trabajo, y
+- Schema 145: referencia técnica oculta `INTERNAL_FULL` / `internal_full`,
+  precio cero, seis módulos y cinco límites ilimitados; exige suscripción
+  confirmada AlgoBack, impide alta local/tiendas y excluye controles comerciales.
+  El catálogo y el entitlement usan las rutas existentes; un endpoint interno
+  firmado vincula una suscripción ya asignada remotamente, con motivo y auditoría.
+- Baseline v145 se genera desde historia canónica, no desde DB de trabajo, y
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.

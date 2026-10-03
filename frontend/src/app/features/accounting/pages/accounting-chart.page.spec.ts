@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AccountingPage } from './accounting.page';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import type { AccountingAccount, AccountingSettingsView } from '../models/accounting.models';
@@ -48,7 +48,8 @@ describe('Contabilidad → Plan de cuentas', () => {
     await TestBed.configureTestingModule({
       imports: [AccountingPage],
       providers: [
-        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        provideHttpClient(), provideHttpClientTesting(),
+        provideRouter([{ path: 'contabilidad', children: [] }]),
         { provide: ConfirmationService, useValue: { ask: () => Promise.resolve(true) } }
       ]
     }).compileComponents();
@@ -72,11 +73,50 @@ describe('Contabilidad → Plan de cuentas', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('selecciona la vista desde la URL y vuelve al plan de cuentas ante una sección inválida', async () => {
+    responder();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/contabilidad?tab=PERIODOS');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeTab).toBe('PERIODOS');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-page-header')?.textContent)
+      .toContain('Configuración contable');
+    await router.navigateByUrl('/contabilidad?tab=NO_EXISTE');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeTab).toBe('CUENTAS');
+  });
+
+  it('muestra las opciones del grupo elegido y cambia de vista sin anidar el sidebar', async () => {
+    responder();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/contabilidad?grupo=consultas');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const navigation = element.querySelector('nav.accounting-navigation')!;
+    expect(fixture.componentInstance.activeTab).toBe('LIBRO');
+    expect(Array.from(navigation.querySelectorAll('button')).map((button) => button.textContent?.trim()))
+      .toEqual(jasmine.arrayContaining([
+        jasmine.stringMatching(/^Libros/),
+        jasmine.stringMatching(/^Estados financieros/),
+        jasmine.stringMatching(/^Reportes/)
+      ]));
+    (navigation.querySelectorAll('button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/contabilidad?grupo=consultas&tab=ESTADOS');
+    expect(fixture.componentInstance.activeTab).toBe('ESTADOS');
+    expect(navigation.querySelectorAll('button')[1]?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('muestra el árbol con código, nombre, naturaleza, tipo y estado', async () => {
     responder();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('nav')?.textContent).toContain('Plan de cuentas');
+    expect(element.querySelectorAll('nav.accounting-navigation button').length).toBe(3);
+    expect(element.querySelector('app-page-header')?.textContent).toContain('Configuración contable');
     const rows = Array.from(element.querySelectorAll('table.chart-table tbody tr'));
     expect(rows.map((row) => row.querySelector('.chart-code strong')?.textContent?.trim()))
       .toEqual(['1', '12', '1200', '1290', '2']);

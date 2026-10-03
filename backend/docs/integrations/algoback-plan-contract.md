@@ -53,18 +53,23 @@ campos propios. La ruta firmada y enviada debe conservar exactamente
 }
 ```
 
-El catálogo debe contener una vez cada código: `esencial`, `profesional`,
+El catálogo debe contener una vez cada código comercial: `esencial`, `profesional`,
 `avanzado` y `empresarial`. Los valores del ejemplo son solo ilustrativos:
 AlgoBack es la autoridad comercial y `nombre`, precios, límites y qué módulos
 trae cada plan se aceptan tal como vengan, sin compararlos con valores locales.
+Puede incluir además `internal_full`, con el mismo objeto del plan Empresarial,
+los tres precios en cero, cinco límites `null` y los seis módulos conocidos.
+Se lee para confirmar suscripciones, pero se excluye de todos los catálogos
+y recomendaciones para clientes. No requiere otra ruta ni flags del navegador.
 Un cambio de precio en AlgoBack se refleja en AlgoCrédito sin desplegarlo.
 `acepta_sin_rnc` viene del catálogo remoto y decide qué planes admiten
 clientes sin RNC ni cédula; no se fija por código de plan.
 
 AlgoCrédito solo valida compatibilidad técnica. El schema es estricto en todos
-los niveles: un campo ausente o inesperado, un código adicional o repetido, un
+los niveles: un campo ausente o inesperado, un código desconocido o repetido, un
 módulo desconocido o repetido, una moneda distinta de `USD`, un precio no
-positivo o con más de dos decimales, o precios incoherentes entre sí
+positivo en un plan comercial, un interno sin precios cero/FULL/ilimitados,
+o un precio con más de dos decimales, o precios incoherentes entre sí
 (`anual = equivalente_mensual_anual × 12`, o `equivalente_mensual_anual =
 anual / 12` redondeado a céntimos, y `equivalente_mensual_anual ≤ mensual`: las
 mismas restricciones que tiene `algoback_plan_catalog` desde la migración 137)
@@ -108,6 +113,12 @@ nombres y no se le exigen:
   proyecta, pero no los sustituye con la tabla local `plans`.
 - El ahorro anual se deriva como `precios.mensual * 12 - precios.anual`.
 
+La API de AlgoCrédito agrega `subscription.entitlements` versión 1 a sesión y
+detalle; no es un campo nuevo exigido al proveedor. Los guards y cupos usan
+`getEffectiveEntitlements`; Angular consume flags/cupos. Las claves técnicas y
+fronteras provienen de un contrato compartido, sin matrices comerciales locales.
+Véase [modelo canónico y compatibilidad](effective-entitlements.md).
+
 ## POST #2 y POST #10
 
 `POST /api/w/suscripciones` acepta los cuatro códigos contractuales. El cliente
@@ -117,6 +128,27 @@ envía `tenant_id`, `plan`, `ciclo`, `fecha_primer_cobro` y
 `POST /api/w/suscripciones/:id/plan` acepta los mismos cuatro códigos y envía
 solo `plan`, `ciclo` y `aplicar`. Nunca monto, precio ni moneda.
 
-`GET /api/w/suscripciones/:id` debe devolver uno de esos cuatro códigos como
-plan actual. `emprendedor`, `STARTER`, `PRO`, `BUSINESS` y `ENTERPRISE` no son
+`GET /api/w/suscripciones/:id` puede devolver esos cuatro códigos o
+`internal_full`. Este último exige monto cero y `proximo_cobro: null`. Los
+schemas de POST de contratación/cambio mantienen únicamente los comerciales. `emprendedor`, `STARTER`, `PRO`, `BUSINESS` y `ENTERPRISE` no son
 códigos externos válidos del contrato nuevo.
+
+## Suscripción interna y confirmación administrativa
+
+La política de este checkout distingue lectura de contratación. `internal_full`
+es proyectado a `INTERNAL_FULL`; habilita los módulos/límites remotos mediante
+el entitlement habitual, sin excepciones en guards. Los comandos comerciales
+rechazan tanto seleccionarlo como modificar una suscripción interna actual.
+Billing publica `billingMode: INTERNAL` para ocultar la gestión comercial.
+
+El endpoint autenticado de máquina
+`POST /internal/platform/tenants/:tenantId/subscription/algoback-link` confirma
+una suscripción ya creada por AlgoBack, con `externalSubscriptionId` y `reason`.
+Exige actor firmado, idempotencia y pertenencia comprobada mediante `tenant_id`
+remoto y el vínculo del cliente externo. Audita la confirmación y los cambios.
+No crea ni asigna un plan remoto. Véase
+[modelo, autorización, auditoría y pruebas](algoback-internal-plan-design.md).
+
+El objeto interno descrito es el contrato soportado por este checkout;
+publicación, asignación administrativa y rechazo de la contratación de clientes
+en el servidor AlgoBack siguen pendientes de validación externa.

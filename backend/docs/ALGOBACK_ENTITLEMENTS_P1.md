@@ -57,9 +57,11 @@ frontend solo muestra la decisión. `GET /api/plans` conserva su contrato: con
 
 `modulos` es el contrato técnico de autorización y solo admite `accounting`,
 `payroll`, `employees`, `collections`, `portfolio` y `cash`. `incluye` es texto
-comercial y jamás autoriza. Mientras #17 no entregue `modulos`, existe un
-fallback transitorio estrictamente por `external_plan_code`; debe retirarse al
-completar el despliegue del contrato remoto.
+comercial y jamás autoriza. El contrato vigente exige módulos explícitos;
+no hay fallback comercial por código o texto. La proyección efectiva actual
+usa `getEffectiveEntitlements`, publicada en `subscription.entitlements`.
+Inventario, semántica compartida y migración incremental:
+[effective-entitlements.md](integrations/effective-entitlements.md).
 
 ## Bloqueos que permanecen
 

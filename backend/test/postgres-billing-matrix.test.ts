@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { config } from '../src/core/config/environment.js';
+import { pool, withTenant } from '../src/core/database/database.js';
+import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
+import { AlgoBackProvisioningService } from '../src/modules/subscriptions/algoback/algoback-provisioning.service.js';
+import { getEffectiveEntitlements } from '../src/modules/subscriptions/effective-entitlements.service.js';
+import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
+
+test('billing matrix: #21 failures, TOCTOU and uncertain #2 never grant a subscription',
+  { skip: process.env.RUN_POSTGRES_TESTS !== '1' }, async t => {
+    assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1', 'Use el harness efímero, no una DB del operador.');
+    config.SUBSCRIPTION_BILLING_AUTHORITY = 'ALGOBACK';
+    t.after(() => pool.end());
+    const role = await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
+    assert.deepEqual(role.rows, [{ rolsuper: false, rolbypassrls: false }]);
+    const planId = (await pool.query("SELECT id FROM plans WHERE code='ESSENTIAL'")).rows[0].id;
+    const cases = [401, 403, 409, 402, 429, 500, 'timeout', 'malformed', 'expired', 'toctou', 'lost-create'] as const;
+    let id = 81000;
+    for (const scenario of cases) await t.test(String(scenario), async () => {
+      const tenant = randomUUID(), externalId = ++id;
+      await withTenant(tenant, async sql => {
+        await sql.query(`INSERT INTO organizations(id,name,slug,contact_email)
+          VALUES($1,'Billing matrix',$2,'billing@example.test')`, [tenant, `billing-${tenant}`]);
+        await sql.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority,trial_ends_at)
+          SELECT $1,id,'TRIALING','ALGOBACK',now()+interval '14 days' FROM plans WHERE code='TRIAL'`, [tenant]);
+        await sql.query(`INSERT INTO algoback_tenant_links(tenant_id,algoback_tenant_id,external_reference,provisioning_status)
+          VALUES($1,$2,$1,'TENANT_CREATED')`, [tenant, externalId]);
+      });
+      const paths: string[] = [];
+      const client = new AlgoBackClient({ baseUrl: 'https://never-contact.invalid', apiKey: 'synthetic_matrix_key_0001',
+        secret: 'synthetic-matrix-hmac-never-production-0001', timeoutMs: 100, maxRetries: 0, backoffMs: 1 }, {
+        log: () => {}, fetch: async (url, init) => {
+          const path = new URL(String(url)).pathname; paths.push(path);
+          if (path === '/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
+          if (path.endsWith('/metodo-pago')) {
+            if (typeof scenario === 'number') return Response.json({ success: false }, { status: scenario });
+            if (scenario === 'timeout') return new Promise<Response>((_done, reject) =>
+              init?.signal?.addEventListener('abort', () => reject(new Error('timeout')), { once: true }));
+            if (scenario === 'malformed') return Response.json({ success: true, data: [] });
+            return Response.json({ success: true, data: { tenant_id: externalId, tiene_tarjeta: true,
+              apta_para_cobro: scenario !== 'expired', tarjetas_activas: 1,
+              tarjeta: { metodo_pago_id: 31, marca: 'visa', ultimos_4: '0747', texto: 'Visa ****0747',
+                vence: scenario === 'expired' ? '01/2000' : '12/2099', vencida: scenario === 'expired', predeterminada: false } } });
+          }
+          if (path === '/api/w/suscripciones') {
+            if (scenario === 'lost-create') throw new Error('lost response after remote mutation');
+            assert.equal(scenario, 'toctou');
+            return Response.json({ success: false, code: 'PAYMENT_METHOD_REQUIRED' }, { status: 409 });
+          }
+          throw new Error('Unexpected contract path');
+        }
+      });
+      const service = new AlgoBackProvisioningService(client);
+      await assert.rejects(service.createSubscription({ tenantId: tenant, localPlanId: planId, cycle: 'MONTHLY' }));
+      const remoteAttempted = scenario === 'toctou' || scenario === 'lost-create';
+      assert.equal(paths.filter(path => path === '/api/w/suscripciones').length, remoteAttempted ? 1 : 0);
+      const rows = await withTenant(tenant, async sql => ({
+        link: await sql.query('SELECT algoback_subscription_id,provisioning_status FROM algoback_subscription_links WHERE tenant_id=$1', [tenant]),
+        operations: await sql.query("SELECT status FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION'", [tenant]),
+        snapshots: await sql.query('SELECT id FROM subscription_entitlement_snapshots WHERE tenant_id=$1', [tenant])
+      }));
+      assert.equal(rows.snapshots.rowCount, 0);
+      assert.ok(rows.link.rows.every(row => row.algoback_subscription_id === null));
+      assert.equal(rows.operations.rowCount, remoteAttempted ? 1 : 0);
+      if (!remoteAttempted) {
+        const effective = await withTenant(tenant, sql => getEffectiveEntitlements(sql, tenant));
+        assert.equal(effective.source, 'REGISTRATION_TRIAL', 'An empty precheck link cannot remove a valid trial');
+        assert.equal(effective.canWrite, true);
+        const billing = await service.billing(tenant);
+        assert.equal(billing.provisioningStatus, 'TENANT_CREATED', 'A rejected precheck must allow plan-selection retry');
+        assert.equal(billing.subscriptionLinked, false);
+      } else {
+        await assert.rejects(withTenant(tenant, sql => getEffectiveEntitlements(sql, tenant)),
+          (error: { code?: string }) => error.code === 'ALGOBACK_ENTITLEMENT_UNAVAILABLE');
+      }
+      if (remoteAttempted) {
+        assert.equal(rows.operations.rows[0].status, 'RECONCILIATION_REQUIRED');
+        const before = paths.length;
+        await assert.rejects(service.createSubscription({ tenantId: tenant, localPlanId: planId, cycle: 'MONTHLY' }));
+        assert.equal(paths.filter(path => path === '/api/w/suscripciones').length, 1, 'No replay of uncertain #2');
+        assert.ok(paths.length >= before);
+      }
+    });
+  });

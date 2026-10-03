@@ -17,6 +17,32 @@ map $uri $app_cache_control {
     default                                          "";
 }
 
+# API CSP belongs to the response document (receipts have their own policy).
+# Emit it once at the edge; use a restrictive fallback for proxy errors.
+map $upstream_http_content_security_policy $app_api_csp {
+    "" "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
+    default $upstream_http_content_security_policy;
+}
+
+{% macro api_security_headers() -%}
+        # gzip_proxied controls Via requests, not upstream response privacy.
+        gzip off;
+        # These add_header directives replace inherited frontend headers.
+        # Common edge policies have one owner; never concatenate Helmet CSP.
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header Content-Security-Policy;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "$app_api_csp" always;
+{%- endmacro %}
+
 {# 'self' already covers the AlgoCredito frontend origin. Keep the exact
    remote origins unique when API and payment hosts are the same. #}
 {% set app_frontend_origin_csp = app_frontend_origin | lower %}
@@ -94,6 +120,7 @@ server {
     }
 
     location /api/ {
+{{ api_security_headers() }}
         proxy_pass http://127.0.0.1:{{ app_port }};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -111,6 +138,7 @@ server {
     # Este bloque queda separado para añadir `ssl_verify_client on` al
     # incorporar mTLS sin cambiar el namespace ni la aplicación.
     location /internal/platform/ {
+{{ api_security_headers() }}
         proxy_pass http://127.0.0.1:{{ app_port }};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -190,6 +218,7 @@ server {
     add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
 
     location /api/ {
+{{ api_security_headers() }}
         proxy_pass http://127.0.0.1:{{ app_port }};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -203,6 +232,7 @@ server {
     }
 
     location /internal/platform/ {
+{{ api_security_headers() }}
         proxy_pass http://127.0.0.1:{{ app_port }};
         proxy_http_version 1.1;
         proxy_set_header Host $host;

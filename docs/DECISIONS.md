@@ -37,9 +37,14 @@ del modelo; modo local no los elimina.
 
 ## D-007 Migraciones y baseline canónico
 
-Migraciones publicadas son inmutables. Fresh install restaura baseline más
-reciente; upgrades preservan historia. Cambio schema exige migration, verify,
-manifest/checksum, `EXPECTED_SCHEMA_VERSION` y matriz relevante.
+Toda versión de schema es inmutable desde que se crea y queda lista para
+aplicar, aunque todavía no se haya publicado. Esto incluye su migration,
+preflight y verify: ningún cambio posterior edita una versión existente,
+incluidas versiones antiguas como 100 o 144. Toda corrección, ajuste o retirada
+se implementa en una versión nueva (`NNN+1`) y se aplica en el próximo upgrade.
+Fresh install restaura baseline más reciente; upgrades preservan historia.
+Cambio schema exige migration, verify, manifest/checksum,
+`EXPECTED_SCHEMA_VERSION` y matriz relevante.
 `schemaSha256` se calcula desde el backup distribuido, omitiendo únicamente
 las líneas aleatorias `\\restrict`/`\\unrestrict` de `pg_restore` 17. El SHA-256
 del archivo completo se conserva sin normalización. Los baselines sustituidos
@@ -86,6 +91,10 @@ compatibilidad técnica (forma, códigos, módulos conocidos, coherencia de
 precios). El catálogo de venta nunca concede módulos ni límites: eso lo hace el
 entitlement confirmado. Contratar o cambiar de plan confirma el catálogo con
 AlgoBack en el momento.
+
+El catálogo opcional `internal_full` usa esa misma ruta y forma; la política
+técnica distingue códigos legibles de códigos seleccionables por clientes.
+Los cuatro comerciales conservan precios positivos y selección ordinaria.
 
 ## D-010 Un paquete de release compilado una vez, sin etiquetas de Git
 
@@ -233,6 +242,15 @@ respuesta ni se confía en flags del navegador. La consulta y creación son dos
 llamadas separadas, no una operación atómica. El alta de tarjeta conserva el
 propósito `agregar_tarjeta`.
 
+Un rechazo previo a #2 no retira la prueba de registro: el link PENDING vacío
+es preparación local, no contratación. Un ID remoto o cualquier operación de
+alta mantienen el requisito de entitlement confirmado, incluso si el resultado
+es incierto. Billing proyecta tarjeta/ciclo/fecha/importes desde #4 y no conserva
+una ausencia de tarjeta que contradiga una confirmación remota nueva.
+Un comando de estado solo deja de estar pendiente cuando #4 devuelve el estado
+solicitado (cancelar admite cancelada_pendiente o cancelada). Un GET antiguo
+no abre la posibilidad de otro comando incompatible.
+
 La respuesta oficial añade `DELETE /pago-externo/metodos-pago/:id`, autorizado
 solo por una sesión nueva `eliminar_tarjeta`. El navegador usa el ID real y
 refresca la lista tras éxito. AlgoBack es autoridad de restricciones y errores;
@@ -240,3 +258,45 @@ no se simula una eliminación local. La misma sesión puede listar métodos y
 marcar la predeterminada según el contrato. Los métodos del tenant son
 distintos de `tarjeta_recurrente` en suscripción; este último viene de
 `GET /api/w/suscripciones/:id`.
+
+## D-020 Plan interno FULL solo como suscripción remota
+
+`INTERNAL_FULL` / `internal_full` procede del catálogo AlgoBack existente,
+cuesta cero y concede los módulos/cupos mediante el entitlement confirmado
+ordinario. No es seleccionable por clientes, no se publica en tiendas y no
+admite suscripciones locales. Billing centraliza su presentación sin controles
+comerciales. La API M2M existente puede vincular una suscripción remota con
+identidad del tenant comprobada, actor firmado, motivo y auditoría; no asigna
+planes en AlgoBack. El administrador remoto debe gestionar asignaciones,
+cambios y revocaciones, que la reconciliación confirma en AlgoCrédito.
+No se altera ningún permiso ni invariante financiera por tener acceso FULL.
+
+## D-021 Entitlements canónicos y contrato técnico compartido
+
+La selección de autoridad y vigencia conserva el resolver de suscripción
+existente; `getEffectiveEntitlements` expone su resultado canónico para todos los
+consumidores de autorización. Features son inclusión; escribir exige además
+vigencia, RBAC y reglas de negocio. Cupo `null` significa ilimitado, nunca
+desconocido. Código incompatible o proyección ausente no concede derechos.
+
+La sesión y detalle incluyen `entitlements` como extensión aditiva. Los campos
+anteriores y predicados públicos se conservan durante la migración. El catálogo
+tipado de claves/fronteras reside en backend y genera su vista frontend, con
+verificación de drift. Angular consume flags/cupos backend; no decide vigencia
+por precio ni nombre. Reportes/móvil siguen siendo núcleo, y multisucursal es
+capacidad derivada del cupo existente, sin nuevos paywalls.
+
+## D-022 Ownership de headers y health operacional
+
+Nginx emite una sola copia de las políticas comunes públicas (HSTS, DENY,
+nosniff, referrer y permissions). Backend conserva Helmet para acceso directo
+de loopback y define la CSP específica del documento API; el proxy oculta su
+copia original para transmitir ese mismo valor una sola vez. La CSP del
+frontend nunca se agrega a documentos API. Errores sin upstream reciben una
+CSP restrictiva. API/interno no se comprimen; estáticos sí.
+
+La verificación HTTP operacional requiere 2xx y JSON `status:"ok"`: status,
+verify y gate usan el helper one-shot; update mantiene su espera de systemd y
+presupuesto configurables. HTTP 200, HTML o JSON de arranque no constituyen
+readiness. Sólo una restauración real puede sellar `restoreTestedAt`, y una
+fixture local no certifica el backup productivo ni altera su archivo de estado.

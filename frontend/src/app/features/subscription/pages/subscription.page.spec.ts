@@ -102,6 +102,51 @@ const FACTURACION: AlgoBackBillingOverview = {
   freshness: 'FRESH'
 };
 
+describe('suscripción interna real',()=>{
+  afterEach(()=>TestBed.resetTestingModule());
+  const internalBilling:AlgoBackBillingOverview={...FACTURACION,billingMode:'INTERNAL',
+    plan:'internal_full',amount:0,nextBillingOn:null,recurringCard:null};
+  const internalDetails=()=>suscripcion({planCode:'INTERNAL_FULL',planName:'Acceso interno',
+    priceMonthly:0,priceYearly:0,currentPeriodEndsAt:null,
+    maxUsers:null,maxClients:null,maxBranches:null,maxActiveLoans:null,maxLoanProducts:null,
+    includedModules:PLANES[3]!.includedModules,
+    planRestrictions:{active:true,blockedModules:[],scope:'PLAN',
+      limits:{loans:null,clients:null,branches:null,users:null,loanProducts:null}}});
+  it('muestra acceso y uso ilimitado sin oferta, selector, tarjetas o renovación',()=>{
+    const fixture=montar(internalDetails(),internalBilling);
+    const html=fixture.nativeElement as HTMLElement;
+    expect(html.textContent).toContain('Acceso interno');
+    for (const text of ['Planes disponibles','Elegir plan','Cancelar renovación','Gratis',
+      'Próximo cobro','Pagar ahora','Ciclo']) expect(html.textContent).not.toContain(text);
+    expect(html.querySelector('app-algoback-payment-methods')).toBeNull();
+    expect(fixture.componentInstance.quotas.every(quota=>quota.limit===null)).toBeTrue();
+    expect(fixture.componentInstance.blockedModules).toEqual([]);
+  });
+  it('no ejecuta acciones comerciales aunque se invoquen métodos directamente',async()=>{
+    const fixture=montar(internalDetails(),{...internalBilling,canChargeNow:true});
+    const page=fixture.componentInstance;page.paymentMethodAvailability='AVAILABLE';
+    const confirm=spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(true);
+    expect(page.canSelectPaidPlan).toBeFalse();expect(page.canCancelRenewal).toBeFalse();
+    await page.changePlan(PLANES[0]!);await page.cancelPlan();await page.resumePlan();await page.chargeNow();
+    expect(confirm).not.toHaveBeenCalled();
+    const api=TestBed.inject(SubscriptionApiService);
+    spyOn(api,'billing').and.returnValue(of({...FACTURACION,billingMode:'COMMERCIAL'}));
+    spyOn(api,'subscription').and.returnValue(of(suscripcion()));
+    page.load();page.paymentMethodAvailability='AVAILABLE';fixture.detectChanges();
+    expect(page.canSelectPaidPlan).toBeTrue();expect(page.canCancelRenewal).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Planes disponibles');
+  });
+  it('revocado conserva modo consulta sin anunciar un plan gratuito o reactivación comercial',()=>{
+    const fixture=montar({...internalDetails(),status:'CANCELLED',canWrite:false,
+      minimumPaidPlan:{code:'INTERNAL_FULL',name:'Acceso interno',priceMonthly:0}},
+      {...internalBilling,state:'cancelada'});
+    const text=(fixture.nativeElement as HTMLElement).textContent??'';
+    expect(text).toContain('Acceso interno inactivo');
+    expect(text).not.toContain('Plan mínimo disponible');expect(text).not.toContain('US$');
+    expect(fixture.componentInstance.canResumeSubscription).toBeFalse();
+  });
+});
+
 describe('estados locales de Suscripción', () => {
   it('solo errores recuperables AlgoBack ofrecen Reintentar', () => {
     const fixture = montar(suscripcion());

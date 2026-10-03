@@ -65,6 +65,14 @@ Sin esta regla la sesión exigía un entitlement que solo nace al contratar, y
 la cuenta recién creada no podía abrir sesión nunca. Con suscripción AlgoBack
 vinculada, la ausencia de entitlement confirmado sigue fallando cerrado
 (`ALGOBACK_ENTITLEMENT_UNAVAILABLE`) y el estado confirmado es `'CONFIRMED'`.
+Un vínculo PENDING vacío preparado antes de #21 conserva la prueba si no hubo
+ninguna operación de alta. Un fallo de tarjeta no equivale a contratar ni puede
+quitar la prueba; ID remoto o alta intentada/incierta siguen fallando cerrado.
+La proyección billing reconcilia tarjeta/ciclo/fecha/importes confirmados por #4,
+además del plan/estado. Informe de validación exclusivamente local:
+[matriz E2E billing](integrations/billing-e2e-matrix.md).
+La confirmación de estado por #4 cierra la marca pendiente únicamente cuando
+coincide con activar/suspender/cancelar; un GET antiguo mantiene el bloqueo.
 
 Repetir el mismo registro (correo, usuario, identidad fiscal y contraseña
 iguales) no crea nada nuevo: se responde como un inicio de sesión (MFA, horario
@@ -104,6 +112,18 @@ pendiente bloquea una segunda operación inicial. El botón solo se ofrece si
 competir con la corrida automática del día.
 
 ## Inventario y decisión final
+
+Desde schema 145, el mismo catálogo y GET de suscripción pueden devolver
+`internal_full`: equivalente funcional FULL, precio cero, cinco límites
+ilimitados y seis módulos. Solo entra por confirmación de una suscripción real
+asignada administrativamente en AlgoBack. Los comandos comerciales rechazan
+ese código y una suscripción interna vigente; la UI muestra «Acceso interno»
+sin ofertas, tarjetas, cambios/cancelación ni cobro. No exige tarjeta para
+confirmar ese vínculo. El entitlement sigue las reglas existentes.
+El endpoint interno firmado solo vincula datos remotos ya existentes;
+asignación, auditoría remota y exclusión del scheduler requieren AlgoBack.
+Contrato, implementación, pruebas y pendientes:
+[algoback-internal-plan-design.md](integrations/algoback-internal-plan-design.md).
 
 | Categoría | Piezas | Decisión |
 |---|---|---|

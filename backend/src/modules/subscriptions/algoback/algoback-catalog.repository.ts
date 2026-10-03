@@ -7,6 +7,7 @@ import type {
   ExternalPlanCode
 } from './algoback-catalog.types.js';
 import { AlgoBackError } from './algoback.errors.js';
+import { EXTERNAL_PLAN_CODES } from '../plan-catalog.contract.js';
 
 type CatalogStateRow = {
   syncStatus: 'NEVER' | 'SUCCEEDED' | 'FAILED';
@@ -244,8 +245,9 @@ export async function currentEntitlement(
  * posterior fallaba igual, siempre. Para contratar hace falta sesión, así que
  * la cuenta no salía nunca de ahí.
  *
- * Solo cuenta como prueba de registro si NO hay suscripción AlgoBack vinculada:
- * una suscripción de pago sin entitlement confirmado sigue fallando cerrado.
+ * Un link PENDING vacío preparado antes del precheck no es un contrato.
+ * Un ID remoto o cualquier operación de alta impiden ese fallback:
+ * una suscripción confirmada/incierta sin entitlement falla cerrado.
  */
 export async function isAlgoBackRegistrationTrial(
   client: PoolClient,
@@ -256,6 +258,10 @@ export async function isAlgoBackRegistrationTrial(
   const result = await client.query<{ contracted: boolean }>(
     `SELECT EXISTS (
        SELECT 1 FROM algoback_subscription_links WHERE tenant_id = $1
+         AND (algoback_subscription_id IS NOT NULL OR provisioning_status <> 'PENDING')
+     ) OR EXISTS (
+       SELECT 1 FROM algoback_operations WHERE tenant_id = $1
+         AND command = 'CREATE_SUBSCRIPTION'
      ) AS contracted`,
     [tenantId]
   );
@@ -296,7 +302,7 @@ export async function entitlementTarget(tenantId: string): Promise<EntitlementTa
   });
 }
 
-export async function saveEntitlement(input: {
+export interface SaveEntitlementInput {
   tenantId: string;
   subscriptionId: string;
   subscriptionLinkId: string;
@@ -306,8 +312,13 @@ export async function saveEntitlement(input: {
   externalStatus: EntitlementSnapshot['externalStatus'];
   nextBillingOn: string | null;
   correlationId: string;
-}): Promise<EntitlementSnapshot> {
-  return repository.withTenant(input.tenantId,async client => {
+}
+
+export async function saveEntitlement(input: SaveEntitlementInput): Promise<EntitlementSnapshot> {
+  return repository.withTenant(input.tenantId, client => saveEntitlementWithClient(client,input));
+}
+
+export async function saveEntitlementWithClient(client: PoolClient, input: SaveEntitlementInput): Promise<EntitlementSnapshot> {
     const identity=await client.query(
       `SELECT 1 FROM subscriptions subscription
        JOIN algoback_subscription_links link
@@ -320,6 +331,7 @@ export async function saveEntitlement(input: {
       [input.tenantId,input.subscriptionId,input.subscriptionLinkId,input.externalSubscriptionId]
     );
     if (!identity.rowCount) throw new AlgoBackError('CONTRACT','ALGOBACK_LINK_CHANGED');
+    const previous=await currentEntitlement(client,input.tenantId);
     await client.query(
       `UPDATE subscription_entitlement_snapshots SET superseded_at=CURRENT_TIMESTAMP
         WHERE tenant_id=$1 AND superseded_at IS NULL`,
@@ -350,11 +362,13 @@ export async function saveEntitlement(input: {
       [input.tenantId,inserted.rows[0]!.id,input.correlationId,JSON.stringify({
         externalPlanCode:input.plan.externalPlanCode,
         externalStatus:input.externalStatus,
+        previousPlanCode:previous?.externalPlanCode ?? null,
+        previousStatus:previous?.externalStatus ?? null,
+        externalSubscriptionId:input.externalSubscriptionId,
         catalogFingerprint:input.plan.catalogFingerprint
       })]
     );
     return (await currentEntitlement(client,input.tenantId))!;
-  });
 }
 
 export async function recommendedExternalPlan(
@@ -371,8 +385,9 @@ export async function recommendedExternalPlan(
        ON mapping.external_plan_code=catalog.external_plan_code AND mapping.status='ACTIVE'
      JOIN plans local ON local.id=mapping.local_plan_id
      WHERE catalog.is_active=true AND (${condition})
+       AND catalog.external_plan_code=ANY($2::varchar[])
      ORDER BY catalog.price_monthly,catalog.external_plan_code LIMIT 1`,
-    [value]
+    [value, EXTERNAL_PLAN_CODES]
   );
   return result.rows[0] ?? null;
 }
