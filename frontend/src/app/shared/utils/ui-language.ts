@@ -517,6 +517,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   LOAN_SIGNED_COPY_UPLOADED: 'Copia firmada cargada',
   LOAN_STATUS_CHANGED: 'Estado del préstamo modificado',
   LOAN_WORKOUT_APPLIED: 'Reestructuración aplicada',
+  LOAN_WORKOUT_CANCELED: 'Reestructuración anulada por cambio del préstamo',
   LOAN_WORKOUT_DOCUMENT_DOWNLOADED: 'Documento de reestructuración descargado',
   LOAN_WORKOUT_DOCUMENT_GENERATED: 'Documento de reestructuración generado',
   LOAN_WORKOUT_REQUESTED: 'Reestructuración solicitada',

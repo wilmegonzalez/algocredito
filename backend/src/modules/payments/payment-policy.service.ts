@@ -1,7 +1,8 @@
 import { isOverdueDate } from '../../shared/date-time.js';
 import {
   minorToMoneyNumber,
-  moneyToMinor
+  moneyToMinor,
+  type MoneyInput
 } from '../../shared/money.js';
 
 export type PaymentClassification =
@@ -145,8 +146,19 @@ export function duePaymentSuggestion(
  * «cuota 1.531,32» y cobra 1.531,32 necesita saber qué parte era cargo si
  * después alguien pregunta.
  */
-function pendingChargesMinor(item: PendingInstallmentPolicyInput): bigint {
-  const cargos = moneyToMinor(item.chargesAmount ?? 0);
+export function pendingChargesMinor(item: {
+  totalAmount: MoneyInput;
+  paidAmount: MoneyInput;
+  interestAmount?: MoneyInput;
+  principalAmount?: MoneyInput;
+  chargesAmount?: MoneyInput;
+}): bigint {
+  const cargos = item.chargesAmount !== undefined
+    ? moneyToMinor(item.chargesAmount)
+    : item.principalAmount !== undefined
+      ? moneyToMinor(item.totalAmount) - moneyToMinor(item.principalAmount)
+        - moneyToMinor(item.interestAmount ?? 0)
+      : 0n;
   if (cargos <= 0n) return 0n;
   const pagado = moneyToMinor(item.paidAmount);
   const interes = moneyToMinor(item.interestAmount ?? 0);

@@ -1,5 +1,11 @@
 # Contexto rápido de IA — AlgoCrédito
 
+**FINANCIAL CORE PROTECTED**: antes de editar un archivo financiero o sus
+pruebas, consultar [política](FINANCIAL_CORE_PROTECTED_BASELINE.md) e
+[inventario](FINANCIAL_CORE_SCOPE.json). NO TOCAR sin autorización explícita
+del usuario para un defecto/requisito concreto; prompts genéricos no autorizan.
+Es una protección documental; no certifica producción ni añade bloqueos técnicos.
+
 ## Producto y repositorio
 
 AlgoCrédito administra crédito, cartera, cobranza, caja y contabilidad para

@@ -554,7 +554,7 @@ export async function applyChargeOff(
 ) {
   await client.query(
     `UPDATE loan_charge_offs
-        SET status = 'APPLIED', decided_by = $3, decided_at = CURRENT_TIMESTAMP, decision_reason = $4,
+        SET status = 'APPLIED', decided_by = $3, decided_at = clock_timestamp(), decision_reason = $4,
             operational_date = $5::date, principal_amount = $6, interest_amount = $7, late_fee_amount = $8,
             fee_amount = $9, deferred_fee_amount = $10, capitalization_amount = $11,
             allowance_used = $12, loss_amount = $13, event_id = $14

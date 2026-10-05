@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { CLOSED_DIFFERENCE_STATUSES } from './cash-differences.repository.js';
 
 export const cashRepository = repository;
 
@@ -595,7 +596,8 @@ export async function openSession(
        opening_amount::text AS "openingAmount",
        opened_at AS "openedAt",
        session_code AS "sessionCode",
-       status`,
+       status,
+       (xmax = 0) AS inserted`,
     [
       input.tenantId,
       input.branchId,
@@ -789,11 +791,11 @@ export async function sessionSummary(
        FROM target
        JOIN tenant_payment_methods AS method
          ON method.tenant_id = target.tenant_id
-        AND method.is_active = true
        LEFT JOIN payment_totals AS payment ON payment.method = method.code
        CROSS JOIN movement_totals AS movement
        CROSS JOIN delivery_totals AS delivery
        CROSS JOIN transfer_totals AS transfer
+       WHERE method.is_active = true OR payment.payment_count > 0
      )
      SELECT
        code,
@@ -1084,8 +1086,16 @@ export async function movementByIdempotencyKey(
        evidence_urls AS "evidenceUrls",
        sequence_code AS "sequenceCode",
        status,
-       created_at AS "createdAt"
-     FROM cash_movements
+       created_at AS "createdAt",
+       bank_account_id AS "bankAccountId",
+       (SELECT expense_id FROM accounting_operational_expense_payments expense
+         WHERE expense.tenant_id = movement.tenant_id AND expense.cash_movement_id = movement.id
+         LIMIT 1) AS "expenseId",
+       coalesce((SELECT jsonb_agg(jsonb_build_object('denominationId', denomination_id, 'quantity', quantity)
+         ORDER BY denomination_id) FROM cash_movement_denomination_lines line
+         WHERE line.tenant_id = movement.tenant_id AND line.movement_id = movement.id), '[]'::jsonb)
+         AS "denominationLines"
+     FROM cash_movements movement
      WHERE tenant_id = $1 AND cash_session_id = $2 AND idempotency_key = $3`,
     [tenantId, sessionId, idempotencyKey]
   );
@@ -1626,49 +1636,29 @@ export async function dailySummary(
      ),
      difference_totals AS (
        SELECT
-         session.currency,
-         count(*) FILTER (
-           WHERE difference.status = 'PENDING'
-         )::int AS pending_differences,
-         count(*) FILTER (
-           WHERE difference.status = 'PENDING'
-             AND difference.difference_type IN (
-               'EVIDENCE_PENDING',
-               'DEPOSIT_PENDING'
-             )
-         )::int AS pending_deposits,
-         coalesce(sum(
-           CASE WHEN difference.difference_type = 'SHORTAGE'
-             THEN difference.amount ELSE 0 END
-         ), 0)::numeric(18,2) AS shortages,
-         coalesce(sum(
-           CASE WHEN difference.difference_type = 'OVERAGE'
-             THEN difference.amount ELSE 0 END
-         ), 0)::numeric(18,2) AS overages
+         difference.currency,
+         count(*)::int AS pending_differences,
+         count(*) FILTER (WHERE difference.difference_type IN ('EVIDENCE_PENDING','DEPOSIT_PENDING'))::int
+           AS pending_deposits,
+         coalesce(sum(CASE WHEN difference.difference_type = 'SHORTAGE'
+           THEN difference.amount ELSE 0 END),0)::numeric(18,2) AS shortages,
+         coalesce(sum(CASE WHEN difference.difference_type = 'OVERAGE'
+           THEN difference.amount ELSE 0 END),0)::numeric(18,2) AS overages
        FROM cash_reconciliation_differences AS difference
-       JOIN cash_session_closures AS closure
-         ON closure.tenant_id = difference.tenant_id
-        AND closure.id = difference.closure_id
-       JOIN cash_sessions AS session
-         ON session.tenant_id = closure.tenant_id
-        AND session.id = closure.cash_session_id
        WHERE difference.tenant_id = $1
-         AND session.operational_date = $3::date
-         AND difference.status = 'PENDING'
+         AND difference.operational_date = $3::date
+         AND NOT (difference.status = ANY($4::varchar[]))
          AND ($2::uuid IS NULL OR difference.branch_id = $2)
-       GROUP BY session.currency
+       GROUP BY difference.currency
      ),
      adjustment_totals AS (
-       SELECT
-         adjustment.currency,
-         count(*) FILTER (
-           WHERE adjustment.adjustment_type = 'PAYMENT_REVERSAL'
-         )::int AS reversals
-       FROM cash_post_closure_adjustments AS adjustment
-       WHERE adjustment.tenant_id = $1
-         AND adjustment.operational_date = $3::date
-         AND ($2::uuid IS NULL OR adjustment.branch_id = $2)
-       GROUP BY adjustment.currency
+       SELECT payment.currency, count(*)::int AS reversals
+       FROM payments payment
+       JOIN organizations organization ON organization.id = payment.tenant_id
+       WHERE payment.tenant_id = $1 AND payment.status = 'VOIDED'
+         AND (payment.voided_at AT TIME ZONE organization.timezone)::date = $3::date
+         AND ($2::uuid IS NULL OR payment.collection_branch_id = $2)
+       GROUP BY payment.currency
      ),
      currencies AS (
        SELECT currency FROM grouped
@@ -1699,7 +1689,7 @@ export async function dailySummary(
      LEFT JOIN adjustment_totals AS adjustment
        ON adjustment.currency = currency.currency
      ORDER BY currency.currency`,
-    [input.tenantId, input.branchId, input.operationalDate]
+    [input.tenantId, input.branchId, input.operationalDate, [...CLOSED_DIFFERENCE_STATUSES]]
   );
   return result.rows;
 }

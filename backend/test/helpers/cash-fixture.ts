@@ -1,3 +1,4 @@
+import { moneyToMinor } from '../../src/shared/money.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { BranchContext } from '../../src/shared/types.js';
@@ -195,4 +196,18 @@ export function note(fixture: CashFixture, faceValue: string, quantity: number) 
   const denominationId = fixture.denominations.get(faceValue);
   if (!denominationId) throw new Error(`Falta la denominación ${faceValue}`);
   return { denominationId, quantity };
+}
+
+/** Synthetic tender/count using the existing currency catalog, never invented denominations. */
+export function physicalCashLines(fixture: CashFixture, amount: string | number) {
+  let remaining = moneyToMinor(amount);
+  const result: Array<{ denominationId: string; quantity: number }> = [];
+  const faces = [...fixture.denominations].map(([face, id]) => ({ value: moneyToMinor(face), id }))
+    .sort((a, b) => a.value > b.value ? -1 : a.value < b.value ? 1 : 0);
+  for (const face of faces) {
+    const quantity = remaining / face.value;
+    if (quantity) { result.push({ denominationId: face.id, quantity: Number(quantity) }); remaining %= face.value; }
+  }
+  if (remaining) throw new Error('Importe fixture no representable con denominaciones reales; usar método bancario.');
+  return result;
 }

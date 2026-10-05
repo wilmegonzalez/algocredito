@@ -34,6 +34,40 @@ describe('componentes presentacionales de pagos', () => {
     expect(voidPayment).toHaveBeenCalledOnceWith(payment());
   });
 
+  it('exige un conteo explícito de recibido y cambio, también en modo rápido', async () => {
+    await TestBed.configureTestingModule({ imports: [PaymentFormDialogComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(PaymentFormDialogComponent);
+    configurePaymentForm(fixture);
+    const form = fixture.componentInstance.model;
+    form.loanId = 'loan-1'; form.cashSessionId = 'session-1'; form.amount = 100;
+    fixture.componentRef.setInput('mode', 'QUICK');
+    fixture.componentRef.setInput('quickModeAvailable', true);
+    fixture.componentRef.setInput('denominations', [
+      { id: 'note100', currency: 'DOP', faceValue: 100, kind: 'BILL' },
+      { id: 'note200', currency: 'DOP', faceValue: 200, kind: 'BILL' }
+    ]);
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    expect(component.physicalCashMatches).toBeFalse();
+    expect(component.receivedCash.every(line => line.quantity === 0)).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Cambio entregado');
+    component.receivedCash[1].quantity = 1;
+    component.changeCash[0].quantity = 1;
+    component.physicalCashChanged(); fixture.detectChanges();
+    expect(component.physicalCashMatches).toBeTrue();
+    expect(form.receivedDenominationLines).toEqual([{ denominationId: 'note200', quantity: 1 }]);
+    expect(form.changeDenominationLines).toEqual([{ denominationId: 'note100', quantity: 1 }]);
+    component.changeCash[0].quantity = 0;
+    expect(component.physicalCashMatches).toBeFalse();
+    fixture.componentRef.setInput('model', { ...form, receivedDenominationLines: [], changeDenominationLines: [] });
+    fixture.detectChanges();
+    expect(component.receivedCash.every(line => line.quantity === 0)).toBeTrue();
+    expect(component.physicalCashMatches).toBeFalse();
+    fixture.componentRef.setInput('model', { ...form, method: 'TRANSFER' }); fixture.detectChanges();
+    expect(component.physicalCashRequired).toBeFalse();
+    expect(fixture.nativeElement.textContent).not.toContain('Cambio entregado');
+  });
+
   it('mantiene formulario de pago accesible y emite intenciones al contenedor', async () => {
     await TestBed.configureTestingModule({ imports: [PaymentFormDialogComponent] })
       .compileComponents();

@@ -187,3 +187,20 @@ muestran diferencias; no las corrigen.
   preparando de nuevo.
 - Las migraciones no tienen rollback de esquema (D-010); un cierre anual sí se
   revierte funcionalmente con su reverso.
+## 10. Contratos de libros e idempotencia — cierre P0-3
+
+Mayor y Libro Diario aceptan `currency` opcional; al omitirla el backend usa
+`accounting_settings.base_currency`. Responden la moneda efectiva, y sus saldos,
+líneas, totales y páginas pertenecen solo a ella. No hay conversión FX implícita.
+El balance existente conserva sus grupos por moneda. La exportación de un
+rango multimoneda exige elegir una: sin filtro devuelve 409
+`ACCOUNTING_EXPORT_CURRENCY_REQUIRED` antes de escribir el lote.
+
+Crear un asiento manual con la misma `Idempotency-Key` compara actor,
+cabecera y líneas normalizadas bajo lock del documento. Reintento equivalente
+devuelve el documento actual; contenido distinto devuelve 409
+`IDEMPOTENCY_CONFLICT`. Si se editó el borrador, el contenido anterior deja de
+ser equivalente; no se inventa un historial de payload paralelo.
+
+Evidencia, contratos y límites del cierre local:
+[ACCOUNTING_CORE_P0_3_AUDIT.md](ACCOUNTING_CORE_P0_3_AUDIT.md).

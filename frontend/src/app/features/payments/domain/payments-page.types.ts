@@ -26,6 +26,8 @@ export interface PaymentForm {
   longitude: number | null;
   evidenceUrls: string[];
   evidenceIds: string[];
+  receivedDenominationLines?: Array<{ denominationId: string; quantity: number }>;
+  changeDenominationLines?: Array<{ denominationId: string; quantity: number }>;
 }
 
 export interface EmptyPaymentFormSeed {

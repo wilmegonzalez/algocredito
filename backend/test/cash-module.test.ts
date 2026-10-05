@@ -110,8 +110,10 @@ test('cash repository calculates from confirmed payments and compensating record
   const repository = source('src/modules/cash/cash.repository.ts');
   assert.match(repository, /payment\.status = 'CONFIRMED'/);
   assert.match(repository, /movement\.status = 'POSTED'/);
-  assert.match(repository, /cash_post_closure_adjustments AS adjustment/);
-  assert.match(repository, /adjustment\.adjustment_type = 'PAYMENT_REVERSAL'/);
+  // Reversals include open sessions, not just the post-closure subset.
+  // Runtime reconciliation for both cases is in postgres-cash-p0.test.ts.
+  assert.match(repository, /payment\.status = 'VOIDED'/);
+  assert.match(repository, /payment\.voided_at AT TIME ZONE organization\.timezone/);
   assert.match(repository, /export async function dailyBreakdown/);
   assert.match(repository, /'BRANCH'::text AS dimension/);
   assert.match(repository, /'USER'::text AS dimension/);

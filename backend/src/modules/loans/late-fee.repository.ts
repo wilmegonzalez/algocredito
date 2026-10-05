@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { minorToMoneyNumber, moneyToMinor } from '../../shared/money.js';
+import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import {
   daysBetween,
   dailyLateFeeAccrualMinor,
@@ -168,6 +169,8 @@ export function annotateLateFees<T extends {
   input: {
     terms: LateFeeTerms;
     operationalDate: string;
+    /** Un préstamo cerrado conserva historia, pero no genera mora exigible. */
+    canAccrue?: boolean;
     settled: Map<string, SettledLateFee>;
   }
 ): Array<T & { lateFeeDueMinor: bigint; lateFeeDailyMinor: bigint }> {
@@ -180,6 +183,7 @@ export function annotateLateFees<T extends {
     : null;
 
   return installments.map((cuota) => {
+    if (input.canAccrue === false) return { ...cuota, lateFeeDueMinor: 0n, lateFeeDailyMinor: 0n };
     const saldoMinor = moneyToMinor(cuota.totalAmount) - moneyToMinor(cuota.paidAmount);
     const diasAtraso = cuota.dueDate < input.operationalDate
       ? daysBetween(cuota.dueDate, input.operationalDate)
@@ -272,7 +276,7 @@ export async function annotatedInstallmentsByLoan(
   if (loanIds.length === 0) return grouped;
 
   const result = await client.query(
-    `SELECT loan.id AS "loanId",
+    `SELECT loan.id AS "loanId", loan.status::text AS "loanStatus",
             loan.product_snapshot AS "productSnapshot",
             loan.interest_rate_day_count AS "interestRateDayCount",
             installment.id,
@@ -327,6 +331,7 @@ export async function annotatedInstallmentsByLoan(
       }
     ]));
     const annotated = annotateLateFees(rows, {
+      canAccrue: isLiveLoanStatus(rows[0].loanStatus as string),
       terms: lateFeeTermsFromLoan({
         productSnapshot: rows[0].productSnapshot as Record<string, unknown>,
         interestRateDayCount: rows[0].interestRateDayCount as string | null

@@ -23,6 +23,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
   const cashRepository = await import('../src/modules/cash/cash.repository.js');
   const disbursementService = await import('../src/modules/cash/cash-disbursement.service.js');
   const ledger = await import('../src/modules/accounting/accounting-ledger.service.js');
+  const denominations = await import('../src/modules/cash/cash-denomination.repository.js');
 
   let fixture: CashFixture;
   let policyVersionId: string;
@@ -88,7 +89,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
    * jornada activa —lo defiende un índice único parcial— y cada escenario de
    * abajo estrena la suya.
    */
-  async function seedSession(client: any, openingAmount: number) {
+  async function seedSession(client: any, openingAmount: number, faceValue = '2000.00') {
     await client.query(
       `UPDATE cash_sessions
           SET status = 'CLOSED', closed_at = CURRENT_TIMESTAMP
@@ -107,6 +108,16 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
       openingAmount,
       idempotencyKey: randomUUID(),
       sessionCode: `CAJ-${randomUUID().slice(0, 8).toUpperCase()}`
+    });
+    // Precondición física explícita del fixture: el fondo consta de estas
+    // unidades reales del catálogo, además de su nominal de apertura.
+    await denominations.recordDenominationMovements(client, {
+      tenantId: fixture.tenantId, branchId: fixture.branchId,
+      cashRegisterId: fixture.registerId, cashSessionId: session.id,
+      cashierUserId: fixture.ownerId, currency: fixture.currency,
+      direction: 'IN', sourceType: 'FUND_DELIVERY', sourceId: randomUUID(),
+      operationalDate: '2026-09-11', actorId: fixture.ownerId,
+      lines: [note(fixture, faceValue, openingAmount / Number(faceValue))]
     });
     return session.id as string;
   }
@@ -223,7 +234,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
     await assert.rejects(
       withTenant(fixture.tenantId, async (client) => {
         const loanId = await seedLoan(client, '10000.00');
-        const sessionId = await seedSession(client, 50000);
+        const sessionId = await seedSession(client, 50000, '1000.00');
         const disbursementId = await seedDisbursement(client, loanId, '10000.00');
         return disbursementService.disburseCash(client, {
           tenantId: fixture.tenantId,
@@ -247,7 +258,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
   await t.test('repetir la petición no vacía la caja dos veces', async () => {
     const efectivo = await withTenant(fixture.tenantId, async (client) => {
       const loanId = await seedLoan(client, '20000.00');
-      const sessionId = await seedSession(client, 60000);
+      const sessionId = await seedSession(client, 60000, '1000.00');
       const disbursementId = await seedDisbursement(client, loanId, '20000.00');
       const entrada = {
         tenantId: fixture.tenantId,
@@ -328,7 +339,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
   await t.test('el reverso devuelve el efectivo sin tocar la salida original', async () => {
     const resultado = await withTenant(fixture.tenantId, async (client) => {
       const loanId = await seedLoan(client, '15000.00');
-      const sessionId = await seedSession(client, 40000);
+      const sessionId = await seedSession(client, 40000, '1000.00');
       const disbursementId = await seedDisbursement(client, loanId, '15000.00');
       const salida = await disbursementService.disburseCash(client, {
         tenantId: fixture.tenantId,
@@ -399,7 +410,7 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
    * que el primero confirme y entonces ve la caja como quedó.
    */
   await t.test('dos desembolsos simultáneos no vacían la caja dos veces', async () => {
-    const sessionId = await withTenant(fixture.tenantId, (client) => seedSession(client, 50000));
+    const sessionId = await withTenant(fixture.tenantId, (client) => seedSession(client, 50000, '1000.00'));
     // Solo los préstamos se siembran antes. El desembolso nace dentro de cada
     // intento: uno escrito por adelantado y sin su movimiento de caja sería
     // justo lo que la guarda diferida tiene que rechazar.

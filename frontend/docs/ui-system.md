@@ -71,6 +71,26 @@ pequeñas. Clases de celda:
 Paginación: `app-pagination-bar`. Vacío: `app-empty-state`. Carga:
 `.skeleton` (o `.skeleton-rows` para una lista).
 
+## Vistas de colección y fichas
+
+`app-collection-view` ofrece `TABLE`, `CARDS` y `LIST` con etiquetas Tabla,
+Tarjetas y Lista. La página conserva datos, filtros, permisos y paginación;
+el selector únicamente cambia la presentación. `readCollectionView` y
+`saveCollectionView` recuerdan la preferencia por módulo en el navegador;
+un valor desconocido o almacenamiento no disponible vuelve a tabla.
+
+Tarjetas usan `.collection-grid > .collection-card`; listas,
+`.collection-list > .collection-row`, dentro de `.surface-body`.
+Comparten `.collection-card-header`, `.collection-meta` y
+`.collection-actions`. Los enlaces de nombre usan `.collection-title`.
+Las fichas usan `.surface-header` y `.surface-body.record-fields` para
+separar etiquetas, valores e importes y acomodarse al ancho disponible.
+Empleados es el primer consumidor del selector compartido; no se migran
+otros módulos automáticamente.
+
+Resumen de errores y aviso de borrador ocultan su host cuando están vacíos:
+no deben consumir filas invisibles dentro de `.form-grid`.
+
 ## Formularios
 
 `.form-grid` (dos columnas, una en móvil; `.full` ocupa las dos). Etiqueta

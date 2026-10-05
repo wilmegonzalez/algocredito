@@ -91,6 +91,17 @@
     .revoke-session:disabled { opacity: .55; cursor: wait; }
     .empty-sessions { padding: 24px; text-align: center; color: var(--text-neutral-muted); font-size: 11px; }
     .compact-error { margin: 15px 0 0; }
+    .profile-navigation { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .profile-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .profile-summary .workspace-summary-card { min-height:102px; }
+    .profile-summary .workspace-summary-card strong { font-size:19px; }
+    .profile-section { animation:profile-section-in .18s ease-out; }
+    .profile-personal-section, .profile-password-section { max-width:980px; }
+    .profile-sessions-section { display:grid; gap:14px; }
+    @keyframes profile-section-in {
+      from { opacity:0; transform:translateY(4px); }
+      to { opacity:1; transform:none; }
+    }
     @media (max-width: 900px) {
       .profile-navigation { display:flex; overflow-x:auto; }
       .profile-navigation button { min-width:190px; }
@@ -112,15 +123,5 @@
       .identity-banner { align-items: flex-start; }
       .role-badge { display: none; }
       .password-rules, .account-context { grid-template-columns: 1fr; }
-    }
-    .profile-navigation { grid-template-columns:repeat(4,minmax(0,1fr)); }
-    .profile-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .profile-summary .workspace-summary-card { min-height:102px; }
-    .profile-summary .workspace-summary-card strong { font-size:19px; }
-    .profile-section { animation:profile-section-in .18s ease-out; }
-    .profile-personal-section, .profile-password-section { max-width:980px; }
-    .profile-sessions-section { display:grid; gap:14px; }
-    @keyframes profile-section-in {
-      from { opacity:0; transform:translateY(4px); }
-      to { opacity:1; transform:none; }
+      .profile-summary { grid-template-columns: minmax(0, 1fr); }
     }

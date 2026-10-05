@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg, { type PoolClient } from 'pg';
 import { purgeTenant } from './helpers/purge-tenant.js';
+import { nextEmployeeCode } from '../src/modules/employees/employees.repository.js';
 
 /**
  * Empleados y nómina contra PostgreSQL real.
@@ -63,7 +64,8 @@ async function seedEmployee(
   client: PoolClient,
   tenantId: string,
   userId: string,
-  salary = 45000
+  salary = 45000,
+  code = `EMP-${randomUUID().slice(0, 8)}`
 ) {
   const result = await client.query(
     `INSERT INTO employees
@@ -71,7 +73,7 @@ async function seedEmployee(
         hired_on, base_salary, currency, created_by)
      VALUES ($1, $2, 'Ana', 'Pérez', 'Cajera', '2026-01-01', $3, 'DOP', $4)
      RETURNING id`,
-    [tenantId, `EMP-${randomUUID().slice(0, 8)}`, salary, userId]
+    [tenantId, code, salary, userId]
   );
   return result.rows[0].id as string;
 }
@@ -273,5 +275,93 @@ test('un empleado dado de baja conserva fecha y motivo, o no se da de baja', {
     }
     client.release();
     await pool.end();
+  }
+});
+
+test('códigos consecutivos de empleados: concurrencia, tenant y códigos legacy', {
+  skip: enabled ? false : 'Requiere RUN_POSTGRES_TESTS=1'
+}, async () => {
+  const pool = new Pool({ ...poolOptions, max: 10 });
+  const setup = await pool.connect();
+  let first: Awaited<ReturnType<typeof seedTenant>> | null = null;
+  let second: Awaited<ReturnType<typeof seedTenant>> | null = null;
+  try {
+    first = await seedTenant(setup);
+    second = await seedTenant(setup);
+    await scope(setup, first.tenantId);
+    const year = Number((await setup.query(
+      'SELECT EXTRACT(YEAR FROM CURRENT_TIMESTAMP AT TIME ZONE timezone)::int AS year FROM organizations WHERE id=$1',
+      [first.tenantId]
+    )).rows[0].year);
+    const legacy = `EMP-${year}-1111111111`;
+    const legacyId = await seedEmployee(setup, first.tenantId, first.userId, 45000, legacy);
+    const fixture = first;
+    const codes = await Promise.all(Array.from({ length: 8 }, async () => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await scope(client, fixture.tenantId);
+        const code = await nextEmployeeCode(client, fixture.tenantId);
+        await seedEmployee(client, fixture.tenantId, fixture.userId, 45000, code);
+        await client.query('COMMIT');
+        return code;
+      } catch (error) {
+        await client.query('ROLLBACK'); throw error;
+      } finally { client.release(); }
+    }));
+    assert.deepEqual(codes.sort(), Array.from({ length: 8 }, (_, i) => `EMP-${year}-${String(i + 1).padStart(4, '0')}`));
+    assert.equal((await setup.query('SELECT employee_code FROM employees WHERE id=$1', [legacyId])).rows[0].employee_code, legacy);
+    await setup.query('BEGIN');
+    await scope(setup, second.tenantId);
+    assert.equal(await nextEmployeeCode(setup, second.tenantId), `EMP-${year}-0001`);
+    await setup.query('ROLLBACK');
+  } finally {
+    if (first) await purgeTenant(setup, first.tenantId);
+    if (second) await purgeTenant(setup, second.tenantId);
+    setup.release(); await pool.end();
+  }
+});
+
+test('numeración de empleados: rollback, bajas, otro año y crecimiento a cinco dígitos', {
+  skip: enabled ? false : 'Requiere RUN_POSTGRES_TESTS=1'
+}, async () => {
+  const pool = new Pool(poolOptions);
+  const client = await pool.connect();
+  let fixture: Awaited<ReturnType<typeof seedTenant>> | null = null;
+  try {
+    fixture = await seedTenant(client);
+    await scope(client, fixture.tenantId);
+    const year = Number((await client.query(
+      'SELECT EXTRACT(YEAR FROM CURRENT_TIMESTAMP AT TIME ZONE timezone)::int AS year FROM organizations WHERE id=$1',
+      [fixture.tenantId]
+    )).rows[0].year);
+    await seedEmployee(client, fixture.tenantId, fixture.userId, 45000, `EMP-${year - 1}-9999`);
+    await client.query('BEGIN');
+    const aborted = await nextEmployeeCode(client, fixture.tenantId);
+    await seedEmployee(client, fixture.tenantId, fixture.userId, 45000, aborted);
+    await client.query('ROLLBACK');
+    await client.query('BEGIN');
+    assert.equal(await nextEmployeeCode(client, fixture.tenantId), aborted);
+    assert.equal(aborted, `EMP-${year}-0001`);
+    const id = await seedEmployee(client, fixture.tenantId, fixture.userId, 45000, aborted);
+    await client.query('COMMIT');
+    await client.query("UPDATE employees SET status='INACTIVE' WHERE id=$1", [id]);
+    await client.query('BEGIN');
+    assert.equal(await nextEmployeeCode(client, fixture.tenantId), `EMP-${year}-0002`);
+    await client.query('ROLLBACK');
+    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, `EMP-${year}-9999`]);
+    await client.query('BEGIN');
+    assert.equal(await nextEmployeeCode(client, fixture.tenantId), `EMP-${year}-10000`);
+    await client.query('ROLLBACK');
+    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, `EMP-${year}-999999999`]);
+    await client.query('BEGIN');
+    await assert.rejects(nextEmployeeCode(client, fixture.tenantId), {
+      status: 409, code: 'EMPLOYEE_CODE_EXHAUSTED'
+    });
+    await client.query('ROLLBACK');
+  } finally {
+    await client.query('ROLLBACK');
+    if (fixture) await purgeTenant(client, fixture.tenantId);
+    client.release(); await pool.end();
   }
 });

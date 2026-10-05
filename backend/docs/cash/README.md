@@ -86,3 +86,13 @@ sin saltos:
 Una invariante que no pueda señalar exactamente dónde se hace cumplir no
 está documentada: está pendiente. `INVARIANTS.md` marca esos casos como
 `GAP` y el reporte de esta congelación los lista.
+
+
+## Actualización P0-2 — 2026-10-04
+
+El corte 131 anterior se conserva como referencia histórica. El checkout
+vigente usa schema/baseline 145. La [auditoría P0-2](CASH_P0_2_AUDIT.md)
+documenta inventario, pruebas ejecutadas, correcciones compatibles y límites
+de la validación actual. [ADR-014](adr/ADR-014-replay-y-reconciliacion-operativa.md)
+refuerza replay, conciliación e inventario sin migración ni segundo motor.
+Resultado funcional local: **READY FOR P0-3**; no certifica producción.

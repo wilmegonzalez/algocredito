@@ -77,6 +77,13 @@ Conciliaciones cerradas impiden asientos bancarios retroactivos hasta su fecha.
 El pago automático de nóminas con adelantos se rechaza mientras no exista un
 hecho contable de desembolso y compensación de esos adelantos.
 
+El salario base de un empleado corresponde a su frecuencia de pago. Al
+calcular una nómina se convierte, en centavos, a la frecuencia del período
+(mensual 12, quincenal 24, catorcenal 26, semanal 52 períodos anuales).
+Los días trabajados prorratean el resultado; topes mensuales y escalas se
+ajustan al período. Los conceptos fijos conservan su importe por ejecución.
+Una nómina aprobada o cerrada nunca se recalcula automáticamente.
+
 ## D-008 PostgreSQL decide integridad
 
 No sustituir constraints, exclusiones, locks o RLS por validación Angular. Una
@@ -300,3 +307,119 @@ verify y gate usan el helper one-shot; update mantiene su espera de systemd y
 presupuesto configurables. HTTP 200, HTML o JSON de arranque no constituyen
 readiness. Sólo una restauración real puede sellar `restoreTestedAt`, y una
 fixture local no certifica el backup productivo ni altera su archivo de estado.
+
+## D-023 Códigos consecutivos de empleados
+
+Las altas nuevas usan `EMP-AAAA-0001`, consecutivo por empresa/año de
+registro resuelto en la zona horaria de la organización. Se genera dentro de
+la transacción de creación, serializando empresa/año mediante advisory lock
+y conservando el UNIQUE existente. Las bajas no liberan números; una
+transacción revertida no consume uno. Códigos legacy y snapshots permanecen
+intactos. El mecanismo usa los expedientes existentes, sin nueva migración;
+introducir borrado físico requeriría revisar la conservación del consecutivo.
+
+
+## D-024 Integridad del core y dependencias financieras posteriores
+
+P0-1 (2026-10-04) fortalece los motores existentes sin cambiar schema 145.
+Un recálculo no cambia el método pactado ni elimina cargos pendientes. Un
+payoff por capital no los condona: se rechaza y se usa el cobro normal del
+saldo. La mora no reduce el calendario ni puede cerrar deuda todavía viva.
+
+La aprobación de un workout se refiere a los términos/saldo solicitados.
+Si cambiaron, su aplicación cancela y audita esa solicitud; una nueva deberá
+aprobarse con valores actuales. Un reverso de cobro no puede sobrescribir
+un workout, cambio de tasa o castigo posterior. Se bloquea cuando no existe
+un flujo compensatorio seguro, preservando original e historia.
+
+El orden de nuevos cobros refleja aplicación serializada por préstamo,
+no hora de inicio de una transacción que esperó. No se reescribe historia
+anterior ni se supone que una clave sin huella demuestra igualdad de contenido.
+Evidencia: [P0-1](../backend/docs/LOAN_CORE_P0_AUDIT.md).
+
+
+## D-025 Reconciliación y replay operativo de Caja
+
+P0-2 (2026-10-04) conserva el dominio y schema 145. Desactivar un método
+no elimina los cobros ya confirmados del esperado. Una clave de movimiento,
+transferencia o declaración no acepta términos diferentes silenciosamente;
+se rechazan con 409 usando el hecho persistido o la huella del snapshot.
+Repetir un comando autorizado ya confirmado no crea dinero ni otro cierre.
+
+Un reverso manual o de cobro verifica disponibilidad de las mismas denominaciones
+antes de compensar; no se inventa un flujo comercial para devolver otras.
+El detalle de transferencia respeta participación/view-all y sucursal,
+igual que el listado. No se alteran waterfall P0-1, tolerancias, políticas
+de cierre tardío, accounting ni RBAC.
+[ADR-014](../backend/docs/cash/adr/ADR-014-replay-y-reconciliacion-operativa.md)
+y [evidencia P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
+
+## 2026-10-04 — Libros por moneda y replay contable semántico (P0-3)
+
+Mayor y Diario legacy no suman monedas heterogéneas: consulta explícita por
+moneda, o moneda base del backend al omitirla. Devolver moneda efectiva
+evita interpretar USD como DOP. Exportación mixta exige filtro, manteniendo
+formulario/endpoint existentes; no se inventa conversión FX ni se convierte
+el total nominal mixto en una cifra financiera válida.
+
+La clave de creación manual se vincula al contenido normalizado del documento
+persistido actual y actor. Se reutilizan advisory lock, row lock, documento y
+líneas; contenido incompatible devuelve 409. No se añade un fingerprint o
+historial paralelo de payload ni migración por comodidad. El preparador
+conserva edición de DRAFT y otro usuario conserva aprobación.
+
+Los tres defectos multimoneda P0, lectura concurrente del Mayor P0 y replay P1 se reprodujeron en PG antes de
+corregir; el core de posting/productores/schema145 se conserva.
+[Detalles y evidencia](../backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md).
+
+## 2026-10-04 — Reparto persistido y aceptación física P0-4
+
+El abono parcial a capital conserva su allocation usando installment NULL
+existente. Se reutilizan snapshot/reverso/calendario y controles monetarios
+BigInt; no se cambia el motor de cuotas. La igualdad de totales persistidos
+se comprueba antes de emitir recibo y registrar contabilidad del nuevo pago.
+El cierre de una gaveta vacía acepta conteo CASH0 sin una línea ficticia de
+billetes, manteniendo controles para importes no cero y diferencias.
+
+Una consulta nominal de conciliación no puede sustituir evidencia física:
+la guarda SQL actual impide cerrar cuando inventario0/control100 aunque Caja
+haya aceptado cobro/cierre nominal. La aceptación queda FAIL y P0-4 BLOCKED.
+No se inventa una regularización, billetes o regla para el propietario, ni
+se cambia una migración publicada. El contrato de ese circuito y su historia
+requieren resolución compatible y cobertura antes de retirar el bloqueo.
+[Informe y evidencia](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md).
+
+La corrección de allocation conserva compatibilidad de la lectura de
+amortización: movimiento principal sin cuota sigue visible una vez, también
+VOIDED después del reverso. Se ajusta únicamente su filtro de consulta; no
+se cambia calendario, saldo ni UI. Regresión real reprodujo la omisión
+antes del ajuste y comprueba ambas lecturas después.
+
+## 2026-10-04 — Custodia del responsable sin excepción nominal (P0-4.1)
+
+Se aplica la opción B existente: OWNER puede operar su gaveta; el custodio
+es `cash_sessions.responsible_user_id`, no el usuario que se nombre cajero
+posteriormente. ADR-015 sustituye solo la excepción antigua de ADR-002 punto5
+porque F04-03 demostró incompatibilidad con la reconciliación física.
+Recibido/cambio se declaran y escriben en el libro existente; si faltan,
+422 CASH_DENOMINATION_REQUIRED antes del payment. Desglose incorrecto aborta
+toda la transacción. Conteo no sustituye inventario, ni ajustes contables
+ni billetes implícitos. El reverso compensa notas originales disponibles
+incluso después del cierre, conservando snapshot. Accounting sigue estricto.
+Schema145 sin migración, sin reparación histórica ni cambio bancario.
+[ADR-015](../backend/docs/cash/adr/ADR-015-custodia-fisica-de-la-jornada.md).
+
+## 2026-10-04 — Financial Core Protected, protección documental
+
+Se declara **FINANCIAL CORE PROTECTED** sobre el estado financiero certificado
+P0-1/P0-2/P0-3/P0-4.1, producto 1.3.12/schema145. Por ajuste explícito del
+usuario, es un SOFT PROTECTED BASELINE: inventario y reglas para personas y
+agentes, sin hashes obligatorios, bloqueo de CI/release o inmutabilidad técnica
+del source. No cambia comportamiento financiero ni certificación productiva.
+
+Prompts genéricos no autorizan editar el core o reducir su evidencia. Solo una
+autorización humana específica para un defecto/requisito permite un cambio
+mínimo, seguido de reproducción, regresiones P0-1/P0-2/P0-3/P0-4, PostgreSQL
+completo y actualización de auditorías antes de declarar protegido nuevamente.
+Política única y procedimiento: [Financial Core Protected Baseline](FINANCIAL_CORE_PROTECTED_BASELINE.md).
+Paths/dominios/clasificación: [inventario documental](FINANCIAL_CORE_SCOPE.json).

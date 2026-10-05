@@ -35,6 +35,7 @@ export interface PaymentCashInput {
 export interface PaymentCashContext {
   cashSessionId: string | null;
   cashRegisterId: string | null;
+  custodianUserId: string | null;
   paymentChannel: string;
   cashLinkStatus:
     | 'SESSION_LINKED'
@@ -127,6 +128,7 @@ export async function resolvePaymentCashContext(
       return {
         cashSessionId: session.id,
         cashRegisterId: session.cash_register_id,
+        custodianUserId: session.responsible_user_id,
         paymentChannel,
         cashLinkStatus: 'SESSION_LINKED',
         isLate: false
@@ -143,6 +145,7 @@ export async function resolvePaymentCashContext(
     return {
       cashSessionId: session.id,
       cashRegisterId: session.cash_register_id,
+      custodianUserId: session.responsible_user_id,
       paymentChannel,
       cashLinkStatus: 'LATE_ADJUSTMENT',
       isLate: true
@@ -170,6 +173,7 @@ export async function resolvePaymentCashContext(
     return {
       cashSessionId: null,
       cashRegisterId: null,
+      custodianUserId: null,
       paymentChannel,
       cashLinkStatus: 'DIRECT_OWNER',
       isLate: false
@@ -179,6 +183,7 @@ export async function resolvePaymentCashContext(
     return {
       cashSessionId: null,
       cashRegisterId: null,
+      custodianUserId: null,
       paymentChannel,
       cashLinkStatus: 'DIRECT_BYPASS',
       isLate: false
@@ -196,6 +201,7 @@ export async function resolvePaymentCashContext(
   return {
     cashSessionId: null,
     cashRegisterId: null,
+    custodianUserId: null,
     paymentChannel,
     cashLinkStatus: 'DIRECT_BYPASS',
     isLate: false

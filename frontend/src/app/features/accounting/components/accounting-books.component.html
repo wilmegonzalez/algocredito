@@ -15,7 +15,7 @@
     </div>
     <label><span>Desde</span><input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"></label>
     <label><span>Hasta</span><input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)"></label>
-    @if (view() === 'BALANCE' && currencies().length > 1) {
+    @if (currencies().length > 1) {
       <label><span>Moneda</span>
         <select [ngModel]="currency()" (ngModelChange)="currency.set($event)">
           @for (code of currencies(); track code) { <option [value]="code">{{ code }}</option> }
@@ -65,7 +65,7 @@
             @for (line of detail.lines; track $index) {
               <tr>
                 <td>
-                  <button class="link-button" type="button" (click)="openLedger(line.accountId)">{{ line.accountCode }} · {{ line.accountName }}</button>
+                  <button class="link-button" type="button" (click)="openLedger(line.accountId, detail.currency)">{{ line.accountCode }} · {{ line.accountName }}</button>
                 </td>
                 <td>{{ line.loanNumber ?? '—' }}</td>
                 <td>{{ line.description ?? '' }}</td>
@@ -118,7 +118,7 @@
                     @if (row.node.isGroup) {
                       <strong>{{ row.node.accountCode }} · {{ row.node.accountName }}</strong>
                     } @else {
-                      <button class="link-button" type="button" (click)="openLedger(row.node.accountId)">{{ row.node.accountCode }} · {{ row.node.accountName }}</button>
+                      <button class="link-button" type="button" (click)="openLedger(row.node.accountId, row.node.currency)">{{ row.node.accountCode }} · {{ row.node.accountName }}</button>
                     }
                   </td>
                   <td class="amount">{{ +row.node.openingBalance | money:row.node.currency }}</td>
@@ -137,7 +137,7 @@
     }
   } @else if (view() === 'MAYOR') {
     @if (ledger(); as mayor) {
-      <p class="books-total">{{ mayor.account.code }} · {{ mayor.account.name }} — saldo inicial {{ +mayor.openingBalance | money }}</p>
+      <p class="books-total">{{ mayor.account.code }} · {{ mayor.account.name }} — {{ mayor.currency }} · saldo inicial {{ +mayor.openingBalance | money:mayor.currency }}</p>
       @if (mayor.lines.length) {
         <div class="table-wrap">
           <table class="data-table">
@@ -166,7 +166,7 @@
   } @else if (view() === 'DIARIO') {
     @if (book(); as diario) {
       <p class="books-total" [class.mismatch]="!diario.balanced">
-        {{ diario.totalEntries }} asientos · débitos {{ +diario.totalDebit | money }} · créditos {{ +diario.totalCredit | money }}
+        {{ diario.currency }} · {{ diario.totalEntries }} asientos · débitos {{ +diario.totalDebit | money:diario.currency }} · créditos {{ +diario.totalCredit | money:diario.currency }}
         · {{ diario.balanced ? 'cuadra' : 'no cuadra' }}
       </p>
       @for (asiento of diario.entries; track asiento.id) {

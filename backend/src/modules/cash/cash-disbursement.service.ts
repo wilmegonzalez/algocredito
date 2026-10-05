@@ -125,8 +125,8 @@ async function lockedSession(
  *
  * El importe se contrasta contra el esperado que calcula el servidor —fondo
  * inicial, movimientos, traspasos de custodia y cobros—, nunca contra una
- * cifra enviada. Para una caja con cajero habilitado se comprueba además el
- * inventario: entregar diez billetes de 2000 exige tener diez.
+ * cifra enviada. Toda gaveta comprueba además el inventario: entregar diez
+ * billetes de 2000 exige tener diez, también cuando opera el propietario.
  */
 async function assertFundsAvailable(
   client: PoolClient,
@@ -175,7 +175,6 @@ async function assertFundsAvailable(
     client, input.tenantId, session.cash_register_id,
     String(session.operational_date).slice(0, 10)
   );
-  if (!assignedCashierId) return null;
 
   for (const line of input.denominationLines) {
     const existencias = await denominationRepository.expectedQuantityForDenomination(
@@ -276,13 +275,13 @@ export async function disburseCash(
     branchId: input.branchId
   });
 
-  if (assignedCashierId) {
+  {
     await denominationRepository.recordDenominationMovements(client, {
       tenantId: input.tenantId,
       branchId: input.branchId,
       cashRegisterId: session.cash_register_id,
       cashSessionId: session.id,
-      cashierUserId: assignedCashierId,
+      cashierUserId: session.responsible_user_id,
       currency: input.currency,
       direction: 'OUT',
       sourceType: 'LOAN_DISBURSEMENT',

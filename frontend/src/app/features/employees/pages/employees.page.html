@@ -3,6 +3,15 @@
   title="Empleados"
   description="Expediente laboral, contratos y salarios de tus empleados."
 >
+  @if (mayCreate) {
+    <button class="button primary" type="button" appModuleWriteAccess="employees"
+      (click)="openCreate()">
+      <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo empleado
+    </button>
+  }
+</app-page-header>
+
+<div class="page-toolbar">
   <label class="search-box">
     <lucide-icon [img]="icons.Search" [size]="16" />
     <input
@@ -13,15 +22,6 @@
       aria-label="Buscar empleados"
     >
   </label>
-  @if (mayCreate) {
-    <button class="button primary" type="button" appModuleWriteAccess="employees"
-      (click)="openCreate()">
-      <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo empleado
-    </button>
-  }
-</app-page-header>
-
-<section class="surface">
   <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar empleados">
     @for (item of statuses; track item.value) {
       <button
@@ -47,6 +47,10 @@
     </button>
   </div>
 
+  <app-collection-view [value]="listView" (valueChange)="setListView($event)" label="Forma de ver los empleados" />
+</div>
+
+<section class="surface">
   @if (loadError) {
     <div class="load-error">
       <span>{{ loadError }}</span>
@@ -63,7 +67,8 @@
       </table>
     </div>
   } @else if (employees.length) {
-    <div class="table-wrapper">
+    @if (listView === 'TABLE') {
+    <div class="table-wrap">
       <table class="data-table">
         <thead>
           <tr>
@@ -73,6 +78,7 @@
             <th>Ingreso</th>
             @if (canSeeSalary) { <th class="numeric">Salario base</th> }
             <th>Estado</th>
+            <th class="row-actions">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -82,7 +88,7 @@
                 <div class="cell-main">
                   <span class="cell-avatar">{{ initials(employee.fullName) }}</span>
                   <span class="cell-copy">
-                    <a [routerLink]="['/empleados', employee.id]">
+                    <a class="collection-title" [routerLink]="['/empleados', employee.id]">
                       <strong>{{ employee.fullName }}</strong>
                     </a>
                     <small>{{ employee.employeeCode }}</small>
@@ -108,7 +114,7 @@
                   </small>
                 }
               </td>
-              <td>{{ employee.hiredOn }}</td>
+              <td>{{ employee.hiredOn | appDate }}</td>
               @if (canSeeSalary) {
                 <td class="numeric money">
                   {{ money(employee.baseSalary, employee.currency) }}
@@ -116,15 +122,68 @@
               }
               <td>
                 <app-status-badge
+                  [value]="employee.status"
                   [label]="statusLabel(employee.status)"
-                  [tone]="employee.status === 'ACTIVE' ? 'POSITIVE' : 'NEUTRAL'"
                 />
+              </td>
+              <td class="row-actions">
+                <a class="button secondary small" [routerLink]="['/empleados', employee.id]">Ver ficha</a>
+                @if (mayEdit && employee.status !== 'TERMINATED') {
+                  <button class="button ghost small" type="button" appModuleWriteAccess="employees"
+                    (click)="openEdit(employee)" [attr.aria-label]="'Editar a ' + employee.fullName">
+                    <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
+                  </button>
+                }
               </td>
             </tr>
           }
         </tbody>
       </table>
     </div>
+    } @else {
+      <div [class.collection-grid]="listView === 'CARDS'" [class.collection-list]="listView === 'LIST'"
+        class="surface-body">
+        @for (employee of employees; track employee.id) {
+          <article [class.collection-card]="listView === 'CARDS'" [class.collection-row]="listView === 'LIST'">
+            <div class="collection-card-header">
+              <div class="cell-main">
+                <span class="cell-avatar">{{ initials(employee.fullName) }}</span>
+                <span class="cell-copy">
+                  <a class="collection-title" [routerLink]="['/empleados', employee.id]">{{ employee.fullName }}</a>
+                  <small>{{ employee.employeeCode }}</small>
+                </span>
+              </div>
+              <app-status-badge [value]="employee.status" [label]="statusLabel(employee.status)" />
+            </div>
+            <div class="collection-meta">
+              <strong>{{ employee.position }}</strong>
+              @if (employee.department) { <span>{{ employee.department }}</span> }
+              <span>{{ contractLabel(employee.contractType) }} · Ingreso {{ employee.hiredOn | appDate }}</span>
+              @if (contractDays(employee) !== null) {
+                <small class="contract-note" [attr.data-tone]="contractBadge(employee)">
+                  @if (contractDays(employee)! < 0) { Venció hace {{ -contractDays(employee)! }} días }
+                  @else { Vence en {{ contractDays(employee) }} días }
+                </small>
+              }
+            </div>
+            @if (canSeeSalary) {
+              <div class="collection-meta">
+                <small>Salario base</small><strong class="money">{{ money(employee.baseSalary, employee.currency) }}</strong>
+              </div>
+            }
+            <div class="action-row collection-actions">
+              <a class="button secondary small" [routerLink]="['/empleados', employee.id]">Ver ficha</a>
+              @if (mayEdit && employee.status !== 'TERMINATED') {
+                <button class="button ghost small" type="button" appModuleWriteAccess="employees"
+                  (click)="openEdit(employee)" [attr.aria-label]="'Editar a ' + employee.fullName">
+                  <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
+                </button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
     <app-pagination-bar
       [page]="page"
       [totalPages]="totalPages"

@@ -6,6 +6,7 @@ import type {
   PayFrequency
 } from '../models/employees.models';
 import type { PayrollStatus } from '../models/payroll.models';
+import { formatIdentityDocument } from '../../../shared/utils/input-mask';
 
 /** Etiquetas en el idioma de quien las lee, no el código interno. */
 export const EMPLOYEE_STATUS_LABELS: Readonly<Record<EmployeeStatus, string>> = {
@@ -82,7 +83,7 @@ export function employeeToForm(
     firstName: employee.firstName,
     lastName: employee.lastName,
     documentType: employee.documentType,
-    documentNumber: employee.documentNumber ?? '',
+    documentNumber: formatIdentityDocument(employee.documentNumber, employee.documentType),
     issuingCountry: employee.issuingCountry ?? '',
     email: employee.email ?? '',
     phone: employee.phone ?? '',
@@ -120,7 +121,9 @@ export function employeePayload(
     firstName: form.firstName.trim(),
     lastName: form.lastName.trim(),
     documentType: form.documentType,
-    documentNumber: form.documentNumber.trim(),
+    // Los separadores son presentación; la API conserva el documento numérico.
+    documentNumber: form.documentType === 'CEDULA' || form.documentType === 'RNC'
+      ? form.documentNumber.replace(/[\s-]/g, '') : form.documentNumber.trim(),
     issuingCountry: form.issuingCountry.trim(),
     email: form.email.trim(),
     phone: form.phone.trim(),

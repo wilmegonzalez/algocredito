@@ -7,12 +7,15 @@ import { ValidationFocusDirective } from '../../../shared/ui/validation-focus.di
 import { FormErrorSummaryComponent } from '../../../shared/ui/form-error-summary.component';
 import { CommonModule } from '@angular/common';
 import {
-  Component, EventEmitter, Input, OnInit, Output, inject
+  ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { LucideX as X } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
+import { InputMaskDirective } from '../../../shared/ui/input-mask.directive';
+import { formatIdentityDocument } from '../../../shared/utils/input-mask';
 import { SessionService } from '../../../core/session.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { EmployeesApiService } from '../data-access/employees-api.service';
@@ -37,12 +40,13 @@ import {
 @Component({
   selector: 'app-employee-form-dialog',
   standalone: true,
-  imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective],
+  imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective, AmountInputDirective, InputMaskDirective],
   templateUrl: './employee-form-dialog.component.html'
 })
 export class EmployeeFormDialogComponent implements OnInit {
   private readonly api = inject(EmployeesApiService);
   private readonly session = inject(SessionService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() employee: Employee | null = null;
   @Output() readonly closed = new EventEmitter<void>();
@@ -77,6 +81,7 @@ export class EmployeeFormDialogComponent implements OnInit {
     this.form = this.employee
       ? employeeToForm(this.employee, currency)
       : this.draft.open(createEmptyEmployeeForm(currency) as EmployeeForm & Record<string, unknown>);
+    this.form.documentNumber = formatIdentityDocument(this.form.documentNumber, this.form.documentType);
   }
 
   saveDraft(): void {
@@ -100,10 +105,18 @@ export class EmployeeFormDialogComponent implements OnInit {
     if (this.error) return;
     this.saving = true;
     const payload = employeePayload(this.form, this.editing ? 'edit' : 'create');
+    // Formatear para mostrar no debe reescribir un documento histórico sin cambios.
+    if (this.employee && this.form.documentType === this.employee.documentType
+      && this.form.documentNumber === formatIdentityDocument(this.employee.documentNumber, this.employee.documentType)) {
+      payload['documentNumber'] = this.employee.documentNumber ?? '';
+    }
     const request = this.editing
       ? this.api.updateEmployee(this.employee!.id, payload)
       : this.api.createEmployee(payload);
-    request.pipe(finalize(() => { this.saving = false; })).subscribe({
+    request.pipe(finalize(() => {
+      this.saving = false;
+      this.cdr.markForCheck();
+    })).subscribe({
       next: () => {
         if (!this.editing) this.draft.completed();
         this.saved.emit(

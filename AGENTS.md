@@ -21,6 +21,59 @@ Amplía a análisis global solo si usuario solicita auditoría, tests contradice
 documentación, aparece defecto transversal reproducible, o cambio toca invariante
 arquitectónica/financiera importante.
 
+## Financial Core protegido
+
+### FINANCIAL CORE — PROTECTED / CLOSED
+
+**FINANCIAL CORE READY. FINANCIAL CORE PROTECTED.** En el alcance certificado:
+P0 abiertos demostrados: **0**; P1 abiertos demostrados: **0**. La evidencia
+vigente registrada es P0-1 21/21 PASS, P0-2 149/149 PASS, P0-3 200/200 PASS,
+P0-4 31/31 PASS, PostgreSQL 493/493 PASS (0 FAIL, 0 SKIP), backend 953 PASS,
+frontend 1109/1109 PASS y schema 145. Estos resultados son evidencia local
+registrada, no una nueva ejecución. **Esto no significa READY FOR PRODUCTION.**
+
+Antes de tocar código, contratos, configuración, dependencias, SQL o pruebas
+que puedan afectar finanzas, lee la [política canónica](docs/FINANCIAL_CORE_PROTECTED_BASELINE.md)
+y el [inventario de dominios y archivos](docs/FINANCIAL_CORE_SCOPE.json).
+Incluye, según los nombres reales del repositorio:
+
+- Loans y amortización.
+- Payments, allocations y reversos de pagos.
+- Cash, custodia, denominaciones, transferencias y cierres.
+- Accounting, accounting events/components, ledger, journals, reversos,
+  períodos y Financial Reporting.
+- Integraciones financieras de Payroll, Operational Expenses y conciliación.
+- Suites financieras P0 y Financial E2E relacionadas con P0-1/P0-2/P0-3/P0-4.
+
+Estos dominios y sus pruebas están **CERRADOS / PROTEGIDOS**. Los agentes y
+modelos **NO ESTÁN AUTORIZADOS** a modificarlos por refactor, optimización,
+limpieza, estilo, warnings, modernización, arquitectura, reducción de
+duplicación, actualización de dependencias, tareas no relacionadas ni prompts
+genéricos como «mejora el sistema», «optimiza el backend», «refactoriza»,
+«limpia el código» o «corrige warnings». Tampoco se infiere autorización por
+contexto, recomendación del agente, test fallido o cambio indirecto.
+
+Solo se modifica el Financial Core si el usuario autoriza explícitamente
+resolver un defecto, requisito funcional, vulnerabilidad o incompatibilidad
+concreta. Si una tarea lo requiere sin esa autorización, **DETENTE**, no hagas
+el cambio y reporta **BLOCKED BY PROTECTED FINANCIAL CORE**, indicando archivo
+o dominio, motivo, defecto/requisito y la autorización específica necesaria.
+
+Con autorización explícita: reproduce primero el defecto (RED cuando aplique),
+cambia lo mínimo, reutiliza/mejora/extiende el motor, ledger y auditoría
+existentes —nunca crees sistemas financieros paralelos—, preserva datos e
+historia, actualiza pruebas sin reducirlas y ejecuta P0-1/P0-2/P0-3/P0-4,
+PostgreSQL completo y regresiones afectadas. No borres casos P0, no conviertas
+fallos en skips ni relajes assertions para ocultar regresiones. Documenta la
+razón si cambia una expectativa por un contrato autorizado. Actualiza la
+evidencia y solo vuelve a declarar READY/PROTECTED tras recertificar; un P0/P1
+abierto impide declararlo.
+
+Es una protección documental: **no** añadir hashes, guardas CI, hooks,
+permisos read-only ni otros bloqueos técnicos. No rebaselinear automáticamente.
+Los requisitos separados de instalación, restore, release, servicios externos
+y smoke post-deploy siguen determinando READY FOR PRODUCTION.
+
 ## Versiones de schema inmutables
 
 Una versión de schema es inmutable desde que se crea y queda lista para

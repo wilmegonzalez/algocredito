@@ -1,5 +1,15 @@
 # Invariantes — no romper
 
+## Financial Core protegido
+
+**FINANCIAL CORE PROTECTED** es una regla documental: core, contratos y pruebas
+P0 no se modifican sin autorización explícita del usuario para un defecto o
+requisito concreto. Un prompt genérico no autoriza cambios directos ni
+indirectos. Autorización y recertificación en
+[la política canónica](FINANCIAL_CORE_PROTECTED_BASELINE.md); frontera en
+[el inventario](FINANCIAL_CORE_SCOPE.json). No relajar evidencia ni declarar
+protegido otra vez hasta completar las regresiones exigidas.
+
 ## Multitenancy
 
 - Una sola base de datos compartida por todas las empresas (multitenant en
@@ -100,6 +110,9 @@
 - No reescribir snapshots, documentos, recibos, contratos ni auditoría para
   reflejar estado actual.
 - Idempotencia protege comandos repetibles; auditoría registra decisiones.
+- Los códigos nuevos de empleado se asignan en backend por empresa/año de
+  registro y dentro de la transacción del alta. Inactivos y bajas conservan
+  su código; no se renumeran expedientes ni snapshots históricos.
 
 ## Suscripción AlgoBack
 
@@ -180,3 +193,97 @@
   objetivo deben ser únicos y continuos. Una base con objetos sin ledger solo
   se adopta si coincide con la firma canónica de v1; no se inventa huella de
   la v1 ni del SQL anterior a 082.
+
+
+## Core P0-1 — garantías verificadas (2026-10-04)
+
+- Cada emisión de capital/interés flat se acota a su remanente en centavos;
+  no se crea deuda adicional al redondear períodos largos.
+- Lo cobrado en mora no amortiza calendario. El cierre exige calendario y
+  mora exigible cubiertos, no solo importe recibido acumulado.
+- Abono a capital y cambio de tasa conservan cargos impagos; el primero
+  conserva método flat/francés. Payoff no implica condonación de cargos.
+- Un origen con términos/saldo distintos a su solicitud no se sustituye con
+  una aprobación vieja. Se reevalúa con una sentencia posterior al lock.
+- Snapshot de reverso no sobrescribe operaciones financieras posteriores.
+  Original, componentes, recibo y compensaciones permanecen trazables.
+- Cierre no ofrece mora exigible/diaria nueva ni permite condonaciones nuevas.
+  Lo cobrado/condonado previamente permanece visible como historia.
+- Alcance de cartera también aplica a cambiar/consultar tasas y aplicar
+  workouts. Ocultar acciones en Angular no concede ni niega autorización.
+
+No añade schema ni repara datos reales no inspeccionados. Evidencia y límites:
+[P0-1](../backend/docs/LOAN_CORE_P0_AUDIT.md).
+
+
+## Refuerzo Cobros / Caja P0-2 — schema 145
+
+- Pago, allocations, recibo, inventario aplicable, evento contable y auditoría
+  son atómicos; un mapeo ausente conserva el estado explícito UNMAPPED y sus
+  bloqueadores, sin fingir asiento. No se duplica el cobro en cash_movements.
+- El método desactivado no desaparece del histórico monetario confirmado.
+- Una clave de replay no acepta un comando monetario distinto; permisos,
+  tenant y sucursal se comprueban antes de devolver el hecho anterior.
+- El reverso genérico de un ingreso y el void de un cobro no crea inventario físico negativo.
+- Un reverso posterior al cierre conserva su ajuste y el snapshot original;
+  el reporte no cuenta dos veces el pago anulado y su ajuste.
+
+Las correcciones no modifican estados, waterfall ni dependencias financieras
+P0-1. Evidencia real: [P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
+
+## Libros contables — P0-3 (2026-10-04)
+
+- No sumar monedas distintas en opening balance/running balance ni totales
+  del Diario/Mayor. Moneda efectiva se resuelve backend y viaja en respuesta;
+  el frontend solo la presenta. No hay FX implícito.
+- Exportación con total único y rango multimoneda sin filtro debe fallar
+  antes de insertar el lote o marcar asientos exportados.
+- Replay manual con distinta cabecera/líneas/dimensiones/actor no puede
+  afirmar éxito: 409. Comparación monetaria normalizada, serializada con
+  edición/posting, sin escribir un segundo documento o auditoría.
+- Runtime contable conserva NOBYPASSRLS/no ownership/no DDL; migrator es dueño.
+  Backup oficial usa BYPASSRLS existente para leer todos los tenants con
+  permisos solo lectura, no para ejecutar negocio ni saltar autorización.
+
+Estas reglas complementan las existentes de partida doble, origen real,
+inmutabilidad, compensación y períodos; no las reemplazan.
+
+El Mayor obtiene apertura, líneas y saldos corridos en una sola consulta
+(snapshot de sentencia), también con rango vacío; un posting retroactivo
+concurrente se observa completo en la siguiente consulta, no mezclado.
+
+## Continuidad del cobro — P0-4 (2026-10-04)
+
+- Todo cobro nuevo debe persistir allocations cuya suma de amount y de
+  componentes sea igual al importe cobrado. Se valida en backend dentro de
+  la transacción antes de accounting/receipt; diferencia aborta con409
+  PAYMENT_ALLOCATION_MISMATCH. Nunca aceptar un pago sin reparto persistido.
+- Un abono parcial PRINCIPAL usa allocation de capital con installment NULL,
+  ya soportado por el modelo. No asignarlo a una cuota que será sustituida,
+  inventar una cuota ni omitir el abono de la reconciliación de cartera.
+- Cierre físico con CASH declarado0 puede tener denominationLines vacías;
+  siguen validándose inventario esperado, diferencias y snapshot. Para monto
+  no cero toda gaveta exige denominaciones, incluso OWNER sin cajero asignado.
+- Saldo nominal no prueba inventario de billetes. La incompatibilidad actual
+  CASH sin recibido se rechaza antes del payment en toda jornada física;
+  con recibido/cambio real registra inventario del responsable persistido.
+  Nunca sumar nominal al físico ni relajar SQL de cierre para obtener un PASS.
+
+No se backfilleó historia productiva ni se cambió schema145. Las reglas
+previas de imputación, locks, idempotencia y compensación siguen vigentes.
+
+## Custodia física de la jornada — P0-4.1 (2026-10-04)
+
+El responsable inmutable de la sesión custodia su gaveta. Ser OWNER habilita
+operaciones, no reemplaza billetes reales. El nombramiento de cajero es otro
+contrato (entregas, secuencias y vigencias), no decide si existe inventario.
+Toda operación física nueva exige líneas reales, suma exacta y disponibilidad
+de las salidas, dentro de la misma transacción/lock; cierre declarado compara
+conteo por denominación y no acredita inventario. Conteo0 admite líneas vacías.
+Reverso de pago compensa exclusivamente líneas originales disponibles, aun
+tras cierre operativo, conservando snapshot y ajuste de cierre existentes.
+
+Historia nominal sigue discrepando contra el control contable y bloquea
+cierre; no auto-regularizar. No cambia Accounting, TRANSFER/BANK ni CASH
+directo del contrato existente con módulo físico apagado. Schema145 intacto.
+[ADR-015](../backend/docs/cash/adr/ADR-015-custodia-fisica-de-la-jornada.md).

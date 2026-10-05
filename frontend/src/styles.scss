@@ -418,12 +418,8 @@ html, body { color-scheme: light; }
 /* Nómina: estilos globales y aislados por clase de pantalla.
    El bundle principal los entrega aun cuando la ruta se carga de forma lazy. */
 app-payroll-page { display: grid; gap: 18px; }
-.payroll-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.payroll-overview-card { display: grid; align-content: start; min-height: 122px; gap: 7px; padding: 20px; border: 1px solid var(--border-accent-border); border-radius: 16px; background: var(--bg-neutral-surface); }
-.payroll-overview-card.primary { border-color: var(--border-accent-soft); background: linear-gradient(135deg, var(--bg-accent-subtle), var(--bg-neutral-surface)); }
-.payroll-overview-card span { color: var(--text-neutral-muted); font-size: 10px; letter-spacing: .12em; font-weight: 850; }
-.payroll-overview-card strong { color: var(--text-accent-deep); font: 700 23px var(--font-display); }
-.payroll-overview-card small { color: var(--text-neutral-muted); font-size: 13px; line-height: 1.45; }
+.workspace-summary.payroll-dashboard-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
+.payroll-dashboard-summary .workspace-summary-card { min-height: 104px; }
 .payroll-periods { overflow: hidden; }
 .payroll-periods-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px 14px; }
 .payroll-periods-heading h2 { margin: 0 0 4px; color: var(--text-accent-deep); font: 700 19px var(--font-display); }
@@ -445,7 +441,7 @@ app-payroll-page { display: grid; gap: 18px; }
 .payroll-periods .period-branch { color: var(--text-neutral-muted); }
 
 @media (max-width: 780px) {
-  .payroll-overview { grid-template-columns: 1fr; }
+  .workspace-summary.payroll-dashboard-summary { grid-template-columns: 1fr; }
   .payroll-periods-heading { padding: 17px 16px 12px; }
   .payroll-periods-heading p { line-height: 1.45; }
   .payroll-status-tabs { padding-inline: 8px; }
@@ -464,7 +460,6 @@ app-payroll-page { display: grid; gap: 18px; }
 }
 
 @media (max-width: 460px) {
-  .payroll-overview-card { min-height: 0; }
   .payroll-status-tabs button { padding-inline: 12px; }
   .payroll-periods .data-table td { grid-template-columns: 100px minmax(0, 1fr); }
 }
@@ -647,6 +642,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .surface-header h2 { font: 700 14px var(--font-display); margin: 0; }
 .surface-header p { margin: 3px 0 0; color: var(--text-soft); font-size: 10px; }
 .surface-body { padding: 20px; }
+
+/* Colecciones compartidas: tarjetas y lista conservan las mismas acciones y datos. */
+.collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.collection-card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); }
+.collection-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; }
+.collection-title { color: var(--text-accent-deep); font-weight: 750; text-decoration: none; overflow-wrap: anywhere; }
+.collection-title:hover, .collection-title:focus-visible { text-decoration: underline; color: var(--text-accent-strong); }
+.collection-meta { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: .8125rem; }
+.collection-meta :is(span, small) { color: var(--text-neutral-muted); }
+.collection-meta small { font-size: .6875rem; }
+.collection-actions { margin-top: auto; }
+.collection-list { display: grid; gap: 0; }
+.collection-row { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.collection-row:first-child { padding-top: 0; }
+.collection-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.collection-row > .collection-card-header { flex: 2 1 260px; }
+.collection-row > .collection-meta { flex: 1 1 170px; }
+.collection-row > .collection-actions { margin-top: 0; margin-left: auto; }
+
+/* Fichas: etiquetas y valores con separación y densidad común. */
+.record-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 22px 28px; }
+.record-fields > div { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.record-fields > div.full { grid-column: 1 / -1; }
+.record-fields span { color: var(--text-neutral-muted); font-size: .6875rem; letter-spacing: .06em; text-transform: uppercase; }
+.record-fields strong { color: var(--text-neutral-strong); font-size: .9375rem; font-weight: 650; overflow-wrap: anywhere; }
+.record-fields strong.money { font-size: 1.125rem; }
 
 /* ---------- Tablas ----------
  * Densidad operativa: filas de 44–48 px, números a la derecha en cifras
@@ -980,6 +1001,9 @@ small { font-size: .75rem !important; line-height: 1.4; }
 }
 
 @media (max-width: 700px) {
+  /* Evita que una vista de ruta imponga su ancho mínimo al lienzo móvil. */
+  .page { min-width: 0; }
+  .page > * { min-width: 0; max-width: 100%; }
   .page-heading { align-items: flex-start; flex-direction: column; }
   .heading-actions { width: 100%; flex-wrap: wrap; }
   .workspace-navigation { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
@@ -1017,6 +1041,8 @@ small { font-size: .75rem !important; line-height: 1.4; }
   .close-button, .icon-only { min-width: 44px; }
   .table-wrap { overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
   .data-table { min-width: 640px; }
+  .surface-header { align-items: stretch; flex-direction: column; padding: 14px 16px; }
+  .surface-header > * { min-width: 0; max-width: 100%; }
 }
 /* Una acción bloqueada por entitlement nunca conserva apariencia primaria. */
 .entitlement-write-blocked,

@@ -2040,7 +2040,7 @@ export async function trialBalance(
  */
 export async function generalLedger(
   client: PoolClient,
-  input: { tenantId: string; accountId: string; branchId: string | null; from: string; to: string; limit: number }
+  input: { tenantId: string; accountId: string; branchId: string | null; currency: string; from: string; to: string; limit: number }
 ) {
   const result = await client.query(
     `WITH lineas AS (
@@ -2054,13 +2054,14 @@ export async function generalLedger(
          JOIN accounting_journal_entries asiento
            ON asiento.tenant_id = linea.tenant_id AND asiento.id = linea.entry_id
         WHERE linea.tenant_id = $1 AND linea.account_id = $2 AND asiento.entry_kind = 'POSTING'
+          AND asiento.currency = $7
           AND ($3::uuid IS NULL OR linea.branch_id = $3)
           AND asiento.operational_date <= $5::date
      ),
      apertura AS (
        SELECT coalesce(sum(CASE WHEN direction = 'DEBIT' THEN amount ELSE -amount END), 0) AS saldo
          FROM lineas WHERE operational_date < $4::date
-     )
+     ), movimientos AS (
      SELECT lineas.line_id AS "lineId", lineas.entry_id AS "entryId",
             lineas.entry_number::text AS "entryNumber", lineas.loan_id AS "loanId",
             prestamo.loan_number AS "loanNumber", lineas.line_description AS "lineDescription",
@@ -2087,18 +2088,16 @@ export async function generalLedger(
        LEFT JOIN loans prestamo ON prestamo.tenant_id = $1 AND prestamo.id = lineas.loan_id
       WHERE lineas.operational_date >= $4::date
       ORDER BY lineas.operational_date, lineas.entry_number, lineas.line_id
-      LIMIT $6`,
-    [input.tenantId, input.accountId, input.branchId, input.from, input.to, input.limit]
+      LIMIT $6
+     )
+     SELECT apertura.saldo::numeric(18,2)::text AS "openingBalance",
+            coalesce((SELECT jsonb_agg(movimientos ORDER BY "businessDate", "entryNumber"::bigint, "lineId")
+                        FROM movimientos), '[]'::jsonb) AS lines
+       FROM apertura`,
+    [input.tenantId, input.accountId, input.branchId, input.from, input.to, input.limit, input.currency]
   );
-  const opening = await client.query(
-    `SELECT coalesce(sum(CASE WHEN linea.direction = 'DEBIT' THEN linea.amount ELSE -linea.amount END), 0)::numeric(18,2)::text AS saldo
-       FROM accounting_journal_lines linea
-       JOIN accounting_journal_entries asiento ON asiento.tenant_id = linea.tenant_id AND asiento.id = linea.entry_id
-      WHERE linea.tenant_id = $1 AND linea.account_id = $2 AND asiento.entry_kind = 'POSTING'
-        AND ($3::uuid IS NULL OR linea.branch_id = $3) AND asiento.operational_date < $4::date`,
-    [input.tenantId, input.accountId, input.branchId, input.from]
-  );
-  return { openingBalance: opening.rows[0].saldo as string, lines: result.rows };
+  // Opening and running balances share the same statement snapshot, including an empty range.
+  return result.rows[0] as { openingBalance: string; lines: Array<Record<string, string | null>> };
 }
 
 // --- Exportación hacia sistemas contables externos --------------------------
@@ -2116,7 +2115,7 @@ export async function createExportBatch(
   }
 ) {
   const pending = await client.query(
-    `SELECT entry.id, entry.amount::text AS amount
+    `SELECT entry.id, entry.amount::text AS amount, entry.currency
      FROM accounting_journal_entries AS entry
      WHERE entry.tenant_id = $1
        AND ($2::uuid IS NULL OR entry.branch_id = $2)
@@ -2128,6 +2127,10 @@ export async function createExportBatch(
     [input.tenantId, input.branchId, input.fromDate, input.toDate, input.currency]
   );
   if (!pending.rowCount) return null;
+  if (new Set(pending.rows.map((row) => row.currency as string)).size > 1) {
+    throw { status: 409, code: 'ACCOUNTING_EXPORT_CURRENCY_REQUIRED',
+      message: 'Selecciona una moneda para exportar asientos de un rango con varias monedas.' };
+  }
   const totalAmount = pending.rows.reduce(
     (sum: bigint, row: { amount: string }) => sum + BigInt(row.amount.replace('.', '')),
     0n

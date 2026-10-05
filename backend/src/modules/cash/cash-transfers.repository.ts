@@ -129,6 +129,15 @@ export async function transferDetail(
   return result.rows[0];
 }
 
+export async function transferByIdempotencyKey(
+  client: PoolClient, tenantId: string, actorId: string, key: string
+) {
+  const result = await client.query(`SELECT ${TRANSFER_COLUMNS} ${TRANSFER_JOINS}
+    WHERE transfer.tenant_id=$1 AND transfer.requested_by=$2 AND transfer.idempotency_key=$3`,
+  [tenantId, actorId, key]);
+  return result.rows[0];
+}
+
 export async function createTransfer(
   client: PoolClient,
   input: {

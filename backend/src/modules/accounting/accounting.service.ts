@@ -1133,11 +1133,14 @@ export async function generalLedger(req: Request) {
   return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
     const account = await repository.accountById(client, auth.tenantId, data.accountId);
     if (!account) throw controlled(404, 'ACCOUNTING_ACCOUNT_NOT_FOUND', 'Cuenta contable no encontrada.');
+    const settings = await repository.settings(client, auth.tenantId);
+    const currency = data.currency ?? settings?.baseCurrency;
+    if (!currency) throw controlled(409, 'ACCOUNTING_SETTINGS_NOT_FOUND', 'La contabilidad de la empresa no está inicializada.');
     const ledger = await repository.generalLedger(client, {
       tenantId: auth.tenantId, accountId: data.accountId, branchId: data.branchId ?? null,
-      from: data.from, to: data.to, limit: data.limit ?? 500
+      currency, from: data.from, to: data.to, limit: data.limit ?? 500
     });
-    return { account, ...ledger };
+    return { account, currency, ...ledger };
   });
 }
 

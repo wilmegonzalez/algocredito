@@ -94,20 +94,45 @@ export interface AdvanceDeduction {
 }
 
 export interface PayrollInput {
+  /** Salario correspondiente a un período de esta nómina, ya convertido desde la frecuencia del empleado. */
   baseSalary: string;
   /** Días trabajados sobre los del período. Ausente = período completo. */
   workedDays?: { worked: string; total: string } | null;
   overtimeHours?: string;
   /**
-   * Cuántos períodos de nómina hay al año: 12 mensual, 24 quincenal, 52
-   * semanal. Solo lo usa la escala progresiva, para llevar la base del
-   * renglón al período en que está escrita la escala y devolver el resultado
-   * al período que se paga.
+   * Períodos al año: 12 mensual, 24 quincenal, 26 catorcenal, 52 semanal.
+   * Se usa en topes mensuales y escalas progresivas.
    */
   periodsPerYear?: number;
   concepts: PayrollConcept[];
   manualLines?: ManualLine[];
   advances?: AdvanceDeduction[];
+}
+
+export type PayFrequency = 'MONTHLY' | 'BIWEEKLY' | 'FORTNIGHTLY' | 'WEEKLY';
+
+const PERIODS_PER_YEAR: Readonly<Record<PayFrequency, bigint>> = {
+  MONTHLY: 12n,
+  BIWEEKLY: 24n,
+  FORTNIGHTLY: 26n,
+  WEEKLY: 52n
+};
+
+export function periodsPerYear(frequency: PayFrequency): number {
+  return Number(PERIODS_PER_YEAR[frequency]);
+}
+
+/** Convierte el salario pactado por frecuencia al importe de un período de nómina. */
+export function salaryForPeriodMinor(
+  baseSalary: string,
+  employeeFrequency: PayFrequency,
+  periodFrequency: PayFrequency
+): bigint {
+  const annualPeriods = PERIODS_PER_YEAR[employeeFrequency];
+  const payrollPeriods = PERIODS_PER_YEAR[periodFrequency];
+  if (!annualPeriods || !payrollPeriods) throw new Error('Frecuencia de nómina no válida');
+  const annualized = moneyToMinor(baseSalary) * annualPeriods;
+  return (annualized + payrollPeriods / 2n) / payrollPeriods;
 }
 
 export interface CalculatedLine {

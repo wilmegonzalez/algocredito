@@ -14,8 +14,8 @@
   @if (employee) {
     <div class="heading-actions">
       <app-status-badge
+        [value]="employee.status"
         [label]="statusLabel(employee.status)"
-        [tone]="employee.status === 'ACTIVE' ? 'POSITIVE' : 'NEUTRAL'"
       />
       @if (canEdit && employee.status !== 'TERMINATED') {
         <button class="button secondary" type="button" (click)="showEdit = true">
@@ -54,7 +54,7 @@
   @if (employee.status === 'TERMINATED') {
     <section class="notice danger" role="status">
       <div>
-        <strong>Dado de baja el {{ employee.terminatedOn }}</strong>
+        <strong>Dado de baja el {{ employee.terminatedOn | appDate }}</strong>
         <p>{{ employee.terminationReason }}</p>
         <p class="muted">
           El expediente y sus nóminas se conservan: es lo que hace falta si
@@ -92,12 +92,14 @@
   </nav>
 
   @if (tab === 'FICHA') {
-    <section class="surface detail-grid" role="tabpanel" id="employee-panel-record" aria-labelledby="employee-tab-record">
-      <div><span>Documento</span><strong>{{ employee.documentNumber || '—' }}</strong></div>
+    <section class="surface" role="tabpanel" id="employee-panel-record" aria-labelledby="employee-tab-record">
+      <div class="surface-header"><div><h2>Expediente laboral</h2><p>Identidad, contacto y condiciones del empleado.</p></div></div>
+      <div class="surface-body record-fields">
+      <div><span>Documento</span><strong>{{ documentNumber }}</strong></div>
       <div><span>Teléfono</span><strong>{{ employee.phone || '—' }}</strong></div>
       <div><span>Correo</span><strong>{{ employee.email || '—' }}</strong></div>
       <div><span>Dirección</span><strong>{{ employee.address || '—' }}</strong></div>
-      <div><span>Ingreso</span><strong>{{ employee.hiredOn }}</strong></div>
+      <div><span>Ingreso</span><strong>{{ employee.hiredOn | appDate }}</strong></div>
       <div>
         <span>Contrato</span>
         <strong>{{ contractLabel(employee.contractType) }}</strong>
@@ -139,18 +141,19 @@
       @if (employee.notes) {
         <div class="full"><span>Notas</span><strong>{{ employee.notes }}</strong></div>
       }
+      </div>
     </section>
   }
 
   @if (tab === 'HISTORIAL') {
-    <section class="surface" role="tabpanel" id="employee-panel-history" aria-labelledby="employee-tab-history">
+    <section class="surface surface-body" role="tabpanel" id="employee-panel-history" aria-labelledby="employee-tab-history">
       @if (history.length) {
         <ul class="timeline">
           @for (entry of history; track entry.id) {
             <li>
               <div class="timeline-head">
                 <strong>{{ changeLabel(entry.changeType) }}</strong>
-                <span class="muted">{{ entry.effectiveOn }}</span>
+                <span class="muted">{{ entry.effectiveOn | appDate }}</span>
               </div>
               <p>{{ entry.reason }}</p>
               @if (entry.salaryHidden) {
@@ -171,7 +174,7 @@
   @if (tab === 'DOCUMENTOS' && canSeeDocuments) {
     <div class="employee-panel-stack" role="tabpanel" id="employee-panel-documents" aria-labelledby="employee-tab-documents">
       @if (canUpload && employee.status !== 'TERMINATED') {
-        <section class="surface upload-panel">
+        <section class="surface surface-body upload-panel">
         <div class="form-grid">
           <label>Tipo
             <select name="documentType" [(ngModel)]="documentForm.documentType">
@@ -233,7 +236,7 @@
   }
 
   @if (tab === 'ADELANTOS' && canManageAdvances) {
-    <section class="surface" role="tabpanel" id="employee-panel-advances" aria-labelledby="employee-tab-advances">
+    <section class="surface surface-body" role="tabpanel" id="employee-panel-advances" aria-labelledby="employee-tab-advances">
       <div class="panel-head">
         <p class="muted">
           Se descuentan por nómina, nunca más que el saldo pendiente. No son
@@ -258,7 +261,7 @@
             <tbody>
               @for (advance of advances; track advance.id) {
                 <tr>
-                  <td>{{ advance.grantedOn }}</td>
+                  <td>{{ advance.grantedOn | appDate }}</td>
                   <td class="numeric money">{{ money(advance.amount) }}</td>
                   <td class="numeric">{{ advance.installments }}</td>
                   <td class="numeric money"><strong>{{ money(advance.outstanding) }}</strong></td>
@@ -298,7 +301,7 @@
       </div>
       <div class="form-grid">
         <label>Nuevo salario base *
-          <input name="baseSalary" type="number" min="0" step="0.01"
+          <input name="baseSalary" type="text" appAmountInput min="0"
             [(ngModel)]="salaryForm.baseSalary">
         </label>
         <label>Desde *
@@ -370,7 +373,7 @@
           <input name="grantedOn" type="date" [(ngModel)]="advanceForm.grantedOn">
         </label>
         <label>Importe *
-          <input name="advanceAmount" type="number" min="0" step="0.01"
+          <input name="advanceAmount" type="text" appAmountInput min="0"
             [(ngModel)]="advanceForm.amount">
         </label>
         <label>Cuotas

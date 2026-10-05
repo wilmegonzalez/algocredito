@@ -1,0 +1,80 @@
+import { TestBed } from '@angular/core/testing';
+import { of, Subject } from 'rxjs';
+import { EmployeeFormDialogComponent } from './employee-form-dialog.component';
+import { EmployeesApiService } from '../data-access/employees-api.service';
+import { SessionService } from '../../../core/session.service';
+import { createEmptyEmployeeForm } from '../domain/employees-page.logic';
+import type { Employee } from '../models/employees.models';
+
+async function mount() {
+  const create = jasmine.createSpy('createEmployee').and.returnValue(of({}));
+  const update = jasmine.createSpy('updateEmployee').and.returnValue(of({}));
+  TestBed.configureTestingModule({ imports: [EmployeeFormDialogComponent], providers: [
+    { provide: EmployeesApiService, useValue: { createEmployee: create, updateEmployee: update } },
+    { provide: SessionService, useValue: { session: () => ({ organization: { currency: 'DOP' } }),
+      hasPermission: () => true, canWriteModule: () => true, moduleWriteMessage: () => '' } }
+  ] });
+  const fixture = TestBed.createComponent(EmployeeFormDialogComponent);
+  fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+  return { fixture, create, update };
+}
+describe('formulario de empleado', () => {
+  it('formatea al escribir y envía cédula sin separadores y sueldo numérico', async () => {
+    const { fixture: f, create } = await mount();
+    f.componentInstance.form = { ...createEmptyEmployeeForm(), firstName: 'Ana', lastName: 'Pérez',
+      position: 'Cajera', hiredOn: '2026-01-15' };
+    f.detectChanges(); await f.whenStable();
+    const document = f.nativeElement.querySelector('[name=documentNumber]') as HTMLInputElement;
+    document.value = '00112345678'; document.dispatchEvent(new Event('input', { bubbles: true }));
+    const salary = f.nativeElement.querySelector('[name=baseSalary]') as HTMLInputElement;
+    salary.value = '100000.25'; salary.dispatchEvent(new Event('input', { bubbles: true }));
+    f.detectChanges(); await f.whenStable();
+    expect(document.value).toBe('001-1234567-8');
+    expect(salary.value).toBe('100,000.25');
+    expect(f.componentInstance.form.baseSalary).toBe(100000.25);
+    f.componentInstance.save();
+    expect(create.calls.mostRecent().args[0]['documentNumber']).toBe('00112345678');
+    expect(create.calls.mostRecent().args[0]['baseSalary']).toBe(100000.25);
+  });
+  it('el formato de cédula no elimina letras de pasaporte', async () => {
+    const { fixture: f } = await mount();
+    const type = f.nativeElement.querySelector('[name=documentType]') as HTMLSelectElement;
+    type.value = 'PASSPORT'; type.dispatchEvent(new Event('change', { bubbles: true }));
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    const input = f.nativeElement.querySelector('[name=documentNumber]') as HTMLInputElement;
+    input.value = 'AB-1234567'; input.dispatchEvent(new Event('input', { bubbles: true }));
+    await f.whenStable();
+    expect(input.value).toBe('AB-1234567');
+    expect(f.componentInstance.form.documentNumber).toBe('AB-1234567');
+  });
+  it('no deja franjas vacías para resumen ni borrador ausentes', async () => {
+    const { fixture: f } = await mount();
+    expect((f.nativeElement.querySelector('app-form-error-summary') as HTMLElement).style.display).toBe('none');
+    expect((f.nativeElement.querySelector('app-draft-banner') as HTMLElement).style.display).toBe('none');
+  });
+  it('editar otro campo conserva la representación histórica del documento', async () => {
+    const { fixture: f, update } = await mount();
+    f.componentInstance.employee = {
+      id: '11111111-1111-4111-8111-111111111111',
+      documentType: 'CEDULA', documentNumber: '001-1234567-8'
+    } as Employee;
+    f.componentInstance.form = { ...createEmptyEmployeeForm(), firstName: 'Ana', lastName: 'Pérez',
+      position: 'Cajera', hiredOn: '2026-01-15', documentNumber: '001-1234567-8' };
+    f.componentInstance.save();
+    expect(update.calls.mostRecent().args[1]['documentNumber']).toBe('001-1234567-8');
+    expect(update.calls.mostRecent().args[1]['baseSalary']).toBeUndefined();
+  });
+  it('un fallo de API muestra el mensaje y vuelve a permitir guardar', async () => {
+    const { fixture: f, create } = await mount();
+    const response = new Subject();
+    create.and.returnValue(response);
+    f.componentInstance.form = { ...createEmptyEmployeeForm(), firstName: 'Ana', lastName: 'Pérez',
+      position: 'Cajera', hiredOn: '2026-01-15' };
+    f.autoDetectChanges(); await f.whenStable();
+    f.componentInstance.save();
+    response.error({ error: { message: 'Revisa los datos enviados.' } });
+    await f.whenStable();
+    expect(f.nativeElement.querySelector('.form-error')?.textContent).toContain('Revisa los datos enviados.');
+    expect((f.nativeElement.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBeFalse();
+  });
+});

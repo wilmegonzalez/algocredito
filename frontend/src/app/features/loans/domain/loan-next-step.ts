@@ -77,10 +77,10 @@ export function loanWorkflow(loan: LoanWorkflowInput, can: LoanWorkflowPermissio
     case 'ACTIVE':
       return {
         tone: 'POSITIVE', reason: '', waiting: '',
-        nextStep: (loan.balance ?? 1) > 0.01
+        nextStep: (loan.balance ?? 1) > 0
           ? 'Registra los cobros a medida que el cliente paga sus cuotas.'
           : 'El saldo está en cero: al confirmar el último pago el préstamo queda saldado.',
-        action: can.canRegisterPayment && (loan.balance ?? 1) > 0.01
+        action: can.canRegisterPayment && (loan.balance ?? 1) > 0
           ? { label: 'Registrar pago', route: '/pagos', query: { loanId: loan.id } }
           : null
       };

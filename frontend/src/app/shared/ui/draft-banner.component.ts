@@ -9,6 +9,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 @Component({
   selector: 'app-draft-banner',
   standalone: true,
+  host: { '[style.display]': "age ? 'block' : 'none'" },
   template: `
     @if (age) {
       <div class="draft-banner" role="status">

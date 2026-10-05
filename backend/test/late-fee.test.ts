@@ -188,6 +188,7 @@ test('cobranza pagina préstamos usando el mismo saldo de mora que el cobro', as
         rows: [
           {
             loanId: '11111111-1111-4111-8111-111111111111',
+            loanStatus: 'ACTIVE',
             productSnapshot: {
               lateFeePercent: 2,
               fixedPenalty: 1000,
@@ -205,6 +206,7 @@ test('cobranza pagina préstamos usando el mismo saldo de mora que el cobro', as
           },
           {
             loanId: '22222222-2222-4222-8222-222222222222',
+            loanStatus: 'ACTIVE',
             productSnapshot: {},
             interestRateDayCount: 'ACTUAL_365',
             id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',

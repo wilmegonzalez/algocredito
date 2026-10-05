@@ -1,7 +1,8 @@
 import type { RequestHandler } from 'express';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf, policyFor, uuid } from '../../shared/http/request-helpers.js';
-import { roundMoney } from '../../shared/money.js';
+import { assignedPortfolioOnly, authOf, policyFor, uuid } from '../../shared/http/request-helpers.js';
+import { roundMoney, minorToMoneyNumber } from '../../shared/money.js';
+import { pendingChargesMinor } from '../payments/payment-policy.service.js';
 import { audit } from '../../shared/utils.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import { operationalDate as tenantOperationalDate } from '../cash/cash.repository.js';
@@ -69,8 +70,9 @@ export const postInterestRateChange: RequestHandler = async (req, res, next) => 
            LEFT JOIN loan_products AS product
              ON product.tenant_id = loan.tenant_id AND product.id = loan.product_id
           WHERE loan.tenant_id = $1 AND loan.id = $2
+            AND ($3::boolean = false OR loan.assigned_to = $4)
           FOR UPDATE OF loan`,
-        [auth.tenantId, loanId]
+        [auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId]
       );
       if (!loanResult.rowCount) return { error: 'LOAN_NOT_FOUND' } as CambioFallido;
       const loan = loanResult.rows[0];
@@ -139,9 +141,11 @@ export const postInterestRateChange: RequestHandler = async (req, res, next) => 
         frequency: loan.frequency,
         firstPaymentDate: plan.firstDueDate,
         calculationMethod: loan.calculationMethod,
-        // Los cargos se aplicaron al originar. Volver a sumarlos aquí los
-        // cobraría dos veces.
-        chargesAmount: 0
+        // Trasladar los cargos de las cuotas sustituidas: no cobrar los ya
+        // pagados ni perdonar los pendientes al cambiar únicamente la tasa.
+        chargesAmount: minorToMoneyNumber(sustituidas.reduce(
+          (sum, cuota) => sum + pendingChargesMinor(cuota), 0n
+        ))
       });
 
       const primerNumero = plan.firstInstallmentNumber;
@@ -211,8 +215,8 @@ export const postInterestRateChange: RequestHandler = async (req, res, next) => 
         `INSERT INTO loan_interest_rate_changes (
            tenant_id, loan_id, previous_rate, new_rate, effective_from,
            reason, outstanding_principal, previous_schedule, new_schedule,
-           replaced_installments, applied_by, idempotency_key
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12)
+           replaced_installments, applied_by, idempotency_key, applied_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12,clock_timestamp())
          ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
          RETURNING id, applied_at AS "appliedAt"`,
         [
@@ -320,10 +324,12 @@ export const getInterestRateChanges: RequestHandler = async (req, res, next) => 
                 actor.name AS "appliedByName"
            FROM loan_interest_rate_changes AS change
            LEFT JOIN users AS actor ON actor.id = change.applied_by
+           JOIN loans AS loan ON loan.tenant_id = change.tenant_id AND loan.id = change.loan_id
           WHERE change.tenant_id = $1 AND change.loan_id = $2
+            AND ($3::boolean = false OR loan.assigned_to = $4)
           ORDER BY change.applied_at DESC
           LIMIT 50`,
-        [auth.tenantId, loanId]
+        [auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId]
       )
     );
     res.json({ items: result.rows });

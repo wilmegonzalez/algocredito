@@ -51,7 +51,8 @@ describe('Contabilidad → Libros: balance → cuenta → asiento → líneas', 
 
     button('1210 · Intereses por cobrar').click();
     await fixture.whenStable();
-    http.expectOne((request) => request.url.endsWith('/accounting/ledger') && request.params.get('accountId') === 'a1210').flush({
+    http.expectOne((request) => request.url.endsWith('/accounting/ledger') && request.params.get('accountId') === 'a1210' && request.params.get('currency') === 'DOP').flush({
+      currency: 'DOP',
       account: { id: 'a1210', code: '1210', name: 'Intereses por cobrar' }, openingBalance: '0.00',
       lines: [{ lineId: 'l1', entryId: 'e7', entryNumber: '7', businessDate: '2026-09-10', operationType: 'LOAN_INTEREST_ACCRUAL',
         sourceType: 'loan_accounting_adjustment', description: 'Devengo de interés', lineDescription: null, entryStatus: 'POSTED',
@@ -82,5 +83,34 @@ describe('Contabilidad → Libros: balance → cuenta → asiento → líneas', 
     await fixture.whenStable();
     expect(element().textContent).toContain('Libro mayor');
     expect(element().textContent).not.toContain('Asiento Nº 7');
+  });
+
+  it('mantiene USD al consultar el mayor y presenta su saldo inicial en USD', async () => {
+    http.expectOne(request => request.url.endsWith('/accounting/reports/trial-balance'))
+      .flush({ totals: [], hierarchy: [], accounts: [] });
+    flushOthers();
+    fixture.componentInstance.openLedger('expense-usd', 'USD');
+    http.expectOne(request => request.url.endsWith('/accounting/ledger') &&
+      request.params.get('currency') === 'USD').flush({ currency: 'USD',
+      account: { id: 'expense-usd', code: '5300', name: 'Gastos' }, openingBalance: '3.00', lines: [] });
+    await fixture.whenStable();
+    expect(element().querySelector('.books-total')?.textContent).toContain('USD');
+    expect(element().querySelector('.books-total')?.textContent).not.toContain('RD$');
+    http.verify();
+  });
+
+  it('consulta y rotula el total del diario en la moneda elegida', async () => {
+    http.expectOne(request => request.url.endsWith('/accounting/reports/trial-balance'))
+      .flush({ totals: [], hierarchy: [], accounts: [] });
+    flushOthers();
+    fixture.componentInstance.currency.set('USD');
+    fixture.componentInstance.setView('DIARIO');
+    http.expectOne(request => request.url.endsWith('/accounting/journal') &&
+      request.params.get('currency') === 'USD').flush({ currency: 'USD', from: '2026-09-01', to: '2026-09-26',
+      page: 1, limit: 50, totalEntries: 1, totalPages: 1, totalDebit: '3.00', totalCredit: '3.00', balanced: true, entries: [] });
+    await fixture.whenStable();
+    expect(element().querySelector('.books-total')?.textContent).toContain('USD');
+    expect(element().querySelector('.books-total')?.textContent).not.toContain('RD$');
+    http.verify();
   });
 });

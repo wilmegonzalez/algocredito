@@ -61,6 +61,14 @@ export function isMaskComplete(value: string, kind: MaskKind): boolean {
   return digitsOf(value).length === MASK_LENGTHS[kind];
 }
 
+/** Presentación de documentos existentes: nunca recorta un pasaporte ni un dato inesperado. */
+export function formatIdentityDocument(value: string | null | undefined, kind: string): string {
+  const raw = value?.trim() ?? '';
+  if ((kind === 'CEDULA' || kind === 'RNC') && /^[\d\s-]+$/.test(raw)
+    && isMaskComplete(raw, kind)) return applyMask(raw, kind);
+  return raw;
+}
+
 /**
  * Dónde dejar el cursor después de reformatear.
  *

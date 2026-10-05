@@ -1,0 +1,649 @@
+{
+  "observedAtUtc": "2026-10-04T03:30:27.833638+00:00",
+  "scope": "Disposable Debian VM only; production unchanged; no AlgoBack calls/charges",
+  "platform": {
+    "debian": "13.7",
+    "architecture": "arm64",
+    "node": "24.21.0",
+    "postgresql": "17.11",
+    "nginx": "1.26.3",
+    "systemd": "257.13",
+    "clamav": "1.4.3",
+    "clamavDaily": "28142"
+  },
+  "media": {
+    "file": "debian-13.7.0-arm64-netinst.iso",
+    "signature": "PASS",
+    "sha512": "cff08e2f29c2846f0503fe57ad1085b5067f29acab444acdf7cdf5b10f2a11140a0e87828e4ffeb9828d188053690467ebe50151c142551d6053fc3288808b86",
+    "signingKeyFingerprint": "DF9B9C49EAA9298432589D76DA87E80D6294BE9B",
+    "source": "https://cdimage.debian.org/debian-cd/current/arm64/iso-cd/debian-13.7.0-arm64-netinst.iso"
+  },
+  "package": {
+    "format": 1,
+    "name": "algocredito-1.3.12",
+    "version": "1.3.12",
+    "releaseId": "1.3.12-633ca6111d09",
+    "contentSha256": "633ca6111d09b667f3375de256e7dd6cd07c66c9315623a681d86571e17e1089",
+    "packageFiles": 4146,
+    "runtimeFiles": 4056,
+    "deploymentFiles": 86,
+    "otherFiles": 4,
+    "schemaVersion": 145,
+    "baselineVersion": 145,
+    "minimumSchemaVersion": 145,
+    "maximumSchemaVersion": 145,
+    "nodeMajor": 24,
+    "gitCommit": "3d9e2a76f7f7aa4197478eef377b7f260268d0eb",
+    "gitDirty": false,
+    "signatureRequired": false,
+    "builtAt": "2026-10-03T23:45:55+00:00",
+    "archiveSha256": "16aee400c644b755de1872b34913f52a6e36f52dcfdc2e24255cd2e9b93d4dd8",
+    "integrity": "PASS",
+    "includesCurrentGateCorrection": false,
+    "dirtyGuard": "PASS: rejected without bypass"
+  },
+  "native": {
+    "firstInstall": "PASS",
+    "secondInstall": "PASS",
+    "idempotence": "PASS",
+    "reboot": "PASS",
+    "nginxTest": "PASS",
+    "verify": "PASS",
+    "systemd": "PASS: API, backup timer, ClamAV services active/enabled",
+    "headers": "PASS",
+    "tls": "PASS: ephemeral trusted CA, SAN, strict client validation",
+    "originalPackagedGate": {
+      "status": "FAIL",
+      "pass": 66,
+      "fail": 2,
+      "reason": "Application user cannot traverse root-private temporary parent; path-mode daemon cannot read fixtures"
+    },
+    "correctedGateIsolatedProbe": {
+      "status": "PASS",
+      "pass": 68,
+      "warn": 0,
+      "fail": 0,
+      "runs": 2,
+      "installedPackageModified": false
+    },
+    "status": {
+      "idempotence_snapshot": {
+        "counts_preserved": true,
+        "current": "/opt/algocredito/releases/1.3.12-633ca6111d09",
+        "database_oid_preserved": true,
+        "file_count": 7,
+        "file_ownership_permissions_preserved": true,
+        "ledger_preserved": true,
+        "nonempty_table_count": 10,
+        "secret_files_preserved": true,
+        "table_count": 210
+      },
+      "installation_state": {
+        "appSlug": "algocredito",
+        "attemptStartedAt": "2026-10-04T03:18:50Z",
+        "formatVersion": 1,
+        "lastCompletedStage": "schema_validated",
+        "lastFailedStage": null,
+        "operation": "UPGRADE",
+        "releaseIntent": "1.3.12-633ca6111d09",
+        "schemaVersionAfter": 145,
+        "schemaVersionBefore": 145,
+        "startedAt": "2026-10-04T02:56:27Z",
+        "state": "INSTALLED",
+        "updatedAt": "2026-10-04T03:19:43Z"
+      },
+      "temporary_clam_directories": 0
+    }
+  },
+  "restoreOperational": {
+    "status": "BLOQUEADO",
+    "backup": null,
+    "checksum": null,
+    "reason": "No recent backup from an operational instance plus its checksum/access was provided. VM backups of a fresh empty install are not accepted as proof of operational data restore."
+  },
+  "http": {
+    "statuses": {
+      "/": 200,
+      "/api/health": 200,
+      "/api/auth/session": 401,
+      "/runtime-config.json": 200
+    },
+    "untrustedOrigin": {
+      "status": 403,
+      "allowOriginHeaderPresent": false
+    },
+    "headers": {
+      "/": {
+        "content-security-policy": [
+          "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api-dgii.algoback.com; frame-src 'self' https://api-dgii.algoback.com"
+        ],
+        "cross-origin-opener-policy": [],
+        "cross-origin-resource-policy": [],
+        "permissions-policy": [
+          "camera=(), microphone=(), geolocation=()"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "strict-transport-security": [
+          "max-age=31536000; includeSubDomains"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ],
+        "x-dns-prefetch-control": [],
+        "x-download-options": [],
+        "x-frame-options": [
+          "DENY"
+        ],
+        "x-permitted-cross-domain-policies": [],
+        "x-xss-protection": []
+      },
+      "/api/auth/session": {
+        "content-security-policy": [
+          "default-src 'none';base-uri 'none';font-src 'self' https: data:;form-action 'none';frame-ancestors 'none';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "cross-origin"
+        ],
+        "permissions-policy": [
+          "camera=(), microphone=(), geolocation=()"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "strict-transport-security": [
+          "max-age=31536000; includeSubDomains"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ],
+        "x-dns-prefetch-control": [
+          "off"
+        ],
+        "x-download-options": [
+          "noopen"
+        ],
+        "x-frame-options": [
+          "DENY"
+        ],
+        "x-permitted-cross-domain-policies": [
+          "none"
+        ],
+        "x-xss-protection": [
+          "0"
+        ]
+      },
+      "/api/health": {
+        "content-security-policy": [
+          "default-src 'none';base-uri 'none';font-src 'self' https: data:;form-action 'none';frame-ancestors 'none';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "cross-origin"
+        ],
+        "permissions-policy": [
+          "camera=(), microphone=(), geolocation=()"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "strict-transport-security": [
+          "max-age=31536000; includeSubDomains"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ],
+        "x-dns-prefetch-control": [
+          "off"
+        ],
+        "x-download-options": [
+          "noopen"
+        ],
+        "x-frame-options": [
+          "DENY"
+        ],
+        "x-permitted-cross-domain-policies": [
+          "none"
+        ],
+        "x-xss-protection": [
+          "0"
+        ]
+      },
+      "/runtime-config.json": {
+        "content-security-policy": [
+          "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api-dgii.algoback.com; frame-src 'self' https://api-dgii.algoback.com"
+        ],
+        "cross-origin-opener-policy": [],
+        "cross-origin-resource-policy": [],
+        "permissions-policy": [
+          "camera=(), microphone=(), geolocation=()"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "strict-transport-security": [
+          "max-age=31536000; includeSubDomains"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ],
+        "x-dns-prefetch-control": [],
+        "x-download-options": [],
+        "x-frame-options": [
+          "DENY"
+        ],
+        "x-permitted-cross-domain-policies": [],
+        "x-xss-protection": []
+      }
+    }
+  },
+  "gateProvenance": {
+    "originalSha256": "f9eb8f6223b90b13695b9483e261e1c24b90174d565124991f091f9246adeb1f",
+    "correctedSha256": "a05bb4ba41082fbfb10959bb98d36140530ae30250b0b7bd0627a89c6ebf562d"
+  },
+  "evidenceLogSha256": {
+    "first-install-without-python.log": "a17350f30583ef3aca7a0461abb79098b6c4ebcaee6301f532fd447a8d24a551",
+    "first-verification-final.log": "c873dc643601948a213850ba4869e0a730cdcfc4f71981bfde6122db22991711",
+    "second-install-final.log": "93be5e1ddb9d8351edeb73e7068725b0fea5a0700805730f47515d0d0a1ed520",
+    "second-install-corrected-gate.log": "b35f31e6b6a1e10e6d63a6a3c33ec12ff08e7cb7328e662a77b7d48b43f76829",
+    "final-operational-observations.log": "d46e0e698b8abdfb77265823ac23011ea9637d4e923a615ef78c1a0f29434f44",
+    "iso-signature.log": "47b6c722d81b0481821dc8d1ef3fe8e58700de10c30f5da31ff324c3a6258244",
+    "package-validation.log": "09ee00390174156848ba7d45c0f03d1aab55d4420fea2f42770843920852dfc9"
+  },
+  "knownLimits": [
+    "No new package from dirty checkout",
+    "No production restore/deploy",
+    "Debian 12/amd64 release matrix not executed",
+    "Public Certbot issuance not executed for private NAT VM"
+  ],
+  "verdict": "BLOCKED",
+  "cleanup": {
+    "status": "PASS",
+    "vmStopped": true,
+    "privateDiskRemoved": true,
+    "sshPrivateKeyRemoved": true,
+    "temporaryTlsKeysRemovedWithVm": true,
+    "nativeLogsPreservedLocallyWithRestrictedPermissions": true
+  },
+  "tests": {
+    "backend": {
+      "status": "PASS",
+      "pass": 945,
+      "fail": 0,
+      "skip": 133,
+      "skipReason": "132 PostgreSQL roots executed separately (408 tests, zero skips); one Dart check lacks mobile project"
+    },
+    "frontend": {
+      "status": "PASS",
+      "pass": 1092,
+      "fail": 0
+    },
+    "postgresql": {
+      "status": "PASS",
+      "pass": 408,
+      "fail": 0,
+      "skip": 0,
+      "files": 95
+    },
+    "deployment": {
+      "status": "PASS",
+      "scriptsPassed": 53,
+      "legacyVmSkip": 1,
+      "scopeNote": "Native packaged gate and corrected isolated probe reported separately; billing E2E omitted by scope"
+    },
+    "updateRollback": {
+      "status": "PASS"
+    },
+    "nginxRender": {
+      "status": "PASS"
+    },
+    "nginxHostReal": {
+      "status": "PASS",
+      "version": "1.31.6",
+      "layouts": 2
+    },
+    "nginxDebianReal": {
+      "status": "PASS",
+      "version": "1.26.3"
+    },
+    "backendBuild": {
+      "status": "PASS"
+    },
+    "frontendBuild": {
+      "status": "PASS"
+    },
+    "frontendTypechecks": {
+      "status": "PASS",
+      "checks": [
+        "app",
+        "spec",
+        "entitlements"
+      ]
+    },
+    "frontendArchitectureGuard": {
+      "status": "FAIL",
+      "existingP2": "financial-reporting.models.ts:36 explicit any, unrelated to operational scope"
+    },
+    "shellSyntax": {
+      "status": "PASS",
+      "scripts": 105
+    },
+    "shellcheck": {
+      "status": "SKIP JUSTIFICADO",
+      "reason": "Not installed; explicitly excluded mandatory scope"
+    },
+    "gitDiffCheck": {
+      "status": "PASS"
+    }
+  },
+  "deploymentScripts": [
+    {
+      "test": "about-links.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-backfill-121.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-backfill-124.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-legacy-and-leg-guards-129.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-legacy-and-transit-128.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-source-integrity-127.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "accounting-transfer-evidence-and-coverage-130.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "algoback-p0.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "ansible-collections.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "artifact-hygiene.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "backup-restore-runtime.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "backup-role-access.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "build-artifact.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "clamav-role.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "clean-debian-bootstrap.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "clean-install-backup.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "debian-vm-install.test.sh",
+      "status": "SKIP JUSTIFICADO",
+      "exit": 0
+    },
+    {
+      "test": "deployment-contract.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "embedded-snippets.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "failure-paths.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "fresh-install-pgss.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "fresh-install.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "health-contract.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "install-flow.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "install-layout.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "install-package.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "install-state-machine.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "locale-and-stderr.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "migrate-empty-database.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "migration-matrix.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "migration-observability.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "postgresql-preload-order.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "production-readiness-contract.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "provenance-and-leg-integrity-131.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "rebranding-contract.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "release-integrity.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "remote-database.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "restore-credentials.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "restore-determinism.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "restore-extensions.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-001-current.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-136-137.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-137-140.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-140-141.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-141-142.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-142-143.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-143-144.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "upgrade-144-145.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "verify-readonly.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "version-floors.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "postgres-complete.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "update-rollback.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "nginx-render.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "nginx-operational.test.sh",
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "test": "billing-local-e2e.test.sh",
+      "status": "SKIP JUSTIFICADO",
+      "reason": "No billing changes; prior 31/31 preserved, outside this operational P1 scope"
+    },
+    {
+      "test": "production-install-guest.test.sh",
+      "status": "FAIL",
+      "reason": "Original packaged gate 66 PASS/2 FAIL; install/reboot/idempotence/headers PASS; corrected gate probe isolated 68 PASS twice; new sealed artifact pending authorized clean commit"
+    }
+  ],
+  "preservation": {
+    "frontend/src/app/features/subscription/pages/subscription.page.html": true,
+    "frontend/src/app/features/subscription/pages/subscription.page.scss": true,
+    "frontend/src/app/features/subscription/pages/subscription.page.ts": true
+  },
+  "pendingRelease": {
+    "status": "BLOQUEADO",
+    "classification": "PENDIENTE DE RELEASE COMMIT",
+    "suggestedVersion": "1.3.13",
+    "schemaVersion": 145,
+    "baselineVersion": 145,
+    "minimumSchemaVersion": 145,
+    "maximumSchemaVersion": 145,
+    "nodeMajor": 24,
+    "gitCommit": "Must be exact SHA of future explicitly authorized clean commit; not assigned",
+    "gitDirty": false,
+    "builtAt": "SOURCE_DATE_EPOCH of actual release commit",
+    "packageManifest": "RELEASE.json",
+    "integrityManifest": "SHA256SUMS",
+    "installedRuntimeMetadata": ".release.json",
+    "newArtifactE2eExecuted": false
+  }
+}

@@ -24,6 +24,14 @@ function buildEmployee(overrides: Partial<Employee> = {}): Employee {
 }
 
 describe('empleados', () => {
+  it('presenta documentos con guiones sin cambiarlos en la API ni recortar pasaportes', () => {
+    const form = employeeToForm(buildEmployee({ documentNumber: '00112345678' }));
+    expect(form.documentNumber).toBe('001-1234567-8');
+    expect(employeePayload(form, 'edit')['documentNumber']).toBe('00112345678');
+    const passport = employeeToForm(buildEmployee({ documentType: 'PASSPORT', documentNumber: 'AB-1234567' }));
+    expect(passport.documentNumber).toBe('AB-1234567');
+    expect(employeePayload(passport, 'create')['documentNumber']).toBe('AB-1234567');
+  });
   it('al editar no envía el salario', () => {
     /*
      * Mover un sueldo tiene ruta y permiso propios. Si viajara con el resto

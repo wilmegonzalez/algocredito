@@ -10,6 +10,36 @@ import {
   amortizationPdf
 } from '../src/modules/loans/loan-amortization.service.js';
 
+test('P0: flat rounding never creates principal or interest beyond the agreed totals', () => {
+  for (const principal of [0.50, 500, 123456.78]) {
+    for (const annualRate of [0, 0.0125, 18]) {
+      for (const installments of [96, 520]) {
+        for (const frequency of ['WEEKLY', 'BIWEEKLY', 'MONTHLY'] as const) {
+          const periods = { WEEKLY: 52, BIWEEKLY: 26, MONTHLY: 12 }[frequency];
+          const schedule = generateSchedule({ principal, annualRate, installments,
+            frequency, firstPaymentDate: '2026-01-31', calculationMethod: 'FLAT_INTEREST' });
+          assert.equal(schedule.reduce((sum, row) => sum + moneyToMinor(row.principalAmount), 0n),
+            moneyToMinor(principal));
+          assert.equal(schedule.reduce((sum, row) => sum + moneyToMinor(row.interestAmount), 0n),
+            moneyToMinor(principal * annualRate / 100 * installments / periods));
+          assert.equal(schedule.at(-1)?.balanceAfter, 0);
+          assert.ok(schedule.every((row) => row.principalAmount >= 0 && row.interestAmount >= 0));
+        }
+      }
+    }
+  }
+});
+
+test('P0: reduced term keeps the flat method and the scheduled payment ceiling', () => {
+  const original = generateSchedule({ principal: 1000, annualRate: 120, installments: 12,
+    frequency: 'MONTHLY', firstPaymentDate: '2026-01-31', calculationMethod: 'FLAT_INTEREST' });
+  const count = reducedTermInstallments(700, 120, 'MONTHLY', original[0]!.totalAmount, 12, 'FLAT_INTEREST');
+  assert.equal(count, 7);
+  const next = generateSchedule({ principal: 700, annualRate: 120, installments: count,
+    frequency: 'MONTHLY', firstPaymentDate: '2026-01-31', calculationMethod: 'FLAT_INTEREST' });
+  assert.ok(next[0]!.totalAmount <= original[0]!.totalAmount + 0.01);
+});
+
 test('creates a zero-interest schedule whose principal closes at zero', () => {
   const schedule = generateSchedule({
     principal: 12_000,

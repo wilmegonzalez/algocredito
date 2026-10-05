@@ -21,6 +21,8 @@ import {
   allocatePrincipalPrepayment
 } from './payment-allocation.js';
 import { paymentPreviewSchema } from './payments.schemas.js';
+import { isLiveLoanStatus } from '../../shared/loan-status.js';
+import { pendingChargesMinor } from './payment-policy.service.js';
 
 /**
  * Previsualización de un cobro, antes de confirmarlo.
@@ -120,11 +122,17 @@ export async function previewPayment(req: Request) {
     // Motivos por los que el registro rechazaría el cobro. Se adelantan
     // para no hacer teclear todo y fallar al confirmar.
     const blockers: string[] = [];
-    if (!['DISBURSED', 'ACTIVE'].includes(loan.status)) {
+    if (!isLiveLoanStatus(loan.status)) {
       blockers.push('El préstamo no admite cobros en su estado actual.');
     }
     if (data.paymentType === 'PRINCIPAL' && !policy.allowPrincipalPrepayments) {
       blockers.push('La empresa no permite abonos a capital.');
+    }
+    const principalRemainingMinor = pending.reduce((sum, item) => sum
+      + moneyToMinor(item.principalAmount), 0n);
+    if (data.paymentType === 'PRINCIPAL' && paymentMinor === principalRemainingMinor
+      && pending.some((item) => pendingChargesMinor(item) > 0n)) {
+      blockers.push('Hay cargos pendientes. Liquida el saldo con un pago de cuotas antes de cerrar el préstamo.');
     }
     if (
       data.paymentType === 'INSTALLMENT'

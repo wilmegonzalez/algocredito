@@ -194,6 +194,7 @@ export const trialBalanceSchema = z.object({
 });
 export const ledgerSchema = z.object({
   accountId: uuid,
+  currency: z.preprocess(emptyToUndefined, currency.optional()),
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),
   from: dateText,
   to: dateText,
@@ -240,6 +241,7 @@ const dateRange = <T extends { from: string; to: string }>(data: T, context: z.R
 
 /** Libro Diario: asientos del rango en orden de fecha y número, con sus líneas. */
 export const journalBookSchema = z.object({
+  currency: z.preprocess(emptyToUndefined, currency.optional()),
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),
   from: dateText,
   to: dateText,

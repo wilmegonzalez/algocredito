@@ -57,7 +57,7 @@
  * Los bloques se apilan en una sola columna, en el orden que decide la
  * disposición: lo primero es lo que hay que hacer, lo último es contexto.
  */
-:host { display: grid; gap: 14px; }
+:host { display: grid; gap: 14px; min-width: 0; }
 :host > app-page-header { display: block; }
 .home-section-title { margin: 0 0 8px; font: 700 12px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--text-neutral-muted); }
 
@@ -106,8 +106,10 @@
 .customize-controls { display: flex; align-items: center; gap: 4px; }
 
 @media (max-width: 700px) {
+  .home-actions, .home-actions-row { min-width: 0; width: 100%; }
   .register-item { grid-template-columns: minmax(0, 1fr) auto; }
   .register-cashier { grid-column: 1 / -1; }
-  .home-actions-row .button, .home-action-blocked { width: 100%; max-width: none; }
+  .home-actions-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .home-actions-row .button, .home-action-blocked { box-sizing: border-box; width: 100%; max-width: none; min-width: 0; }
   .home-action-blocked .button { width: 100%; }
 }

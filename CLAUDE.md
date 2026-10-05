@@ -5,6 +5,7 @@
 @docs/INVARIANTS.md
 @docs/DECISIONS.md
 @docs/TESTING.md
+@docs/FINANCIAL_CORE_PROTECTED_BASELINE.md
 
 ## Inicio obligatorio
 
@@ -24,6 +25,14 @@ reproducible o se modifica invariante arquitectónica/financiera.
 `DECISIONS.md` decisiones ya resueltas; `TESTING.md` validación proporcional.
 No revalides estados READY por defecto. Solo amplía análisis ante defecto
 reproducible, test fallando, contradicción real o solicitud explícita.
+
+## Financial Core protegido
+
+**FINANCIAL CORE PROTECTED**: consultar la política importada y
+`docs/FINANCIAL_CORE_SCOPE.json` antes de editar. Core y pruebas P0 son NO TOCAR
+sin autorización explícita del usuario para un defecto/requisito concreto;
+un prompt genérico no la concede. Seguir la recertificación documentada antes
+de volver a declarar protegido. Esta regla es documental, sin bloqueo técnico.
 
 ## Versiones de schema inmutables
 

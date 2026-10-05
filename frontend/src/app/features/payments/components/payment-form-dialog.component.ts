@@ -1,9 +1,12 @@
+import type { Denomination } from '../../../shared/data-access/denominations-api.service';
+import { CashDenominationGridComponent } from '../../cash/components/cash-denomination-grid.component';
+import { denominationLinesTotal, type CashDenominationEntry } from '../../cash/domain/cash-page.types';
 import { ValidationFocusDirective } from '../../../shared/ui/validation-focus.directive';
 import { FormErrorSummaryComponent } from '../../../shared/ui/form-error-summary.component';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, OnChanges, SimpleChanges, Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import {
   LucideHandCoins as HandCoins,
@@ -44,12 +47,13 @@ import { PaymentPreviewPanelComponent } from './payment-preview-panel.component'
     IconComponent,
     MoneyInputComponent,
     AccessibleDialogDirective,
-    PaymentPreviewPanelComponent
+    PaymentPreviewPanelComponent,
+    CashDenominationGridComponent
   ],
   templateUrl: './payment-form-dialog.component.html',
   styleUrl: './payment-form-dialog.component.scss'
 })
-export class PaymentFormDialogComponent implements AfterViewInit {
+export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   @ViewChild('loanSearchInput') private loanSearchInput?: ElementRef<HTMLInputElement>;
 
@@ -97,6 +101,39 @@ export class PaymentFormDialogComponent implements AfterViewInit {
   @Output() readonly evidenceSelected = new EventEmitter<Event>();
   @Output() readonly modeChanged = new EventEmitter<PaymentFormMode>();
   @Output() readonly amountChanged = new EventEmitter<void>();
+
+  @Input() denominations: readonly Denomination[] = [];
+  receivedCash: CashDenominationEntry[] = [];
+  changeCash: CashDenominationEntry[] = [];
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['denominations'] && !changes['model']) return;
+    const entries = (lines: PaymentForm['receivedDenominationLines']) => this.denominations.map(d => ({
+      denominationId: d.id, faceValue: d.faceValue, kind: d.kind,
+      quantity: lines?.find(line => line.denominationId === d.id)?.quantity ?? 0
+    }));
+    this.receivedCash = entries(this.model?.receivedDenominationLines);
+    this.changeCash = entries(this.model?.changeDenominationLines);
+  }
+
+  get physicalCashRequired(): boolean {
+    return this.model.method === 'CASH' && !!this.model.cashSessionId;
+  }
+
+  get physicalCashMatches(): boolean {
+    const lines = [...this.receivedCash, ...this.changeCash];
+    return this.receivedCash.some(line => line.quantity > 0)
+      && lines.every(line => Number.isInteger(line.quantity) && line.quantity >= 0)
+      && Math.round((denominationLinesTotal(this.receivedCash)
+        - denominationLinesTotal(this.changeCash)) * 100) === Math.round(Number(this.model.amount) * 100);
+  }
+
+  physicalCashChanged(): void {
+    const selected = (entries: CashDenominationEntry[]) => entries
+      .filter(line => line.quantity > 0).map(({ denominationId, quantity }) => ({ denominationId, quantity }));
+    this.model.receivedDenominationLines = selected(this.receivedCash);
+    this.model.changeDenominationLines = selected(this.changeCash);
+  }
 
   readonly icons = { HandCoins, ReceiptText, X };
 

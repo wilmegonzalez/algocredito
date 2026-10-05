@@ -488,6 +488,7 @@ export interface JournalBookEntry {
 }
 
 export interface JournalBook {
+  currency: string;
   from: string;
   to: string;
   page: number;
@@ -518,6 +519,7 @@ export interface GeneralLedgerLine {
 }
 
 export interface GeneralLedger {
+  currency: string;
   account: AccountingAccount;
   openingBalance: string;
   lines: GeneralLedgerLine[];

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
+import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import type { PaymentFrequency } from '../../modules/loans/amortization.service.js';
 import {
   generateSchedule,
@@ -12,6 +13,7 @@ import {
 } from '../../modules/payments/payment-idempotency.service.js';
 import {
   classifyPayment,
+  pendingChargesMinor,
   principalPrepaymentBlockReason
 } from '../../modules/payments/payment-policy.service.js';
 import {
@@ -158,7 +160,6 @@ export const postPayments: RequestHandler = async (req, res, next) => {
      * instalada lo envía— pero se ignora. La fecha operativa, que es la que
      * decide el período contable, ya se calculaba aquí desde siempre.
      */
-    const registeredAt = new Date().toISOString();
     const assignedOnly = assignedPortfolioOnly(req);
     const headerIdempotencyKey = req.get('Idempotency-Key');
     const parsedHeaderIdempotencyKey = headerIdempotencyKey
@@ -270,6 +271,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         `SELECT l.id, l.total_payable::text, l.currency,
                 l.annual_interest_rate::float AS annual_interest_rate,
                 l.frequency, l.status, l.loan_number,
+                l.calculation_method AS "calculationMethod",
                 c.first_name || ' ' || c.last_name AS client_name,
                 c.document_number, l.assigned_to,
                 l.product_snapshot AS "productSnapshot",
@@ -291,9 +293,10 @@ export const postPayments: RequestHandler = async (req, res, next) => {
       );
       if (!loanResult.rowCount) return { error: 'LOAN_NOT_FOUND' } as const;
       const loan = loanResult.rows[0];
-      if (!['DISBURSED', 'ACTIVE'].includes(loan.status)) {
+      if (!isLiveLoanStatus(loan.status)) {
         return { error: 'LOAN_NOT_ACTIVE', status: loan.status } as const;
       }
+      const registeredAt = new Date().toISOString();
       /*
        * Lo pagado al calendario, no lo cobrado: la mora que trajeron los
        * cobros anteriores no reduce las cuotas. Contarla aquí marcaba el
@@ -439,6 +442,9 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         },
         0n
       );
+      const unpaidChargesMinor = pendingInstallments.reduce(
+        (sum, item) => sum + pendingChargesMinor(item), 0n
+      );
       if (data.paymentType === 'PRINCIPAL') {
         const blockedInstallment = pendingInstallments
           .map((item) => ({
@@ -458,6 +464,9 @@ export const postPayments: RequestHandler = async (req, res, next) => {
             error: 'PRINCIPAL_OVERPAYMENT',
             principalRemaining: minorToMoneyNumber(principalRemainingMinor)
           } as const;
+        }
+        if (paymentMinor === principalRemainingMinor && unpaidChargesMinor > 0n) {
+          return { error: 'PRINCIPAL_CHARGES_PENDING' } as const;
         }
       }
 
@@ -482,6 +491,13 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         cashSessionId: data.cashSessionId,
         requestedChannel: data.paymentChannel
       });
+      // Sin desglose real no hay un hecho físico que el libro pueda acreditar.
+      // El responsable de la jornada custodia también cuando opera el owner.
+      if (data.method === 'CASH' && cashContext.cashSessionId
+        && !data.receivedDenominationLines.length) {
+        throw { status: 422, code: 'CASH_DENOMINATION_REQUIRED',
+          message: 'Indica las denominaciones recibidas para este cobro en efectivo.' };
+      }
       // Los límites operativos de Caja aplican al cobro en efectivo y se
       // verifican en esta misma transacción, antes de insertar el pago.
       const limitSubjectUserId = collectedByUserId ?? auth.userId;
@@ -523,14 +539,18 @@ export const postPayments: RequestHandler = async (req, res, next) => {
            evidence_urls, classification, operational_date,
            balance_before, balance_after, collection_branch_id,
            collection_branch_source, cash_session_id, cash_register_id,
-           payment_channel, cash_link_status, synchronized_at)
+           payment_channel, cash_link_status, synchronized_at, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8::payment_application,
                  $9::principal_strategy, $10, $11, $12,
                  $12, $13, $14, $15, $16,
                  $17, $18, $19, $20, $21,
                  $22, $23::text[], $24, $25::date, $26, $27,
                  $28::uuid, 'EXPLICIT', $29::uuid, $30::uuid,
-                 $31, $32, CURRENT_TIMESTAMP)
+                 $31, $32, CURRENT_TIMESTAMP,
+                 GREATEST(clock_timestamp(), (
+                   SELECT MAX(previous.created_at) + interval '1 microsecond'
+                   FROM payments previous WHERE previous.tenant_id=$1 AND previous.loan_id=$2
+                 )))
          RETURNING id, receipt_number AS "receiptNumber", currency,
                    amount::float, payment_date AS "paymentDate"`,
         [
@@ -586,9 +606,8 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         };
       }
       if (cashContext.cashSessionId) {
-        // Un cobro en efectivo dentro de una caja con cajero habilitado
-        // siempre registra sus denominaciones físicas: lo que recibió el
-        // cajero y el cambio que entregó, si corresponde.
+        // Toda gaveta registra lo recibido y el cambio para su responsable
+        // persistido; OWNER no sustituye evidencia física ni crea un cajero.
         const assignedCashierId = cashContext.cashRegisterId
           ? await cashiersRepository.assignedCashierForRegister(
               client, auth.tenantId, cashContext.cashRegisterId, operationalDate
@@ -596,7 +615,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
           : null;
         if (
           data.method === 'CASH'
-          && assignedCashierId
+          && cashContext.custodianUserId
           && cashContext.cashRegisterId
         ) {
           if (!data.receivedDenominationLines.length) {
@@ -611,7 +630,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
             branchId: collectionBranchId,
             cashRegisterId: cashContext.cashRegisterId,
             cashSessionId: cashContext.cashSessionId,
-            cashierUserId: assignedCashierId,
+            cashierUserId: cashContext.custodianUserId,
             currency: loan.currency,
             operationalDate,
             actorId: auth.userId,
@@ -627,7 +646,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
               branchId: collectionBranchId,
               cashRegisterId: cashContext.cashRegisterId,
               cashSessionId: cashContext.cashSessionId,
-              cashierUserId: assignedCashierId,
+              cashierUserId: cashContext.custodianUserId,
               currency: loan.currency,
               operationalDate,
               actorId: auth.userId,
@@ -646,17 +665,19 @@ export const postPayments: RequestHandler = async (req, res, next) => {
           }
           // Un cobro en efectivo es una recepción de fondo: usa la secuencia
           // de ingresos del cajero, sellada aquí y nunca calculada en Angular.
-          const paymentSequence = await denominationRepository.nextCashierSequence(client, {
-            tenantId: auth.tenantId,
-            cashierUserId: assignedCashierId,
-            actorId: auth.userId,
-            kind: 'INCOME'
+          if (assignedCashierId === cashContext.custodianUserId) {
+            const paymentSequence = await denominationRepository.nextCashierSequence(client, {
+              tenantId: auth.tenantId,
+              cashierUserId: assignedCashierId,
+              actorId: auth.userId,
+              kind: 'INCOME'
           });
           const paymentSequenceCode =
             `${paymentSequence.prefix}-${String(paymentSequence.sequenceNumber).padStart(4, '0')}`;
           await cashRepository.setPaymentCashSequenceCode(client, {
             tenantId: auth.tenantId, paymentId: created.id, sequenceCode: paymentSequenceCode
           });
+          }
         }
         await cashRepository.touchSession(
           client, auth.tenantId, cashContext.cashSessionId
@@ -755,7 +776,12 @@ export const postPayments: RequestHandler = async (req, res, next) => {
           );
         }
 
-        if (paymentMinor + paidMinor >= totalPayableMinor) {
+        if (allocation.unappliedMinor !== 0n) {
+          throw Object.assign(new Error('El reparto no reconcilia con el importe cobrado.'),
+            { status: 409, code: 'PAYMENT_ALLOCATION_MISMATCH' });
+        }
+        if (paymentMinor - allocation.totals.lateFeeMinor + paidMinor >= totalPayableMinor
+          && allocation.totals.lateFeeMinor >= lateFeeDueMinor) {
           await client.query(
             `UPDATE loans SET status = 'PAID' WHERE tenant_id = $1 AND id = $2`,
             [auth.tenantId, data.loanId]
@@ -840,6 +866,18 @@ export const postPayments: RequestHandler = async (req, res, next) => {
             interestSavings: minorToMoneyNumber(oldFutureInterestMinor)
           };
         } else {
+          // El abono reduce capital del préstamo, no una cuota del calendario
+          // que se sustituye abajo. El modelo ya admite installment_id NULL:
+          // conservar aquí el reparto evita un cobro sin allocations y que
+          // la conciliación/provisión vuelvan a considerar ese capital vivo.
+          await client.query(
+            `INSERT INTO payment_allocations
+              (tenant_id, payment_id, installment_id,
+               installment_number_snapshot, amount, principal_amount,
+               interest_amount, late_fee_amount, charges_amount, other_amount)
+             VALUES ($1, $2, NULL, NULL, $3::numeric, $3::numeric, 0, 0, 0, 0)`,
+            [auth.tenantId, created.id, minorToMoneyText(paymentMinor)]
+          );
           const maximumInstallments = pendingInstallments.length;
           const newInstallmentCount = data.principalStrategy === 'REDUCE_TERM'
             ? reducedTermInstallments(
@@ -847,7 +885,8 @@ export const postPayments: RequestHandler = async (req, res, next) => {
               Number(loan.annual_interest_rate),
               loan.frequency as PaymentFrequency,
               previousInstallmentAmount,
-              maximumInstallments
+              maximumInstallments,
+              loan.calculationMethod
             )
             : maximumInstallments;
           const schedule = generateSchedule({
@@ -855,7 +894,9 @@ export const postPayments: RequestHandler = async (req, res, next) => {
             annualRate: Number(loan.annual_interest_rate),
             installments: newInstallmentCount,
             frequency: loan.frequency as PaymentFrequency,
-            firstPaymentDate: firstDueDate
+            firstPaymentDate: firstDueDate,
+            calculationMethod: loan.calculationMethod,
+            chargesAmount: minorToMoneyNumber(unpaidChargesMinor)
           });
 
           for (const item of schedule) {
@@ -905,6 +946,20 @@ export const postPayments: RequestHandler = async (req, res, next) => {
             )
           };
         }
+      }
+
+      const persistedAllocation = await client.query<{ amount: string; components: string }>(
+        `SELECT coalesce(sum(amount), 0)::text AS amount,
+                coalesce(sum(principal_amount + interest_amount + late_fee_amount
+                  + charges_amount + other_amount), 0)::text AS components
+           FROM payment_allocations WHERE tenant_id = $1 AND payment_id = $2`,
+        [auth.tenantId, created.id]
+      );
+      const persistedTotals = persistedAllocation.rows[0];
+      if (!persistedTotals || moneyToMinor(persistedTotals.amount) !== paymentMinor
+        || moneyToMinor(persistedTotals.components) !== paymentMinor) {
+        throw Object.assign(new Error('El reparto persistido no reconcilia con el importe cobrado.'),
+          { status: 409, code: 'PAYMENT_ALLOCATION_MISMATCH' });
       }
 
       /*
@@ -1171,6 +1226,12 @@ export const postPayments: RequestHandler = async (req, res, next) => {
     });
     if ('error' in payment) {
       switch (payment.error) {
+        case 'PRINCIPAL_CHARGES_PENDING':
+          res.status(409).json({
+            code: 'PRINCIPAL_CHARGES_PENDING',
+            message: 'Hay cargos pendientes. Liquida el saldo con un pago de cuotas antes de cerrar el préstamo.'
+          });
+          break;
         case 'INVALID_COLLECTOR':
           res.status(400).json({
             code: 'INVALID_COLLECTOR',

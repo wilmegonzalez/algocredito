@@ -1,6 +1,8 @@
 # ADR-002 — Inventario por denominaciones en bóveda, oficial y caja
 
-- Estado: vigente. Caja desde 054, bóveda desde 114, oficial desde 118.
+- Estado: vigente salvo la excepción del punto5, reemplazada por
+  [ADR-015](ADR-015-custodia-fisica-de-la-jornada.md) en P0-4.1.
+  Caja desde054, bóveda desde114, oficial desde118.
 
 ## Contexto
 

@@ -5,16 +5,19 @@
   [title]="detail?.period?.name || 'Nómina'">
   @if (detail) {
     <p slot="description">
-      {{ detail.period.startsOn }} — {{ detail.period.endsOn }} ·
-      Pago el {{ detail.period.payDate }} · {{ detail.period.code }}
+      {{ detail.period.startsOn | appDate:'short':true }} — {{ detail.period.endsOn | appDate:'short':true }} ·
+      Pago el {{ detail.period.payDate | appDate:'short':true }} · {{ frequencyLabel(detail.period.payFrequency) }} · {{ detail.period.code }}
     </p>
   }
-  @if (detail) {
-    <div class="heading-actions">
+</app-page-header>
+
+@if (detail) {
+  <div class="payroll-detail-toolbar">
       <app-status-badge
         [label]="statusLabel(detail.period.status)"
-        [tone]="detail.period.status === 'CLOSED' ? 'POSITIVE' : 'NEUTRAL'"
+        [tone]="statusTone(detail.period.status)"
       />
+    <div class="payroll-detail-toolbar-actions">
       <!--
         Los botones salen de `allowed`, que decide el servidor. Calcularlo
         aquí dejaría ofrecer «Cerrar» sobre algo sin aprobar.
@@ -56,8 +59,8 @@
         </button>
       }
     </div>
-  }
-</app-page-header>
+  </div>
+}
 
 @if (loadError) {
   <section class="surface">
@@ -95,27 +98,26 @@
     </section>
   }
 
-  <section class="kpi-grid">
-    <article class="kpi-card">
-      <span>EMPLEADOS</span>
-      <strong>{{ detail.period.employeeCount }}</strong>
+  <section class="workspace-summary payroll-detail-summary" aria-label="Totales del período">
+    <article class="workspace-summary-card">
+      <div><small>EMPLEADOS</small><strong>{{ detail.period.employeeCount }}</strong><p>Incluidos en esta nómina</p></div>
     </article>
-    <article class="kpi-card">
-      <span>SALARIO BRUTO</span>
-      <strong>{{ money(detail.period.totalGross) }}</strong>
+    <article class="workspace-summary-card">
+      <div><small>SALARIO BRUTO</small><strong>{{ money(detail.period.totalGross) }}</strong><p>Devengado en el período</p></div>
     </article>
-    <article class="kpi-card">
-      <span>DEDUCCIONES</span>
-      <strong>{{ money(detail.period.totalDeductions) }}</strong>
+    <article class="workspace-summary-card">
+      <div><small>DEDUCCIONES</small><strong>{{ money(detail.period.totalDeductions) }}</strong><p>Retenciones y descuentos</p></div>
     </article>
-    <article class="kpi-card highlight">
-      <span>NETO A PAGAR</span>
-      <strong>{{ money(detail.period.totalNet) }}</strong>
+    <article class="workspace-summary-card payroll-detail-net">
+      <div><small>NETO A PAGAR</small><strong>{{ money(detail.period.totalNet) }}</strong><p>Total para los empleados</p></div>
     </article>
   </section>
 
-  <section class="surface">
+  <section class="surface payroll-detail-items">
     @if (detail.items.length) {
+      <div class="surface-header">
+        <div><h2>Empleados del período</h2><p>El salario base corresponde a la frecuencia pactada con cada empleado; el bruto es lo devengado en este período.</p></div>
+      </div>
       <div class="table-wrapper">
         <table class="data-table">
           <thead>
@@ -141,7 +143,8 @@
                 <td class="numeric money">{{ money(item.grossAmount) }}</td>
                 <td class="numeric money">{{ money(item.deductionsAmount) }}</td>
                 <td class="numeric money"><strong>{{ money(item.netAmount) }}</strong></td>
-                <td class="numeric">
+                <td class="row-actions">
+                  <div class="row-action-buttons">
                   <button class="button ghost small" type="button" (click)="toggle(item.id)">
                     {{ isExpanded(item.id) ? 'Ocultar' : 'Ver desglose' }}
                   </button>
@@ -151,6 +154,7 @@
                     [title]="'Volante de pago de ' + employeeName(item)">
                     {{ downloading === item.id ? 'Generando…' : 'Volante' }}
                   </button>
+                  </div>
                 </td>
               </tr>
               @if (isExpanded(item.id)) {

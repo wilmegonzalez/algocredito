@@ -6,6 +6,7 @@ import { Subject, catchError, debounceTime, finalize, forkJoin, of, switchMap } 
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { BrandService } from '../../../core/brand.service';
 import { OperationalContextService } from '../../../core/operational-context.service';
+import { DenominationsApiService, type Denomination } from '../../../shared/data-access/denominations-api.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import type { EligibleCashSessions } from '../../cash/models/cash.models';
 import type { Loan, LoanDetail } from '../../loans/models/loans.models';
@@ -99,6 +100,7 @@ function guardarPreferencia(clave: string, valor: string): void {
 })
 export class PaymentsPage implements OnInit {
   private readonly cashApi = inject(CashApiService);
+  private readonly denominationsApi = inject(DenominationsApiService);
   private readonly collectionGoalsApi = inject(CollectionGoalsApiService);
   private readonly loansApi = inject(LoansApiService);
   private readonly paymentsApi = inject(PaymentsApiService);
@@ -146,6 +148,7 @@ export class PaymentsPage implements OnInit {
   selectedLoanDetail: LoanDetail | null = null;
   paymentDueContext: PaymentDueContext | null = null;
   eligibleCash: EligibleCashSessions | null = null;
+  paymentDenominations: Denomination[] = [];
   loadingCashContext = false;
   uploadingEvidence = false;
   loading = true;
@@ -633,6 +636,26 @@ export class PaymentsPage implements OnInit {
     if (!this.model.loanId || !this.selectedCurrency || !this.model.method) {
       this.eligibleCash = null;
       return;
+    }
+    this.paymentDenominations = [];
+    this.model.receivedDenominationLines = [];
+    this.model.changeDenominationLines = [];
+    const currency = this.selectedCurrency;
+    if (this.model.method === 'CASH') {
+      this.denominationsApi.forCurrency(currency).pipe(
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
+        next: (rows) => {
+          if (currency !== this.selectedCurrency || this.model.method !== 'CASH') return;
+          this.paymentDenominations = rows;
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          if (currency !== this.selectedCurrency || this.model.method !== 'CASH') return;
+          this.error = 'No pudimos consultar los billetes y monedas. Vuelve a seleccionar la forma de pago para reintentar.';
+          this.cdr.detectChanges();
+        }
+      });
     }
     this.loadingCashContext = true;
     this.cashApi.eligibleCashSessions(this.selectedCurrency, this.model.method).pipe(

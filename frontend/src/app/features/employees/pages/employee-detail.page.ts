@@ -17,6 +17,8 @@ import {
   LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
+import { formatIdentityDocument } from '../../../shared/utils/input-mask';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -64,7 +66,7 @@ const DOCUMENT_TYPES = [
   standalone: true,
   imports: [EmptyStateComponent, AppDatePipe, PageHeaderComponent, 
     CommonModule, FormsModule, IconComponent, StatusBadgeComponent,
-    EmployeeFormDialogComponent
+    EmployeeFormDialogComponent, AmountInputDirective
   ],
   templateUrl: './employee-detail.page.html',
   styleUrl: './employee-detail.page.scss'
@@ -140,6 +142,9 @@ export class EmployeeDetailPage implements OnInit {
   get currency(): string {
     return this.employee?.currency
       ?? this.session.session()?.organization.currency ?? 'DOP';
+  }
+  get documentNumber(): string {
+    return formatIdentityDocument(this.employee?.documentNumber, this.employee?.documentType ?? '') || '—';
   }
 
   ngOnInit(): void {

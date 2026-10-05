@@ -15,7 +15,7 @@ import {
   LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
-import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -76,6 +76,16 @@ export class PayrollDetailPage implements OnInit {
       ?? this.session.session()?.organization.currency ?? 'DOP';
   }
   get canWrite(): boolean { return this.session.canWriteModule('payroll'); }
+
+  frequencyLabel(value: string): string {
+    return ({ MONTHLY: 'Mensual', BIWEEKLY: 'Quincenal',
+      FORTNIGHTLY: 'Catorcenal', WEEKLY: 'Semanal' } as Record<string, string>)[value] ?? value;
+  }
+
+  statusTone(value: string): StatusTone {
+    return ({ CALCULATED: 'INFO', IN_REVIEW: 'WARNING', APPROVED: 'POSITIVE',
+      CLOSED: 'POSITIVE', CANCELED: 'NEGATIVE' } as Record<string, StatusTone>)[value] ?? 'NEUTRAL';
+  }
 
   ngOnInit(): void {
     this.periodId = this.route.snapshot.paramMap.get('id') ?? '';

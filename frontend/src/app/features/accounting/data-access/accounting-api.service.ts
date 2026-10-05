@@ -244,13 +244,13 @@ export class AccountingApiService extends ApiClient {
     return this.http.post<{ id: string; status: string }>(`${this.base}/accounting/periods/${periodId}/soft-reopen`, { reason });
   }
 
-  journalBook(params: { from: string; to: string; entryType?: string; sourceModule?: string; page?: number; limit?: number }) {
+  journalBook(params: { from: string; to: string; currency?: string; entryType?: string; sourceModule?: string; page?: number; limit?: number }) {
     return this.http.get<JournalBook>(`${this.base}/accounting/journal`, {
       params: this.optionalParams(Object.fromEntries(Object.entries(params).map(([key, value]) => [key, value === undefined ? undefined : String(value)])))
     });
   }
 
-  generalLedger(params: { accountId: string; from: string; to: string }) {
+  generalLedger(params: { accountId: string; from: string; to: string; currency?: string }) {
     return this.http.get<GeneralLedger>(`${this.base}/accounting/ledger`, { params: this.optionalParams(params) });
   }
 

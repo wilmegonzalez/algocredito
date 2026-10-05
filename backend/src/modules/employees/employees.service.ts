@@ -2,12 +2,13 @@ import type { RequestHandler } from 'express';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import { authOf } from '../../shared/http/request-helpers.js';
 import { offsetOf, pageOf } from '../../shared/http/pagination.js';
-import { audit, referenceNumber } from '../../shared/utils.js';
+import { audit } from '../../shared/utils.js';
 import {
   EMPLOYEE_FIELDS,
   EMPLOYEE_JOINS,
   employeesRepository as repository,
   findEmployee,
+  nextEmployeeCode,
   recordHistory
 } from './employees.repository.js';
 import {
@@ -131,6 +132,7 @@ export const postEmployees: RequestHandler = async (req, res, next) => {
           return { error: 'USER_NOT_IN_TENANT' as const };
         }
       }
+      const employeeCode = await nextEmployeeCode(client, auth.tenantId);
       const result = await client.query(
         `INSERT INTO employees
            (tenant_id, employee_code, user_id, first_name, last_name,
@@ -145,7 +147,7 @@ export const postEmployees: RequestHandler = async (req, res, next) => {
                  $19, $20, $21, $22, $23, $24, $25, $26)
          RETURNING id`,
         [
-          auth.tenantId, referenceNumber('EMP'), orNull(data.userId),
+          auth.tenantId, employeeCode, orNull(data.userId),
           data.firstName, data.lastName, data.documentType,
           orNull(data.documentNumber), orNull(data.issuingCountry),
           orNull(data.email), orNull(data.phone), orNull(data.address),

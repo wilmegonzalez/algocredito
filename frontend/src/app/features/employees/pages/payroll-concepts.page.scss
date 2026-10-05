@@ -112,7 +112,14 @@ tr.inactive td { opacity: .55; }
 .concept-body > .brackets { padding: 0 26px 22px; }
 
 /* Acciones de la fila: editar y desactivar caben juntas sin apretarse. */
-.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.row-actions { width: 1%; white-space: nowrap; text-align: right; }
+.row-action-buttons { display: inline-flex; align-items: center; gap: 6px; }
+.group-head { padding: 18px 20px 0; }
+.group-head h2 { font-size: 16px; }
+.group-head .muted { font-size: 12px; }
+.surface > p.muted { padding: 0 20px 18px; font-size: 12px; }
+.table-wrapper { overflow-x: auto; }
+.data-table { min-width: 850px; }
 
 /*
   Aviso dentro del bloque explicativo. No es un error: es lo que hay que hacer

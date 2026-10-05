@@ -145,11 +145,102 @@
     .renewal-facts span { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.45; }
     /* Lo que exige atención se marca; el resto no compite por la mirada. */
     .renewal-facts > div.warning strong { color: var(--text-warning-strong); }
-    .renewal-facts > div.danger strong { color: var(--text-danger-muted); }
+.renewal-facts > div.danger strong { color: var(--text-danger-muted); }
 
     @media (max-width: 700px) {
       .renewal-facts { grid-template-columns: 1fr; }
     }
+
+/* La información secundaria permanece disponible, pero no compite con la acción principal. */
+.current-plan { min-height: 0; gap: 16px 32px; }
+.trial-plans-link { grid-column: 1 / -1; justify-self: start; position: relative; z-index: 2; }
+.usage-disclosure,
+.trial-notice,
+.locked-modules,
+.payment-disclosure {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg-neutral-surface);
+}
+.usage-disclosure { grid-column: 1 / -1; position: relative; z-index: 2; border-color: rgba(130, 231, 172, .2); background: rgba(5, 26, 18, .22); }
+.usage-disclosure > summary,
+.trial-notice > summary,
+.locked-modules > summary,
+.payment-disclosure > summary,
+.plan-features > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+.usage-disclosure > summary::-webkit-details-marker,
+.trial-notice > summary::-webkit-details-marker,
+.locked-modules > summary::-webkit-details-marker,
+.payment-disclosure > summary::-webkit-details-marker,
+.plan-features > summary::-webkit-details-marker { display: none; }
+.usage-disclosure > summary::after,
+.trial-notice > summary::after,
+.locked-modules > summary::after,
+.payment-disclosure > summary::after,
+.plan-features > summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+}
+.usage-disclosure[open] > summary::after,
+.trial-notice[open] > summary::after,
+.locked-modules[open] > summary::after,
+.payment-disclosure[open] > summary::after,
+.plan-features[open] > summary::after { content: "−"; }
+.usage-disclosure > summary small,
+.locked-modules > summary small,
+.payment-disclosure > summary small { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 500; }
+.usage-disclosure > summary { padding: 12px 14px; color: var(--inverse-text); }
+.usage-disclosure .usage { padding: 6px 14px 16px; }
+.trial-notice { display: block; }
+.trial-notice,
+.locked-modules,
+.payment-disclosure { margin-top: 12px; padding: 0; }
+.trial-notice > summary,
+.locked-modules > summary,
+.payment-disclosure > summary { min-height: 54px; padding: 12px 16px; }
+.trial-notice-copy,
+.locked-body { padding: 0 16px 16px; }
+.trial-notice-copy { display: grid; gap: 6px; }
+.trial-notice-copy p,
+.locked-body > p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.trial-notice-copy small { color: var(--text-accent-strong); font-size: 12px; font-weight: 700; }
+.locked-modules ul { margin: 12px 0 0; }
+.payment-disclosure > app-algoback-payment-methods { display: block; padding: 0 14px 14px; }
+.section-heading { scroll-margin-top: 24px; }
+.plans-grid { align-items: stretch; }
+.plan-card { min-height: 0; padding: 20px; }
+.plan-card > p { min-height: 0; margin: 12px 0; }
+.plan-features { margin: 4px 0 18px; border-top: 1px solid var(--border); }
+.plan-features > summary { justify-content: flex-start; padding: 12px 0 0; color: var(--text-neutral-muted); font-size: 12px; }
+.plan-features > summary::after { margin-left: auto; }
+.plan-features ul { margin: 10px 0 0; padding: 10px 0 0; }
+.plan-features li { align-items: flex-start; }
+.plan-card .button { margin-top: auto; }
+
+@media (max-width: 900px) {
+  .trial-plans-link { grid-column: auto; }
+  .usage-disclosure { grid-column: auto; }
+  .payment-disclosure > summary,
+  .locked-modules > summary,
+  .trial-notice > summary { align-items: flex-start; }
+}
 :host .local-notice { margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--border-color, #dce5df); border-radius: 16px; background: var(--surface, #fff); }
 :host .simulation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; }
 :host .simulation-grid label { display: grid; gap: .4rem; }

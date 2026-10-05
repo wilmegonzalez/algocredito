@@ -11,6 +11,8 @@ import { lateFeeTermsFromLoan } from './late-fee.repository.js';
 import type { AmortizationQuery } from './loan-amortization.schemas.js';
 import { loanAmortizationRepository as repository } from './loan-amortization.repository.js';
 import { settledLateFeeByInstallment } from './late-fee.repository.js';
+import type { SettledLateFee } from './late-fee.repository.js';
+import { isLiveLoanStatus } from '../../shared/loan-status.js';
 
 type AuthContext = {
   tenantId: string;
@@ -196,7 +198,7 @@ function buildItems(input: {
    * «Condonar» sobre una mora ya condonada desde la otra pantalla, porque
    * nadie le restaba lo perdonado.
    */
-  settledLateFee: Map<string, { paidMinor: bigint; waivedMinor: bigint }>;
+  settledLateFee: Map<string, SettledLateFee>;
 }) {
   const activeRaw = input.raw.filter((item) => item.isActive !== false);
   const movementsFor = (installment: RawInstallment) => (
@@ -215,7 +217,8 @@ function buildItems(input: {
     }
     return movements
       .filter((movement) => movement.status === 'CONFIRMED')
-      .reduce((total, movement) => total + moneyToMinor(movement.amount), 0n);
+      .reduce((total, movement) => total + moneyToMinor(movement.amount)
+        - moneyToMinor(movement.lateFeeAmount), 0n);
   };
   const overdueNumbers = activeRaw
     .filter((item) => (
@@ -249,7 +252,7 @@ function buildItems(input: {
       ? sumMoney(confirmed, 'otherAmount')
       : 0n;
     const paidFromMovements = (
-      paidPrincipal + paidInterest + paidLateFee + paidCharges + paidOther
+      paidPrincipal + paidInterest + paidCharges + paidOther
     );
     const paidMinor = input.includeExecution
       ? (
@@ -270,17 +273,29 @@ function buildItems(input: {
      * aquí con su propia fórmula —porcentaje plano, sin gracia— y el cuadro
      * mostraba una cifra que el cobro no aplicaba.
      */
-    const liquidado = input.settledLateFee.get(installment.id ?? '')
+    const liquidado: SettledLateFee = input.settledLateFee.get(installment.id ?? '')
       ?? { paidMinor: 0n, waivedMinor: 0n };
-    const lateFeeAccrued = lateFeeBreakdown({
+    const computedLateFeeAccrued = lateFeeBreakdown({
       terms: lateFeeTermsFromLoan({
         productSnapshot: input.productSnapshot,
         interestRateDayCount: input.interestRateDayCount ?? null
       }),
       overdueBalanceMinor: remainingMinor,
       daysOverdue,
-      isOldestOverdue: installment.installmentNumber === firstOverdue
+      isOldestOverdue: installment.installmentNumber === firstOverdue,
+      schedulePayments: input.includeExecution
+        ? (liquidado.schedulePayments ?? []).map((payment) => ({
+          daysAfterDue: daysBetween(installment.dueDate, payment.operationalDate),
+          amountMinor: payment.amountMinor
+        }))
+        : []
     }).accruedMinor;
+    // El saldo saldado deja de devengar, pero lo ya cobrado/condonado sigue
+    // siendo mora causada histórica. Esto no aumenta la mora exigible.
+    const historicalLateFee = input.includeExecution
+      ? liquidado.paidMinor + liquidado.waivedMinor : 0n;
+    const lateFeeAccrued = computedLateFeeAccrued > historicalLateFee
+      ? computedLateFeeAccrued : historicalLateFee;
     const status = statusFor({
       loanStatus: input.loanStatus,
       operationalDate: input.operationalDate,
@@ -315,7 +330,8 @@ function buildItems(input: {
        * cobrada menos perdonada, nunca negativa.
        */
       lateFeeOutstanding: minorToMoneyNumber(
-        lateFeeAccrued - liquidado.paidMinor - liquidado.waivedMinor > 0n
+        isLiveLoanStatus(input.loanStatus)
+          && lateFeeAccrued - liquidado.paidMinor - liquidado.waivedMinor > 0n
           ? lateFeeAccrued - liquidado.paidMinor - liquidado.waivedMinor
           : 0n
       ),
@@ -415,7 +431,7 @@ export async function readLoanAmortization(
     const allItems = buildItems({
       raw: selectedRaw,
       movements: movementResult.rows as AllocationMovement[],
-      operationalDate: loan.operationalDate,
+      operationalDate: loan.closedOperationalDate ?? loan.operationalDate,
       loanStatus: loan.status,
       productSnapshot: loan.productSnapshot ?? {},
       interestRateDayCount: loan.interestRateDayCount ?? null,

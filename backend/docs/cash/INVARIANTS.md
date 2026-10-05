@@ -52,7 +52,8 @@ altera el cierre ya declarado.
   `cash-payment-link.service.ts:resolvePaymentCashContext`
   (`CASH_SESSION_CLOSED` / `LATE_ADJUSTMENT`); `cash-fund-delivery.service.ts:registerDelivery`
   (`CASH_SESSION_NOT_OPEN`), `registerReturn`; `payment-void.service.ts`
-  (billetes solo si abierta; si no, `cash_post_closure_adjustments`).
+  (compensa billetes originales bajo lock incluso tras cierre si siguen
+  disponibles; además `cash_post_closure_adjustments`, sin reescribir snapshot).
 - Base: **ninguna** valida el estado de la jornada al insertar en
   `cash_movements` o `payments`. La base sí cierra la **fecha**
   (VAULT-INV-002) y congela el snapshot del cierre
@@ -128,14 +129,16 @@ el original `REVERSED`.
 
 Un cobro `CASH` ligado a una jornada lleva `cash_session_id` y
 `cash_register_id` juntos, de la misma sucursal, moneda y responsable;
-cuenta en el esperado de la jornada mientras está `CONFIRMED`; en cajas
-con cajero registra sus billetes recibidos y de cambio; al anularse pasa a
-`VOIDED` (nunca se borra), su asiento se reversa y sus billetes vuelven con
-líneas `PAYMENT_VOID` si la jornada sigue abierta.
+cuenta en el esperado de la jornada mientras está `CONFIRMED`; toda
+gaveta registra billetes recibidos y cambio para `responsible_user_id`,
+también si la opera OWNER sin cajero asignado (ADR-015). Al anularse pasa a
+`VOIDED` (nunca se borra), su asiento se reversa y los billetes originales
+se compensan con `PAYMENT_VOID` si están disponibles, incluso tras cierre.
+Sin desglose, el cobro se rechaza antes del hecho; declarado no crea inventario.
 
 - Servicio: `cash-payment-link.service.ts:resolvePaymentCashContext`;
-  `payment-registration.service.ts` (`CASH_DENOMINATION_REQUIRED` con
-  cajero; líneas `PAYMENT_RECEIVED`/`PAYMENT_CHANGE`);
+  `payment-registration.service.ts` (`CASH_DENOMINATION_REQUIRED` en
+  toda jornada física; líneas `PAYMENT_RECEIVED`/`PAYMENT_CHANGE`);
   `cash.repository.ts:sessionSummary` (solo `status = 'CONFIRMED'`);
   `payment-void.service.ts`.
 - Base: `CHECK payments_cash_session_pair_048`,
@@ -1301,3 +1304,37 @@ posterior vuelve a verse.
 | GAP | — (VAULT-INV-010 cerrado por ADR-007 y migración 119) |
 
 Ver `README.md` → *Change Control* para modificar cualquiera de ellas.
+
+
+## Refuerzo P0-2 de invariantes existentes (schema 145)
+
+- Idempotencia exige contenido monetario idéntico, además de clave idéntica.
+  Movimientos/transferencias distintos fallan con 409; submit guarda clave y
+  huella en el snapshot existente sin reescribir cierres antiguos.
+- El esperado conserva cobros confirmados de un método desactivado; el método
+  deja de admitir cobros nuevos, sin borrar su contribución histórica.
+- Reversar un ingreso manual o cobro no puede producir unidades físicas negativas.
+  Se verifica inventario bajo lock antes de mutar dinero o contabilidad.
+- El replay autorizado no repite apertura, movimiento, cierre ni auditoría.
+  No habilita nuevas operaciones sobre una sesión cerrada.
+
+Pruebas reales y alcance: [CASH_P0_2_AUDIT](CASH_P0_2_AUDIT.md),
+`test/postgres-cash-p0.test.ts`; decisión [ADR-014](adr/ADR-014-replay-y-reconciliacion-operativa.md).
+
+## Evidencia P0-4.1 — custodia del responsable (schema145)
+
+ADR-015 sustituye exclusivamente ADR-002 punto5. CASH-INV-006/008 aplican
+a OWNER y a cajero asignado: `resolvePaymentCashContext` obtiene custodio
+del responsable persistido con lock de jornada; `postPayments` rechaza
+CASH sin recibido antes del INSERT y valida recibido−cambio exacto;
+`addMovement`, `submit` y `disburseCash` exigen evidencia física en toda
+gaveta. El conteo vacío sigue válido para declarado0. `postPaymentVoid`
+compensa originales bajo el mismo lock, sin crear billetes ni refund si
+las denominaciones ya salieron. Snapshot previo permanece inmutable.
+
+`postgres-financial-e2e.test.ts`: rechazo/retry sin efectos, same-key tras
+precondición legítima, recibido/cambio, retiro de cajero concurrente
+rechazado, custodia estable, pago/depósito y pago/cierre serializados,
+historia nominal detectada y cierre bloqueado por el control existente.
+Accounting y sus guardas no cambian; no existe enforcement DB de suma
+global en Caja y esta mejora no afirma haberlo añadido.

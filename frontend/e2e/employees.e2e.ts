@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { openSidebarLink } from './navigation';
 
 /**
@@ -21,10 +22,19 @@ let page: Page;
 
 const main = () => page.getByRole('main');
 
+async function capture(name: string): Promise<void> {
+  const directory = process.env.APP_EMPLOYEE_SCREENSHOT_DIR;
+  if (!directory) return;
+  mkdirSync(directory, { recursive: true });
+  const messages = page.getByRole('button', { name: /^Cerrar mensaje:/ });
+  while (await messages.count()) await messages.first().click();
+  await page.screenshot({ path: resolve(directory, `${name}.png`), fullPage: true });
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ browser }) => {
-  context = await browser.newContext({ storageState: undefined });
+  context = await browser.newContext({ storageState: undefined, colorScheme: 'dark', viewport: { width: 1440, height: 1000 } });
   page = await context.newPage();
   await page.goto('/acceso');
   await page.getByLabel(/Correo electrónico o usuario/i).fill(tenant.username);
@@ -58,12 +68,46 @@ test('el alta guarda y el empleado aparece en la lista', async () => {
   await dialog.getByLabel(/^Nombre/).fill('Ana');
   await dialog.getByLabel(/^Apellido/).fill('Pérez');
   await dialog.getByLabel(/^Cargo/).fill('Cajera');
+  await dialog.getByRole('textbox', { name: 'Documento', exact: true }).fill('00112345678');
+  await expect(dialog.getByRole('textbox', { name: 'Documento', exact: true })).toHaveValue('001-1234567-8');
   await dialog.getByLabel(/Fecha de contratación/).fill('2026-01-15');
   await dialog.getByLabel(/^Salario base/).fill('45000');
+  await expect(dialog.getByLabel(/^Salario base/)).toHaveValue('45,000');
+  await capture('employee-form');
   await dialog.getByRole('button', { name: /Registrar empleado/ }).click();
   await expect(dialog).toBeHidden();
   await expect(main().getByText('Ana Pérez')).toBeVisible();
   await expect(main().getByText('Cajera')).toBeVisible();
+  await expect(main().getByText(/^EMP-\d{4}-0001$/)).toBeVisible();
+});
+
+test('tabla, tarjetas y lista conservan las acciones y recuerdan la vista', async () => {
+  for (const view of ['Tabla', 'Tarjetas', 'Lista']) {
+    await main().getByRole('button', { name: view, exact: true }).click();
+    await expect(main().getByRole('link', { name: 'Ana Pérez', exact: true })).toBeVisible();
+    await expect(main().getByRole('link', { name: 'Ver ficha', exact: true })).toBeVisible();
+    await expect(main().getByRole('button', { name: 'Editar a Ana Pérez', exact: true })).toBeVisible();
+    await capture(`employees-${view.toLowerCase()}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const closeMenu = page.getByRole('button', { name: 'Cerrar menú', exact: true }).and(page.locator('.close-nav'));
+  if (await page.locator('aside.sidebar.mobile-open').count()) await closeMenu.click();
+  await expect(page.locator('aside.sidebar')).not.toBeInViewport();
+  await expect(main().getByRole('link', { name: 'Ver ficha', exact: true })).toBeVisible();
+  await capture('employees-list-mobile');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await main().getByRole('button', { name: 'Editar a Ana Pérez', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Documento', exact: true })).toHaveValue('001-1234567-8');
+  await dialog.getByLabel(/^Departamento/).fill('Operaciones');
+  await dialog.getByRole('button', { name: /Guardar cambios/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(main().getByText('Operaciones', { exact: true })).toBeVisible();
+  await expect(main().getByText(/^EMP-\d{4}-0001$/)).toBeVisible();
+  await openSection(/^Resumen$/);
+  await openSection(/^Empleados$/);
+  await expect(main().getByRole('button', { name: 'Lista', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await main().getByRole('button', { name: 'Tabla', exact: true }).click();
 });
 
 test('el filtro de contratos por vencer no rompe la lista', async () => {
@@ -132,6 +176,16 @@ test('la ficha del empleado abre y separa expediente de sueldo', async () => {
   // El propietario ve sueldos; las pestañas cuelgan del permiso.
   await expect(main().getByText('Salario base')).toBeVisible();
   await expect(main().getByRole('tab', { name: /^Historial/ })).toBeVisible();
+  await expect(main().getByText('001-1234567-8', { exact: true })).toBeVisible();
+  await expect(main().getByRole('heading', { name: 'Expediente laboral' })).toBeVisible();
+  await capture('employee-record');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const closeMenu = page.getByRole('button', { name: 'Cerrar menú', exact: true }).and(page.locator('.close-nav'));
+  if (await page.locator('aside.sidebar.mobile-open').count()) await closeMenu.click();
+  await expect(page.locator('aside.sidebar')).not.toBeInViewport();
+  await expect(main().getByText('001-1234567-8', { exact: true })).toBeVisible();
+  await capture('employee-record-mobile');
+  await page.setViewportSize({ width: 1440, height: 1000 });
 });
 
 test('el historial arranca con el alta y explica de dónde viene', async () => {
@@ -145,6 +199,7 @@ test('cambiar el salario exige motivo y queda en el historial', async () => {
   await main().getByRole('button', { name: /Cambiar salario/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Nuevo salario base/).fill('52000');
+  await expect(dialog.getByLabel(/Nuevo salario base/)).toHaveValue('52,000');
   await dialog.getByLabel(/^Desde/).fill('2026-03-01');
   // Sin motivo no guarda: el historial dejaría de servir para lo que sirve.
   await dialog.getByRole('button', { name: /Guardar salario/ }).click();

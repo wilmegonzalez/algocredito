@@ -1,13 +1,18 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-03**
+**Última actualización: 2026-10-04**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
-- Producto / objetivo estable: **1.3.12**.
+- Financial Core: **FINANCIAL CORE PROTECTED** (SOFT PROTECTED BASELINE).
+  [Política y recertificación](FINANCIAL_CORE_PROTECTED_BASELINE.md);
+  [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
+  Conserva FINANCIAL CORE READY de P0-4.1; no significa READY FOR PRODUCTION.
+
+- Producto / objetivo estable: **1.3.13**.
 - PostgreSQL schema: **145**.
 - Baseline: `database/algocredito_baseline_v145.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
@@ -30,12 +35,24 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | Runner PostgreSQL completo: 408/408, 95 archivos, cero skips, clúster temporal schema 145 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
-| Backend performance | READY | Suite backend 945 passed; 133 skips: 132 raíces PostgreSQL ejecutadas por separado y 1 revisión Dart sin proyecto móvil en su ruta; build TypeScript |
-| Frontend | READY | Suite completa 1092/1092, typecheck app/spec, contrato de entitlements y build producción. Los tres fallos concurrentes previos del menú contable ya no se reproducen; `check:architecture` sigue pendiente por el `any` preexistente en `financial-reporting.models.ts:36`, fuera de suscripciones |
+| Database performance | READY | Runner PostgreSQL completo: 410/410, 95 archivos, cero skips, clúster temporal schema 145 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
+| Backend performance | READY | Suite backend 949 passed; 135 skips: 134 raíces PostgreSQL ejecutadas por separado y 1 revisión Dart sin proyecto móvil en su ruta; build TypeScript |
+| Frontend | READY | Suite completa 1105/1105, typecheck app/spec, contrato de entitlements y build producción. Los tres fallos concurrentes previos del menú contable ya no se reproducen; `check:architecture` sigue pendiente por el `any` preexistente en `financial-reporting.models.ts:36`, fuera del alcance actual |
 | Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
-| Deployment | BLOCKED | 53 scripts PASS, 1 skip billing previo, 2 bloqueados por VM Debian; restore oficial real de fixture schema 145 y Nginx/TLS reales locales pasan. Falta restore de backup operativo, VM/servicios reales y paquete actual desde checkout limpio; paquete existente sólo schema 144. Headers API públicos siguen duplicados, corrección local sin desplegar |
+| Deployment | BLOCKED | Paquete 1.3.12 schema 145 íntegro instalado realmente en Debian 13.7 arm64: install/reboot/rerun idempotente, PostgreSQL 17, Node 24, Nginx/systemd/ClamAV y headers HTTPS sin duplicaciones. El gate incluido falló por acceso a fixtures ClamAV; corrección actual probada aisladamente: 68 PASS. Falta backup operativo con checksum para restore y paquete desde commit limpio que incorpore/probe esta corrección; sin deploy a producción |
 | Sistema AlgoCrédito | READY | Línea funcional validada; certificación operacional de producción BLOCKED |
+
+Empleados (2026-10-04): máscaras de documento e importes compartidas,
+vistas tabla/tarjetas/lista con edición según permiso y ficha con estilos
+canónicos. Altas nuevas usan `EMP-AAAA-0001`, consecutivo por empresa/año de
+registro, serializado dentro de la transacción; códigos anteriores se conservan.
+Schema y baseline continúan en 145. PostgreSQL cubre altas simultáneas, tenant,
+legacy numérico, rollback, bajas, otros años, crecimiento y agotamiento del rango.
+E2E empleados/nómina: 13/13 contra API real y PostgreSQL desechable con rol
+runtime sin BYPASSRLS; alta, edición, tres vistas, escritorio/móvil, ficha,
+historial y salario. La edición ya no exige remuneración en el PATCH; los
+campos salariales se rechazan allí y conservan su acción específica. El
+formulario refleja fallos de API y permite reintentar.
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
 de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).
@@ -89,13 +106,20 @@ pendientes. Matriz A–V, prioridades y deuda UX/DTO:
 [billing-e2e-matrix.md](../backend/docs/integrations/billing-e2e-matrix.md).
 El cierre operacional del 2026-10-03 no modifica billing ni SQL. Pasó la suite
 PostgreSQL completa, backend/frontend, build/typechecks, restore oficial aislado
-con runtime/RLS/ownership y Nginx real con ambos layouts. Se corrigió ownership
-de headers del proxy y el health HTTP 2xx/JSON de status/verify/gate. El paquete
-existente tiene SHA256SUMS válido (4136 = 4048 runtime + 84 deployment + 4 otros),
-pero schema 144; no certifica el checkout actual 145. No hubo commit ni deploy.
-Restore de backup operativo y validación Debian/systemd/ClamAV/TLS del host
-permanecen bloqueados. Informe y dependencias exactas:
-[production-operational-closure.md](../deployment/reports/production-operational-closure.md).
+con runtime/RLS/ownership y Nginx real con ambos layouts. El seguimiento de los
+cuatro P1 verificó el paquete existente 1.3.12 del commit `3d9e2a76f7f7`, schema
+145 (4146 = 4056 runtime + 86 deployment + 4 otros), y lo instaló en una VM
+Debian 13.7 arm64 desde ISO oficial firmada. Pasaron instalación, reboot,
+segunda instalación idempotente, servicios y headers HTTPS reales. El gate
+incluido falló dos probes ClamAV por permisos del directorio temporal; el gate
+actual separa fixtures privados y usa streaming, como el backend. Probado contra
+los servicios reales en una copia aislada: 68 PASS antes/después del rerun; el
+paquete original no fue alterado y aún contiene el gate anterior. La corrección
+necesita release commit autorizado, paquete nuevo y su E2E. Falta dump operativo
+reciente con checksum: los backups de la VM vacía no certifican ese restore.
+Producción no fue modificada. Informes y dependencias exactas:
+[p1-operational-closure-2026-10-03.md](../deployment/reports/p1-operational-closure-2026-10-03.md)
+y [auditoría inicial](../deployment/reports/production-operational-closure.md).
 La migración 141 conserva exactamente su contenido publicado. No se modifica
 una migración ya distribuida para resolver cambios posteriores; esos cambios
 requieren una migración nueva. El árbol local debe preservar su checksum para
@@ -217,3 +241,153 @@ particulares de producción siguen sujetos a preflight y backup previo.
 - `CURRENT_DATE` en vigencias de asignaciones.
 
 No abordarlos salvo petición explícita o umbral documentado superado.
+
+
+## Cierre funcional P0-1 — core de préstamos (2026-10-04)
+
+**READY FOR P0-2** para el alcance local ejecutado; producto 1.3.12,
+schema/baseline 145 sin cambios. Se conserva el core existente. Corregidos
+redondeo flat, cierre con mora, conservación de método/cargos, workout stale,
+reversos dependientes/orden de aplicación, alcance de cartera, estado DEFAULTED,
+lectura de amortización y mora/condonación de préstamos cerrados.
+
+Resultados actuales del cierre: backend 952 PASS (154 skips explicados),
+PostgreSQL completo 429/429 sin skips, frontend 1106/1106, typechecks y builds
+PASS. Verificador de arquitectura frontend FAIL heredado por explicit-any en
+reportes contables; P2 separado, tests/build ejecutados independientemente.
+No se reejecutó E2E navegador completo ni se validó producción.
+
+Los 52 archivos dirty de entrada se verificaron íntegros antes de añadir
+este cierre documental; los cinco docs globales reciben contenido aditivo.
+Sin commit/push/tag/deploy. Los bloqueos operacionales y externos vigentes
+no quedan cerrados por esta validación funcional. Matriz, contratos, archivos
+y riesgos: [P0-1](../backend/docs/LOAN_CORE_P0_AUDIT.md).
+
+
+## Cierre funcional P0-2 — Cobros / Caja (2026-10-04)
+
+**READY FOR P0-3** dentro del alcance local probado. Producto 1.3.12 y
+schema/baseline 145 permanecen. Sin nuevas tablas, motores, endpoints ni
+migraciones. Se conserva íntegro el core endurecido P0-1.
+
+Corregidos: método desactivado omitido de cuadre, reverso manual y de cobro con unidades
+insuficientes, replay monetario distinto, retry de submit, auditoría de
+apertura duplicada, alcance del detalle de transferencia, reportes de
+anulaciones/diferencias y elegibilidad CASH contradictoria.
+
+Backend 952 PASS; PostgreSQL completo 447/447 PASS, cero skips; frontend
+1106/1106; focalizadas 149/149 y 131/131; P0-1 dirigido 21/21; typechecks y
+builds PASS. Los 155 skips del runner unitario backend se explican en
+TESTING (154 PG ejecutados aparte y uno Dart sin proyecto).
+
+El contenido de los 76 archivos de entrada se preserva. Los cinco documentos
+globales solo reciben adiciones; una guarda física se añade a payment-void
+tras reproducir un reverso con billetes gastados. El fuente original P0-1
+permanece íntegro, comprobado al excluir esa adición; los otros 70 archivos
+son idénticos por SHA-256.
+Sin commit/push/tag/deploy. Pendientes operacionales anteriores, E2E externo
+y P2 P0-1 no se cierran por esta validación. Reporte universal de otros
+movimientos y comprobante PDF no préstamo siguen parciales; no se añadieron
+features para completarlos. Inventario, evidencia y límite contable:
+[P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
+
+## Cierre funcional P0-3 — core contable (2026-10-04)
+
+**READY FOR P0-4** dentro del alcance local ejecutado. Producto 1.3.12 y
+schema/baseline 145 permanecen; ninguna migración, tabla, motor o endpoint
+nuevo. Se reutilizó el mayor y se preservaron todos los productores P0-1/P0-2.
+
+Corregidos: mezcla de DOP/USD en Mayor y Diario (incluyendo apertura, saldo
+corrido y paginación), total ambiguo de exportación multimoneda y replay de
+asiento manual con contenido diferente. También se corrigió la carrera
+entre apertura y movimientos del Mayor mediante una única consulta. Consultas legacy aceptan moneda
+opcional resuelta en backend; frontend conserva/rotula la moneda efectiva.
+
+Accounting focalizado 200/200; P0-1 21/21; P0-2 149/149; backend 953 PASS;
+PostgreSQL completo 462/462 en 97 archivos, cero skips; frontend 1108/1108.
+HTTP Accounting: 52 acciones críticas bloqueadas. Roles contables runtime/
+migrator/backup reales, restore sintético oficial, upgrade144→145, deployment,
+typechecks y builds PASS. Skips unitarios: 155 raíces PG ejecutadas aparte
+y una revisión Dart sin proyecto. ShellCheck y E2E externos no ejecutados.
+
+Los 89 archivos de entrada se preservan: cinco documentos globales solo
+reciben adiciones; otros 84 conservan SHA-256. No se tocó fuente financiero
+protegido, HEAD ni schema. Sin commit/push/tag/deploy. Certificación
+operacional de producción y dependencias externas siguen abiertas según su
+evidencia previa, sin reauditoría ni PASS inferido. Informe y límites:
+[P0-3](../backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md).
+
+## Cierre transversal P0-4 — 2026-10-04
+
+**BLOCKED** por un P1 reproducido: Caja permite cobro CASH100 y cierre
+operativo nominal100 del propietario sin cajero asignado, pero inventario
+físico0/control100 impide cierre contable con
+`ACCOUNTING_PERIOD_CLOSE_BLOCKED` / `CASH_RECONCILIATION_MISMATCH`. No se
+relajó esa guarda ni se presentó el nominal como evidencia de billetes.
+
+Corregidos un P0 (abono PRINCIPAL parcial sin allocations persistidas) y un
+P1 (gaveta de cajero asignado con conteo0 no podía cerrar). Cambios mínimos
+en registro de pagos, su lectura histórica y submit Caja; se reutiliza el
+modelo existente.
+Producto1.3.12/schema145 permanecen, sin migración ni frontend nuevo.
+
+P0-1 21/21, P0-2 149/149, P0-3 200/200 PASS. Backend953 PASS con157 skips
+explicados (156 raíces PG habilitadas aparte +1 Dart ausente); frontend1108
+PASS; typechecks/builds/migration integrity/diff check PASS. PostgreSQL
+completo489 tests/98 archivos:487 PASS,2 FAIL,0 SKIP. Ambos FAIL corresponden
+al único escenario P1 y a su contenedor. Financial E2E25 PASS/2 FAIL,0 SKIP.
+No afirmar FINANCIAL CORE READY ni certificación productiva.
+
+Entrada104 archivos dirty preservada; tres fuentes modificadas localmente,
+cinco documentos globales solo reciben adiciones; resto byte idéntico.
+HEAD permanece, sin commit/push/tag/deploy. Historia productiva no auditada
+ni backfilleada. Evidencia, matriz A–Z, pendientes y riesgo eventual:
+[P0-4 canónico](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md).
+
+## Cierre F04-03 — P0-4.1 — 2026-10-04
+
+**FINANCIAL CORE READY** en alcance local probado; **no significa READY FOR
+PRODUCTION**. Reemplaza el BLOCKED financiero del corte P0-4 anterior.
+F04-03 CORREGIDO; P0/P1 financieros demostrados abiertos0/0.
+
+Owner opera su gaveta existente con responsible como custodio inmutable.
+Recibido/cambio real obligatorio para CASH de toda sesión; sin desglose
+422 antes del payment. Movimientos/desembolsos/conteos aplican el mismo
+contrato y void compensa billetes originales disponibles también después
+de cierre, conservando snapshot. Accounting y su reconciliación estricta,
+historia inconsistente, TRANSFER/BANK y core P0 previos se preservan.
+ADR-015 sustituye únicamente la excepción nominal de ADR-002 punto5.
+Frontend reutiliza catálogo/cuadrícula de denominaciones en FULL/QUICK.
+
+P0-1 21/21, P0-2 149/149, P0-3 200/200, Financial E2E31/31 PASS.
+PostgreSQL493/493 en98 archivos,0 FAIL/0 SKIP. Backend953 PASS/157 SKIP
+justificados (156 raíces PG ejecutadas aparte +1 Dart sin proyecto);
+frontend1109/1109. Authorization Loans12/Cash18/Accounting52, typechecks,
+builds producción, migration integrity y git diff --check PASS.
+Arquitectura frontend adicional FAIL heredado explicit-any en reporting
+models (fuente idéntica a HEAD); permanece P2, no se afirma verify PASS.
+
+Producto1.3.12/schema145/HEAD intactos; sin migración ni cambios Accounting,
+workouts o infraestructura.106 archivos de entrada preservados; cambios
+localizados y documentación en auditoría canónica, resto SHA-256 idéntico.
+Historia productiva no auditada ni auto-regularizada. Certificación
+operacional/artefacto limpio/backup real/VM/ClamAV y E2E externos continúan
+pendientes con su evidencia previa. Sin commit/push/tag/deploy.
+[Contrato, cambios y resultados vigentes](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md#v-cierre-f04-03--p0-41).
+
+## Protección documental del Financial Core — 2026-10-04
+
+**FINANCIAL CORE PROTECTED**, por solicitud explícita del usuario. Se conserva
+el corte financiero certificado P0-4.1 y su evidencia; no se modificó código
+financiero, pruebas, SQL ni auditorías P0. Producto1.3.12/schema145 permanecen.
+No se crearon guard scripts, hashes obligatorios ni bloqueos CI/release.
+
+Inventario de archivos/dominios y política canónica enlazados en Línea estable.
+Core y pruebas son NO TOCAR ante prompts genéricos; un cambio necesita
+autorización humana específica, reproducción, cambio mínimo, regresiones
+P0-1/P0-2/P0-3/P0-4 y PostgreSQL completo, documentación y recertificación.
+Los resultados de la sección P0-4.1 son evidencia previa, no suites reejecutadas
+por esta tarea documental. Validación de esta tarea: coherencia del inventario,
+paths/enlaces, preservación de fuentes y `git diff --check`.
+Release commit aún no creado; pendientes operacionales y P2 previos continúan.
+Sin commit/push/tag/deploy; esta política no certifica producción.

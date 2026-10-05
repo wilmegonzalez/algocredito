@@ -362,6 +362,18 @@
         <label class="full">Notas<textarea name="notes" [(ngModel)]="model.notes" placeholder="Comentario opcional…"></textarea></label>
         }
 
+        @if (physicalCashRequired) {
+          <div class="full">
+            <h3>Efectivo recibido</h3>
+            <p>Cuenta los billetes y monedas recibidos. El recibido menos el cambio debe coincidir con el pago.</p>
+            <app-cash-denomination-grid [entries]="receivedCash" [currency]="selectedCurrency" (totalChanged)="physicalCashChanged()" />
+            <h3>Cambio entregado</h3>
+            <app-cash-denomination-grid [entries]="changeCash" [currency]="selectedCurrency" (totalChanged)="physicalCashChanged()" />
+            @if (!physicalCashMatches) {
+              <small class="field-error">Indica las cantidades reales de efectivo recibido y cambio.</small>
+            }
+          </div>
+        }
         @if (!loans.length) {
           <div class="form-error">No hay préstamos activos con saldo pendiente.</div>
         }
@@ -379,7 +391,7 @@
         <button type="button" class="button secondary" (click)="closed.emit()">Cancelar</button>
         <button
           class="button primary"
-          [disabled]="saving || uploadingEvidence || paymentForm.invalid || !amountIsValid || !model.loanId || loadingLoanDetail || !!principalBlockMessage || (model.paymentType === 'PRINCIPAL' && (!selectedLoanDetail || !model.principalStrategy))"
+          [disabled]="(physicalCashRequired && !physicalCashMatches) || saving || uploadingEvidence || paymentForm.invalid || !amountIsValid || !model.loanId || loadingLoanDetail || !!principalBlockMessage || (model.paymentType === 'PRINCIPAL' && (!selectedLoanDetail || !model.principalStrategy))"
         >
           {{ saving ? 'Registrando…' : (model.paymentType === 'PRINCIPAL' ? 'Confirmar abono a capital' : 'Confirmar pago') }}
         </button>

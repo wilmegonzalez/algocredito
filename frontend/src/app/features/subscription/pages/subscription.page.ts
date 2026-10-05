@@ -490,7 +490,7 @@ export class SubscriptionPage implements OnInit {
       return `La cancelación está programada. El acceso se conserva hasta el ${this.formatDate(billing.nextBillingOn ?? null)}.`;
     }
     if (subscription.status === 'TRIALING' && subscription.canWrite) {
-      return `Prueba activa hasta el ${this.formatDate(subscription.trialEndsAt)} · ${subscription.daysRemaining} día${subscription.daysRemaining === 1 ? '' : 's'} restante${subscription.daysRemaining === 1 ? '' : 's'}`;
+      return `Vigente hasta el ${this.formatDate(subscription.trialEndsAt)} · ${subscription.daysRemaining} día${subscription.daysRemaining === 1 ? '' : 's'} restante${subscription.daysRemaining === 1 ? '' : 's'}`;
     }
     if (!subscription.canWrite) {
       if (this.internalAccess) return 'Acceso interno inactivo';

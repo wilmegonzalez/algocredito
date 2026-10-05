@@ -87,6 +87,8 @@ export const employeeCreateSchema = z.object(employeeBody)
   .superRefine(assertContractShape);
 
 export const employeeUpdateSchema = z.object(employeeBody)
+  // La ficha no modifica remuneración; esos campos tienen su propia ruta y permiso.
+  .omit({ baseSalary: true, currency: true, payFrequency: true })
   .strict()
   .superRefine(assertContractShape);
 

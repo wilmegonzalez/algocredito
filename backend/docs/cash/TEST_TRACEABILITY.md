@@ -129,3 +129,26 @@ Sin guarda de base, por diseño y documentado como PARCIAL: CASH-INV-002
 (estado de la jornada), VAULT-INV-003 (trabajo pendiente al cerrar el día),
 ACC-INV-008 (compensatorio al cerrar un expediente). Cerrar cualquiera sigue
 *Change Control* (`README.md`): migración nueva con su verify y prueba por SQL.
+
+
+## Evidencia adicional P0-2 — schema 145
+
+| Protección | Implementación reutilizada/mejorada | Ejecución real |
+|---|---|---|
+| Dinero y método histórico | cash.repository:sessionSummary/dailySummary | postgres-cash-p0: método desactivado, diferencias y ambos tipos de void |
+| Replay con términos idénticos | cash.service:openSession/addMovement/submit; cash-transfers.service:requestTransfer | postgres-cash-p0: conflictos, concurrent submit, apertura y replay después del cierre |
+| Reverso físico seguro | cash.service:reverseMovement, inventario por denominación | postgres-cash-p0: billete gastado rechaza reverso íntegramente |
+| Scope/seguridad | cash-transfers.service:getTransfer, cashRouter/RBAC, RLS/FKs existentes | postgres-cash-p0: IDOR, cross-tenant/FK y 18 acciones HTTP denegadas |
+
+Runner completo: 447/447 PASS, cero skips; P0-1 dirigido: 21/21 PASS.
+La matriz histórica anterior no cambia. Evidencia detallada y límites en
+[CASH_P0_2_AUDIT](CASH_P0_2_AUDIT.md).
+
+## Evidencia P0-4.1 — mismo core y schema145
+
+`postgres-financial-e2e.test.ts` conserva F04-03 habilitado y añade casos
+de owner recibido/cambio, assignment/retiro, pago/depósito y legado nominal.
+Se ejecutan productores y reconciliación reales, no mocks: sesiones,
+allocations/receipt, libro físico, cash control, preflight/cierre, reversos
+y autorización siguen sus contratos existentes. Detalle A–M y resultados
+actualizados en [auditoría canónica P0-4](../FINANCIAL_CORE_P0_4_AUDIT.md#v-cierre-f04-03--p0-41).

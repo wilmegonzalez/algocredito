@@ -39,7 +39,7 @@ import {
   resolveInterestRate
 } from './interest-rate.service.js';
 import { redactedRecord } from '../geolocation/geolocation.service.js';
-import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { isLiveLoanStatus, LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import {
   canAutomaticallyApproveLoan,
   currentTenantPolicy,
@@ -680,6 +680,7 @@ export const getLoansById: RequestHandler = async (req, res, next) => {
         })),
         {
           terms: lateFeeTermsFromLoan(summary.rows[0]),
+          canAccrue: isLiveLoanStatus(summary.rows[0].status),
           operationalDate: summary.rows[0].operationalDate,
           settled: saldadas
         }

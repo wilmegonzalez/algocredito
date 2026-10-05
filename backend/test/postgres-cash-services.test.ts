@@ -499,6 +499,24 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
     assert.equal(await cashierQuantity(f, sessionId, '100.00'), 1);
     assert.equal(await expectedCash(f, sessionId), '210100.00');
 
+    // P0-2: el reverso no puede devolver el billete del cobro si ya salió.
+    const spent = await withBranch(f, () => cashService.addMovement(cashier(f, {
+      movementType: 'OTHER', direction: 'OUTFLOW', category: 'Salida de prueba', amount: 100,
+      reason: 'Billete del cobro utilizado', evidenceUrls: [],
+      denominationLines: [note(f, '100.00', 1)], idempotencyKey: randomUUID()
+    }, { sessionId })));
+    await rejects(invoke(postPaymentVoid, handlerRequest(f, f.ownerId,
+      { reason: 'Intento sin billetes disponibles' }, { id: cashPaymentId })),
+    'CASH_DENOMINATION_INSUFFICIENT_INVENTORY');
+    assert.equal((await q(f, 'SELECT status FROM payments WHERE id=$1', [cashPaymentId])).rows[0].status, 'CONFIRMED');
+    assert.equal((await journal(f, 'payment', cashPaymentId))?.status, 'POSTED');
+    assert.equal((await q(f, `SELECT snapshot->>'status' AS status FROM payment_receipts WHERE payment_id=$1`, [cashPaymentId])).rows[0].status, 'CONFIRMED');
+    assert.equal((await q(f, `SELECT sum(paid_amount)::text AS paid FROM installments WHERE loan_id=$1`, [loanForPayments])).rows[0].paid, '100.00');
+    assert.equal(await cashierQuantity(f, sessionId, '100.00'), 0);
+    await withBranch(f, () => cashService.reverseMovement(owner(f,
+      { reason: 'Devolución del billete antes de anular cobro' }, { movementId: spent.id })));
+    assert.equal(await cashierQuantity(f, sessionId, '100.00'), 1);
+
     // Anulación: el asiento se reversa y el billete sale del inventario.
     const voided = await invoke(postPaymentVoid, handlerRequest(f, f.ownerId, { reason: 'Cobro duplicado' }, { id: cashPaymentId }));
     assert.equal(voided.status, 200, JSON.stringify(voided.body));

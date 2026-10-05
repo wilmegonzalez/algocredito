@@ -76,11 +76,9 @@
             <!-- La prueba no tiene precio, y un «US$ 0.00 / mes» la haría
                  parecer un plan gratuito permanente. -->
             <div class="amount"><strong>Gratis</strong></div>
-            <small>Durante {{ subscription.daysRemaining }}
-              {{ subscription.daysRemaining === 1 ? 'día más' : 'días más' }}</small>
           }
         </div>
-        @if (billingFacts.length) {
+        @if (billingFacts.length && subscription.status !== 'TRIALING') {
           <div class="renewal-facts">
             @for (dato of billingFacts; track dato.label) {
               <div>
@@ -91,104 +89,69 @@
             }
           </div>
         }
-
-        <div class="usage">
-          <!--
-            Los cupos se pintan igual dentro y fuera de la prueba: cambian los
-            números, no la pantalla. Antes fuera de la prueba solo se veían
-            usuarios y préstamos, y clientes o productos se descubrían al
-            chocar con ellos.
-          -->
-          @for (cupo of quotas; track cupo.label) {
-            <div>
-              <span><lucide-icon [img]="icons.CircleGauge" [size]="16" /> {{ cupo.label }}</span>
-              <strong>
-                {{ cupo.used }} <small>/ {{ cupo.limit === null ? '∞' : cupo.limit }}</small>
-              </strong>
-              <div class="usage-line"><i [style.width.%]="usage(cupo.used, cupo.limit)"></i></div>
-              @if (cupo.limit !== null && cupo.used >= cupo.limit) {
-                <small class="usage-detail full">Cupo agotado</small>
+        @if (quotas.length) {
+          <details class="usage-disclosure">
+            <summary>
+              <span>Ver consumo y límites</span>
+              <small>{{ quotas.length }} categorías</small>
+            </summary>
+            <div class="usage">
+              @for (cupo of quotas; track cupo.label) {
+                <div>
+                  <span><lucide-icon [img]="icons.CircleGauge" [size]="16" /> {{ cupo.label }}</span>
+                  <strong>
+                    {{ cupo.used }} <small>/ {{ cupo.limit === null ? '∞' : cupo.limit }}</small>
+                  </strong>
+                  <div class="usage-line"><i [style.width.%]="usage(cupo.used, cupo.limit)"></i></div>
+                  @if (cupo.limit !== null && cupo.used >= cupo.limit) {
+                    <small class="usage-detail full">Cupo agotado</small>
+                  }
+                </div>
               }
             </div>
-          }
-        </div>
+          </details>
+        }
+        @if (subscription.status === 'TRIALING' && !internalAccess) {
+          <a class="button primary trial-plans-link" href="#planes-disponibles">Ver planes disponibles</a>
+        }
       </section>
 
-      <!--
-        Qué pasa a los siete días.
-        
-        La pantalla decía cuántos días quedaban pero no qué venía después, así
-        que había que probarlo para saberlo. Se responden las dos cosas que
-        importan: no se pierde nada, y hasta contratar no se registran cambios.
-      -->
-      <!--
-        Prueba del registro sin nada contratado en AlgoBack. No es un fallo:
-        la cuenta funciona con los cupos de la prueba, y lo que no hay todavía
-        son datos de facturación que mostrar.
-      -->
-      @if (subscription.billingConfirmation === 'PENDING') {
-        <div class="notice info billing-pending" role="status">
-          <strong>Facturación pendiente de confirmar.</strong>
-          Tu cuenta funciona con los cupos de la prueba gratuita. El alta en el
-          sistema de facturación se completa sola; al contratar un plan quedará confirmada.
-        </div>
-      }
       @if (subscription.status === 'TRIALING' && subscription.canWrite) {
-        <section class="trial-notice surface">
-          <span><lucide-icon [img]="icons.CircleGauge" [size]="18" /></span>
-          <div>
-            <strong>Al terminar la prueba</strong>
+        <details class="trial-notice surface">
+          <summary>Al terminar la prueba</summary>
+          <div class="trial-notice-copy">
             <p>
               El {{ formatDate(subscription.trialEndsAt) }} la cuenta pasa a
-              modo de solo consulta: tus clientes, préstamos, pagos y recibos
-              se conservan y se pueden seguir revisando, pero no se registran
-              cambios nuevos hasta contratar un plan. No se borra nada, y al
-              contratar todo sigue donde lo dejaste.
+              modo de solo consulta. Tus clientes, préstamos, pagos y recibos
+              se conservan; no se registran cambios nuevos hasta contratar un plan.
+              No se borra nada y al contratar todo sigue donde lo dejaste.
             </p>
             @if (subscription.minimumPaidPlan) {
-              <small>
-                El plan más económico es {{ subscription.minimumPaidPlan.name }},
-                desde {{ money(subscription.minimumPaidPlan.priceMonthly) }} al mes.
-              </small>
+              <small>El plan más económico es {{ subscription.minimumPaidPlan.name }},
+                desde {{ money(subscription.minimumPaidPlan.priceMonthly) }} al mes.</small>
             }
           </div>
-        </section>
+        </details>
       }
 
       @if (blockedModules.length) {
-        <section class="locked-modules surface">
-          <div class="locked-heading">
-            <span><lucide-icon [img]="icons.Lock" [size]="18" /></span>
-            <div>
-              <strong>No incluido en tu plan actual</strong>
-              <p>
-                Estos módulos siguen en el menú con un candado y puedes
-                entrar a mirarlos con tus propios datos. Lo que no puedes es
-                registrar cambios hasta contratar el plan que los incluye; lo
-                que ya tengas dentro se conserva.
-              </p>
-            </div>
+        <details class="locked-modules surface">
+          <summary>Funciones adicionales <small>{{ blockedModules.length }} módulos</small></summary>
+          <div class="locked-body">
+            <p>Consulta estos módulos con tus datos; para registrar cambios necesitas un plan que los incluya. Lo que ya tienes se conserva.</p>
+            <ul>
+              @for (modulo of blockedModules; track modulo.key) {
+                <li>
+                  <lucide-icon [img]="icons.Lock" [size]="13" />
+                  <span>{{ modulo.label }}</span>
+                  @if (modulo.requiredPlan) { <em>desde {{ modulo.requiredPlan.name }}</em> }
+                </li>
+              }
+            </ul>
           </div>
-          <ul>
-            @for (modulo of blockedModules; track modulo.key) {
-              <li>
-                <lucide-icon [img]="icons.Lock" [size]="13" />
-                <span>{{ modulo.label }}</span>
-                @if (modulo.requiredPlan) {
-                  <em>desde {{ modulo.requiredPlan.name }}</em>
-                }
-              </li>
-            }
-          </ul>
-        </section>
+        </details>
       }
 
-      <!--
-        Método de pago.
-        
-        Va antes de los planes a propósito: quien entra aquí con una factura
-        abierta viene a pagarla, no a comparar precios.
-      -->
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
         @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
@@ -202,9 +165,6 @@
             }
           </div>
         }
-        <app-algoback-payment-methods [billing]="billing"
-          (billingChanged)="refreshBillingOverview()"
-          (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
         @if (billing.canChargeNow) {
           <div class="subscription-actions surface">
             <p>También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.</p>
@@ -228,7 +188,7 @@
       }
 
       @if (!internalAccess) {
-      <div class="section-heading">
+      <div id="planes-disponibles" class="section-heading">
         <div>
           <h2>Planes disponibles</h2>
           <p>{{ algoBackBilling ? 'Precios en USD + ITBIS 18%. AlgoBack cobra en DOP a la tasa del día.' : 'Precios finales en dólares estadounidenses.' }}</p>
@@ -290,7 +250,10 @@
               </p>
             }
             <p>{{ planSummary(plan) }}</p>
-            <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
+            <details class="plan-features">
+              <summary>Ver qué incluye</summary>
+              <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
+            </details>
             @if (algoBackBilling) { <button class="button secondary" type="button"
               [disabled]="billingBusy || plan.code === subscription.planCode || !canSelectPaidPlan"
               [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
@@ -300,5 +263,15 @@
           </article>
         }
       </section>
+      }
+      @if (algoBackBilling; as billing) {
+        @if (!internalAccess) {
+          <details class="payment-disclosure">
+            <summary>Métodos de pago y facturación <small>Administrar tarjetas e historial</small></summary>
+            <app-algoback-payment-methods [billing]="billing"
+              (billingChanged)="refreshBillingOverview()"
+              (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
+          </details>
+        }
       }
     }

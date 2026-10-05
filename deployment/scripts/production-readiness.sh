@@ -25,6 +25,7 @@ PASS_COUNT=0
 WARN_COUNT=0
 FAIL_COUNT=0
 TEMP_ROOT=""
+CLAM_TEST_ROOT=""
 
 usage() {
   cat <<'EOF'
@@ -57,6 +58,7 @@ fail() { printf 'FAIL  %s\n' "$*" >&2; FAIL_COUNT=$((FAIL_COUNT + 1)); }
 cleanup() {
   local status=$?
   [[ -z "$TEMP_ROOT" ]] || rm -rf -- "$TEMP_ROOT"
+  [[ -z "$CLAM_TEST_ROOT" ]] || rm -rf -- "$CLAM_TEST_ROOT"
   unset DATABASE_URL MIGRATION_DATABASE_URL JWT_SECRET REFRESH_TOKEN_PEPPER
   unset MFA_ENCRYPTION_KEY INTERNAL_PLATFORM_CURRENT_SECRET
   unset ALGOBACK_BILLING_API_KEY ALGOBACK_BILLING_HMAC_SECRET
@@ -527,21 +529,27 @@ for family in main daily; do
   fi
 done
 
-clean_file="$TEMP_ROOT/clean.txt"
-eicar_file="$TEMP_ROOT/eicar.txt"
+# Logs/entornos quedan privados de root. Sólo los dos fixtures de escaneo
+# pertenecen a la aplicación; el daemon recibe bytes por streaming, igual
+# que shared/malware-scanner.ts, y no necesita acceso a archivos privados.
+CLAM_TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/$APP_SLUG-clam-gate.XXXXXX")"
+chown "$APP_USER:$APP_GROUP" "$CLAM_TEST_ROOT"
+chmod 0700 "$CLAM_TEST_ROOT"
+clean_file="$CLAM_TEST_ROOT/clean.txt"
+eicar_file="$CLAM_TEST_ROOT/eicar.txt"
 printf 'AlgoCredito production readiness clean file\n' >"$clean_file"
 printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' >"$eicar_file"
 chown "$APP_USER:$APP_GROUP" "$clean_file" "$eicar_file"
 chmod 0600 "$clean_file" "$eicar_file"
 if runuser -u "$APP_USER" -- clamdscan --config-file="$CLAMAV_CONFIG_PATH" \
-   --no-summary "$clean_file" >"$TEMP_ROOT/clam-clean.out" 2>"$TEMP_ROOT/clam-clean.err"; then
+   --stream --no-summary "$clean_file" >"$TEMP_ROOT/clam-clean.out" 2>"$TEMP_ROOT/clam-clean.err"; then
   pass "ClamAV acepta archivo limpio"
 else
   fail "ClamAV no pudo analizar archivo limpio"
 fi
 set +e
 runuser -u "$APP_USER" -- clamdscan --config-file="$CLAMAV_CONFIG_PATH" \
-  --no-summary "$eicar_file" >"$TEMP_ROOT/clam-eicar.out" 2>"$TEMP_ROOT/clam-eicar.err"
+  --stream --no-summary "$eicar_file" >"$TEMP_ROOT/clam-eicar.out" 2>"$TEMP_ROOT/clam-eicar.err"
 eicar_status=$?
 set -e
 if [[ "$eicar_status" -eq 1 ]] \

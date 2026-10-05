@@ -12,6 +12,35 @@ Por eso el vínculo es opcional —`employees.user_id`— y único **por empresa
 Todo lo que cobra cuelga de `employee_id`, nunca de `user_id`: retirarle el
 acceso a alguien no puede mover su historia laboral.
 
+## Código del empleado
+
+Las altas nuevas reciben `EMP-AAAA-0001`, consecutivo por empresa y año de
+registro según la zona horaria de la organización. No lo elige el navegador
+ni depende de una fecha de contratación retroactiva. El backend calcula el
+siguiente número dentro de la transacción del alta, con un advisory lock por
+empresa/año y el `UNIQUE(tenant_id, employee_code)` existente como defensa final.
+Se cuentan también inactivos y bajas; la aplicación no elimina físicamente
+expedientes. Una transacción revertida no consume un número.
+
+Los códigos anteriores y snapshots se conservan; el sufijo hexadecimal legacy
+de diez caracteres se excluye del consecutivo incluso si contiene solo dígitos.
+El consecutivo crece de cuatro a nueve dígitos (máximo 999 999 999 por año);
+agotarlo devuelve `409 EMPLOYEE_CODE_EXHAUSTED`, nunca vuelve a cero. Si se
+introduce eliminación física de empleados deberá revisarse este mecanismo.
+No requiere migración ni cambia el schema 145.
+
+La cédula y el RNC se presentan con guiones; el payload de empleados conserva
+su número sin separadores en altas o al cambiarlo. En edición, un documento
+sin cambios conserva su representación almacenada; no se recanonicaliza la
+historia por formatear la pantalla. Pasaporte y otros documentos conservan letras.
+Los importes usan la directiva compartida `appAmountInput`: separadores en la
+pantalla y valor numérico en el modelo/API.
+
+`PATCH /api/employees/:id` edita el expediente sin exigir `baseSalary`,
+`currency` ni `payFrequency` y rechaza esos campos. El salario conserva su
+ruta específica, permiso, fecha de efecto y motivo. El schema de alta sigue
+exigiendo salario válido; no se relaja la validación de contrato.
+
 ## Las cuatro decisiones que sostienen el módulo
 
 ### 1. Los snapshots
@@ -67,7 +96,20 @@ ley, y en una migración de datos el día que la empresa opera fuera del país.
 
 ## Orden del cálculo
 
-No es casual:
+No es casual. El salario base del empleado corresponde a su frecuencia de
+pago. Antes de calcular, se convierte a la frecuencia del período (12 mensual,
+24 quincenal, 26 catorcenal o 52 semanal, en centavos). Así, un sueldo mensual
+de RD$100 000 genera RD$50 000 de salario ordinario en una quincena completa.
+Los días trabajados, si se declaran, prorratean ese importe del período. La
+copia de `base_salary_snapshot` conserva el salario pactado y la frecuencia
+del empleado queda en `employee_snapshot`; el volante distingue ese salario
+del bruto efectivamente devengado.
+
+Los topes mensuales y tramos progresivos se ajustan a la frecuencia del
+período. Los conceptos fijos y los importes manuales siguen siendo importes
+por ejecución de nómina: no se dividen automáticamente.
+
+El orden restante:
 
 1. Salario ordinario, prorrateado si se declaran días trabajados.
 2. Horas extras, si existe un concepto por hora.

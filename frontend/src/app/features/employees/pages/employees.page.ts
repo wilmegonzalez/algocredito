@@ -10,6 +10,7 @@ import {
   LucideBriefcase as Briefcase,
   LucideCalendarClock as CalendarClock,
   LucidePlus as Plus,
+  LucidePencil as Pencil,
   LucideSearch as Search,
   LucideUsersRound as UsersRound
 } from '@lucide/angular';
@@ -17,6 +18,8 @@ import { IconComponent } from '../../../shared/ui/icon.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { AppDatePipe } from '../../../shared/format/format.pipes';
+import { CollectionViewComponent, readCollectionView, saveCollectionView, type CollectionView } from '../../../shared/ui/collection-view.component';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
@@ -36,7 +39,7 @@ import { ModuleWriteAccessDirective } from '../../../shared/ui/module-write-acce
   imports: [
     CommonModule, FormsModule, RouterLink, IconComponent, PageHeaderComponent,
     PaginationBarComponent, StatusBadgeComponent, EmployeeFormDialogComponent,
-    ModuleWriteAccessDirective
+    ModuleWriteAccessDirective, AppDatePipe, CollectionViewComponent
   ],
   templateUrl: './employees.page.html',
   styleUrl: './employees.page.scss'
@@ -48,7 +51,9 @@ export class EmployeesPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly icons = { Briefcase, CalendarClock, Plus, Search, UsersRound };
+  readonly icons = { Briefcase, CalendarClock, Plus, Pencil, Search, UsersRound };
+  readonly viewStorageKey = 'algocredito.employees.view';
+  listView: CollectionView = 'TABLE';
   readonly statuses = [
     { value: '', label: 'Todos' },
     { value: 'ACTIVE', label: 'Activos' },
@@ -81,10 +86,12 @@ export class EmployeesPage implements OnInit {
   get canSeeSalary(): boolean {
     return this.session.hasPermission('employees.salary.view');
   }
+  get mayEdit(): boolean { return this.session.hasRolePermission('employees.edit'); }
   get currency(): string {
     return this.session.session()?.organization.currency ?? 'DOP';
   }
   ngOnInit(): void {
+    this.listView = readCollectionView(this.viewStorageKey);
     this.searchInput.pipe(
       debounceTime(350),
       takeUntilDestroyed(this.destroyRef)
@@ -158,9 +165,15 @@ export class EmployeesPage implements OnInit {
   }
 
   openEdit(employee: Employee): void {
-    if (!this.session.canWriteModule('employees')) return;
+    if (!this.session.hasPermission('employees.edit') || !this.session.canWriteModule('employees')
+      || employee.status === 'TERMINATED') return;
     this.editing = employee;
     this.showForm = true;
+  }
+
+  setListView(view: CollectionView): void {
+    this.listView = view;
+    saveCollectionView(this.viewStorageKey, view);
   }
 
   onSaved(message: string): void {

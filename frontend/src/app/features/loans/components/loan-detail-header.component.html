@@ -38,7 +38,7 @@
     @if (canDisburse && loan.status === 'READY_FOR_DISBURSEMENT') {
       <button class="button primary" (click)="actionRequested.emit('DISBURSE')">Confirmar desembolso</button>
     }
-    @if (canRegisterPayment && ['DISBURSED', 'ACTIVE'].includes(loan.status) && loan.balance > 0.01) {
+    @if (canRegisterPayment && isLiveLoanStatus(loan.status) && loan.balance > 0) {
       <a class="button primary" routerLink="/pagos" [queryParams]="{ loanId: loan.id }">
         <lucide-icon [img]="icons.HandCoins" [size]="17" /> Registrar pago
       </a>

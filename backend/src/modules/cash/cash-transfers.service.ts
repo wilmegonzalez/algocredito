@@ -129,6 +129,10 @@ export async function getTransfer(req: Request) {
       throw controlled(404, 'CASH_TRANSFER_NOT_FOUND', 'Transferencia no encontrada.');
     }
     assertAuthorizedBranch(req, transfer.sourceBranchId);
+    if (!can(req, 'cash.transfers.view-all')
+      && transfer.senderUserId !== auth.userId && transfer.receiverUserId !== auth.userId) {
+      throw controlled(404, 'CASH_TRANSFER_NOT_FOUND', 'Transferencia no encontrada.');
+    }
     return {
       ...publicTransfer(transfer),
       dispatchedLines: await repository.lines(
@@ -162,6 +166,26 @@ export async function requestTransfer(req: Request) {
     auth.tenantId,
     async (client) => {
       await assertCashModuleEnabled(client, auth.tenantId);
+      // Serialize the existing natural key before rechecking mutable custody.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+        [`cash-transfer:${auth.tenantId}:${auth.userId}:${data.idempotencyKey}`]);
+      const previous = await repository.transferByIdempotencyKey(client, auth.tenantId, auth.userId, data.idempotencyKey);
+      if (previous) {
+        const registerType = ['OFFICER_TO_CASHIER', 'CASHIER_TO_OFFICER'].includes(data.transferType);
+        if (previous.transferType !== data.transferType
+          || previous.sourceBranchId !== data.sourceBranchId || previous.destinationBranchId !== data.destinationBranchId
+          || moneyToMinor(previous.amount) !== moneyToMinor(data.amount)
+          || previous.senderUserId !== (data.transferType === 'VAULT_TO_OFFICER' ? null : data.senderUserId ?? null)
+          || previous.receiverUserId !== (data.receiverUserId ?? null)
+          || previous.cashRegisterId !== (registerType ? data.cashRegisterId ?? null : null)
+          || previous.reason !== data.reason || previous.isExtraordinary !== data.isExtraordinary
+          || previous.extraordinaryReason !== (data.extraordinaryReason ?? null)
+          || JSON.stringify([...previous.evidenceUrls].sort()) !== JSON.stringify([...data.evidenceUrls].sort())) {
+          throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave de transferencia ya pertenece a una operación distinta.');
+        }
+        return { id: previous.id, transferCode: previous.transferCode, status: previous.status,
+          amount: previous.amount, idempotentReplay: true };
+      }
       const operationalDate = await cashRepository.operationalDate(client, auth.tenantId);
       // La moneda la define la sucursal de origen; nadie la elige suelta.
       const branches = await client.query(

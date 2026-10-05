@@ -38,7 +38,15 @@
           </select>
         </label>
         <label>Documento
-          <input name="documentNumber" [(ngModel)]="form.documentNumber" maxlength="40">
+          @if (form.documentType === 'CEDULA') {
+            <input name="documentNumber" [(ngModel)]="form.documentNumber" appInputMask="CEDULA"
+              inputmode="numeric" maxlength="13" placeholder="000-0000000-0">
+          } @else if (form.documentType === 'RNC') {
+            <input name="documentNumber" [(ngModel)]="form.documentNumber" appInputMask="RNC"
+              inputmode="numeric" maxlength="11" placeholder="000-00000-0">
+          } @else {
+            <input name="documentNumber" [(ngModel)]="form.documentNumber" maxlength="40">
+          }
         </label>
         <label>Teléfono
           <input name="phone" [(ngModel)]="form.phone" maxlength="40">
@@ -85,7 +93,8 @@
             <small>El sueldo con el que entra. Después se cambia desde su ficha, con motivo.</small>
           </p>
           <label>Salario base
-            <input name="baseSalary" type="number" min="0" step="0.01" [(ngModel)]="form.baseSalary">
+            <input name="baseSalary" type="text" appAmountInput min="0" [(ngModel)]="form.baseSalary">
+            <small class="muted">Importe correspondiente a la frecuencia de pago seleccionada.</small>
           </label>
           <label>Frecuencia de pago
             <select name="payFrequency" [(ngModel)]="form.payFrequency">

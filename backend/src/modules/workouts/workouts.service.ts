@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { createHash } from 'node:crypto';
-import { generateSchedule } from '../loans/amortization.service.js';
+import { assertSupportedCharges, generateSchedule } from '../loans/amortization.service.js';
 import {
   assignedPortfolioOnly,
   authOf,
@@ -278,17 +278,34 @@ export const postLoanWorkout: RequestHandler = async (req, res, next) => {
     const loanId = uuid.parse(req.params.loanId);
     const data = workoutRequestSchema.parse(req.body);
     const assignedOnly = assignedPortfolioOnly(req);
+    const requestFingerprint = createHash('sha256').update(JSON.stringify([
+      loanId, data.workoutType, data.productId ?? null, data.proposedPrincipal,
+      data.annualInterestRate, data.installmentCount, data.frequency,
+      data.firstPaymentDate, data.capitalizeOverdue, data.gracePeriodDays, data.reason
+    ])).digest('hex');
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       await client.query(
         `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
         [`loan-workout:${auth.tenantId}:${data.idempotencyKey}`]
       );
       const replay = await client.query(
-        `SELECT id, status FROM loan_workouts
-         WHERE tenant_id=$1 AND idempotency_key=$2`,
-        [auth.tenantId, data.idempotencyKey]
+        `SELECT workout.id, workout.status, workout.source_loan_id,
+                workout.proposed_snapshot->>'requestFingerprint' AS fingerprint,
+                ($3::boolean=false OR loan.assigned_to=$4) AS accessible
+           FROM loan_workouts workout
+           JOIN loans loan ON loan.tenant_id=workout.tenant_id AND loan.id=workout.source_loan_id
+         WHERE workout.tenant_id=$1 AND workout.idempotency_key=$2`,
+        [auth.tenantId, data.idempotencyKey, assignedOnly, auth.userId]
       );
-      if (replay.rowCount) return { ...replay.rows[0], replayed: true };
+      if (replay.rowCount) {
+        const previous = replay.rows[0];
+        if (!previous.accessible) return { error: 'NOT_FOUND' } as const;
+        // Sin huella histórica no se puede afirmar que el contenido coincide.
+        if (previous.source_loan_id !== loanId || previous.fingerprint !== requestFingerprint) {
+          return { error: 'IDEMPOTENCY_CONFLICT' } as const;
+        }
+        return { id: previous.id, status: previous.status, replayed: true };
+      }
       const sourceResult = await client.query(
         `${sourceLoanQuery}
          WHERE loan.tenant_id=$1 AND loan.id=$2
@@ -444,7 +461,9 @@ export const postLoanWorkout: RequestHandler = async (req, res, next) => {
       if (proposedPrincipal < minimum || proposedPrincipal > maximum) {
         return { error: 'PRODUCT_LIMIT' } as const;
       }
+      if (productChanged) assertSupportedCharges(productSnapshot.charges);
       const appliedCharges = productChanged
+        // El mismo contrato de cargos que originación/desembolso.
         ? ((productSnapshot.charges ?? []) as Array<{
           name: string;
           kind: 'FIXED' | 'PERCENT';
@@ -473,6 +492,7 @@ export const postLoanWorkout: RequestHandler = async (req, res, next) => {
         chargesAmount
       });
       const proposedSnapshot = {
+        requestFingerprint,
         productId,
         productSnapshot,
         calculationMethod,
@@ -521,6 +541,7 @@ export const postLoanWorkout: RequestHandler = async (req, res, next) => {
     });
     if ('error' in result) {
       const messages = {
+        IDEMPOTENCY_CONFLICT: 'La clave ya se usó con otro contenido o no tiene una huella histórica verificable.',
         NOT_FOUND: 'Préstamo no encontrado o fuera de tu cartera.',
         STATUS: 'Solo préstamos desembolsados pueden reestructurarse o refinanciarse.',
         ACTIVE_WORKOUT: 'Ya existe una operación pendiente para este préstamo.',
@@ -679,8 +700,9 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
            ON source.tenant_id=workout.tenant_id
           AND source.id=workout.source_loan_id
          WHERE workout.tenant_id=$1 AND workout.id=$2
+           AND ($3::boolean=false OR source.assigned_to=$4)
          FOR UPDATE OF workout, source`,
-        [auth.tenantId, workoutId]
+        [auth.tenantId, workoutId, assignedPortfolioOnly(req), auth.userId]
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       const workout = current.rows[0];
@@ -702,6 +724,43 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
       if (await isChargedOff(client, auth.tenantId, workout.source_loan_id)) {
         return { error: 'CHARGED_OFF' } as const;
       }
+      // Leer agregados DESPUÉS de adquirir el lock: la instantánea de la
+      // consulta que esperó el lock puede preceder a un cobro concurrente.
+      const fresh = await client.query(
+        `SELECT source.principal::text AS principal,
+                source.annual_interest_rate::text AS rate,
+                source.total_interest::text AS interest,
+                source.total_payable::text AS payable,
+                source.installment_count AS count, source.frequency,
+                source.calculation_method AS method,
+                ${loanBalanceSql('source')}::text AS balance,
+                (source.principal-COALESCE((
+                  SELECT SUM(allocation.principal_amount) FROM payment_allocations allocation
+                  JOIN payments payment ON payment.tenant_id=allocation.tenant_id AND payment.id=allocation.payment_id
+                  WHERE payment.tenant_id=source.tenant_id AND payment.loan_id=source.id AND payment.status='CONFIRMED'
+                ),0))::text AS principal_outstanding
+           FROM loans source WHERE source.tenant_id=$1 AND source.id=$2`,
+        [auth.tenantId, workout.source_loan_id]
+      );
+      const currentSource = fresh.rows[0];
+      const approvedSource = workout.previous_snapshot as Record<string, any>;
+      const changed = moneyToMinor(currentSource.balance) !== moneyToMinor(approvedSource.outstanding)
+        || moneyToMinor(currentSource.principal) !== moneyToMinor(approvedSource.principal)
+        || moneyToMinor(currentSource.interest) !== moneyToMinor(approvedSource.total_interest)
+        || moneyToMinor(currentSource.payable) !== moneyToMinor(approvedSource.total_payable)
+        || Number(currentSource.rate) !== Number(approvedSource.annual_interest_rate)
+        || currentSource.count !== approvedSource.installment_count
+        || currentSource.frequency !== approvedSource.frequency
+        || currentSource.method !== approvedSource.calculation_method;
+      if (changed) {
+        await client.query(`UPDATE loan_workouts SET status='CANCELED' WHERE tenant_id=$1 AND id=$2`,
+          [auth.tenantId, workoutId]);
+        await audit(client, auth.tenantId, auth.userId, 'LOAN_WORKOUT_CANCELED', 'loan', workout.source_loan_id,
+          { workoutId, previousStatus: workout.status, newStatus: 'CANCELED', reason: 'SOURCE_CHANGED',
+            approvedBalance: approvedSource.outstanding, currentBalance: currentSource.balance });
+        return { error: 'SOURCE_CHANGED' } as const;
+      }
+      workout.old_outstanding = currentSource.principal_outstanding;
       const policy = await policyFor(client, auth.tenantId);
       const operational = await client.query(
         `SELECT (CURRENT_TIMESTAMP AT TIME ZONE $1)::date::text AS value`,
@@ -901,7 +960,7 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
       await client.query(
         `UPDATE loan_workouts
          SET status='APPLIED', resulting_loan_id=$3,
-             applied_by=$4, applied_at=CURRENT_TIMESTAMP
+             applied_by=$4, applied_at=clock_timestamp()
          WHERE tenant_id=$1 AND id=$2`,
         [auth.tenantId, workoutId, newLoan.id, auth.userId]
       );
@@ -932,8 +991,11 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
     });
     if ('error' in result) {
       res.status(result.error === 'NOT_FOUND' ? 404 : 409).json({
+        code: result.error,
         message: result.error === 'NOT_FOUND'
           ? 'Operación no encontrada.'
+          : result.error === 'SOURCE_CHANGED'
+            ? 'El préstamo cambió después de la solicitud. La operación se anuló; solicita y aprueba una nueva con el saldo actual.'
           : result.error === 'SOURCE_STATUS'
             ? 'Préstamo original ya no puede sustituirse.'
             : result.error === 'CHARGED_OFF'

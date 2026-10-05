@@ -11,6 +11,7 @@ import {
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import type { LoanDetail } from '../models/loans.models';
+import { isLiveLoanStatus } from '../../../shared/utils/loan-status';
 
 export type LoanHeaderAction = 'EDIT' | 'REJECT' | 'APPROVE' | 'DISBURSE';
 
@@ -35,6 +36,7 @@ export class LoanDetailHeaderComponent {
   @Output() readonly actionRequested = new EventEmitter<LoanHeaderAction>();
 
   readonly icons = { ArrowLeft, HandCoins, PenLine, ShieldCheck };
+  readonly isLiveLoanStatus = isLiveLoanStatus;
 
   dateOnly(value?: string | null): string {
     if (!value) return '—';

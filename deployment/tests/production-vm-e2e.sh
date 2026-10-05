@@ -8,17 +8,19 @@ ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 DEBIAN_VERSION=""
 VM_HOSTNAME=""
 KEEP=false
+PACKAGE_ARCHIVE=""
 CACHE_ROOT="${PRODUCTION_E2E_CACHE:-$ROOT/.cache/production-readiness}"
 WORK=""
 QEMU_PID=""
 SSH_PORT=""
 
 usage() {
-  echo "Uso: $0 --debian 12|13 [--hostname NOMBRE] [--keep]"
+  echo "Uso: $0 --debian 12|13 --package PAQUETE.tar.gz [--hostname NOMBRE] [--keep]"
 }
 while (($#)); do
   case "$1" in
     --debian) DEBIAN_VERSION="${2:-}"; shift 2 ;;
+    --package) [[ $# -ge 2 ]] || { usage >&2; exit 64; }; PACKAGE_ARCHIVE="$2"; shift 2 ;;
     --hostname) VM_HOSTNAME="${2:-}"; shift 2 ;;
     --keep) KEEP=true; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -29,9 +31,35 @@ done
   || { usage >&2; exit 64; }
 VM_HOSTNAME="${VM_HOSTNAME:-algocredito-debian-$DEBIAN_VERSION.example.test}"
 [[ "$VM_HOSTNAME" =~ ^[a-z0-9.-]+$ ]] || { echo "Hostname inválido." >&2; exit 64; }
+[[ -f "$PACKAGE_ARCHIVE" && -f "$PACKAGE_ARCHIVE.sha256" ]] \
+  || { echo "Se requiere paquete sellado y checksum externo; no se instalan fuentes." >&2; exit 66; }
+PACKAGE_ARCHIVE="$(cd "$(dirname "$PACKAGE_ARCHIVE")" && pwd)/$(basename "$PACKAGE_ARCHIVE")"
+# Verifica el mismo artefacto que recibirá el instalador, antes de crear la VM.
+source "$ROOT/deployment/scripts/lib/package.sh"
+PACKAGE_CHECK="$(mktemp -d "${TMPDIR:-/tmp}/algocredito-vm-package.XXXXXX")"
+if ! PACKAGE_ROOT="$(app_package_extract "$PACKAGE_ARCHIVE" "$PACKAGE_CHECK/extracted")" \
+  || ! app_package_verify "$PACKAGE_ROOT"; then
+  rm -rf -- "$PACKAGE_CHECK"
+  exit 65
+fi
+PACKAGE_NAME="$(basename "$PACKAGE_ROOT")"
+if [[ "$(basename "$PACKAGE_ARCHIVE")" != "$PACKAGE_NAME.tar.gz" ]] \
+  || ! python3 - "$PACKAGE_ROOT/RELEASE.json" <<'PY'
+import json, re, sys
+manifest = json.load(open(sys.argv[1]))
+assert manifest.get('gitDirty') is False, 'El release debe proceder de un checkout limpio'
+assert re.fullmatch(r'[0-9a-f]{40}', manifest.get('gitCommit', '')), 'Commit exacto ausente'
+assert manifest.get('builtAt'), 'builtAt ausente'
+PY
+then
+  rm -rf -- "$PACKAGE_CHECK"
+  echo "Se requiere un release reproducible con nombre, commit y builtAt válidos." >&2
+  exit 65
+fi
+rm -rf -- "$PACKAGE_CHECK"
 
 for command_name in qemu-system-x86_64 qemu-img cloud-localds curl gpgv \
-  ssh ssh-keygen tar sha512sum; do
+  ssh scp ssh-keygen tar sha512sum python3; do
   command -v "$command_name" >/dev/null \
     || { echo "Falta herramienta host: $command_name" >&2; exit 69; }
 done
@@ -165,26 +193,26 @@ wait_for_ssh || { echo "VM no aceptó SSH." >&2; exit 1; }
 ssh "${ssh_options[@]}" e2e@127.0.0.1 \
   'cloud-init status --wait >/dev/null && sudo test -f /etc/algocredito-production-e2e'
 
-# Artefacto explícito: solo fuentes autoritativas. Se copia antes de ejecutar
-# cualquier fase del instalador; carpetas legacy nunca llegan a la VM.
-tar -C "$ROOT" -czf "$WORK/algocredito-install-source.tar.gz" \
-  --exclude='*/node_modules' --exclude='*/dist' --exclude='*/.angular' \
-  --exclude='.DS_Store' \
-  deployment backend frontend \
-  database AGENTS.md
-scp "${scp_options[@]}" "$WORK/algocredito-install-source.tar.gz" \
-  e2e@127.0.0.1:/tmp/algocredito-install-source.tar.gz
+# Transfiere el archivo original, sin construir ni alterar el release.
+scp "${scp_options[@]}" "$PACKAGE_ARCHIVE" "$PACKAGE_ARCHIVE.sha256" \
+  "$ROOT/deployment/scripts/lib/package.sh" \
+  "$SCRIPT_DIR/production-install-guest.test.sh" \
+  e2e@127.0.0.1:/tmp/
 ssh "${ssh_options[@]}" e2e@127.0.0.1 \
-  'sudo install -d -m 0755 /opt/algocredito-source && sudo tar -xzf /tmp/algocredito-install-source.tar.gz -C /opt/algocredito-source && rm -f /tmp/algocredito-install-source.tar.gz'
+  'sudo install -d -m 0700 /root/algocredito-e2e && sudo install -m 0700 /tmp/production-install-guest.test.sh /root/algocredito-e2e/production-install-guest.test.sh'
 
-remote_test=/opt/algocredito-source/deployment/tests/production-install-guest.test.sh
+remote_test=/root/algocredito-e2e/production-install-guest.test.sh
 run_guest() {
   local phase="$1"
   ssh "${ssh_options[@]}" e2e@127.0.0.1 \
-    "sudo PRODUCTION_E2E_HOSTNAME='$VM_HOSTNAME' PRODUCTION_E2E_DOMAIN='$VM_HOSTNAME' '$remote_test' '$phase'" \
+    "sudo PRODUCTION_E2E_HOSTNAME='$VM_HOSTNAME' PRODUCTION_E2E_DOMAIN='$VM_HOSTNAME' PRODUCTION_E2E_SOURCE_ROOT='/opt/algocredito-e2e-package/$PACKAGE_NAME' bash '$remote_test' '$phase'" \
     | tee "$WORK/guest-$phase.log"
 }
 run_guest prepare
+# UFW prepara Python como dependencia. La imagen base no tiene por qué
+# incluirlo antes; la verificación del archivo sellado sigue siendo obligatoria.
+ssh "${ssh_options[@]}" e2e@127.0.0.1 \
+  "sudo bash -c 'source /tmp/package.sh; package_root=\$(app_package_extract /tmp/$(basename "$PACKAGE_ARCHIVE") /opt/algocredito-e2e-package); app_package_verify \"\$package_root\"'"
 run_guest install
 
 ssh "${ssh_options[@]}" e2e@127.0.0.1 'sudo systemctl reboot' >/dev/null 2>&1 || true

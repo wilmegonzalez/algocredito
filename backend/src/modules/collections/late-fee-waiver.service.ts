@@ -16,6 +16,7 @@ import {
 import { collectionsRepository as repository } from './collections.repository.js';
 import { lateFeeWaiverSchema } from './collections.schemas.js';
 import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
+import { isLiveLoanStatus } from '../../shared/loan-status.js';
 
 /**
  * Condonar mora de una cuota.
@@ -42,7 +43,7 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
       const operationalDate = dateInTimeZone(new Date(), policy.timezone);
 
       const loanResult = await client.query(
-        `SELECT loan.id, loan.currency, loan.loan_number AS "loanNumber",
+        `SELECT loan.id, loan.currency, loan.loan_number AS "loanNumber", loan.status::text AS status,
                 loan.product_snapshot AS "productSnapshot",
                 loan.interest_rate_day_count AS "interestRateDayCount"
            FROM loans AS loan
@@ -66,6 +67,7 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
         [auth.tenantId, data.idempotencyKey]
       );
       if (repetida.rowCount) return { error: 'REPLAYED' } as const;
+      if (!isLiveLoanStatus(loan.status)) return { error: 'LOAN_NOT_LIVE' } as const;
 
       const installments = await client.query(
         `SELECT cuota.id, cuota.installment_number AS "installmentNumber",
@@ -163,6 +165,7 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
     }
     const mensajes: Record<string, string> = {
       LOAN_NOT_FOUND: 'Préstamo no encontrado o no asignado.',
+      LOAN_NOT_LIVE: 'El préstamo está cerrado y no admite nuevas condonaciones.',
       INSTALLMENT_NOT_FOUND: 'La cuota no pertenece a este préstamo.',
       NO_LATE_FEE: 'Esa cuota no tiene mora pendiente.',
       AMOUNT_ABOVE_OUTSTANDING:
@@ -173,8 +176,8 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
     const estado = outcome.error === 'LOAN_NOT_FOUND'
       || outcome.error === 'INSTALLMENT_NOT_FOUND'
       ? 404
-      : outcome.error === 'REPLAYED' ? 409 : 422;
-    res.status(estado).json({ message: mensajes[outcome.error] });
+      : ['REPLAYED', 'LOAN_NOT_LIVE'].includes(outcome.error) ? 409 : 422;
+    res.status(estado).json({ code: outcome.error, message: mensajes[outcome.error] });
   } catch (error) {
     next(error);
   }

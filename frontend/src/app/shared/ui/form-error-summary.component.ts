@@ -9,6 +9,7 @@ import { shouldShowSummary } from '../utils/form-validation';
 @Component({
   selector: 'app-form-error-summary',
   standalone: true,
+  host: { '[style.display]': "visible ? 'block' : 'none'", '[style.grid-column]': "'1 / -1'" },
   template: `
     @if (visible) {
       <div class="form-error-summary" role="alert" aria-live="assertive">

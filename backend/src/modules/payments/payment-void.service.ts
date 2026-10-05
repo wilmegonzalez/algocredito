@@ -31,7 +31,7 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
         `SELECT p.id, p.loan_id, p.status, p.amount::text, p.currency,
                 p.method, p.cash_register_id,
                 p.receipt_number, p.created_at::text AS created_at, p.cash_session_id,
-                p.collection_branch_id, l.loan_number
+                p.collection_branch_id, l.loan_number, l.status AS loan_status
          FROM payments p
          JOIN loans l
            ON l.tenant_id = p.tenant_id
@@ -45,6 +45,22 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
       if (!paymentResult.rowCount) return { error: 'NOT_FOUND' } as const;
       const payment = paymentResult.rows[0];
       if (payment.status === 'VOIDED') return { error: 'ALREADY_VOIDED' } as const;
+      // Restaurar un snapshot previo no puede reabrir un préstamo sustituido.
+      if (!['DISBURSED', 'ACTIVE', 'DEFAULTED', 'PAID'].includes(payment.loan_status)) {
+        return { error: 'LATER_OPERATION' } as const;
+      }
+      const laterOperation = await client.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM loan_interest_rate_changes
+            WHERE tenant_id=$1 AND loan_id=$2 AND applied_at >= $3::timestamptz
+         ) OR EXISTS (
+           SELECT 1 FROM loan_charge_offs
+            WHERE tenant_id=$1 AND loan_id=$2 AND status='APPLIED'
+              AND decided_at >= $3::timestamptz
+         ) AS found`,
+        [auth.tenantId, payment.loan_id, payment.created_at]
+      );
+      if (laterOperation.rows[0].found) return { error: 'LATER_OPERATION' } as const;
 
       /*
        * `created_at` viaja como texto: convertido a Date pierde los
@@ -128,7 +144,7 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
          * denominación del cierre reclamaría billetes que ya se devolvieron.
          * Nunca se borra la anotación original: entra el reverso.
          */
-        if (session && ['OPEN', 'REOPENED'].includes(session.status)) {
+        if (session) {
           const anotadas = await client.query(
             `SELECT denomination_id AS "denominationId", direction, quantity
                FROM cash_denomination_movements
@@ -136,6 +152,22 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
                 AND source_id = $2`,
             [auth.tenantId, paymentId]
           );
+          // Check the net compensating inventory under the existing session lock.
+          // Change returned by the void offsets received notes of the same denomination.
+          const returnedUnits = new Map<string, number>();
+          for (const line of anotadas.rows) {
+            const delta = Number(line.quantity) * (line.direction === 'IN' ? 1 : -1);
+            returnedUnits.set(line.denominationId, (returnedUnits.get(line.denominationId) ?? 0) + delta);
+          }
+          for (const [denominationId, quantity] of returnedUnits) {
+            const available = await denominationRepository.expectedQuantityForDenomination(
+              client, auth.tenantId, session.id, denominationId
+            );
+            if (quantity > available) {
+              throw { status: 422, code: 'CASH_DENOMINATION_INSUFFICIENT_INVENTORY',
+                message: 'No hay suficientes unidades en caja para devolver las denominaciones del cobro.' };
+            }
+          }
           for (const direction of ['IN', 'OUT'] as const) {
             const lines = anotadas.rows
               .filter((line: any) => line.direction === direction)
@@ -151,7 +183,7 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
               direction: direction === 'IN' ? 'OUT' : 'IN',
               sourceType: 'PAYMENT_VOID',
               sourceId: paymentId,
-              operationalDate: String(session.operational_date).slice(0, 10),
+              operationalDate,
               actorId: auth.userId,
               lines
             });
@@ -266,6 +298,11 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
           status: 409,
           code: 'PAYMENT_HAS_LATER_DEPENDENCIES',
           message: 'Existen pagos posteriores. Anúlalos primero, desde el más reciente.'
+        },
+        LATER_OPERATION: {
+          status: 409,
+          code: 'PAYMENT_HAS_LATER_DEPENDENCIES',
+          message: 'Una operación posterior modificó el préstamo. No se puede restaurar el calendario previo con este reverso.'
         },
         SNAPSHOT_MISSING: {
           status: 409,

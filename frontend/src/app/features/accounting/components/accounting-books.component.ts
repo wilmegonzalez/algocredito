@@ -133,8 +133,9 @@ export class AccountingBooksComponent implements OnInit {
 
   // --- Libro mayor ---------------------------------------------------------------
 
-  openLedger(accountId: string): void {
+  openLedger(accountId: string, currency?: string): void {
     this.entry.set(null);
+    if (currency) this.currency.set(currency);
     this.ledgerAccountId.set(accountId);
     this.view.set('MAYOR');
     this.loadLedger();
@@ -142,7 +143,8 @@ export class AccountingBooksComponent implements OnInit {
 
   loadLedger(): void {
     if (!this.ledgerAccountId() || !this.from() || !this.to()) return;
-    this.request(this.api.generalLedger({ accountId: this.ledgerAccountId(), from: this.from(), to: this.to() }),
+    this.request(this.api.generalLedger({ accountId: this.ledgerAccountId(), from: this.from(), to: this.to(),
+      currency: this.currency() ?? undefined }),
       (ledger) => this.ledger.set(ledger));
   }
 
@@ -151,7 +153,8 @@ export class AccountingBooksComponent implements OnInit {
   loadBook(page: number): void {
     if (!this.from() || !this.to()) return;
     this.bookPage.set(page);
-    this.request(this.api.journalBook({ from: this.from(), to: this.to(), page, limit: 50 }), (book) => this.book.set(book));
+    this.request(this.api.journalBook({ from: this.from(), to: this.to(), page, limit: 50,
+      currency: this.currency() ?? undefined }), (book) => this.book.set(book));
   }
 
   // --- Asiento --------------------------------------------------------------------

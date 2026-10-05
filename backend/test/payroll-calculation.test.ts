@@ -4,6 +4,8 @@ import {
   calculatePayrollItem,
   itemAmountsText,
   ordinarySalaryMinor,
+  periodsPerYear,
+  salaryForPeriodMinor,
   type PayrollConcept
 } from '../src/modules/payroll/payroll-calculation.js';
 import { minorToMoneyText } from '../src/shared/money.js';
@@ -37,6 +39,35 @@ test('sin conceptos, el neto es el salario ordinario', () => {
   assert.equal(minorToMoneyText(result.netMinor), '45000.00');
   assert.equal(result.lines.length, 1);
   assert.equal(result.lines[0]!.code, 'BASE_SALARY');
+});
+
+test('una quincena paga la mitad del salario mensual y calcula retenciones sobre esa mitad', () => {
+  const periodSalary = salaryForPeriodMinor('100000.00', 'MONTHLY', 'BIWEEKLY');
+  assert.equal(minorToMoneyText(periodSalary), '50000.00');
+  const result = calculatePayrollItem({
+    baseSalary: minorToMoneyText(periodSalary),
+    periodsPerYear: periodsPerYear('BIWEEKLY'),
+    concepts: [concept({
+      kind: 'DEDUCTION', calculation: 'PERCENT_OF_BASE',
+      code: 'RET', label: 'Retención', value: '3.04'
+    })]
+  });
+  assert.equal(minorToMoneyText(result.grossMinor), '50000.00');
+  assert.equal(minorToMoneyText(result.deductionsMinor), '1520.00');
+  assert.equal(minorToMoneyText(result.netMinor), '48480.00');
+});
+
+test('convierte entre frecuencias sin perder centavos y después prorratea días', () => {
+  assert.equal(minorToMoneyText(salaryForPeriodMinor('50000.00', 'BIWEEKLY', 'MONTHLY')), '100000.00');
+  assert.equal(minorToMoneyText(salaryForPeriodMinor('100000.00', 'MONTHLY', 'FORTNIGHTLY')), '46153.85');
+  assert.equal(minorToMoneyText(salaryForPeriodMinor('100000.00', 'MONTHLY', 'WEEKLY')), '23076.92');
+  assert.equal(minorToMoneyText(salaryForPeriodMinor('100000.01', 'BIWEEKLY', 'BIWEEKLY')), '100000.01');
+  const halfWorked = calculatePayrollItem({
+    baseSalary: minorToMoneyText(salaryForPeriodMinor('100000.00', 'MONTHLY', 'BIWEEKLY')),
+    workedDays: { worked: '7.5', total: '15' },
+    concepts: []
+  });
+  assert.equal(minorToMoneyText(halfWorked.grossMinor), '25000.00');
 });
 
 test('un porcentaje que en punto flotante se iría de centavo sale exacto', () => {

@@ -290,6 +290,7 @@ export async function journalBook(
     branchId: string | null;
     from: string;
     to: string;
+    currency: string;
     entryType?: string;
     sourceModule?: string;
     offset: number;
@@ -307,11 +308,12 @@ export async function journalBook(
         AND asiento.operational_date BETWEEN $3::date AND $4::date
         AND ($5::varchar IS NULL OR asiento.entry_type = $5)
         AND ($6::varchar IS NULL OR asiento.source_module = $6)
+        AND asiento.currency = $9
       ORDER BY asiento.operational_date, asiento.entry_number
       OFFSET $7 LIMIT $8`,
     [
       input.tenantId, input.branchId, input.from, input.to, input.entryType ?? null,
-      input.sourceModule ?? null, input.offset, input.limit
+      input.sourceModule ?? null, input.offset, input.limit, input.currency
     ]
   );
   const totals = await client.query(
@@ -325,8 +327,9 @@ export async function journalBook(
         AND ($2::uuid IS NULL OR asiento.branch_id = $2)
         AND asiento.operational_date BETWEEN $3::date AND $4::date
         AND ($5::varchar IS NULL OR asiento.entry_type = $5)
-        AND ($6::varchar IS NULL OR asiento.source_module = $6)`,
-    [input.tenantId, input.branchId, input.from, input.to, input.entryType ?? null, input.sourceModule ?? null]
+        AND ($6::varchar IS NULL OR asiento.source_module = $6)
+        AND asiento.currency = $7`,
+    [input.tenantId, input.branchId, input.from, input.to, input.entryType ?? null, input.sourceModule ?? null, input.currency]
   );
   const ids = entries.rows.map((row) => row.id as string);
   const lineRows = ids.length

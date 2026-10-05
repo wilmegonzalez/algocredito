@@ -27,4 +27,12 @@ describe('siguiente paso de un préstamo', () => {
     expect(loanWorkflow({ id: 'l1', status: 'ACTIVE', balance: 100 }, can).action?.query).toEqual({ loanId: 'l1' });
     expect(loanWorkflow({ id: 'l1', status: 'PAID' }, can).action).toBeNull();
   });
+
+  it('permite cobrar el último centavo y respeta el permiso', () => {
+    expect(loanWorkflow({ id: 'l1', status: 'ACTIVE', balance: 0.01 }, can).action?.query)
+      .toEqual({ loanId: 'l1' });
+    expect(loanWorkflow({ id: 'l1', status: 'ACTIVE', balance: 0 }, can).action).toBeNull();
+    expect(loanWorkflow({ id: 'l1', status: 'ACTIVE', balance: 0.01 },
+      { ...can, canRegisterPayment: false }).action).toBeNull();
+  });
 });

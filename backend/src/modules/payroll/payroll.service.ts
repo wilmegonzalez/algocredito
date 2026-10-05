@@ -28,8 +28,11 @@ import {
 } from './payroll.repository.js';
 import {
   calculatePayrollItem,
+  periodsPerYear,
+  salaryForPeriodMinor,
   type AdvanceDeduction,
-  type ManualLine
+  type ManualLine,
+  type PayFrequency
 } from './payroll-calculation.js';
 import {
   allowedActions,
@@ -377,8 +380,14 @@ async function calculatePeriod(
     const manualLines: ManualLine[] = (adjustment?.manualLines ?? []).map(
       (line) => ({ ...line, amount: line.amount.toFixed(2) })
     );
+    const periodFrequency = period['payFrequency'] as PayFrequency;
     const calculated = calculatePayrollItem({
-      baseSalary: employee['baseSalary'] as string,
+      baseSalary: minorToMoneyText(salaryForPeriodMinor(
+        employee['baseSalary'] as string,
+        employee['payFrequency'] as PayFrequency,
+        periodFrequency
+      )),
+      periodsPerYear: periodsPerYear(periodFrequency),
       workedDays: adjustment && adjustment.workedDays !== ''
         ? { worked: String(adjustment.workedDays), total: String(periodDays) }
         : null,

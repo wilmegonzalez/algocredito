@@ -78,7 +78,7 @@ export function createPayslipPdf(data: PayslipData): Buffer {
     lines.push(`Documento: ${data.employee.documentNumber}`);
   }
   lines.push('');
-  lines.push(row('Salario base del período', money(data.baseSalary, currency)));
+  lines.push(row('Salario base contratado', money(data.baseSalary, currency)));
   if (data.workedDays !== null) {
     lines.push(row('Días trabajados', String(data.workedDays)));
   }

@@ -95,3 +95,22 @@ confirmados posteriores.
 Cronogramas anteriores a la captura de snapshots no pueden reconstruirse con
 datos inexistentes. En esos préstamos, la vista original se identifica
 honestamente como coincidente con el cronograma vigente.
+
+
+## Endurecimiento P0-1 (2026-10-04)
+
+En EXECUTION, `paidAmount` y `remainingAmount` expresan pagos/saldo del
+calendario; la mora cobrada va en `paidLateFee`, sin reducir la cuota.
+Movimientos conservan el efectivo completo y sus componentes originales.
+El cálculo diario usa el historial de abonos al calendario para conservar la
+base de cada día. La mora causada histórica no cae por debajo de lo cobrado
+más lo condonado cuando el saldo se cierra; la exigible permanece en cero.
+
+El origen sustituido conserva su cuadro e historial, con fecha de corte
+operativa del workout aplicado para el devengo presentado. Un cerrado no
+anuncia mora exigible nueva. Los snapshots de ejecución se ordenan por la
+aplicación real de nuevos cobros bajo el lock, no por inicio de transacción.
+
+Recálculos de abono a capital o tasa trasladan cargos pendientes y mantienen
+método del préstamo. No se agrega cálculo nuevo de liquidación por días.
+Pruebas y límites: [LOAN_CORE_P0_AUDIT.md](LOAN_CORE_P0_AUDIT.md).

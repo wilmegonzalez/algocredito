@@ -25,3 +25,17 @@ marca como reemplazado con el enlace.
 Formato de cada ADR: **Contexto** · **Decisión** · **Consecuencias** ·
 **Invariantes** · **Evidencia** (migraciones, código, tests). Numeración
 continua; el siguiente es ADR-014.
+
+
+## Adición P0-2 (schema 145)
+
+[ADR-014](ADR-014-replay-y-reconciliacion-operativa.md): replay con contenido
+idéntico, histórico de métodos, inventario de reverso y scope de transferencia.
+Complementa ADR-002/004/006; sin nuevas tablas ni cambios de reglas financieras.
+
+## Adición P0-4.1 (schema145)
+
+[ADR-015](ADR-015-custodia-fisica-de-la-jornada.md): el responsable de la
+jornada custodia sus billetes, también sin cajero asignado. Sustituye solo
+la excepción de ADR-002 punto5. No cambia cadena de custodia, denominaciones,
+Accounting, métodos bancarios, snapshots ni migraciones.

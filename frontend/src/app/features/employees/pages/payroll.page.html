@@ -15,21 +15,18 @@
 </app-page-header>
 
 @if (!loading && !loadError) {
-  <section class="payroll-overview" aria-label="Resumen de nómina">
-    <article class="payroll-overview-card primary">
-      <span>PERÍODOS</span>
-      <strong>{{ total | quantity }}</strong>
-      <small>{{ status ? 'Coinciden con filtro ' + activeStatusLabel.toLowerCase() + '.' : 'Registrados en la empresa.' }}</small>
+  <section class="workspace-summary payroll-dashboard-summary" aria-label="Resumen de nómina">
+    <article class="workspace-summary-card">
+      <span class="workspace-summary-icon"><lucide-icon [img]="icons.CalendarDays" [size]="19" /></span>
+      <div><small>PERÍODOS</small><strong>{{ total | quantity }}</strong><p>{{ status ? 'Coinciden con filtro ' + activeStatusLabel.toLowerCase() + '.' : 'Registrados en la empresa.' }}</p></div>
     </article>
-    <article class="payroll-overview-card">
-      <span>EN REVISIÓN</span>
-      <strong>{{ visibleInReview | quantity }}</strong>
-      <small>Visibles en página actual.</small>
+    <article class="workspace-summary-card">
+      <span class="workspace-summary-icon periods"><lucide-icon [img]="icons.ReceiptText" [size]="19" /></span>
+      <div><small>EN REVISIÓN</small><strong>{{ visibleInReview | quantity }}</strong><p>Visibles en página actual.</p></div>
     </article>
-    <article class="payroll-overview-card">
-      <span>CERRADOS</span>
-      <strong>{{ visibleClosed | quantity }}</strong>
-      <small>Períodos visibles ya definitivos.</small>
+    <article class="workspace-summary-card">
+      <span class="workspace-summary-icon"><lucide-icon [img]="icons.ReceiptText" [size]="19" /></span>
+      <div><small>CERRADOS</small><strong>{{ visibleClosed | quantity }}</strong><p>Períodos visibles ya definitivos.</p></div>
     </article>
   </section>
 }
@@ -160,6 +157,7 @@
                 <option [value]="item.value">{{ item.label }}</option>
               }
             </select>
+            <small class="muted">Para pagar del 1 al 15 o del 16 al último día, elige «Quincenal». El cálculo toma la mitad de un salario mensual y ajusta las deducciones porcentuales y escalas al período.</small>
           </label>
           <label class="full">Notas
             <textarea name="notes" [(ngModel)]="form.notes" maxlength="2000" rows="2"></textarea>

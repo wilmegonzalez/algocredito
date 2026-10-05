@@ -20,7 +20,7 @@ export interface ScheduleItem {
 }
 
 import { addCalendarPeriod, parseIsoDate } from '../../shared/date-time.js';
-import { roundMoney } from '../../shared/money.js';
+import { roundMoney, moneyToMinor, minorToMoneyNumber } from '../../shared/money.js';
 
 const periodsPerYear: Record<PaymentFrequency, number> = {
   WEEKLY: 52,
@@ -47,11 +47,16 @@ export function reducedTermInstallments(
   annualRate: number,
   frequency: PaymentFrequency,
   targetPayment: number,
-  maximumInstallments: number
+  maximumInstallments: number,
+  calculationMethod: ScheduleInput['calculationMethod'] = 'FRENCH_AMORTIZATION'
 ): number {
   if (principal <= 0) return 0;
   for (let installments = 1; installments <= maximumInstallments; installments += 1) {
-    if (scheduledPayment(principal, annualRate, installments, frequency) <= targetPayment + 0.01) {
+    const payment = calculationMethod === 'FLAT_INTEREST'
+      ? generateSchedule({ principal, annualRate, installments, frequency,
+        firstPaymentDate: '2000-01-01', calculationMethod })[0]!.totalAmount
+      : scheduledPayment(principal, annualRate, installments, frequency);
+    if (payment <= targetPayment + 0.01) {
       return installments;
     }
   }
@@ -66,23 +71,22 @@ export function generateSchedule(input: ScheduleInput): ScheduleItem[] {
     );
     const principalPerPeriod = roundMoney(input.principal / input.installments);
     const interestPerPeriod = roundMoney(totalInterest / input.installments);
-    let remainingPrincipal = input.principal;
-    let remainingInterest = totalInterest;
+    let remainingPrincipal = moneyToMinor(input.principal);
+    let remainingInterest = moneyToMinor(totalInterest);
+    const principalPerPeriodMinor = moneyToMinor(principalPerPeriod);
+    const interestPerPeriodMinor = moneyToMinor(interestPerPeriod);
     let date = parseIsoDate(input.firstPaymentDate, 'firstPaymentDate');
     return Array.from({ length: input.installments }, (_, position) => {
       const isLast = position === input.installments - 1;
-      const principalAmount = isLast
-        ? roundMoney(remainingPrincipal)
-        : principalPerPeriod;
-      const interestAmount = isLast
-        ? roundMoney(remainingInterest)
-        : interestPerPeriod;
-      remainingPrincipal = roundMoney(
-        Math.max(0, remainingPrincipal - principalAmount)
-      );
-      remainingInterest = roundMoney(
-        Math.max(0, remainingInterest - interestAmount)
-      );
+      // El redondeo por período nunca puede emitir deuda ya amortizada.
+      const principalMinor = isLast || principalPerPeriodMinor > remainingPrincipal
+        ? remainingPrincipal : principalPerPeriodMinor;
+      const interestMinor = isLast || interestPerPeriodMinor > remainingInterest
+        ? remainingInterest : interestPerPeriodMinor;
+      const principalAmount = minorToMoneyNumber(principalMinor);
+      const interestAmount = minorToMoneyNumber(interestMinor);
+      remainingPrincipal -= principalMinor;
+      remainingInterest -= interestMinor;
       const item = {
         installmentNumber: position + 1,
         dueDate: date,
@@ -92,7 +96,7 @@ export function generateSchedule(input: ScheduleInput): ScheduleItem[] {
           principalAmount + interestAmount
           + (position === 0 ? input.chargesAmount ?? 0 : 0)
         ),
-        balanceAfter: remainingPrincipal
+        balanceAfter: minorToMoneyNumber(remainingPrincipal)
       };
       date = addCalendarPeriod(date, input.frequency);
       return item;

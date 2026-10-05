@@ -1,3 +1,4 @@
+import { DenominationsApiService } from '../../../shared/data-access/denominations-api.service';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
@@ -79,6 +80,7 @@ describe('PaymentsPage · registrar pago', () => {
     await TestBed.configureTestingModule({
       imports: [PaymentsPage],
       providers: [
+        { provide: DenominationsApiService, useValue: { forCurrency: () => of([{ id: 'note100', currency: 'DOP', faceValue: 100, kind: 'BILL' }]) } },
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (key: string) => query[key] ?? null } } } },
         {

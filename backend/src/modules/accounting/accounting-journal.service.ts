@@ -47,6 +47,16 @@ function normalizeLines(lines: ManualLine[]) {
   }));
 }
 
+/** Compare only persisted economic fields, including order and dimensions. */
+function lineContent(line: {
+  accountId: string; debit: string; credit: string; description?: string | null;
+  branchId?: string | null; clientId?: string | null; loanId?: string | null; loanProductId?: string | null;
+}) {
+  return [line.accountId, minorToMoneyText(moneyToMinor(line.debit)),
+    minorToMoneyText(moneyToMinor(line.credit)), line.description ?? null,
+    line.branchId ?? null, line.clientId ?? null, line.loanId ?? null, line.loanProductId ?? null];
+}
+
 function totals(lines: Array<{ debit: string; credit: string }>) {
   let debit = 0n;
   let credit = 0n;
@@ -123,8 +133,13 @@ export async function createManualEntry(req: Request) {
     ]);
     const existing = await journal.manualEntryByIdempotencyKey(client, auth.tenantId, idempotencyKey);
     if (existing) {
+      // Serialize replay with draft edits/posting before comparing header and lines.
+      await journal.manualEntryById(client, auth.tenantId, existing.id, true);
       const replay = await detail(client, auth.tenantId, existing.id);
-      if (replay.createdByUserId !== auth.userId) {
+      if (replay.createdByUserId !== auth.userId || replay.branchId !== data.branchId ||
+          replay.entryType !== data.entryType || replay.accountingDate !== data.accountingDate ||
+          replay.description !== data.description ||
+          JSON.stringify(replay.lines.map(lineContent)) !== JSON.stringify(data.lines.map(lineContent))) {
         throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave de idempotencia ya se usó para otro asiento.');
       }
       return { ...replay, idempotentReplay: true };
@@ -297,11 +312,13 @@ export async function journalBook(req: Request) {
   if (data.branchId) assertAuthorizedBranch(req, data.branchId);
   const context = branchContextOf(req);
   return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
+    const currency = data.currency ?? await baseCurrency(client, auth.tenantId);
     const book = await journal.journalBook(client, {
       tenantId: auth.tenantId,
       branchId: data.branchId ?? context.branchId ?? null,
       from: data.from,
       to: data.to,
+      currency,
       entryType: data.entryType,
       sourceModule: data.sourceModule,
       offset: (data.page - 1) * data.limit,
@@ -310,6 +327,7 @@ export async function journalBook(req: Request) {
     return {
       from: data.from,
       to: data.to,
+      currency,
       page: data.page,
       limit: data.limit,
       totalEntries: book.total.entries,

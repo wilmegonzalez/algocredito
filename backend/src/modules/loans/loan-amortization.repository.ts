@@ -23,6 +23,11 @@ export const loanAmortizationRepository = {
               loan.workout_id AS "workoutId",
               loan.created_at AS "createdAt",
               loan.disbursed_at AS "disbursedAt",
+              (SELECT (workout.applied_at AT TIME ZONE organization.timezone)::date::text
+                 FROM loan_workouts workout
+                WHERE workout.tenant_id=loan.tenant_id AND workout.source_loan_id=loan.id
+                  AND workout.status='APPLIED'
+                ORDER BY workout.applied_at DESC LIMIT 1) AS "closedOperationalDate",
               (CURRENT_TIMESTAMP AT TIME ZONE organization.timezone)::date::text
                 AS "operationalDate"
        FROM loans loan
@@ -131,11 +136,15 @@ export const loanAmortizationRepository = {
        WHERE payment.tenant_id = $1
          AND payment.loan_id = $2
          AND payment.payment_type = 'PRINCIPAL'
+         -- Los abonos a nivel préstamo conservan allocation sin cuota ni
+         -- número snapshot; siguen visibles aquí sin duplicar reparto de cuotas.
          AND NOT EXISTS (
            SELECT 1
            FROM payment_allocations allocation
            WHERE allocation.tenant_id = payment.tenant_id
              AND allocation.payment_id = payment.id
+             AND (allocation.installment_id IS NOT NULL
+               OR allocation.installment_number_snapshot IS NOT NULL)
          )
        ORDER BY payment.payment_date, payment.created_at`,
       [tenantId, loanId]
@@ -162,7 +171,7 @@ export const loanAmortizationRepository = {
         AND payment.id = snapshot.payment_id
        WHERE snapshot.tenant_id = $1
          AND snapshot.loan_id = $2
-       ORDER BY snapshot.created_at, snapshot.payment_id`,
+       ORDER BY payment.created_at, payment.id`,
       [tenantId, loanId]
     );
   },

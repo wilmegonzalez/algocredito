@@ -11,6 +11,440 @@ import { postPaymentVoid } from '../src/modules/payments/payment-void.service.js
 import { moneyToMinor } from '../src/shared/money.js';
 import * as inbox from '../src/modules/operations/work-inbox.repository.js';
 import * as operations from '../src/modules/operations/operations.repository.js';
+import { postInterestRateChange } from '../src/modules/loans/interest-rate-change.service.js';
+import { postLoanWorkout, postWorkoutApply, postWorkoutReview } from '../src/modules/workouts/workouts.service.js';
+import type { RequestHandler } from 'express';
+import { previewPayment } from '../src/modules/payments/payment-preview.service.js';
+import { readLoanAmortization } from '../src/modules/loans/loan-amortization.service.js';
+import { amortizationQuerySchema } from '../src/modules/loans/loan-amortization.schemas.js';
+import { getLoansById } from '../src/modules/loans/loans.service.js';
+import { postLateFeeWaiver } from '../src/modules/collections/late-fee-waiver.service.js';
+import { paymentIdempotencyLockKey } from '../src/modules/payments/payment-idempotency.service.js';
+import { setTimeout as delay } from 'node:timers/promises';
+
+async function invokeCore(handler: RequestHandler, req: Request) {
+  let status = 200;
+  let body: any;
+  let error: unknown;
+  await handler(req, { status(value: number) { status = value; return this; },
+    json(value: unknown) { body = value; return this; } } as Response,
+  (value?: unknown) => { error = value; });
+  if (error) throw error;
+  return { status, body };
+}
+
+async function p0Fixture(label: string, run: (client: PoolClient, fixture: Fixture) => Promise<void>) {
+  const pool = new Pool(poolOptions);
+  const client = await pool.connect();
+  let fixture: Fixture | undefined;
+  try {
+    fixture = await createFixture(client, label);
+    await run(client, fixture);
+  } finally {
+    if (fixture) await purgeTenant(client, fixture.tenantId);
+    client.release();
+    await pool.end();
+  }
+}
+
+async function futureFlat(client: PoolClient, fixture: Fixture, charges = 0) {
+  await client.query(`UPDATE loans SET calculation_method='FLAT_INTEREST',
+    total_payable=220+$3::numeric WHERE tenant_id=$1 AND id=$2`,
+  [fixture.tenantId, fixture.loanId, charges]);
+  await client.query(`UPDATE installments SET due_date=CURRENT_DATE + (installment_number * 35),
+    total_amount=110 + CASE WHEN installment_number=1 THEN $3::numeric ELSE 0 END
+    WHERE tenant_id=$1 AND loan_id=$2`, [fixture.tenantId, fixture.loanId, charges]);
+}
+
+async function readyWorkout(client: PoolClient, f: Fixture, principal = 200) {
+  const date = (await client.query(`SELECT (CURRENT_DATE+35)::text AS date`)).rows[0].date;
+  const req = authRequest(f, { workoutType: 'REFINANCING', proposedPrincipal: principal,
+    annualInterestRate: 12, installmentCount: 2, frequency: 'MONTHLY', firstPaymentDate: date,
+    reason: 'Refinanciamiento de prueba', idempotencyKey: randomUUID() });
+  req.params = { loanId: f.loanId };
+  const requested = await invokeCore(postLoanWorkout, req);
+  assert.equal(requested.status, 201, JSON.stringify(requested.body));
+  await setTenant(client, f.tenantId);
+  const fileId = randomUUID();
+  const documentId = randomUUID();
+  await client.query(`INSERT INTO stored_files (id, tenant_id, storage_key, original_name, mime_type,
+    extension, byte_size, sha256, malware_scan_status, created_by)
+    VALUES ($1,$2,$3,'adenda.pdf','application/pdf','pdf',10,repeat('a',64),'SKIPPED_DEVELOPMENT',$4)`,
+  [fileId, f.tenantId, `test/${fileId}`, f.userId]);
+  await client.query(`INSERT INTO loan_supporting_documents (id,tenant_id,loan_id,file_id,
+    document_type,title,version,signature_status,integrity_sha256,uploaded_by)
+    VALUES ($1,$2,$3,$4,'ADDENDUM','Adenda firmada',1,'SIGNED',repeat('a',64),$5)`,
+  [documentId, f.tenantId, f.loanId, fileId, f.userId]);
+  const review = authRequest(f, { action: 'APPROVE', reason: 'Aprobación con adenda firmada',
+    signedDocumentId: documentId });
+  review.params = { id: requested.body.id };
+  const reviewed = await invokeCore(postWorkoutReview, review);
+  assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
+  assert.equal(reviewed.body.status, 'READY_TO_APPLY');
+  const apply = authRequest(f, { expectedWorkoutId: requested.body.id });
+  apply.params = { id: requested.body.id };
+  const key = randomUUID();
+  apply.get = (() => key) as Request['get'];
+  return { id: requested.body.id as string, apply };
+}
+
+test('P0: latest payment follows loan mutation order even when an older transaction waits', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('OrdenRealReversos', async (client, f) => {
+    const key = randomUUID();
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
+      [paymentIdempotencyLockKey(f.tenantId, key)]);
+    const waiting = invoke(authRequest(f, paymentBody(f, 30, key)));
+    let last: Awaited<ReturnType<typeof invoke>> | undefined;
+    try {
+      let blocked = false;
+      for (let attempt = 0; attempt < 200 && !blocked; attempt += 1) {
+        await client.query('SELECT pg_stat_clear_snapshot()');
+        const activity = await client.query(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+          WHERE pid<>pg_backend_pid() AND wait_event='advisory' AND query LIKE '%pg_advisory_xact_lock%') AS blocked`);
+        blocked = activity.rows[0].blocked;
+        if (!blocked) await delay(10);
+      }
+      assert.ok(blocked, 'the earlier payment transaction must be waiting');
+      const first = await invoke(authRequest(f, paymentBody(f, 40, randomUUID())));
+      assert.equal(first.status, 201);
+      await client.query('ROLLBACK');
+      last = await waiting;
+      assert.equal(last.status, 201);
+      const req = authRequest(f, { reason: 'Reverso del último cobro aplicado' });
+      req.params = { id: last.body.id };
+      const reversed = await invokeVoid(req);
+      assert.equal(reversed.status, 200, JSON.stringify(reversed.body));
+      await setTenant(client, f.tenantId);
+      assert.equal((await client.query(`SELECT SUM(paid_amount)::text AS paid FROM installments WHERE loan_id=$1`, [f.loanId])).rows[0].paid, '40.00');
+    } finally {
+      await client.query('ROLLBACK');
+      if (!last) await waiting;
+    }
+  });
+});
+
+test('P0: amortization execution separates collected mora and preserves daily balance history', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('AmortizacionMoraDiaria', async (client, f) => {
+    await client.query(`UPDATE loans SET product_snapshot='{"lateFeeMode":"DAILY","lateFeePercent":36}'::jsonb
+      WHERE id=$1`, [f.loanId]);
+    await client.query(`UPDATE installments SET due_date=(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santo_Domingo')::date
+      + CASE WHEN installment_number=1 THEN -10 ELSE 35 END WHERE loan_id=$1`, [f.loanId]);
+    assert.equal((await invoke(authRequest(f, paymentBody(f, 30, randomUUID())))).status, 201);
+    const view = await readLoanAmortization({ tenantId: f.tenantId, userId: f.userId },
+      f.loanId, false, amortizationQuerySchema.parse({ view: 'EXECUTION' }));
+    assert.ok(view);
+    assert.equal(view.items[0]?.paidAmount, 28.92);
+    assert.equal(view.items[0]?.paidLateFee, 1.08);
+    assert.equal(view.items[0]?.remainingAmount, 81.08);
+    assert.equal(view.items[0]?.lateFeeAccrued, 1.08);
+    assert.equal(view.items[0]?.lateFeeOutstanding, 0);
+    assert.equal(view.totals.remainingAmount, 191.08);
+    assert.equal((await invoke(authRequest(f, paymentBody(f, 191.08, randomUUID())))).status, 201);
+    const settled = await readLoanAmortization({ tenantId: f.tenantId, userId: f.userId },
+      f.loanId, false, amortizationQuerySchema.parse({ view: 'EXECUTION' }));
+    assert.ok(settled);
+    assert.equal(settled.totals.remainingAmount, 0);
+    assert.equal(settled.items[0]?.lateFeeAccrued, 1.08, 'collected mora remains visible after payoff');
+    assert.equal(settled.items[0]?.lateFeeOutstanding, 0);
+  });
+});
+
+test('P0: closed loan detail cannot continue advertising collectable daily mora', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('MoraPrestamoCerrado', async (client, f) => {
+    await client.query(`UPDATE loans SET status='CANCELED',
+      product_snapshot='{"lateFeeMode":"DAILY","lateFeePercent":36}'::jsonb WHERE id=$1`, [f.loanId]);
+    const req = authRequest(f, {});
+    req.params = { id: f.loanId };
+    const detail = await invokeCore(getLoansById, req);
+    assert.equal(detail.status, 200, JSON.stringify(detail.body));
+    assert.ok(detail.body.installments.every((item: any) => item.lateFeeOutstanding === 0 && item.lateFeeDaily === 0));
+  });
+});
+
+test('P0: direct late fee waiver cannot mutate a canceled loan', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('CondonacionCerrado', async (client, f) => {
+    await client.query(`UPDATE loans SET status='CANCELED', product_snapshot='{"fixedPenalty":20}'::jsonb WHERE id=$1`, [f.loanId]);
+    const installment = (await client.query(`SELECT id FROM installments WHERE loan_id=$1 ORDER BY installment_number LIMIT 1`, [f.loanId])).rows[0];
+    const req = authRequest(f, { installmentId: installment.id, amount: 1,
+      reason: 'Condonación sobre préstamo cerrado', idempotencyKey: randomUUID() });
+    req.params = { loanId: f.loanId };
+    const result = await invokeCore(postLateFeeWaiver, req);
+    assert.equal(result.status, 409);
+    assert.equal(result.body.code, 'LOAN_NOT_LIVE');
+  });
+});
+
+test('P0: a payment after approval invalidates stale workout terms instead of creating capital', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('WorkoutDesactualizado', async (client, f) => {
+    await futureFlat(client, f);
+    const workout = await readyWorkout(client, f);
+    assert.equal((await invoke(authRequest(f, paymentBody(f, 30, randomUUID())))).status, 201);
+    const applied = await invokeCore(postWorkoutApply, workout.apply);
+    assert.equal(applied.status, 409);
+    assert.equal(applied.body.code, 'SOURCE_CHANGED');
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT COUNT(*)::int AS n FROM loans WHERE predecessor_loan_id=$1`, [f.loanId])).rows[0].n, 0);
+    assert.equal((await client.query(`SELECT status FROM loan_workouts WHERE id=$1`, [workout.id])).rows[0].status, 'CANCELED');
+  });
+});
+
+test('P0: payment and workout application serialize without leaving two live loans', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('PagoWorkoutConcurrente', async (client, f) => {
+    await futureFlat(client, f);
+    const workout = await readyWorkout(client, f);
+    const [paid, applied] = await Promise.all([
+      invoke(authRequest(f, paymentBody(f, 30, randomUUID()))),
+      invokeCore(postWorkoutApply, workout.apply)
+    ]);
+    assert.deepEqual([paid.status, applied.status].sort(), [201, 409]);
+    await setTenant(client, f.tenantId);
+    const live = await client.query(`SELECT COUNT(*)::int AS n FROM loans
+      WHERE (id=$1 OR predecessor_loan_id=$1) AND status IN ('ACTIVE','DISBURSED','DEFAULTED')`, [f.loanId]);
+    assert.equal(live.rows[0].n, 1);
+  });
+});
+
+test('P0: void preserves a real applied refinancing and its predecessor link', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('ReversoRefinanciamiento', async (client, f) => {
+    await futureFlat(client, f);
+    const payment = await invoke(authRequest(f, paymentBody(f, 40, randomUUID())));
+    assert.equal(payment.status, 201);
+    await setTenant(client, f.tenantId);
+    const workout = await readyWorkout(client, f, 170);
+    const applied = await invokeCore(postWorkoutApply, workout.apply);
+    assert.equal(applied.status, 201, JSON.stringify(applied.body));
+    const req = authRequest(f, { reason: 'Reverso posterior al refinanciamiento' });
+    req.params = { id: payment.body.id };
+    const reversed = await invokeVoid(req);
+    assert.equal(reversed.status, 409);
+    await setTenant(client, f.tenantId);
+    const successor = (await client.query(`SELECT predecessor_loan_id,status FROM loans WHERE id=$1`, [applied.body.resultingLoanId])).rows[0];
+    assert.deepEqual(successor, { predecessor_loan_id: f.loanId, status: 'ACTIVE' });
+    assert.equal((await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId])).rows[0].status, 'CANCELED');
+  });
+});
+
+test('P0: void cannot overwrite a rate change performed after collection', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('ReversoTasa', async (client, f) => {
+    await futureFlat(client, f);
+    const paid = await invoke(authRequest(f, paymentBody(f, 40, randomUUID())));
+    assert.equal(paid.status, 201);
+    await setTenant(client, f.tenantId);
+    const date = (await client.query(`SELECT due_date::text AS date FROM installments
+      WHERE loan_id=$1 AND installment_number=2`, [f.loanId])).rows[0].date;
+    const rate = authRequest(f, { annualInterestRate: 18, effectiveFrom: date,
+      reason: 'Cambio autorizado posterior al cobro', idempotencyKey: randomUUID() });
+    rate.params = { id: f.loanId };
+    const changed = await invokeCore(postInterestRateChange, rate);
+    assert.equal(changed.status, 201, JSON.stringify(changed.body));
+    const req = authRequest(f, { reason: 'Reverso anterior al cambio de tasa' });
+    req.params = { id: paid.body.id };
+    const reversed = await invokeVoid(req);
+    assert.equal(reversed.status, 409);
+    assert.equal(reversed.body.code, 'PAYMENT_HAS_LATER_DEPENDENCIES');
+  });
+});
+
+test('P0: mora collected cannot close a loan whose schedule still has debt', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('MoraCierre', async (client, f) => {
+    await client.query(`UPDATE loans SET product_snapshot='{"fixedPenalty":20}'::jsonb
+      WHERE tenant_id=$1 AND id=$2`, [f.tenantId, f.loanId]);
+    // Una cuota vencida y otra futura: aislar el cierre del tratamiento de
+    // una penalidad fija cuando cambia la cuota vencida más antigua.
+    await client.query(`UPDATE installments SET due_date=CURRENT_DATE+35
+      WHERE loan_id=$1 AND installment_number=2`, [f.loanId]);
+    const paid = await invoke(authRequest(f, paymentBody(f, 220, randomUUID())));
+    assert.equal(paid.status, 201);
+    await setTenant(client, f.tenantId);
+    const loan = await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId]);
+    assert.notEqual(loan.rows[0].status, 'PAID', 'mora is not a schedule payment');
+    const final = await invoke(authRequest(f, paymentBody(f, 20, randomUUID())));
+    assert.equal(final.status, 201, JSON.stringify(final.body));
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId])).rows[0].status, 'PAID');
+    assert.equal((await client.query(`SELECT SUM(amount)::text AS amount,
+      SUM(principal_amount+interest_amount+charges_amount+late_fee_amount+other_amount)::text AS components
+      FROM payment_allocations WHERE tenant_id=$1`, [f.tenantId])).rows[0].amount, '240.00');
+  });
+});
+
+test('P0: a defaulted live loan still admits collection through the canonical payment service', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('CobroAtraso', async (client, f) => {
+    await client.query(`UPDATE loans SET status='DEFAULTED' WHERE id=$1`, [f.loanId]);
+    const result = await invoke(authRequest(f, paymentBody(f, 20, randomUUID())));
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+  });
+});
+
+test('P0: two simultaneous payoffs close and collect only once', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('DoblePayoff', async (client, f) => {
+    const responses = await Promise.all([1, 2].map(() =>
+      invoke(authRequest(f, paymentBody(f, 220, randomUUID())))));
+    assert.deepEqual(responses.map((result) => result.status).sort(), [201, 409]);
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT COUNT(*)::int AS n FROM payments WHERE loan_id=$1`, [f.loanId])).rows[0].n, 1);
+    assert.equal((await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId])).rows[0].status, 'PAID');
+  });
+});
+
+test('P0: the last cent can be collected and closes the loan exactly', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('UltimoCentavo', async (client, f) => {
+    assert.equal((await invoke(authRequest(f, paymentBody(f, 219.99, randomUUID())))).status, 201);
+    assert.equal((await invoke(authRequest(f, paymentBody(f, 0.01, randomUUID())))).status, 201);
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId])).rows[0].status, 'PAID');
+  });
+});
+
+test('P0: principal prepayment preserves flat interest and unpaid charges', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('FlatCargos', async (client, f) => {
+    await futureFlat(client, f, 10);
+    const result = await invoke(authRequest(f, { ...paymentBody(f, 50, randomUUID()),
+      paymentType: 'PRINCIPAL', principalStrategy: 'REDUCE_PAYMENT' }));
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+    await setTenant(client, f.tenantId);
+    const schedule = await client.query(`SELECT SUM(principal_amount)::text AS principal,
+      SUM(interest_amount)::text AS interest,
+      SUM(total_amount-principal_amount-interest_amount)::text AS charges
+      FROM installments WHERE loan_id=$1 AND is_active`, [f.loanId]);
+    assert.deepEqual(schedule.rows[0], { principal: '150.00', interest: '3.00', charges: '10.00' });
+  });
+});
+
+test('P0: a principal payoff cannot silently forgive pending charges', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('PayoffCargos', async (client, f) => {
+    await futureFlat(client, f, 10);
+    const result = await invoke(authRequest(f, { ...paymentBody(f, 200, randomUUID()),
+      paymentType: 'PRINCIPAL', principalStrategy: 'REDUCE_PAYMENT' }));
+    assert.equal(result.status, 409);
+    assert.equal(result.body.code, 'PRINCIPAL_CHARGES_PENDING');
+    const preview = await previewPayment(authRequest(f, {
+      loanId: f.loanId, amount: 200, paymentType: 'PRINCIPAL'
+    }));
+    assert.ok(preview.blockers.some((message) => message.includes('cargos pendientes')));
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT COUNT(*)::int AS n FROM payments WHERE loan_id=$1`, [f.loanId])).rows[0].n, 0);
+  });
+});
+
+test('P0: rate changes carry unpaid charges without charging them twice', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('TasaCargos', async (client, f) => {
+    await futureFlat(client, f, 10);
+    const date = (await client.query(`SELECT CURRENT_DATE::text AS date`)).rows[0].date;
+    const req = authRequest(f, { annualInterestRate: 18, effectiveFrom: date,
+      reason: 'Cambio autorizado de prueba', idempotencyKey: randomUUID() });
+    req.params = { id: f.loanId };
+    const result = await invokeCore(postInterestRateChange, req);
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+    await setTenant(client, f.tenantId);
+    const row = (await client.query(`SELECT SUM(total_amount-principal_amount-interest_amount)::text AS charges
+      FROM installments WHERE loan_id=$1 AND is_active`, [f.loanId])).rows[0];
+    assert.equal(row.charges, '10.00');
+  });
+});
+
+test('P0: void cannot reopen a canceled loan after a later operation', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('ReversoCierre', async (client, f) => {
+    const paid = await invoke(authRequest(f, paymentBody(f, 40, randomUUID())));
+    assert.equal(paid.status, 201);
+    await setTenant(client, f.tenantId);
+    await client.query(`UPDATE loans SET status='CANCELED' WHERE id=$1`, [f.loanId]);
+    const req = authRequest(f, { reason: 'Reverso posterior al cierre' });
+    req.params = { id: paid.body.id };
+    const result = await invokeVoid(req);
+    assert.equal(result.status, 409);
+    assert.equal(result.body.code, 'PAYMENT_HAS_LATER_DEPENDENCIES');
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT status FROM loans WHERE id=$1`, [f.loanId])).rows[0].status, 'CANCELED');
+  });
+});
+
+test('P0: assigned portfolio scope also protects rate changes and workout application', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('AlcanceCore', async (client, f) => {
+    await futureFlat(client, f);
+    const date = (await client.query(`SELECT (CURRENT_DATE+35)::text AS date`)).rows[0].date;
+    const request = authRequest(f, { workoutType: 'RESTRUCTURING', proposedPrincipal: 200,
+      annualInterestRate: 12, installmentCount: 2, frequency: 'MONTHLY', firstPaymentDate: date,
+      reason: 'Solicitud autorizada de prueba', idempotencyKey: randomUUID() });
+    request.params = { loanId: f.loanId };
+    const requested = await invokeCore(postLoanWorkout, request);
+    assert.equal(requested.status, 201, JSON.stringify(requested.body));
+    const rate = authRequest(f, { annualInterestRate: 18, effectiveFrom: date,
+      reason: 'Intento fuera de cartera', idempotencyKey: randomUUID() });
+    rate.params = { id: f.loanId };
+    (rate as any).auth.roleCode = 'COLLECTOR';
+    (rate as any).auth.permissions = ['portfolio.assigned', 'loans.interest-rate.override'];
+    const changed = await invokeCore(postInterestRateChange, rate);
+    assert.equal(changed.status, 404);
+    const apply = authRequest(f, { expectedWorkoutId: requested.body.id });
+    apply.params = { id: requested.body.id };
+    apply.get = (() => randomUUID()) as Request['get'];
+    (apply as any).auth.roleCode = 'COLLECTOR';
+    (apply as any).auth.permissions = ['portfolio.assigned'];
+    const applied = await invokeCore(postWorkoutApply, apply);
+    assert.equal(applied.status, 404, JSON.stringify(applied.body));
+  });
+});
+
+test('P0: workout idempotency cannot replay a different source loan', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('ClaveWorkout', async (client, f) => {
+    const date = (await client.query(`SELECT (CURRENT_DATE+35)::text AS date`)).rows[0].date;
+    const req = authRequest(f, { workoutType: 'RESTRUCTURING', proposedPrincipal: 200,
+      annualInterestRate: 12, installmentCount: 2, frequency: 'MONTHLY', firstPaymentDate: date,
+      reason: 'Solicitud de prueba', idempotencyKey: randomUUID() });
+    req.params = { loanId: f.loanId };
+    const first = await invokeCore(postLoanWorkout, req);
+    assert.equal(first.status, 201);
+    const replay = await invokeCore(postLoanWorkout, req);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.id, first.body.id);
+    req.body.annualInterestRate = 18;
+    const changed = await invokeCore(postLoanWorkout, req);
+    assert.equal(changed.status, 409);
+    assert.equal(changed.body.code, 'IDEMPOTENCY_CONFLICT');
+    req.params = { loanId: randomUUID() };
+    const second = await invokeCore(postLoanWorkout, req);
+    assert.equal(second.status, 409);
+    assert.equal(second.body.code, 'IDEMPOTENCY_CONFLICT');
+  });
+});
+
+test('P0: a workout cannot silently reinterpret unsupported product charge collection', async (t) => {
+  if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  await p0Fixture('WorkoutCargosNoSoportados', async (client, f) => {
+    const product = (await client.query(`UPDATE loan_products
+      SET charges='[{"name":"Comisión","kind":"FIXED","value":10,"collection":"CAPITALIZED"}]'::jsonb
+      WHERE tenant_id=$1 RETURNING id`, [f.tenantId])).rows[0];
+    const date = (await client.query(`SELECT (CURRENT_DATE+35)::text AS date`)).rows[0].date;
+    const req = authRequest(f, { workoutType: 'REFINANCING', productId: product.id,
+      proposedPrincipal: 200, annualInterestRate: 12, installmentCount: 2, frequency: 'MONTHLY',
+      firstPaymentDate: date, reason: 'Refinanciamiento de prueba', idempotencyKey: randomUUID() });
+    req.params = { loanId: f.loanId };
+    await assert.rejects(invokeCore(postLoanWorkout, req), (error: any) =>
+      error.status === 422 && error.code === 'LOAN_CHARGE_COLLECTION_UNSUPPORTED');
+    await setTenant(client, f.tenantId);
+    assert.equal((await client.query(`SELECT COUNT(*)::int AS n FROM loan_workouts WHERE tenant_id=$1`, [f.tenantId])).rows[0].n, 0);
+  });
+});
 
 /**
  * Concurrencia real sobre el registro de pagos.

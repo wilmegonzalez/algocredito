@@ -1,4 +1,4 @@
-:host { display: block; }
+:host { display: block; min-width: 0; }
 .payment-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
 .payment-summary article { display: flex; align-items: center; gap: 13px; min-height: 84px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 13px; padding: 15px 17px; }
 .summary-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; background: var(--bg-accent-border); color: var(--text-accent-strong); }
@@ -51,6 +51,7 @@ td > small { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
   el espacio sobrante. La misma disposición del resto de listados.
 */
 .payments-search { flex: 1 1 260px; width: auto; min-width: 220px; }
+.payments-toolbar { min-width: 0; }
 .view-switch { flex: 0 0 auto; margin-left: auto; }
 .view-button { display: inline-flex; align-items: center; gap: 6px; }
 .page-size { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin: 10px 18px 16px; color: var(--text-neutral-muted); font-size: 12px; }
@@ -90,6 +91,15 @@ td > small { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
   .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 700px) {
+  .payments-toolbar { align-items: stretch; }
+  .payments-search { min-width: 0; }
+  .payments-toolbar .scope-tabs,
+  .payments-toolbar .filter-tabs { flex-wrap: wrap; justify-content: flex-start; overflow: visible; }
+  .payments-toolbar .scope-tabs button,
+  .payments-toolbar .filter-tabs button { flex: 1 1 auto; }
+  .payments-toolbar .date-filter { align-items: stretch; }
+  .payments-toolbar .date-filter input[type="date"] { flex: 1 1 140px; min-width: 0; }
+  .payments-toolbar .view-switch { justify-content: flex-start; }
   .payment-grid { grid-template-columns: 1fr; }
   .card-facts { grid-template-columns: 1fr; }
   .page-size { justify-content: flex-start; }

@@ -89,7 +89,8 @@
                   <td>{{ concept.appliesByDefault ? 'A todos' : 'Solo si se añade' }}</td>
                   <td>{{ concept.isActive ? 'Activo' : 'Inactivo' }}</td>
                   @if (mayManage) {
-                    <td class="numeric row-actions">
+                    <td class="row-actions">
+                      <div class="row-action-buttons">
                       <button class="button ghost small" type="button" appModuleWriteAccess="payroll"
                         (click)="openEdit(concept)">Editar</button>
                       <!--
@@ -103,6 +104,7 @@
                         (click)="toggleActive(concept)">
                         {{ concept.isActive ? 'Desactivar' : 'Reactivar' }}
                       </button>
+                      </div>
                     </td>
                   }
                 </tr>

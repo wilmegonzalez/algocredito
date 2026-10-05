@@ -1,4 +1,4 @@
-:host { display: block; }
+:host { display: block; min-width: 0; }
 
 /*
   Buscar, filtrar y elegir vista en una fila propia, con los filtros llevándose
@@ -9,6 +9,7 @@
 .view-switch { flex: 0 0 auto; margin-left: auto; }
 .view-button { display: inline-flex; align-items: center; gap: 6px; }
 .list-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: var(--text-neutral-muted); font-size: 12px; }
+.clients-toolbar { min-width: 0; }
 
 /*
   Un solo menú por fila. Antes eran hasta siete controles sueltos, dos de ellos
@@ -97,6 +98,12 @@
   .view-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 700px) {
+  .clients-toolbar { align-items: stretch; }
+  .clients-search { min-width: 0; }
+  .clients-toolbar .filter-tabs { flex-wrap: wrap; justify-content: flex-start; overflow: visible; }
+  .clients-toolbar .filter-tabs button { flex: 1 1 auto; }
+  .clients-toolbar .view-switch { justify-content: flex-start; }
+  .list-caption { align-items: flex-start; flex-wrap: wrap; }
   .clients-grid { grid-template-columns: 1fr; }
   .card-facts { grid-template-columns: 1fr; }
   .page-size { justify-content: flex-start; }

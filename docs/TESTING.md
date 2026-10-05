@@ -1,5 +1,11 @@
 # Testing — validación proporcional
 
+Las suites y fixtures financieros P0 son evidencia protegida. Su edición
+requiere autorización humana específica; cambiar conteos, añadir skips o
+relajar assertions no constituye recertificación. Reutilizar estos runners
+según el [procedimiento canónico](FINANCIAL_CORE_PROTECTED_BASELINE.md#autorización-cambio-mínimo-y-recertificación)
+y el [inventario](FINANCIAL_CORE_SCOPE.json), sin crear otro motor financiero.
+
 Usa primero tests del módulo afectado. Ejecuta suite completa solo para cambio
 transversal, release, migration crítica, seguridad, dinero o evidencia de
 regresión amplia.
@@ -125,5 +131,146 @@ HTTP/curl reales en loopback. Dependencias faltantes producen OMITIDA, nunca
 PASS. Las suites de VM siguen requiriendo Debian marcado desechable y root;
 contratos locales con comandos controlados no prueban systemd/ClamAV real.
 
+El E2E de VM exige `--package <artefacto.tar.gz>` y su `.sha256`: verifica el
+release sellado antes de transferirlo e instalarlo; no construye ni instala
+fuentes de un árbol dirty. Comandos y alternativa con ISO oficial firmada:
+[PRODUCTION_READINESS.md](../deployment/PRODUCTION_READINESS.md). El seguimiento
+P1 documenta Debian 13.7 arm64 real, idempotencia, headers HTTPS y el gate
+corregido; no equivale a validar un paquete nuevo que aún requiere commit:
+[p1-operational-closure-2026-10-03.md](../deployment/reports/p1-operational-closure-2026-10-03.md).
+
 Resultados por script, diferencia local/servidor y veredicto BLOCKED:
 [production-operational-closure.md](../deployment/reports/production-operational-closure.md).
+
+
+## Core de préstamos P0-1 (2026-10-04)
+
+Ejecutado sobre cluster PostgreSQL efímero creado/restaurado/limpiado por
+`bash deployment/tests/postgres-complete.test.sh`, sin .env ni DB productiva.
+Suite completa: 429 PASS, 0 FAIL, 0 SKIP; 19 escenarios adicionales sobre las
+410 de entrada, en el archivo de concurrencia existente.
+
+Backend `npm run test:build`: 952 PASS, 154 SKIP JUSTIFICADO (153 raíces PG
+sin habilitar en esa ejecución y 1 revisión Dart sin proyecto); las primeras
+se ejecutan en el runner PostgreSQL y expanden subtests. No sumar esos skips
+como pruebas no ejecutadas del runner completo.
+
+Dirigidos: 21/21 (2 unitarios, incluido barrido de 54 fixtures flat, y 19 PG).
+`test/loan-core-authorization.test.ts` añade una prueba HTTP local de 12 rutas
+críticas reales con permisos de consulta. Aísla RBAC, no certifica login/DPoP.
+Frontend ChromeHeadless 1106/1106, typecheck app/spec y production build PASS;
+backend build PASS. `git diff --check` PASS.
+
+`npm run verify:full` abortó por explicit-any heredado en
+`frontend/src/app/features/accounting/models/financial-reporting.models.ts:36`,
+confirmado en HEAD. Typechecks pasaron; tests/build se ejecutaron por separado.
+No afirmar que el verificador de arquitectura pasó. No se ejecutó E2E de
+navegador del ciclo completo ni E2E bancario/producción.
+
+Matriz y límites: [LOAN_CORE_P0_AUDIT](../backend/docs/LOAN_CORE_P0_AUDIT.md).
+
+
+## Cierre P0-2 — Cobros / Caja (2026-10-04)
+
+Validación sobre schema/baseline 145, sin migración nueva ni producción:
+
+- `bash deployment/tests/postgres-complete.test.sh`: 447/447 PASS, cero skips;
+  429 previos más 18 nuevos en `postgres-cash-p0.test.ts` (17 subcasos y raíz).
+  El runner oficial crea y elimina su cluster local aislado; no usa `.env`.
+- Backend `npm run test:build`: 952 PASS; 155 SKIP JUSTIFICADO en esta ejecución:
+  154 raíces PostgreSQL se ejecutaron en el runner completo anterior y una
+  prueba Dart carece de proyecto. No sumar contadores de suites superpuestas.
+- Selección Cash/Payments/recibos/P0-1: 149/149; ejecución adicional:
+  131/131; selección dirigida P0-1 independiente: 21/21. Todas PASS. Los 149, el runner completo, backend y P0-1 se repitieron
+  tras la última guarda de inventario del void.
+- Frontend `npm test -- --watch=false --browsers=ChromeHeadless`: 1106/1106 PASS.
+- Typechecks backend y Angular app/spec; builds producción backend y Angular:
+  PASS. Integrity de migraciones incluida en backend: nueve casos PASS.
+- HTTP real de cashRouter y middleware con PostgreSQL y auth sintética:
+  18 acciones críticas denegadas. Pruebas P0-1 mantienen sus 12 acciones.
+- `git diff --check`: PASS al cierre documental.
+
+No se ejecutó E2E completo de navegador/bancos. El verificador de arquitectura
+frontend no se reejecutó: conserva el P2 explicit-any documentado en P0-1;
+no confundirlo con typechecks/build. Matriz, comandos/evidencia y límites:
+[P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
+
+## Cierre P0-3 — Accounting (2026-10-04)
+
+Backend `npm run test:build`: 953 PASS; 156 skips (155 raíces PG, habilitadas
+aparte, y 1 revisión Dart sin proyecto). Runner aislado canónico
+`bash deployment/tests/postgres-complete.test.sh`: 97 archivos, 462/462 PASS,
+cero skip; incorpora `postgres-accounting-p0.test.ts` (15 contando raíz).
+
+Focalizadas contables: 200/200, reutilizando core/chart/journal/close/coverage/
+source-integrity/period-lock/year-close/adoption/LA/OA/FR/fiscal/Cash y nuevas
+pruebas P0-3. Regresión P0-1 21/21, P0-2 149/149.
+`accounting-core-authorization.test.ts` prueba 52 acciones HTTP sobre routers
+reales con sesión sintética consultiva. Frontend1108/1108, Libros3/3,
+typechecks app/spec y builds PASS. Migration integrity/upgrade144→145 PASS.
+
+Nuevo `bash deployment/tests/accounting-role-access.test.sh`: clúster
+loopback desechable, baseline/grants canónicos, roles separados; verifica
+RLS por tenant, ownership, rechazo DDL/TRUNCATE y backup solo lectura.
+Dependencias: CLI PostgreSQL, Python3, sha256sum, rg. No lee .env ni DB
+instalada. Backup-role-access y restore-runtime oficiales también PASS
+con datos sintéticos, sin certificar backup operativo real.
+
+Pruebas nuevas reproducen cinco defectos (red antes de fuente), precisión
+200 líneas, rollback a mitad de borrador, retry concurrente, posting/reversal,
+ajustes concurrentes, close/unmatch y doble cierre. EXPLAIN ANALYZE de cinco
+consultas reales usa fixture pequeña; no es un benchmark productivo.
+Shell syntax y git diff --check PASS; ShellCheck SKIP (ausente); E2E
+navegador/bancos/DGII no ejecutado. No ampliar PASS a producción.
+[Informe canónico](../backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md).
+
+La regresión adicional de registro retroactivo entre lecturas del Mayor
+falló antes de la corrección (apertura10 y saldo corrido3). Consulta única
+conserva apertura0/saldo3 y la siguiente lectura muestra apertura10/saldo13.
+
+## P0-4 financiero transversal — 2026-10-04
+
+`backend/test/postgres-financial-e2e.test.ts` reutiliza servicios reales de
+Loans/Payments/Cash/Accounting/Reporting y el modelo de recibos/auditoría.
+Clúster local desechable, baseline145 verificado y rol NOBYPASSRLS. Triggers
+solo de prueba inducen errores DB/pérdida de allocation y se retiran al
+finalizar; nunca aplicar a una DB instalada ni producción.
+
+Comando canónico: `bash deployment/tests/postgres-complete.test.sh`.
+Ejecuta98 archivos,489 tests:487 PASS/2 FAIL/0 SKIP. Un escenario P1 falla
+porque una jornada CASH nominal100 cierra operativamente pero no concilia
+inventario físico0 con control100 y bloquea cierre contable; el otro FAIL
+es su raíz. Esta aceptación permanece habilitada, sin skip ni expectativa
+relajada, hasta resolver el contrato. El comando debe seguir fallando.
+
+Focalizado nuevo:27 tests,25 PASS/2 FAIL/0 SKIP. Regresiones P0-1 21/21,
+P0-2 149/149, P0-3 200/200 PASS. Backend953 PASS/157 SKIP (156 raíces PG
+se ejecutan aparte;1 Dart ausente), frontend1108/1108; tsc backend/frontend,
+builds y migration integrity PASS. No sumar pruebas solapadas. El backend
+unitario tuvo un fallo temporal worker-loop bajo carga; repetición completa
+PASS sin cambiar ese código. E2E navegador/bancos externos no ejecutado.
+
+Informe con invariantes, cifras, failures y BLOCKED:
+[P0-4](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md).
+
+## P0-4.1 — aceptación vigente F04-03 — 2026-10-04
+
+Sustituye los resultados RED del corte P0-4 previo; no borra esa evidencia.
+Runner canónico `bash deployment/tests/postgres-complete.test.sh`:98 archivos,
+493/493 PASS,0 FAIL,0 SKIP. Financial E2E31/31:30 subcasos+raíz; mantiene
+F04-03 y añade cambio/assignment/movimiento concurrente e historia nominal
+negativa. Precondiciones físicas explícitas desde catálogo real; DOP cents
+no representables se prueban por método bancario, sin redondear dinero.
+No se mockean productores/libro/reconciliación. Baseline145 verificado,
+clúster loopback desechable NOBYPASSRLS, sin .env/DB instalada, cleanup final.
+
+P0-1 21/21, P0-2 149/149, P0-3 200/200 PASS. Backend953 PASS/157 SKIP
+justificados156 raíces PG aparte +1 Dart ausente; frontend1109/1109.
+Typechecks app/spec/backend, builds producción, migration integrity9,
+Authorization Loans12/Cash18/Accounting52 y git diff --check PASS.
+Check arquitectura frontend adicional FAIL heredado explicit-any de reportes
+contables: archivo sin cambios frente a HEAD; no se afirma npm verify PASS.
+
+Evidencia final en `/tmp/algocredito-p04-1-evidence/`; resumen duradero,
+comandos, resultados y límites en [P0-4 secciónV](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md#v-cierre-f04-03--p0-41).
+No sumar suites focalizadas solapadas al total DB. No producción/E2E externos.

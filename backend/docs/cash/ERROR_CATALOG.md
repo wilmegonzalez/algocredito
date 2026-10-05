@@ -293,7 +293,7 @@ no se listan aquí.
 | `PAYMENT_HAS_LATER_DEPENDENCIES` | 409 | Existe un cobro confirmado posterior sobre el mismo préstamo; solo se anula el último. |
 | `PAYMENT_SNAPSHOT_UNAVAILABLE` | 409 | El cobro no conserva la foto del préstamo necesaria para deshacerlo. |
 | `CASH_SESSION_REQUIRED` | 409 | La empresa exige jornada de caja para cobrar y quien cobra no tiene privilegio para operar sin ella. |
-| `CASH_DENOMINATION_REQUIRED` | 422 | Un cobro en efectivo en una caja con cajero debe declarar los billetes recibidos. |
+| `CASH_DENOMINATION_REQUIRED` | 422 | Toda jornada física debe declarar los billetes recibidos, incluso cuando su responsable es OWNER sin cajero asignado (ADR-015). |
 | `CASH_SESSION_CLOSED` | 409 | La jornada elegida ya fue enviada o cerrada y la política no admite ajustes posteriores. El cliente lo enseña como «No puedes registrar el pago porque tu jornada de Caja está cerrada» con enlace a la jornada. |
 | `LOAN_NOT_ACTIVE` | 409 | El préstamo está pagado o cerrado y no admite nuevos cobros. |
 | `INVALID_AMOUNT` | 400 | El importe supera el saldo pendiente o el capital pendiente. El mensaje trae el tope exacto y el cliente lo muestra tal cual (sin entrada de catálogo a propósito). |

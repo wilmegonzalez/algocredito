@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { createHash } from 'node:crypto';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import {
   assertAuthorizedBranch,
@@ -49,6 +50,30 @@ function controlled(status: number, code: string, message: string, details?: Rec
 
 function money(value: unknown): number {
   return minorToMoneyNumber(moneyToMinor(String(value ?? '0')));
+}
+
+function sortedDenominations(lines: Array<{ denominationId: string; quantity: number }>) {
+  return lines.map(line => ({ denominationId: line.denominationId, quantity: line.quantity }))
+    .sort((a, b) => a.denominationId.localeCompare(b.denominationId));
+}
+
+function movementRequest(row: {
+  movementType: string; direction: string; category: string; amount: string | number;
+  reason: string; evidenceUrls: string[]; bankAccountId?: string | null; expenseId?: string | null;
+  denominationLines: Array<{ denominationId: string; quantity: number }>;
+}) {
+  return JSON.stringify([row.movementType, row.direction, row.category, moneyToMinor(row.amount).toString(),
+    row.reason, [...row.evidenceUrls].sort(), row.bankAccountId ?? null, row.expenseId ?? null,
+    sortedDenominations(row.denominationLines)]);
+}
+
+function closureFingerprint(data: ReturnType<typeof submitCashSessionSchema.parse>): string {
+  const declarations = data.declarations.map(line => ({
+    method: line.method, amount: moneyToMinor(line.declaredAmount).toString(),
+    reference: line.reference ?? null, evidence: [...line.evidenceUrls].sort(),
+    denominations: sortedDenominations(line.denominationLines)
+  })).sort((a, b) => a.method.localeCompare(b.method));
+  return createHash('sha256').update(JSON.stringify([declarations, data.observations ?? null])).digest('hex');
 }
 
 function isOwner(req: Request): boolean {
@@ -492,6 +517,12 @@ export async function openSession(req: Request) {
       idempotencyKey: data.idempotencyKey,
       sessionCode
     });
+    if (!created.inserted) {
+      if (created.cashRegisterId !== register.id || created.currency !== register.currency) {
+        throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave de apertura ya pertenece a otra caja.');
+      }
+      return { ...created, openingAmount: money(created.openingAmount), idempotentReplay: true };
+    }
     await audit(
       client, auth.tenantId, auth.userId, 'CASH_SESSION_OPENED',
       'cash-session', created.id,
@@ -518,6 +549,10 @@ export async function eligibleSessions(req: Request) {
       client, auth.tenantId, data.method
     );
     const direct = isOwner(req) || can(req, 'cash.reconciliation.bypass');
+    const sessionRequired = Boolean(
+      (data.method === 'CASH' && settings.cashModuleEnabled)
+      || (settings.requireSessionForNonPrivileged && !direct)
+    );
     const items = await repository.eligibleSessions(client, {
       tenantId: auth.tenantId,
       userId: auth.userId,
@@ -526,10 +561,8 @@ export async function eligibleSessions(req: Request) {
     });
     return {
       items,
-      sessionRequired: Boolean(
-        settings.requireSessionForNonPrivileged && !direct
-      ),
-      canOperateDirect: direct,
+      sessionRequired,
+      canOperateDirect: direct && !sessionRequired,
       method
     };
   });
@@ -617,23 +650,12 @@ export async function addMovement(req: Request) {
       throw controlled(403,'ACCOUNTING_EXPENSE_PAYMENT_DENIED',
         'No tienes permiso para pagar cuentas por pagar.');
     }
-    if (!['OPEN', 'REOPENED'].includes(session.status)) {
-      throw controlled(409, 'CASH_SESSION_NOT_OPERABLE', 'Esta jornada ya no admite operaciones.');
-    }
     if (
       data.movementType === 'FORMAL_ADJUSTMENT'
       && !can(req, 'cash.reconciliation.approve-exception')
     ) {
       throw controlled(403, 'CASH_ADJUSTMENT_DENIED', 'No tienes permiso para registrar ajustes formales.');
     }
-    // La fecha de la jornada tiene que seguir abierta en la bóveda y en el
-    // corte operativo; la base lo vuelve a comprobar al insertar.
-    await assertBusinessDayOpen(client, {
-      tenantId: auth.tenantId,
-      branchId: session.branch_id,
-      currency: session.currency,
-      operationalDate: String(session.operational_date).slice(0, 10)
-    });
     /*
      * Reintento con la misma clave: se devuelve lo que ya existe.
      *
@@ -646,8 +668,18 @@ export async function addMovement(req: Request) {
       client, auth.tenantId, sessionId, data.idempotencyKey
     );
     if (previo) {
+      if (movementRequest(previo) !== movementRequest(data)) {
+        throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave del movimiento ya pertenece a una operación distinta.');
+      }
       return { ...previo, amount: money(previo.amount), idempotentReplay: true };
     }
+    if (!['OPEN', 'REOPENED'].includes(session.status)) {
+      throw controlled(409, 'CASH_SESSION_NOT_OPERABLE', 'Esta jornada ya no admite operaciones.');
+    }
+    await assertBusinessDayOpen(client, {
+      tenantId: auth.tenantId, branchId: session.branch_id, currency: session.currency,
+      operationalDate: String(session.operational_date).slice(0, 10)
+    });
     let bankGlAccountId: string | null = null;
     let cashGlAccountId: string | null = null;
     if (data.bankAccountId) {
@@ -694,14 +726,8 @@ export async function addMovement(req: Request) {
         );
       }
     }
-    // Con cajero asignado todo movimiento lleva sus billetes; sin cajero, al
-    // menos el efectivo que entra como fondo: es lo que sustituye al fondo
-    // inicial declarado a mano, y sin desglose no habría inventario que
-    // contar al cerrar.
-    if (
-      (assignedCashierId || data.movementType === 'ADDITIONAL_FUND')
-      && !data.denominationLines.length
-    ) {
+    // Todo movimiento físico lleva billetes reales del responsable de la gaveta.
+    if (!data.denominationLines.length) {
       throw controlled(
         422,
         'CASH_DENOMINATION_REQUIRED',
@@ -945,6 +971,23 @@ export async function reverseMovement(req: Request) {
         'La jornada ya no está abierta: sus movimientos no admiten reverso.'
       );
     }
+    const denominationLines = await client.query(
+      `SELECT denomination_id AS "denominationId", currency, quantity
+       FROM cash_movement_denomination_lines
+       WHERE tenant_id = $1 AND movement_id = $2`,
+      [auth.tenantId, movementId]
+    );
+    if (previous.direction === 'INFLOW') {
+      for (const line of denominationLines.rows) {
+        const available = await denominationRepository.expectedQuantityForDenomination(
+          client, auth.tenantId, session.id, line.denominationId
+        );
+        if (line.quantity > available) {
+          throw controlled(422, 'CASH_DENOMINATION_INSUFFICIENT_INVENTORY',
+            'No hay suficientes unidades en caja para devolver las denominaciones del ingreso.');
+        }
+      }
+    }
     const current = await repository.reverseMovement(client, {
       tenantId: auth.tenantId,
       movementId,
@@ -970,12 +1013,6 @@ export async function reverseMovement(req: Request) {
       reason: data.reason,
       actorId: auth.userId
     });
-    const denominationLines = await client.query(
-      `SELECT denomination_id AS "denominationId", currency, quantity
-       FROM cash_movement_denomination_lines
-       WHERE tenant_id = $1 AND movement_id = $2`,
-      [auth.tenantId, movementId]
-    );
     if (denominationLines.rowCount) {
       // El reverso compensa el inventario físico exactamente en sentido
       // contrario; el movimiento original nunca se edita ni se borra.
@@ -1019,6 +1056,18 @@ export async function submit(req: Request) {
       client, auth.tenantId, sessionId, true
     );
     assertOperator(req, session);
+    const requestFingerprint = closureFingerprint(data);
+    const priorClosures = await repository.sessionClosures(client, auth.tenantId, sessionId);
+    const prior = priorClosures.find(row => row.snapshot.idempotencyKey === data.idempotencyKey);
+    if (prior) {
+      if (prior.snapshot.requestFingerprint !== requestFingerprint) {
+        throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave del cierre ya pertenece a una declaración distinta.');
+      }
+      const closedDirectly = prior.status === 'CLOSED_DIRECT';
+      return { ...prior, expectedTotal: money(prior.expectedTotal), declaredTotal: money(prior.declaredTotal),
+        differenceTotal: money(prior.differenceTotal), closedDirectly,
+        ...(closedDirectly ? { closedAt: session.closed_at } : {}), idempotentReplay: true };
+    }
     if (!['OPEN', 'REOPENED'].includes(session.status)) {
       throw controlled(409, 'CASH_SESSION_ALREADY_SUBMITTED', 'Esta jornada ya fue enviada.');
     }
@@ -1095,10 +1144,6 @@ export async function submit(req: Request) {
     // denominación; la suma debe coincidir exactamente con lo declarado en
     // el método Efectivo, y toda denominación con movimientos en el
     // inventario esperado queda visible aunque el cajero la haya omitido.
-    const assignedCashierId = await cashiersRepository.assignedCashierForRegister(
-      client, auth.tenantId, session.cash_register_id,
-      String(session.operational_date).slice(0, 10)
-    );
     const denominationLines: Array<{
       denominationId: string;
       currency: string;
@@ -1106,9 +1151,10 @@ export async function submit(req: Request) {
       declaredQuantity: number;
       differenceQuantity: number;
     }> = [];
-    if (assignedCashierId) {
+    {
       const cashDeclaration = declared.get('CASH');
-      if (!cashDeclaration?.denominationLines.length) {
+      if (!cashDeclaration || (!cashDeclaration.denominationLines.length
+        && moneyToMinor(cashDeclaration.declaredAmount) !== 0n)) {
         throw controlled(422, 'CASH_DENOMINATION_REQUIRED', 'Declara las denominaciones físicas del efectivo contado.');
       }
       const expectedRows = await denominationRepository.expectedInventoryBySession(
@@ -1150,6 +1196,8 @@ export async function submit(req: Request) {
       differenceTotal: minorToMoneyText(declaredTotal - expectedTotal),
       paymentCount,
       snapshot: {
+        idempotencyKey: data.idempotencyKey,
+        requestFingerprint,
         operationalDate: String(session.operational_date).slice(0, 10),
         cashRegisterId: session.cash_register_id,
         responsibleUserId: session.responsible_user_id,
