@@ -154,6 +154,47 @@ describe('authInterceptor', () => {
     expect(refresh.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('una contraseña o TOTP rechazados al confirmar identidad no cierran la sesión', async () => {
+    session.session.and.returnValue({} as ReturnType<SessionService['session']>);
+    for (const [path, code] of [
+      ['/api/auth/passkeys/reauthenticate', 'PASSKEY_STRONG_AUTH_REQUIRED'],
+      ['/api/auth/passkeys/reauthenticate', 'REAUTHENTICATION_FAILED'],
+      ['/api/auth/passkeys/step-up/verify', 'PASSKEY_VALIDATION_FAILED']
+    ]) {
+      const requests: HttpRequest<unknown>[] = [];
+      const next: HttpHandlerFn = (request) => {
+        requests.push(request);
+        return throwError(() => new HttpErrorResponse({ status: 401, url: path, error: { code, message: 'x' } }));
+      };
+      const failure = await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+        new HttpRequest('POST', path, {}),
+        next
+      ))).then(() => null, (error: unknown) => error);
+
+      expect((failure as HttpErrorResponse).error.code).withContext(path).toBe(code);
+      expect(requests.length).withContext(path).toBe(1);
+    }
+    expect(refresh.refresh).not.toHaveBeenCalled();
+    expect(session.clear).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('un 401 de sesión en la ruta de confirmación sigue refrescando como cualquier otro', async () => {
+    const requests: HttpRequest<unknown>[] = [];
+    const next: HttpHandlerFn = (request) => {
+      requests.push(request);
+      return requests.length === 1
+        ? throwError(() => new HttpErrorResponse({ status: 401, url: '/api/auth/passkeys/reauthenticate', error: { code: 'TOKEN_EXPIRED' } }))
+        : of(new HttpResponse({ status: 200 }));
+    };
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', '/api/auth/passkeys/reauthenticate', {}),
+      next
+    )));
+    expect(requests.length).toBe(2);
+    expect(refresh.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('no clasifica como inicial una ruta protegida con ruta auth dentro del query', async () => {
     let captured: HttpRequest<unknown> | undefined;
     const next: HttpHandlerFn = (request) => {

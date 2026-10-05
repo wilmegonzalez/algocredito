@@ -1,0 +1,54 @@
+:host { display: block; }
+.passkeys-card { margin-top: 14px; padding: 20px; }
+.card-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 17px; border-bottom: 1px solid var(--border); }
+.card-heading > div { flex: 1; min-width: 0; }
+.card-heading h2 { margin: 0 0 4px; font: 650 15px var(--font-display); }
+.card-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 11px; line-height: 1.5; }
+.heading-icon { width: 39px; height: 39px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 11px; }
+.heading-icon.security { color: var(--text-violet-muted); background: var(--bg-violet-subtle); }
+
+.passkeys-muted { margin: 18px 0 0; color: var(--text-neutral-muted); font-size: 12px; }
+.passkeys-load-error { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 18px; }
+.passkeys-load-error .form-error { margin: 0; }
+
+.passkeys-empty { display: grid; justify-items: start; gap: 8px; padding-top: 18px; }
+.passkeys-empty strong { color: var(--text-accent-strong); font-size: 13px; }
+.passkeys-empty p { margin: 0 0 6px; color: var(--text-neutral-muted); font-size: 12px; }
+
+.passkeys-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 18px; }
+.passkeys-count { color: var(--text-neutral-strong); font-size: 12px; font-weight: 750; }
+.button lucide-icon { margin-right: 2px; }
+.button { display: inline-flex; align-items: center; gap: 6px; }
+.passkeys-hint { margin: 10px 0 0; color: var(--text-neutral-muted); font-size: 11px; line-height: 1.5; }
+
+.passkeys-list { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+.passkey-row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); }
+.passkey-icon { width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.passkey-info { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.passkey-name { overflow: hidden; color: var(--text-accent-strong); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.passkey-kind, .passkey-dates { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.45; }
+
+.passkey-modal { max-width: 440px; }
+.passkey-body { display: grid; gap: 14px; padding: 20px 26px 22px; }
+.passkey-form { display: block; }
+.passkey-body label { display: grid; gap: 7px; color: var(--text-neutral-strong); font-size: 11px; font-weight: 800; }
+.passkey-body small { color: var(--text-neutral-muted); font-size: 11px; font-weight: 500; }
+.passkey-body input:not([type=checkbox]) { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border-neutral-border); border-radius: 10px; color: var(--text-accent-deep); background: var(--bg-neutral-surface); outline: 0; }
+.passkey-body input:focus { border-color: var(--border-accent-muted); box-shadow: 0 0 0 3px rgba(63, 180, 109, .1); }
+.passkey-body .form-error { margin: 0; }
+
+.passkey-body.passkey-waiting { display: flex; align-items: center; gap: 14px; padding-block: 26px 30px; }
+.passkey-waiting strong { color: var(--text-accent-strong); font-size: 13px; }
+.passkey-waiting p { margin: 4px 0 0; color: var(--text-neutral-muted); font-size: 12px; }
+.passkey-spinner { width: 26px; height: 26px; flex: 0 0 auto; border: 3px solid var(--bg-accent-subtle); border-top-color: var(--text-accent-strong); border-radius: 50%; animation: passkey-spin .8s linear infinite; }
+@keyframes passkey-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .passkey-spinner { animation-duration: 2.4s; } }
+
+@media (max-width: 560px) {
+  .passkey-body { padding: 18px; }
+  .passkeys-card { padding: 16px; }
+  .passkeys-toolbar .button { width: 100%; justify-content: center; }
+  .passkeys-empty .button { width: 100%; justify-content: center; }
+  .passkey-row { padding: 12px; }
+  .modal-actions .button { flex: 1 1 auto; justify-content: center; }
+}

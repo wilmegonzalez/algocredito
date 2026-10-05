@@ -12,7 +12,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
   [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
   Conserva FINANCIAL CORE READY de P0-4.1; no significa READY FOR PRODUCTION.
 
-- Producto / objetivo estable: **1.3.14**.
+- Producto / objetivo estable: **1.3.15**.
 - PostgreSQL schema: **146**.
 - Baseline: `database/algocredito_baseline_v146.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
@@ -37,7 +37,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 | --- | --- | --- |
 | Database performance | FAIL temporal conocido | Runner PostgreSQL schema146,99 archivos: ejecución previa518/518 PASS; última517 PASS/1 FAIL/0 SKIP por prueba semanal de mora conocida antes de12:00 UTC; no se oculta ni se modifica el core. Upgrade145→146 repetido, baseline canónico y matriz histórica PASS |
 | Backend performance | READY | Suite backend956 PASS,0 FAIL;158 skips justificados:157 raíces PostgreSQL ejecutadas por separado y1 revisión Dart sin proyecto móvil. Build TypeScript PASS |
-| Frontend | READY | Suite1118/1118 PASS, typecheck app/spec y build producción PASS. Architecture gate falla por explicit-any preexistente en financial-reporting.models.ts:36. Audit prod reporta advisory Angular/router limitado a SSR; SPA cliente no afectada según fuente oficial; deuda documentada fuera de passkeys |
+| Frontend | READY | Suite1142/1142 PASS, typecheck app/spec y build producción PASS. Architecture gate falla por explicit-any preexistente en financial-reporting.models.ts:36. Audit prod reporta advisory Angular/router limitado a SSR; SPA cliente no afectada según fuente oficial; deuda documentada fuera de passkeys |
 | Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
 | Deployment | BLOCKED | Paquete 1.3.12 schema 145 íntegro instalado realmente en Debian 13.7 arm64: install/reboot/rerun idempotente, PostgreSQL 17, Node 24, Nginx/systemd/ClamAV y headers HTTPS sin duplicaciones. El gate incluido falló por acceso a fixtures ClamAV; corrección actual probada aisladamente: 68 PASS. Falta backup operativo con checksum para restore y paquete desde commit limpio que incorpore/probe esta corrección; sin deploy a producción |
 | Sistema AlgoCrédito | READY | Línea funcional validada; certificación operacional de producción BLOCKED |
@@ -422,3 +422,11 @@ Gate architecture/audit frontend no se presentan como PASS; detalles y límites
 están en el [informe canónico Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 No significa READY FOR PRODUCTION; bloqueadores operacionales previos continúan.
 Sin commit/push/tag/deploy.
+
+UX de gestión de passkeys (2026-10-05): progressive disclosure en Mi perfil;
+confirmación de identidad reutilizable solo al ejecutar una acción; el
+interceptor ya no cierra la sesión por contraseña/TOTP/passkey rechazados al
+confirmar identidad. Sin cambios backend, schema ni Financial Core. Frontend
+1142/1142, backend956 PASS/158 skips justificados, PostgreSQL518/518 PASS
+(0 FAIL/0 SKIP), E2E navegador passkeys PASS con inspección visual de estados.
+[Detalle](../backend/docs/PASSKEYS_WEBAUTHN.md#j1-experiencia-de-gestión-2026-10-05).

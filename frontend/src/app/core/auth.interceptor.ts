@@ -38,6 +38,18 @@ const INITIAL_SESSION_PATHS = [
   '/auth/mfa/preauth/verify'
 ];
 const PUBLIC_PATHS = ['/platform/config', '/plans'];
+/** Confirmaciones de identidad que pueden rechazar una credencial con 401. */
+const REJECTED_CREDENTIAL_CODES: Record<string, readonly string[]> = {
+  '/auth/passkeys/reauthenticate': ['PASSKEY_STRONG_AUTH_REQUIRED', 'REAUTHENTICATION_FAILED'],
+  '/auth/passkeys/step-up/verify': ['PASSKEY_VALIDATION_FAILED']
+};
+
+function isRejectedCredential(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+  const path = normalizedPathname(normalizedUrl(error.url ?? ''));
+  return Object.entries(REJECTED_CREDENTIAL_CODES).some(([candidate, codes]) =>
+    path === normalizedPathname(apiUrl(candidate)) && codes.includes(error.error?.code));
+}
 
 function normalizedUrl(url: string): URL {
   return new URL(url, window.location.origin);
@@ -257,6 +269,16 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }
       if (!readMethod && error instanceof HttpErrorResponse && error.status === 0) {
         return throwError(() => uncertainWriteError(0));
+      }
+
+      /*
+       * Un 401 de una confirmación de identidad (contraseña, TOTP o passkey
+       * rechazados) dice que la credencial no es correcta, no que la sesión
+       * caducó. Tratarlo como sesión caducada refrescaba, repetía el intento
+       * fallido y expulsaba al usuario por un error al teclear.
+       */
+      if (isRejectedCredential(error)) {
+        return throwError(() => presentHttpError(error));
       }
 
       const canRetry = !isInitial

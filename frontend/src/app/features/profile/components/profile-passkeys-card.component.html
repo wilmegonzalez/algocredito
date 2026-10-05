@@ -1,39 +1,149 @@
 <section class="surface passkeys-card" aria-labelledby="passkeys-heading">
-  <h2 id="passkeys-heading">Passkeys</h2>
-  <p>Entra con la verificación de tu dispositivo, sin escribir contraseña ni código TOTP. Tu PIN y datos biométricos permanecen en el dispositivo.</p>
-  @if (error) { <p class="form-error" role="alert">{{ error }}</p> }
-  @if (notice) { <p class="form-notice" role="status">{{ notice }}</p> }
-  @if (!supported) { <p>Para registrar o usar una passkey necesitas un navegador compatible y una conexión segura.</p> }
-  @if (list) {
-    <p>{{ list.passkeys.length }} de {{ list.maximum }} passkeys registradas</p>
-    <ul>
-      @for (passkey of list.passkeys; track passkey.id) {
-        <li>
-          <label>Nombre <input [(ngModel)]="passkey.name" [name]="'passkey-'+passkey.id" maxlength="80" [disabled]="busy"></label>
-          <small>Creada {{ passkey.createdAt | date:'medium' }} · Último uso: {{ passkey.lastUsedAt ? (passkey.lastUsedAt | date:'medium') : 'Todavía sin uso' }}</small>
-          <small>{{ passkey.backupEligible ? (passkey.backupState ? 'Respaldo disponible según el autenticador' : 'Compatible con sincronización; respaldo no confirmado') : 'Vinculada a un dispositivo' }}</small>
-          <div class="passkeys-actions">
-            <button type="button" class="button secondary" [disabled]="busy || !passkey.name.trim()" (click)="rename(passkey)">Guardar nombre</button>
-            <button type="button" class="button danger" [disabled]="busy" (click)="revoke(passkey)">Eliminar</button>
-          </div>
-        </li>
+  <div class="card-heading">
+    <span class="heading-icon security"><lucide-icon [img]="icons.KeyRound" [size]="20" /></span>
+    <div>
+      <h2 id="passkeys-heading">Passkeys</h2>
+      <p>Usa tu huella, rostro, PIN o llave de seguridad para iniciar sesión sin contraseña ni código TOTP.</p>
+    </div>
+  </div>
+
+  @if (loading && !list) {
+    <p class="passkeys-muted" role="status">Cargando tus passkeys…</p>
+  } @else if (loadError && !list) {
+    <div class="passkeys-load-error">
+      <p class="form-error" role="alert">{{ loadError }}</p>
+      <button type="button" class="button secondary" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (list) {
+    @if (count === 0) {
+      <div class="passkeys-empty">
+        <strong>No tienes passkeys registradas.</strong>
+        <p>Agrega una para entrar más rápido, sin escribir tu contraseña.</p>
+        <button type="button" class="button primary" [disabled]="!canAdd" (click)="startAdd()">
+          <lucide-icon [img]="icons.Plus" [size]="16" /> Agregar tu primera passkey
+        </button>
+        @if (!supported) {
+          <p class="passkeys-hint">Este navegador no permite crear passkeys. Usa un navegador actualizado con conexión segura.</p>
+        }
+      </div>
+    } @else {
+      <div class="passkeys-toolbar">
+        <span class="passkeys-count" aria-live="polite">{{ count }} de {{ maximum }} passkeys</span>
+        <button type="button" class="button primary" [disabled]="!canAdd" (click)="startAdd()"
+          [attr.aria-describedby]="atMaximum || !supported ? 'passkeys-add-hint' : null">
+          <lucide-icon [img]="icons.Plus" [size]="16" /> Agregar passkey
+        </button>
+      </div>
+      @if (atMaximum) {
+        <p id="passkeys-add-hint" class="passkeys-hint">Has alcanzado el máximo de {{ maximum }} passkeys. Elimina una para agregar otra.</p>
+      } @else if (!supported) {
+        <p id="passkeys-add-hint" class="passkeys-hint">Este navegador no permite crear passkeys. Usa un navegador actualizado con conexión segura.</p>
       }
-    </ul>
-    <h3>Confirmar identidad</h3>
-    <p>La primera passkey requiere contraseña y TOTP. Activa TOTP en la sección anterior si todavía no lo usas. Los códigos de recuperación no sustituyen este paso.</p>
-    <form (ngSubmit)="verifyPassword()">
-      <label>Contraseña actual <input type="password" name="passkey-password" [(ngModel)]="password" autocomplete="current-password" required [disabled]="busy"></label>
-      <label>Código TOTP <input name="passkey-totp" [(ngModel)]="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required [disabled]="busy"></label>
-      <button class="button secondary" [disabled]="busy || !password || code.length !== 6">Confirmar contraseña y TOTP</button>
-    </form>
-    @if (supported && list.passkeys.length) {
-      <div class="passkeys-actions"><button class="button secondary" [disabled]="busy" (click)="verifyPasskey()">Confirmar con passkey</button></div>
+
+      <ul class="passkeys-list" aria-label="Passkeys registradas">
+        @for (passkey of list.passkeys; track passkey.id) {
+          <li class="passkey-row">
+            <span class="passkey-icon" aria-hidden="true"><lucide-icon [img]="icons.KeyRound" [size]="18" /></span>
+            <div class="passkey-info">
+              <strong class="passkey-name">{{ passkey.name }}</strong>
+              <span class="passkey-kind">{{ kindLabel(passkey) }}</span>
+              <span class="passkey-dates">
+                Creada {{ passkey.createdAt | date:'d MMM y' }} ·
+                {{ passkey.lastUsedAt ? 'Último uso ' + (passkey.lastUsedAt | date:'d MMM y, h:mm a') : 'Todavía sin uso' }}
+              </span>
+            </div>
+            <app-row-actions-menu [actions]="rowActions" [label]="'Acciones para ' + passkey.name"
+              (selected)="onAction(passkey, $event)" />
+          </li>
+        }
+      </ul>
     }
-    @if (supported && list.passkeys.length < list.maximum) {
-      <form (ngSubmit)="add()">
-        <label>Nombre de la nueva passkey <input name="passkey-name" [(ngModel)]="name" maxlength="80" placeholder="Por ejemplo: mi teléfono" required [disabled]="busy"></label>
-        <button class="button primary" [disabled]="busy || !name.trim()">{{ busy ? 'Procesando…' : 'Agregar passkey' }}</button>
-      </form>
-    }
-  } @else if (!busy) { <button class="button secondary" (click)="ngOnInit()">Reintentar</button> }
+  }
 </section>
+
+@if (flow; as current) {
+  <div class="modal-backdrop">
+    @switch (current.kind) {
+      @case ('add') {
+        <section class="modal passkey-modal" role="dialog" aria-modal="true" aria-labelledby="passkey-add-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="passkey-add-title">{{ current.step === 'identity' ? 'Confirma tu identidad' : 'Agregar passkey' }}</h2>
+            </div>
+            <button class="close-button" type="button" (click)="closeFlow()" [disabled]="flowBusy" aria-label="Cerrar">×</button>
+          </div>
+          @if (current.step === 'identity') {
+            <div class="passkey-body">
+              <app-identity-confirmation [mode]="current.mode" [intro]="current.intro" [passkeysSupported]="supported"
+                (confirmed)="addIdentityConfirmed($event)" (cancelled)="closeFlow()" />
+            </div>
+          } @else if (current.step === 'creating') {
+            <div class="passkey-body passkey-waiting" role="status">
+              <span class="passkey-spinner" aria-hidden="true"></span>
+              <div><strong>Esperando tu passkey…</strong><p>Sigue las instrucciones de tu dispositivo.</p></div>
+            </div>
+          } @else {
+            <form class="passkey-form" (ngSubmit)="createPasskey()">
+              <div class="passkey-body">
+                <label>Nombre de la passkey
+                  <input name="passkey-name" [(ngModel)]="newName" maxlength="80" required
+                    placeholder="Por ejemplo: iPhone de trabajo" autocomplete="off">
+                  <small>Te ayuda a reconocerla en esta lista.</small>
+                </label>
+                @if (flowError()) { <p class="form-error" role="alert">{{ flowError() }}</p> }
+              </div>
+              <div class="modal-actions">
+                <button type="button" class="button secondary" (click)="closeFlow()">Cancelar</button>
+                <button type="submit" class="button primary" [disabled]="!newName.trim()">Crear passkey</button>
+              </div>
+            </form>
+          }
+        </section>
+      }
+      @case ('rename') {
+        <section class="modal passkey-modal" role="dialog" aria-modal="true" aria-labelledby="passkey-rename-title">
+          <div class="modal-header">
+            <div><h2 id="passkey-rename-title">{{ current.step === 'identity' ? 'Confirma tu identidad' : 'Renombrar passkey' }}</h2></div>
+            <button class="close-button" type="button" (click)="closeFlow()" [disabled]="flowBusy" aria-label="Cerrar">×</button>
+          </div>
+          @if (current.step === 'identity') {
+            <div class="passkey-body">
+              <app-identity-confirmation mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
+                intro="Por seguridad, confirma tu identidad para cambiar el nombre."
+                (confirmed)="renameIdentityConfirmed($event)" (cancelled)="closeFlow()" />
+            </div>
+          } @else {
+            <form class="passkey-form" (ngSubmit)="saveRename()">
+              <div class="passkey-body">
+                <label>Nombre de la passkey
+                  <input name="passkey-rename" [(ngModel)]="renameValue" maxlength="80" required autocomplete="off"
+                    [disabled]="current.step === 'saving'">
+                </label>
+                @if (flowError()) { <p class="form-error" role="alert">{{ flowError() }}</p> }
+              </div>
+              <div class="modal-actions">
+                <button type="button" class="button secondary" (click)="closeFlow()" [disabled]="current.step === 'saving'">Cancelar</button>
+                <button type="submit" class="button primary" [disabled]="current.step === 'saving' || !renameValue.trim()">
+                  {{ current.step === 'saving' ? 'Guardando…' : 'Guardar' }}
+                </button>
+              </div>
+            </form>
+          }
+        </section>
+      }
+      @case ('remove') {
+        <section class="modal passkey-modal" role="dialog" aria-modal="true" aria-labelledby="passkey-remove-title">
+          <div class="modal-header">
+            <div><h2 id="passkey-remove-title">Confirma tu identidad</h2></div>
+            <button class="close-button" type="button" (click)="closeFlow()" aria-label="Cerrar">×</button>
+          </div>
+          <div class="passkey-body">
+            <app-identity-confirmation mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
+              [intro]="'Por seguridad, confirma tu identidad para eliminar «' + current.passkey.name + '».'"
+              (confirmed)="removeIdentityConfirmed($event)" (cancelled)="closeFlow()" />
+          </div>
+        </section>
+      }
+    }
+  </div>
+}

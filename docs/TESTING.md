@@ -299,6 +299,10 @@ Python3/sha256sum, dependencias backend/frontend y build frontend. Usa nuevo
 cluster localhost y rol NOSUPERUSER/NOBYPASSRLS; no lee .env ni DB existente y
 limpia recursos. Harness test-only restringido a APP_PASSKEY_E2E=1,
 localhost y algocredito_test, sin traces/storageState persistiendo tokens.
+`PASSKEY_E2E_SCREENSHOTS=<dir>` guarda capturas de los estados de la UX de
+gestión (vacío, una y cuatro passkeys, diálogos de alta, confirmación por
+passkey y alternativa, menú, eliminación y móvil); solo imágenes. La vista de
+cuatro passkeys usa una lista simulada en el navegador; el resto es real.
 
 Evidencia global: PostgreSQL previo518/518 PASS; último517 PASS/1 FAIL/0 SKIP
 (99 archivos) por test semanal de mora antes de12:00 UTC, con motor/test sin

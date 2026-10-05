@@ -196,6 +196,35 @@ Botón principal **Entrar con passkey** en acceso. Soporte y contexto seguro
 comprobados; errores legibles, loading termina, doble-click bloqueado y retry
 con ceremonia nueva. Tokens y material sensible no se persisten en UI.
 
+### J.1 Experiencia de gestión (2026-10-05)
+
+Rediseño solo de frontend; la política backend no cambia. La pantalla
+principal muestra descripción, resumen `N de 4 passkeys`, la acción principal
+**Agregar passkey** y una tarjeta por credencial (nombre, tipo declarado por el
+autenticador, creada, último uso) con menú `⋯` (Renombrar / Eliminar). No
+muestra contraseña, TOTP ni confirmaciones hasta que una acción las necesita.
+Con cero passkeys, estado vacío con **Agregar tu primera passkey**; con cuatro,
+el botón queda deshabilitado y se explica el límite antes de empezar.
+
+La confirmación reciente es un componente reutilizable
+(`features/auth/components/identity-confirmation.component.ts`): passkey como
+opción principal y contraseña + TOTP plegada; para la primera passkey solo
+contraseña + TOTP, como exige el backend. Agregar: confirmar identidad → nombre
+→ ceremonia (“Esperando tu passkey…”). Renombrar y eliminar piden confirmación
+solo si no hubo una en esta pantalla dentro de la ventana; si el backend
+responde `PASSKEY_RECENT_AUTH_REQUIRED`, se vuelve a pedir y se retoma la
+acción. Eliminar mantiene diálogo destructivo previo, cierre de todas las
+sesiones y vuelta al acceso. Éxitos y errores van al toast existente; los
+errores de API y navegador se traducen sin texto técnico ni términos MFA/UV.
+
+Defecto previo corregido en el interceptor: un 401 por credencial rechazada en
+`/auth/passkeys/reauthenticate` (`PASSKEY_STRONG_AUTH_REQUIRED`,
+`REAUTHENTICATION_FAILED`) o `/auth/passkeys/step-up/verify`
+(`PASSKEY_VALIDATION_FAILED`) se trataba como sesión caducada: refrescaba,
+repetía el intento y cerraba la sesión por un error al teclear. Ahora se
+devuelve al diálogo. Cualquier otro 401, incluso en esas rutas, conserva el
+refresco y el cierre de sesión existentes.
+
 Revocar conserva fila/fecha y auditoría, comprueba otra passkey activa o
 fallback password + TOTP activo de la membership actual y sin password reset
 pendiente. Incrementa `users.auth_version`: invalida todas las sesiones y
