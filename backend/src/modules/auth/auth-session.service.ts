@@ -101,6 +101,9 @@ export async function createAuthSessionRecord(
     deviceName?: string | null;
     mfaVerifiedAt?: Date | null;
     clientType?: 'web' | 'mobile';
+    authMethod?: 'PASSWORD' | 'PASSWORD_TOTP' | 'PASSWORD_RECOVERY_CODE' | 'PASSKEY';
+    passkeyId?: string;
+    strongAuthenticatedAt?: Date;
   }
 ): Promise<CreatedAuthSessionRecord> {
   const id = randomUUID();
@@ -116,11 +119,12 @@ export async function createAuthSessionRecord(
        id, tenant_id, membership_id, user_id, auth_version,
        expires_at, ip_address, user_agent, key_thumbprint, public_jwk,
        refresh_family_id, current_refresh_token_hash, refresh_expires_at,
-       dpop_nonce, device_name, last_ip_address, mfa_verified_at, client_type
+       dpop_nonce, device_name, last_ip_address, mfa_verified_at, client_type, auth_method, phishing_resistant,
+       strong_authenticated_at, strong_auth_method, passkey_id
      )
      VALUES (
        $1, $2, $3, $4, $5, $6, NULLIF($7, '')::inet, $8, $9, $10::jsonb,
-       $11, $12, $6, $13, $14, NULLIF($7, '')::inet, $15, $16
+       $11, $12, $6, $13, $14, NULLIF($7, '')::inet, $15, $16, $17, $18, $19, $20, $21
      )`,
     [
       id,
@@ -138,7 +142,12 @@ export async function createAuthSessionRecord(
       dpopNonce,
       data.deviceName?.trim().slice(0, 160) || null,
       data.mfaVerifiedAt ?? null,
-      data.clientType === 'mobile' ? 'mobile' : 'web'
+      data.clientType === 'mobile' ? 'mobile' : 'web',
+      data.authMethod ?? 'LEGACY',
+      data.authMethod === 'PASSKEY',
+      data.strongAuthenticatedAt ?? null,
+      data.strongAuthenticatedAt ? 'PASSKEY' : null,
+      data.passkeyId ?? null
     ]
   );
   await client.query(

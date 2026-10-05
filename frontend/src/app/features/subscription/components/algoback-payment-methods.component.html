@@ -1,20 +1,17 @@
 <section class="algoback-billing surface">
   <header class="billing-heading">
     <div>
-      <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Método de pago</h2>
-      <p>Los métodos se consultan directamente en AlgoBack; aquí se muestran de forma enmascarada.</p>
+      <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Métodos de pago</h2>
+      <p>Consulta las tarjetas registradas y el historial de cobros.</p>
     </div>
     <button class="button secondary" type="button" [disabled]="busy" (click)="open()">
-      <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar método de pago
+      <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar tarjetas
     </button>
   </header>
 
   <div class="billing-summary">
-    <div><small>PLAN Y CICLO</small><strong>{{ planLabel() }} · {{ cycleLabel() }}</strong></div>
-    <div><small>PRÓXIMO COBRO</small><strong>{{ billing.nextBillingOn || 'Sin fecha confirmada' }}</strong></div>
-    <div><small>MÉTODOS DE PAGO REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
-    <div><small>TARJETA RECURRENTE DE LA SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
-    <div><small>ESTADO</small><strong>{{ billingStateLabel() }}</strong></div>
+    <div><small>MÉTODOS REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
+    <div><small>TARJETA DE LA SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
   </div>
 
   @if (history?.items?.length) {

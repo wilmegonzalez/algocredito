@@ -1,10 +1,13 @@
 # Contexto rápido de IA — AlgoCrédito
 
-**FINANCIAL CORE PROTECTED**: antes de editar un archivo financiero o sus
-pruebas, consultar [política](FINANCIAL_CORE_PROTECTED_BASELINE.md) e
-[inventario](FINANCIAL_CORE_SCOPE.json). NO TOCAR sin autorización explícita
-del usuario para un defecto/requisito concreto; prompts genéricos no autorizan.
-Es una protección documental; no certifica producción ni añade bloqueos técnicos.
+**FINANCIAL CORE PROTECTED** protege semántica financiera certificada, no
+archivos enteros por ruta. Antes de un cambio con posible impacto, consulta la
+[política](FINANCIAL_CORE_PROTECTED_BASELINE.md) y el
+[inventario](FINANCIAL_CORE_SCOPE.json); determina el efecto real. Los cambios
+separados que no alteran esa semántica —incluidos metadatos globales de schema
+para una migration exclusivamente no financiera— pueden continuar sin
+autorización financiera especial. Es protección documental; no certifica
+producción ni añade bloqueos técnicos.
 
 ## Producto y repositorio
 

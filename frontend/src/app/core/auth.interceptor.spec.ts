@@ -91,6 +91,21 @@ describe('authInterceptor', () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  it('passkey login rotates DPoP at options and preserves it at verify without sending an access token', async () => {
+    const requests: HttpRequest<unknown>[] = [];
+    const next: HttpHandlerFn = (request) => { requests.push(request); return of(new HttpResponse({ status: 200 })); };
+    for (const path of ['options', 'verify']) {
+      await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('POST', '/api/auth/passkeys/login/' + path, {}), next)));
+    }
+    expect(dpop.rotateKey).toHaveBeenCalledTimes(1);
+    expect(refresh.refresh).not.toHaveBeenCalled();
+    for (const request of requests) {
+      expect(request.headers.get('DPoP')).toBe('signed-proof');
+      expect(request.headers.has('Authorization')).toBeFalse();
+      expect(request.withCredentials).toBeTrue();
+    }
+  });
+
   it('mantiene las mutaciones habilitadas cuando el módulo está ALLOWED', async () => {
     const next: HttpHandlerFn = () => of(new HttpResponse({ status: 200 }));
     await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(

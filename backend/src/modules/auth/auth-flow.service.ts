@@ -234,7 +234,8 @@ export function issueSelectionToken(
   userId: string,
   email: string,
   authVersion: number,
-  keyThumbprint: string
+  keyThumbprint: string,
+  passkeyTicketId?: string
 ): string {
   return jwt.sign(
     {
@@ -242,6 +243,7 @@ export function issueSelectionToken(
       email,
       authVersion,
       purpose: 'tenant-selection',
+      ...(passkeyTicketId ? { passkeyTicketId } : {}),
       cnf: { jkt: keyThumbprint }
     },
     config.JWT_SECRET,
@@ -429,6 +431,8 @@ export interface CreateSessionOptions {
   deviceName?: string | null;
   mfaVerifiedAt?: Date | null;
   clientType?: 'web' | 'mobile';
+  authMethod?: 'PASSWORD' | 'PASSWORD_TOTP' | 'PASSWORD_RECOVERY_CODE' | 'PASSKEY';
+  beforeSessionIssue?: (client: import('pg').PoolClient) => Promise<{ passkeyId: string; verifiedAt: Date }>;
 }
 
 export async function createSession(
@@ -666,6 +670,7 @@ export async function createSession(
           userId
         );
       }
+      const proof = await options.beforeSessionIssue?.(client);
       const createdSession = await createAuthSessionRecord(client, {
         tenantId,
         membershipId: account.membershipId,
@@ -674,7 +679,10 @@ export async function createSession(
         expiresAt: new Date(sessionExpiresAt),
         publicJwk,
         deviceName: options.deviceName,
-        mfaVerifiedAt: options.mfaVerifiedAt,
+        mfaVerifiedAt: proof?.verifiedAt ?? options.mfaVerifiedAt,
+        authMethod: options.authMethod,
+        passkeyId: proof?.passkeyId,
+        strongAuthenticatedAt: proof?.verifiedAt,
         clientType
       });
       sessionId = createdSession.id;
@@ -686,6 +694,12 @@ export async function createSession(
       throw new Error('No se indicó la sesión existente para construir la respuesta.');
     }
 
+    const assurance = await client.query(`SELECT auth_method,phishing_resistant,strong_authenticated_at,strong_auth_method
+      FROM auth_sessions WHERE tenant_id=$1 AND id=$2 AND user_id=$3`, [tenantId, sessionId, userId]);
+    const authentication = { method: assurance.rows[0]?.auth_method ?? 'LEGACY',
+      phishingResistant: assurance.rows[0]?.phishing_resistant === true,
+      strongAuthenticatedAt: assurance.rows[0]?.strong_authenticated_at ?? null,
+      strongAuthMethod: assurance.rows[0]?.strong_auth_method ?? null };
     const session: SessionUser = {
       userId: account.id,
       tenantId: account.organizationId,
@@ -720,6 +734,7 @@ export async function createSession(
       accessTokenExpiresAt,
       dpopNonce,
       clientType,
+      authentication,
       currentSessionId: sessionId,
       sessionDurationMinutes: policyEvaluation.effectiveDurationMinutes,
       sessionExpiresAt,
@@ -804,13 +819,15 @@ export async function createLoginSession(
   dpopPublicJwk: DpopPublicJwk,
   deviceName?: string | null,
   mfaVerifiedAt?: Date | null,
-  clientType?: 'web' | 'mobile'
+  clientType?: 'web' | 'mobile',
+  authMethod?: 'PASSWORD_TOTP' | 'PASSWORD_RECOVERY_CODE'
 ) {
   try {
     return await createSession(userId, tenantId, {
       dpopPublicJwk,
       deviceName,
       mfaVerifiedAt,
+      authMethod: authMethod ?? 'PASSWORD',
       clientType
     });
   } catch (error) {

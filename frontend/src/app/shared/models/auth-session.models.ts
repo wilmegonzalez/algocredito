@@ -2,6 +2,8 @@ import type { EffectiveEntitlements } from './entitlements.contract';
 import type { OrganizationPolicies } from './organization-policy.models';
 
 export interface Session {
+  authentication?: { method: 'LEGACY' | 'PASSWORD' | 'PASSWORD_TOTP' | 'PASSWORD_RECOVERY_CODE' | 'PASSKEY';
+    phishingResistant: boolean; strongAuthenticatedAt: string | null; strongAuthMethod: 'PASSWORD_TOTP' | 'PASSKEY' | null };
   accessToken: string;
   accessTokenExpiresAt: string;
   dpopNonce: string;

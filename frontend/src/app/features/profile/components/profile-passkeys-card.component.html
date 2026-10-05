@@ -1,0 +1,39 @@
+<section class="surface passkeys-card" aria-labelledby="passkeys-heading">
+  <h2 id="passkeys-heading">Passkeys</h2>
+  <p>Entra con la verificación de tu dispositivo, sin escribir contraseña ni código TOTP. Tu PIN y datos biométricos permanecen en el dispositivo.</p>
+  @if (error) { <p class="form-error" role="alert">{{ error }}</p> }
+  @if (notice) { <p class="form-notice" role="status">{{ notice }}</p> }
+  @if (!supported) { <p>Para registrar o usar una passkey necesitas un navegador compatible y una conexión segura.</p> }
+  @if (list) {
+    <p>{{ list.passkeys.length }} de {{ list.maximum }} passkeys registradas</p>
+    <ul>
+      @for (passkey of list.passkeys; track passkey.id) {
+        <li>
+          <label>Nombre <input [(ngModel)]="passkey.name" [name]="'passkey-'+passkey.id" maxlength="80" [disabled]="busy"></label>
+          <small>Creada {{ passkey.createdAt | date:'medium' }} · Último uso: {{ passkey.lastUsedAt ? (passkey.lastUsedAt | date:'medium') : 'Todavía sin uso' }}</small>
+          <small>{{ passkey.backupEligible ? (passkey.backupState ? 'Respaldo disponible según el autenticador' : 'Compatible con sincronización; respaldo no confirmado') : 'Vinculada a un dispositivo' }}</small>
+          <div class="passkeys-actions">
+            <button type="button" class="button secondary" [disabled]="busy || !passkey.name.trim()" (click)="rename(passkey)">Guardar nombre</button>
+            <button type="button" class="button danger" [disabled]="busy" (click)="revoke(passkey)">Eliminar</button>
+          </div>
+        </li>
+      }
+    </ul>
+    <h3>Confirmar identidad</h3>
+    <p>La primera passkey requiere contraseña y TOTP. Activa TOTP en la sección anterior si todavía no lo usas. Los códigos de recuperación no sustituyen este paso.</p>
+    <form (ngSubmit)="verifyPassword()">
+      <label>Contraseña actual <input type="password" name="passkey-password" [(ngModel)]="password" autocomplete="current-password" required [disabled]="busy"></label>
+      <label>Código TOTP <input name="passkey-totp" [(ngModel)]="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required [disabled]="busy"></label>
+      <button class="button secondary" [disabled]="busy || !password || code.length !== 6">Confirmar contraseña y TOTP</button>
+    </form>
+    @if (supported && list.passkeys.length) {
+      <div class="passkeys-actions"><button class="button secondary" [disabled]="busy" (click)="verifyPasskey()">Confirmar con passkey</button></div>
+    }
+    @if (supported && list.passkeys.length < list.maximum) {
+      <form (ngSubmit)="add()">
+        <label>Nombre de la nueva passkey <input name="passkey-name" [(ngModel)]="name" maxlength="80" placeholder="Por ejemplo: mi teléfono" required [disabled]="busy"></label>
+        <button class="button primary" [disabled]="busy || !name.trim()">{{ busy ? 'Procesando…' : 'Agregar passkey' }}</button>
+      </form>
+    }
+  } @else if (!busy) { <button class="button secondary" (click)="ngOnInit()">Reintentar</button> }
+</section>

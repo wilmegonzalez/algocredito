@@ -648,7 +648,8 @@ export async function completePreauth(
     data.dpopPublicJwk,
     verified.deviceName,
     new Date(),
-    verified.clientType
+    verified.clientType,
+    data.recoveryCode ? 'PASSWORD_RECOVERY_CODE' : 'PASSWORD_TOTP'
   );
   if (!session) {
     throw new MfaError(403, 'MEMBERSHIP_INACTIVE', 'Tu acceso a esa empresa ya no está activo.');

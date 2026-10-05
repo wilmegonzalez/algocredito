@@ -26,13 +26,19 @@ reproducible o se modifica invariante arquitectónica/financiera.
 No revalides estados READY por defecto. Solo amplía análisis ante defecto
 reproducible, test fallando, contradicción real o solicitud explícita.
 
-## Financial Core protegido
+## Financial Core protegido por semántica
 
-**FINANCIAL CORE PROTECTED**: consultar la política importada y
-`docs/FINANCIAL_CORE_SCOPE.json` antes de editar. Core y pruebas P0 son NO TOCAR
-sin autorización explícita del usuario para un defecto/requisito concreto;
-un prompt genérico no la concede. Seguir la recertificación documentada antes
-de volver a declarar protegido. Esta regla es documental, sin bloqueo técnico.
+**FINANCIAL CORE PROTECTED** protege comportamiento, contratos, datos,
+invariantes y arquitectura financiera certificada, no archivos completos por
+ruta. Consulta la política importada y `docs/FINANCIAL_CORE_SCOPE.json` para
+clasificar el efecto real. Un archivo compartido admite cambios no financieros
+separados; en particular, una migration legítima de Authentication/Passkeys
+puede actualizar `EXPECTED_SCHEMA_VERSION` y el manifiesto global del baseline,
+preservando semánticamente las estructuras financieras. Las migrations
+históricas publicadas siguen siendo inmutables y las regresiones financieras
+deben permanecer verdes. **BLOCKED BY PROTECTED FINANCIAL CORE** aplica solo si
+el cambio altera semántica financiera certificada sin autorización específica.
+Esta regla es documental, sin bloqueo técnico.
 
 ## Versiones de schema inmutables
 

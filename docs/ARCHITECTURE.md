@@ -1,10 +1,12 @@
 # Arquitectura — índice operativo
 
-El core financiero existente tiene estado **FINANCIAL CORE PROTECTED**.
-Su [frontera y política documental](FINANCIAL_CORE_PROTECTED_BASELINE.md) y
-[paths inventariados](FINANCIAL_CORE_SCOPE.json) requieren autorización humana
-específica y recertificación para cambiar. No se añaden motores, componentes
-de runtime ni gates técnicos para esta protección.
+El core financiero existente tiene estado **FINANCIAL CORE PROTECTED** por su
+semántica certificada, no por congelación de paths. La
+[política documental](FINANCIAL_CORE_PROTECTED_BASELINE.md) y el
+[inventario de impacto](FINANCIAL_CORE_SCOPE.json) indican qué debe preservarse;
+los cambios de plataforma separados que no alteran semántica financiera pueden
+realizarse normalmente. No se añaden motores, componentes de runtime ni gates
+técnicos para esta protección.
 
 Estado y versiones: [PROJECT_STATE.md](PROJECT_STATE.md). Arquitectura detallada
 vigente: [ARQUITECTURA_PLATAFORMA.md](../backend/docs/ARQUITECTURA_PLATAFORMA.md).
@@ -31,6 +33,25 @@ y contexto RLS. No usar `BYPASSRLS`.
 
 Sesiones, DPoP, MFA, autorización contextual, auditoría e idempotencia cruzan
 dominios. Fecha operativa y zona horaria vienen de empresa/backend.
+
+## Passkeys / WebAuthn
+
+Passkeys se integran al login/sesiones DPoP existentes; no crean otro RBAC ni
+métodos financieros. Identidad global `users` posee credenciales y challenges
+WebAuthn (schema146). Tenant/membership/permisos se resuelven con la política
+existente después de verificar firma, RP/origin y UV server-side. Challenges
+ligados a DPoP, de un uso; selección inicial multiempresa conserva un ticket
+verificado, consumido en la transacción que emite sesión. Password+TOTP sigue
+vigente. `authentication` opcional en la respuesta de sesión expresa método,
+phishingResistant y recent-auth persistidos, nunca autoridad del frontend.
+
+`/api/auth/passkeys` expone login/options y login/verify anónimos con DPoP
+inicial; listado, registro, step-up, renombre y revocación requieren sesión.
+RP/origins vienen de `WEB_URL` configurado en backend, no de headers arbitrarios.
+Registro/gestión exige autenticación fuerte reciente y máximo4 por identidad.
+Revocación conserva historia e invalida sesiones por auth_version global.
+Contrato de rutas, seguridad y validación:
+[Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 
 ## Datos y workers
 

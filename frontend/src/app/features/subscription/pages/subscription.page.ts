@@ -2,7 +2,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { money } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ChangeDetectorRef, Component, inject, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { finalize, forkJoin, of, switchMap } from 'rxjs';
 import {
   LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
@@ -31,6 +31,9 @@ import { paymentStatusLabel, subscriptionStatusLabel } from '../domain/subscript
   styleUrl: './subscription.page.scss'
 })
 export class SubscriptionPage implements OnInit {
+  @ViewChild('plansHeading')
+  private plansHeading?: ElementRef<HTMLElement>;
+
   @ViewChild(AlgoBackPaymentMethodsComponent)
   private paymentMethodsComponent?: AlgoBackPaymentMethodsComponent;
 
@@ -133,9 +136,14 @@ export class SubscriptionPage implements OnInit {
   }
 
   get paymentMethodPlanActionLabel(): string {
-    if (this.paymentMethodAvailability === 'NONE') return 'Agregar método de pago';
-    if (this.paymentMethodAvailability === 'UNKNOWN') return 'Consultar métodos de pago';
-    return 'Administrar método de pago';
+    if (this.paymentMethodAvailability === 'NONE') return 'Agregar método de pago para contratar';
+    if (this.paymentMethodAvailability === 'UNKNOWN') return 'Revisar método de pago';
+    return 'Administrar tarjetas';
+  }
+
+  /** Lleva al usuario a los planes sin cambiar la ruta actual de Angular. */
+  scrollToPlans(): void {
+    this.plansHeading?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   get subscriptionStatusDisplay(): string {
@@ -471,9 +479,6 @@ export class SubscriptionPage implements OnInit {
         label: 'Ciclo',
         value: billing.cycle === 'anual' ? 'Anual' : 'Mensual'
       });
-    }
-    if (billing?.recurringCard) {
-      facts.push({ label: 'Método recurrente', value: billing.recurringCard });
     }
     if (billing?.chargeStatus?.lastPaymentStatus) {
       facts.push({ label: 'Último cobro', value: paymentStatusLabel(billing.chargeStatus.lastPaymentStatus) });

@@ -289,7 +289,9 @@ describe('SubscriptionPage', () => {
     });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('TENANT_CREATED');
-    expect(text).toContain('Cuenta vinculada; todavía no hay una suscripción contratada');
+    expect(text).toContain('TU PERÍODO DE PRUEBA');
+    expect(text).toContain('Prueba activa');
+    expect(text).toContain('Al terminar la prueba');
   });
 
   it('muestra cancelar renovación para una suscripción activa, lista y confirmada recientemente', () => {

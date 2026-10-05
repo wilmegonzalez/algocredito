@@ -296,7 +296,13 @@ y `psql`.
   productos Apple/Google y asignación local. No crea suscripciones ni snapshots;
   el acceso requiere confirmación remota. Pruebas en
   `deployment/tests/upgrade-144-145.test.sh`.
-- Baseline vigente: **145**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_146_passkeys.sql`, preflight y verify: credenciales
+  WebAuthn/challenges de identidad global y procedencia de autenticación en
+  sesiones existentes. Sin cambios financieros ni relax de RLS. Límite4
+  global serializado por backend. Upgrade repetible y grants runtime en
+  `deployment/tests/upgrade-145-146.test.sh`; contrato y evidencia en
+  [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
+- Baseline vigente: **146**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
@@ -401,9 +407,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v145.backup.sha256
+sha256sum --check algocredito_baseline_v146.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v145.backup
+  --dbname=algocredito algocredito_baseline_v146.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline

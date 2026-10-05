@@ -112,7 +112,9 @@
           </details>
         }
         @if (subscription.status === 'TRIALING' && !internalAccess) {
-          <a class="button primary trial-plans-link" href="#planes-disponibles">Ver planes disponibles</a>
+          <button class="button primary trial-plans-link" type="button" (click)="scrollToPlans()">
+            Ver planes disponibles
+          </button>
         }
       </section>
 
@@ -188,7 +190,7 @@
       }
 
       @if (!internalAccess) {
-      <div id="planes-disponibles" class="section-heading">
+      <div id="planes-disponibles" #plansHeading class="section-heading">
         <div>
           <h2>Planes disponibles</h2>
           <p>{{ algoBackBilling ? 'Precios en USD + ITBIS 18%. AlgoBack cobra en DOP a la tasa del día.' : 'Precios finales en dólares estadounidenses.' }}</p>
@@ -267,7 +269,7 @@
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
           <details class="payment-disclosure">
-            <summary>Métodos de pago y facturación <small>Administrar tarjetas e historial</small></summary>
+            <summary>Tarjetas y pagos <small>Tarjetas e historial</small></summary>
             <app-algoback-payment-methods [billing]="billing"
               (billingChanged)="refreshBillingOverview()"
               (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />

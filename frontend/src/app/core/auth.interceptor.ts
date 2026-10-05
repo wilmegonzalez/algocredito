@@ -29,6 +29,8 @@ import { moduloDeApiPath } from './plan-modules';
 const DPOP_RETRIED = new HttpContextToken<boolean>(() => false);
 const INITIAL_SESSION_PATHS = [
   '/auth/login',
+  '/auth/passkeys/login/options',
+  '/auth/passkeys/login/verify',
   '/auth/register',
   '/auth/bootstrap',
   '/auth/select-organization',
@@ -83,6 +85,7 @@ function prepareInitialRequest(
   return (async () => {
     const startsCredentialsFlow = matchesApiPath(request.url, [
       '/auth/login',
+      '/auth/passkeys/login/options',
       '/auth/register',
       '/auth/bootstrap'
     ]);

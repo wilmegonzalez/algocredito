@@ -115,7 +115,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     await fixture.componentInstance.open();
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('MÉTODOS DE PAGO REGISTRADOS');
+    expect(text).toContain('MÉTODOS REGISTRADOS');
     expect(text).toContain('Visa •••• 0747 · Predeterminada');
     expect(fixture.componentInstance.subscriptionCardSummary)
       .toBe('No aplica: todavía no hay una suscripción contratada.');

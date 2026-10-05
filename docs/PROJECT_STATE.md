@@ -1,6 +1,6 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-04**
+**Última actualización: 2026-10-05**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
@@ -12,11 +12,11 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
   [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
   Conserva FINANCIAL CORE READY de P0-4.1; no significa READY FOR PRODUCTION.
 
-- Producto / objetivo estable: **1.3.13**.
-- PostgreSQL schema: **145**.
-- Baseline: `database/algocredito_baseline_v145.backup`.
+- Producto / objetivo estable: **1.3.14**.
+- PostgreSQL schema: **146**.
+- Baseline: `database/algocredito_baseline_v146.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **145**.
+- `EXPECTED_SCHEMA_VERSION`: **146**.
 
 ## Stack
 
@@ -35,9 +35,9 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | READY | Runner PostgreSQL completo: 410/410, 95 archivos, cero skips, clúster temporal schema 145 (la prueba semanal de mora falla si corre antes de 12:00 UTC) |
-| Backend performance | READY | Suite backend 949 passed; 135 skips: 134 raíces PostgreSQL ejecutadas por separado y 1 revisión Dart sin proyecto móvil en su ruta; build TypeScript |
-| Frontend | READY | Suite completa 1105/1105, typecheck app/spec, contrato de entitlements y build producción. Los tres fallos concurrentes previos del menú contable ya no se reproducen; `check:architecture` sigue pendiente por el `any` preexistente en `financial-reporting.models.ts:36`, fuera del alcance actual |
+| Database performance | FAIL temporal conocido | Runner PostgreSQL schema146,99 archivos: ejecución previa518/518 PASS; última517 PASS/1 FAIL/0 SKIP por prueba semanal de mora conocida antes de12:00 UTC; no se oculta ni se modifica el core. Upgrade145→146 repetido, baseline canónico y matriz histórica PASS |
+| Backend performance | READY | Suite backend956 PASS,0 FAIL;158 skips justificados:157 raíces PostgreSQL ejecutadas por separado y1 revisión Dart sin proyecto móvil. Build TypeScript PASS |
+| Frontend | READY | Suite1118/1118 PASS, typecheck app/spec y build producción PASS. Architecture gate falla por explicit-any preexistente en financial-reporting.models.ts:36. Audit prod reporta advisory Angular/router limitado a SSR; SPA cliente no afectada según fuente oficial; deuda documentada fuera de passkeys |
 | Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
 | Deployment | BLOCKED | Paquete 1.3.12 schema 145 íntegro instalado realmente en Debian 13.7 arm64: install/reboot/rerun idempotente, PostgreSQL 17, Node 24, Nginx/systemd/ClamAV y headers HTTPS sin duplicaciones. El gate incluido falló por acceso a fixtures ClamAV; corrección actual probada aisladamente: 68 PASS. Falta backup operativo con checksum para restore y paquete desde commit limpio que incorpore/probe esta corrección; sin deploy a producción |
 | Sistema AlgoCrédito | READY | Línea funcional validada; certificación operacional de producción BLOCKED |
@@ -195,7 +195,7 @@ particulares de producción siguen sujetos a preflight y backup previo.
   confirmada AlgoBack, impide alta local/tiendas y excluye controles comerciales.
   El catálogo y el entitlement usan las rutas existentes; un endpoint interno
   firmado vincula una suscripción ya asignada remotamente, con motivo y auditoría.
-- Baseline v145 se genera desde historia canónica, no desde DB de trabajo, y
+- Baseline v146 se genera desde historia canónica, no desde DB de trabajo, y
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.
@@ -391,3 +391,34 @@ por esta tarea documental. Validación de esta tarea: coherencia del inventario,
 paths/enlaces, preservación de fuentes y `git diff --check`.
 Release commit aún no creado; pendientes operacionales y P2 previos continúan.
 Sin commit/push/tag/deploy; esta política no certifica producción.
+
+## Passkeys WebAuthn — implementación completada — 2026-10-05
+
+**PASSKEY AUTHENTICATION READY** en alcance local probado. Schema146 autorizado
+exclusivamente para autenticación: credenciales globales por users, challenges
+de un uso ligados a DPoP y provenance fuerte persistida en sesiones existentes.
+Primera passkey requiere password+TOTP reciente; login passkey+UV no pide otro
+factor. Selección inicial multiempresa conserva prueba verificada. Máximo4
+bajo lock, reauth para gestión y revocación con invalidación global de sesiones.
+
+Evidencia:3 unit criptográficos,25 casos PostgreSQL/HTTP reales; Chrome154 en
+macOS27 con autenticador virtual CTAP2.1 discoverable/UV: enrolamiento,
+passwordless, renombre, refresh y revocación PASS. PostgreSQL tuvo518/518 PASS;
+última ejecución517 PASS/1 FAIL/0 SKIP por test semanal de mora dependiente de
+hora UTC ya documentado (expected1010n vs actual1162n, sin cambio financiero).
+Backend956 PASS/158 skips justificados, frontend1118/1118, typechecks/builds,
+upgrade145→146 repetido, runtime grants, baseline y migration matrix PASS.
+
+Financial Core **PROTECTED, semántica NO MODIFICADA**: P0-1 21/21, P0-2 149/149,
+P0-3 200/200 y P0-4 31/31 PASS; estructuras preexistentes preservadas
+salvo extensión de auth_sessions. Migrations históricas
+intactas; baseline146 generado de historia canónica. Producto1.3.13 permanece.
+No se repitió la auditoría inicial ni se sustituyó el sistema de sesiones/RBAC.
+
+Pendientes: fragilidad temporal de esa prueba financiera (no se relaja ni
+modifica sin autorización específica), dispositivos físicos y otros navegadores,
+smoke del RP/origin en producción, Conditional UI opcional y deudas de seguridad preexistentes.
+Gate architecture/audit frontend no se presentan como PASS; detalles y límites
+están en el [informe canónico Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
+No significa READY FOR PRODUCTION; bloqueadores operacionales previos continúan.
+Sin commit/push/tag/deploy.

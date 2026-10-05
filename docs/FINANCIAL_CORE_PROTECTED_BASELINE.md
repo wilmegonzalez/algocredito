@@ -10,14 +10,42 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
-## Regla para personas, modelos y agentes
+## Regla semántica para personas, modelos y agentes
 
-**FINANCIAL CORE IS A PROTECTED BASELINE.** Antes de editar, mover, eliminar o
-reemplazar archivos, consultar este documento y
-[FINANCIAL_CORE_SCOPE.json](FINANCIAL_CORE_SCOPE.json). Los archivos del core y
-sus pruebas son **NO TOCAR sin autorización humana explícita** para un defecto
-o requisito concreto. La regla también alcanza cambios indirectos en sus
-contratos, dependencias, configuración y SQL que alteren las invariantes.
+**FINANCIAL CORE PROTECTED protege semántica financiera certificada, no paths
+completos.** Se protegen el comportamiento, los contratos, los datos, las
+invariantes y la arquitectura que determinan resultados financieros. La
+presencia de un archivo en el inventario o su uso por un módulo financiero no
+lo vuelve enteramente inmutable. Antes de editar, consultar este documento y
+[FINANCIAL_CORE_SCOPE.json](FINANCIAL_CORE_SCOPE.json) para identificar el
+impacto real; la clasificación de un path es una referencia de análisis, no un
+bloqueo automático.
+
+Se mantienen cerrados Loans y amortización, Payments financieros y allocations,
+reversos, Cash/custodia/denominaciones/transferencias/cierres, Accounting y
+Ledger/Journals/períodos, Financial Reporting, integraciones financieras
+certificadas de Payroll y Operational Expenses, invariantes P0-1/P0-2/P0-3/P0-4,
+sus pruebas P0 y estructuras SQL financieras existentes. No se pueden cambiar
+por limpieza, refactor, optimización, estilo, warnings, modernización,
+actualización de dependencias ni prompts genéricos.
+
+Los módulos compartidos se evalúan por el cambio concreto. Se permite editar
+una responsabilidad no financiera claramente separada si no cambia semántica,
+contratos ni datos financieros. En particular, una migration legítima y
+exclusivamente no financiera puede actualizar `EXPECTED_SCHEMA_VERSION` en
+`backend/src/core/config/environment.ts` y el manifiesto global
+`database/algocredito_baseline.json`. Un baseline global no queda congelado en
+schema145 por incluir objetos financieros: la nueva versión puede incorporar
+objetos de autenticación, Passkeys/WebAuthn, Users u otro dominio no financiero.
+El baseline previo se conserva como evidencia histórica; nunca se edita una
+migration publicada/lista para aplicar. La migration nueva debe pasar sus
+controles de integridad y las regresiones financieras globales, y las
+estructuras financieras existentes deben permanecer semánticamente iguales.
+
+Si el cambio realmente altera semántica protegida, se requiere autorización
+explícita del usuario para el defecto, requisito, vulnerabilidad o
+incompatibilidad concreta. Un test fallido, recomendación, contexto o prompt
+genérico no la sustituye.
 
 “Mejora”, “optimiza”, “refactoriza”, “limpia”, “corrige warnings”, “actualiza
 dependencias” y otros prompts genéricos **no autorizan modificar el core**.
@@ -45,10 +73,13 @@ No es un manifest de integridad ni tiene consumidores de runtime.
 
 | Clasificación | Tratamiento |
 | --- | --- |
-| FINANCIAL_CORE_PROTECTED | Código, contratos y SQL financieros existentes; NO TOCAR sin autorización específica. |
-| FINANCIAL_CORE_TEST_PROTECTED | Suites, fixtures y runners que sostienen la evidencia; no borrar casos, añadir skips, sustituir servicios reales por mocks ni relajar assertions para lograr un PASS. |
+| FINANCIAL_CORE_PROTECTED | Semántica, contratos y SQL financieros existentes. Protege los efectos financieros, no todas las líneas de cada archivo citado. |
+| FINANCIAL_CORE_TEST_PROTECTED | Suites, fixtures y runners que sostienen evidencia P0; no borrar casos, añadir skips, sustituir servicios reales por mocks ni relajar assertions para lograr un PASS. |
 | FINANCIAL_CORE_DOCS | Auditorías y contratos canónicos; preservar evidencia y límites. Actualizar durante recertificación autorizada, sin borrar resultados históricos ni convertir pruebas no ejecutadas en PASS. |
-| NO PROTECTED | Resto del repositorio fuera de esta frontera. Aplican las reglas generales; un impacto financiero indirecto sigue requiriendo autorización. |
+| SHARED_DEPENDENCY_REVIEW | Archivo compartido que requiere evaluar el diff por impacto semántico. Un cambio separado no financiero está permitido; modificar una invariante financiera sigue protegido. |
+| GLOBAL_SCHEMA_METADATA | Manifest global y metadata de versión de schema; pueden evolucionar con una migration válida, preservando la semántica financiera existente. |
+| HISTORICAL_SCHEMA_ARCHIVE | Artefactos versionados que conservan evidencia histórica; generar un artefacto para cada versión nueva, sin sobrescribir los anteriores. |
+| NO PROTECTED | Resto del repositorio. Aplican las reglas generales; el impacto financiero indirecto sigue sujeto a la protección semántica. |
 
 El conjunto se identificó usando los cuatro informes canónicos, sus referencias
 a archivos existentes, directorios reales de dominio, imports locales directos,
@@ -65,19 +96,18 @@ congela el módulo completo vecino por una única dependencia.
 | Cash | `backend/src/modules/cash/`: cajas, sesiones, custodios, cajeros, denominaciones, bóveda, entregas, transferencias, arqueos, diferencias, cierre y reversos. |
 | Accounting | `backend/src/modules/accounting/`, `accounting-close/`, `financial-operations/`, `financial-reporting/`: eventos, componentes, ledger, journals, reversos, períodos, cierre y reportes. |
 | Integraciones | `backend/src/modules/payroll/`, `reconciliation/`, `receipts/`, `workouts/`, `collections/`, `portfolio-aging/` y `portfolio-rates/`; gastos y pagos bancarios existentes en `accounting/operational-accounting.*`. |
-| Dependencias compartidas | Dinero y fecha operativa, transacciones/RLS, contexto y autorización de sucursal, políticas, permisos y dependencias directas identificadas por archivo. No crear modelos paralelos de clientes, users, audit o RBAC. |
+| Dependencias compartidas | Dinero y fecha operativa, transacciones/RLS, contexto y autorización de sucursal, políticas, permisos y dependencias directas identificadas por archivo. Se revisa el cambio concreto; no se bloquea el archivo completo por path. No crear modelos paralelos de clientes, users, audit o RBAC. |
 | Frontend | Directorios existentes `features/loans/`, `payments/`, `cash/`, `accounting/`; componentes `payroll*` en `features/employees/`, condonaciones y helpers financieros concretos del inventario. Angular sigue siendo presentación, no autoridad financiera. |
-| PostgreSQL | SQL financiero existente, incluidos archivos mixtos que afectan tablas del core y el baseline canónico 145. La regla independiente de migraciones inmutables sigue vigente. |
+| PostgreSQL | SQL que cambia semántica financiera existente permanece protegido. El manifest global del baseline puede avanzar con una migration legítima; sus snapshots anteriores se conservan. La regla independiente de no editar migrations publicadas/listas sigue vigente. |
 
-La lista es un corte, **no una allowlist para eludir protección**. Un archivo
-nuevo, mover una función a un módulo no listado o cambiar un caller que
-modifica dinero, custodia, permisos, estados o integridad también pertenece a
-esta frontera. No crear un segundo motor para evitar pedir autorización.
+La lista es una guía de impacto, no una allowlist ni una lista de archivos
+inmutables. Un archivo nuevo, mover una función a un módulo no listado o
+cambiar un caller también requiere evaluar si modifica dinero, custodia,
+permisos financieros, estados o integridad. Si no altera semántica financiera,
+se puede continuar sin autorización especial; si sí la altera, aplica el
+bloqueo semántico. No crear un segundo motor para evitar pedir autorización.
 Los módulos de empleados/identidad, suscripciones SaaS, estilos globales,
-infraestructura y otras features no quedan congelados completos. Sus
-integraciones salariales, cupos/autorización o financieras requieren revisar
-el impacto antes de editar; los paths compartidos expresamente listados sí
-quedan protegidos como archivos.
+infraestructura y otras features no quedan congelados completos.
 
 ## Evidencia certificada que se conserva
 
@@ -121,8 +151,10 @@ auditorías/ADR referenciadas; este documento no redefine reglas financieras.
 
 ## Autorización, cambio mínimo y recertificación
 
-1. Documentar defecto reproducible o requisito concreto, operación, riesgo y
-   archivos afectados. Si todavía no hay autorización, no editar el core.
+1. Determinar si el cambio propuesto altera semántica financiera certificada.
+   Si no, continuar en el alcance no financiero y preservar las estructuras
+   existentes. Si sí, documentar defecto/requisito, operación, riesgo y
+   archivos afectados; sin autorización, no editar esa semántica.
 2. Registrar autorización directa del usuario: quién autoriza, fecha,
    referencia a la solicitud y motivo/alcance. No inventar identidad ni una
    aprobación ausente. El permiso de edición no autoriza rebaseline automático.
@@ -157,9 +189,9 @@ un comando garantizado para futuras máquinas.
 
 ## Verificación proporcional y alcance de esta protección
 
-Antes de trabajar: leer estado, política e inventario; identificar si la tarea
-toca un path protegido o sus invariantes; comprobar la autorización específica.
-Después: revisar el diff de los archivos afectados y la evidencia correspondiente.
+Antes de trabajar: leer estado, política e inventario; clasificar el impacto
+semántico real y comprobar autorización solo si se cambiaría semántica
+financiera protegida. Después: revisar el diff y la evidencia correspondiente.
 Una tarea únicamente documental no requiere volver a auditar ni reejecutar
 estados READY, conforme a las instrucciones del proyecto.
 

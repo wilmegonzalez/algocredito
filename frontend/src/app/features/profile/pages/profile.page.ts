@@ -52,6 +52,7 @@ import {
 import { ProfileIdentityBannerComponent } from '../components/profile-identity-banner.component';
 import { ProfilePersonalFormComponent } from '../components/profile-personal-form.component';
 import { ProfilePasswordFormComponent } from '../components/profile-password-form.component';
+import { ProfilePasskeysCardComponent } from '../components/profile-passkeys-card.component';
 import { ProfileMfaCardComponent } from '../components/profile-mfa-card.component';
 import { ProfileSessionPreferenceComponent } from '../components/profile-session-preference.component';
 import { ProfileActiveSessionsComponent } from '../components/profile-active-sessions.component';
@@ -70,6 +71,7 @@ import { IconComponent } from '../../../shared/ui/icon.component';
     ProfilePersonalFormComponent,
     ProfilePasswordFormComponent,
     ProfileMfaCardComponent,
+    ProfilePasskeysCardComponent,
     ProfileSessionPreferenceComponent,
     ProfileActiveSessionsComponent
   ],

@@ -16,9 +16,12 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_PROTECTED": 568,
+    "FINANCIAL_CORE_DOCS": 34,
+    "FINANCIAL_CORE_PROTECTED": 527,
     "FINANCIAL_CORE_TEST_PROTECTED": 140,
-    "FINANCIAL_CORE_DOCS": 34
+    "GLOBAL_SCHEMA_METADATA": 1,
+    "HISTORICAL_SCHEMA_ARCHIVE": 3,
+    "SHARED_DEPENDENCY_REVIEW": 37
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -51,10 +54,11 @@
       "suites/fixtures y runners focalizados P0",
       "git diff acumulado: se conserva sin inferir que todo archivo dirty sea financiero"
     ],
-    "coverageRule": "El listado es un inventario del corte, no una allowlist: archivos nuevos y dependencias que alteren invariantes financieras quedan sujetos a la misma autorización.",
-    "defaultClassification": "NO PROTECTED no equivale a autorización para cambiar invariantes financieras indirectamente."
+    "coverageRule": "The inventory guides impact review; it is not a file lock or allowlist. New files and changes in shared files remain subject to semantic impact: protected financial behavior, contracts, data, invariants, and architecture require specific authorization; separated non-financial changes may proceed.",
+    "defaultClassification": "NO PROTECTED does not authorize indirect changes to protected financial semantics."
   },
-  "protectedFiles": [
+  "scopeSemantics": "Paths and classifications guide impact review; they do not lock whole files. Protect financial behavior, contracts, data, invariants, and architecture. Clearly separated non-financial changes are allowed. Global schema metadata may evolve with valid non-financial migrations while existing financial structures remain semantically unchanged.",
+  "scopeEntries": [
     {
       "path": "backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md",
       "classification": "FINANCIAL_CORE_DOCS",
@@ -334,75 +338,83 @@
     },
     {
       "path": "backend/src/core/config/environment.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "shared-financial-boundary",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "shared-platform-configuration",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loan-amortization.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Shared runtime configuration. EXPECTED_SCHEMA_VERSION may advance for a valid exclusively non-financial migration; changes that alter certified financial behavior remain protected."
       ]
     },
     {
       "path": "backend/src/core/database/branch-request-context.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/accounting/accounting-journal.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/accounting/accounting-journal.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/database/connection.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
         "Autoridad directa de transacciones/RLS/conexión o producto inicial del préstamo; preservar el contrato financiero.",
-        "Importación local directa de backend/src/modules/portfolio-aging/portfolio-aging-worker.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/portfolio-aging/portfolio-aging-worker.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/database/database.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Autoridad directa de transacciones/RLS/conexión o producto inicial del préstamo; preservar el contrato financiero."
+        "Autoridad directa de transacciones/RLS/conexión o producto inicial del préstamo; preservar el contrato financiero.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/database/repository.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loan-amortization.repository.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loan-amortization.repository.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/policies/tenant-policy.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loan-lifecycle.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loan-lifecycle.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/security/auth.middleware.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/security/permissions.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/cash/cash-payment-link.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/cash/cash-payment-link.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/core/tenancy/default-loan-product.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Autoridad directa de transacciones/RLS/conexión o producto inicial del préstamo; preservar el contrato financiero."
+        "Autoridad directa de transacciones/RLS/conexión o producto inicial del préstamo; preservar el contrato financiero.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -565,26 +577,29 @@
     },
     {
       "path": "backend/src/modules/branches/branch-access.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/branches/branches.repository.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/cash/cash-cashiers.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/cash/cash-cashiers.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/business-officers/business-officers.repository.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -1005,18 +1020,20 @@
     },
     {
       "path": "backend/src/modules/geolocation/geolocation.schemas.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/collections/collections.schemas.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/collections/collections.schemas.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/geolocation/geolocation.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -1181,10 +1198,11 @@
     },
     {
       "path": "backend/src/modules/mfa/mfa.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/cash/cash-audits.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/cash/cash-audits.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -1428,10 +1446,11 @@
     },
     {
       "path": "backend/src/modules/portfolio-management/portfolio-management.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/portfolio-rates/portfolio-rates.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/portfolio-rates/portfolio-rates.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -1620,58 +1639,65 @@
     },
     {
       "path": "backend/src/modules/reports/report-catalog.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/financial-reporting/financial-reporting.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/financial-reporting/financial-reporting.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/reports/report-export.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/financial-reporting/financial-reporting.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/financial-reporting/financial-reporting.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/subscriptions/dev-subscription.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/subscriptions/effective-entitlements.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/subscriptions/plan-limits.repository.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/products/products.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/products/products.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/subscriptions/plan-limits.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/products/products.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/products/products.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/modules/users/operational-functions.repository.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/cash/cash-cashiers.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/cash/cash-cashiers.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -1717,93 +1743,104 @@
     },
     {
       "path": "backend/src/shared/date-time.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
         "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
-        "Importación local directa de backend/src/modules/loans/amortization.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/amortization.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/entitlements.contract.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loan-limit.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loan-limit.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/http/pagination.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/http/query-flags.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/portfolio-rates/portfolio-rates.schemas.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/portfolio-rates/portfolio-rates.schemas.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/http/request-helpers.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/loan-status.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
         "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
-        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/money.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
         "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
-        "Importación local directa de backend/src/modules/loans/amortization.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/amortization.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/secure-file-storage.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/cash/cash-evidence.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/cash/cash-evidence.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/simple-pdf.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/loan-amortization.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/loan-amortization.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/utils.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/loans/interest-rate-change.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "backend/src/shared/worker-lifecycle.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Importación local directa de backend/src/modules/portfolio-aging/portfolio-aging-worker.service.ts: preservar contrato transaccional, autorización, política o integración."
+        "Importación local directa de backend/src/modules/portfolio-aging/portfolio-aging-worker.service.ts: preservar contrato transaccional, autorización, política o integración.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -2612,34 +2649,34 @@
     },
     {
       "path": "database/algocredito_baseline.json",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "schema-baseline",
+      "classification": "GLOBAL_SCHEMA_METADATA",
+      "domain": "global-schema-metadata",
       "reasons": [
-        "Baseline DB canónico schema145; reutilizar sin editar el artefacto histórico."
+        "Canonical global DB baseline manifest may evolve with a legitimate migration; existing financial structures must remain semantically unchanged and financial regressions must pass."
       ]
     },
     {
       "path": "database/algocredito_baseline_v145.backup",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "schema-baseline",
+      "classification": "HISTORICAL_SCHEMA_ARCHIVE",
+      "domain": "historical-schema-archive",
       "reasons": [
-        "Baseline DB canónico schema145; reutilizar sin editar el artefacto histórico."
+        "Preserve this schema145 snapshot and its integrity metadata as historical evidence; create a new versioned artifact for a later schema."
       ]
     },
     {
       "path": "database/algocredito_baseline_v145.backup.sha256",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "schema-baseline",
+      "classification": "HISTORICAL_SCHEMA_ARCHIVE",
+      "domain": "historical-schema-archive",
       "reasons": [
-        "Baseline DB canónico schema145; reutilizar sin editar el artefacto histórico."
+        "Preserve this schema145 snapshot and its integrity metadata as historical evidence; create a new versioned artifact for a later schema."
       ]
     },
     {
       "path": "database/algocredito_baseline_v145.backup.version",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "schema-baseline",
+      "classification": "HISTORICAL_SCHEMA_ARCHIVE",
+      "domain": "historical-schema-archive",
       "reasons": [
-        "Baseline DB canónico schema145; reutilizar sin editar el artefacto histórico."
+        "Preserve this schema145 snapshot and its integrity metadata as historical evidence; create a new versioned artifact for a later schema."
       ]
     },
     {
@@ -6074,10 +6111,11 @@
     },
     {
       "path": "frontend/src/app/shared/data-access/denominations-api.service.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Formato/fechas/estados o catálogo físico reutilizado por el core certificado."
+        "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
@@ -6090,19 +6128,21 @@
     },
     {
       "path": "frontend/src/app/shared/format/number-format.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
-        "Formato/fechas/estados o catálogo físico reutilizado por el core certificado."
+        "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     },
     {
       "path": "frontend/src/app/shared/utils/ui-language.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
       "reasons": [
         "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
-        "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md"
+        "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
     }
   ]

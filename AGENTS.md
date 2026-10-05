@@ -21,7 +21,7 @@ Amplía a análisis global solo si usuario solicita auditoría, tests contradice
 documentación, aparece defecto transversal reproducible, o cambio toca invariante
 arquitectónica/financiera importante.
 
-## Financial Core protegido
+## Financial Core protegido por semántica
 
 ### FINANCIAL CORE — PROTECTED / CLOSED
 
@@ -32,10 +32,15 @@ P0-4 31/31 PASS, PostgreSQL 493/493 PASS (0 FAIL, 0 SKIP), backend 953 PASS,
 frontend 1109/1109 PASS y schema 145. Estos resultados son evidencia local
 registrada, no una nueva ejecución. **Esto no significa READY FOR PRODUCTION.**
 
-Antes de tocar código, contratos, configuración, dependencias, SQL o pruebas
-que puedan afectar finanzas, lee la [política canónica](docs/FINANCIAL_CORE_PROTECTED_BASELINE.md)
-y el [inventario de dominios y archivos](docs/FINANCIAL_CORE_SCOPE.json).
-Incluye, según los nombres reales del repositorio:
+La protección aplica a la semántica financiera certificada: comportamiento,
+contratos, datos, invariantes y arquitectura que determinan resultados
+financieros. No congela archivos enteros por contener referencias financieras
+ni bloquea automáticamente por ruta. Antes de un cambio con posible impacto,
+lee la [política canónica](docs/FINANCIAL_CORE_PROTECTED_BASELINE.md) y el
+[inventario de alcance](docs/FINANCIAL_CORE_SCOPE.json); clasifica el cambio por
+su efecto real, no solo por los archivos que toca.
+
+Continúan protegidos, según los nombres reales del repositorio:
 
 - Loans y amortización.
 - Payments, allocations y reversos de pagos.
@@ -45,19 +50,33 @@ Incluye, según los nombres reales del repositorio:
 - Integraciones financieras de Payroll, Operational Expenses y conciliación.
 - Suites financieras P0 y Financial E2E relacionadas con P0-1/P0-2/P0-3/P0-4.
 
-Estos dominios y sus pruebas están **CERRADOS / PROTEGIDOS**. Los agentes y
-modelos **NO ESTÁN AUTORIZADOS** a modificarlos por refactor, optimización,
+La semántica de estos dominios y sus pruebas P0 está **CERRADA / PROTEGIDA**.
+Los agentes y modelos **NO ESTÁN AUTORIZADOS** a modificarla por refactor, optimización,
 limpieza, estilo, warnings, modernización, arquitectura, reducción de
 duplicación, actualización de dependencias, tareas no relacionadas ni prompts
 genéricos como «mejora el sistema», «optimiza el backend», «refactoriza»,
 «limpia el código» o «corrige warnings». Tampoco se infiere autorización por
-contexto, recomendación del agente, test fallido o cambio indirecto.
+contexto, recomendación del agente, test fallido o cambio indirecto cuando la
+modificación altera dicha semántica.
 
-Solo se modifica el Financial Core si el usuario autoriza explícitamente
-resolver un defecto, requisito funcional, vulnerabilidad o incompatibilidad
-concreta. Si una tarea lo requiere sin esa autorización, **DETENTE**, no hagas
-el cambio y reporta **BLOCKED BY PROTECTED FINANCIAL CORE**, indicando archivo
-o dominio, motivo, defecto/requisito y la autorización específica necesaria.
+Un archivo compartido puede modificarse sin autorización financiera especial
+si el cambio está separado y no altera comportamiento, contratos, datos,
+invariantes ni arquitectura financiera certificada. Esto incluye actualizar
+`EXPECTED_SCHEMA_VERSION` y `database/algocredito_baseline.json` para una
+migración legítima exclusivamente no financiera, como Authentication,
+Passkeys/WebAuthn o Users. Las migraciones nuevas no financieras están
+permitidas; las migraciones financieras publicadas siguen siendo inmutables.
+La integridad de migraciones y las regresiones financieras globales deben
+validarse, y las estructuras financieras existentes deben permanecer
+semánticamente iguales.
+
+Antes de detener una tarea, determina si el cambio modifica realmente la
+semántica protegida. Si sí, solo se modifica el Financial Core con autorización
+explícita del usuario para un defecto, requisito funcional, vulnerabilidad o
+incompatibilidad concreta. Sin ella, **DETENTE** y reporta
+**BLOCKED BY PROTECTED FINANCIAL CORE**, indicando el comportamiento o contrato
+financiero afectado, el motivo y la autorización específica necesaria. Si no,
+continúa con el cambio no financiero y su validación apropiada.
 
 Con autorización explícita: reproduce primero el defecto (RED cuando aplique),
 cambia lo mínimo, reutiliza/mejora/extiende el motor, ledger y auditoría

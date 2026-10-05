@@ -21,7 +21,7 @@
     [attr.aria-current]="activeSection === 'MFA' ? 'page' : null"
     (click)="setSection('MFA')">
     <strong><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Segundo factor</strong>
-    <small>MFA y códigos de recuperación</small>
+    <small>MFA, passkeys y recuperación</small>
   </button>
   <button type="button" [class.active]="activeSection === 'SESSIONS'"
     [attr.aria-current]="activeSection === 'SESSIONS' ? 'page' : null"
@@ -94,6 +94,7 @@
         (copyRequested)="copyMfaCodes()"
         (downloadRequested)="downloadMfaCodes()"
         (recoveryCodesDismissed)="dismissMfaRecoveryCodes()" />
+      <app-profile-passkeys-card />
     </div>
   }
 

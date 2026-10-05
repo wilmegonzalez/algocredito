@@ -274,3 +274,43 @@ contables: archivo sin cambios frente a HEAD; no se afirma npm verify PASS.
 Evidencia final en `/tmp/algocredito-p04-1-evidence/`; resumen duradero,
 comandos, resultados y límites en [P0-4 secciónV](../backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md#v-cierre-f04-03--p0-41).
 No sumar suites focalizadas solapadas al total DB. No producción/E2E externos.
+
+## Passkeys / WebAuthn — schema146 (2026-10-05)
+
+Continúa la auditoría inicial, sin repetirla. Validación actual:3 unit
+criptográficos reales,25 casos PostgreSQL (raíz+24 subcasos) y1 E2E en Chrome154
+con autenticador virtual CTAP2.1 discoverable/UV, API real y PostgreSQL aislado.
+Enrolamiento inicial password+TOTP, login passkey sin otro factor, renombre,
+refresh, revocación/logout, replay, negativos, máximo4 concurrente y
+emisión/revocación concurrente. No mockear verificador ni DB para invariantes.
+
+```sh
+(cd backend && npm run test:build && npm run build)
+bash deployment/tests/postgres-complete.test.sh
+(cd frontend && npm run typecheck && npm run typecheck:spec)
+(cd frontend && npm test -- --watch=false --browsers=ChromeHeadless)
+(cd frontend && npm run build -- --configuration production)
+bash deployment/tests/passkeys-browser.test.sh
+bash deployment/tests/upgrade-145-146.test.sh
+```
+
+Runner navegador requiere Chrome instalado, Node24, CLI PostgreSQL17,
+Python3/sha256sum, dependencias backend/frontend y build frontend. Usa nuevo
+cluster localhost y rol NOSUPERUSER/NOBYPASSRLS; no lee .env ni DB existente y
+limpia recursos. Harness test-only restringido a APP_PASSKEY_E2E=1,
+localhost y algocredito_test, sin traces/storageState persistiendo tokens.
+
+Evidencia global: PostgreSQL previo518/518 PASS; último517 PASS/1 FAIL/0 SKIP
+(99 archivos) por test semanal de mora antes de12:00 UTC, con motor/test sin
+cambios; no se presenta como PASS global. Backend956 PASS
+con158 skips justificados (157 raíces PG ejecutadas por runner y1 Dart ausente),
+frontend1118/1118, typechecks y builds PASS. Upgrade145→1462x, grants runtime,
+baseline146 canónico, fresh-install DB y matriz histórica PASS. Schema snapshot
+preexistente equivalente excepto auth_sessions extendida; P0-1 21/21, P0-2
+149/149, P0-3 200/200 y P0-4 31/31 PASS sin editar fuentes/assertions financieras.
+
+No confundir con resultados de gates separados: frontend architecture FAIL
+por explicit-any heredado; audit frontend FAIL por advisory router SSR
+(la SPA cliente actual no está afectada según advisory oficial). No afirmar
+pruebas en hardware físico, Safari/Firefox/iOS/Android ni RP productivo;
+no ejecutadas. [Reporte canónico y límites](../backend/docs/PASSKEYS_WEBAUTHN.md).

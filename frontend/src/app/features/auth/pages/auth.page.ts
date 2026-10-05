@@ -1,5 +1,7 @@
+import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
+import { PasskeysApiService } from '../data-access/passkeys-api.service';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Injector } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
@@ -40,6 +42,8 @@ import {
 })
 export class AuthPage {
   private readonly authApi = inject(AuthApiService);
+  private readonly injector = inject(Injector);
+  readonly passkeysSupported = browserSupportsWebAuthn() && window.isSecureContext;
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -103,6 +107,14 @@ export class AuthPage {
     });
     const pending = this.session.takePendingMfaChallenge();
     if (pending) queueMicrotask(() => this.handleAuthResponse(pending));
+  }
+
+  async loginWithPasskey(): Promise<void> {
+    if (this.loading) return;
+    this.loading = true; this.error = '';
+    try { this.handleAuthResponse(await this.injector.get(PasskeysApiService).login()); }
+    catch (error) { this.error = apiErrorMessage(error, 'No pudimos iniciar sesión con tu passkey. Intenta nuevamente o usa contraseña.'); }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
   toggleMode(): void {

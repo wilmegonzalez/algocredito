@@ -207,6 +207,9 @@
               @if (!loading) { <lucide-icon [img]="icons.ArrowRight" [size]="18" /> }
             </button>
           </form>
+          @if (!setupMode && !registerMode && passkeysSupported) {
+            <button type="button" class="button secondary wide" [disabled]="loading" (click)="loginWithPasskey()">Entrar con passkey</button>
+          }
 
           @if (!setupMode && deployment.publicRegistrationEnabled) {
           <p class="switch-mode">

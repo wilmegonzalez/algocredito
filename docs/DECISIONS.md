@@ -423,3 +423,39 @@ mínimo, seguido de reproducción, regresiones P0-1/P0-2/P0-3/P0-4, PostgreSQL
 completo y actualización de auditorías antes de declarar protegido nuevamente.
 Política única y procedimiento: [Financial Core Protected Baseline](FINANCIAL_CORE_PROTECTED_BASELINE.md).
 Paths/dominios/clasificación: [inventario documental](FINANCIAL_CORE_SCOPE.json).
+
+## 2026-10-05 — Financial Core Protected por semántica
+
+Se corrige el alcance de la protección: protege la semántica financiera
+certificada, no congela archivos compartidos completos ni bloquea por path.
+Cambios separados de plataforma y autenticación pueden editar un archivo
+compartido cuando preservan contratos, datos, comportamiento e invariantes
+financieras. Una migration legítima no financiera puede actualizar
+`EXPECTED_SCHEMA_VERSION` y el manifiesto global `database/algocredito_baseline.json`;
+se mantiene la integridad de migrations y la regresión financiera global. Las
+migrations financieras históricas listas/aplicadas siguen inmutables.
+`BLOCKED BY PROTECTED FINANCIAL CORE` aplica solo si el cambio altera
+semántica certificada y falta autorización específica. Política:
+[Financial Core Protected Baseline](FINANCIAL_CORE_PROTECTED_BASELINE.md).
+
+## 2026-10-05 — Passkeys con UV sobre identidad y sesiones existentes
+
+WebAuthn se verifica mediante SimpleWebAuthn fijado en lockfiles, sin parser ni
+criptografía productiva propios. RP/origins derivan exclusivamente de WEB_URL
+confiable. Credential discoverable con UV obligatorio permite login sin otra
+contraseña/TOTP y satisface MFA; no se atribuye certificación AAL3 ni proveedor
+de sincronización a partir de metadata. Password+TOTP permanece disponible.
+
+Credenciales pertenecen a users globales; no contienen roles ni tenant. Las
+memberships siguen decidiendo empresas accesibles. Primera passkey exige
+password+TOTP reciente; recovery o fecha MFA sin procedencia no autoriza
+bootstrap. Después puede usarse passkey+UV para step-up. Máximo4 activas bajo
+lock del usuario, challenge de un uso ligado a DPoP/sesión y prueba SELECT
+consumida dentro de la transacción de sesión existente. Revocar preserva
+historia e invalida todas las sesiones/pruebas vía auth_version global.
+
+BE/BS normativos se conservan; contador synced no impone monotonicidad inválida,
+pero mantiene verificación criptográfica estricta, máximo observado y auditoría
+de anomalías. Device-bound usa la política de contador de la biblioteca.
+Schema146 es aditivo exclusivamente de autenticación y no cambia semántica
+financiera. Contrato/pruebas: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).

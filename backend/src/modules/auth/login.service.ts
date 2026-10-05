@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { finishPasskeyLogin } from '../passkeys/passkeys.login.js';
 import type { RequestHandler } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { config } from '../../core/config/environment.js';
@@ -159,6 +160,12 @@ export const postSelectOrganization: RequestHandler = async (req, res, next) => 
     );
     if (!currentUser.rowCount) {
       res.status(401).json({ message: 'La selección de empresa ya no es válida.' });
+      return;
+    }
+    if (typeof payload.passkeyTicketId === 'string') {
+      const session = await finishPasskeyLogin(payload.userId, data.tenantId, payload.passkeyTicketId,
+        data.dpopPublicJwk, data.deviceName);
+      sendSession(res, session);
       return;
     }
     const mfaChallenge = await beginMfaLogin(

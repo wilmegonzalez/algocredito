@@ -22,8 +22,7 @@ import type {
   PaymentMethodAvailability, PaymentSessionPurpose
 } from '../models/subscription.models';
 import {
-  billingOverviewStateLabel, paymentCycleLabel, paymentMethodSummary, paymentPlanLabel,
-  paymentStatusLabel
+  paymentMethodSummary, paymentStatusLabel
 } from '../domain/subscription-presentation';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
 
@@ -149,9 +148,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     }
   }
 
-  billingStateLabel(): string { return billingOverviewStateLabel(this.billing); }
-  planLabel(): string { return paymentPlanLabel(this.billing.plan); }
-  cycleLabel(): string { return paymentCycleLabel(this.billing.cycle); }
   paymentStatusLabel(status: string | null | undefined): string {
     return paymentStatusLabel(status);
   }

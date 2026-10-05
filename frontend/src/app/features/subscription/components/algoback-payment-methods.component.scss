@@ -3,10 +3,10 @@
 .billing-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .billing-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
 .billing-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; }
-.billing-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.billing-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .billing-summary > div { padding: 13px; border: 1px solid var(--border); border-radius: 11px; display: grid; gap: 4px; }
-.billing-summary small { color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .08em; }
-.billing-summary strong { font-size: 12.5px; text-transform: capitalize; }
+.billing-summary small { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .06em; }
+.billing-summary strong { font-size: 12.5px; line-height: 1.45; text-transform: none; overflow-wrap: anywhere; }
 .payment-history summary { cursor: pointer; font-size: 12.5px; font-weight: 700; }
 .history-table { display: grid; margin-top: 9px; }
 .history-payment { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
@@ -42,5 +42,5 @@ iframe { width: 100%; min-height: 430px; border: 1px solid var(--border); border
 .payment-error { margin: 0; padding: 11px 13px; border-radius: 9px; color: var(--text-danger-muted); background: var(--bg-danger-subtle); font-size: 12px; }
 .payment-success { margin: 0; padding: 11px 13px; border-radius: 9px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); font-size: 12px; }
 .terminal { text-align: center; padding: 30px 12px; }.terminal p { color: var(--muted); }.terminal.success strong { color: var(--text-accent-strong); }
-@media (max-width: 760px){.billing-summary{grid-template-columns:1fr 1fr}.billing-heading{flex-direction:column}}
+@media (max-width: 760px){.billing-heading{flex-direction:column}}
 @media (max-width: 520px){.payment-backdrop{padding:0}.payment-modal{width:100%;height:100%;max-height:none;border-radius:0}.billing-summary,.card-fields{grid-template-columns:1fr}.history-meta{grid-template-columns:1fr 1fr}}

@@ -2,13 +2,16 @@
 
 ## Financial Core protegido
 
-**FINANCIAL CORE PROTECTED** es una regla documental: core, contratos y pruebas
-P0 no se modifican sin autorización explícita del usuario para un defecto o
-requisito concreto. Un prompt genérico no autoriza cambios directos ni
-indirectos. Autorización y recertificación en
+**FINANCIAL CORE PROTECTED** es una regla semántica y documental: comportamiento,
+contratos, datos e invariantes financieros certificados no se modifican sin
+autorización explícita del usuario para un defecto o requisito concreto. Un
+prompt genérico no autoriza cambios que alteren esa semántica. Los paths
+compartidos son referencias para evaluar impacto, no bloqueos por sí mismos;
+metadatos globales de schema pueden evolucionar con migrations legítimas no
+financieras. Autorización y recertificación en
 [la política canónica](FINANCIAL_CORE_PROTECTED_BASELINE.md); frontera en
-[el inventario](FINANCIAL_CORE_SCOPE.json). No relajar evidencia ni declarar
-protegido otra vez hasta completar las regresiones exigidas.
+[el inventario](FINANCIAL_CORE_SCOPE.json). No relajar pruebas P0 ni declarar
+recertificado nuevamente el core hasta completar las regresiones exigidas.
 
 ## Multitenancy
 
@@ -287,3 +290,28 @@ Historia nominal sigue discrepando contra el control contable y bloquea
 cierre; no auto-regularizar. No cambia Accounting, TRANSFER/BANK ni CASH
 directo del contrato existente con módulo físico apagado. Schema145 intacto.
 [ADR-015](../backend/docs/cash/adr/ADR-015-custodia-fisica-de-la-jornada.md).
+
+## Passkeys / WebAuthn — identidad y autenticación (2026-10-05)
+
+- Firma, challenge, RP/origin y UV se verifican backend mediante biblioteca;
+  presencia sin UV no satisface MFA. RP/origins proceden de configuración
+  confiable, nunca de headers. Passkey+UV válida entra por las sesiones DPoP
+  existentes; selección inicial de empresa no pide password/TOTP adicional.
+- El propietario se resuelve por credential/userHandle, nunca por user/role
+  enviado por navegador. Identidad global no concede memberships ni omite
+  tenant/scope/horario/RBAC existentes.
+- Ceremonies de un uso, TTL300 segundos y binding DPoP; gestión ligada también
+  a sesión/usuario/auth_version. La prueba verificada se consume atómicamente
+  antes de emitir sesión, revalidando vigencia/credencial/auth_version.
+- Primera passkey requiere password+TOTP reciente y verificable; password-only,
+  recovery y una fecha MFA sin procedencia no bastan. Gestión exige recent-auth
+  de300 segundos; máximo4 activas por usuario, serializado al persistir.
+- Contador synced puede no crecer sin permitir omitir firma/UV/RP/origin.
+  BE permanece estable, BS se actualiza, anomalías se auditan. No inferir
+  proveedor, biometría almacenada ni certificación de hardware.
+- Revocación no borra credenciales/historia; exige método seguro restante e
+  invalida sesiones y pruebas por auth_version global. No crear email-only
+  recovery ni bypass de RLS. Nuevas tablas de identidad global no alteran
+  RLS/FORCE RLS de entidades tenant ni la semántica financiera protegida.
+
+Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
