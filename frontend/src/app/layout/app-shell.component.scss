@@ -166,8 +166,13 @@
       .topbar { padding: 0 18px; }
       .page { padding: 22px 18px 40px; }
       .read-only-banner, .module-locked-banner { padding: 9px 18px; }
-      /* En tableta el contexto se reduce a lo esencial: sucursal y caja. */
-      .context-chip .context-part:nth-child(n+4) { display: none; }
+      /*
+       * En tableta el chip «Sucursal · Fecha operativa» no cabía junto a la
+       * búsqueda y se cortaba por la derecha. El mismo contexto ya se muestra
+       * en el menú lateral, que en este ancho se abre con el botón de menú.
+       */
+      .context-chip { display: none; }
+      .side-context { display: flex; }
     }
     @media (max-width: 520px) {
       .context-chip { display: none; }

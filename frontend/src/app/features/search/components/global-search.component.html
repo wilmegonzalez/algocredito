@@ -16,7 +16,7 @@
     aria-controls="global-search-results"
     [attr.aria-expanded]="open"
     [attr.aria-activedescendant]="open && flatResults[activeIndex] ? optionId(flatResults[activeIndex]) : null"
-    placeholder="Buscar cliente, cédula, teléfono, préstamo, recibo…"
+    [attr.placeholder]="placeholder"
     (focus)="show()"
     (input)="onInput($event)"
     (keydown)="onKeydown($event)" />

@@ -70,7 +70,7 @@
       }
     </section>
 
-    <details class="surface filters" open>
+    <details class="surface filters" [open]="filtersOpenInitially">
       <summary>
         <span><lucide-icon [img]="icons.Filter" [size]="17" /> Criterios de selección</span>
         <small>Los filtros se ejecutan en PostgreSQL.</small>

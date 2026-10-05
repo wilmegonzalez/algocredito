@@ -47,7 +47,11 @@
     @media (max-width: 760px) {
       .report-grid { grid-template-columns:1fr; }
       .report-filters form { grid-template-columns:repeat(2,1fr); }
-      .summary-grid { grid-template-columns:1fr; }
+      /* Siete métricas una bajo otra eran casi dos pantallas: dos por fila y más compactas. */
+      .summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .summary-card { min-height:0; padding:13px; }
+      .summary-card small { letter-spacing:.05em; overflow-wrap:anywhere; }
+      .summary-grid > .summary-card:last-child:nth-child(odd) { grid-column:1/-1; }
       .reversal-list { grid-template-columns:1fr; }
     }
     @media (max-width: 520px) {

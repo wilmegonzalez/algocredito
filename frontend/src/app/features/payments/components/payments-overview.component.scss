@@ -38,7 +38,10 @@
 .icon-action:disabled { opacity: .4; cursor: not-allowed; }
 td > strong, td > small { display: block; }
 td > small { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
-@media (max-width: 760px) { .payment-summary { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .payment-summary { grid-template-columns: 1fr; gap: 8px; }
+  .payment-summary article { min-height: 0; padding: 11px 14px; }
+}
 
 /* La columna de atribución mantiene la misma forma en todas las filas. */
 .attribution { display: grid; gap: 3px; align-content: center; }

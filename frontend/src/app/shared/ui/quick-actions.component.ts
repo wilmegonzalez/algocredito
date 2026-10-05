@@ -60,7 +60,7 @@ export type QuickAction = {
     .quick-action {
       display: inline-flex; align-items: center; padding: 7px 12px;
       border: 1px solid var(--border-accent-border); border-radius: 8px; background: var(--bg-neutral-surface);
-      color: var(--text-accent-strong); font: 600 12px inherit; text-decoration: none;
+      color: var(--text-accent-strong); font-weight:600; font-size:12px; font-family:inherit; text-decoration: none;
       cursor: pointer; transition: border-color .15s ease, background .15s ease;
     }
     .quick-action:hover:not([disabled]) { border-color: var(--border-accent-soft); background: var(--bg-accent-surface); }

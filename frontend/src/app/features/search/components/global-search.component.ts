@@ -48,6 +48,15 @@ import type {
   styleUrl: './global-search.component.scss'
 })
 export class GlobalSearchComponent {
+  /**
+   * En el teléfono el texto largo se cortaba a «Buscar cliente, c…». Se lee
+   * en cada pintado, así acompaña al giro de pantalla sin escuchar resize.
+   */
+  get placeholder(): string {
+    return typeof window !== 'undefined' && window.innerWidth <= 520
+      ? 'Buscar…'
+      : 'Buscar cliente, cédula, teléfono, préstamo, recibo…';
+  }
   private readonly searchApi = inject(SearchApiService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);

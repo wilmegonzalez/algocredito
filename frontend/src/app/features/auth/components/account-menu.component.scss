@@ -24,8 +24,15 @@
 .account-menu .logout-option { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; color: var(--text-danger-muted); }
 .account-menu .logout-option strong { color: var(--text-danger-muted); }
 
-@media (max-width: 520px) {
+/*
+ * Desde tableta la barra no tiene sitio para el nombre de la empresa junto a
+ * la búsqueda: el selector se salía por la derecha. El nombre sigue dentro
+ * del menú al abrirlo.
+ */
+@media (max-width: 900px) {
   .account-switch { min-width: 0; }
   .workspace-copy, .account-divider, .account-switch > .tenant-logo { display: none; }
+}
+@media (max-width: 520px) {
   .account-menu { width: min(310px, calc(100vw - 32px)); }
 }

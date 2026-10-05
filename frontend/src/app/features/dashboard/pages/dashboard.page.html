@@ -362,7 +362,30 @@
                 <div><h2>Préstamos recientes</h2><p>Últimos movimientos de tu cartera</p></div>
                 <a routerLink="/prestamos">Ver todos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
               </div>
-              <div class="table-wrap">
+              <!--
+                En el teléfono una tabla de seis columnas obliga a desplazarse
+                de lado para leer una fila. La misma información, como lista:
+                quién, cuál, cuánto y cómo va.
+              -->
+              <ul class="recent-list" aria-label="Préstamos recientes">
+                @for (loan of data.recentLoans; track loan.id) {
+                  <li>
+                    <a class="recent-item" [routerLink]="['/prestamos', loan.id]"
+                      [attr.aria-label]="'Abrir préstamo ' + loan.loanNumber + ' de ' + loan.clientName">
+                      <span class="cell-avatar" aria-hidden="true">{{ initials(loan.clientName) }}</span>
+                      <span class="recent-copy">
+                        <strong>{{ loan.clientName }}</strong>
+                        <small>{{ loan.loanNumber }} · {{ money(loan.amountPaid, loan.currency) }} de {{ money(loan.totalPayable, loan.currency) }}</small>
+                        <span class="progress" aria-hidden="true"><span [style.width.%]="progress(loan)"></span></span>
+                      </span>
+                      <app-status-badge [value]="loan.status" />
+                    </a>
+                  </li>
+                } @empty {
+                  <li><app-empty-state compact title="Aún no hay préstamos" message="Crea el primero para ver tu operación aquí." /></li>
+                }
+              </ul>
+              <div class="table-wrap recent-table">
                 <table class="data-table">
                   <thead><tr><th>Cliente</th><th>Préstamo</th><th class="numeric">Monto total</th><th class="numeric">Cobrado</th><th>Estado</th><th>Progreso</th></tr></thead>
                   <tbody>
@@ -401,7 +424,8 @@
                 <span class="chart-total">{{ money(collectionTotal, data.monthlyCollectionsCurrency) }}</span>
               </div>
               <div class="chart-area">
-                <div class="y-labels"><span>{{ compact(maxCollection) }}</span><span>{{ compact(maxCollection / 2) }}</span><span>0</span></div>
+                <!-- Sin cobros no hay escala que leer: «1, 1, 0» confundía. Solo el cero. -->
+                <div class="y-labels"><span>{{ collectionTotal ? compact(maxCollection) : '' }}</span><span>{{ collectionTotal ? compact(maxCollection / 2) : '' }}</span><span>0</span></div>
                 <div class="bars">
                   @for (item of data.monthlyCollections; track item.label) {
                     <div class="bar-column" [title]="money(item.amount, data.monthlyCollectionsCurrency)">

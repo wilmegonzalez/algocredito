@@ -88,6 +88,11 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
   styleUrl: './portfolio-management.page.scss'
 })
 export class PortfolioManagementPage implements OnInit {
+  /**
+   * En el teléfono los criterios (más de veinte campos) ocupaban varias
+   * pantallas antes del resultado: empiezan plegados y se abren con un toque.
+   */
+  readonly filtersOpenInitially = typeof window === 'undefined' || window.innerWidth > 700;
   private readonly portfolioApi = inject(PortfolioApiService);
   private readonly keys = inject(IdempotencyKeysService);
   private readonly browserFiles = inject(BrowserFileService);

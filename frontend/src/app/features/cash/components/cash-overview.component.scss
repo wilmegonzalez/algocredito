@@ -21,12 +21,14 @@ select, input { width:100%; min-height:42px; padding:9px 11px; border:1px solid 
 .cash-metrics strong { font:700 17px var(--font-display); }
 .positive { color:var(--text-accent-strong); }
 .negative { color:var(--text-danger-muted); }
-.text-action { width:max-content; margin-top:3px; padding:0; border:0; color:var(--text-accent-strong); background:transparent; font:700 11px inherit; cursor:pointer; }
+.text-action { width:max-content; margin-top:3px; padding:0; border:0; color:var(--text-accent-strong); background:transparent; font-weight:700; font-size:11px; font-family:inherit; cursor:pointer; }
 .text-action:disabled { color:var(--text-neutral-soft); cursor:not-allowed; }
 .text-action:focus-visible { outline:2px solid var(--border-accent-muted); outline-offset:3px; border-radius:3px; }
 .surface-header.compact { padding:14px 16px; }
 .action-strip { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; padding:12px; border:1px solid var(--border); border-radius:13px; background:var(--bg-neutral-surface); }
 .action-strip .button { min-height:40px; }
+/* Sin acciones permitidas no queda una barra vacía (solo comentarios de Angular dentro). */
+.action-strip:empty { display:none; }
 .danger-action { color:var(--text-danger-muted); }
 .movement-list { display:grid; padding:4px 14px 9px; }
 .movement-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:11px; align-items:center; min-height:57px; border-top:1px solid var(--border-neutral-subtle); }
@@ -81,9 +83,8 @@ select, input { width:100%; min-height:42px; padding:9px 11px; border:1px solid 
 @media (max-width: 520px) {
   .summary-toolbar { align-items:stretch; flex-direction:column; }
   .action-strip, .action-strip .button { width:100%; }
-  .cash-metrics { grid-template-columns:1fr; }
-  .cash-metrics article { min-height:92px; border-top:1px solid var(--border-neutral-subtle); border-left:0; }
-  .cash-metrics article:first-child { border-top:0; }
+  /* Dos por fila también en el teléfono: cuatro bloques de 92 px apilados eran media pantalla. */
+  .cash-metrics article { min-height:0; }
   .movement-row { grid-template-columns:auto minmax(0,1fr); padding:9px 0; }
   .movement-row > strong { grid-column:2; }
 }

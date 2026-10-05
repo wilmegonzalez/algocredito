@@ -12,7 +12,7 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
   [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
   Conserva FINANCIAL CORE READY de P0-4.1; no significa READY FOR PRODUCTION.
 
-- Producto / objetivo estable: **1.3.15**.
+- Producto / objetivo estable: **1.3.16**.
 - PostgreSQL schema: **146**.
 - Baseline: `database/algocredito_baseline_v146.backup`.
 - Manifiesto baseline: `database/algocredito_baseline.json`.

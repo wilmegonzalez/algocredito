@@ -56,7 +56,9 @@
       .audit-search { grid-column: span 2; }
     }
     @media (max-width: 700px) {
-      .audit-search { grid-column: auto; }
+      /* Tres columnas no caben en un teléfono: los campos se salían por la derecha. */
+      .filters form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .audit-search, .filter-actions { grid-column: 1 / -1; }
       .filter-actions { justify-content: flex-end; }
       .integrity { display: none; }
       .embedded-heading { align-items: flex-start; flex-direction: column; }

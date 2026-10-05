@@ -51,13 +51,22 @@
     .mini-empty strong { font-size: 11px; color: var(--text-neutral-strong); }
     .mini-empty small { font-size: 11px; }
     @media (max-width: 1024px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 760px) { .metric-grid { grid-template-columns: 1fr; } }
+    /* Por debajo de 1024 px quedan dos por fila; el ajuste fino para teléfono está más abajo. */
 
 /*
  * Los bloques se apilan en una sola columna, en el orden que decide la
  * disposición: lo primero es lo que hay que hacer, lo último es contexto.
  */
-:host { display: grid; gap: 14px; min-width: 0; }
+/*
+ * Una sola columna que nunca supera el ancho disponible. Sin el `minmax(0, …)`
+ * la columna implícita crecía hasta el contenido más ancho (la tabla de
+ * préstamos recientes, ~640 px) y en un teléfono todo el inicio se salía de
+ * la pantalla por la derecha.
+ */
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+:host > * { min-width: 0; }
+/* Un bloque que no tiene nada que mostrar no debe dejar un hueco en la rejilla. */
+:host > app-pending-work-banner:empty { display: none; }
 :host > app-page-header { display: block; }
 .home-section-title { margin: 0 0 8px; font: 700 12px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--text-neutral-muted); }
 
@@ -105,11 +114,50 @@
 .customize-label small { padding: 2px 7px; border-radius: 99px; background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); font-weight: 750; }
 .customize-controls { display: flex; align-items: center; gap: 4px; }
 
+/* --- Préstamos recientes: lista en el teléfono, tabla en pantallas anchas --- */
+.recent-list { display: none; list-style: none; margin: 0; padding: 4px 8px 8px; }
+.recent-item { display: flex; align-items: center; gap: 11px; padding: 11px 8px; border-radius: 10px; color: var(--text-neutral-strong); text-decoration: none; }
+.recent-item:hover, .recent-item:focus-visible { background: var(--bg-accent-surface); }
+.recent-list li + li .recent-item { border-top: 1px solid var(--border-neutral-subtle); border-radius: 0; }
+.recent-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.recent-copy strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.recent-copy small { overflow: hidden; color: var(--text-neutral-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recent-copy .progress { width: 100%; max-width: 160px; }
+
 @media (max-width: 700px) {
   .home-actions, .home-actions-row { min-width: 0; width: 100%; }
   .register-item { grid-template-columns: minmax(0, 1fr) auto; }
   .register-cashier { grid-column: 1 / -1; }
-  .home-actions-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  .home-actions-row .button, .home-action-blocked { box-sizing: border-box; width: 100%; max-width: none; min-width: 0; }
+
+  /* Acciones rápidas: dos por fila y la principal a lo ancho, sin una torre de botones. */
+  .home-actions-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+  .home-actions-row .button { box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; padding: 8px 10px; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; }
+  .home-actions-row .button.primary { grid-column: 1 / -1; }
+  /* Con un número impar, la última no se queda sola en media fila. */
+  .home-actions-row > .button.primary:first-child ~ .button:last-child:nth-child(even),
+  .home-actions-row > .button:first-child:not(.primary) ~ .button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .home-action-blocked { grid-column: 1 / -1; box-sizing: border-box; width: 100%; max-width: none; min-width: 0; }
   .home-action-blocked .button { width: 100%; }
+
+  /* Métricas: dos por fila, la principal a lo ancho; sin alturas pensadas para escritorio. */
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .metric-grid > .primary-metric { grid-column: 1 / -1; }
+  .metric-grid > .primary-metric:first-child ~ .metric-card:last-child:nth-child(even) { grid-column: 1 / -1; }
+  /* Los iconos de cabecera son decorativos: en el teléfono no merecen una línea propia. */
+  .surface-header > lucide-icon { display: none; }
+  .metric-card { min-height: 0; padding: 14px; border-radius: 12px; }
+  .metric-top { letter-spacing: .06em; font-size: 10px; gap: 6px; }
+  .metric-top span { min-width: 0; }
+  .metric-top i { width: 30px; height: 30px; flex: 0 0 auto; }
+  .metric-card > strong { font-size: 20px; overflow-wrap: anywhere; }
+  .metric-card > strong.multi-money { font-size: 16px; }
+  .metric-card p { font-size: 11px; }
+
+  .chart-card, .due-card { min-height: 0; }
+  .chart-area { height: 200px; padding: 18px 14px 12px 8px; gap: 8px; }
+  .bars { gap: 8px; }
+  .due-list { padding: 4px 14px; }
+
+  .recent-list { display: block; }
+  .recent-table { display: none; }
 }
