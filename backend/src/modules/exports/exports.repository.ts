@@ -1,5 +1,7 @@
+import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { findingPortfolioScopeSql } from '../reconciliation/reconciliation.repository.js';
 
 export const exportsRepository = repository;
 
@@ -25,6 +27,12 @@ const QUERIES: Record<string, string> = {
       ON branch.tenant_id = customer.tenant_id
      AND branch.id = customer.servicing_branch_id
     WHERE customer.tenant_id = $1
+      AND ($7::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
+      AND ($5::boolean = false OR customer.assigned_to = $6 OR EXISTS (
+        SELECT 1 FROM loans assigned_loan
+        WHERE assigned_loan.tenant_id = customer.tenant_id
+          AND assigned_loan.client_id = customer.id AND assigned_loan.assigned_to = $6
+      ))
       AND ($2::uuid IS NULL OR customer.servicing_branch_id = $2::uuid)
       AND (
         cardinality($3::uuid[]) = 0
@@ -54,6 +62,9 @@ const QUERIES: Record<string, string> = {
         cardinality($3::uuid[]) = 0
         OR loan.servicing_branch_id = ANY($3::uuid[])
       )
+      AND $5::date IS NOT NULL
+      AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      AND ($8::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
     ORDER BY loan.created_at DESC
     LIMIT $4`,
 
@@ -81,6 +92,9 @@ const QUERIES: Record<string, string> = {
         cardinality($3::uuid[]) = 0
         OR payment.collection_branch_id = ANY($3::uuid[])
       )
+      AND $5::date IS NOT NULL
+      AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      AND ($8::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
     ORDER BY payment.operational_date DESC, payment.created_at DESC
     LIMIT $4`,
 
@@ -91,6 +105,7 @@ const QUERIES: Record<string, string> = {
            installment.installment_number AS "installmentNumber",
            installment.due_date::text AS "dueDate",
            ($5::date - installment.due_date)::int AS "daysOverdue",
+           loan.currency,
            installment.total_amount::text AS "totalAmount",
            installment.paid_amount::text AS "paidAmount",
            (installment.total_amount - installment.paid_amount)::text
@@ -111,13 +126,18 @@ const QUERIES: Record<string, string> = {
         cardinality($3::uuid[]) = 0
         OR loan.servicing_branch_id = ANY($3::uuid[])
       )
+      AND $5::date IS NOT NULL
+      AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      AND ($8::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
+      AND loan.status IN (${LIVE_LOAN_STATUSES_SQL})
+      AND installment.total_amount > installment.paid_amount
     ORDER BY installment.due_date
     LIMIT $4`,
 
   PAYMENT_PROMISES: `
     SELECT loan.loan_number AS "loanNumber",
            btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
-           branch.name AS "branchName",
+           branch.name AS "branchName", loan.currency,
            promise.promised_amount::text AS "promisedAmount",
            promise.promised_date::text AS "promisedDate",
            promise.status, recorder.name AS "recordedByName"
@@ -135,6 +155,9 @@ const QUERIES: Record<string, string> = {
         cardinality($3::uuid[]) = 0
         OR loan.servicing_branch_id = ANY($3::uuid[])
       )
+      AND $5::date IS NOT NULL
+      AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      AND ($8::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
     ORDER BY promise.promised_date DESC
     LIMIT $4`,
 
@@ -143,7 +166,11 @@ const QUERIES: Record<string, string> = {
            btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
            branch.name AS "branchName",
            disbursement.operational_date::text AS "operationalDate",
-           loan.currency, loan.principal::text AS principal,
+           -- Importe y moneda del hecho (DIS-03), no el capital actual del
+           -- préstamo: un desembolso reversado y repetido con otro capital
+           -- conserva lo que entregó.
+           COALESCE(disbursement.currency, loan.currency) AS currency,
+           ROUND(COALESCE(disbursement.amount, loan.principal), 2)::text AS principal,
            disbursement.status, disbursement.method,
            CASE disbursement.origin
              WHEN 'WORKOUT_RESTRUCTURE_INTERNAL' THEN 'Interno (reestructuración)'
@@ -164,7 +191,10 @@ const QUERIES: Record<string, string> = {
         cardinality($3::uuid[]) = 0
         OR loan.servicing_branch_id = ANY($3::uuid[])
       )
-    ORDER BY disbursement.operational_date DESC
+      AND $5::date IS NOT NULL
+      AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      AND ($8::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
+    ORDER BY disbursement.operational_date DESC, disbursement.disbursed_at DESC
     LIMIT $4`,
 
   USERS: `
@@ -201,6 +231,8 @@ const QUERIES: Record<string, string> = {
              COALESCE(customer.first_name, '') || ' '
              || COALESCE(customer.last_name, '')
            ), '') AS "clientName",
+           -- Moneda del hecho revisado; sin préstamo ni cobro no se inventa.
+           COALESCE(loan.currency, payment.currency) AS currency,
            finding.expected_amount::text AS "expectedAmount",
            finding.found_amount::text AS "foundAmount",
            finding.difference_amount::text AS "differenceAmount",
@@ -211,12 +243,16 @@ const QUERIES: Record<string, string> = {
       ON loan.tenant_id = finding.tenant_id AND loan.id = finding.loan_id
     LEFT JOIN clients AS customer
       ON customer.tenant_id = finding.tenant_id AND customer.id = finding.client_id
+    LEFT JOIN payments AS payment
+      ON payment.tenant_id = finding.tenant_id AND payment.id = finding.payment_id
     WHERE finding.tenant_id = $1
       AND ($2::uuid IS NULL OR finding.branch_id = $2::uuid)
       AND (
         cardinality($3::uuid[]) = 0
         OR finding.branch_id = ANY($3::uuid[])
       )
+      -- Cartera asignada: el mismo alcance que la pantalla de inconsistencias.
+      AND ${findingPortfolioScopeSql('finding', '$5', '$6')}
     ORDER BY finding.detected_at DESC
     LIMIT $4`
 };
@@ -235,16 +271,30 @@ export async function exportRows(
     limit: number;
     /** Fecha operativa de la empresa: lo vencido se mide contra ella, no contra la fecha del servidor. */
     operationalDate: string;
+    assignedOnly?: boolean;
+    userId?: string;
+    canReadArchivedClients?: boolean;
   }
 ): Promise<Record<string, unknown>[]> {
   const sql = QUERIES[input.code];
   if (!sql) return [];
-  const result = await client.query(sql, [
+  const parameters: unknown[] = [
     input.tenantId,
     input.branchId,
     input.allowedBranchIds,
-    input.limit,
-    input.operationalDate
-  ]);
+    input.limit
+  ];
+  if (input.code === 'CLIENTS') {
+    parameters.push(input.assignedOnly ?? false, input.userId ?? null,
+      input.canReadArchivedClients ?? false);
+  } else if (['LOANS','PAYMENTS','OVERDUE_INSTALLMENTS','PAYMENT_PROMISES','DISBURSEMENTS'].includes(input.code)) {
+    parameters.push(input.operationalDate, input.assignedOnly ?? false, input.userId ?? null, input.canReadArchivedClients ?? false);
+  } else if (input.code === 'RECONCILIATION_FINDINGS') {
+    parameters.push(input.assignedOnly ?? false, input.userId ?? null);
+  } else if (sql.includes('$5')) {
+    // Solo vencidas utiliza fecha operativa; pg rechaza argumentos sobrantes.
+    parameters.push(input.operationalDate);
+  }
+  const result = await client.query(sql, parameters);
   return result.rows;
 }

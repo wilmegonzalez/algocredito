@@ -325,6 +325,29 @@ export function paymentErrorMessage(errorResponse: unknown): string {
 }
 
 /**
+ * Con varias cuotas exigibles, lo que cuenta es cuántas completa este monto,
+ * no cuántas hay. Lo dice el resumen del servidor; sin él solo se informa lo
+ * que falta para ponerse al día.
+ */
+function multipleInstallmentsSummary(
+  count: number,
+  catchUpAmount: number,
+  preview: PaymentPreview | null | undefined,
+  money: (value: number) => string
+): string {
+  if (!preview || preview.blockers.length) {
+    return `${count} cuotas exigibles · ${money(catchUpAmount)} para ponerse al día`;
+  }
+  const settled = preview.installmentsSettled;
+  const completes = settled > 0
+    ? `Completa ${settled} de ${count} cuotas exigibles`
+    : `Pago parcial · ${count} cuotas exigibles`;
+  return preview.overdueInstallmentsAfter > 0
+    ? `${completes} · seguirán vencidas ${preview.overdueInstallmentsAfter}`
+    : completes;
+}
+
+/**
  * Lo que se lee antes de registrar: cliente, préstamo, cuota, cómo se
  * reparte el dinero y cuánto se recibe. Todas las cifras vienen del resumen
  * que calculó el servidor; aquí no se suma nada.
@@ -351,7 +374,7 @@ export function paymentConfirmationSummary(input: {
       rows.push({
         label: installments.length > 1 ? 'Cuotas' : 'Cuota',
         value: installments.length > 1
-          ? `${installments.length} cuotas exigibles · ${money(input.dueContext!.amount ?? 0)} para poner al día`
+          ? multipleInstallmentsSummary(installments.length, input.dueContext!.amount ?? 0, preview, money)
           : `#${installments[0].installmentNumber} · vence ${installments[0].dueDate.slice(0, 10)}`
       });
     }

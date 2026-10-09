@@ -1,4 +1,5 @@
 import { loanBalanceSql } from '../loans/loan-balance.sql.js';
+import { canReadArchivedClients } from './client-lifecycle.rules.js';
 import type { RequestHandler } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -104,11 +105,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
       .catch('false')
       .transform((value) => value === 'true')
       .parse(req.query.includeArchived);
-    const canManageLifecycle = [
-      'clients.archive',
-      'clients.anonymize',
-      'clients.purge'
-    ].some((permission) => hasPermission(auth, permission));
+    const canManageLifecycle = canReadArchivedClients(auth.permissions);
     if (includeArchived && !canManageLifecycle) {
       res.status(403).json({
         message: 'No tienes permiso para consultar clientes archivados.'
@@ -148,7 +145,8 @@ export const getClients: RequestHandler = async (req, res, next) => {
                 c.servicing_branch_id AS "servicingBranchId",
                 servicing_branch.name AS "servicingBranchName",
                 (SELECT COUNT(*)::int FROM loans l
-                 WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id) AS "loanCount",
+                 WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id
+                   AND ($3::boolean = false OR l.assigned_to = $4)) AS "loanCount",
                 COALESCE((
                   SELECT jsonb_agg(
                     jsonb_build_object('currency', balances.currency, 'amount', balances.amount)
@@ -176,6 +174,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
                     FROM loans l
                     WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id
                       AND l.status::text IN ('DISBURSED', 'ACTIVE')
+                      AND ($3::boolean = false OR l.assigned_to = $4)
                     GROUP BY l.currency
                   ) balances
                 ), '[]'::jsonb) AS "activeCreditByCurrency"
@@ -198,6 +197,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
              SELECT 1 FROM loans searched_loan
              WHERE searched_loan.tenant_id = c.tenant_id
                AND searched_loan.client_id = c.id
+               AND ($3::boolean = false OR searched_loan.assigned_to = $4)
                AND searched_loan.loan_number ILIKE '%' || $2 || '%'
            ))
            AND (
@@ -236,7 +236,17 @@ export const getClients: RequestHandler = async (req, res, next) => {
         `SELECT COUNT(*)::int AS total
          FROM clients c
          WHERE c.tenant_id = $1
-           AND ($2 = '' OR concat_ws(' ', c.first_name, c.last_name, c.document_number, c.phone) ILIKE '%' || $2 || '%')
+           AND ($2 = '' OR concat_ws(
+             ' ', c.first_name, c.last_name, c.document_number,
+             c.phone, c.client_code
+           ) ILIKE '%' || $2 || '%'
+           OR EXISTS (
+             SELECT 1 FROM loans searched_loan
+             WHERE searched_loan.tenant_id = c.tenant_id
+               AND searched_loan.client_id = c.id
+               AND ($3::boolean = false OR searched_loan.assigned_to = $4)
+               AND searched_loan.loan_number ILIKE '%' || $2 || '%'
+           ))
            AND (
              $3::boolean = false
              OR c.assigned_to = $4
@@ -264,11 +274,7 @@ export const getClientById: RequestHandler = async (req, res, next) => {
     const auth = authOf(req);
     const clientId = uuid.parse(req.params.id);
     const assignedOnly = assignedPortfolioOnly(req);
-    const canManageLifecycle = [
-      'clients.archive',
-      'clients.anonymize',
-      'clients.purge'
-    ].some((permission) => hasPermission(auth, permission));
+    const canManageLifecycle = canReadArchivedClients(auth.permissions);
     const customer = await repository.withTenant(auth.tenantId, async (client) => {
       const result = await client.query(
         `SELECT customer.id,
@@ -1004,6 +1010,7 @@ export const getClientsByIdApprovalHistory: RequestHandler = async (req, res, ne
         `SELECT 1
          FROM clients
          WHERE tenant_id = $1 AND id = $2
+           AND ($5::boolean OR (is_archived = false AND is_anonymized = false))
            AND (
              $3::boolean = false
              OR assigned_to = $4
@@ -1014,7 +1021,7 @@ export const getClientsByIdApprovalHistory: RequestHandler = async (req, res, ne
                  AND assigned_loan.assigned_to = $4
              )
            )`,
-        [auth.tenantId, clientId, assignedOnly, auth.userId]
+        [auth.tenantId, clientId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
       );
       if (!customer.rowCount) return null;
       const result = await client.query(
@@ -1202,34 +1209,44 @@ export const getClientDocumentAvailability: RequestHandler = async (req, res, ne
   try {
     const auth = authOf(req);
     const query = clientDocumentLookupSchema.parse(req.query);
+    const assignedOnly = assignedPortfolioOnly(req);
     const found = await repository.withTenant(auth.tenantId, async (client) => {
       const result = await client.query<{
-        id: string; name: string; status: string; isArchived: boolean;
+        id: string; name: string; status: string; isArchived: boolean; canRead: boolean;
       }>(
-        `SELECT id,
+        `SELECT c.id,
                 btrim(first_name || ' ' || last_name) AS name,
                 status::text AS status,
-                is_archived AS "isArchived"
-           FROM clients
-          WHERE tenant_id = $1
+                is_archived AS "isArchived",
+                ($6::boolean = false OR assigned_to = $7 OR EXISTS (
+                  SELECT 1 FROM loans l
+                  WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id AND l.assigned_to = $7
+                )) AND ($8::boolean OR (is_archived = false AND is_anonymized = false)) AS "canRead"
+           FROM clients c
+          WHERE c.tenant_id = $1
             AND document_type = $2
             AND normalized_document_number = NULLIF(
               upper(regexp_replace(btrim($3), '[^A-Za-z0-9]', '', 'g')), ''
             )
-            AND ($4::uuid IS NULL OR id <> $4)
+            AND ($4::uuid IS NULL OR c.id <> $4)
+            AND ($2 <> 'PASSPORT' OR $5::text IS NULL OR issuing_country = $5)
           LIMIT 1`,
         [
           auth.tenantId,
           query.documentType,
           query.documentNumber,
-          query.excludeClientId ?? null
+          query.excludeClientId ?? null,
+          query.issuingCountry ?? null,
+          assignedOnly,
+          auth.userId,
+          canReadArchivedClients(auth.permissions)
         ]
       );
       return result.rows[0] ?? null;
     });
     res.json({
       available: !found,
-      existing: found
+      existing: found?.canRead
         ? {
             id: found.id,
             name: found.name,

@@ -201,11 +201,11 @@ export class OperationsPage implements OnInit {
   }
 
   get canCloseDay(): boolean {
-    return this.session.hasPermission('operational-day.close');
+    return this.day?.capabilities?.canClose === true;
   }
 
   get canReopenDay(): boolean {
-    return this.session.hasPermission('operational-day.reopen');
+    return this.day?.capabilities?.canReopen === true;
   }
 
   get dayIsClosed(): boolean {
@@ -243,6 +243,7 @@ export class OperationsPage implements OnInit {
   }
 
   loadDay(): void {
+    this.day = null;
     this.loadingDay = true;
     this.api.operationalDay().pipe(finalize(() => {
       this.loadingDay = false;
@@ -283,7 +284,7 @@ export class OperationsPage implements OnInit {
   }
 
   async closeDay(): Promise<void> {
-    if (this.closing || !this.day) return;
+    if (this.closing || !this.day || !this.canCloseDay) return;
     /*
      * Cerrar el día rechaza cualquier operación nueva con esa fecha
      * operativa. Reabrirlo existe, pero deja rastro y no es rutina.
@@ -320,7 +321,7 @@ export class OperationsPage implements OnInit {
   }
 
   async reopenDay(): Promise<void> {
-    if (this.closing || !this.day) return;
+    if (this.closing || !this.day || !this.canReopenDay) return;
     if (this.reopenReason.trim().length < 10) {
       this.error = `Explica el motivo de la reapertura con al menos ${SENSITIVE_REASON_MIN_LENGTH} caracteres.`;
       return;

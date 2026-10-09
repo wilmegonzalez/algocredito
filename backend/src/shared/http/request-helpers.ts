@@ -839,5 +839,6 @@ export const transferOwnershipSchema = z.object({
 export const clientDocumentLookupSchema = z.object({
   documentType: clientDocumentType,
   documentNumber: z.string().trim().min(3).max(40),
+  issuingCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
   excludeClientId: uuid.optional()
 });

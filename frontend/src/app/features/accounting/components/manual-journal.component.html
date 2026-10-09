@@ -60,8 +60,18 @@
                 @if (entry.status === 'DRAFT' && isMaker(entry)) {
                   <small class="cell-subtle">Lo asienta otra persona</small>
                 }
-                @if (entry.status === 'POSTED' && entry.journalStatus !== 'REVERSED' && canPost) {
-                  <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="reverse(entry)">Reversar</button>
+                @if (entry.status === 'POSTED' && entry.journalStatus !== 'REVERSED') {
+                  @if (pendingReversal(entry); as request) {
+                    <small class="cell-subtle">Reversión pendiente de aprobación · {{ request.requestedBy }}</small>
+                    @if (canPost && request.canDecide) {
+                      <button class="button primary small" type="button" appModuleWriteAccess="accounting" (click)="approveReversal(entry, request)">Aprobar reversión</button>
+                      <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="rejectReversal(entry, request)">Rechazar</button>
+                    } @else if (canPost) {
+                      <small class="cell-subtle">La aprueba otra persona</small>
+                    }
+                  } @else if (canPost) {
+                    <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="reverse(entry)">Solicitar reversión</button>
+                  }
                 }
               </td>
             </tr>

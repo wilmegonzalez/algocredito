@@ -143,7 +143,8 @@ export async function acquireClient(): Promise<pg.PoolClient> {
 
 export async function withTenant<T>(
   tenantId: string,
-  work: (client: pg.PoolClient) => Promise<T>
+  work: (client: pg.PoolClient) => Promise<T>,
+  options?: { readOnlySnapshot?: boolean }
 ): Promise<T> {
   assertTenantMatchesDeployment(config.DEPLOYMENT, tenantId);
   const requested = performance.now();
@@ -151,7 +152,7 @@ export async function withTenant<T>(
   const connectWaitMs = performance.now() - requested;
   let broken: Error | undefined;
   try {
-    return await runTenantTransaction(client, tenantId, work, connectWaitMs);
+    return await runTenantTransaction(client, tenantId, work, connectWaitMs, options);
   } catch (error) {
     // Si la conexión se rompió, el cliente no puede reutilizarse: se
     // devuelve al pool marcado para que lo destruya en vez de entregárselo
@@ -169,10 +170,15 @@ export async function runTenantTransaction<T>(
   client: Pick<pg.PoolClient, 'query'>,
   tenantId: string,
   work: (client: pg.PoolClient) => Promise<T>,
-  connectWaitMs = 0
+  connectWaitMs = 0,
+  options?: { readOnlySnapshot?: boolean }
 ): Promise<T> {
   assertTenantMatchesDeployment(config.DEPLOYMENT, tenantId);
-  await client.query('BEGIN');
+  // Opt-in de lecturas compuestas: el snapshot comienza antes de set_config.
+  // Las operaciones existentes conservan exactamente BEGIN y su aislamiento.
+  await client.query(options?.readOnlySnapshot
+    ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'
+    : 'BEGIN');
   try {
     const branchContext = currentBranchContext();
     const selectedBranchIds = branchContext?.branchId

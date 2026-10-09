@@ -33,6 +33,8 @@ import {
   type ReportDefinition
 } from './report-catalog.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
+import { maskSensitive } from '../exports/export-catalog.js';
 
 const DATE_BASIS = [
   { metric: 'Cartera actual', basis: 'Snapshot al cierre de la fecha operativa actual de la empresa.' },
@@ -85,6 +87,40 @@ function canExportReport(
       || hasPermission(auth, report.requiredExportPermission));
 }
 
+/**
+ * Clientes individuales en reportes (política 12.1): los reportes y datos que
+ * identifican clientes exigen `clients.view` además de `reports.view`. Lo
+ * agregado sigue con `reports.view`. `sensitive.export` y la regla de
+ * archivados se aplican aparte.
+ */
+function canSeeClients(auth: ReturnType<typeof authOf>): boolean {
+  return auth.role === 'OWNER' || hasPermission(auth, 'clients.view');
+}
+
+function canReadArchived(auth: ReturnType<typeof authOf>): boolean {
+  return auth.role === 'OWNER' || canReadArchivedClients(auth.permissions);
+}
+
+/** Filtrar por un cliente lo identifica: exige poder ver clientes. */
+function assertClientFilterAllowed(auth: ReturnType<typeof authOf>, clientId: string | undefined | null) {
+  if (clientId && !canSeeClients(auth)) {
+    throw {
+      status: 403,
+      code: 'REPORT_CLIENT_FILTER_FORBIDDEN',
+      message: 'Necesitas permiso para ver clientes para filtrar un reporte por cliente.'
+    };
+  }
+}
+
+function clientOptionScope(req: Parameters<RequestHandler>[0]): repository.ClientOptionScope {
+  const auth = authOf(req);
+  return {
+    readArchivedClients: canReadArchived(auth),
+    assignedOnly: assignedPortfolioOnly(req),
+    userId: auth.userId
+  };
+}
+
 function firstDay(date: string): string {
   return `${date.slice(0, 7)}-01`;
 }
@@ -94,6 +130,7 @@ async function buildReport(req: Parameters<RequestHandler>[0], exportMode = fals
   const query = exportMode
     ? reportExportQuerySchema.parse(req.query)
     : reportQuerySchema.parse(req.query);
+  assertClientFilterAllowed(auth, query.clientId);
   return repository.reportsRepository.withTenant(auth.tenantId, async (client) => {
     const organization = await repository.operationalContext(client, auth.tenantId);
     const filters: ReportFilters = {
@@ -105,7 +142,9 @@ async function buildReport(req: Parameters<RequestHandler>[0], exportMode = fals
       clientId: query.clientId,
       operationalDate: organization.operationalDate,
       assignedOnly: assignedPortfolioOnly(req),
-      currentUserId: auth.userId
+      currentUserId: auth.userId,
+      clientsVisible: canSeeClients(auth),
+      readArchivedClients: canReadArchived(auth)
     };
     const data = await repository.reportData(
       client,
@@ -184,6 +223,7 @@ function detailedFilters(
 ): DetailedReportFilters {
   const auth = authOf(req);
   if (query.branchId) assertAuthorizedBranch(req, query.branchId);
+  assertClientFilterAllowed(auth, query.clientId);
   return {
     from: query.from || firstDay(operationalDate),
     to: query.to || operationalDate,
@@ -195,7 +235,8 @@ function detailedFilters(
     search: query.search,
     operationalDate,
     assignedOnly: assignedPortfolioOnly(req),
-    currentUserId: auth.userId
+    currentUserId: auth.userId,
+    readArchivedClients: canReadArchived(auth)
   };
 }
 
@@ -284,11 +325,12 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
             users: auth.clientType !== 'mobile'
               || definition.supportsUser,
             // Mobile usa búsqueda server-side y no construye un dropdown
-            // con todos los clientes del tenant.
-            clients: auth.clientType !== 'mobile',
+            // con todos los clientes del tenant. Sin `clients.view` no hay
+            // lista de clientes (política 12.1).
+            clients: auth.clientType !== 'mobile' && canSeeClients(auth),
             // La respuesta usa las sucursales ya autorizadas del request.
             branches: false
-          })
+          }, clientOptionScope(req))
         ]);
         return {
           report: { ...definition, canExport: canExportReport(auth, definition) },
@@ -349,16 +391,30 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
           client, auth.tenantId, filters, reportCode, 1, pageSize
         );
         const options = await repository.detailedReportOptions(
-          client, auth.tenantId
+          client, auth.tenantId, { clients: canSeeClients(auth) }, clientOptionScope(req)
         );
-        const rows = [...first.rows];
-        for (let page = 2; rows.length < first.total; page += 1) {
+        const fetched = [...first.rows];
+        for (let page = 2; fetched.length < first.total; page += 1) {
           const nextPage = await repository.detailedReportData(
             client, auth.tenantId, filters, reportCode, page, pageSize
           );
           if (!nextPage.rows.length) break;
-          rows.push(...nextPage.rows);
+          fetched.push(...nextPage.rows);
         }
+        // Un archivo que sale de la aplicación no lleva datos personales
+        // completos sin `sensitive.export`: la misma regla y máscara que el
+        // catálogo de exportaciones (la pantalla no cambia).
+        const sensitiveIncluded = auth.role === 'OWNER'
+          || hasPermission(auth, 'sensitive.export');
+        const sensitiveKeys = definition.columns
+          .filter((column) => column.sensitive)
+          .map((column) => column.key);
+        const rows = sensitiveIncluded || !sensitiveKeys.length
+          ? fetched
+          : fetched.map((row) => ({
+            ...row,
+            ...Object.fromEntries(sensitiveKeys.map((key) => [key, maskSensitive(row[key])]))
+          }));
         const report = {
           definition,
           organization,
@@ -386,7 +442,8 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
             format: query.format.toUpperCase(),
             period: report.period,
             filters: appliedFilters(filters),
-            rowCount: rows.length
+            rowCount: rows.length,
+            sensitiveIncluded
           }
         );
         return { buffer, period: report.period };

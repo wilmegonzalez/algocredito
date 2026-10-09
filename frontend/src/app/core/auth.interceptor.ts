@@ -44,11 +44,45 @@ const REJECTED_CREDENTIAL_CODES: Record<string, readonly string[]> = {
   '/auth/passkeys/step-up/verify': ['PASSKEY_VALIDATION_FAILED']
 };
 
-function isRejectedCredential(error: unknown): boolean {
+/**
+ * Operaciones que reautentican con la verificación de MFA para acciones
+ * sensibles (contraseña y, con MFA, TOTP) dentro de la propia petición. Su
+ * `REAUTHENTICATION_FAILED` es una credencial mal escrita, no una sesión
+ * caducada: refrescar y repetir solo gastaba otro intento y cerraba la sesión.
+ */
+const SENSITIVE_ACTION_PATHS: readonly RegExp[] = [
+  /^\/disbursements\/[^/]+\/reverse$/,
+  /^\/cash\/limits\/exceptions\/[^/]+\/decision$/,
+  /^\/cash\/audits$/,
+  /^\/cash\/audits\/[^/]+\/resolution$/
+];
+
+function isSensitiveActionPath(path: string): boolean {
+  const base = normalizedPathname(apiUrl(''));
+  const prefix = base === '/' ? '' : base;
+  if (!path.startsWith(`${prefix}/`)) return false;
+  const relative = path.slice(prefix.length);
+  return SENSITIVE_ACTION_PATHS.some((pattern) => pattern.test(relative));
+}
+
+function isRejectedCredential(error: unknown, requestUrl: string): boolean {
   if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
-  const path = normalizedPathname(normalizedUrl(error.url ?? ''));
+  const path = normalizedPathname(normalizedUrl(requestUrl));
+  const code = error.error?.code;
+  if (code === 'REAUTHENTICATION_FAILED' && isSensitiveActionPath(path)) return true;
+  if (path.startsWith(normalizedPathname(apiUrl('/auth/mfa/')) + '/')) {
+    return ['MFA_VALIDATION_FAILED', 'REAUTHENTICATION_FAILED', 'MFA_PREAUTH_INVALID'].includes(code);
+  }
+  if (matchesApiPath(requestUrl, ['/auth/passkeys/registration/verify'])) {
+    return code === 'PASSKEY_VALIDATION_FAILED';
+  }
   return Object.entries(REJECTED_CREDENTIAL_CODES).some(([candidate, codes]) =>
-    path === normalizedPathname(apiUrl(candidate)) && codes.includes(error.error?.code));
+    path === normalizedPathname(apiUrl(candidate)) && codes.includes(code));
+}
+
+function invalidLocalSession(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 401
+    || error instanceof Error && ['DPOP_PRIVATE_KEY_MISSING', 'ACCESS_TOKEN_MISSING'].includes(error.message);
 }
 
 function normalizedUrl(url: string): URL {
@@ -256,8 +290,12 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     ? prepareInitialRequest(scopedRequest, dpop)
     : prepareProtectedRequest(scopedRequest, session, refresh, dpop);
 
+  let sentAccessToken: string | undefined;
   const protectedRequest = from(prepared).pipe(
-    switchMap((authenticatedRequest) => send(authenticatedRequest, next, dpop)),
+    switchMap((authenticatedRequest) => {
+      sentAccessToken = authenticatedRequest.headers.get('Authorization')?.replace(/^DPoP /, '') ?? undefined;
+      return send(authenticatedRequest, next, dpop);
+    }),
     catchError((error: unknown) => {
       if (error instanceof TimeoutError) {
         return throwError(() => readMethod
@@ -277,16 +315,17 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
        * caducó. Tratarlo como sesión caducada refrescaba, repetía el intento
        * fallido y expulsaba al usuario por un error al teclear.
        */
-      if (isRejectedCredential(error)) {
+      if (isRejectedCredential(error, request.url)) {
         return throwError(() => presentHttpError(error));
       }
 
       const canRetry = !isInitial
         && error instanceof HttpErrorResponse
         && error.status === 401
+        && !(error.url && matchesApiPath(error.url, ['/auth/refresh']))
         && !request.context.get(DPOP_RETRIED);
       if (canRetry) {
-        return from(refresh.refresh()).pipe(
+        return from(refresh.refresh(sentAccessToken)).pipe(
           switchMap(() => from(prepareProtectedRequest(
             scopedRequest.clone({
               context: scopedRequest.context.set(DPOP_RETRIED, true)
@@ -297,24 +336,25 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
           ))),
           switchMap((retryRequest) => send(retryRequest, next, dpop)),
           catchError((retryError) => {
-            session.clear();
-            void dpop.removeKey();
-            void router.navigate(['/acceso']);
+            if (invalidLocalSession(retryError) && !isRejectedCredential(retryError, request.url)) {
+              session.clear();
+              void dpop.removeKey();
+              void router.navigate(['/acceso']);
+            }
             return throwError(() => presentHttpError(retryError));
           })
         );
       }
 
-      if (error instanceof HttpErrorResponse && error.status === 401 && session.session()) {
-        session.clear();
+      if (!isInitial && error instanceof HttpErrorResponse && error.status === 401) {
+        if (session.session()) session.clear();
         void dpop.removeKey();
         void router.navigate(['/acceso']);
       }
       if (
         error instanceof Error
         && (
-          error.message.startsWith('REFRESH_FAILED_')
-          || error.message === 'DPOP_PRIVATE_KEY_MISSING'
+          error.message === 'DPOP_PRIVATE_KEY_MISSING'
           || error.message === 'ACCESS_TOKEN_MISSING'
         )
       ) {

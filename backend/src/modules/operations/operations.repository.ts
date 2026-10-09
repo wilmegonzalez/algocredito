@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { findingScopeSql } from '../reconciliation/reconciliation.repository.js';
 
 export const operationsRepository = repository;
 
@@ -285,6 +286,7 @@ export async function pendingWork(
     userId: string;
     operationalDate: string;
     includePlatformAlerts: boolean;
+    assignedOnly?: boolean;
   }
 ) {
   /*
@@ -305,12 +307,16 @@ export async function pendingWork(
    * escriben.
    */
   const loanScope = `
+         AND ($7::boolean = false OR loan.assigned_to = $5::uuid)
          AND ($2::uuid IS NULL OR loan.servicing_branch_id = $2::uuid)
          AND (
            cardinality($3::uuid[]) = 0
            OR loan.servicing_branch_id = ANY($3::uuid[])
          )`;
   const clientScope = `
+         AND ($7::boolean = false OR customer.assigned_to = $5::uuid OR EXISTS (
+           SELECT 1 FROM loans scoped_loan WHERE scoped_loan.tenant_id = customer.tenant_id
+             AND scoped_loan.client_id = customer.id AND scoped_loan.assigned_to = $5::uuid))
          AND ($2::uuid IS NULL OR customer.servicing_branch_id = $2::uuid)
          AND (
            cardinality($3::uuid[]) = 0
@@ -354,6 +360,7 @@ export async function pendingWork(
          WHERE installment.tenant_id = $1
            AND installment.is_active = true
            AND installment.status <> 'PAID'
+           AND installment.total_amount > installment.paid_amount
            AND installment.due_date < $4::date
        ) AS "overdueInstallments",
        (
@@ -366,6 +373,7 @@ export async function pendingWork(
          WHERE installment.tenant_id = $1
            AND installment.is_active = true
            AND installment.status <> 'PAID'
+           AND installment.total_amount > installment.paid_amount
            AND installment.due_date BETWEEN $4::date AND ($4::date + 7)
        ) AS "upcomingInstallments",
        (
@@ -414,6 +422,8 @@ export async function pendingWork(
          WHERE finding.tenant_id = $1
            AND finding.review_status IN ('PENDING_REVIEW', 'UNDER_REVIEW')
            AND finding.severity = 'CRITICAL'
+           AND ($2::uuid IS NULL OR finding.branch_id = $2::uuid)
+           AND ${findingScopeSql('finding', '$3', '$7', '$5')}
        ) AS "criticalFindings",
        (
          SELECT COUNT(*)::int FROM background_jobs
@@ -441,7 +451,8 @@ export async function pendingWork(
       input.allowedBranchIds,
       input.operationalDate,
       input.userId,
-      input.includePlatformAlerts
+      input.includePlatformAlerts,
+      input.assignedOnly ?? false
     ]
   );
   return result.rows[0] as Record<string, number | boolean>;

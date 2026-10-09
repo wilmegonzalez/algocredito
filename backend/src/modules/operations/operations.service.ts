@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf, uuid } from '../../shared/http/request-helpers.js';
+import { assignedPortfolioOnly, authOf, uuid } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import {
   assertAuthorizedBranch,
@@ -238,6 +238,7 @@ export async function pendingWork(req: Request) {
         // no puede descubrir trabajo de una sucursal ajena.
         allowedBranchIds: context.canViewAll ? [] : context.allowedBranchIds,
         userId: auth.userId,
+        assignedOnly: assignedPortfolioOnly(req),
         operationalDate: today,
         includePlatformAlerts: platformAlertsBelongToTenant()
       });

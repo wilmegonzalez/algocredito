@@ -74,7 +74,7 @@
           </div>
           @if (current.step === 'identity') {
             <div class="passkey-body">
-              <app-identity-confirmation [mode]="current.mode" [intro]="current.intro" [passkeysSupported]="supported"
+              <app-identity-confirmation [username]="username" [mode]="current.mode" [intro]="current.intro" [passkeysSupported]="supported"
                 (confirmed)="addIdentityConfirmed($event)" (cancelled)="closeFlow()" />
             </div>
           } @else if (current.step === 'creating') {
@@ -90,6 +90,9 @@
                     placeholder="Por ejemplo: iPhone de trabajo" autocomplete="off">
                   <small>Te ayuda a reconocerla en esta lista.</small>
                 </label>
+                <p class="passkeys-hint">Puedes usar un autenticador del dispositivo o una llave FIDO2 USB/NFC.
+                  Las llaves que verifican identidad mediante PIN necesitan un PIN FIDO2 configurado.
+                  En el diálogo del navegador, busca la opción de llave de seguridad.</p>
                 @if (flowError()) { <p class="form-error" role="alert">{{ flowError() }}</p> }
               </div>
               <div class="modal-actions">
@@ -108,7 +111,7 @@
           </div>
           @if (current.step === 'identity') {
             <div class="passkey-body">
-              <app-identity-confirmation mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
+              <app-identity-confirmation [username]="username" mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
                 intro="Por seguridad, confirma tu identidad para cambiar el nombre."
                 (confirmed)="renameIdentityConfirmed($event)" (cancelled)="closeFlow()" />
             </div>
@@ -138,7 +141,7 @@
             <button class="close-button" type="button" (click)="closeFlow()" aria-label="Cerrar">×</button>
           </div>
           <div class="passkey-body">
-            <app-identity-confirmation mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
+            <app-identity-confirmation [username]="username" mode="PASSKEY_PREFERRED" [passkeysSupported]="supported"
               [intro]="'Por seguridad, confirma tu identidad para eliminar «' + current.passkey.name + '».'"
               (confirmed)="removeIdentityConfirmed($event)" (cancelled)="closeFlow()" />
           </div>

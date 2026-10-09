@@ -3,6 +3,8 @@
 # No lee .env, no contacta AlgoBack y no usa una base del operador.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 WORK="$(mktemp -d /tmp/algocredito-billing-e2e.XXXXXX)"
 chmod 700 "$WORK"
 PORT="$((58000 + RANDOM % 1000))"
@@ -16,7 +18,7 @@ trap cleanup EXIT INT TERM
 for executable in initdb pg_ctl createdb pg_restore psql sha256sum node openssl; do
   command -v "$executable" >/dev/null || { echo "Falta $executable."; exit 1; }
 done
-(cd "$ROOT/database" && sha256sum --check --status algocredito_baseline_v145.backup.sha256)
+app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v145.backup
 mkdir "$WORK/socket"
 initdb -D "$WORK/pg" --auth=trust --no-locale >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -k $WORK/socket -h 127.0.0.1" -l "$WORK/postgres.log" -w start >/dev/null

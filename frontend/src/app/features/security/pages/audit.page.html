@@ -9,7 +9,7 @@
         <div>
           <span class="eyebrow">ACTIVIDAD DEL USUARIO</span>
           <h3>Auditoría de {{ actorName }}</h3>
-          <p>Acciones realizadas por esta cuenta durante los últimos {{ response?.retentionDays ?? 30 }} días.</p>
+          <p>Acciones realizadas por esta cuenta durante los últimos {{ response?.retentionMonths }} meses.</p>
         </div>
         <a class="button secondary" routerLink="/auditoria" [queryParams]="{ actorId }">
           Abrir auditoría general
@@ -110,7 +110,7 @@
           <h2>Registro de actividad</h2>
           <p>{{ pagination.total | number }} eventos encontrados</p>
         </div>
-        <span class="integrity"><lucide-icon [img]="icons.ShieldCheck" [size]="14" /> Conservación: {{ response?.retentionDays ?? 30 }} días</span>
+        <span class="integrity"><lucide-icon [img]="icons.ShieldCheck" [size]="14" /> Conservación: {{ response?.retentionMonths }} meses</span>
       </div>
 
       @if (loadError) {
@@ -238,7 +238,7 @@
                               @for (entry of metadataEntries(item); track entry[0]) {
                                 <span>
                                   <em>{{ metadataLabel(entry[0]) }}</em>
-                                  <strong>{{ metadataValue(entry[1], entry[0]) }}</strong>
+                                  <strong>{{ metadataValue(entry[1], entry[0], eventCurrency(item)) }}</strong>
                                 </span>
                               }
                             </div>
@@ -260,7 +260,7 @@
                               <div><dt>Identificador</dt><dd>{{ item.entityId || 'No disponible' }}</dd></div>
                               <div><dt>Código de referencia</dt><dd>{{ item.requestId || 'No disponible' }}</dd></div>
                               @for (entry of technicalEntries(item); track entry[0]) {
-                                <div><dt>{{ metadataLabel(entry[0]) }}</dt><dd>{{ metadataValue(entry[1], entry[0]) }}</dd></div>
+                                <div><dt>{{ metadataLabel(entry[0]) }}</dt><dd>{{ metadataValue(entry[1], entry[0], eventCurrency(item)) }}</dd></div>
                               }
                               <div><dt>Agente</dt><dd>{{ item.userAgent || 'No disponible' }}</dd></div>
                             </dl>

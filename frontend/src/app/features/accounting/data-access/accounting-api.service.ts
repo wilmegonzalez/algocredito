@@ -29,6 +29,7 @@ import type {
   LoanChargeOff,
   LoanPolicyView,
   ManualEntry,
+  ManualReversalRequest,
   PortfolioLoanDetail,
   PortfolioReconciliation,
   PortfolioReconciliationLoanRow
@@ -280,11 +281,27 @@ export class AccountingApiService extends ApiClient {
     return this.http.post<ManualEntry>(`${this.base}/accounting/journal-entries/${manualEntryId}/cancel`, { reason });
   }
 
-  reverseManualEntry(manualEntryId: string, reason: string, accountingDate?: string) {
-    return this.http.post<ManualEntry & { reversalEntryId: string }>(
+  /** Pide el reverso: queda pendiente hasta que otra persona lo decida. */
+  requestManualReversal(manualEntryId: string, reason: string, accountingDate?: string) {
+    return this.http.post<ManualReversalRequest>(
       `${this.base}/accounting/journal-entries/${manualEntryId}/reverse`,
       accountingDate ? { reason, accountingDate } : { reason }
     );
+  }
+
+  manualReversalRequests(status?: ManualReversalRequest['status']) {
+    const params = status ? `?status=${status}` : '';
+    return this.http.get<ManualReversalRequest[]>(`${this.base}/accounting/manual-reversal-requests${params}`);
+  }
+
+  approveManualReversal(requestId: string) {
+    return this.http.post<ManualReversalRequest>(
+      `${this.base}/accounting/manual-reversal-requests/${requestId}/approve`, {});
+  }
+
+  rejectManualReversal(requestId: string, reason: string) {
+    return this.http.post<ManualReversalRequest>(
+      `${this.base}/accounting/manual-reversal-requests/${requestId}/reject`, { reason });
   }
 
   // --- Cartera devengada (140) ------------------------------------------------

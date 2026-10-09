@@ -247,3 +247,15 @@ que se expanden en subtests cuando se habilitan.
 
 **READY FOR P0-2** para el core y los escenarios locales ejecutados.
 No equivale a READY FOR PRODUCTION ni a autorización de despliegue.
+
+## L. Recertificación DIS-01 — idempotencia del desembolso (2026-10-07)
+
+Cambio autorizado por el usuario solo para DIS-01. Antes, la misma clave con
+otra operación (método, motivo, actor, caja o billetes) devolvía el desembolso
+original como replay. Ahora el replay compara la solicitud validada contra los
+hechos persistidos del desembolso y responde 409 `IDEMPOTENCY_CONFLICT` sin
+efectos; la misma operación sigue siendo replay. Sin schema; cálculo,
+cronograma, Caja, Contabilidad, readiness, estados y reverso sin cambios.
+P0-1 (19 raíces PG + unitarios), P0-2 18/18, P0-3 15/15, P0-4 31/31 y
+PostgreSQL completo 638/638 PASS. Detalle:
+[DIS-01](DISBURSEMENT_OPERATIONS_AUDIT_1_3_16.md#v-dis-01--corrección-autorizada-y-recertificación-2026-10-07).

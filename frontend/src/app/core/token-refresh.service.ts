@@ -1,3 +1,4 @@
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import type { Session } from '../shared/models/auth-session.models';
@@ -34,21 +35,21 @@ export class TokenRefreshService {
     });
   }
 
-  refresh(): Promise<Session> {
+  refresh(rejectedAccessToken?: string): Promise<Session> {
     if (this.pending) return this.pending;
-    this.pending = this.coordinatedRefresh()
+    this.pending = this.coordinatedRefresh(rejectedAccessToken)
       .finally(() => { this.pending = null; });
     return this.pending;
   }
 
-  private async coordinatedRefresh(): Promise<Session> {
+  private async coordinatedRefresh(rejectedAccessToken?: string): Promise<Session> {
     if (!navigator.locks) return this.perform();
     return navigator.locks.request(
       'app_refresh_rotation',
       { mode: 'exclusive' },
       async () => {
         const current = this.session.session();
-        if (current && !this.session.accessTokenNeedsRefresh()) return current;
+        if (current && !this.session.accessTokenNeedsRefresh() && current.accessToken !== rejectedAccessToken) return current;
         return this.perform();
       }
     );
@@ -75,8 +76,10 @@ export class TokenRefreshService {
     });
     await this.dpop.setNonce(response.headers.get('DPoP-Nonce'));
     if (!response.ok) {
-      this.session.clear();
-      throw new Error(`REFRESH_FAILED_${response.status}`);
+      const body: unknown = await response.json().catch(() => ({}));
+      if (response.status === 401) this.session.clear();
+      throw new HttpErrorResponse({ status: response.status, url,
+        error: body, headers: new HttpHeaders(Object.fromEntries(response.headers.entries())) });
     }
     const refreshed = await response.json() as Session;
     this.session.save(refreshed);

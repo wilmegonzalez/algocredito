@@ -1,4 +1,4 @@
-import { config } from '../../core/config/environment.js';
+import { config, notificationReminderLookbackDays } from '../../core/config/environment.js';
 import {
   annotateWorkerContext,
   isShutdownNoise,
@@ -22,9 +22,20 @@ import { FirebasePushTransport } from './firebase-push.transport.js';
 import { decryptPushToken } from './push-token.crypto.js';
 import { ensureNotificationSettings } from './notifications.repository.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import type { SmtpConfiguration, SmtpMessage } from '../../shared/smtp-client.js';
+import {
+  passwordResetEmail,
+  securityEmailConfiguration,
+  securityEmailError,
+  sendSmtpMessage
+} from '../email/email.service.js';
 
 const channels = [new InAppNotificationChannel(), new PushQueueNotificationChannel()];
 const pushTransport = new FirebasePushTransport();
+/** Lo que el worker necesita del proveedor push; las pruebas inyectan uno propio. */
+export type PushTransport = Pick<FirebasePushTransport, 'enabled' | 'send'>;
+/** Razón registrada al vencer una entrega push sin que FCM la aceptara. */
+export const PUSH_DELIVERY_EXPIRED = 'DELIVERY_EXPIRED';
 const defaults = new Map(
   NOTIFICATION_EVENT_CATALOG.map((item) => [
     item.eventType,
@@ -36,7 +47,11 @@ async function assignedUserFor(
   client: PoolClient,
   event: NotificationDelivery
 ): Promise<string | null> {
-  if (event.assigned_user_id) return event.assigned_user_id;
+  /*
+   * El gestor es el de hoy, no el del momento de encolar: un recordatorio
+   * encolado antes de una reasignación llega a quien lleva el préstamo ahora
+   * (y el filtro del canal deja fuera a quien ya no lo ve).
+   */
   const loanId = event.resource_type === 'loan'
     ? event.resource_id
     : typeof event.metadata?.loanId === 'string'
@@ -56,7 +71,65 @@ async function assignedUserFor(
     );
     return clientResult.rows[0]?.assigned_to ?? null;
   }
-  return null;
+  return event.assigned_user_id ?? null;
+}
+
+const REMINDER_EVENT_TYPES = new Set([
+  'INSTALLMENT_DUE_SOON',
+  'INSTALLMENT_OVERDUE',
+  'PAYMENT_PROMISE_DUE',
+  'COLLECTION_TASK_DUE'
+]);
+
+/**
+ * Si el hecho que justifica un recordatorio sigue vigente al entregarlo.
+ *
+ * El planificador encola con el estado de ese momento; entre la cola y la
+ * entrega puede llegar un pago, cumplirse una promesa o reprogramarse un
+ * seguimiento. Se consulta la autoridad de cada dominio tal como está, sin
+ * recalcular saldos:
+ * - cuota: activa, no PAID, con saldo (total > pagado) y préstamo vivo; un
+ *   pago parcial la deja vigente;
+ * - promesa: sigue OPEN;
+ * - seguimiento: la gestión conserva la fecha de seguimiento encolada (si se
+ *   reprogramó, la fecha nueva genera su propio aviso).
+ */
+async function reminderStillApplies(
+  client: PoolClient,
+  event: NotificationDelivery
+): Promise<boolean> {
+  if (!event.aggregate_id) return false;
+  if (event.event_type === 'INSTALLMENT_DUE_SOON' || event.event_type === 'INSTALLMENT_OVERDUE') {
+    const result = await client.query(
+      `SELECT 1
+         FROM installments installment
+         JOIN loans loan ON loan.tenant_id = installment.tenant_id AND loan.id = installment.loan_id
+        WHERE installment.tenant_id = $1 AND installment.id = $2
+          AND installment.is_active = true
+          AND installment.status <> 'PAID'
+          AND installment.total_amount > installment.paid_amount
+          AND loan.status::text IN (${LIVE_LOAN_STATUSES_SQL})`,
+      [event.tenant_id, event.aggregate_id]
+    );
+    return Boolean(result.rowCount);
+  }
+  if (event.event_type === 'PAYMENT_PROMISE_DUE') {
+    const result = await client.query(
+      `SELECT 1 FROM payment_promises WHERE tenant_id = $1 AND id = $2 AND status = 'OPEN'`,
+      [event.tenant_id, event.aggregate_id]
+    );
+    return Boolean(result.rowCount);
+  }
+  if (event.event_type === 'COLLECTION_TASK_DUE') {
+    const result = await client.query(
+      `SELECT 1 FROM collection_actions
+        WHERE tenant_id = $1 AND id = $2
+          AND next_follow_up_date = ($3::jsonb ->> 'nextFollowUpDate')::date`,
+      [event.tenant_id, event.aggregate_id, JSON.stringify(event.metadata ?? {})]
+    );
+    return Boolean(result.rowCount);
+  }
+  return true;
 }
 
 async function processTenantOutbox(tenantId: string): Promise<number> {
@@ -73,6 +146,9 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
          AND status IN ('PENDING', 'FAILED')
          AND available_at <= CURRENT_TIMESTAMP
          AND attempts < 8
+         -- Los correos de seguridad se envían fuera de esta transacción
+         -- (processSecurityEmails), nunca como aviso in-app.
+         AND aggregate_type <> 'security_email'
        ORDER BY created_at, id
        LIMIT 30
        FOR UPDATE SKIP LOCKED`,
@@ -80,6 +156,13 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
     );
     let processed = 0;
     for (const event of eventResult.rows) {
+      /*
+       * Cada evento en su propio punto de guardado. Un error de PostgreSQL deja
+       * la transacción abortada: sin el savepoint, el `UPDATE ... FAILED` del
+       * catch también fallaba, la empresa entera volvía atrás sin contar el
+       * intento y el mismo evento defectuoso bloqueaba la cola en cada vuelta.
+       */
+      await client.query('SAVEPOINT notification_event');
       try {
         await client.query(
           `UPDATE notification_outbox
@@ -87,6 +170,20 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
            WHERE tenant_id = $1 AND id = $2`,
           [tenantId, event.id]
         );
+        if (REMINDER_EVENT_TYPES.has(event.event_type) && !await reminderStillApplies(client, event)) {
+          // Tratado y cerrado sin entregar: no es un fallo ni un envío. La
+          // nota explica el resultado a quien revise la cola.
+          await client.query(
+            `UPDATE notification_outbox
+             SET status = 'PROCESSED', processed_at = CURRENT_TIMESTAMP,
+                 last_error = 'No entregado: recordatorio no vigente al entregar.'
+             WHERE tenant_id = $1 AND id = $2`,
+            [tenantId, event.id]
+          );
+          processed += 1;
+          await client.query('RELEASE SAVEPOINT notification_event');
+          continue;
+        }
         const settingResult = await client.query(
           `SELECT enabled, audiences
            FROM notification_event_settings
@@ -111,13 +208,17 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
           [tenantId, event.id]
         );
         processed += 1;
+        await client.query('RELEASE SAVEPOINT notification_event');
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Error desconocido';
+        await client.query('ROLLBACK TO SAVEPOINT notification_event');
+        // El intento cuenta aunque su trabajo se deshiciera: así el tope de
+        // intentos y la espera creciente funcionan también ante errores SQL.
         await client.query(
           `UPDATE notification_outbox
-           SET status = 'FAILED',
+           SET status = 'FAILED', attempts = attempts + 1,
                available_at = CURRENT_TIMESTAMP
-                 + make_interval(secs => LEAST(300, attempts * 10)),
+                 + make_interval(secs => LEAST(300, (attempts + 1) * 10)),
                last_error = $3
            WHERE tenant_id = $1 AND id = $2`,
           [tenantId, event.id, message.slice(0, 500)]
@@ -251,7 +352,7 @@ async function queueTenantScheduledEvents(
                FROM organizations WHERE id = $1) - $3::integer
        AND loan.status::text IN (${LIVE_LOAN_STATUSES_SQL})
      ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
-    [tenantId, installmentAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+    [tenantId, installmentAdvanceDays, notificationReminderLookbackDays()]
   );
   await client.query(
     `INSERT INTO notification_outbox (
@@ -276,13 +377,14 @@ async function queueTenantScheduledEvents(
      JOIN loans loan
        ON loan.tenant_id = promise.tenant_id AND loan.id = promise.loan_id
      WHERE promise.tenant_id = $1
-       AND promise.status = 'PENDING'
+       -- Una promesa vigente está OPEN (KEPT, BROKEN y CANCELED ya no avisan).
+       AND promise.status = 'OPEN'
        AND promise.promised_date <= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
                FROM organizations WHERE id = $1) + $2::integer
        AND promise.promised_date >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
                FROM organizations WHERE id = $1) - $3::integer
      ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
-    [tenantId, promiseAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+    [tenantId, promiseAdvanceDays, notificationReminderLookbackDays()]
   );
   await client.query(
     `INSERT INTO notification_outbox (
@@ -313,7 +415,7 @@ async function queueTenantScheduledEvents(
        AND action.next_follow_up_date >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
                FROM organizations WHERE id = $1) - $3::integer
      ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
-    [tenantId, collectionAdvanceDays, config.NOTIFICATION_LOOKBACK_DAYS]
+    [tenantId, collectionAdvanceDays, notificationReminderLookbackDays()]
   );
 }
 
@@ -373,6 +475,7 @@ async function claimTenantPush(tenantId: string): Promise<ClaimedPush[]> {
            AND delivery.status IN ('PENDING', 'FAILED')
            AND delivery.available_at <= CURRENT_TIMESTAMP
            AND delivery.attempts < 8
+           AND delivery.created_at >= CURRENT_TIMESTAMP - make_interval(days => $2)
            AND device.is_active = true
            AND session.revoked_at IS NULL
            AND session.expires_at > CURRENT_TIMESTAMP
@@ -399,7 +502,7 @@ async function claimTenantPush(tenantId: string): Promise<ClaimedPush[]> {
        FROM claimed
        JOIN mobile_push_devices device ON device.id = claimed.device_id
        JOIN notifications notification ON notification.id = claimed.notification_id`,
-      [tenantId]
+      [tenantId, config.NOTIFICATION_PUSH_TTL_DAYS]
     );
     return result.rows;
   });
@@ -421,14 +524,22 @@ async function finishPush(
       );
       return;
     }
+    // Un fallo transitorio ya fuera de vigencia no programa otro intento:
+    // termina como vencida, con el intento que de verdad se hizo.
     await client.query(
       `UPDATE notification_push_deliveries
-       SET status = $3,
+       SET status = CASE WHEN $3::text = 'FAILED'
+                          AND created_at < CURRENT_TIMESTAMP - make_interval(days => $5)
+                         THEN 'SKIPPED' ELSE $3::text END,
            available_at = CURRENT_TIMESTAMP
              + make_interval(secs => LEAST(300, attempts * 15)),
-           processing_started_at = NULL, last_error = $4
+           processing_started_at = NULL,
+           last_error = CASE WHEN $3::text = 'FAILED'
+                              AND created_at < CURRENT_TIMESTAMP - make_interval(days => $5)
+                             THEN $6 ELSE $4::text END
        WHERE tenant_id = $1 AND id = $2 AND status = 'PROCESSING'`,
-      [tenantId, item.id, result.permanent ? 'SKIPPED' : 'FAILED', result.error]
+      [tenantId, item.id, result.permanent ? 'SKIPPED' : 'FAILED', result.error,
+        config.NOTIFICATION_PUSH_TTL_DAYS, PUSH_DELIVERY_EXPIRED]
     );
     if (result.permanent) {
       await client.query(
@@ -440,16 +551,45 @@ async function finishPush(
   });
 }
 
-export async function processPushDeliveries(): Promise<number> {
-  if (!pushTransport.enabled) return 0;
+/**
+ * Vence las entregas push no terminales con más de NOTIFICATION_PUSH_TTL_DAYS
+ * desde su creación (auditoría 13.4): SKIPPED con DELIVERY_EXPIRED, sin tocar
+ * intentos ni `sent_at`. Solo PENDING y FAILED reintentables: una entrega
+ * PROCESSING es de un worker y se respeta su resultado; si el worker muere,
+ * la recuperación del reclamo la deja FAILED y vence en la vuelta siguiente.
+ * `SKIP LOCKED` evita esperar a quien la tenga bloqueada. El aviso de la
+ * bandeja no se toca: vuelve a la poda ordinaria.
+ */
+async function expireTenantPushDeliveries(tenantId: string): Promise<number> {
+  return repository.withTenant(tenantId, async (client) => (await client.query(
+    `UPDATE notification_push_deliveries
+        SET status = 'SKIPPED', processing_started_at = NULL, last_error = $3
+      WHERE id IN (
+        SELECT delivery.id FROM notification_push_deliveries delivery
+         WHERE delivery.tenant_id = $1
+           AND delivery.status IN ('PENDING', 'FAILED') AND delivery.attempts < 8
+           AND delivery.created_at < CURRENT_TIMESTAMP - make_interval(days => $2)
+         ORDER BY delivery.created_at
+         LIMIT 500
+         FOR UPDATE SKIP LOCKED)`,
+    [tenantId, config.NOTIFICATION_PUSH_TTL_DAYS, PUSH_DELIVERY_EXPIRED]
+  )).rowCount ?? 0);
+}
+
+export async function processPushDeliveries(transport: PushTransport = pushTransport): Promise<number> {
   let total = 0;
+  let expired = 0;
   for (const tenantId of await tenantIds()) {
     if (workersAreStopping()) break;
     annotateWorkerContext({ tenantId, operation: 'push' });
+    // La vigencia se aplica también sin FCM configurado: sin ella, una
+    // entrega que nunca se enviará protegería su aviso para siempre.
+    expired += await expireTenantPushDeliveries(tenantId);
+    if (!transport.enabled) continue;
     for (const item of await claimTenantPush(tenantId)) {
       let result: Awaited<ReturnType<FirebasePushTransport['send']>>;
       try {
-        result = await pushTransport.send({
+        result = await transport.send({
           token: decryptPushToken(item.tokenCiphertext),
           notificationId: item.notificationId,
           eventType: item.eventType,
@@ -468,6 +608,10 @@ export async function processPushDeliveries(): Promise<number> {
       await finishPush(tenantId, item, result);
       total += 1;
     }
+  }
+  if (expired) {
+    // Solo el conteo: cada entrega vence una sola vez.
+    console.log(`Push: ${expired} entregas vencidas sin enviar (${PUSH_DELIVERY_EXPIRED}).`);
   }
   return total;
 }
@@ -517,6 +661,132 @@ export async function queueScheduledNotifications(): Promise<void> {
   }
 }
 
+/**
+ * Transporte de correo. En producción es SMTP; las pruebas lo sustituyen para
+ * no enviar correo real.
+ */
+export interface SecurityEmailTransport {
+  send(configuration: SmtpConfiguration, message: SmtpMessage): Promise<void>;
+}
+
+const smtpTransport: SecurityEmailTransport = {
+  send: (configuration, message) => sendSmtpMessage(configuration, message)
+};
+
+/** Cuánto dura un reclamo antes de darse por abandonado (SMTP corta antes). */
+const SECURITY_EMAIL_CLAIM_SECONDS = 300;
+
+type ClaimedSecurityEmail = {
+  id: string;
+  affectedUserId: string | null;
+  action: string | null;
+};
+
+/**
+ * Correos de seguridad del outbox, después del COMMIT.
+ *
+ * La operación (por ejemplo, un restablecimiento de contraseña) guarda la
+ * intención en `notification_outbox` (`aggregate_type = 'security_email'`)
+ * dentro de su transacción. Aquí:
+ * 1. se recuperan los reclamos abandonados (PROCESSING vencido → FAILED);
+ * 2. se reclama en una transacción corta (PROCESSING, intento contado y plazo
+ *    del reclamo en `available_at`), con `SKIP LOCKED`;
+ * 3. se envía **fuera de toda transacción**;
+ * 4. se cierra en otra transacción: PROCESSED (entregado al servidor SMTP) o
+ *    FAILED con espera creciente, hasta 8 intentos.
+ * Es «al menos una vez»: si el proceso cae entre el envío y el cierre, el
+ * reclamo vence y el aviso puede repetirse. Nunca se pierde en silencio.
+ * Que el servidor SMTP lo acepte no prueba que la persona lo leyó.
+ */
+export async function processSecurityEmails(
+  transport: SecurityEmailTransport = smtpTransport
+): Promise<number> {
+  let sent = 0;
+  for (const tenantId of await tenantIds()) {
+    if (workersAreStopping()) break;
+    annotateWorkerContext({ tenantId, operation: 'security-email' });
+    const claimed = await repository.withTenant(tenantId, async (client) => {
+      await client.query(
+        `UPDATE notification_outbox
+            SET status = 'FAILED', last_error = 'Reclamo vencido'
+          WHERE tenant_id = $1 AND aggregate_type = 'security_email'
+            AND status = 'PROCESSING' AND available_at <= CURRENT_TIMESTAMP`,
+        [tenantId]
+      );
+      const result = await client.query<ClaimedSecurityEmail>(
+        `UPDATE notification_outbox AS outbox
+            SET status = 'PROCESSING', attempts = outbox.attempts + 1, last_error = NULL,
+                available_at = CURRENT_TIMESTAMP + make_interval(secs => $2)
+          WHERE outbox.id IN (
+            SELECT id FROM notification_outbox
+             WHERE tenant_id = $1 AND aggregate_type = 'security_email'
+               AND status IN ('PENDING', 'FAILED') AND attempts < 8
+               AND available_at <= CURRENT_TIMESTAMP
+             ORDER BY created_at, id
+             LIMIT 20
+             FOR UPDATE SKIP LOCKED)
+          RETURNING outbox.id, outbox.affected_user_id AS "affectedUserId",
+                    outbox.metadata ->> 'action' AS action`,
+        [tenantId, SECURITY_EMAIL_CLAIM_SECONDS]
+      );
+      return result.rows;
+    });
+    for (const item of claimed) {
+      const finish = (status: 'PROCESSED' | 'FAILED', note: string | null) =>
+        repository.withTenant(tenantId, (client) => client.query(
+          `UPDATE notification_outbox
+              SET status = $3::text, last_error = $4,
+                  processed_at = CASE WHEN $3::text = 'PROCESSED' THEN CURRENT_TIMESTAMP ELSE processed_at END,
+                  available_at = CASE WHEN $3::text = 'FAILED'
+                    THEN CURRENT_TIMESTAMP + make_interval(secs => LEAST(3600, attempts * 60))
+                    ELSE available_at END
+            WHERE tenant_id = $1 AND id = $2 AND status = 'PROCESSING'`,
+          [tenantId, item.id, status, note]
+        ));
+      // Lectura en su propia transacción corta: destinatario vigente y
+      // configuración. Nada de esto se mantiene abierto durante SMTP.
+      const prepared = await repository.withTenant(tenantId, async (client) => {
+        const recipient = await client.query<{ email: string; name: string }>(
+          `SELECT user_account.email, user_account.name
+             FROM memberships membership
+             JOIN users user_account ON user_account.id = membership.user_id
+            WHERE membership.tenant_id = $1 AND membership.user_id = $2
+              AND membership.is_active = true AND user_account.is_active = true`,
+          [tenantId, item.affectedUserId]
+        );
+        return {
+          recipient: recipient.rows[0] ?? null,
+          configuration: await securityEmailConfiguration(client, tenantId)
+        };
+      });
+      if (item.action !== 'MEMBER_PASSWORD_RESET') {
+        await finish('PROCESSED', 'No enviado: aviso de correo desconocido.');
+        continue;
+      }
+      if (!prepared.configuration) {
+        await finish('PROCESSED', 'No enviado: correo deshabilitado o sin configurar.');
+        continue;
+      }
+      if (!prepared.recipient) {
+        await finish('PROCESSED', 'No enviado: destinatario inactivo en esta empresa.');
+        continue;
+      }
+      try {
+        await transport.send(prepared.configuration, {
+          to: prepared.recipient.email,
+          ...passwordResetEmail(prepared.recipient.name)
+        });
+      } catch (error) {
+        await finish('FAILED', securityEmailError(error).slice(0, 500));
+        continue;
+      }
+      await finish('PROCESSED', null);
+      sent += 1;
+    }
+  }
+  return sent;
+}
+
 export function startNotificationWorkers(): () => Promise<void> {
   // Dos bucles, cada uno sin solaparse consigo mismo: el despacho del outbox
   // (y de las entregas push que genera) cada pocos segundos y la generación
@@ -529,6 +799,7 @@ export function startNotificationWorkers(): () => Promise<void> {
     run: async () => {
       await processNotificationOutbox();
       await processPushDeliveries();
+      await processSecurityEmails();
     }
   });
   const schedule = startWorkerLoop({

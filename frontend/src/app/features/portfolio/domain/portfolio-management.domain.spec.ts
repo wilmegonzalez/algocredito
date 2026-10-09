@@ -231,7 +231,7 @@ describe('portfolio management domain', () => {
   });
 
   it('normaliza etiquetas, garantías y errores con los textos vigentes', () => {
-    expect(portfolioLoanStatusLabel('DEFAULTED')).toBe('En mora');
+    expect(portfolioLoanStatusLabel('DEFAULTED')).toBe('Incumplimiento formal');
     expect(portfolioLoanStatusLabel('CUSTOM')).toBe('CUSTOM');
     expect(portfolioRiskLabel('CRITICAL')).toBe('Riesgo crítico');
     expect(portfolioGuaranteeLabel('PERSONAL_GUARANTOR'))

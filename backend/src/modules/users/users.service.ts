@@ -21,8 +21,8 @@ import {
   transferOwnershipSchema
 } from './users.schemas.js';
 import * as operationalFunctions from './operational-functions.repository.js';
-import { config } from '../../core/config/environment.js';
-import { sendSecurityEmail } from '../email/email.service.js';
+import { securityEmailEnabled } from '../email/email.service.js';
+import { enqueueNotificationEvent } from '../notifications/notification-events.js';
 import * as branchesRepository from '../branches/branches.repository.js';
 import * as businessOfficers from '../business-officers/business-officers.service.js';
 import {
@@ -436,6 +436,16 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
           accessScheduleId
         ]
       );
+      // Roles adicionales antes del cambio: son privilegios y su retirada borra
+      // la fila de `membership_roles`; la auditoría es lo único que la recuerda.
+      const previousAdditionalRoleIds = data.additionalRoleIds
+        ? (await client.query(
+          `SELECT role_id AS "roleId" FROM membership_roles
+            WHERE tenant_id = $1 AND membership_id = $2 AND is_primary = false
+            ORDER BY role_id`,
+          [auth.tenantId, membershipId]
+        )).rows.map((row: { roleId: string }) => row.roleId)
+        : undefined;
       if (data.additionalRoleIds) {
         await usersRepository.replaceAdditionalRoles(client, {
           tenantId: auth.tenantId,
@@ -479,7 +489,8 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
             email: current.email,
             roleId: current.role_id,
             isActive: current.is_active,
-            accessScheduleId: current.access_schedule_id
+            accessScheduleId: current.access_schedule_id,
+            ...(previousAdditionalRoleIds ? { additionalRoleIds: previousAdditionalRoleIds } : {})
           },
           next: {
             name: [firstName, lastName].filter(Boolean).join(' '),
@@ -487,7 +498,11 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
             email,
             roleId,
             isActive,
-            accessScheduleId
+            accessScheduleId,
+            ...(data.additionalRoleIds
+              ? { additionalRoleIds: [...new Set(data.additionalRoleIds)]
+                .filter((id) => id !== roleId).sort() }
+              : {})
           }
         }
       );
@@ -613,18 +628,34 @@ export const postTeamByMembershipIdResetPassword: RequestHandler = async (req, r
         membershipId,
         { requirePasswordChange: data.requirePasswordChange }
       );
-      // Aviso de seguridad. Con el correo deshabilitado no intenta nada y
-      // devuelve false; un fallo de SMTP tampoco revierte el restablecimiento.
-      await sendSecurityEmail(client, {
-        tenantId: auth.tenantId,
-        to: target.email,
-        subject: `${config.APP_DISPLAY_NAME}: tu contraseña fue restablecida`,
-        text: `Hola ${target.name}:\n\n`
-          + 'Un administrador restableció la contraseña de tu cuenta de '
-          + `${config.APP_DISPLAY_NAME} y todas tus sesiones se cerraron.\n\n`
-          + 'Si no esperabas este cambio, comunícate de inmediato con el '
-          + 'responsable de tu empresa.\n'
-      });
+      /*
+       * Aviso de seguridad por correo: se guarda la intención en el outbox,
+       * dentro de esta transacción, y el worker la envía después del COMMIT
+       * (processSecurityEmails). Así un restablecimiento revertido no avisa,
+       * SMTP no retiene la transacción ni sus bloqueos, y un fallo posterior
+       * queda reintentable en vez de perderse. Con el correo deshabilitado no
+       * se encola nada, como antes.
+       */
+      if (await securityEmailEnabled(client, auth.tenantId)) {
+        const version = await client.query(
+          'SELECT auth_version AS "authVersion" FROM users WHERE id = $1',
+          [target.user_id]
+        );
+        await enqueueNotificationEvent(client, {
+          tenantId: auth.tenantId,
+          eventType: 'PASSWORD_CHANGED',
+          aggregateType: 'security_email',
+          aggregateId: membershipId,
+          actorUserId: auth.userId,
+          affectedUserId: target.user_id,
+          title: 'Contraseña restablecida',
+          body: 'Aviso de seguridad por correo.',
+          resourceType: 'profile',
+          resourceId: target.user_id,
+          metadata: { action: 'MEMBER_PASSWORD_RESET' },
+          deduplicationKey: `security-email:password-reset:${target.user_id}:${version.rows[0].authVersion}`
+        });
+      }
       return {
         membershipId,
         mustChangePassword: data.requirePasswordChange

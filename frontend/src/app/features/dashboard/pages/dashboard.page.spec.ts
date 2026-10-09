@@ -1,6 +1,6 @@
 import { provideRouter, Router } from '@angular/router';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { DashboardApiService } from '../data-access/dashboard-api.service';
 import { OperationsApiService } from '../../operations/data-access/operations-api.service';
 import { SessionService } from '../../../core/session.service';
@@ -21,6 +21,7 @@ describe('DashboardPage', () => {
       portfolioByCurrency: [{ currency: 'DOP', amount: 120000 }],
       collectedThisMonthByCurrency: [{ currency: 'DOP', amount: 25000 }],
       overdueByCurrency: [{ currency: 'DOP', amount: 0 }],
+      portfolioBalance: 120000, overdueAmount: 0, collectedThisMonth: 25000,
       activeLoans: 1,
       activeClients: 1
     },
@@ -33,6 +34,7 @@ describe('DashboardPage', () => {
     recentLoans: [{
       id: '4b3f1d6b-41bd-4e22-9ae0-df9694695d80',
       loanNumber: 'PRE-2026-2DA7C645DD',
+      principal: 100000,
       clientName: 'Ana Martínez',
       totalPayable: 120000,
       amountPaid: 25000,
@@ -190,6 +192,42 @@ describe('DashboardPage', () => {
     for (const code of ['CASHIER', 'CASH_OFFICER', 'BUSINESS_OFFICER', 'GENERAL'] as const) {
       localStorage.removeItem(homeLayoutStorageKey(code));
     }
+  });
+
+  it('D14-03: un error del resumen no queda como skeleton eterno ni como cero', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const api = TestBed.inject(DashboardApiService);
+    spyOn(api, 'dashboard').and.returnValue(throwError(() => ({ status: 500 })));
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('No pudimos cargar los indicadores');
+    expect(fixture.nativeElement.querySelector('.metric-card.skeleton')).toBeNull();
+    expect(text(fixture)).not.toContain('120,000.00');
+  });
+
+  it('D14-03: un reload fallido no mantiene el inicio anterior como actual', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    spyOn(TestBed.inject(DashboardApiService), 'home').and.returnValue(throwError(() => ({ status: 403 })));
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('No pudimos cargar tu inicio');
+    expect(text(fixture)).not.toContain('120,000.00');
+  });
+
+  it('D14-03: reload cancela lecturas anteriores y no permite que regresen datos obsoletos', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const old = new Subject<typeof dashboard>();
+    const latest = new Subject<typeof dashboard>();
+    spyOn(TestBed.inject(DashboardApiService), 'dashboard').and.returnValues(old, latest);
+    fixture.componentInstance.load();
+    expect(old.observers.length).toBe(1);
+    fixture.componentInstance.load();
+    expect(old.observers.length).toBe(0);
+    latest.next({ ...dashboard, operationalDate: '2026-10-09' });
+    old.next(dashboard);
+    expect(fixture.componentInstance.data?.operationalDate).toBe('2026-10-09');
+    fixture.destroy();
+    expect(latest.observers.length).toBe(0);
   });
 
   it('un cajero entra a su puesto: quién es, su gaveta, qué hacer, qué le espera y qué hizo', async () => {

@@ -1,27 +1,34 @@
 import { schedulePaidByLoanSql } from '../loans/loan-balance.sql.js';
+import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import type { RequestHandler } from 'express';
 import {
   assignedPortfolioOnly,
-  authOf,
-  policyFor
+  authOf
 } from '../../shared/http/request-helpers.js';
-import { operationalDate } from '../cash/cash.repository.js';
+import { operationalContext } from '../reports/reports.repository.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { dashboardRepository as repository } from './dashboard.repository.js';
 
 export const getDashboard: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const assignedOnly = assignedPortfolioOnly(req);
+    // Inicio permite agregados; nunca concede por sí solo fichas identificables.
+    const clientsVisible = hasPermission(auth, 'clients.view');
+    const readArchived = canReadArchivedClients(auth.permissions);
+    const dueVisible = clientsVisible && (hasPermission(auth, 'collections.view') || hasPermission(auth, 'loans.view'));
+    const loansVisible = clientsVisible && hasPermission(auth, 'loans.view');
     // El gráfico mensual lo usa el Dashboard Web. Mobile no lo renderiza y
     // lo desactiva explícitamente para evitar trabajo/bytes inútiles, sin
     // alterar la fuente de verdad de las métricas ni el contrato Web.
     const includeMonthly = req.query.includeMonthly !== 'false';
     const data = await repository.withTenant(auth.tenantId, async (client) => {
-      const policy = await policyFor(client, auth.tenantId);
+      const policy = await operationalContext(client, auth.tenantId);
       // Una sola fecha operativa, calculada por backend con la zona horaria
       // del tenant. La respuesta la expone para que Web y Mobile clasifiquen
       // vencidos con el mismo corte, sin depender del reloj del dispositivo.
-      const today = await operationalDate(client, auth.tenantId);
+      const today = policy.operationalDate as string;
       /*
        * Los cortes de mes se calculan aquí y viajan como parámetros.
        *
@@ -88,6 +95,9 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
              AND i.status <> 'PAID'
              AND i.total_amount > i.paid_amount
              AND i.due_date < $6::date
+             -- Solo deuda viva: el origen de una reestructuración conserva
+             -- cuotas activas, pero su deuda vive en el préstamo resultante.
+             AND l.status IN (${LIVE_LOAN_STATUSES_SQL})
              AND ($2::boolean = false OR l.assigned_to = $3)
            GROUP BY l.currency
          ),
@@ -134,7 +144,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
       const portfolioByCurrency = amountsFor('portfolio');
       const overdueByCurrency = amountsFor('overdue');
       const collectedThisMonthByCurrency = amountsFor('collected');
-      const dueToday = await client.query(
+      const dueToday = dueVisible ? await client.query(
         `SELECT i.id, i.loan_id AS "loanId", i.due_date::text AS "dueDate",
                   (i.total_amount - i.paid_amount)::float AS amount,
                   c.first_name || ' ' || c.last_name AS "clientName", c.phone,
@@ -147,12 +157,14 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
              AND i.status <> 'PAID'
              AND i.total_amount > i.paid_amount
              AND i.due_date <= $4::date + 3
+             AND l.status IN (${LIVE_LOAN_STATUSES_SQL})
              AND ($2::boolean = false OR l.assigned_to = $3)
+             AND ($5::boolean OR (c.is_archived = false AND c.is_anonymized = false))
            -- El id desempata: hay muchas cuotas con la misma fecha y sin
            -- él las seis que se muestran cambian entre recargas.
            ORDER BY i.due_date ASC, i.id ASC LIMIT 6`,
-        [auth.tenantId, assignedOnly, auth.userId, today]
-      );
+        [auth.tenantId, assignedOnly, auth.userId, today, readArchived]
+      ) : { rows: [] };
       /*
        * Los cinco préstamos primero, sus pagos después.
        *
@@ -171,13 +183,18 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
        * distintos. Ya pasaba antes de este cambio; aquí queda cerrado, y de
        * paso es el orden exacto de `idx_loans_tenant_created_080`.
        */
-      const recentLoans = await client.query(
+      const recentLoans = loansVisible ? await client.query(
         `WITH recent AS (
            SELECT l.id, l.tenant_id, l.client_id, l.loan_number, l.principal,
                   l.total_payable, l.status, l.created_at, l.currency
              FROM loans l
             WHERE l.tenant_id = $1
               AND ($2::boolean = false OR l.assigned_to = $3)
+              AND EXISTS (
+                SELECT 1 FROM clients visible_client
+                 WHERE visible_client.tenant_id = l.tenant_id AND visible_client.id = l.client_id
+                   AND ($4::boolean OR (visible_client.is_archived = false AND visible_client.is_anonymized = false))
+              )
             ORDER BY l.created_at DESC, l.id DESC
             LIMIT 5
          )
@@ -196,8 +213,8 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
                 AND p.status = 'CONFIRMED'
            ) AS paid ON true
           ORDER BY recent.created_at DESC, recent.id DESC`,
-        [auth.tenantId, assignedOnly, auth.userId]
-      );
+        [auth.tenantId, assignedOnly, auth.userId, readArchived]
+      ) : { rows: [] };
       const monthly = includeMonthly
         ? await client.query(
             `WITH months AS (
@@ -270,7 +287,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
         monthlyCollections: monthly.rows,
         monthlyCollectionsCurrency: policy.currency
       };
-    });
+    }, { readOnlySnapshot: true });
     res.json(data);
   } catch (error) {
     next(error);

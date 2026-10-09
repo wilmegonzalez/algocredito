@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import * as service from './accounting.service.js';
 import * as journal from './accounting-journal.service.js';
+import * as manualReversal from './accounting-manual-reversal.service.js';
 import * as loans from './loan-accounting.service.js';
 import * as operational from './operational-accounting.service.js';
 
@@ -72,7 +73,13 @@ export const postManualEntry = handler(journal.createManualEntry, 201);
 export const putManualEntry = handler(journal.updateManualEntry);
 export const postManualEntryCancel = handler(journal.cancelManualEntry);
 export const postManualEntryPost = handler(journal.postManualEntry);
-export const postManualEntryReverse = handler(journal.reverseManualEntry);
+// Desde la 148 pedir el reverso de un asiento manual deja una solicitud: lo
+// aprueba otra persona y entonces se ejecuta el reverso canónico.
+export const postManualEntryReverse = handler(manualReversal.requestManualReversal, 201);
+export const getManualReversalRequests = handler(manualReversal.listManualReversalRequests);
+export const getManualReversalRequest = handler(manualReversal.manualReversalRequestDetail);
+export const postManualReversalApprove = handler(manualReversal.approveManualReversal);
+export const postManualReversalReject = handler(manualReversal.rejectManualReversal);
 export const postPeriodSoftClose = handler(journal.softClosePeriod);
 export const postPeriodSoftReopen = handler(journal.softReopenPeriod);
 

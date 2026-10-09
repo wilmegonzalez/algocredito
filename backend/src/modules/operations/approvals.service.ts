@@ -21,6 +21,27 @@ const loaders: Record<ApprovalKind, {
   PAYROLL: { permission: 'payroll.approve', load: repository.pendingPayroll }
 };
 
+/**
+ * Lo que ve quien consulta. Una solicitud propia sigue visible —es trabajo en
+ * curso—, pero sin acciones de revisión que el backend rechazaría y con el
+ * motivo para mostrarlo.
+ */
+function presentApproval(item: ApprovalItem, isOwner: boolean) {
+  const { total: _total, ownRequest: _own, reviewRestriction, ...publicItem } = item;
+  if (repository.selfReviewBlocked(item, isOwner)) {
+    return { ...publicItem, allowedActions: [], reviewBlockedReason: 'SELF_REVIEW' };
+  }
+  /*
+   * Préstamo con condiciones que quien consulta modificó, o sin constancia de
+   * quién lo hizo: no lo aprueba, pero puede rechazarlo. Es la misma regla
+   * que aplica la revisión (`loanReviewRestrictionSql`).
+   */
+  if (!isOwner && (reviewRestriction === 'MATERIAL_EDITOR' || reviewRestriction === 'EVIDENCE_INCOMPLETE')) {
+    return { ...publicItem, allowedActions: ['REJECT'], reviewBlockedReason: reviewRestriction };
+  }
+  return publicItem;
+}
+
 function can(req: Request, permission: string) {
   const auth = authOf(req);
   return auth.role === 'OWNER' || hasPermission(auth, permission);
@@ -54,7 +75,8 @@ export async function listApprovals(req: Request) {
       .sort((a, b) => new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime());
     const start = (query.page - 1) * query.limit;
     return {
-      items: all.slice(start, start + query.limit).map(({ total: _total, ...item }) => item),
+      items: all.slice(start, start + query.limit)
+        .map((item) => presentApproval(item, auth.role === 'OWNER')),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -87,7 +109,6 @@ export async function getApproval(req: Request) {
     const item = items.find((candidate) => candidate.id === id);
     if (!item) throw { status: 404, message: 'Operación pendiente no encontrada o fuera de tu alcance.' };
     const evidence = await repository.approvalEvidence(client, auth.tenantId, kind, id);
-    const { total: _total, ...publicItem } = item;
-    return { ...publicItem, ...evidence };
+    return { ...presentApproval(item, auth.role === 'OWNER'), ...evidence };
   });
 }

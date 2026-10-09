@@ -174,6 +174,7 @@ export class ClientDetailPage implements OnInit {
   }
 
   get canCreateLoan(): boolean { return this.session.hasPermission('loans.create'); }
+  get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewDocuments(): boolean { return this.session.hasPermission('clients.documents.view'); }
   get canUploadDocuments(): boolean { return this.session.hasPermission('clients.documents.upload'); }
   get canViewGeolocation(): boolean { return this.session.hasPermission('geolocation.view'); }
@@ -200,9 +201,12 @@ export class ClientDetailPage implements OnInit {
     }
     this.loading = true;
     this.error = '';
+    if (!this.canViewLoans && this.tab === 'loans') this.tab = 'approval';
     forkJoin({
       client: this.customersApi.client(this.clientId),
-      loans: this.customersApi.clientLoans(this.clientId),
+      loans: this.canViewLoans
+        ? this.customersApi.clientLoans(this.clientId)
+        : of(createEmptyClientLoansResponse()),
       documents: this.canViewDocuments
         ? this.customersApi.clientDocuments(this.clientId, true)
         : of<ClientIdentityDocument[]>([]),
@@ -241,6 +245,7 @@ export class ClientDetailPage implements OnInit {
   }
 
   loadLoans(page: number): void {
+    if (!this.canViewLoans) return;
     this.customersApi.clientLoans(this.clientId, this.loanStatus, page).subscribe({
       next: (loans) => { this.loans = loans; this.cdr.detectChanges(); },
       error: (error) => this.toast.error(clientDetailApiErrorMessage(

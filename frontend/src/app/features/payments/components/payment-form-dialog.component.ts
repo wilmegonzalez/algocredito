@@ -16,6 +16,12 @@ import {
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { MoneyInputComponent } from '../../../shared/ui/money-input.component';
+import {
+  amountForSelection,
+  expectedSettledInstallments,
+  selectableInstallmentCount,
+  type InstallmentSelection
+} from '../domain/payment-installment-selection';
 import { currencySymbol } from '../../../shared/format/number-format';
 import { formatMoney } from '../../../shared/utils/currency';
 import type { EligibleCashSessions } from '../../cash/models/cash.models';
@@ -65,6 +71,8 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   @Input({ required: true }) collectors: readonly PaymentCollectorOption[] = [];
   @Input({ required: true }) selectedLoanDetail: LoanDetail | null = null;
   @Input({ required: true }) dueContext: PaymentDueContext | null = null;
+  /** Cuánto cobrar en un pago de cuotas; lo decide y guarda la página. */
+  @Input() installmentSelection: InstallmentSelection = { kind: 'CUSTOM' };
   @Input({ required: true }) eligibleCash: EligibleCashSessions | null = null;
   @Input({ required: true }) loadingLoanDetail = false;
   @Input({ required: true }) loadingCashContext = false;
@@ -101,6 +109,7 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   @Output() readonly evidenceSelected = new EventEmitter<Event>();
   @Output() readonly modeChanged = new EventEmitter<PaymentFormMode>();
   @Output() readonly amountChanged = new EventEmitter<void>();
+  @Output() readonly installmentSelectionChanged = new EventEmitter<InstallmentSelection>();
 
   @Input() denominations: readonly Denomination[] = [];
   receivedCash: CashDenominationEntry[] = [];
@@ -157,6 +166,54 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
     return d.breakdown.lateFeeAmount > 0
       || d.breakdown.chargesAmount > 0
       || d.installments.length > 1;
+  }
+
+  /** Cuotas exigibles que se pueden completar desde aquí. */
+  get selectableCount(): number {
+    return selectableInstallmentCount(this.dueContext);
+  }
+
+  /** Importe del servidor para completar las `count` cuotas más antiguas. */
+  amountFor(count: number): number {
+    return amountForSelection(this.dueContext, { kind: 'INSTALLMENTS', count }) ?? 0;
+  }
+
+  installmentNumberAt(count: number): number | undefined {
+    return this.dueContext?.installments[count - 1]?.installmentNumber;
+  }
+
+  isCountSelected(count: number): boolean {
+    return this.installmentSelection.kind === 'INSTALLMENTS'
+      && this.installmentSelection.count === count;
+  }
+
+  /** Opciones de «Varias cuotas»: entre dos y una menos que todas. */
+  get multipleCounts(): number[] {
+    return Array.from({ length: Math.max(0, this.selectableCount - 2) }, (_, index) => index + 2);
+  }
+
+  get multipleSelected(): boolean {
+    return this.installmentSelection.kind === 'INSTALLMENTS'
+      && this.installmentSelection.count > 1
+      && this.installmentSelection.count < this.selectableCount;
+  }
+
+  get multipleCount(): number {
+    return this.multipleSelected && this.installmentSelection.kind === 'INSTALLMENTS'
+      ? this.installmentSelection.count
+      : 2;
+  }
+
+  get expectedInstallments(): number | null {
+    return expectedSettledInstallments(this.installmentSelection);
+  }
+
+  chooseCount(count: number): void {
+    this.installmentSelectionChanged.emit({ kind: 'INSTALLMENTS', count });
+  }
+
+  chooseCustom(): void {
+    this.installmentSelectionChanged.emit({ kind: 'CUSTOM' });
   }
 
   get dueInstallmentsLabel(): string {

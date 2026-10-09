@@ -8,6 +8,7 @@ import {
 import { authOf, uuid } from '../../shared/http/request-helpers.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
 import { audit } from '../../shared/utils.js';
+import { csvReportCell } from '../exports/export-catalog.js';
 import { retryAccountingEvent } from './accounting-ledger.service.js';
 import * as repository from './accounting.repository.js';
 import * as legacyRepository from '../cash/cash-legacy.repository.js';
@@ -1206,11 +1207,6 @@ export async function createExport(req: Request) {
   });
 }
 
-function csvEscape(value: string): string {
-  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
-}
-
 export async function downloadExport(req: Request) {
   const auth = authOf(req);
   const batchId = uuid.parse(req.params.batchId);
@@ -1229,7 +1225,10 @@ export async function downloadExport(req: Request) {
       row.operationalDate, row.branchName, row.operationType, row.sourceType,
       row.sourceId, row.currency, row.amount, row.description, row.accountCode,
       row.accountName, row.direction, row.lineAmount
-    ].map((value) => csvEscape(String(value))).join(','));
+      // Solo codificación de salida: descripción, sucursal y cuenta vienen de
+      // datos y pasan por la neutralización canónica de fórmulas; importes,
+      // fechas y códigos se escriben igual.
+    ].map(csvReportCell).join(','));
     return { csv: [header, ...csvLines].join('\n') };
   });
 }

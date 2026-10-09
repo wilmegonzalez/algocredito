@@ -42,14 +42,16 @@
             }
           </select>
         </label>
-        <label>Cliente
-          <select name="clientId" [(ngModel)]="filters.clientId">
-            <option value="">Todos</option>
-            @for (option of report?.options?.clients ?? []; track option.id) {
-              <option [value]="option.id">{{ option.name }}</option>
-            }
-          </select>
-        </label>
+        @if (canSeeClients) {
+          <label>Cliente
+            <select name="clientId" [(ngModel)]="filters.clientId">
+              <option value="">Todos</option>
+              @for (option of report?.options?.clients ?? []; track option.id) {
+                <option [value]="option.id">{{ option.name }}</option>
+              }
+            </select>
+          </label>
+        }
         <div class="filter-actions">
           <button class="button secondary icon-only" type="button" (click)="reset()" aria-label="Limpiar filtros">
             <lucide-icon [img]="icons.RotateCcw" [size]="16" />
@@ -192,7 +194,7 @@
                 @for (row of report.delinquentClients; track row.loanId) {
                   <tr><td>{{ row.name }}</td><td>{{ row.loanNumber }}</td><td>{{ row.daysOverdue }}</td><td class="negative">{{ money(row.overdue, row.currency) }}</td></tr>
                 } @empty {
-                  <tr><td colspan="4"><div class="table-empty">No hay clientes con atraso.</div></td></tr>
+                  <tr><td colspan="4"><div class="table-empty">{{ canSeeClients ? 'No hay clientes con atraso.' : 'Necesitas permiso para ver clientes.' }}</div></td></tr>
                 }
               </tbody>
             </table>

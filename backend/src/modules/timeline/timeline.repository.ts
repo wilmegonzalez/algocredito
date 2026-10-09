@@ -34,9 +34,14 @@ export interface TimelineEntry {
 type Scope = {
   tenantId: string;
   clientId: string;
-  /** Nulo para la ficha del cliente: entonces se traen todos sus préstamos. */
+  /** Nulo para la ficha del cliente: reúne solo sus préstamos autorizados. */
   loanId: string | null;
   limit: number;
+  assignedOnly?: boolean;
+  userId?: string;
+  canViewLoans?: boolean;
+  canViewClientDocuments?: boolean;
+  canViewCollections?: boolean;
 };
 
 /**
@@ -59,6 +64,8 @@ export async function timelineFor(
        WHERE loan.tenant_id = scope.tenant_id
          AND loan.client_id = scope.client_id
          AND (scope.loan_id IS NULL OR loan.id = scope.loan_id)
+         AND $7::boolean
+         AND ($5::boolean = false OR loan.assigned_to = $6)
      )
 
      -- Pagos: el suceso más frecuente y el que más se consulta.
@@ -98,6 +105,7 @@ export async function timelineFor(
       WHERE document.tenant_id = scope.tenant_id
         AND document.client_id = scope.client_id
         AND scope.loan_id IS NULL
+        AND $8::boolean
 
      UNION ALL
 
@@ -120,7 +128,7 @@ export async function timelineFor(
        FROM payment_promises AS promise
        JOIN loans_in_scope AS loan ON loan.id = promise.loan_id
        LEFT JOIN users AS actor ON actor.id = promise.recorded_by, scope
-      WHERE promise.tenant_id = scope.tenant_id
+      WHERE promise.tenant_id = scope.tenant_id AND $9::boolean
 
      UNION ALL
 
@@ -144,7 +152,7 @@ export async function timelineFor(
        FROM payment_agreements AS agreement
        JOIN loans_in_scope AS loan ON loan.id = agreement.loan_id
        LEFT JOIN users AS actor ON actor.id = agreement.recorded_by, scope
-      WHERE agreement.tenant_id = scope.tenant_id
+      WHERE agreement.tenant_id = scope.tenant_id AND $9::boolean
 
      UNION ALL
 
@@ -162,7 +170,7 @@ export async function timelineFor(
        FROM collection_actions AS action
        JOIN loans_in_scope AS loan ON loan.id = action.loan_id
        LEFT JOIN users AS actor ON actor.id = action.recorded_by, scope
-      WHERE action.tenant_id = scope.tenant_id
+      WHERE action.tenant_id = scope.tenant_id AND $9::boolean
 
      UNION ALL
 
@@ -245,6 +253,7 @@ export async function timelineFor(
       WHERE history.tenant_id = scope.tenant_id
         AND history.client_id = scope.client_id
         AND (scope.loan_id IS NULL OR history.loan_id = scope.loan_id)
+        AND (history.loan_id IS NULL OR history.loan_id IN (SELECT id FROM loans_in_scope))
 
      UNION ALL
 
@@ -374,7 +383,9 @@ export async function timelineFor(
 
      ORDER BY "occurredAt" DESC
      LIMIT $4`,
-    [scope.tenantId, scope.clientId, scope.loanId, scope.limit]
+    [scope.tenantId, scope.clientId, scope.loanId, scope.limit,
+      scope.assignedOnly ?? false, scope.userId ?? null,
+      scope.canViewLoans ?? true, scope.canViewClientDocuments ?? true, scope.canViewCollections ?? true]
   );
   return result.rows;
 }
@@ -388,6 +399,7 @@ export async function resolveScope(
     entityId: string;
     assignedOnly: boolean;
     userId: string;
+    canReadArchivedClients?: boolean;
   }
 ): Promise<{ clientId: string; loanId: string | null } | null> {
   if (input.entityKind === 'LOAN') {
@@ -404,6 +416,7 @@ export async function resolveScope(
   const result = await client.query<{ id: string }>(
     `SELECT id FROM clients
       WHERE tenant_id = $1 AND id = $2
+        AND ($5::boolean OR (is_archived = false AND is_anonymized = false))
         AND (
           $3::boolean = false
           OR assigned_to = $4
@@ -414,7 +427,8 @@ export async function resolveScope(
               AND assigned_loan.assigned_to = $4
           )
         )`,
-    [input.tenantId, input.entityId, input.assignedOnly, input.userId]
+    [input.tenantId, input.entityId, input.assignedOnly, input.userId,
+      input.canReadArchivedClients ?? true]
   );
   return result.rows[0] ? { clientId: input.entityId, loanId: null } : null;
 }

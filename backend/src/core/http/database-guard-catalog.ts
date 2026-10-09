@@ -14,6 +14,15 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   INTERNAL_FULL_STORE_FORBIDDEN: 'El acceso interno no puede publicarse como producto de tienda.',
   INTERNAL_FULL_REMOTE_REQUIRED: 'El acceso interno requiere una suscripción real confirmada con AlgoBack.',
   TENANT_IDENTITY_LOCKED_133: 'La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.',
+  // --- Bitácora de auditoría (147) ---------------------------------------
+  AUDIT_RETENTION_TENANT_MISMATCH: 'La depuración de la bitácora solo procede sobre la empresa de la sesión.',
+  AUDIT_ERASURE_TENANT_REQUIRED: 'La supresión de auditoría necesita la empresa de la sesión.',
+  AUDIT_ERASURE_REQUIRES_TOMBSTONE: 'La auditoría de un cliente solo se suprime al anonimizarlo o eliminarlo.',
+  // --- Segregación de funciones (148) -------------------------------------
+  LOAN_TERM_EDIT_IMMUTABLE: 'La constancia de quién modificó las condiciones de un préstamo no se corrige ni se borra.',
+  ACCOUNTING_REVERSAL_REQUEST_IMMUTABLE: 'Una solicitud de reversión resuelta no cambia.',
+  ACCOUNTING_REVERSAL_REQUEST_INVALID: 'La solicitud de reversión no corresponde al asiento indicado.',
+  OPERATIONAL_DAY_TENANT_CONTEXT_REQUIRED: 'La operación requiere el contexto de la empresa de la sesión.',
   // --- Jornadas, cierres y movimientos ------------------------------------
   CASH_SESSION_IMMUTABLE: 'La jornada de caja ya no admite cambios.',
   CASH_SESSION_OPENING_IMMUTABLE: 'El fondo inicial de una jornada abierta no se modifica.',

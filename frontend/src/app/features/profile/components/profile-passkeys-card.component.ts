@@ -81,6 +81,8 @@ export class ProfilePasskeysCardComponent implements OnInit {
 
   ngOnInit(): void { void this.load(); }
 
+  get username(): string { return this.session.session()?.user?.username ?? ''; }
+
   get count(): number { return this.list?.passkeys.length ?? 0; }
   get maximum(): number { return this.list?.maximum ?? 4; }
   get atMaximum(): boolean { return this.count >= this.maximum; }

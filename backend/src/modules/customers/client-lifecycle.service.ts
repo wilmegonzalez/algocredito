@@ -321,11 +321,6 @@ async function destructiveAction(
        WHERE tenant_id=$1 AND client_id=$2`,
       [auth.tenantId, clientId]
     );
-    await client.query(
-      `DELETE FROM audit_logs
-       WHERE tenant_id=$1 AND entity_type='client' AND entity_id=$2`,
-      [auth.tenantId, clientId]
-    );
     await recordTombstone(client, {
       tenantId: auth.tenantId,
       clientId,
@@ -333,6 +328,10 @@ async function destructiveAction(
       actorId: auth.userId,
       reason: data.reason
     });
+    // 147: el rol de la aplicación no borra la bitácora. La función del dueño
+    // del esquema solo borra la auditoría del cliente cuando ya existe su
+    // lápida, registrada justo arriba en esta misma transacción.
+    await client.query('SELECT audit_erase_client_147($1)', [clientId]);
     if (operation === 'ANONYMIZED') {
       await client.query(
         `UPDATE clients SET

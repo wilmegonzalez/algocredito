@@ -78,11 +78,13 @@
       </section>
 
       <nav class="workspace-navigation client-workspace-navigation" aria-label="Secciones del cliente" role="tablist">
+        @if (canViewLoans) {
         <button type="button" role="tab" id="client-tab-loans" aria-controls="client-panel-loans"
           data-workspace-section="loans" [attr.aria-selected]="tab === 'loans'"
           [class.active]="tab === 'loans'" (click)="tab = 'loans'">
           <strong>Préstamos</strong><small>Créditos, saldos y estados</small>
         </button>
+        }
         @if (canViewDocuments) {
           <button type="button" role="tab" id="client-tab-documents" aria-controls="client-panel-documents"
             data-workspace-section="documents" [attr.aria-selected]="tab === 'documents'"
@@ -104,7 +106,7 @@
         </button>
       </nav>
 
-      @if (tab === 'loans') {
+      @if (canViewLoans && tab === 'loans') {
         <section class="surface" role="tabpanel" id="client-panel-loans" aria-labelledby="client-tab-loans">
           <div class="surface-header">
             <div><h2>Préstamos</h2><p>{{ loans.pagination.total }} préstamo{{ loans.pagination.total === 1 ? '' : 's' }}</p></div>

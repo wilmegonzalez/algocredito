@@ -20,59 +20,59 @@ mfaRouter.get(
 );
 mfaRouter.post(
   '/mfa/enrollment/start',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postEnrollmentStart
 );
 mfaRouter.post(
   '/mfa/enrollment/confirm',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postEnrollmentConfirm
 );
 mfaRouter.post(
   '/mfa/disable',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postDisable
 );
 mfaRouter.post(
   '/mfa/recovery/regenerate',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postRecoveryRegenerate
 );
 mfaRouter.post(
   '/mfa/replacement/start',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postReplacementStart
 );
 mfaRouter.post(
   '/mfa/replacement/confirm',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   controller.postReplacementConfirm
 );
 mfaRouter.patch(
   '/mfa/policy',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   allowPermission('organization.mfa.policy'),
   controller.patchPolicy
 );
 mfaRouter.post(
   '/mfa/users/:membershipId/reset',
-  authRateLimiter,
   requireAuth,
   requirePasswordChangeResolved,
+  authRateLimiter,
   allowPermission('users.mfa.reset'),
   controller.postMemberReset
 );

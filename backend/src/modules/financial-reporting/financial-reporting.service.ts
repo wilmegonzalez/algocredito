@@ -614,10 +614,21 @@ export function exportTable(statement: StatementCode, report: Record<string, any
   }
 }
 
+/*
+ * Los libros por líneas (diario y mayor) se consultan por páginas en pantalla,
+ * pero el archivo exportado es el libro completo del filtro: antes salía solo
+ * la primera página (hasta 1000 líneas) sin aviso. Mismas funciones y mismos
+ * importes; solo cambia cuántas líneas se piden. Por encima del tope el
+ * archivo lo dice en vez de recortar en silencio.
+ */
+const EXPORT_BOOK_LINE_LIMIT = 100_000;
+const LINE_BOOKS = new Set<StatementCode>(['JOURNAL', 'GENERAL_LEDGER']);
+
 export async function exportStatement(req: Request) {
   const auth = authOf(req);
   const { statement } = statementParamSchema.parse(req.params);
-  const query = statementQuerySchema.parse({ ...req.query, limit: req.query.limit ?? '1000' });
+  const parsed = statementQuerySchema.parse({ ...req.query, limit: req.query.limit ?? '1000' });
+  const query = LINE_BOOKS.has(statement) ? { ...parsed, page: 1, limit: EXPORT_BOOK_LINE_LIMIT } : parsed;
   const format = query.format ?? 'xlsx';
   return financialReportingRepository.withTenant(auth.tenantId, async (client) => {
     const ctx = await context(req, client, query);
@@ -628,7 +639,10 @@ export async function exportStatement(req: Request) {
         typeof value === 'object' && value
           ? Object.entries(value as Record<string, string>).map(([name, amount]) => ({ label: `${key} · ${name}`, value: amount, type: 'text' as const }))
           : [{ label: key, value: String(value), type: 'text' as const }]),
-      ...((report.validations ?? []) as Validation[]).map((item) => ({ label: item.severity === 'ERROR' ? 'Error' : 'Advertencia', value: item.message, type: 'text' as const }))
+      ...((report.validations ?? []) as Validation[]).map((item) => ({ label: item.severity === 'ERROR' ? 'Error' : 'Advertencia', value: item.message, type: 'text' as const })),
+      ...(LINE_BOOKS.has(statement) && Number(report.total ?? 0) > table.rows.length
+        ? [{ label: 'Advertencia', value: `Resultado recortado en ${table.rows.length} de ${report.total} líneas: acota el rango para obtener el resto.`, type: 'text' as const }]
+        : [])
     ];
     const exported = {
       definition: { code: 'GENERAL_BALANCE', title: TITLES[statement], columns: table.columns } as unknown as ReportDefinition,

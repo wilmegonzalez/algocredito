@@ -121,10 +121,32 @@ accountingRouter.post(
   allowPermission('accounting.journal.post'),
   controller.postManualEntryPost
 );
+// Pedir el reverso de un asiento manual: crea una solicitud, sin efecto
+// contable. Lo decide otra persona (148).
 accountingRouter.post(
   '/accounting/journal-entries/:manualEntryId/reverse',
   allowPermission('accounting.journal.post'),
   controller.postManualEntryReverse
+);
+accountingRouter.get(
+  '/accounting/manual-reversal-requests',
+  allowPermission('accounting.view'),
+  controller.getManualReversalRequests
+);
+accountingRouter.get(
+  '/accounting/manual-reversal-requests/:requestId',
+  allowPermission('accounting.view'),
+  controller.getManualReversalRequest
+);
+accountingRouter.post(
+  '/accounting/manual-reversal-requests/:requestId/approve',
+  allowPermission('accounting.journal.post'),
+  controller.postManualReversalApprove
+);
+accountingRouter.post(
+  '/accounting/manual-reversal-requests/:requestId/reject',
+  allowPermission('accounting.journal.post'),
+  controller.postManualReversalReject
 );
 
 // Cartera devengada (140): políticas, devengo, provisión, castigo y conciliación.

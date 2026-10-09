@@ -302,10 +302,32 @@ y `psql`.
   global serializado por backend. Upgrade repetible y grants runtime en
   `deployment/tests/upgrade-145-146.test.sh`; contrato y evidencia en
   [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
-- Baseline vigente: **146**. Generado desde un estado canónico reconstruido
+- `algocredito_upgrade_147_audit_append_only.sql`, preflight y verify:
+  bitácora de auditoría de solo añadir para el rol runtime (AUD-08.2) y
+  retención aprobada de 24 meses (AUD-08.1). Funciones del dueño del esquema
+  `audit_purge_expired_147(uuid)` (sin plazo como parámetro, solo la empresa de
+  la transacción, nunca auditoría contable/fiscal/castigos) y
+  `audit_erase_client_147(uuid)` (solo con lápida de anonimización o
+  eliminación); `lib/runtime-privileges.sql` retira UPDATE/DELETE/TRUNCATE de
+  `audit_logs` al rol runtime y EXECUTE de PUBLIC. Sin cambios de tablas ni
+  financieros. Prueba con rol runtime real en
+  `deployment/tests/upgrade-146-147.test.sh`.
+- Baseline vigente: **147**. Generado desde un estado canónico reconstruido
   a partir del repositorio con `build-baseline-from-history.sh` —no desde una
   base de trabajo— y validado por la matriz de migraciones contra los dos
   linajes.
+
+Privilegios de aplicación: `deployment/scripts/lib/runtime-privileges.sql` es
+la autoridad compartida de migrate/restore. Runtime no debe ser dueño de
+accounting_periods/audit_logs ni heredar el dueño de sus SECURITY DEFINER.
+La resolución de períodos usa FOR SHARE: requiere UPDATE en el dueño dedicado,
+aunque no actualiza el período. El reconciliador restablece ese derecho solo
+en el dueño conjunto de tabla/función y rechaza configuraciones incompatibles
+antes de cambiar ACL. No concede UPDATE/DELETE de períodos ni
+UPDATE/DELETE/TRUNCATE de audit_logs al runtime. No reasigna ownership ni
+requiere migration nueva. Una base histórica owner=runtime necesita una
+intervención administrativa explícita antes de reaplicar permisos; no un
+GRANT UPDATE al backend. [Diagnóstico y pruebas](../backend/docs/PAYMENT_REGISTRATION_PERMISSION_REGRESSION.md).
 
 - `algocredito_baseline.json`: manifiesto autoritativo del baseline vigente.
   `sha256` sella el archivo completo; `schemaSha256` sella el esquema extraído
@@ -407,9 +429,9 @@ diagnóstico, no sustituto de `install.sh`:
 
 ```bash
 createdb algocredito
-sha256sum --check algocredito_baseline_v146.backup.sha256
+sha256sum --check algocredito_baseline_v147.backup.sha256
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
-  --dbname=algocredito algocredito_baseline_v146.backup
+  --dbname=algocredito algocredito_baseline_v147.backup
 ```
 
 No ejecutes `algocredito_install.sql` ni upgrades históricos después. Baseline
@@ -1366,3 +1388,125 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f algocredito_verify_111_algoback_annual_price.sql
 ```
+
+## Corte diario: serialización operativa (149)
+
+149 extiende las guardas existentes de pagos/desembolsos067 y efectivo118,
+sin tablas, saldos ni backfill. Writers comparten cerrojo tenant/date hasta
+COMMIT/ROLLBACK; el backend de close/reopen toma exclusivo antes del snapshot.
+Un writer que espera a un cierre relee CLOSED y se rechaza. La función nueva
+es SECURITY INVOKER con tenant validado y search_path acotado; no amplía
+privilegios runtime. Preflight y verify149 acompañan el upgrade inmutable.
+
+Baseline vigente v149 fue construido desde historia canónica y probado en
+fresh install/upgrade/repetibilidad y restore aislados. No implica que149
+esté aplicado en la base local del usuario ni en producción. El código que
+llama operational_day_lock_149 requiere upgrade149 por el flujo oficial;
+no sustituirlo por un GRANT manual ni omitir compatibilidad/backup/health.
+
+Ver [auditoría y pendientes](../backend/docs/OPERATIONAL_CLOSINGS_RECONCILIATION_AUDIT.md).
+OCL-04 (scope parcial del snapshot diario) corregido con autorización explícita:
+backend aplica transacción empresarial tras permiso+scope, sin modificar SQL,
+preflight/verify ni baseline149.149→149. Base local148 sigue sin modificar;
+el upgrade149 oficial continúa siendo prerrequisito del backend actual.
+
+## Bandeja y outbox desacoplados (150)
+
+150 cambia solo la relación `notifications.outbox_id → notification_outbox(id)`:
+- de ON DELETE RESTRICT a ON DELETE SET NULL, con el mismo nombre y no
+  diferible;
+- la columna admite nulo.
+
+Un aviso cuyo evento se purgó por retención conserva su contenido y queda sin
+evento. El nulo no concede acceso: el acceso lo deciden el destinatario y el
+recurso.
+
+Lo que no cambia:
+- no se crean tablas ni índices;
+- no se borra nada ni hay backfill;
+- no cambian RLS, permisos ni la relación de las entregas push;
+- se conserva la unicidad `(outbox_id, recipient_user_id)`.
+
+El preflight es de solo lectura. Exige la relación esperada, que ninguna otra
+tabla dependa del outbox y que ningún aviso apunte a un evento de otra empresa.
+
+El upgrade es repetible. El verify comprueba:
+- la clave y la nulabilidad;
+- la unicidad;
+- la relación push en cascada;
+- la RLS forzada.
+
+El ALTER valida los avisos existentes con un cerrojo breve sobre la bandeja.
+
+Baseline vigente v150, construido desde historia canónica y probado con:
+- `upgrade-149-150.test.sh`: datos iguales, preflight entre empresas y runtime
+  real;
+- instalación limpia, matriz y restore.
+
+El código de retención (13.3) lee la clave del catálogo. Si una base sigue con
+RESTRICT, no intenta purgar eventos con avisos.
+
+## Poda segura de la bandeja (151)
+
+151 reemplaza solo `prune_notifications_075(uuid, uuid, integer)`, con la
+misma firma y el mismo retorno. No borra avisos con entregas push PENDING,
+PROCESSING o FAILED reintentables. Es SECURITY INVOKER, tiene `search_path`
+fijo y PUBLIC pierde EXECUTE (`runtime-privileges.sql` lo reaplica tras un
+restore).
+
+El preflight exige la definición original de la 075 o la ya corregida, por
+huella. El verify comprueba la definición y sus propiedades, no los
+privilegios, que se otorgan después del verify.
+
+Baseline v151. El `.backup` no se versiona (`.gitignore`): se regenera con
+`build-baseline-from-history.sh`. El `schemaSha256` es reproducible, pero el
+SHA-256 del archivo cambia en cada generación. Desde un clon limpio, el
+empaquetado necesita el archivo original o una decisión de distribución
+(ver 13.4).
+
+## Baselines reproducibles desde un checkout limpio (DEPLOY-02)
+
+El `.backup` no se versiona (`.gitignore`), y su SHA-256 completo cambia en
+cada generación: las migraciones siembran marcas de tiempo y UUID aleatorios,
+y `pg_dump` sella su hora.
+
+Lo reproducible, y lo que se versiona, es la huella semántica:
+- `schemaSha256`: esquema, RLS, políticas, funciones y restricciones, como
+  siempre;
+- `dataSha256`: datos iniciales sin marcas de tiempo ni UUID que no sean
+  clave foránea. Una clave foránea uuid se sustituye por la fila a la que
+  apunta (`deployment/scripts/lib/baseline-data-fingerprint.sql`).
+
+Dónde están:
+- el manifiesto (`algocredito_baseline.json`) lleva las dos huellas;
+- `algocredito_baseline_fingerprints.json` las registra para cada baseline
+  publicado, y el generador añade el nuevo al publicarlo.
+
+Privilegios y dueño no viajan en el baseline (`--no-owner
+--no-privileges`): los aplica `runtime-privileges.sql` sobre el mismo
+esquema.
+
+**Reconstruir un baseline.**
+`deployment/scripts/regenerate-baseline.sh [--version NNN] --install | --output-dir DIR`
+lo reconstruye desde la historia canónica (`BASELINE_TARGET_VERSION` en los
+generadores) y solo lo acepta si las dos huellas coinciden con las
+registradas.
+- `--install` lo deja en `database/` con un sello local
+  `*.backup.regenerated.sha256` (ignorado). Nunca sobrescribe un baseline
+  existente.
+- Las pruebas verifican con `app_baseline_artifact_verified`: vale el
+  SHA-256 publicado o ese sello.
+
+**Empaquetado.** Si falta el `.backup`, `build-artifact.sh database` lo
+reconstruye y exige las mismas huellas que el manifiesto. El paquete lleva
+entonces el SHA-256 del artefacto regenerado en su propio manifiesto y en
+`SHA256SUMS`; el repositorio no cambia. Un `.backup` presente con otro
+SHA-256 sigue fallando.
+
+**Versiones reproducibles.** Verificado el 2026-10-09: de la 140 a la 151.
+- De la 120 a la 137 el esquema coincide, pero los datos iniciales no: se
+  generaron con otro proceso.
+- La 105 y la 106 son anteriores al catálogo que exige el generador.
+
+Las pruebas de upgrade desde esas versiones siguen necesitando el artefacto
+original.

@@ -1,22 +1,373 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-05**
+**Última actualización: 2026-10-09**
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 ## Línea estable
 
+
+Dashboard / métricas operativas (Audit14, 2026-10-09):
+**DASHBOARD & OPERATIONAL METRICS ASSESSED**, con definición económica del
+progreso de recientes pendiente. Se corrigieron exposición de detalle/archivo,
+scope de pendientes, lectura monetaria inconsistente entre tarjeta y gráfico,
+loading/error/respuestas obsoletas y etiquetas de resúmenes de página en Pagos.
+Solo read-model/autorización/presentación: Financial Core semánticamente intacto;
+schema151 permanece. PostgreSQL887/887 (0 FAIL/SKIP,131 archivos), runtime
+no propietario27/27, frontend1213/1213, typechecks/builds y deployment contract
+PASS. Backend global971 PASS/3 FAIL PDF conocidos/190 SKIP; gate arquitectura
+frontend aún falla por explicit-any preexistente de Financial Reporting. No
+es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md).
+
+
 - Financial Core: **FINANCIAL CORE PROTECTED** (SOFT PROTECTED BASELINE).
   [Política y recertificación](FINANCIAL_CORE_PROTECTED_BASELINE.md);
   [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
-  Conserva FINANCIAL CORE READY de P0-4.1; no significa READY FOR PRODUCTION.
+  Conserva la evidencia histórica FINANCIAL CORE READY de P0-4.1; la auditoría
+  actual de cierres está **OPERATIONAL CLOSINGS & RECONCILIATION ASSESSED**:
+  OCL-01/02/03/04 corregidos con autorización explícita, sin P0/P1 demostrado
+  abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.16**.
-- PostgreSQL schema: **146**.
-- Baseline: `database/algocredito_baseline_v146.backup`.
+- Producto / objetivo estable: **1.3.18**.
+- PostgreSQL schema del repositorio: **151**. Base local: **151** (149, 150 y 151
+  aplicadas el 2026-10-09 con preflight, verify y checksum sellado).
+- Baseline: `database/algocredito_baseline_v151.backup`. El archivo no se
+  versiona: se reconstruye desde la historia y se acepta por su huella
+  (`schemaSha256` y `dataSha256`). Ver DEPLOY-02.
 - Manifiesto baseline: `database/algocredito_baseline.json`.
-- `EXPECTED_SCHEMA_VERSION`: **146**.
+- `EXPECTED_SCHEMA_VERSION`: **151**.
+
+Baselines desde un checkout limpio (2026-10-09, DEPLOY-02, opción 3 aprobada):
+**DEPLOY-02 PASS para el baseline vigente y los históricos 140–151.**
+- El empaquetado acepta un baseline reconstruido desde la historia solo si
+  su huella de esquema y de datos coincide con el manifiesto. El paquete
+  sella el SHA-256 regenerado y el repositorio no cambia. Un `.backup`
+  presente con otro SHA-256 sigue fallando.
+- La huella está en `algocredito_baseline_fingerprints.json`, con la de los
+  50 baselines publicados.
+- Desde un checkout limpio: el componente database PASS; su instalación con
+  el `migrate.sh` oficial y fresh-install PASS; upgrades 149→150 y 150→151,
+  backup/restore y accounting-role-access PASS sobre baselines regenerados.
+- `package-release.sh` completo se detiene en las pruebas backend por los 3
+  fallos PDF conocidos (BLOCKED, ajeno a DEPLOY-02).
+- Los baselines 105–137 no son reproducibles; sus pruebas de upgrade
+  necesitan el artefacto original.
+- Base local: ya estaba en 151 (vigente), sin migraciones pendientes ni
+  actividad concurrente. Verify 149–151, RLS y EXECUTE comprobados.
+  Respaldo: BLOCKED, porque `algocredito` no puede volcar tablas con FORCE
+  RLS y no hay rol de backup local. No hizo falta, porque no se aplicó nada.
+
+[Detalle](../database/README.md#baselines-reproducibles-desde-un-checkout-limpio-deploy-02).
+
+Push y poda heredada (2026-10-09, auditoría 13.4, autorización limitada):
+**NOTIFICATIONS & ALERTS FINAL REMEDIATION — ADDITIONAL APPROVAL REQUIRED**
+(solo por DEPLOY-02).
+- **PUSH-01, corregido:** una entrega push vence a los 7 días
+  (`NOTIFICATION_PUSH_TTL_DAYS`) como SKIPPED con `DELIVERY_EXPIRED`, también
+  sin FCM configurado.
+- **PUSH-02, corregido:** el mantenimiento resume el atraso por empresa y
+  emite una advertencia diaria agregada con lo que lleva más de 24 h.
+- **PUSH-03, corregido:** la migración 151 hace segura
+  `prune_notifications_075`, que vuelve a ser la única autoridad de la poda,
+  y le retira EXECUTE a PUBLIC.
+- **DEPLOY-01:** accounting-role-access ejecutada, PASS.
+- **DEPLOY-02:** el esquema del baseline es reproducible, pero el archivo no
+  está versionado y su SHA-256 cambia al regenerarlo. Desde un clon limpio
+  el empaquetado queda bloqueado (**BASELINE DISTRIBUTION BLOCKED**).
+
+Pruebas:
+- push: 7/7 (RED en 6);
+- **PostgreSQL completo sobre el código final: 860/860 en 130 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209;
+- upgrade 150→151, instalación limpia, matriz y backup/restore: PASS.
+
+[Informe](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#push-delivery-expiration--legacy-pruning-hardening-auditoría-134-2026-10-09).
+
+Bandeja, outbox y push (2026-10-09, auditoría 13.3, autorización limitada):
+**NOTIFICATION RETENTION & PUSH DELIVERY SAFETY COMPLETED**.
+- **RET-01 (P2), corregido:** la bandeja retenía para siempre los eventos
+  vencidos del outbox (FK RESTRICT). La migración 150 los desacopla con ON
+  DELETE SET NULL y la retención los purga. El aviso se conserva sin evento,
+  con sus permisos de siempre; nulo no concede nada.
+- **RET-02 (P2), corregido:** la poda de la bandeja borraba en cascada
+  entregas push pendientes o reintentables. Ahora `pruneInbox` las protege.
+  La bandeja puede superar los 100 avisos mientras queden entregas por
+  terminar; se informa como desborde.
+- **Pendiente de negocio:** si una entrega que nunca llega a enviarse debe
+  caducar.
+- La 13.2 queda superada en su pendiente de bajo volumen.
+
+Sin tablas, índices, permisos ni cambios financieros; DRY_RUN sigue por
+defecto. Schema y baseline 150, y `EXPECTED_SCHEMA_VERSION` 150. Upgrade
+149→150, instalación limpia, matriz y backup/restore PASS. Pruebas:
+- desacople: 7/7 (RED en 6);
+- **PostgreSQL completo sobre el código final: 853/853 en 129 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209.
+
+[Informe](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#notification-retention-referential-decoupling--push-delivery-safety-auditoría-133-2026-10-09).
+
+Retención de notificaciones (2026-10-08, auditoría 13.2): **NOTIFICATION
+RETENTION INTEGRITY & SAFE CLEANUP ASSESSED**. Cumplimiento completo de la
+retención: **RETENTION FULL ENFORCEMENT — ADDITIONAL APPROVAL REQUIRED**.
+- **Dependencias:** solo la bandeja referencia al outbox (FK RESTRICT); las
+  entregas push cuelgan de la bandeja en cascada.
+- **Clasificación:** cada fila vencida cae en una sola categoría,
+  compartida por la simulación y el borrado: bloqueada por la bandeja,
+  protegida por deduplicación, por reintento o en proceso, o eliminable. Con
+  50 000 eventos, lo simulado coincidió con lo borrado.
+- **Resumen:** por empresa, con duración, errores y antigüedad del evento
+  retenido más viejo. Un error en una empresa ya no detiene a las demás.
+- **Deduplicación:** RI-01 (P2) reproducido. Un cambio de anticipación o de
+  búsqueda hacia atrás recreaba recordatorios purgados. Ahora la protección
+  usa la fecha de la clave dentro de `NOTIFICATION_REMINDER_DEDUP_DAYS` (90),
+  y el planificador no mira más atrás que ese horizonte. Lo ya purgado no se
+  recupera (DEDUPLICATION — HISTORICAL LIMITATION DOCUMENTED).
+- **Pendiente de negocio:** un usuario de bajo volumen conserva avisos de más
+  de 90 días, que retienen su evento. Las alternativas están en el informe.
+
+DRY_RUN sigue por defecto. Sin schema, FK, índices, permisos ni cambios
+financieros. Pruebas:
+- retención: 10/10 (RED en 7 subcasos);
+- **PostgreSQL completo sobre el código final: 846/846 en 128 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209.
+
+[Informe](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#notification-retention-integrity--safe-cleanup-auditoría-132-2026-10-08).
+
+Ciclo de vida de notificaciones (2026-10-08, políticas aprobadas):
+**NOTIFICATION LIFECYCLE & RELIABILITY COMPLETED**.
+- **Retención:** outbox PROCESSED y push SENT, 90 días; fallos definitivos,
+  180. Nunca se purgan pendientes, reintentables, eventos con avisos en la
+  bandeja ni recordatorios dentro de la ventana de deduplicación. Lotes con
+  `SKIP LOCKED`, sin solaparse. El modo por defecto es `DRY_RUN`; borrar
+  exige `NOTIFICATION_RETENTION_MODE=DELETE`.
+- **Recordatorios:** se revalidan al entregar (cuota con saldo, promesa
+  OPEN, seguimiento sin reprogramar) y van al gestor vigente.
+- **Bandeja:** oculta el contenido de los avisos operativos sin acceso
+  vigente; los de seguridad propios no se ocultan.
+- **Correo de seguridad:** se guarda como intención en el outbox y el worker
+  lo envía después del COMMIT, con reintentos y recuperación por vencimiento
+  del reclamo.
+
+Sin schema, permisos ni cambios financieros. Pruebas:
+- ciclo de vida: 9/9 (RED en 8);
+- **PostgreSQL completo sobre el código final: 836/836 en 127 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209.
+
+[Informe](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#notification-lifecycle--reliability-remediation-auditoría-131-2026-10-08).
+
+Notificaciones y alertas (2026-10-08): **NOTIFICATIONS & ALERTS ASSESSED —
+BUSINESS DECISIONS PENDING**. Outbox transaccional (nace en `audit()`; un
+rollback no deja aviso), worker por empresa con `SKIP LOCKED`, in-app y push
+FCM. El correo solo cubre el aviso de restablecimiento de contraseña. No hay
+tiempo real, SMS, WhatsApp ni webhooks salientes. Corregidos:
+- NOT-01 (P1): la bandeja exponía la metadata de la auditoría, con la
+  ubicación GPS exacta, la clave de idempotencia y la caja;
+- NOT-02 (P1): los avisos llegaban sin verificar permiso, sucursal ni cartera
+  (un ADMIN de una sucursal veía cobros de otra);
+- NOT-03 (P2): los recordatorios de promesas nunca se generaban (filtraban un
+  estado que no existe);
+- NOT-04 (P2): un evento defectuoso bloqueaba la cola de su empresa;
+- NOT-05 (P3): el abono a capital se nombraba «pago».
+
+Sin schema ni permisos nuevos. Pruebas:
+- notificaciones: 10/10 (RED en 5);
+- **PostgreSQL completo sobre el código final: 827/827 en 126 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209.
+
+Pendientes de decisión: retención del outbox, revalidación de los
+recordatorios y avisos ya entregados tras una reasignación.
+[Informe](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md).
+
+Políticas de autorización (2026-10-08, aprobadas por el usuario):
+**AUTHORIZATION POLICY FINALIZATION COMPLETED**.
+- Reportes de clientes identificables (CLIENTS, ACTIVE_CLIENTS,
+  DELINQUENT_CLIENTS, el ranking de morosos del resumen, la lista de clientes
+  de los filtros y el filtro por cliente) exigen `reports.view` y
+  `clients.view`.
+- La lista de clientes aplica la regla de archivados y la cartera asignada.
+- `sensitive.export` sigue aparte.
+- CASH_OFFICER pierde esos reportes; ningún rol recibió permisos.
+- La nómina por período deja `REPORT_EXPORTED` (entrega autorizada, sin
+  importes ni nombres) y falla cerrada si la bitácora falla.
+- Las exportaciones sensibles de clientes ya auditaban, sin duplicados.
+- RRHH: alcance de empresa con permisos específicos verificados.
+- RBAC-01 y RBAC-02 se conservan. Las denegaciones quedan como propuesta.
+
+Sin schema ni permisos nuevos. Pruebas:
+- PG de políticas: 10/10 (RED en 6);
+- spec del resumen: 2/2 (RED en 1);
+- **PostgreSQL completo sobre el código final: 817/817 en 125 archivos**;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1209/1209.
+
+Pendiente de decisión: si las filas con nombre de cliente en los reportes de
+préstamos y cobros exigen `clients.view`.
+[Informe](../backend/docs/RBAC_AUTHORIZATION_SECURITY_AUDIT.md#x-remediación-de-políticas-auditoría-121-2026-10-08).
+
+RBAC y autorización (2026-10-08): **RBAC & AUTHORIZATION SECURITY ASSESSED —
+BUSINESS DECISIONS PENDING**. Se revisaron 571 rutas.
+- Los permisos efectivos se leen de la base en cada petición, y la
+  revocación es inmediata.
+- Los roles personalizados no aceptan claves inexistentes, permisos solo del
+  propietario ni permisos que el actor no tenga.
+- No hay auto-edición ni asignación del rol propietario.
+- RLS con FORCE en todas las tablas de empresa, salvo 3 exenciones
+  documentadas.
+Corregidos:
+- RBAC-01 (P1): los hallazgos de conciliación no respetaban la sucursal; un
+  usuario de una sucursal revisaba por ID un hallazgo de otra;
+- RBAC-02 (P2): tampoco respetaban la cartera asignada, ni en pantalla, ni en
+  la revisión, ni en la exportación.
+Decisiones pendientes:
+- `reports.view` frente a `clients.view` (hay una matriz propuesta);
+- auditoría de descargas;
+- alcance de sucursal en nómina y empleados.
+Sin schema, permisos ni semántica financiera nuevos. Pruebas:
+- RBAC: 10/10 (RED en 4 subcasos de alcance);
+- PostgreSQL: 807/807 en 124 archivos;
+- backend: 971 PASS y 3 FAIL de PDF;
+- frontend: 1207/1207.
+[Informe](../backend/docs/RBAC_AUTHORIZATION_SECURITY_AUDIT.md).
+
+Intercambio de datos (2026-10-08): **IMPORT / EXPORT & BULK DATA INTEGRITY
+ASSESSED**. No existe importación tabular (CSV/XLSX), y no se creó. La subida
+de documentos valida bytes, MIME, extensión, tamaño, nombre y antivirus.
+Corregidos:
+- EXP-01 (P1): los reportes de clientes en XLSX/PDF sacaban cédula y teléfono
+  sin `sensitive.export`;
+- EXP-02: incluían clientes archivados sin el permiso de la ficha;
+- EXP-03: `/exports` daba el capital actual en vez del importe del desembolso;
+- EXP-04: vencidas, promesas e inconsistencias salían sin moneda;
+- EXP-05: Libro diario y Libro mayor exportaban solo 1000 líneas, sin aviso;
+- EXP-06: un carácter de control dejaba el XLSX inservible;
+- EXP-07: una diferencia negativa salía como texto en el CSV.
+Sin schema, permisos ni semántica financiera nuevos. Pruebas: focal PG 9/9
+(RED 6) y unitaria 4/4 (RED 2); PostgreSQL 797/797 en 123 archivos; backend
+971 PASS / 3 FAIL (PDF paralelos); frontend 1207/1207 y build PASS.
+[Informe](../backend/docs/IMPORT_EXPORT_BULK_DATA_AUDIT.md).
+
+Cierres/conciliación (2026-10-08): **OCL-04 CORRECTED** tras autorización
+humana limitada. Permiso efectivo + alcance empresarial en consulta/historial/
+close/reopen; transacción ALL conserva tenant/RLS y no depende de la selección
+visual. Snapshot y pendientes abarcan la empresa. Capacidades backend guían
+UX; no concesión de permisos ni modificación de otros motores financieros.
+OCL-01/02/03 y barrera149 preservados, sin migración adicional:149→149.
+C14 original RED pasó GREEN sin relajar su aserción. Focal20/20, runtime HTTP
+separado4/4 + seis controles SQL; PostgreSQL completo788/788,0 fail/skip.
+P0-1 21/21, P0-2 canónico149/149, P0-3 200/200 y Financial E2E31/31 PASS.
+Frontend1207/1207; typechecks/builds, upgrade/matrix/fresh/roles y backup/
+restore oficial149 PASS. Backend967 PASS/3 FAIL PDF/181 SKIP JUSTIFICADO;
+selección ampliada163 conserva162 PASS/1 FAIL PDF. No fuentes ni expectativas
+PDF/P0 modificadas. 233 entradas previas de working tree preservadas; base
+local148 consultada solo READ ONLY. Core PROTECTED, sin declaración de
+producción READY. [Informe y evidencia](../backend/docs/OPERATIONAL_CLOSINGS_RECONCILIATION_AUDIT.md#ocl-04-enterprise-wide-closing-remediation).
+
+Regresión de privilegios de pagos (2026-10-08 UTC): corrección aislada PASS;
+**cierre operacional local BLOQUEADO POR ENTORNO**. Backend local conecta como
+algocredito, también dueño del período y su SECURITY DEFINER; SELECT existe,
+UPDATE falta para FOR SHARE. SQL canónico ahora rechaza owner/herencia runtime
+y restablece el derecho de bloqueo únicamente al dueño dedicado. No se
+modificó la base del usuario: falta conexión administrativa/migrador para
+separar ownership. No se afirma que el POST local ya funcione. La UI solicita
+denominaciones solo cuando contexto backend exige CASH físico;409
+CASH_MODULE_DISABLED permanece válido. Focal runtime10/10 con HTTP y restore
+147, PG721/721 sin skips, frontend1182/1182, typechecks/builds y deployment
+PASS. Backend967 PASS/3 FAIL PDF/175 SKIP (PG ejecutado aparte y Dart sin
+proyecto); no PASS global. Schema147, fuentes financieras y suites P0 intactas.
+[Informe canónico](../backend/docs/PAYMENT_REGISTRATION_PERMISSION_REGRESSION.md).
+
+Experiencia de cobro (2026-10-08): **PAYMENT EXPERIENCE IMPROVED**. Pagar
+cuotas ofrece cuota más antigua (predeterminada), varias, todo lo vencido u
+otro importe; Abonar a capital sin cambios. Cada importe es el acumulado que el
+contexto de cuota exigible suma en centavos en el orden del repartidor
+(`cumulativeSettlementAmount`, campo aditivo de lectura); la previsualización
+confirma lo que completa y un importe desactualizado no se confirma. Fuera
+«Importe calculado por el servidor»; saldos con/sin mora rotulados; la
+amortización separa «Pendiente de cuota» y «Mora pendiente». La diferencia
+mora causada 77.03 vs formulario 45.31 es de presentación (historia frente a
+pendiente), no defecto. Sin schema, reparto, mora, Caja ni Contabilidad
+nuevos. Validación final: la fecha del cobro dice «Se establecerá
+automáticamente al registrar el pago» (aserción protegida actualizada con
+autorización limitada al texto); **PAYMENT EXPERIENCE FULLY VALIDATED**.
+Frontend1195/1195, PostgreSQL con aserciones finales725/726 (único FAIL la
+mora semanal horaria, PASS al reejecutarla a las12:00 UTC), backend967 PASS/3
+FAIL PDF paralelos. [Informe](../backend/docs/PAYMENT_UX_AUDIT.md).
+
+Número comercial de préstamos (2026-10-08): **SEQUENTIAL LOAN NUMBERING
+IMPLEMENTED**. Préstamos nuevos (alta y resultante de workout) reciben
+`PRE-AAAA-NNNNNN` por empresa y año de la zona de la empresa en `loan_number`;
+UUID, relaciones e históricos aleatorios intactos, sin backfill ni migración
+(candado consultivo + UNIQUE existente, patrón D-023). Transferencias no
+renumeran; búsqueda, contrato, recibo y bitácora lo muestran; el número no
+autoriza. Focal PG13/13 (RED13/13), PostgreSQL738/739 en118 archivos (mismo
+FAIL horario, PASS a las12:00 UTC), backend967 PASS/3 FAIL PDF, frontend
+1195/1195, upgrade146→147, restore, instalación limpia y matriz PASS.
+
+Remediación final de SoD (2026-10-08, autorización específica, schema148):
+**FINAL SOD REMEDIATION COMPLETED**. ACCOUNTING MANUAL REVERSAL SOD HARDENED:
+el reverso de un asiento manual es una solicitud que otra persona aprueba
+(ejecuta el reverso canónico en la misma transacción) o rechaza; nadie decide
+lo suyo, tampoco OWNER; la ruta anterior ya no ejecuta. LOAN APPROVAL SOD
+RETENTION SAFE: `loan_term_edits` guarda quién produjo cada revisión, fuera de
+la bitácora purgable; sin constancia solo aprueba OWNER. APPROVAL INBOX SOD
+ALIGNED: ficha y bandejas muestran el motivo que aplica la revisión. Migración
+148 aditiva; baseline v148; upgrade147→148, instalación limpia, matriz,
+restore y privilegios runtime PASS. PostgreSQL768/768 en121 archivos,
+backend967 PASS/3 FAIL PDF paralelos, frontend1203/1203. Una aserción de
+texto protegida actualizada («Solicitar reversión»).
+[Informe](../backend/docs/OPERATIONAL_CORRECTIONS_REVERSALS_AUDIT.md#h-remediación-final-de-segregación-2026-10-08-schema-148).
+
+Controles y SoD (2026-10-08, autorización limitada): **PARTIALLY COMPLETED —
+ACCOUNTING REVERSAL WORKFLOW AUTHORIZATION REQUIRED**. LOAN APPROVAL SOD
+HARDENED: quien cambió condiciones materiales en el ciclo vigente no las
+aprueba (403 `LOAN_EDITOR_REVIEW_FORBIDDEN`), evidencia en `LOAN_UPDATED`.
+WAIVER IDEMPOTENCY ERROR CORRECTED (`IDEMPOTENCY_CONFLICT`). Corregido NUM-01
+(P1): la serie de números de préstamo se calculaba bajo el alcance de
+sucursal y repetía número (500); ahora lee toda la empresa. Doble control del
+reverso de asiento manual: diseñado, requiere migración y autorización; el
+reverso actual sin cambios. PostgreSQL755/755, backend967 PASS/3 FAIL PDF,
+frontend1196/1196. [Informe](../backend/docs/OPERATIONAL_CORRECTIONS_REVERSALS_AUDIT.md#g-endurecimiento-de-controles-2026-10-08).
+
+Correcciones y reversos (2026-10-08): **OPERATIONAL REVERSALS — BUSINESS
+DECISIONS PENDING**. Inventario existing-first de cancelaciones, anulaciones,
+reversos y compensaciones en 12 dominios; sin P0/P1 técnicos. Probados sin
+defecto: anulación fuera de alcance, doble y simultánea, abono a capital
+REDUCE_TERM, condonación con tope y concurrencia, edición tras desembolso.
+Corregido REV-01 (P2): la bitácora leía en la moneda de la empresa importes de
+eventos en otra moneda; `PAYMENT_VOIDED`/`LOAN_LATE_FEE_WAIVED` registran la
+moneda. Pendientes de negocio: cancelar solicitudes/DEFAULTED, revertir
+workout/condonación/cambio de tasa, ciclo de promesas, devoluciones, SoD de
+reverso contable y de reaprobación tras edición. PostgreSQL745/745,
+backend967 PASS/3 FAIL PDF, frontend1196/1196.
+[Informe](../backend/docs/OPERATIONAL_CORRECTIONS_REVERSALS_AUDIT.md).
+
+Garantes / garantías (2026-10-06): **GUARANTORS / COLLATERAL ASSESSED**.
+Scope contextual/cartera/sucursal y privacidad de archivados aplicados a rutas
+auxiliares; validación global no afecta préstamos activos ajenos. Corregidos
+payload personal/vínculo, versiones concurrentes, cache privado, precisión de
+valor estimado y snapshot desactualizado de validación al vincular. Focal PG29,
+contrato/HTTP3, PostgreSQL587, backend966 y frontend1176 PASS; P0 protegido
+verde sin cambios financieros. Schema146 permanece. Codeudor, persona reutilizable
+entre prestatarios, tasación/moneda y liberación requieren definición de negocio.
+[Informe canónico](../backend/docs/GUARANTORS_COLLATERAL_AUDIT_1_3_16.md).
+
+Collections operations (2026-10-07): **COLLECTIONS OPERATIONS ASSESSED** en alcance
+local probado. En mora consume cuotas activas con saldo vencido y fecha del tenant;
+DEFAULTED sigue siendo estado formal. Corregidos scopes de cinco exports e
+historiales, permiso Collections en timeline, privacidad de archivados, replay
+offline cruzado, CSV cartera y conteos de promesas/dashboard. Focal PG24/24,
+frontend dirigido28/28, authorization/integridad15/15 (91 negativas HTTP), PG
+completo611/611 y frontend1178/1178. Backend global964 PASS/3 FAIL PDF paralelos;
+no se afirma PASS global. Schema146, migraciones y suites P0 intactas. Financial
+Core semánticamente NO modificado. Gaps de resolución/promesas y reglas comerciales
+quedan documentados, sin crear workflows nuevos.
+[Informe canónico](../backend/docs/COLLECTIONS_OPERATIONS_AUDIT_1_3_16.md).
 
 ## Stack
 
@@ -35,12 +386,165 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 
 | Área | Estado | Evidencia |
 | --- | --- | --- |
-| Database performance | FAIL temporal conocido | Runner PostgreSQL schema146,99 archivos: ejecución previa518/518 PASS; última517 PASS/1 FAIL/0 SKIP por prueba semanal de mora conocida antes de12:00 UTC; no se oculta ni se modifica el core. Upgrade145→146 repetido, baseline canónico y matriz histórica PASS |
-| Backend performance | READY | Suite backend956 PASS,0 FAIL;158 skips justificados:157 raíces PostgreSQL ejecutadas por separado y1 revisión Dart sin proyecto móvil. Build TypeScript PASS |
-| Frontend | READY | Suite1142/1142 PASS, typecheck app/spec y build producción PASS. Architecture gate falla por explicit-any preexistente en financial-reporting.models.ts:36. Audit prod reporta advisory Angular/router limitado a SSR; SPA cliente no afectada según fuente oficial; deuda documentada fuera de passkeys |
+| Database / cierres | OCL-04 CORRECTED / ASSESSED | Schema149 sin cambio; PostgreSQL788/788 PASS,0 FAIL/SKIP; focal20/20 y HTTP runtime separado4/4. Empresa consolidada independiente de selección, permiso+scope server-side. P0-1 21/21, P0-2 149/149, P0-3 200/200, E2E31/31 PASS; fragilidad UTC/EXPLAIN registrada aparte, sin fallo actual |
+| Backend performance | GATE GLOBAL FAIL | Última ejecución967 PASS/3 FAIL de assertions PDF en amortización/nómina, ya presentes en entrada.181 SKIP JUSTIFICADO:180 nodos PostgreSQL habilitados separadamente y1 revisión Dart sin proyecto. Typecheck/build PASS. No se modificaron fuentes ni expectativas PDF |
+| Frontend | READY | Suite1207/1207 PASS, typecheck app/spec y build producción PASS; incluye monedas y capacidades de acciones diarias del backend. Architecture gate explicit-any heredado no reejecutado ni corregido aquí |
 | Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
 | Deployment | BLOCKED | Paquete 1.3.12 schema 145 íntegro instalado realmente en Debian 13.7 arm64: install/reboot/rerun idempotente, PostgreSQL 17, Node 24, Nginx/systemd/ClamAV y headers HTTPS sin duplicaciones. El gate incluido falló por acceso a fixtures ClamAV; corrección actual probada aisladamente: 68 PASS. Falta backup operativo con checksum para restore y paquete desde commit limpio que incorpore/probe esta corrección; sin deploy a producción |
-| Sistema AlgoCrédito | READY | Línea funcional validada; certificación operacional de producción BLOCKED |
+| Sistema AlgoCrédito | VALIDACIÓN GLOBAL PENDIENTE | Core PROTECTED; cierres OCL-01/02/03/04 ASSESSED con autorización explícita y regresiones financieras verdes. Gate backend conserva3 assertions PDF preexistentes. Producción permanece BLOCKED por dependencias operacionales separadas |
+
+Authentication/MFA1.3.16 (2026-10-05): corregidos401 de factor tratados como
+logout/retry, refresh429/503 que destruía sesión/clave y quotas compartidas
+entre login/MFA/passkeys/refresh. Límites/TTLs/UV/rk/schema146 se conservan.
+Contexto username visible y autocomplete estándar separan password/OTP.
+Backend960, frontend1158 y PostgreSQL524 PASS; auth/autorización dirigida33,
+P0-1 21, P0-2 149, P0-3 200, P0-4 31 y4 E2E Chrome/API/PG PASS, incluyendo
+espera real305s, cookie/sesión y autenticadores virtuales USB/internal.
+**Certificación MFA/AutoFill integral: BLOCKED por validación manual Safari**
+(permisos Computer Use ausentes); YubiKey5 NFC física pendiente, con PIN FIDO2
+confirmado por el usuario. No se declara resultado físico ni AutoFill real a
+partir de DOM/virtuales. [Informe y evidencia](../backend/docs/MFA_PASSKEY_SESSION_AUDIT_1_3_16.md).
+
+Device-bound YubiKey1.3.16 (2026-10-06): usuario reproduce registration FAIL
+en Safari/localhost con YubiKey C NFC y PIN FIDO2 ya configurado; foto y logs
+confirman options200 sin verify posterior en los logs aportados. Synced
+registration/login siguen PASS según usuario. **BLOCKED**, causa no aislada:
+Computer Use sin permisos; captura manual segura preparada a petición del
+usuario; A/B manual de una sola llamada sin transports, conservando exclusiones.
+Transformación de bibliotecas PASS4 fixtures, unit passkeys PASS3,
+observador PASS9; no prueban hardware. Sin fix funcional, migración ni cambios
+al core protegido. [Diagnóstico y captura](../backend/docs/YUBIKEY_DEVICE_BOUND_1_3_16.md).
+
+Ciclo de vida del préstamo (2026-10-06): auditoría E2E sin cambios de código.
+PostgreSQL524/524 y backend960 PASS sobre las suites existentes. Sin P0/P1
+demostrados. Gaps: DEFAULTED y cancelación de solicitudes sin operación (P2,
+**BLOCKED BY PROTECTED FINANCIAL CORE** hasta autorización), filtro «En mora»
+siempre vacío (P2 UX), sin evaluación crediticia ni constancia de saldo cero
+(P2). [Matriz y evidencia](../backend/docs/LOAN_LIFECYCLE_E2E_ASSESSMENT_1_3_16.md).
+
+Aprobaciones/segregación de funciones (2026-10-06): corregido P1, el creador
+no propietario de un préstamo ya no lo aprueba ni rechaza (403
+`LOAN_SELF_REVIEW_FORBIDDEN`), igual que clientes/workouts; OWNER conserva
+`ownerAutoApproveLoans`. Sin schema ni semántica financiera nueva. Prueba RED
+→ GREEN 4/4; PostgreSQL528/528 y backend960 PASS. P2: reautenticación del
+catálogo no aplicada en reverso de desembolso y reapertura de fecha operativa.
+Pendientes de decisión de negocio (anulación, condonación, reverso de caja,
+nómina, desembolso, cambio de tasa): [matriz](../backend/docs/APPROVALS_SOD_AUDIT_1_3_16.md).
+Seguimiento técnico (2026-10-06): **APPROVALS / SOD TECHNICAL GAPS CLOSED**.
+Reverso de desembolso exige reautenticación (verificación MFA existente, ruta
+posterior al permiso; servicio sin cambios); catálogo alineado a
+`financial.disbursements.reverse`; reapertura de fecha operativa sin
+reautenticación según su política canónica. Centro de aprobaciones, bandeja,
+ficha de préstamo y workouts no ofrecen revisar lo propio; el backend sigue
+rechazando. Credencial rechazada en operaciones sensibles no cierra sesión.
+PostgreSQL536/536 (P0-4 31/31, P0-2 18/18, P0-3 15/15, P0-1 19 raíces),
+backend963, frontend1169 PASS; sin schema ni semántica financiera nueva.
+
+Operación de desembolso (2026-10-07): **DISBURSEMENT OPERATIONS ASSESSED**.
+Readiness revalidada en backend, Caja/Contabilidad/auditoría coherentes,
+idempotencia y concurrencia sin efectos dobles, reverso con permiso propio,
+reautenticación y compensación. Corregido DIS-02: día operativo cerrado ya no
+responde 500 sino 409 `CASH_OPERATIONAL_DAY_CLOSED` (manejador de errores).
+DIS-01 (misma clave con otro método se responde como replay) **BLOCKED BY
+PROTECTED FINANCIAL CORE**, P2 sin efecto doble; DIS-03 total del reporte
+mezcla monedas/reversados (P2). Aprobador≠desembolsador, datos de
+transferencia/cheque y comprobante: decisión de negocio. PostgreSQL631/631
+(106 archivos), frontend1178/1178; backend964 PASS/3 FAIL de PDF de la tarea
+visual paralela, no tocados. [Informe](../backend/docs/DISBURSEMENT_OPERATIONS_AUDIT_1_3_16.md).
+DIS-01 (2026-10-07, autorización explícita limitada): **DIS-01 CORRECTED AND
+FINANCIAL CORE RECERTIFIED**. La misma clave con otra operación responde 409
+`IDEMPOTENCY_CONFLICT` sin efectos; replay legítimo intacto; sin schema.
+P0-1 19 raíces PG+unitarios, P0-2 18/18, P0-3 15/15, P0-4 31/31,
+PostgreSQL638/638, frontend1178/1178; backend964 PASS/3 FAIL PDF paralelos.
+Reporting (2026-10-07): **REPORTING ASSESSED**. 33 reportes, resumen,
+8 exportaciones, dashboards y estados financieros inventariados. Corregidos:
+totales que sumaban monedas (ahora por moneda del resultado completo), préstamo
+de origen de reestructuración contado como vencido/aging/proyección/capital
+pendiente y en el panel (solo deuda viva), «Cartera vencida» sin moneda, CSV
+sin neutralizar fórmulas y conteo de página fuera de rango; PDF/XLSX con moneda
+por fila cuando hace falta. DIS-03: moneda corregida; población del total
+(reversados/internos) BUSINESS DECISION PENDING, igual que el neto de
+CASH_MOVEMENTS. Solo lectura/presentación; DIS-01 y Financial Core intactos.
+PostgreSQL646/646, frontend1178/1178, backend966 PASS/3 FAIL PDF paralelos.
+[Informe](../backend/docs/REPORTING_AUDIT_1_3_16.md).
+DIS-03 (2026-10-07, opción C aprobada): **DIS-03 CORRECTED — OPTION C**. El
+reporte de desembolsos conserva todas las filas (externas, internas y
+reversadas) con origen, método y el importe del hecho; su resumen, por moneda
+del resultado completo, muestra bruto externo, reversos externos, neto externo
+y reestructuración interna aparte. External net excludes internal workout
+disbursements. Clasificación desde `loan_disbursements.origin`/`status`; sin
+schema ni cambios del core. PostgreSQL656 en108 archivos: 655 PASS y 1 FAIL
+horario conocido (mora semanal antes de12:00 UTC, 1162n vs 1010n), que pasa al
+reejecutarlo después de12:00 UTC sin cambios; frontend1178/1178, backend966
+PASS/3 FAIL PDF paralelos.
+Cierre final DIS-03: **DIS-03 FULLY CLOSED**. PDF validado semánticamente
+(mismo resumen y filas que pantalla/Excel); PostgreSQL657/657 en108 archivos,
+0 FAIL/0 SKIP; DIS-01 27/27; sin cambios de producción ni Financial Core.
+REP-06 (2026-10-07, decisión aprobada): **REP-06 CORRECTED**. CASH_MOVEMENTS es
+un libro histórico de eventos: el original conserva su efecto en su fecha y el
+reverso (movimiento REVERSED o cobro VOIDED) entra como evento compensatorio
+en la fecha en que Caja lo registró; sin doble ajuste con reversos que ya son
+fila propia. Neto firmado por moneda del resultado completo. Solo lectura en
+`reports.repository`/catálogo; Cash, Payments, Accounting, DIS-01/DIS-03 y
+schema146 sin cambios. Focal14/14, PostgreSQL671/671 en109 archivos, backend966
+PASS/3 FAIL PDF paralelos, frontend reportes21/21 y build PASS.
+REP-07 (2026-10-07): **REP-07 CORRECTED**, defecto técnico. Cartera por cobrador
+informa una fila por cobrador y moneda real (cartera, cobrado y vencido) y
+total vencido por moneda; antes perdía el vencido de una moneda distinta a la
+cobrada. Autoridad de vencido, préstamos vivos y alcance sin cambios; sin FX ni
+schema. Focal11/11, PostgreSQL682/682 en110 archivos, backend966 PASS/3 FAIL
+PDF paralelos, frontend reportes21/21 y build PASS.
+CSV del resumen diario de Caja (2026-10-07): **DAILY CASH CSV INJECTION
+CORRECTED**. Los textos pasan por el formateador canónico de exportaciones
+(`csvReportCell`: cifras tal cual, texto con neutralización de fórmulas);
+solo codificación de salida, sin cambios de Caja. Backend967 PASS/3 FAIL PDF
+paralelos, PostgreSQL682/682.
+CSV de exportación contable (2026-10-07, autorización limitada a la
+serialización): **ACCOUNTING CSV INJECTION CORRECTED**. `downloadExport` usa
+`csvReportCell` en lugar de su `csvEscape` local; mismas filas, columnas e
+importes. Sin cambios de asientos, saldos, consultas ni permisos. Focal3/3,
+PostgreSQL685/685 (P0-3 15/15, P0-4 31/31), backend967 PASS/3 FAIL PDF
+paralelos.
+REP-08 (2026-10-07): **REP-08 CORRECTED**, defecto del read model. El «Saldo»
+de los reportes de préstamos usa la regla del módulo de préstamos: saldo solo
+con dinero fuera (DISBURSED/ACTIVE/PAID/DEFAULTED), 0 en otro estado; el
+vencido de la fila solo de préstamos vivos. Antes un no desembolsado mostraba
+su total pagadero y el origen CANCELED su remanente. Cálculo de saldo sin
+cambios; sin schema. Focal7/7, PostgreSQL692/692, backend967 PASS/3 FAIL PDF
+paralelos, frontend reportes21/21 y build PASS.
+REP-09 (2026-10-07): **REP-09 CORRECTED**, defecto del read model. En el
+reporte de clientes la moneda es la de sus préstamos (fila por moneda); un
+cliente sin préstamos ya no recibe DOP ni importes 0: moneda, saldo y vencido
+nulos («—») y fuera de los totales. Sin cambios de clientes, préstamos ni
+schema. Focal8/8, PostgreSQL700/700, backend967 PASS/3 FAIL PDF paralelos,
+frontend reportes21/21 y build PASS.
+REP-07.1 y REP-10 (2026-10-08): **REPORTING TECHNICAL DEFECTS CLOSED**. Un
+cobrador sin actividad ya no recibe la moneda de la empresa (moneda e importes
+nulos, fuera de totales). Los filtros de fecha de creación de préstamos usan
+el día local de `organizations.timezone`, no la zona de la sesión de
+PostgreSQL (reproducido con sesión UTC; corregido, incluido cambio de
+horario). Solo lectura; sin schema ni cambios financieros. PostgreSQL707/707,
+backend967 PASS/3 FAIL PDF paralelos, frontend reportes21/21 y builds PASS.
+Audit trail (2026-10-08): **AUDIT TRAIL / TRACEABILITY ASSESSED**. Autoridades
+inventariadas (audit_logs vía `audit()` en la misma transacción, historia de
+entidad, hechos financieros, decisiones y eventos de seguridad); matriz
+transversal sin P0/P1. Corregidos AUD-01/02/03: cambios de permisos de rol y
+roles adicionales de un miembro ahora registran qué se concedió y retiró.
+Decisión pendiente: retención de 30 días de la bitácora no contable,
+append-only técnico de `audit_logs` y cartera asignada en la bitácora global.
+PostgreSQL713/713, frontend1178/1178, backend967 PASS/3 FAIL PDF paralelos.
+[Informe](../backend/docs/AUDIT_TRAIL_TRACEABILITY_AUDIT_1_3_16.md).
+Endurecimiento de auditoría (2026-10-08, decisiones aprobadas por el usuario):
+**AUDIT TRAIL SECURITY HARDENING COMPLETED**. Schema147 (`audit_append_only`),
+baseline v147 desde historia canónica. AUD-08.1: bitácora no contable 24 meses
+(antes 30 días), consultable en todo ese período; contable/fiscal/castigos 10
+años sin cambios. AUD-08.2: el rol runtime ya no puede UPDATE/DELETE/TRUNCATE
+`audit_logs`; purga y supresión por anonimización solo por funciones acotadas
+del dueño. AUD-08.3: `audit.view` con cartera asignada solo ve eventos de
+préstamos/clientes/cobros de su cartera; administrativos y seguridad conservan
+su sección. PostgreSQL721/721 en116 archivos, backend967 PASS/3 FAIL PDF
+paralelos, frontend1178/1178, upgrade146→147 con rol runtime real, instalación
+limpia, matriz, restore y contratos de despliegue PASS.
 
 Empleados (2026-10-04): máscaras de documento e importes compartidas,
 vistas tabla/tarjetas/lista con edición según permiso y ficha con estilos
@@ -137,6 +641,19 @@ crear el ledger; bases sin ledger que no coinciden se rechazan. El upgrade
 v1/v2 a v140 se comprobó en PostgreSQL temporal con rol migrador. Datos
 particulares de producción siguen sujetos a preflight y backup previo.
 
+Expediente del cliente1.3.16 (2026-10-06): auditado existing-first y corregidos
+P1 de búsqueda/conteo, scope por préstamo en directorio/timeline, preview de
+pasaporte con país, metadata de duplicados restringidos, ficha sin loans.view,
+parámetros/scope de exportación CLIENTS y acceso auxiliar a clientes archivados
+(aprobación/documentos/timeline/CSV). Regla de archivo reutilizada desde la ficha;
+sin SQL nuevo ni semántica financiera modificada. Focalizado PostgreSQL22/22,
+frontend7/7; PostgreSQL completo558/558 (0 FAIL/0 SKIP), backend963 y
+frontend1176 PASS; typechecks/builds/migration integrity PASS.667 archivos
+financieros/core tests comparados con entrada:0 cambios. Capacidades ausentes
+que requieren contrato: cliente jurídico, ingresos propios, empleo detallado y
+referencias estructuradas; no se duplicó ningún módulo. P2/privacy y límites
+probados: [matriz canónica](../backend/docs/CUSTOMER_CREDIT_FILE_AUDIT_1_3_16.md).
+
 ## Decisiones funcionales vigentes
 
 - Frecuencias soportadas: `WEEKLY`, `BIWEEKLY`, `MONTHLY`.
@@ -195,7 +712,7 @@ particulares de producción siguen sujetos a preflight y backup previo.
   confirmada AlgoBack, impide alta local/tiendas y excluye controles comerciales.
   El catálogo y el entitlement usan las rutas existentes; un endpoint interno
   firmado vincula una suscripción ya asignada remotamente, con motivo y auditoría.
-- Baseline v146 se genera desde historia canónica, no desde DB de trabajo, y
+- Baseline v148 se genera desde historia canónica, no desde DB de trabajo, y
   conserva las plantillas del plan de cuentas.
 - Layout canónico único: `backend/`, `frontend/`, `database/`, `deployment/` en
   raíz del repositorio; layout `outputs/` retirado sin compatibilidad.

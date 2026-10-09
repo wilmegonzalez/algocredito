@@ -58,7 +58,7 @@ describe('Contabilidad → Asientos manuales: maker-checker', () => {
     expect(rowOf('Asiento mio').textContent).toContain('Lo asienta otra persona');
     expect(rowOf('Asiento mio').textContent).not.toContain('Asentar');
     expect(rowOf('Asiento ajeno').textContent).toContain('Asentar');
-    expect(rowOf('Asiento hecho').textContent).toContain('Reversar');
+    expect(rowOf('Asiento hecho').textContent).toContain('Solicitar reversión');
     expect(rowOf('Asiento hecho').textContent).not.toContain('Editar');
   });
 

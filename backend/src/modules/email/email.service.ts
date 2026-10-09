@@ -7,7 +7,12 @@ import {
   decryptMfaSecret,
   encryptMfaSecret
 } from '../mfa/mfa-crypto.service.js';
-import { SmtpError, sendSmtpMessage } from '../../shared/smtp-client.js';
+import {
+  SmtpError,
+  sendSmtpMessage,
+  type SmtpConfiguration,
+  type SmtpMessage
+} from '../../shared/smtp-client.js';
 import * as repository from './email.repository.js';
 import {
   smtpLogLine,
@@ -251,46 +256,52 @@ export async function testSettings(req: Request) {
 }
 
 /**
- * Envío de un correo de seguridad desde otro módulo.
+ * Configuración SMTP lista para enviar un aviso de seguridad, o `null` si la
+ * empresa tiene el correo deshabilitado o sin configurar.
  *
- * Si la empresa tiene el correo deshabilitado, devuelve `false` en silencio:
- * **no intenta conectar, no reintenta y no encola nada**. Un fallo real de
- * SMTP tampoco propaga la excepción, para que enviar un aviso nunca haga
- * fracasar la operación que lo originó (un cambio de contraseña no debe
- * revertirse porque el servidor de correo esté caído).
+ * Solo lee: el envío lo hace el worker de notificaciones **después** del
+ * COMMIT de la operación que lo pidió (la intención viaja en el outbox).
  */
-export async function sendSecurityEmail(
+export async function securityEmailConfiguration(
   client: PoolClient,
-  input: {
-    tenantId: string;
-    to: string;
-    subject: string;
-    text: string;
-  }
-): Promise<boolean> {
-  if (!await repository.emailEnabled(client, input.tenantId)) return false;
-  const configuration = await repository.settingsWithSecret(client, input.tenantId);
-  if (!configuration) return false;
-
-  try {
-    await sendSmtpMessage(
-      {
-        host: configuration.host,
-        port: configuration.port,
-        secure: configuration.secure,
-        username: configuration.username,
-        password: configuration.passwordSecret
-          ? decryptPassword(configuration.passwordSecret)
-          : null,
-        fromName: configuration.fromName,
-        fromEmail: configuration.fromEmail
-      },
-      { to: input.to, subject: input.subject, text: input.text }
-    );
-    return true;
-  } catch {
-    // El fallo queda en la última prueba y en el checklist; nunca rompe la
-    // transacción de negocio que pidió el aviso.
-    return false;
-  }
+  tenantId: string
+): Promise<SmtpConfiguration | null> {
+  if (!await repository.emailEnabled(client, tenantId)) return null;
+  const configuration = await repository.settingsWithSecret(client, tenantId);
+  if (!configuration) return null;
+  return {
+    host: configuration.host,
+    port: configuration.port,
+    secure: configuration.secure,
+    username: configuration.username,
+    password: configuration.passwordSecret
+      ? decryptPassword(configuration.passwordSecret)
+      : null,
+    fromName: configuration.fromName,
+    fromEmail: configuration.fromEmail
+  };
 }
+
+/** ¿La empresa tiene correo saliente habilitado? (para no encolar en vano). */
+export async function securityEmailEnabled(client: PoolClient, tenantId: string): Promise<boolean> {
+  return repository.emailEnabled(client, tenantId);
+}
+
+/** Texto del aviso de contraseña restablecida por un administrador. */
+export function passwordResetEmail(name: string): Omit<SmtpMessage, 'to'> {
+  return {
+    subject: `${config.APP_DISPLAY_NAME}: tu contraseña fue restablecida`,
+    text: `Hola ${name}:\n\n`
+      + 'Un administrador restableció la contraseña de tu cuenta de '
+      + `${config.APP_DISPLAY_NAME} y todas tus sesiones se cerraron.\n\n`
+      + 'Si no esperabas este cambio, comunícate de inmediato con el '
+      + 'responsable de tu empresa.\n'
+  };
+}
+
+/** Mensaje de error de envío apto para guardar: sin credenciales ni destinatario. */
+export function securityEmailError(error: unknown): string {
+  return sanitizeSmtpError(error);
+}
+
+export { sendSmtpMessage };

@@ -41,6 +41,12 @@ export interface ReportColumn {
   key: string;
   label: string;
   type: ReportColumnType;
+  /**
+   * Dato personal: en un archivo exportado sale enmascarado sin
+   * `sensitive.export`, igual que en el catálogo de exportaciones. La pantalla
+   * lo muestra según los permisos de consulta de siempre.
+   */
+  sensitive?: boolean;
 }
 
 export interface ReportDefinition {
@@ -87,8 +93,8 @@ const paymentColumns: ReportColumn[] = [
 ];
 const clientColumns: ReportColumn[] = [
   { key: 'clientName', label: 'Cliente', type: 'text' },
-  { key: 'documentNumber', label: 'Identificación', type: 'text' },
-  { key: 'phone', label: 'Teléfono', type: 'text' },
+  { key: 'documentNumber', label: 'Identificación', type: 'text', sensitive: true },
+  { key: 'phone', label: 'Teléfono', type: 'text', sensitive: true },
   { key: 'status', label: 'Estado', type: 'status' },
   { key: 'activeLoans', label: 'Préstamos activos', type: 'integer' },
   { key: 'balance', label: 'Saldo', type: 'money' }
@@ -203,9 +209,9 @@ export const REPORT_CATALOG: ReportDefinition[] = [
   }),
   definition({ code: 'PAYMENTS_RECEIVED', category: 'PAYMENTS', title: 'Reporte de pagos', description: 'Detalle de pagos confirmados y sus recibos.', icon: 'receipt-text', columns: paymentColumns, requiredPermission: 'payments.view' }),
 
-  definition({ code: 'CLIENTS', category: 'CLIENTS', title: 'Clientes', description: 'Directorio de clientes con cartera relacionada.', icon: 'users-round', columns: clientColumns, supportsProduct: false, supportsDateRange: false }),
-  definition({ code: 'ACTIVE_CLIENTS', category: 'CLIENTS', title: 'Clientes activos', description: 'Clientes activos con sus préstamos y saldos.', icon: 'user-check', columns: clientColumns, supportsProduct: false, supportsDateRange: false }),
-  definition({ code: 'DELINQUENT_CLIENTS', category: 'CLIENTS', title: 'Clientes en mora', description: 'Clientes con cartera vencida.', icon: 'user-round-x', columns: [...clientColumns, { key: 'overdue', label: 'Vencido', type: 'money' }], supportsProduct: false, supportsDateRange: false }),
+  definition({ code: 'CLIENTS', category: 'CLIENTS', title: 'Clientes', description: 'Directorio de clientes con cartera relacionada.', icon: 'users-round', columns: clientColumns, supportsProduct: false, supportsDateRange: false, requiredPermission: 'clients.view' }),
+  definition({ code: 'ACTIVE_CLIENTS', category: 'CLIENTS', title: 'Clientes activos', description: 'Clientes activos con sus préstamos y saldos.', icon: 'user-check', columns: clientColumns, supportsProduct: false, supportsDateRange: false, requiredPermission: 'clients.view' }),
+  definition({ code: 'DELINQUENT_CLIENTS', category: 'CLIENTS', title: 'Clientes en mora', description: 'Clientes con cartera vencida.', icon: 'user-round-x', columns: [...clientColumns, { key: 'overdue', label: 'Vencido', type: 'money' }], supportsProduct: false, supportsDateRange: false, requiredPermission: 'clients.view' }),
 
   definition({
     code: 'DAILY_CASH_FLOW', category: 'OPERATIONS', title: 'Flujo general del día',
@@ -219,11 +225,15 @@ export const REPORT_CATALOG: ReportDefinition[] = [
   }),
   definition({
     code: 'DISBURSEMENTS', category: 'OPERATIONS', title: 'Desembolsos',
-    description: 'Desembolsos confirmados y reversados.', icon: 'banknote-arrow-down',
+    description: 'Desembolsos confirmados y reversados, externos y de reestructuración interna. '
+      + 'Resumen por moneda: bruto externo, reversos externos, neto externo e interno aparte.',
+    icon: 'banknote-arrow-down',
     columns: [
       { key: 'operationalDate', label: 'Fecha', type: 'date' },
       { key: 'loanNumber', label: 'Préstamo', type: 'text' },
       { key: 'clientName', label: 'Cliente', type: 'text' },
+      { key: 'originLabel', label: 'Origen', type: 'text' },
+      { key: 'methodLabel', label: 'Método', type: 'text' },
       { key: 'status', label: 'Estado', type: 'status' },
       { key: 'amount', label: 'Monto', type: 'money' }
     ]
@@ -284,11 +294,13 @@ export const REPORT_CATALOG: ReportDefinition[] = [
   }),
   definition({
     code: 'CASH_MOVEMENTS', category: 'CASH', title: 'Movimientos y totales por caja',
-    description: 'Libro de movimientos de Caja dentro del período.', icon: 'arrow-right-left',
+    description: 'Libro histórico de eventos de Caja del período: un reverso no borra el original y entra en su propia fecha.',
+    icon: 'arrow-right-left',
     columns: [
       { key: 'operationalDate', label: 'Fecha', type: 'date' },
       { key: 'registerName', label: 'Caja', type: 'text' },
       { key: 'movementType', label: 'Movimiento', type: 'text' },
+      { key: 'eventLabel', label: 'Evento', type: 'text' },
       { key: 'direction', label: 'Dirección', type: 'text' },
       { key: 'status', label: 'Estado', type: 'status' },
       { key: 'amount', label: 'Monto', type: 'money' }

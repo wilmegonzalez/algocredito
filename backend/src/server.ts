@@ -7,7 +7,8 @@ import {
   closeDatabase,
   purgeExpiredAuditLogs,
   purgeExpiredAuthSessions,
-  purgeExpiredGeolocationRecords
+  purgeExpiredGeolocationRecords,
+  runNotificationRetention
 } from './core/database/database.js';
 import { startNotificationWorkers } from './modules/notifications/notification-worker.service.js';
 import { startCollectionGoalsWorker } from './modules/collection-goals/collection-goals-worker.service.js';
@@ -44,7 +45,8 @@ async function runAuditRetention(): Promise<void> {
   const tasks = [
     ['auditoría', 'eventos vencidos', purgeExpiredAuditLogs],
     ['geolocalización', 'capturas vencidas', purgeExpiredGeolocationRecords],
-    ['sesiones', 'registros vencidos', purgeExpiredAuthSessions]
+    ['sesiones', 'registros vencidos', purgeExpiredAuthSessions],
+    ['notificaciones', 'registros de entrega vencidos', runNotificationRetention]
   ] as const;
   for (const [scope, records, task] of tasks) {
     try {

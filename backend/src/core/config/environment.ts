@@ -66,9 +66,33 @@ const envSchema = z.object({
   //
   // El único caso en que la ventana importa es si el trabajo estuvo parado
   // más días que este número: lo vencido en ese hueco no se avisaría. 90 días
-  // cubre cualquier parada realista; súbelo si tu operación admite paradas
-  // más largas.
+  // cubre cualquier parada realista. Nunca mira más atrás que
+  // NOTIFICATION_REMINDER_DEDUP_DAYS (abajo): para subirla por encima, sigue
+  // el procedimiento de ese valor.
   NOTIFICATION_LOOKBACK_DAYS: z.coerce.number().int().min(1).default(90),
+  // Horizonte de deduplicación de recordatorios (auditoría 13.2). La clave de
+  // un recordatorio lleva su fecha y es lo único que impide repetirlo: la
+  // retención conserva las claves cuya fecha cae dentro de este horizonte y
+  // el planificador nunca mira más atrás que él, así que un cambio de
+  // NOTIFICATION_LOOKBACK_DAYS o de la anticipación no recrea un aviso ya
+  // purgado. Bajarlo es seguro. Subirlo de H1 a H2 después de haber borrado
+  // exige esperar H2 − H1 días antes de subir NOTIFICATION_LOOKBACK_DAYS por
+  // encima de H1; lo purgado antes no se recupera.
+  NOTIFICATION_REMINDER_DEDUP_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  // Retención operacional de notificaciones (auditoría 13.1): eventos del
+  // outbox procesados y entregas push terminadas, 90 días; fallos definitivos
+  // (8 intentos agotados u omitidos por el proveedor), 180. Nunca se purgan
+  // pendientes, en proceso, reintentables ni eventos con avisos aún en la
+  // bandeja. DRY_RUN solo cuenta y registra; DELETE borra por lotes.
+  NOTIFICATION_RETENTION_MODE: z.enum(['DRY_RUN', 'DELETE']).default('DRY_RUN'),
+  NOTIFICATION_OUTBOX_RETENTION_DAYS: z.coerce.number().int().min(30).default(90),
+  NOTIFICATION_PUSH_RETENTION_DAYS: z.coerce.number().int().min(30).default(90),
+  NOTIFICATION_FAILED_RETENTION_DAYS: z.coerce.number().int().min(30).default(180),
+  // Vigencia de una entrega push (auditoría 13.4): días desde su creación.
+  // Pasado ese plazo una entrega que FCM no aceptó termina SKIPPED con
+  // DELIVERY_EXPIRED; el aviso sigue en la bandeja. No se renueva con los
+  // reintentos ni con la recuperación de un reclamo.
+  NOTIFICATION_PUSH_TTL_DAYS: z.coerce.number().int().min(1).max(28).default(7),
   DB_SSL: z.enum(['disable', 'require']).default('disable'),
   DB_SSL_REJECT_UNAUTHORIZED: booleanValue.default('true'),
   JWT_SECRET: z.string().min(32),
@@ -196,7 +220,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(146),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(151),
 
   /*
    * Quién desarrolla el producto, dónde se pide ayuda y dónde están los
@@ -480,6 +504,16 @@ if (parsed.NODE_ENV === 'production') {
   ) {
     throw new Error('Las rutas de archivos y ClamAV deben ser absolutas en producción.');
   }
+}
+
+/**
+ * Días hacia atrás que mira el planificador de recordatorios: los
+ * configurados, nunca más que el horizonte de deduplicación (13.2). Una
+ * configuración más larga se trata como insegura y se acota; la retención lo
+ * advierte en su resumen.
+ */
+export function notificationReminderLookbackDays(): number {
+  return Math.min(config.NOTIFICATION_LOOKBACK_DAYS, config.NOTIFICATION_REMINDER_DEDUP_DAYS);
 }
 
 export const config = {

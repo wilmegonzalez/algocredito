@@ -2,6 +2,8 @@
 # Upgrade y enforcement real en PostgreSQL temporal; sin tráfico AlgoBack real.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 WORK="$(mktemp -d /tmp/algocredito-internal145.XXXXXX)"
 PORT="$((56000 + RANDOM % 1000))"
 mkdir -p "$WORK/socket"
@@ -13,7 +15,7 @@ trap cleanup EXIT INT TERM
 for executable in initdb pg_ctl createdb dropdb pg_restore psql sha256sum node; do
   command -v "$executable" >/dev/null || { echo "Falta $executable."; exit 1; }
 done
-(cd "$ROOT/database" && sha256sum --check --status algocredito_baseline_v144.backup.sha256)
+app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v144.backup
 initdb -D "$WORK/pg" --auth=trust --no-locale >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -k $WORK/socket" -l "$WORK/postgres.log" -w start >/dev/null
 createdb -h "$WORK/socket" -p "$PORT" algocredito_test

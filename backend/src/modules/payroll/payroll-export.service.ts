@@ -1,4 +1,4 @@
-import { createTextPdf } from '../../shared/simple-pdf.js';
+import { createModernPdf } from '../../shared/modern-pdf.js';
 
 /**
  * Volante de pago y nómina exportada.
@@ -114,8 +114,9 @@ export function createPayslipPdf(data: PayslipData): Buffer {
     );
   }
   lines.push(`Zona horaria de la empresa: ${data.organization.timezone}`);
-  return createTextPdf(
+  return createModernPdf(
     `VOLANTE DE PAGO - ${data.employee.fullName.toUpperCase()}`,
-    lines
+    lines,
+    data.organization.name
   );
 }

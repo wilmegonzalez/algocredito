@@ -111,7 +111,7 @@ export const PREVIEW_VALUES: Readonly<Record<string, string>> = {
   companyName: 'Tu empresa, SRL',
   clientName: 'Ana Martínez Peralta',
   clientDocument: '402-1234567-8',
-  loanNumber: 'PRE-2026-EJEMPLO',
+  loanNumber: 'PRE-2026-000001',
   currency: 'DOP',
   principal: '50000.00',
   annualInterestRate: '24',

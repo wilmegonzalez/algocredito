@@ -2,6 +2,8 @@
 # Nonfinancial authentication upgrade in a disposable PostgreSQL cluster only.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb pg_restore psql pg_dump sha256sum; do
   command -v "$tool" >/dev/null || { echo "BLOQUEADO: falta $tool"; exit 1; }
 done
@@ -14,7 +16,7 @@ initdb -D "$WORK/pg" --auth=trust --no-locale >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -h 127.0.0.1 -k $WORK/socket" -l "$WORK/pg.log" -w start >/dev/null
 createdb -h "$WORK/socket" -p "$PORT" algocredito_test
 URL="postgresql://$(id -un)@localhost:$PORT/algocredito_test?host=$WORK/socket"
-(cd "$ROOT/database" && sha256sum --check --status algocredito_baseline_v145.backup.sha256)
+app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v145.backup
 pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$ROOT/database/algocredito_baseline_v145.backup"
 # Every pre-existing schema object except auth_sessions must stay byte-equivalent.
 # pg_dump's random \restrict token is metadata, not schema.

@@ -35,6 +35,22 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - Frecuencias: `WEEKLY`, `BIWEEKLY`, `MONTHLY`; mensual parte de fecha ya
   ajustada al último día válido.
 - Fecha operativa/zonahoraria procede de empresa/backend.
+- Corte diario (149, OCL-01/02 autorizados): un cierre CLOSED no se sobrescribe;
+  close/reopen toman barrera exclusiva tenant/date antes de snapshot/transición.
+  Las guardas de pagos/desembolsos y de movimiento físico comparten la barrera
+  hasta COMMIT/ROLLBACK y revalidan CLOSED después de esperar. No eliminar esas
+  guardas ni serializar arbitrariamente todos los pagos entre sí.
+- Totales del día (OCL-03): siempre por moneda; collectedAmount es null cuando
+  existen varias monedas y collectedAmounts conserva importes NUMERIC por
+  código. No sumar DOP y USD ni introducir FX implícito.
+- Alcance del corte diario (OCL-04 autorizado): identidad tenant/date, nunca
+  branch/date. Close/reopen exigen permiso efectivo de acción y alcance
+  empresarial resuelto por backend; lectura global no concede mutación.
+  Consulta/historial exigen reconciliation.view y alcance empresarial para
+  no divulgar snapshots a roles limitados. Toda la transacción diaria usa ALL
+  después de autorizar, conservando tenant/RLS; snapshot y todos sus pendientes
+  consolidan sucursales, independientemente de la selección visual. Otros
+  queries conservan su scope. No reparar silenciosamente snapshots históricos.
 - Void/reverso conserva original y registra compensación auditable.
 - Mora, aging, saldo, capital, interés, cargos y contabilidad no se calculan
   como autoridad en frontend.
@@ -44,6 +60,22 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - Custodia, caja, cajero, sucursal y jornada son conceptos independientes.
 - Maker != checker para workflows que requieren doble control; permiso no
   permite autoaprobar propia operación.
+- Quien crea un cliente, préstamo o workout no lo revisa; solo OWNER queda
+  exento. Quien hizo un cambio material en las condiciones de un
+  préstamo dentro del ciclo de aprobación vigente no aprueba esas
+  condiciones (403 `LOAN_EDITOR_REVIEW_FORBIDDEN`); misma excepción OWNER.
+  La evidencia es `loan_term_edits` (148), escrita en la transacción de la
+  edición y de solo añadir, nunca la bitácora purgable. Sin constancia de
+  alguna revisión no se aprueba salvo OWNER; nunca se infiere «nadie editó».
+- El reverso de un asiento manual lo pide una persona y lo aprueba otra
+  (también para OWNER y roles combinados); pedirlo no tiene efecto contable y
+  aprobarlo ejecuta el reverso canónico en la misma transacción. Una
+  solicitud pendiente y un reverso aprobado por asiento. Los reversos que
+  genera el sistema no pasan por esta aprobación. `ownerAutoApproveLoans` solo hace nacer aprobado el préstamo del
+  propietario con una aprobación exigida; no extiende la excepción a otros roles.
+- Revertir un desembolso exige `financial.disbursements.reverse` (desembolsar
+  no lo concede), motivo y reautenticación con la verificación de MFA para
+  acciones sensibles. Una credencial rechazada no cierra la sesión principal.
 - Solo una función operativa efectiva: `GENERAL`, `CASHIER`, `CASH_OFFICER`,
   `BUSINESS_OFFICER`. No coexistencia incompatible ni solapamiento de vigencias.
 - No cambiar invariantes contables sin defecto reproducible y pruebas reales.
@@ -107,15 +139,135 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   Un período presentado no admite comprobantes nuevos ni ajustes. El perfil del
   IR-2 (A1/B1 o A2/B2) lo elige la empresa.
 
+- Reportes: un total monetario nunca suma monedas distintas (sin FX canónico):
+  con varias monedas se informa por moneda del resultado completo. Vencido,
+  aging, proyección y capital pendiente solo cuentan préstamos vivos
+  (`LIVE_LOAN_STATUSES`): el origen de una reestructuración conserva cuotas
+  activas pero su deuda vive en el préstamo resultante.
+- El saldo de un préstamo en reportes es el de Loans (`loanBalanceSql`) solo
+  con dinero fuera (DISBURSED, ACTIVE, PAID, DEFAULTED); en otro estado es 0.
+  Total pactado y monto del préstamo no son saldo (REP-08).
+- La auditoría de un hecho con importe registra su moneda (`currency`), y la
+  bitácora presenta esos importes en la moneda del evento; la de la empresa
+  solo queda para eventos históricos que no la registraron (REV-01).
+- La moneda de una fila de reporte sale de su hecho financiero; nunca se
+  rellena con DOP ni con la moneda de la empresa. Sin hecho (cliente sin
+  préstamos, cobrador sin actividad), moneda e importes van nulos y no entran
+  en totales; los conteos siguen en 0 (REP-09, REP-07.1).
+- Un filtro de fecha local sobre un timestamptz usa el día de
+  `organizations.timezone` (inicio inclusivo, fin exclusivo del día siguiente);
+  nunca la zona de la sesión de PostgreSQL (REP-10).
+- Movimientos de caja (REP-06): el reporte es histórico. Un reverso o una
+  anulación no borran el efecto del original en su fecha; entran como evento
+  compensatorio en la fecha en que Caja los registró. Nunca se derivan de nuevo
+  los reversos que ya tienen fila propia (sin doble ajuste).
+- Todo CSV escribe sus textos con el `csvCell` canónico de exportaciones
+  (neutraliza `=`, `+`, `-`, `@`, TAB y CR iniciales); las cifras se escriben
+  como cifras (`csvReportCell`). No crear formateadores CSV locales (la
+  exportación contable también los usa desde 2026-10-07).
+- Exportaciones (2026-10-08): un archivo que sale de la aplicación no lleva
+  datos personales completos sin `sensitive.export`. Cualquier exportador
+  (catálogo CSV, reportes XLSX/PDF, cartera) enmascara con `maskSensitive`
+  las columnas marcadas `sensitive`. Un reporte de clientes solo incluye
+  archivados o anonimizados con la regla de la ficha
+  (`canReadArchivedClients`).
+- Un reporte o dato que identifica clientes individuales exige
+  `reports.view` y `clients.view` (política 12.1): el directorio de
+  clientes, el ranking de morosos, la lista de clientes de los filtros y el
+  filtro por cliente. Lo agregado sigue con `reports.view`. La lista de
+  clientes aplica la regla de archivados y la cartera asignada.
+  `sensitive.export` no sustituye a `clients.view` ni viceversa.
+- La entrega de la nómina de un período se audita antes de enviarla y falla
+  cerrada. El evento dice que se entregó, no que llegó completa, y no guarda
+  importes, nombres ni contenido.
+- Toda fila monetaria exportada lleva su moneda, y el importe de un hecho
+  (desembolso) es el del hecho, no el estado actual del préstamo.
+- El archivo de un reporte o libro es el resultado filtrado completo, nunca
+  la página de la pantalla. Si hay tope, el archivo lo dice.
+- Los textos XLSX van como cadena (`inlineStr`, nunca fórmula) y sin
+  caracteres que XML 1.0 no admite. No existe importación tabular: crear una
+  exige contrato propio y las autoridades financieras existentes, nunca
+  escritura directa en tablas.
+
 ## Identidad y auditoría
 
 - `PERSON`/`CEDULA`; `COMPANY`/`RNC`.
+- La auditoría se escribe con `audit()` en la transacción del caso de uso,
+  con el actor de la sesión autenticada; nunca secretos, credenciales ni
+  datasets. Un cambio de privilegios registra lo concedido y lo retirado.
+- `audit_logs` es de solo añadir para el rol runtime (147): sin UPDATE,
+  DELETE ni TRUNCATE. Solo `audit_purge_expired_147` (retención aprobada de 24
+  meses, nunca auditoría contable/fiscal/castigos) y `audit_erase_client_147`
+  (solo con lápida del cliente) borran eventos. La ventana de consulta es el
+  período conservado.
+- Una tabla que solo tiene RLS de empresa, como los hallazgos de
+  conciliación, aplica en el servicio el alcance del usuario:
+  - las sucursales autorizadas (`allowedBranchIds`), y un filtro de sucursal
+    pasa por `assertAuthorizedBranch`;
+  - la cartera asignada (`assignedPortfolioOnly`).
+  Se aplica igual al listar, contar, revisar por ID y exportar. Fuera del
+  alcance, el recurso responde 404. Combinar roles nunca relaja una
+  restricción de identidad (SoD).
+- `audit.view` no amplía la cartera: con alcance de cartera asignada, los
+  eventos ligados por estructura a préstamos, clientes o cobros solo se ven si
+  son de su cartera; filas, conteos, resumen y opciones con el mismo alcance.
+- Notificaciones (2026-10-08):
+  - Nacen de `audit()` en la transacción del hecho: sin COMMIT no hay aviso.
+  - Un aviso sobre un préstamo, cobro, cliente o alerta solo llega a quien,
+    al entregarlo, tiene el permiso del recurso, ve su sucursal y, con cartera
+    asignada, es su gestor. Abrirlo vuelve a validar.
+  - Un aviso guarda y devuelve solo la metadata de
+    `NOTIFICATION_METADATA_KEYS`, nunca la metadata técnica de la auditoría
+    (ubicación, idempotencia, dispositivo, caja, permisos).
+  - Cada evento del outbox se procesa en su propio savepoint.
+  - Un recordatorio se revalida contra la autoridad de su dominio justo antes
+    de entregarse. Si ya no aplica, se cierra PROCESSED con una nota, sin
+    entregarse.
+  - La bandeja oculta el contenido de un aviso operativo cuando quien lo lee
+    ya no puede ver el recurso. No se borra y no cambia el contador; los
+    avisos de la propia cuenta no se ocultan.
+  - Ningún correo se envía dentro de la transacción de la operación. La
+    intención va al outbox en la transacción y el worker la envía después
+    del COMMIT, al menos una vez.
+  - La retención nunca purga eventos pendientes, en proceso o reintentables,
+    ni recordatorios cuya clave podría recrearse.
+  - La retención clasifica cada fila vencida en una sola categoría con la
+    misma expresión para simular y borrar, y nunca borra avisos de la
+    bandeja (13.2).
+  - Desde la 150 (13.3), purgar un evento con avisos los deja con
+    `outbox_id` nulo (ON DELETE SET NULL). El aviso conserva su contenido, y
+    nulo no concede acceso: lo deciden el destinatario y el recurso vigente.
+    Con una clave RESTRICT, la retención no intenta borrar esos eventos.
+  - La poda de la bandeja (100 por persona) nunca borra un aviso con una
+    entrega push PENDING, PROCESSING o FAILED con intentos por delante. Ese
+    aviso puede dejar la bandeja por encima del límite; se informa como
+    desborde (13.3). La única autoridad de la poda es
+    `prune_notifications_075` (151): SECURITY INVOKER, `search_path` fijo y
+    sin EXECUTE para PUBLIC.
+  - Una entrega push vence a los `NOTIFICATION_PUSH_TTL_DAYS` desde su
+    creación, contados con la hora de la base (13.4):
+    - pasa a SKIPPED con `DELIVERY_EXPIRED`, sin inventar intentos ni envío;
+    - nunca se toca una entrega PROCESSING ni una SENT;
+    - una entrega terminal no vuelve a recuperable;
+    - el push es siempre complementario de la bandeja.
+  - Un recordatorio del planificador se protege mientras la fecha de su
+    clave sea igual o posterior a hoy (zona de la empresa) −
+    `NOTIFICATION_REMINDER_DEDUP_DAYS` − 1, y el planificador nunca mira más
+    atrás que ese horizonte. Subir el horizonte después de haber borrado
+    exige esperar la diferencia antes de subir la búsqueda hacia atrás (13.2).
 - No reescribir snapshots, documentos, recibos, contratos ni auditoría para
   reflejar estado actual.
 - Idempotencia protege comandos repetibles; auditoría registra decisiones.
 - Los códigos nuevos de empleado se asignan en backend por empresa/año de
   registro y dentro de la transacción del alta. Inactivos y bajas conservan
   su código; no se renumeran expedientes ni snapshots históricos.
+- El número comercial de un préstamo nuevo (`PRE-AAAA-NNNNNN`) se asigna en
+  backend por empresa y año de `organizations.timezone`, dentro de la
+  transacción del alta y justo antes del INSERT (candado consultivo + UNIQUE
+  `(tenant_id, loan_number)`), leyendo la serie de toda la empresa aunque
+  quien crea opere en una sucursal. Nunca reemplaza al UUID ni participa en
+  relaciones; no se renumeran préstamos históricos ni documentos emitidos; una
+  transferencia de sucursal no lo cambia. Es predecible: nunca autoriza.
 
 ## Suscripción AlgoBack
 
@@ -215,6 +367,11 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - Alcance de cartera también aplica a cambiar/consultar tasas y aplicar
   workouts. Ocultar acciones en Angular no concede ni niega autorización.
 
+- Una clave idempotente de desembolso solo replica la misma operación: mismo
+  actor, método, motivo, caja nombrada y billetes, comparados contra los hechos
+  persistidos. Cualquier diferencia responde 409 `IDEMPOTENCY_CONFLICT` sin
+  efectos; un reverso no habilita reutilizar la clave (DIS-01, 2026-10-07).
+
 No añade schema ni repara datos reales no inspeccionados. Evidencia y límites:
 [P0-1](../backend/docs/LOAN_CORE_P0_AUDIT.md).
 
@@ -245,6 +402,12 @@ P0-1. Evidencia real: [P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
   afirmar éxito: 409. Comparación monetaria normalizada, serializada con
   edición/posting, sin escribir un segundo documento o auditoría.
 - Runtime contable conserva NOBYPASSRLS/no ownership/no DDL; migrator es dueño.
+  No es miembro del rol dueño, incluso con NOINHERIT (puede permitir SET ROLE).
+  La función SECURITY DEFINER que resuelve períodos
+  necesita SELECT/INSERT/UPDATE en su dueño: FOR SHARE requiere UPDATE para
+  bloquear la fila, sin modificarla. Ese derecho no se concede al runtime.
+  El reconciliador canónico rechaza identidad/ownership/herencia incompatibles
+  antes de aplicar ACL; no reasigna ownership automáticamente.
   Backup oficial usa BYPASSRLS existente para leer todos los tenants con
   permisos solo lectura, no para ejecutar negocio ni saltar autorización.
 
@@ -315,3 +478,71 @@ directo del contrato existente con módulo físico apagado. Schema145 intacto.
   RLS/FORCE RLS de entidades tenant ni la semántica financiera protegida.
 
 Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
+
+
+## Sesión principal vs factores y cuotas (1.3.16)
+
+- Un rechazo de credencial/factor conocido, recent-auth o challenge vencido
+  no equivale a revocación de una sesión principal válida.
+- Refresh transitorio429/5xx/red no borra la clave DPoP. No conceder sesión
+  nueva sin renovación válida;401 terminal sí termina el vínculo.
+- Renovación reactiva no reutiliza el mismo access token rechazado. Mantener
+  single-flight y como máximo un reintento HTTP por sesión recuperable.
+- Quota de password login no se consume por enrollment/step-up/passkeys/
+  refresh de rutas distintas. Las keys autenticadas derivan de identidad
+  verificada, no del navegador; no elevar ni eliminar protección brute force.
+- La topología Nginx local habilita solo confianza loopback. Variar IDs/query
+  no cambia el patrón de quota ni se confía indiscriminadamente en XFF.
+
+[Contrato y validación](../backend/docs/MFA_PASSKEY_SESSION_AUDIT_1_3_16.md).
+
+## Garantías: privacidad y validación de relaciones (2026-10-06)
+
+- Permiso `guarantees.*` y tenant correcto no bastan: validar/archivar/cargar o
+  leer documentos también requiere scope del recurso, sucursal y privacidad
+  de cliente. Cambios globales no afectan préstamos activos fuera de scope.
+- Estado de validación copiado al nuevo vínculo procede de persona bloqueada;
+  orden persona→préstamo y relectura bajo lock impiden copiar estado previo a
+  un rechazo concurrente. No cambia el criterio financiero de readiness.
+- Documentos privados conservan historia; versiones por destino/tipo se asignan
+  tras lock de destino. Declaración de valor no se redondea silenciosamente.
+- Persona y vínculo tienen DTO diferentes: relación/condiciones son del vínculo.
+  Codeudor y liberación legal no se infieren de un garante o su archivo lógico.
+
+## Collections: lectura operativa y privacidad (2026-10-07)
+
+- Mora no es DEFAULTED: atraso deriva de cuotas activas con saldo/vencimiento y
+  fecha operativa autorizada. Collections consume autoridades; no altera balances,
+  cronograma, pagos, castigo contable ni estado formal para ajustar una lista.
+- Acceso a cliente compartido no concede otros préstamos: exports, historiales,
+  recuperación aging y timeline respetan cartera actual y RLS de sucursal.
+- Snapshot histórico no se reescribe para filtrar acceso. Evento de cobranza
+  requiere `collections.view`; privacidad de archivados usa política Customers.
+- Promesa/acuerdo no es pago: no crea allocation, movimiento de caja ni asiento.
+  Cumplimiento automático necesita contrato, no inferencia por fecha/monto.
+- Retry offline no devuelve una gestión de otro préstamo. Exportar cartera
+  conserva permiso de export, máscara sensible, protección CSV y audit canónicos.
+
+## Experiencia de cobro (2026-10-08)
+
+- Las modalidades del pago de cuotas (cuota más antigua, varias, todo lo
+  vencido, otro importe) eligen el monto del pago ordinario; no son tipos de
+  pago ni cambian el reparto. El importe de N cuotas es el
+  `cumulativeSettlementAmount` que suma el backend en centavos en el orden del
+  repartidor; Angular no suma dinero ni lo suplanta si falta.
+- La previsualización decide lo que un importe completa. Si completa menos
+  cuotas que las prometidas, no se confirma: se vuelve a pedir el contexto.
+- Mora causada es historia (incluye cobrada y condonada); mora pendiente es
+  causada − cobrada − condonada. «Pendiente de cuota» y «Saldo pendiente» no
+  incluyen mora; los saldos de la previsualización sí y lo dicen.
+
+## Lecturas de Dashboard (Audit14)
+
+- Inicio agregado no concede fichas identificables: detalle requiere permisos
+  de cliente/dominio, lifecycle autorizado y mismo scope de cartera/sucursal.
+  Función operativa no sustituye RBAC; tarea asignada no habilita cartera ajena.
+- Tarjetas monetarias y gráfico de una respuesta `/dashboard` usan un snapshot
+  read-only común; consultar no crea políticas, pagos, asientos ni cierres.
+  Las transacciones financieras existentes conservan aislamiento por defecto.
+- Resumen monetario de una página no se presenta como total de toda la búsqueda;
+  HTTP fallido no equivale a importe cero. No se suman monedas sin FX canónico.

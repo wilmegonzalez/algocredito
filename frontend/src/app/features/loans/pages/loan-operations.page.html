@@ -275,7 +275,9 @@
                       {{ item.documentNumber }} · PDF
                     </button>
                   }
-                  @if (canApproveWorkout && ['PENDING_APPROVAL','APPROVED_PENDING_DOCUMENTS'].includes(item.status)) {
+                  @if (canApproveWorkout && ['PENDING_APPROVAL','APPROVED_PENDING_DOCUMENTS'].includes(item.status) && workoutSelfReviewBlocked(item)) {
+                    <small role="note">{{ awaitingOtherReviewer }}</small>
+                  } @else if (canApproveWorkout && ['PENDING_APPROVAL','APPROVED_PENDING_DOCUMENTS'].includes(item.status)) {
                     <select #signedDoc>
                       <option value="">Sin documento firmado</option>
                       @for (doc of signedDocuments; track doc.id) {

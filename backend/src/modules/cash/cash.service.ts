@@ -23,6 +23,7 @@ import * as limitsService from './cash-limits.service.js';
 import * as auditsService from './cash-audits.service.js';
 import * as differencesRepository from './cash-differences.repository.js';
 import * as accountingLedger from '../accounting/accounting-ledger.service.js';
+import { csvReportCell } from '../exports/export-catalog.js';
 import * as operationalAccounting from '../accounting/operational-accounting.service.js';
 import {
   cashCloseSchema,
@@ -1678,10 +1679,12 @@ export async function dailySummary(req: Request) {
   });
 }
 
-function csvCell(value: unknown): string {
-  const text = String(value ?? '');
-  return `"${text.replaceAll('"', '""')}"`;
-}
+/*
+ * Nombres de sucursal, persona, método, caja y canal vienen de datos de
+ * negocio: pasan por la neutralización canónica de fórmulas. Cantidades e
+ * importes se escriben como cifras. Solo cambia la codificación de salida.
+ */
+const csvCell = csvReportCell;
 
 export function dailySummaryCsv(report: Awaited<ReturnType<typeof dailySummary>>) {
   const lines = [

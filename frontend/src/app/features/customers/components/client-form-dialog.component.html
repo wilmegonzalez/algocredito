@@ -90,7 +90,7 @@
         </label>
         @if (model.documentType === 'PASSPORT') {
           <label>País emisor *
-            <input #issuingCountry="ngModel" name="issuingCountry" [(ngModel)]="model.issuingCountry" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="country" placeholder="DO">
+            <input #issuingCountry="ngModel" name="issuingCountry" [(ngModel)]="model.issuingCountry" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="country" placeholder="DO" (blur)="documentBlurred.emit()">
             @if (issuingCountry.invalid && issuingCountry.touched) {
               <small class="field-error">Usa el código ISO de dos letras, por ejemplo DO o US.</small>
             }

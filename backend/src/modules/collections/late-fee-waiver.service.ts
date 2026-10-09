@@ -61,12 +61,28 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
        * tiempo agotado— debe reconocerse como el mismo, no como un error
        * distinto.
        */
-      const repetida = await client.query(
-        `SELECT 1 FROM loan_late_fee_waivers
-          WHERE tenant_id = $1 AND idempotency_key = $2`,
-        [auth.tenantId, data.idempotencyKey]
-      );
-      if (repetida.rowCount) return { error: 'REPLAYED' } as const;
+      /*
+       * La misma clave con otra cuota, otro importe u otro préstamo no es un
+       * reenvío: es un conflicto. Se compara con el registro guardado, sin
+       * devolver nada de él.
+       */
+      const sameWaiver = async () => {
+        const stored = await client.query<{ loanId: string; installmentId: string; amount: string }>(
+          `SELECT loan_id AS "loanId", installment_id AS "installmentId", amount::text
+             FROM loan_late_fee_waivers
+            WHERE tenant_id = $1 AND idempotency_key = $2`,
+          [auth.tenantId, data.idempotencyKey]
+        );
+        const row = stored.rows[0];
+        if (!row) return null;
+        return row.loanId === loanId
+          && row.installmentId === data.installmentId
+          && moneyToMinor(row.amount) === moneyToMinor(data.amount);
+      };
+      const repetida = await sameWaiver();
+      if (repetida !== null) {
+        return { error: repetida ? 'REPLAYED' : 'IDEMPOTENCY_CONFLICT' } as const;
+      }
       if (!isLiveLoanStatus(loan.status)) return { error: 'LOAN_NOT_LIVE' } as const;
 
       const installments = await client.query(
@@ -120,8 +136,10 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
           auth.userId, data.idempotencyKey
         ]
       );
-      // La misma clave no condona dos veces.
-      if (!insertado.rowCount) return { error: 'REPLAYED' } as const;
+      // La misma clave no condona dos veces (también si llegó a la vez).
+      if (!insertado.rowCount) {
+        return { error: (await sameWaiver()) === false ? 'IDEMPOTENCY_CONFLICT' : 'REPLAYED' } as const;
+      }
       // 140: la mora condonada deja de estar reconocida por cobrar.
       await syncLoanAccounting(client, {
         tenantId: auth.tenantId,
@@ -139,6 +157,7 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
           installmentId: data.installmentId,
           installmentNumber: objetivo.installmentNumber,
           amount: minorToMoneyText(solicitadoMinor),
+          currency: loan.currency,
           outstandingBefore: minorToMoneyText(objetivo.lateFeeDueMinor),
           reason: data.reason
         }
@@ -171,12 +190,14 @@ export const postLateFeeWaiver: RequestHandler = async (req, res, next) => {
       AMOUNT_ABOVE_OUTSTANDING:
         'No puedes condonar más mora de la que la cuota debe'
         + ('outstanding' in outcome ? `: ${outcome.outstanding}.` : '.'),
-      REPLAYED: 'Esta condonación ya se registró con la misma clave.'
+      REPLAYED: 'Esta condonación ya se registró con la misma clave.',
+      IDEMPOTENCY_CONFLICT:
+        'Esta solicitud utiliza una referencia de operación que ya fue empleada para otro registro.'
     };
     const estado = outcome.error === 'LOAN_NOT_FOUND'
       || outcome.error === 'INSTALLMENT_NOT_FOUND'
       ? 404
-      : ['REPLAYED', 'LOAN_NOT_LIVE'].includes(outcome.error) ? 409 : 422;
+      : ['REPLAYED', 'IDEMPOTENCY_CONFLICT', 'LOAN_NOT_LIVE'].includes(outcome.error) ? 409 : 422;
     res.status(estado).json({ code: outcome.error, message: mensajes[outcome.error] });
   } catch (error) {
     next(error);

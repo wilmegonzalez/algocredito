@@ -109,6 +109,19 @@ export async function paymentDueContext(req: Request) {
       }
     );
     const suggestion = duePaymentSuggestion(conMora, operationalDate);
+    /*
+     * Importe para completar las cuotas exigibles hasta cada una, en orden.
+     * El repartidor aplica cuota por cuota —primero su mora, después su
+     * saldo—, así que completar las N más antiguas cuesta la suma de sus
+     * `settlementAmount`. Se suma aquí, en centavos, para que la pantalla no
+     * haga aritmética de dinero; el cobro lo vuelve a calcular y la
+     * previsualización lo confirma.
+     */
+    let acumuladoMinor = 0n;
+    const cumulativeSettlement = suggestion.installments.map((item) => {
+      acumuladoMinor += moneyToMinor(item.settlementAmount);
+      return minorToMoneyNumber(acumuladoMinor);
+    });
     return {
       loanId: loan.id,
       currency: loan.currency,
@@ -118,13 +131,14 @@ export async function paymentDueContext(req: Request) {
       kind: suggestion.kind,
       amount: suggestion.amount,
       breakdown: suggestion.breakdown,
-      installments: suggestion.installments.map((item) => ({
+      installments: suggestion.installments.map((item, index) => ({
         id: item.id,
         installmentNumber: item.installmentNumber,
         dueDate: item.dueDate,
         outstandingAmount: item.outstandingAmount,
         lateFeeAmount: item.lateFeeAmount,
-        settlementAmount: item.settlementAmount
+        settlementAmount: item.settlementAmount,
+        cumulativeSettlementAmount: cumulativeSettlement[index]!
       }))
     };
   });

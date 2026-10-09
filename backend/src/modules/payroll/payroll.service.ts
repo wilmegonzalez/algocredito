@@ -753,6 +753,23 @@ export const getPayrollPeriodExport: RequestHandler = async (req, res, next) => 
         };
       })
     });
+    /*
+     * Evidencia de la entrega (política 12.1): quién se llevó la nómina de qué
+     * período y en qué formato. Se registra que el archivo se generó y se
+     * entregó a la respuesta autorizada, no que llegara completo al
+     * navegador; sin importes, nombres ni contenido. Si la bitácora no puede
+     * escribirse, no se entrega el archivo.
+     */
+    await repository.withTenant(auth.tenantId, (client) => audit(
+      client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'payroll_period', periodId,
+      {
+        reportCode: 'PAYROLL_BY_PERIOD',
+        format: 'XLSX',
+        periodCode: period['code'] ?? null,
+        periodStatus: period['status'] ?? null,
+        rowCount: detail.items.length
+      }
+    ));
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

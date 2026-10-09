@@ -1,3 +1,4 @@
+import { overdueInstallmentExistsSql } from '../collections/collections.repository.js';
 import type { RequestHandler } from 'express';
 import { devSimulation } from '../subscriptions/dev-subscription.service.js';
 import { z } from 'zod';
@@ -14,7 +15,8 @@ import {
   policyFor,
   uuid
 } from '../../shared/http/request-helpers.js';
-import { audit, referenceNumber } from '../../shared/utils.js';
+import { audit } from '../../shared/utils.js';
+import { nextLoanNumber } from './loan-number.js';
 import {
   insertLoanRecord,
   loansRepository as repository,
@@ -58,6 +60,7 @@ export {
   postLoanReview
 } from './loan-lifecycle.service.js';
 import { loanBalanceSql } from './loan-balance.sql.js';
+import { loanReviewRestrictionSql } from './loan-review-restriction.sql.js';
 import {
   annotateLateFees,
   lateFeeTermsFromLoan,
@@ -362,9 +365,12 @@ export const getLoans: RequestHandler = async (req, res, next) => {
       z.enum(ALL_LOAN_STATUSES),
       z.literal('')
     ]).parse(req.query.status ?? '');
+    const overdueOnly = z.enum(['', 'OVERDUE']).parse(req.query.delinquency ?? '') === 'OVERDUE';
     const search = z.string().trim().max(80).catch('').parse(req.query.q ?? '');
     const query = paginationQuerySchema.parse(req.query);
     const response = await repository.withTenant(auth.tenantId, async (client) => {
+      const timezone = overdueOnly ? (await policyFor(client, auth.tenantId)).timezone : 'UTC';
+      const overdueFilter = (flag: string, zone: string) => `AND (${flag}::boolean = false OR (l.status IN (${LIVE_LOAN_STATUSES_SQL}) AND ${overdueInstallmentExistsSql('l', `(CURRENT_TIMESTAMP AT TIME ZONE ${zone})::date`)}))`;
       /*
        * El saldo se calcula por préstamo, correlacionado.
        *
@@ -408,6 +414,7 @@ export const getLoans: RequestHandler = async (req, res, next) => {
          JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
          WHERE l.tenant_id = $1 AND ($2 = '' OR l.status::text = $2)
            AND ($3::boolean = false OR l.assigned_to = $4)
+           ${overdueFilter('$8', '$9')}
            AND (${LOAN_SEARCH_PREDICATE})
          ORDER BY l.created_at DESC, l.id DESC
          LIMIT $6 OFFSET $7`,
@@ -418,7 +425,8 @@ export const getLoans: RequestHandler = async (req, res, next) => {
           auth.userId,
           search,
           query.limit,
-          offsetOf(query)
+          offsetOf(query),
+          overdueOnly, timezone
         ]
       );
       /*
@@ -431,14 +439,16 @@ export const getLoans: RequestHandler = async (req, res, next) => {
          FROM loans l
          WHERE l.tenant_id = $1 AND ($2 = '' OR l.status::text = $2)
            AND ($3::boolean = false OR l.assigned_to = $4)
+           ${overdueFilter('$6', '$7')}
            -- El cliente tiene que ser visible, igual que en el listado, que
            -- se une con la tabla de clientes para enseñar su nombre.
            AND EXISTS (
              SELECT 1 FROM clients c
              WHERE c.tenant_id = l.tenant_id AND c.id = l.client_id
                AND (${LOAN_SEARCH_PREDICATE})
-           )`,
-        [auth.tenantId, status, assignedOnly, auth.userId, search]
+           )
+`,
+        [auth.tenantId, status, assignedOnly, auth.userId, search, overdueOnly, timezone]
       );
       return pageOf(items.rows, Number(count.rows[0].total), query);
     });
@@ -585,6 +595,9 @@ export const getLoansById: RequestHandler = async (req, res, next) => {
                 ) AS "disbursementId",
                 l.status_reason AS "statusReason",
                 l.assigned_to AS "assignedToId",
+                l.created_by AS "createdById",
+                -- Por qué quien consulta no podría aprobarlo; lo decide la revisión.
+                ${loanReviewRestrictionSql('l', '$4', '$5')} AS "reviewRestriction",
                 l.origin_branch_id AS "originBranchId",
                 origin_branch.name AS "originBranchName",
                 l.servicing_branch_id AS "servicingBranchId",
@@ -642,7 +655,7 @@ export const getLoansById: RequestHandler = async (req, res, next) => {
          LEFT JOIN users disburser ON disburser.id = l.disbursed_by
          WHERE l.tenant_id = $1 AND l.id = $2
            AND ($3::boolean = false OR l.assigned_to = $4)`,
-        [auth.tenantId, loanId, assignedOnly, auth.userId]
+        [auth.tenantId, loanId, assignedOnly, auth.userId, auth.role === 'OWNER']
       );
       if (!summary.rowCount) return null;
       const installments = await client.query(
@@ -968,7 +981,6 @@ export const postLoans: RequestHandler = async (req, res, next) => {
       if (Object.keys(requirementErrors).length) {
         return { error: 'CLIENT_REQUIREMENTS', requirementErrors } as const;
       }
-      const loanNumber = referenceNumber('PRE');
       const approvalRequirement = loanApprovalRequirement({
         policy,
         productApprovalRules: product.approvalRules,
@@ -1026,6 +1038,9 @@ export const postLoans: RequestHandler = async (req, res, next) => {
         )
           ? validClient.rows[0].assignedToId
           : null;
+      // Número comercial consecutivo de la empresa y el año, tomado justo
+      // antes del INSERT: el candado de la serie dura hasta el COMMIT.
+      const loanNumber = await nextLoanNumber(client, auth.tenantId);
       const result = await insertLoanRecord(client, {
         tenantId: auth.tenantId,
         productId: product.id,

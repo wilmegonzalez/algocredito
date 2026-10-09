@@ -1,11 +1,14 @@
 import type { RequestHandler } from 'express';
-import { eventTypesOf, notificationCategory } from './notification-events.js';
+import { eventTypesOf, notificationCategory, notificationMetadata } from './notification-events.js';
 import { grantsPermission } from '../../core/security/permissions.js';
 import {
   assignedPortfolioOnly,
   authOf
 } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
+import { runWithBranchContext } from '../../core/database/branch-request-context.js';
+import { branchContextOf } from '../branches/branch-access.service.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import {
   NOTIFICATION_EVENT_CATALOG,
   SYSTEM_MANDATORY_NOTIFICATION_EVENTS,
@@ -32,22 +35,40 @@ export const getNotifications: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const query = notificationListSchema.parse(req.query);
-    const result = await repository.notificationsRepository.withTenant(
-      auth.tenantId,
-      (client) => repository.listNotifications(
-        client,
+    const can = (permission: string) => grantsPermission(auth.permissions, permission);
+    // La bandeja mira el acceso de hoy en todas las sucursales autorizadas,
+    // no solo en la sucursal elegida en pantalla (la RLS del contexto ALL ya
+    // las limita a las suyas).
+    const context = branchContextOf(req);
+    const result = await runWithBranchContext({ ...context, mode: 'ALL', branchId: null }, () =>
+      repository.notificationsRepository.withTenant(
         auth.tenantId,
-        auth.userId,
-        query.page,
-        query.limit,
-        query.unreadOnly === 'true',
-        query.category ? eventTypesOf(query.category) : []
-      )
-    );
+        (client) => repository.listNotifications(
+          client,
+          auth.tenantId,
+          auth.userId,
+          query.page,
+          query.limit,
+          query.unreadOnly === 'true',
+          query.category ? eventTypesOf(query.category) : [],
+          {
+            loans: can('loans.view'),
+            payments: can('payments.view'),
+            clients: can('clients.view'),
+            organization: can('organization.view'),
+            assignedOnly: assignedPortfolioOnly(req),
+            readArchivedClients: auth.role === 'OWNER' || canReadArchivedClients(auth.permissions)
+          }
+        )
+      ));
     res.json({
       ...result,
-      items: result.items.map((item: { eventType: string }) => ({
-        ...item, category: notificationCategory(item.eventType)
+      // Los avisos guardados antes de la lista permitida también salen sin
+      // la metadata técnica de la auditoría.
+      items: result.items.map((item: { eventType: string; metadata?: unknown }) => ({
+        ...item,
+        metadata: notificationMetadata(item.metadata),
+        category: notificationCategory(item.eventType)
       }))
     });
   } catch (error) {

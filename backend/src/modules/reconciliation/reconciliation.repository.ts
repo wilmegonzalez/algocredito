@@ -82,6 +82,49 @@ export async function runDetection(
   };
 }
 
+/**
+ * Alcance de un hallazgo para quien consulta, revisa o exporta.
+ *
+ * El mismo que aprobaciones, auditoría y exportaciones:
+ * - Sucursal: sin acceso a todas, solo hallazgos de sus sucursales.
+ * - Cartera asignada (`portfolio.assigned`): solo hallazgos de sus préstamos,
+ *   de los cobros de sus préstamos o de sus clientes. Lo que no está ligado a
+ *   préstamo, cobro ni cliente sigue visible.
+ *
+ * `allowed`, `assignedOnly` y `userId` son parámetros SQL (uuid[], boolean y
+ * uuid).
+ */
+export function findingScopeSql(alias: string, allowed: string, assignedOnly: string, userId: string): string {
+  return `(cardinality(${allowed}::uuid[]) = 0 OR ${alias}.branch_id = ANY(${allowed}::uuid[]))
+    AND ${findingPortfolioScopeSql(alias, assignedOnly, userId)}`;
+}
+
+/** Solo la parte de cartera asignada de `findingScopeSql`. */
+export function findingPortfolioScopeSql(alias: string, assignedOnly: string, userId: string): string {
+  return `(${assignedOnly}::boolean = false OR CASE
+      WHEN ${alias}.loan_id IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM loans AS scoped_loan
+         WHERE scoped_loan.tenant_id = ${alias}.tenant_id AND scoped_loan.id = ${alias}.loan_id
+           AND scoped_loan.assigned_to = ${userId}::uuid)
+      WHEN ${alias}.payment_id IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM payments AS scoped_payment
+          JOIN loans AS scoped_loan
+            ON scoped_loan.tenant_id = scoped_payment.tenant_id AND scoped_loan.id = scoped_payment.loan_id
+         WHERE scoped_payment.tenant_id = ${alias}.tenant_id AND scoped_payment.id = ${alias}.payment_id
+           AND scoped_loan.assigned_to = ${userId}::uuid)
+      WHEN ${alias}.client_id IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM clients AS scoped_client
+         WHERE scoped_client.tenant_id = ${alias}.tenant_id AND scoped_client.id = ${alias}.client_id
+           AND (scoped_client.assigned_to = ${userId}::uuid OR EXISTS (
+             SELECT 1 FROM loans AS scoped_loan
+              WHERE scoped_loan.tenant_id = scoped_client.tenant_id AND scoped_loan.client_id = scoped_client.id
+                AND scoped_loan.assigned_to = ${userId}::uuid)))
+      ELSE true
+    END)`;
+}
+
+export type FindingScope = { allowedBranchIds: string[]; assignedOnly: boolean; userId: string };
+
 export async function findings(
   client: PoolClient,
   input: {
@@ -92,20 +135,24 @@ export async function findings(
     findingType: string;
     page: number;
     limit: number;
-  }
+  } & FindingScope
 ): Promise<{ items: ReconciliationFinding[]; total: number }> {
   const filters = `
     finding.tenant_id = $1
     AND ($2::uuid IS NULL OR finding.branch_id = $2::uuid)
     AND ($3::text = '' OR finding.severity = $3)
     AND ($4::text = '' OR finding.review_status = $4)
-    AND ($5::text = '' OR finding.finding_type = $5)`;
+    AND ($5::text = '' OR finding.finding_type = $5)
+    AND ${findingScopeSql('finding', '$6', '$7', '$8')}`;
   const params = [
     input.tenantId,
     input.branchId,
     input.severity,
     input.reviewStatus,
-    input.findingType
+    input.findingType,
+    input.allowedBranchIds,
+    input.assignedOnly,
+    input.userId
   ];
   const items = await client.query<ReconciliationFinding>(
     `SELECT finding.id,
@@ -144,7 +191,7 @@ export async function findings(
          WHEN 'CRITICAL' THEN 1 WHEN 'WARNING' THEN 2 ELSE 3
        END,
        finding.detected_at DESC
-     LIMIT $6 OFFSET $7`,
+     LIMIT $9 OFFSET $10`,
     [...params, input.limit, (input.page - 1) * input.limit]
   );
   const total = await client.query<{ total: number }>(
@@ -156,7 +203,7 @@ export async function findings(
   return { items: items.rows, total: total.rows[0]!.total };
 }
 
-export async function summary(client: PoolClient, tenantId: string) {
+export async function summary(client: PoolClient, tenantId: string, scope: FindingScope) {
   const result = await client.query(
     `SELECT
        COUNT(*)::int AS total,
@@ -166,9 +213,10 @@ export async function summary(client: PoolClient, tenantId: string) {
          WHERE review_status IN ('PENDING_REVIEW', 'UNDER_REVIEW')
        )::int AS pending,
        MAX(detected_at) AS "lastDetectionAt"
-     FROM financial_reconciliation_findings
-     WHERE tenant_id = $1`,
-    [tenantId]
+     FROM financial_reconciliation_findings AS finding
+     WHERE finding.tenant_id = $1
+       AND ${findingScopeSql('finding', '$2', '$3', '$4')}`,
+    [tenantId, scope.allowedBranchIds, scope.assignedOnly, scope.userId]
   );
   return result.rows[0];
 }
@@ -177,15 +225,18 @@ export async function findingById(
   client: PoolClient,
   tenantId: string,
   findingId: string,
-  lock = false
+  lock: boolean,
+  scope: FindingScope
 ) {
+  // Fuera del alcance de quien consulta el hallazgo no existe para él.
   const result = await client.query(
-    `SELECT id, finding_type AS "findingType", severity,
-            review_status AS "reviewStatus", loan_id AS "loanId"
-     FROM financial_reconciliation_findings
-     WHERE tenant_id = $1 AND id = $2
-     ${lock ? 'FOR UPDATE' : ''}`,
-    [tenantId, findingId]
+    `SELECT finding.id, finding.finding_type AS "findingType", finding.severity,
+            finding.review_status AS "reviewStatus", finding.loan_id AS "loanId"
+     FROM financial_reconciliation_findings AS finding
+     WHERE finding.tenant_id = $1 AND finding.id = $2
+       AND ${findingScopeSql('finding', '$3', '$4', '$5')}
+     ${lock ? 'FOR UPDATE OF finding' : ''}`,
+    [tenantId, findingId, scope.allowedBranchIds, scope.assignedOnly, scope.userId]
   );
   return result.rows[0] ?? null;
 }
@@ -254,10 +305,16 @@ export async function dayActivity(
            AND status = 'CONFIRMED'
        ) AS "confirmedPayments",
        (
-         SELECT COALESCE(SUM(amount), 0)::text FROM payments
+         SELECT CASE WHEN COUNT(DISTINCT currency)<=1 THEN COALESCE(SUM(amount),0)::text ELSE NULL END FROM payments
          WHERE tenant_id = $1 AND operational_date = $2::date
            AND status = 'CONFIRMED'
        ) AS "collectedAmount",
+       (SELECT CASE WHEN COUNT(DISTINCT currency)=1 THEN MIN(currency)::text ELSE NULL END FROM payments
+        WHERE tenant_id=$1 AND operational_date=$2::date AND status='CONFIRMED') AS "collectedCurrency",
+       (SELECT COALESCE(jsonb_agg(totals ORDER BY currency),'[]'::jsonb) FROM (
+         SELECT currency::text,SUM(amount)::text AS amount,COUNT(*)::int AS payments FROM payments
+         WHERE tenant_id=$1 AND operational_date=$2::date AND status='CONFIRMED' GROUP BY currency
+       ) totals) AS "collectedAmounts",
        (
          SELECT COUNT(*)::int FROM payments
          WHERE tenant_id = $1 AND operational_date = $2::date
@@ -341,6 +398,7 @@ export async function closeDay(
            reopened_by = NULL,
            reopened_at = NULL,
            reopen_reason = NULL
+       WHERE operational_day_closures.status = 'REOPENED'
      RETURNING id, operational_date::text AS "operationalDate", status,
                closed_at AS "closedAt"`,
     [

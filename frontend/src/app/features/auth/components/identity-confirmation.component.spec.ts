@@ -96,6 +96,21 @@ describe('IdentityConfirmationComponent', () => {
     expect(page.busy).toBeFalse();
   });
 
+  it('provides a visible immutable username context separate from the numeric OTP', () => {
+    const fixture = mount('PASSWORD_TOTP');
+    const root = fixture.nativeElement as HTMLElement;
+    const username = root.querySelector<HTMLInputElement>('input[autocomplete=username]');
+    const password = root.querySelector<HTMLInputElement>('input[autocomplete=current-password]');
+    const otp = root.querySelector<HTMLInputElement>('input[autocomplete=one-time-code]');
+    expect(username).not.toBeNull();
+    expect(username?.readOnly).toBeTrue();
+    expect(password?.id).toBeTruthy();
+    expect(otp?.name).toBe('totpCode');
+    expect(otp?.type).toBe('text');
+    expect(otp?.inputMode).toBe('numeric');
+    expect(otp?.id).toBeTruthy();
+  });
+
   it('does not submit an incomplete TOTP code', async () => {
     const page = mount('PASSWORD_TOTP').componentInstance;
     page.password = 'secret'; page.code = '12';

@@ -33,7 +33,7 @@ export function createApp() {
   });
 
   app.disable('x-powered-by');
-  app.set('trust proxy', config.TRUST_PROXY ? 1 : false);
+  app.set('trust proxy', config.TRUST_PROXY ? 'loopback' : false);
   startEventLoopMonitor();
   app.use(metricsMiddleware);
   app.use((req, res, next) => {
@@ -108,7 +108,7 @@ export function createApp() {
     ],
     exposedHeaders: [
       'DPoP-Nonce', 'X-Request-Id', 'RateLimit-Limit',
-      'RateLimit-Remaining', 'RateLimit-Reset'
+      'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'
     ],
     maxAge: 600
   }));

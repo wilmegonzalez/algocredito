@@ -1,3 +1,4 @@
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import type { RequestHandler } from 'express';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import {
@@ -28,14 +29,17 @@ async function loanForActor(
   tenantId: string,
   loanId: string,
   assignedOnly: boolean,
-  userId: string
+  userId: string,
+  archivedAllowed: boolean
 ) {
   const result = await client.query(
-    `SELECT id, client_id AS "clientId"
-     FROM loans
-     WHERE tenant_id=$1 AND id=$2
-       AND ($3::boolean=false OR assigned_to=$4)`,
-    [tenantId, loanId, assignedOnly, userId]
+    `SELECT loan.id, loan.client_id AS "clientId"
+     FROM loans loan
+     JOIN clients customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
+     WHERE loan.tenant_id=$1 AND loan.id=$2
+       AND ($3::boolean=false OR loan.assigned_to=$4)
+       AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))`,
+    [tenantId, loanId, assignedOnly, userId, archivedAllowed]
   );
   return result.rows[0] ?? null;
 }
@@ -111,6 +115,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
              AND loan.status::text IN ('DISBURSED','ACTIVE','DEFAULTED')
              AND ($3::boolean=false OR loan.assigned_to=$4)
              AND ($8::uuid IS NULL OR loan.id = $8)
+             AND ($10::boolean OR (client.is_archived=false AND client.is_anonymized=false))
          ),
          page AS (
            SELECT *,
@@ -179,7 +184,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
         [
           auth.tenantId, policy.timezone, assignedOnly, auth.userId,
           query.status, query.limit, offset, query.loanId ?? null,
-          query.search
+          query.search, canReadArchivedClients(auth.permissions)
         ]
       );
       const total = Number(result.rows[0]?.total ?? 0);
@@ -232,9 +237,11 @@ export const getDailyCollectionSummary: RequestHandler = async (req, res, next) 
          scoped_loans AS (
            SELECT loan.id, loan.client_id, loan.currency
            FROM loans loan
+           JOIN clients customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
            WHERE loan.tenant_id = $1
              AND loan.status::text IN (${LIVE_LOAN_STATUSES_SQL})
              AND ($3::boolean = false OR loan.assigned_to = $4)
+             AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
          ),
          expected AS (
            -- Se parte de las cuotas sin saldar vencidas o de hoy (índice
@@ -297,7 +304,7 @@ export const getDailyCollectionSummary: RequestHandler = async (req, res, next) 
                  FROM payment_promises promise
                  JOIN scoped_loans loan ON loan.id = promise.loan_id
                  WHERE promise.tenant_id = $1
-                   AND promise.status = 'PENDING'
+                   AND promise.status = 'OPEN'
                    AND promise.promised_date <= context.operational_date) AS promises,
                 COALESCE((
                   SELECT jsonb_agg(jsonb_build_object(
@@ -308,7 +315,7 @@ export const getDailyCollectionSummary: RequestHandler = async (req, res, next) 
                   FROM currencies currency
                 ), '[]'::jsonb) AS amounts
          FROM context`,
-        [auth.tenantId, policy.timezone, assignedOnly, auth.userId]
+        [auth.tenantId, policy.timezone, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
       );
       return result.rows[0];
     });
@@ -325,7 +332,7 @@ export const getLoanCollectionHistory: RequestHandler = async (req, res, next) =
     const assignedOnly = assignedPortfolioOnly(req);
     const response = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedOnly, auth.userId
+        client, auth.tenantId, loanId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)
       );
       if (!loan) return null;
       const actions = await client.query(
@@ -398,7 +405,7 @@ export const postCollectionAction: RequestHandler = async (req, res, next) => {
     const assignedOnly = assignedPortfolioOnly(req);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedOnly, auth.userId
+        client, auth.tenantId, loanId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)
       );
       if (!loan) return { error: 'NOT_FOUND' } as const;
       if (data.evidenceIds.length) {
@@ -444,9 +451,10 @@ export const postCollectionAction: RequestHandler = async (req, res, next) => {
           `SELECT id, operational_date::text AS "operationalDate",
                   occurred_at AS "occurredAt"
            FROM collection_actions
-           WHERE tenant_id=$1 AND recorded_by=$2 AND offline_id=$3`,
-          [auth.tenantId, auth.userId, data.offlineId]
+           WHERE tenant_id=$1 AND recorded_by=$2 AND offline_id=$3 AND loan_id=$4`,
+          [auth.tenantId, auth.userId, data.offlineId, loanId]
         );
+        if (!replay.rowCount) return { error: 'OFFLINE_CONFLICT' } as const;
         return { ...replay.rows[0], replayed: true };
       }
       if (data.location) {
@@ -480,6 +488,10 @@ export const postCollectionAction: RequestHandler = async (req, res, next) => {
       return { ...inserted.rows[0], replayed: false };
     });
     if ('error' in result) {
+      if (result.error === 'OFFLINE_CONFLICT') {
+        res.status(409).json({ code: 'COLLECTION_ACTION_IDEMPOTENCY_CONFLICT', message: 'Esta referencia ya pertenece a otra gestión. Usa una referencia nueva.' });
+        return;
+      }
       res.status(result.error === 'INVALID_EVIDENCE' ? 400 : 404).json({
         message: result.error === 'INVALID_EVIDENCE'
           ? 'Una evidencia no pertenece a la empresa o no pasó validación.'
@@ -500,7 +512,7 @@ export const postPaymentPromise: RequestHandler = async (req, res, next) => {
     const data = paymentPromiseSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId
+        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions)
       );
       if (!loan) return null;
       const inserted = await client.query(
@@ -539,7 +551,7 @@ export const postPaymentAgreement: RequestHandler = async (req, res, next) => {
     const data = paymentAgreementSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId
+        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions)
       );
       if (!loan) return null;
       if (data.signedDocumentId) {

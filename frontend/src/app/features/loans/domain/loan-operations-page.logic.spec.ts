@@ -150,7 +150,10 @@ describe('loan operations page domain', () => {
     const form = buildGuarantorForm({ monthlyIncome: 0 });
 
     expect(loanGuarantorCreatePayload(form)).toEqual({
-      ...form,
+      firstName: form.firstName,
+      lastName: form.lastName,
+      documentNumber: form.documentNumber,
+      phone: form.phone,
       documentType: 'CEDULA',
       issuingCountry: null,
       email: null,

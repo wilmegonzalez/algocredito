@@ -48,3 +48,5 @@ __pycache__/
 /artifacts/
 # Procedencia que escribe build-source-package.sh dentro del paquete
 /deployment/SOURCE_PACKAGE.json
+# Sello local de un baseline regenerado y verificado (regenerate-baseline.sh).
+/database/*.backup.regenerated.sha256

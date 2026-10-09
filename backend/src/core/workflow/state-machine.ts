@@ -178,7 +178,7 @@ export const STATE_MACHINE: Record<EntityKind, Transition[]> = {
   disbursement: [
     {
       from: 'CONFIRMED', to: 'REVERSED',
-      action: 'Revertir desembolso', permission: 'loans.disburse',
+      action: 'Revertir desembolso', permission: 'financial.disbursements.reverse',
       requiresReason: true, requiresReauthentication: true,
       preconditions: [
         'El préstamo no registra pagos posteriores.',
@@ -280,7 +280,12 @@ export const STATE_MACHINE: Record<EntityKind, Transition[]> = {
     {
       from: 'CLOSED', to: 'REOPENED',
       action: 'Reabrir fecha operativa', permission: 'operational-day.reopen',
-      requiresReason: true, requiresReauthentication: true
+      /*
+       * Permiso propio, motivo y auditoría, sin reautenticación: es la
+       * política del módulo (CONCILIACION_Y_CIERRE, manual operativo) y la
+       * misma que la reapertura de un período contable (D-018).
+       */
+      requiresReason: true
     }
   ],
 

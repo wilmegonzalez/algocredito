@@ -67,6 +67,13 @@ for migration in "$ROOT"/database/algocredito_upgrade_*.sql; do
     && LATEST_MIGRATION_VERSION=$migration_version
 done
 ((LATEST_MIGRATION_VERSION > 0)) || fail "No existen migraciones versionadas."
+# Baseline histórico (DEPLOY-02): la versión pedida, nunca una futura.
+if [[ -n "${BASELINE_TARGET_VERSION:-}" ]]; then
+  [[ "$BASELINE_TARGET_VERSION" =~ ^[0-9]+$ ]] \
+    && ((10#$BASELINE_TARGET_VERSION <= LATEST_MIGRATION_VERSION)) \
+    || fail "BASELINE_TARGET_VERSION inválida."
+  LATEST_MIGRATION_VERSION=$((10#$BASELINE_TARGET_VERSION))
+fi
 
 # MAX(version) solo no demuestra integridad. Antes de publicar un baseline se
 # exige ledger continuo, baseline coherente cuando exista y fecha/checksum real.
@@ -132,6 +139,7 @@ for migration in "$ROOT"/database/algocredito_upgrade_*.sql; do
   migration_name="$(basename "$migration")"
   [[ "$migration_name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
   migration_version=$((10#${BASH_REMATCH[1]}))
+  ((migration_version <= LATEST_MIGRATION_VERSION)) || continue
   # Un baseline anterior cubre su estructura, pero no afirma que ejecutó cada
   # archivo histórico. Solo las filas directas pueden compararse con un SQL.
   stored_checksum="$(psql "$SOURCE_DATABASE_URL" -AtXq -c \
@@ -281,6 +289,12 @@ SQL
 fi
 mv "$FINAL_NEXT" "$NEXT"
 BASELINE_ARTIFACT_CHECKSUM="$(sha256sum "$NEXT" | cut -d' ' -f1)"
+# Huella de los datos iniciales, reproducible entre generaciones (DEPLOY-02):
+# sin marcas de tiempo ni UUID aleatorios. Se toma de la misma base de la que
+# salió el artefacto final.
+BASELINE_DATA_CHECKSUM="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -XAtq \
+  -f "$ROOT/deployment/scripts/lib/baseline-data-fingerprint.sql" | tail -1)"
+[[ "$BASELINE_DATA_CHECKSUM" =~ ^[a-f0-9]{64}$ ]] || fail "No se pudo calcular la huella de datos del baseline."
 
 RESTORED="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq -c \
   "SELECT
@@ -310,8 +324,14 @@ ledger_shape="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" \
 # sin denominaciones y nadie lo notó hasta que el módulo de caja no se pudo
 # abrir: una caja con cajero asignado exige el desglose de billetes en la
 # entrega del fondo inicial, y sin catálogo no hay desglose posible.
-CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq -c \
-  "SELECT
+# Las tablas opcionales se cuentan por nombre (función temporal): una
+# referencia directa a una tabla inexistente falla al analizar la consulta
+# entera, y así un baseline histórico anterior a la 138-144 no se podía
+# reconstruir (DEPLOY-02).
+CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq \
+  -c "CREATE FUNCTION pg_temp.optional_count(name text) RETURNS bigint LANGUAGE plpgsql AS
+      \$\$ DECLARE total bigint; BEGIN EXECUTE format('SELECT count(*) FROM public.%I', name) INTO total; RETURN total; END \$\$" \
+  -c "SELECT
      (SELECT count(*) FROM currency_denominations),
      (SELECT count(*) FROM algoback_plan_mappings WHERE status='ACTIVE'),
      (SELECT count(*) FROM algoback_plan_catalog),
@@ -319,13 +339,13 @@ CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq -c
        WHERE sync_status='NEVER' AND last_success_at IS NULL
          AND catalog_fingerprint IS NULL AND lease_owner IS NULL),
      (SELECT CASE WHEN to_regclass('public.accounting_chart_template_accounts') IS NULL THEN -1
-             ELSE (SELECT count(*) FROM accounting_chart_template_accounts) END),
+             ELSE pg_temp.optional_count('accounting_chart_template_accounts') END),
      (SELECT CASE WHEN to_regclass('public.accounting_chart_template_roles') IS NULL THEN -1
-             ELSE (SELECT count(*) FROM accounting_chart_template_roles) END),
+             ELSE pg_temp.optional_count('accounting_chart_template_roles') END),
      (SELECT CASE WHEN to_regclass('public.fiscal_document_types') IS NULL THEN -1
-             ELSE (SELECT count(*) FROM fiscal_document_types) END),
+             ELSE pg_temp.optional_count('fiscal_document_types') END),
      (SELECT CASE WHEN to_regclass('public.accounting_retention_classes') IS NULL THEN -1
-             ELSE (SELECT count(*) FROM accounting_retention_classes) END)")"
+             ELSE pg_temp.optional_count('accounting_retention_classes') END)")"
 IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes <<< "$CATALOGS"
 [[ "$denominations" -gt 0 ]] \
   || fail "El baseline no trae denominaciones: el módulo de caja nacería inoperable."
@@ -366,6 +386,7 @@ BASELINE_VERSION_VALUE="$SOURCE_VERSION" \
 BASELINE_ARTIFACT_VALUE="$(basename "$OUTPUT")" \
 BASELINE_CHECKSUM_VALUE="$BASELINE_ARTIFACT_CHECKSUM" \
 BASELINE_SCHEMA_CHECKSUM_VALUE="$BASELINE_SCHEMA_CHECKSUM" \
+BASELINE_DATA_CHECKSUM_VALUE="$BASELINE_DATA_CHECKSUM" \
   python3 - "$MANIFEST.next" <<'PY'
 import json
 import os
@@ -377,12 +398,37 @@ payload = {
     "artifact": os.environ["BASELINE_ARTIFACT_VALUE"],
     "sha256": os.environ["BASELINE_CHECKSUM_VALUE"],
     "schemaSha256": os.environ["BASELINE_SCHEMA_CHECKSUM_VALUE"],
+    "dataSha256": os.environ["BASELINE_DATA_CHECKSUM_VALUE"],
 }
 with open(sys.argv[1], "w", encoding="utf-8") as stream:
     json.dump(payload, stream, ensure_ascii=False, indent=2)
     stream.write("\n")
 PY
 mv "$MANIFEST.next" "$MANIFEST"
+# El registro versionado de huellas (DEPLOY-02) recibe el baseline que se
+# publica en el repositorio, para que regenerate-baseline.sh pueda
+# reconstruirlo cuando pase a ser histórico. Una huella ya registrada no se
+# cambia: si no coincide, el esquema publicado de esa versión cambió.
+if [[ "$(cd "$(dirname "$MANIFEST")" && pwd)" == "$ROOT/database" ]]; then
+  python3 - "$ROOT/database/algocredito_baseline_fingerprints.json" "$SOURCE_VERSION" \
+    "$BASELINE_SCHEMA_CHECKSUM" "$BASELINE_DATA_CHECKSUM" <<'PY' \
+    || fail "La huella registrada de v$SOURCE_VERSION es distinta."
+import json, os, sys
+path, version, schema, data = sys.argv[1:5]
+registry = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"formatVersion": 1, "baselines": {}}
+entry = {"schemaSha256": schema, "dataSha256": data}
+previous = registry["baselines"].get(version)
+if previous is not None and previous != entry:
+    raise SystemExit(f"v{version}: {previous} frente a {entry}")
+registry["baselines"][version] = entry
+registry["baselines"] = dict(sorted(registry["baselines"].items(), key=lambda item: int(item[0])))
+with open(path + ".next", "w", encoding="utf-8") as stream:
+    json.dump(registry, stream, ensure_ascii=False, indent=2)
+    stream.write("\n")
+os.replace(path + ".next", path)
+PY
+  chmod 0644 "$ROOT/database/algocredito_baseline_fingerprints.json"
+fi
 # Artefacto no contiene secretos ni datos operativos. Debe poder leerlo la
 # identidad aislada de build sin pertenecer al grupo de la aplicación.
 chmod 0644 "$OUTPUT" "$OUTPUT.sha256" "$OUTPUT.version" "$MANIFEST"

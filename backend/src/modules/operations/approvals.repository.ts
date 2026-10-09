@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { loanReviewRestrictionSql } from '../loans/loan-review-restriction.sql.js';
 
 export type ApprovalKind =
   | 'CLIENT'
@@ -21,7 +22,26 @@ export type ApprovalItem = Record<string, unknown> & {
   kind: ApprovalKind;
   requestedAt: string;
   total: number;
+  /**
+   * La pidió quien consulta. Solo clientes, préstamos y workouts: en ellos
+   * quien crea no revisa (salvo el propietario). Las excepciones de Caja ya
+   * excluyen las propias en la consulta.
+   */
+  ownRequest?: boolean;
+  /** Préstamos: por qué quien consulta no los aprobaría (creador aparte). */
+  reviewRestriction?: string | null;
 };
+
+/**
+ * Quien creó la solicitud no la revisa, salvo el propietario: la misma regla
+ * que aplican `canReviewClient`, la revisión de préstamos
+ * (`LOAN_SELF_REVIEW_FORBIDDEN`) y la de workouts (`SELF_REVIEW`). Aquí solo
+ * decide qué acciones se ofrecen; los endpoints de revisión siguen rechazando
+ * el intento directo.
+ */
+export function selfReviewBlocked(item: ApprovalItem, isOwner: boolean): boolean {
+  return item.ownRequest === true && !isOwner;
+}
 
 const params = (scope: ApprovalScope) => [
   scope.tenantId,
@@ -65,6 +85,7 @@ export async function pendingClients(
              'email', customer.email
            ) AS "riskData",
            ARRAY['APPROVE','REJECT','RETURN']::text[] AS "allowedActions",
+           customer.created_by = $4::uuid AS "ownRequest",
            '/clientes/' || customer.id AS route,
            COUNT(*) OVER()::int AS total
       FROM clients customer
@@ -122,6 +143,8 @@ export async function pendingLoans(
              )
            ) AS "riskData",
            ARRAY['APPROVE','REJECT']::text[] AS "allowedActions",
+           loan.created_by = $4::uuid AS "ownRequest",
+           ${loanReviewRestrictionSql('loan', '$4', 'false')} AS "reviewRestriction",
            '/prestamos/' || loan.id AS route,
            COUNT(*) OVER()::int AS total
       FROM loans loan
@@ -170,6 +193,7 @@ export async function pendingWorkouts(
            CASE WHEN workout.status = 'PENDING_APPROVAL'
              THEN ARRAY['APPROVE','REJECT']::text[]
              ELSE ARRAY[]::text[] END AS "allowedActions",
+           workout.requested_by = $4::uuid AS "ownRequest",
            '/prestamos/' || loan.id AS route,
            COUNT(*) OVER()::int AS total
       FROM loan_workouts workout

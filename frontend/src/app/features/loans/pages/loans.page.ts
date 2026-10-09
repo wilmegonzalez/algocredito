@@ -25,6 +25,7 @@ import { ConfirmationService } from '../../../core/confirmation.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { InputFilterDirective } from '../../../shared/ui/input-filter.directive';
+import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
 import type {
   Loan,
   LoanClientOption,
@@ -73,7 +74,7 @@ import type { LoanForm } from '../domain/loans-page.types';
   standalone: true,
   imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, 
     CommonModule, FormsModule, RouterLink, IconComponent, AccessibleDialogDirective,
-    InputFilterDirective, PaginationBarComponent, StatusBadgeComponent
+    InputFilterDirective, AmountInputDirective, PaginationBarComponent, StatusBadgeComponent
   ],
   templateUrl: './loans.page.html',
   styleUrl: './loans.page.scss'

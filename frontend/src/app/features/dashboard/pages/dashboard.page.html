@@ -25,6 +25,11 @@
     <button class="button secondary" type="button" (click)="load()">Intentar de nuevo</button>
   </app-empty-state>
 } @else {
+  @if (metricsError) {
+    <app-empty-state compact tone="ATTENTION" title="No pudimos cargar los indicadores" [message]="metricsError">
+      <button class="button secondary small" type="button" (click)="load()">Intentar de nuevo</button>
+    </app-empty-state>
+  }
 
   <!--
     Personalización acotada: solo los bloques secundarios se ocultan o
@@ -84,7 +89,13 @@
         <!-- ================= Pendientes (todas las funciones) ================= -->
         @case ('pending') {
           @if (functionCode === 'GENERAL') {
-            <app-pending-work-banner [work]="pendingWork" />
+            @if (pendingError) {
+              <app-empty-state compact tone="ATTENTION" title="No pudimos consultar los pendientes" [message]="pendingError">
+                <button class="button secondary small" type="button" (click)="load()">Intentar de nuevo</button>
+              </app-empty-state>
+            } @else {
+              <app-pending-work-banner [work]="pendingWork" />
+            }
           } @else {
             <section class="surface home-pending" [class.has-attention]="attention > 0" aria-labelledby="home-pending-title">
               <div class="surface-header">
@@ -321,7 +332,7 @@
                   <p><span class="muted">{{ data.metrics.activeLoans }} préstamos activos</span></p>
                 </article>
               </section>
-            } @else {
+            } @else if (metricsLoading) {
               <div class="metric-grid">
                 @for (_ of [1,2,3,4]; track _) { <div class="metric-card skeleton" style="height: 132px"></div> }
               </div>

@@ -16,7 +16,8 @@ export class LoansApiService extends ApiClient {
   loans(status = '', q = '', page = 1, limit = 25) {
       return this.http.get<LoansPage>(`${this.base}/loans`, {
         params: new HttpParams()
-          .set('status', status)
+          .set('status', status === 'OVERDUE' ? '' : status)
+          .set('delinquency', status === 'OVERDUE' ? 'OVERDUE' : '')
           .set('q', q)
           .set('page', page)
           .set('limit', limit)
@@ -493,10 +494,22 @@ export class LoansApiService extends ApiClient {
       );
     }
 
-  reverseDisbursement(disbursementId: string, reason: string) {
+  /**
+   * Revertir un desembolso exige reautenticación: contraseña actual y, con MFA
+   * activo, el código TOTP. El backend las consume antes de la operación.
+   */
+  reverseDisbursement(
+    disbursementId: string,
+    reason: string,
+    credentials: { password: string; totpCode: string }
+  ) {
       return this.http.post(
         `${this.base}/disbursements/${disbursementId}/reverse`,
-        { reason }
+        {
+          reason,
+          password: credentials.password,
+          ...(credentials.totpCode ? { totpCode: credentials.totpCode } : {})
+        }
       );
     }
 

@@ -1,7 +1,10 @@
 import type { Request } from 'express';
-import { authOf, uuid } from '../../shared/http/request-helpers.js';
+import type { PoolClient } from 'pg';
+import { runWithBranchContext } from '../../core/database/branch-request-context.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { assignedPortfolioOnly, authOf, uuid } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
-import { branchContextOf } from '../branches/branch-access.service.js';
+import { assertAuthorizedBranch, branchContextOf } from '../branches/branch-access.service.js';
 import { operationalDate } from '../cash/cash.repository.js';
 import * as repository from './reconciliation.repository.js';
 import {
@@ -48,10 +51,26 @@ export async function detect(req: Request) {
   );
 }
 
+/**
+ * Alcance del usuario sobre los hallazgos: sus sucursales (sin acceso a todas)
+ * y su cartera asignada. La tabla solo tiene RLS de empresa, así que el filtro
+ * vive aquí, igual que en aprobaciones y exportaciones.
+ */
+function findingScope(req: Request): repository.FindingScope {
+  const context = branchContextOf(req);
+  return {
+    allowedBranchIds: context.canViewAll ? [] : context.allowedBranchIds,
+    assignedOnly: assignedPortfolioOnly(req),
+    userId: authOf(req).userId
+  };
+}
+
 export async function listFindings(req: Request) {
   const auth = authOf(req);
   const query = findingListSchema.parse(req.query);
+  if (query.branchId) assertAuthorizedBranch(req, query.branchId);
   const context = branchContextOf(req);
+  const scope = findingScope(req);
   return repository.reconciliationRepository.withTenant(
     auth.tenantId,
     async (client) => {
@@ -65,9 +84,10 @@ export async function listFindings(req: Request) {
           reviewStatus: query.reviewStatus,
           findingType: query.findingType,
           page: query.page,
-          limit: query.limit
+          limit: query.limit,
+          ...scope
         }),
-        await repository.summary(client, auth.tenantId)
+        await repository.summary(client, auth.tenantId, scope)
       ];
       return {
         items: page.items,
@@ -91,7 +111,7 @@ export async function reviewFinding(req: Request) {
     auth.tenantId,
     async (client) => {
       const finding = await repository.findingById(
-        client, auth.tenantId, findingId, true
+        client, auth.tenantId, findingId, true, findingScope(req)
       );
       if (!finding) {
         throw controlled(
@@ -133,6 +153,23 @@ export async function reviewFinding(req: Request) {
 // Cierre de la fecha operativa
 // ---------------------------------------------------------------------------
 
+/** Igual que el cierre contable existente: permiso y alcance son independientes. */
+function companyDay<T>(req: Request, permission: string, work: (client: PoolClient) => Promise<T>) {
+  const auth = authOf(req);
+  if (!hasPermission(auth, permission)) {
+    throw controlled(403, 'PERMISSION_DENIED', 'No tienes permiso para realizar esta acción.', { permissions: [permission] });
+  }
+  const context = branchContextOf(req);
+  if (!context.canViewAll) {
+    throw controlled(403, 'OPERATIONAL_DAY_COMPANY_SCOPE_REQUIRED',
+      'El cierre operativo es de toda la empresa: requiere acceso a todas las sucursales.');
+  }
+  // Contexto validado por el backend. La selección visual no limita un corte
+  // tenant/fecha; withTenant conserva tenant/RLS y restaura el contexto al salir.
+  return runWithBranchContext({ ...context, mode: 'ALL', branchId: null }, () =>
+    repository.reconciliationRepository.withTenant(auth.tenantId, work));
+}
+
 /**
  * Lo ocurrido en un día y lo que impediría cerrarlo.
  *
@@ -143,8 +180,7 @@ export async function reviewFinding(req: Request) {
 export async function dayStatus(req: Request) {
   const auth = authOf(req);
   const query = dayQuerySchema.parse(req.query);
-  return repository.reconciliationRepository.withTenant(
-    auth.tenantId,
+  return companyDay(req, 'reconciliation.view',
     async (client) => {
       const target = query.operationalDate
         ?? await operationalDate(client, auth.tenantId);
@@ -157,7 +193,11 @@ export async function dayStatus(req: Request) {
         operationalDate: target,
         activity,
         closure,
-        blockers: pendingBlockers(activity)
+        blockers: pendingBlockers(activity),
+        capabilities: {
+          canClose: hasPermission(auth, 'operational-day.close'),
+          canReopen: hasPermission(auth, 'operational-day.reopen')
+        }
       };
     }
   );
@@ -217,8 +257,7 @@ function pendingBlockers(activity: Record<string, unknown>) {
 export async function closeDay(req: Request) {
   const auth = authOf(req);
   const data = dayCloseSchema.parse(req.body);
-  return repository.reconciliationRepository.withTenant(
-    auth.tenantId,
+  return companyDay(req, 'operational-day.close',
     async (client) => {
       const today = await operationalDate(client, auth.tenantId);
       if (data.operationalDate > today) {
@@ -228,6 +267,7 @@ export async function closeDay(req: Request) {
           'No se puede cerrar una fecha que todavía no ha ocurrido.'
         );
       }
+      await client.query('SELECT operational_day_lock_149($1,$2::date,true)', [auth.tenantId,data.operationalDate]);
       const existing = await repository.dayClosure(
         client, auth.tenantId, data.operationalDate, true
       );
@@ -259,6 +299,16 @@ export async function closeDay(req: Request) {
         // La foto conserva lo que había al cerrar, aunque después se reabra.
         summary: { ...activity, blockers }
       });
+      // La primera fecha todavía no tiene una fila que bloquear. El UPSERT
+      // solo puede actualizar una reapertura explícita; quien pierde la
+      // carrera no sobrescribe el cierre ni audita un segundo éxito.
+      if (!closure) {
+        throw controlled(
+          409,
+          'OPERATIONAL_DAY_ALREADY_CLOSED',
+          `La fecha ${data.operationalDate} ya está cerrada.`
+        );
+      }
       await audit(
         client, auth.tenantId, auth.userId, 'OPERATIONAL_DAY_CLOSED',
         'operational-day', closure.id,
@@ -276,9 +326,9 @@ export async function closeDay(req: Request) {
 export async function reopenDay(req: Request) {
   const auth = authOf(req);
   const data = dayReopenSchema.parse(req.body);
-  return repository.reconciliationRepository.withTenant(
-    auth.tenantId,
+  return companyDay(req, 'operational-day.reopen',
     async (client) => {
+      await client.query('SELECT operational_day_lock_149($1,$2::date,true)', [auth.tenantId,data.operationalDate]);
       const existing = await repository.dayClosure(
         client, auth.tenantId, data.operationalDate, true
       );
@@ -315,8 +365,7 @@ export async function reopenDay(req: Request) {
 export async function dayHistory(req: Request) {
   const auth = authOf(req);
   const query = dayHistorySchema.parse(req.query);
-  return repository.reconciliationRepository.withTenant(
-    auth.tenantId,
+  return companyDay(req, 'reconciliation.view',
     (client) => repository.closedDays(client, {
       tenantId: auth.tenantId,
       limit: query.limit

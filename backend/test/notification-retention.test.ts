@@ -34,8 +34,18 @@ test('la bandeja conserva 100 avisos por persona', () => {
 
 test('el envío mantiene el límite sin depender de una tarea aparte', () => {
   const channel = read('src/modules/notifications/notification-channel.ts');
-  assert.match(channel, /prune_notifications_075/);
+  // La poda es una sola autoridad: `prune_notifications_075`, corregida en la
+  // 151 (auditoría 13.4) para no borrar avisos con entregas push
+  // pendientes, en proceso o con reintentos.
+  assert.match(channel, /await pruneInbox\(client, event\.tenant_id, recipientId\)/);
+  assert.match(channel, /SELECT prune_notifications_075\(\$1, \$2, \$3\)/);
   assert.match(channel, /NOTIFICATION_HISTORY_LIMIT/);
+  const safe = readFileSync(path.join(workspaceRoot, 'database',
+    'algocredito_upgrade_151_notification_prune_push_safe.sql'), 'utf8');
+  assert.match(safe, /ORDER BY ranked\.created_at DESC, ranked\.id DESC/);
+  assert.match(safe, /delivery\.status IN \('PENDING', 'PROCESSING'\)/);
+  assert.match(safe, /delivery\.status = 'FAILED' AND delivery\.attempts < 8/);
+  assert.match(safe, /REVOKE ALL ON FUNCTION prune_notifications_075\(uuid, uuid, integer\) FROM PUBLIC/);
   // Se poda a quien acaba de recibir algo, no a toda la empresa.
   assert.match(channel, /for \(const recipientId of recipients\)/);
 });

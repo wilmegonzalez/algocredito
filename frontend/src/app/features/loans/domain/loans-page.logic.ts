@@ -25,7 +25,7 @@ export const LOAN_STATUS_FILTERS: readonly LoanStatusFilter[] = [
   { label: 'Listos', value: 'READY_FOR_DISBURSEMENT' },
   { label: 'Desembolsados', value: 'DISBURSED' },
   { label: 'Pagados', value: 'PAID' },
-  { label: 'En mora', value: 'DEFAULTED' }
+  { label: 'En mora', value: 'OVERDUE' }
 ];
 
 export function minimumLoanAmount(

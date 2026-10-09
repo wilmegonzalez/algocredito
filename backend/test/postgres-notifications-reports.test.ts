@@ -77,7 +77,9 @@ test('PostgreSQL real validates notification delivery, deduplication, RLS and co
          (id, tenant_id, code, name, permissions, is_system, is_owner)
        VALUES
          ($1,$2,'OWNER','Propietario',ARRAY['*']::text[],true,true),
-         ($3,$2,'COLLECTOR','Cobrador',ARRAY['notifications.view','reports.view']::text[],true,false)`,
+         -- Como el rol Cobrador real: un aviso sobre un préstamo solo llega a
+         -- quien puede ver préstamos (la misma regla que abrirlo).
+         ($3,$2,'COLLECTOR','Cobrador',ARRAY['notifications.view','reports.view','loans.view']::text[],true,false)`,
       [ownerRoleA, tenantA, collectorRoleA]
     );
     await client.query(

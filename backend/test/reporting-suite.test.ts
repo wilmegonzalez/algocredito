@@ -101,7 +101,8 @@ test('all report datasets bind tenant, filters, pagination and branch scope', as
   }
   assert.equal(calls.length, REPORT_CODES.length);
   for (const call of calls) {
-    assert.equal(call.params.length, 14);
+    assert.equal(call.params.length, 15);
+    assert.equal(call.params[14], false, 'sin permiso de archivo no se leen clientes archivados');
     assert.equal(call.params[0], '11111111-1111-4111-8111-111111111111');
     assert.equal(call.params[12], 25);
     assert.equal(call.params[13], 25);

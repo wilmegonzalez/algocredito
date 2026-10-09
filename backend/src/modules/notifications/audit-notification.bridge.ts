@@ -30,7 +30,9 @@ export async function enqueueNotificationFromAudit(
       aggregateId: entityId,
       actorUserId,
       title: 'Pago recibido',
-      body: `Se confirmó un pago${amountText(metadata) ? ` de ${amountText(metadata)}` : ''}.`,
+      // Un abono a capital no es un pago de cuota: el aviso lo nombra.
+      body: `Se confirmó ${action === 'PRINCIPAL_PREPAYMENT' ? 'un abono a capital' : 'un pago'}`
+        + `${amountText(metadata) ? ` de ${amountText(metadata)}` : ''}.`,
       resourceType: 'payment',
       resourceId: entityId,
       actionUrl: '/pagos',

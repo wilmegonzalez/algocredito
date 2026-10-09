@@ -1,0 +1,80 @@
+import { test,expect } from '@playwright/test';
+
+test('MFA wrong enrollment code keeps session/cookie and permits correct retry',async({page,context,request})=> {
+  const fixture=await (await request.get('/__passkey-test/fixture')).json() as {username:string;password:string};
+  await request.post('/__passkey-test/control',{data:{operation:'reset-mfa'}});
+  await page.goto('/acceso');
+  await page.locator('input[name=identifier]').fill(fixture.username);
+  await page.locator('input[name=password]').fill(fixture.password);
+  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  await expect(page).not.toHaveURL(/acceso/);
+  await page.goto('/perfil');await page.getByRole('button',{name:'Segundo factor'}).click();
+  const card=page.locator('app-profile-mfa-card');
+  await card.locator('input[name=mfaStartPassword]').fill(fixture.password);
+  await card.getByRole('button',{name:'Activar autenticación multifactor'}).click();
+  await expect(card.locator('input[name=mfaConfirmCode]')).toBeVisible();
+  const before=(await context.cookies()).find(c=>c.name==='algocredito_refresh');
+  expect(Boolean(before)).toBe(true);
+  expect(before?.httpOnly).toBe(true);
+  const requests:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/api/auth/'))requests.push(new URL(r.url()).pathname);});
+  const correct=(await (await request.get('/__passkey-test/enrollment-code')).json()).code as string;
+  const wrong=correct==='000000'?'111111':'000000';
+  await card.locator('input[name=mfaConfirmCode]').fill(wrong);
+  const rejected=page.waitForResponse(r=>r.url().endsWith('/mfa/enrollment/confirm'));
+  await card.getByRole('button',{name:'Confirmar activación'}).click();
+  await page.getByRole('alertdialog').getByRole('button',{name:'Activar',exact:true}).click();
+  expect((await rejected).status()).toBe(401);
+  await expect(card.locator('.form-error')).toContainText('Código incorrecto');
+  await expect(page).toHaveURL(/perfil/);
+  const after=(await context.cookies()).find(c=>c.name==='algocredito_refresh');
+  expect(Boolean(after)).toBe(true);
+  expect(after?.httpOnly).toBe(true);
+  expect(after?.value===before?.value).toBe(true);
+  expect(requests.filter(p=>p.endsWith('/mfa/enrollment/confirm'))).toHaveLength(1);
+  expect(requests.filter(p=>p.endsWith('/refresh'))).toHaveLength(0);
+  const code=(await (await request.get('/__passkey-test/enrollment-code')).json()).code;
+  await card.locator('input[name=mfaConfirmCode]').fill(code);
+  await card.getByRole('button',{name:'Confirmar activación'}).click();
+  await page.getByRole('alertdialog').getByRole('button',{name:'Activar',exact:true}).click();
+  await expect(card).toContainText('Guarda tus códigos ahora');
+  await expect(page).toHaveURL(/perfil/);
+  await request.post('/__passkey-test/control',{data:{operation:'restore-mfa'}});
+});
+
+
+test('real five minute access expiration refreshes once; expired principal session logs out once',async({page,request})=> {
+  test.setTimeout(420000);
+  const fixture=await (await request.get('/__passkey-test/fixture')).json() as {username:string;password:string};
+  await page.goto('/acceso');
+  await page.locator('input[name=identifier]').fill(fixture.username);
+  await page.locator('input[name=password]').fill(fixture.password);
+  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  const code=(await (await request.get('/__passkey-test/totp')).json()).code;
+  await page.locator('input[autocomplete=one-time-code]').fill(code);
+  await page.getByRole('button',{name:/Verificar|Confirmar/}).click();
+  await expect(page).not.toHaveURL(/acceso/);
+  await page.goto('/perfil');await page.getByRole('button',{name:'Segundo factor'}).click();
+  const responses:{path:string;status:number}[]=[];
+  page.on('response',r=>{if(r.url().includes('/api/auth/'))responses.push({path:new URL(r.url()).pathname,status:r.status()});});
+  await page.waitForTimeout(305000);
+  await expect(page).toHaveURL(/perfil/);
+  // Notification polling (30 s) can renew once near access expiry. Reload
+  // then performs its own legitimate startup rotation; count them separately.
+  expect(responses.filter(r=>r.path.endsWith('/refresh')).length).toBeLessThanOrEqual(1);
+  expect(responses.some(r=>r.status===429)).toBe(false);
+  responses.length=0;
+  await page.reload();await page.getByRole('button',{name:'Segundo factor'}).click();
+  await expect(page.locator('app-profile-passkeys-card')).toBeVisible();
+  await expect(page).toHaveURL(/perfil/);
+  expect(responses.filter(r=>r.path.endsWith('/refresh'))).toHaveLength(1);
+  expect(responses.some(r=>r.status===429)).toBe(false);
+  await request.post('/__passkey-test/control',{data:{operation:'expire-session'}});
+  responses.length=0;
+  await page.reload();await expect(page).toHaveURL(/acceso/);
+  expect(responses.filter(r=>r.path.endsWith('/refresh'))).toHaveLength(1);
+  expect(responses.filter(r=>r.path.endsWith('/refresh'))[0].status).toBe(401);
+  await page.waitForTimeout(1000);
+  expect(responses.filter(r=>r.path.endsWith('/refresh'))).toHaveLength(1);
+  await request.post('/__passkey-test/control',{data:{operation:'restore-mfa'}});
+});

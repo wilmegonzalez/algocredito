@@ -43,3 +43,20 @@ app_baseline_schema_checksum() {
     | sed '/^\\restrict /d; /^\\unrestrict /d' \
     | sha256sum | cut -d' ' -f1
 }
+
+# Comprueba el artefacto de un baseline antes de usarlo (DEPLOY-02). Vale el
+# publicado, cuyo SHA-256 versionado (`<artefacto>.sha256`) coincide, o uno
+# reconstruido por `regenerate-baseline.sh --install`: ese script solo deja
+# el artefacto y su sello `<artefacto>.regenerated.sha256` después de
+# comprobar que su huella de esquema y de datos es la registrada, y el sello
+# tiene que coincidir con el archivo.
+app_baseline_artifact_verified() {
+  local directory="$1" artifact="$2"
+  [[ -s "$directory/$artifact" ]] || return 1
+  if [[ -f "$directory/$artifact.sha256" ]] \
+    && (cd "$directory" && sha256sum --check --status "$artifact.sha256" 2>/dev/null); then
+    return 0
+  fi
+  [[ -f "$directory/$artifact.regenerated.sha256" ]] \
+    && (cd "$directory" && sha256sum --check --status "$artifact.regenerated.sha256" 2>/dev/null)
+}

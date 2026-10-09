@@ -1,4 +1,6 @@
 import type { Request } from 'express';
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import {
   assignedPortfolioOnly,
   authOf
@@ -36,6 +38,10 @@ export async function entityTimeline(req: Request) {
   });
   const query = timelineQuerySchema.parse(req.query);
   const assignedOnly = assignedPortfolioOnly(req);
+  const canViewLoans = hasPermission(auth, 'loans.view');
+  if (!hasPermission(auth, params.entityKind === 'CLIENT' ? 'clients.view' : 'loans.view')) {
+    throw controlled(403, 'TIMELINE_FORBIDDEN', 'No tienes permiso para consultar este expediente.');
+  }
 
   return repository.withTenant(auth.tenantId, async (client) => {
     const scope = await resolveScope(client, {
@@ -43,7 +49,8 @@ export async function entityTimeline(req: Request) {
       entityKind: params.entityKind,
       entityId: params.entityId,
       assignedOnly,
-      userId: auth.userId
+      userId: auth.userId,
+      canReadArchivedClients: canReadArchivedClients(auth.permissions)
     });
     if (!scope) {
       throw controlled(
@@ -56,7 +63,12 @@ export async function entityTimeline(req: Request) {
       tenantId: auth.tenantId,
       clientId: scope.clientId,
       loanId: scope.loanId,
-      limit: query.limit
+      limit: query.limit,
+      assignedOnly,
+      userId: auth.userId,
+      canViewLoans,
+      canViewClientDocuments: hasPermission(auth, 'clients.documents.view'),
+      canViewCollections: hasPermission(auth, 'collections.view')
     });
     return {
       entityKind: params.entityKind,

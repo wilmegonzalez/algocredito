@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 work = Path(os.environ['OPS_RESTORE_WORK'])
 root = Path(os.environ['OPS_RESTORE_ROOT'])
 port = os.environ['OPS_RESTORE_PORT']
+expected_schema = json.loads((root / 'database/algocredito_baseline.json').read_text())['baselineVersion']
 assert str(work).startswith('/tmp/algocredito-restore-runtime.')
 
 
@@ -50,15 +51,23 @@ assert parsed.hostname == '127.0.0.1' and str(parsed.port) == port
 assert parsed.path.startswith('/algocredito_restore_test_')
 actual = json.loads(sql(target, inventory))
 assert actual == json.loads((work / 'expected.json').read_text()), (actual, 'restore differs from source')
-assert actual['schema'] == 145 and actual['tables'] > 100 and actual['plans'] >= 5
+assert actual['schema'] == expected_schema and actual['tables'] > 100 and actual['plans'] >= 5
 critical = "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN ('organizations','users','memberships','branches','clients','loans','payments','subscriptions','audit_logs','accounting_events')"
 assert sql(target, critical) == '10'
 # Existing baseline intentionally preserves this v026 NOT VALID foreign key.
 # Do not mutate an immutable migration or pretend every constraint was validated.
 assert actual['unvalidated'] == ['loans_workout_fk'], actual['unvalidated']
 assert sql(target, "SELECT count(*) FROM loans l LEFT JOIN loan_workouts w ON w.tenant_id=l.tenant_id AND w.id=l.workout_id WHERE l.workout_id IS NOT NULL AND w.id IS NULL") == '0'
-subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1',
-                '-f', str(root / 'database/algocredito_verify_145_internal_full_plan.sql')], check=True)
+# Un verify histórico que inserta fixtures propios puede requerir el modelo
+# de su época (026 antecede policy_version_id NOT NULL). La equivalencia del
+# catálogo/constraints/RLS se verifica arriba; aquí se ejecuta el verify del
+# schema restaurado y se conserva la prueba previa del plan interno.
+current_verifiers = sorted((root / 'database').glob(f'algocredito_verify_{expected_schema:03d}_*.sql'))
+assert len(current_verifiers) == 1, current_verifiers
+verifiers = {root / 'database/algocredito_verify_145_internal_full_plan.sql', *current_verifiers}
+for verifier in sorted(verifiers):
+    subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1',
+                    '-f', str(verifier)], check=True, stdout=subprocess.DEVNULL)
 assert sql(target, "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tableowner <> 'restore_tester'") == '0'
 subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1', '-v', 'app_role=restore_runtime',
                 '-f', str(root / 'deployment/scripts/lib/runtime-privileges.sql')], check=True, stdout=subprocess.DEVNULL)
@@ -69,7 +78,7 @@ assert actual['organizations'] == 1 and actual['branches'] >= 1
 visible = sql(runtime, "BEGIN; SELECT set_config('app.tenant_id','00000000-0000-4000-8000-000000000001',true); SELECT count(*) FROM branches; ROLLBACK").splitlines()[-1]
 assert visible == str(actual['branches']), (visible, actual['branches'])
 assert sql(runtime, "BEGIN; SELECT set_config('app.tenant_id','00000000-0000-4000-8000-000000000002',true); SELECT count(*) FROM branches; ROLLBACK").splitlines()[-1] == '0'
-assert sql(runtime, 'SELECT max(version) FROM schema_migrations') == '145'
+assert sql(runtime, 'SELECT max(version) FROM schema_migrations') == str(expected_schema)
 assert sql(runtime, "SELECT count(*) FROM pg_sequences WHERE schemaname='public' AND NOT (has_sequence_privilege(format('%I.%I',schemaname,sequencename),'USAGE') AND has_sequence_privilege(format('%I.%I',schemaname,sequencename),'SELECT'))") == '0'
 actual['runtimeConnected'] = True
 (work / 'verified.json').write_text(json.dumps(actual))

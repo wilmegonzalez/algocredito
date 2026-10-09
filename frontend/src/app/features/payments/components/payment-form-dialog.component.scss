@@ -7,6 +7,13 @@
 .payment-types button strong, .strategy-options button strong { color: var(--text-accent-strong); font-size: 13px; }
 .payment-types button small, .strategy-options button small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
 .payment-types button.active, .strategy-options button.active { border-color: var(--border-accent-muted); background: var(--bg-accent-subtle); box-shadow: 0 0 0 2px rgba(50, 154, 94, .08); }
+.amount-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.amount-options-title { grid-column: 1 / -1; color: var(--text-neutral-strong); font-size: 13px; font-weight: 800; }
+.amount-options button, .amount-option { min-width: 0; border: 1px solid var(--border-neutral-border); background: var(--bg-accent-surface); border-radius: 11px; padding: 10px 12px; text-align: left; cursor: pointer; display: grid; gap: 4px; color: var(--text-neutral-strong); }
+.amount-options button strong, .amount-option strong { color: var(--text-accent-strong); font-size: 13px; }
+.amount-options button small { color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
+.amount-option select { min-height: 30px; font-size: 12px; }
+.amount-options button.active, .amount-option.active { border-color: var(--border-accent-muted); background: var(--bg-accent-subtle); box-shadow: 0 0 0 2px rgba(50, 154, 94, .08); }
 .installment-due { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 13px; border: 1px solid var(--border-neutral-border); background: var(--bg-accent-surface); border-radius: 11px; }
 .installment-due > div { display: grid; gap: 3px; }
 .installment-due small, .capital-summary small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 800; }

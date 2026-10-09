@@ -120,7 +120,8 @@ export async function getHistory(req: Request) {
         auth.tenantId,
         organization.operationalDate,
         query.months,
-        query.currency
+        query.currency,
+        { assignedOnly: assignedPortfolioOnly(req), userId: auth.userId }
       );
       return {
         operationalDate: organization.operationalDate,

@@ -21,7 +21,7 @@ import {
   newManualLine,
   type ManualLineDraft
 } from '../domain/accounting-ledger.logic';
-import type { ManualEntry } from '../models/accounting.models';
+import type { ManualEntry, ManualReversalRequest } from '../models/accounting.models';
 
 /**
  * Asientos manuales y saldos de apertura (139). Una persona prepara el
@@ -48,6 +48,8 @@ export class ManualJournalComponent implements OnInit {
   readonly statusLabel = manualEntryStatusLabel;
 
   readonly entries = signal<ManualEntry[]>([]);
+  /** Reversiones pendientes, por asiento: las decide otra persona (148). */
+  readonly pendingReversals = signal<Map<string, ManualReversalRequest>>(new Map());
   readonly statusFilter = signal<'' | 'DRAFT' | 'POSTED' | 'CANCELED'>('');
   readonly loading = signal(false);
   readonly error = signal('');
@@ -92,6 +94,7 @@ export class ManualJournalComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set('');
+    this.loadPendingReversals();
     this.api.manualEntries({ status: this.statusFilter() || undefined }).subscribe({
       next: (rows) => { this.entries.set(rows); this.loading.set(false); },
       error: (error: unknown) => {
@@ -99,6 +102,18 @@ export class ManualJournalComponent implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  /** Solicitudes pendientes de reverso; sin ellas la tabla sigue funcionando. */
+  private loadPendingReversals(): void {
+    this.api.manualReversalRequests('PENDING').subscribe({
+      next: (rows) => this.pendingReversals.set(new Map(rows.map((row) => [row.manualEntryId, row]))),
+      error: () => this.pendingReversals.set(new Map())
+    });
+  }
+
+  pendingReversal(entry: ManualEntry): ManualReversalRequest | undefined {
+    return this.pendingReversals().get(entry.id);
   }
 
   isMaker(entry: ManualEntry): boolean {
@@ -225,18 +240,64 @@ export class ManualJournalComponent implements OnInit {
     });
   }
 
+  /**
+   * Pedir el reverso no lo ejecuta: queda pendiente hasta que otra persona lo
+   * apruebe. Entonces se crea el asiento con las líneas invertidas.
+   */
   async reverse(entry: ManualEntry): Promise<void> {
     if (!this.canPost) return;
     const reason = await this.confirmation.askReason({
-      title: `Reversar asiento Nº ${entry.entryNumber}`,
-      message: 'Se crea un asiento con las líneas invertidas, enlazado al original. El original no cambia.',
-      confirmLabel: 'Reversar', tone: 'danger',
+      title: `Solicitar reversión del asiento Nº ${entry.entryNumber}`,
+      message: 'La reversión la aprueba otra persona. Al aprobarse se crea un asiento con las líneas invertidas, enlazado al original; el original no cambia.',
+      confirmLabel: 'Solicitar reversión', tone: 'danger',
       reason: { label: 'Motivo del reverso', minLength: 3, maxLength: 500 }
     });
     if (!reason) return;
-    this.api.reverseManualEntry(entry.id, reason).subscribe({
-      next: () => { this.toast.success('Asiento reversado.'); this.load(); },
-      error: (error: unknown) => this.error.set(apiErrorMessage(error, 'No fue posible reversar el asiento.'))
+    this.api.requestManualReversal(entry.id, reason).subscribe({
+      next: () => { this.toast.success('Reversión solicitada: la aprueba otra persona.'); this.load(); },
+      error: (error: unknown) => {
+        // Se recarga primero: `load` limpia el aviso, que debe quedar a la vista.
+        this.load();
+        this.error.set(apiErrorMessage(error, 'No fue posible solicitar la reversión.'));
+      }
+    });
+  }
+
+  async approveReversal(entry: ManualEntry, request: ManualReversalRequest): Promise<void> {
+    if (!this.canPost || !request.canDecide) return;
+    const confirmed = await this.confirmation.ask({
+      title: `Aprobar reversión del asiento Nº ${entry.entryNumber}`,
+      message: `Solicitada por ${request.requestedBy}: ${request.reason}`,
+      detail: 'Se crea ahora el asiento con las líneas invertidas, enlazado al original.',
+      confirmLabel: 'Aprobar y reversar', tone: 'danger'
+    });
+    if (!confirmed) return;
+    this.api.approveManualReversal(request.id).subscribe({
+      next: () => { this.toast.success('Reversión aprobada: asiento reversado.'); this.load(); },
+      error: (error: unknown) => {
+        // Se recarga primero: `load` limpia el aviso, que debe quedar a la vista.
+        this.load();
+        this.error.set(apiErrorMessage(error, 'No fue posible aprobar la reversión.'));
+      }
+    });
+  }
+
+  async rejectReversal(entry: ManualEntry, request: ManualReversalRequest): Promise<void> {
+    if (!this.canPost || !request.canDecide) return;
+    const reason = await this.confirmation.askReason({
+      title: `Rechazar reversión del asiento Nº ${entry.entryNumber}`,
+      message: `Solicitada por ${request.requestedBy}: ${request.reason}. El asiento no cambia.`,
+      confirmLabel: 'Rechazar reversión',
+      reason: { label: 'Motivo del rechazo', minLength: 3, maxLength: 500 }
+    });
+    if (!reason) return;
+    this.api.rejectManualReversal(request.id, reason).subscribe({
+      next: () => { this.toast.success('Reversión rechazada.'); this.load(); },
+      error: (error: unknown) => {
+        // Se recarga primero: `load` limpia el aviso, que debe quedar a la vista.
+        this.load();
+        this.error.set(apiErrorMessage(error, 'No fue posible rechazar la reversión.'));
+      }
     });
   }
 }

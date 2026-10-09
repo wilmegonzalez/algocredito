@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import type { NgForm } from '@angular/forms';
 import type { AuditLog } from '../../security/models/security.models';
 import type { LoanDetail } from '../models/loans.models';
@@ -162,5 +163,33 @@ describe('componentes del detalle de préstamo', () => {
 
     expect(reason).toBe('Versión reemplazada');
     expect(component.target.id).toBe('contract-1');
+  });
+
+  it('a quien creó la solicitud no le ofrece aprobar ni rechazar; a otro revisor sí', () => {
+    TestBed.configureTestingModule({
+      imports: [LoanDetailHeaderComponent],
+      providers: [provideRouter([])]
+    });
+    const mount = (awaitingOtherReviewer: boolean) => {
+      const fixture = TestBed.createComponent(LoanDetailHeaderComponent);
+      fixture.componentRef.setInput('loan', { ...loanFixture(), status: 'PENDING_APPROVAL' });
+      fixture.componentRef.setInput('canApprove', !awaitingOtherReviewer);
+      fixture.componentRef.setInput('awaitingOtherReviewer', awaitingOtherReviewer);
+      fixture.componentRef.setInput('reviewable', true);
+      fixture.componentRef.setInput('approvable', true);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const buttons = [...element.querySelectorAll('button')].map((button) => button.textContent?.trim());
+      return { buttons, text: element.textContent ?? '' };
+    };
+
+    const own = mount(true);
+    expect(own.buttons).not.toContain('Aprobar crédito');
+    expect(own.buttons).not.toContain('Rechazar');
+    expect(own.text).toContain('Requiere revisión por otro usuario');
+
+    const other = mount(false);
+    expect(other.buttons).toContain('Aprobar crédito');
+    expect(other.buttons).toContain('Rechazar');
   });
 });

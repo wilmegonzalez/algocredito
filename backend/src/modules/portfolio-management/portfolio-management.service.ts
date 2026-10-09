@@ -1,3 +1,5 @@
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { csvCell, maskSensitive } from '../exports/export-catalog.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { config } from '../../core/config/environment.js';
@@ -183,10 +185,6 @@ export async function preview(req: Request) {
   );
 }
 
-function csvCell(value: unknown) {
-  return `"${String(value ?? '').replaceAll('"', '""')}"`;
-}
-
 export async function exportCsv(req: Request) {
   const auth = authOf(req);
   const criteria = portfolioCriteriaSchema.parse(req.body);
@@ -226,9 +224,11 @@ export async function exportCsv(req: Request) {
         ['Destino', 'targetName'], ['Provincia', 'province'],
         ['Municipio', 'municipality'], ['Sector', 'sector']
       ] as const;
+      const sensitive = hasPermission(auth, 'sensitive.export');
+      await audit(client, auth.tenantId, auth.userId, 'DATA_EXPORTED', 'export', auth.tenantId, { code: 'PORTFOLIO', rows: rows.length, sensitiveIncluded: sensitive });
       return [
         columns.map(([label]) => csvCell(label)).join(','),
-        ...rows.map((row) => columns.map(([, key]) => csvCell(row[key])).join(','))
+        ...rows.map((row) => columns.map(([, key]) => csvCell(key === 'documentNumber' && !sensitive ? maskSensitive(row[key]) : row[key])).join(','))
       ].join('\n');
     }
   );
@@ -563,7 +563,8 @@ export async function getHistory(req: Request) {
       const rows = await repository.assignmentHistory(
         client,
         auth.tenantId,
-        query
+        query,
+        { assignedOnly: assignedPortfolioOnly(req), userId: auth.userId }
       );
       const total = Number(rows[0]?.total ?? 0);
       return {

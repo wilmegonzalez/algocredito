@@ -40,7 +40,8 @@ export interface AuditActor {
 
 export interface AuditResponse {
   items: AuditLog[];
-  retentionDays: number;
+  /** Meses que la bitácora conserva y consulta (AUD-08.1). */
+  retentionMonths: number;
   pagination: {
     page: number;
     limit: number;

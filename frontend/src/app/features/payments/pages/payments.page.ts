@@ -39,6 +39,13 @@ import { PaymentVoidDialogComponent } from '../components/payment-void-dialog.co
 import { PaymentsOverviewComponent } from '../components/payments-overview.component';
 import { PaymentsApiService } from '../data-access/payments-api.service';
 import {
+  amountForSelection,
+  defaultInstallmentSelection,
+  expectedSettledInstallments,
+  selectionForAmount,
+  type InstallmentSelection
+} from '../domain/payment-installment-selection';
+import {
   PAYMENT_PAGE_SIZE_STORAGE_KEY,
   readPaymentPageSize,
   type PaymentStatusFilter
@@ -147,6 +154,8 @@ export class PaymentsPage implements OnInit {
   collectors: PaymentCollectorOption[] = [];
   selectedLoanDetail: LoanDetail | null = null;
   paymentDueContext: PaymentDueContext | null = null;
+  /** Cuánto cobrar en un pago de cuotas: N cuotas exigibles o monto libre. */
+  installmentSelection: InstallmentSelection = { kind: 'CUSTOM' };
   eligibleCash: EligibleCashSessions | null = null;
   paymentDenominations: Denomination[] = [];
   loadingCashContext = false;
@@ -455,6 +464,7 @@ export class PaymentsPage implements OnInit {
     this.lastPaymentFingerprint = '';
     this.selectedLoanDetail = null;
     this.paymentDueContext = null;
+    this.installmentSelection = { kind: 'CUSTOM' };
     this.eligibleCash = null;
     this.loadingLoanDetail = false;
     this.error = '';
@@ -479,6 +489,18 @@ export class PaymentsPage implements OnInit {
     }
     if (this.paymentPreview?.blockers.length) {
       this.error = this.paymentPreview.blockers[0];
+      return;
+    }
+    // Si el importe elegido ya no completa las cuotas que promete (otro
+    // cobro, una condonación o un cambio de fecha), se actualiza y se pide
+    // revisar antes de confirmar: nunca se registra con una promesa vieja.
+    const expected = this.model.paymentType === 'INSTALLMENT'
+      ? expectedSettledInstallments(this.installmentSelection)
+      : null;
+    if (expected !== null && this.paymentPreview
+      && this.paymentPreview.installmentsSettled < expected) {
+      this.error = 'El importe del préstamo cambió. Revisa el nuevo monto antes de confirmar.';
+      this.refreshDueContext();
       return;
     }
     const loan = this.loans.find((item) => item.id === this.model.loanId);
@@ -545,6 +567,11 @@ export class PaymentsPage implements OnInit {
       },
       error: (error: unknown) => {
         this.error = paymentErrorMessage(error);
+        // El servidor rechazó el cobro por el estado del préstamo: se vuelven
+        // a pedir los importes para que la siguiente confirmación sea sobre
+        // cifras actuales.
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 409 || status === 422) this.refreshDueContext();
       }
     });
   }
@@ -580,6 +607,7 @@ export class PaymentsPage implements OnInit {
       next: ({ loan, due }) => {
         this.selectedLoanDetail = loan;
         this.paymentDueContext = due;
+        this.installmentSelection = defaultInstallmentSelection(due);
         this.setPaymentType(this.model.paymentType);
         this.loadEligibleCash();
       },
@@ -641,36 +669,46 @@ export class PaymentsPage implements OnInit {
     this.model.receivedDenominationLines = [];
     this.model.changeDenominationLines = [];
     const currency = this.selectedCurrency;
-    if (this.model.method === 'CASH') {
-      this.denominationsApi.forCurrency(currency).pipe(
-        takeUntilDestroyed(this.destroyRef)
-      ).subscribe({
-        next: (rows) => {
-          if (currency !== this.selectedCurrency || this.model.method !== 'CASH') return;
-          this.paymentDenominations = rows;
-          this.cdr.detectChanges();
-        },
-        error: () => {
-          if (currency !== this.selectedCurrency || this.model.method !== 'CASH') return;
-          this.error = 'No pudimos consultar los billetes y monedas. Vuelve a seleccionar la forma de pago para reintentar.';
-          this.cdr.detectChanges();
-        }
-      });
-    }
+    const method = this.model.method;
+    const loanId = this.model.loanId;
+    const isCurrentContext = () => currency === this.selectedCurrency
+      && method === this.model.method && loanId === this.model.loanId;
     this.loadingCashContext = true;
-    this.cashApi.eligibleCashSessions(this.selectedCurrency, this.model.method).pipe(
+    this.cashApi.eligibleCashSessions(currency, method).pipe(
+      takeUntilDestroyed(this.destroyRef),
       finalize(() => {
+        if (!isCurrentContext()) return;
         this.loadingCashContext = false;
         this.cdr.detectChanges();
       })
     ).subscribe({
       next: (context) => {
+        if (!isCurrentContext()) return;
         this.eligibleCash = context;
         if (context.items.length === 1 && context.sessionRequired) {
           this.model.cashSessionId = context.items[0].id;
         }
+        // El backend decide si hay Caja física. Un cobro directo sin Caja no
+        // necesita denominaciones ni debe consultar su endpoint deshabilitado.
+        if (method === 'CASH' && context.sessionRequired) {
+          this.denominationsApi.forCurrency(currency).pipe(
+            takeUntilDestroyed(this.destroyRef)
+          ).subscribe({
+            next: (rows) => {
+              if (!isCurrentContext()) return;
+              this.paymentDenominations = rows;
+              this.cdr.detectChanges();
+            },
+            error: () => {
+              if (!isCurrentContext()) return;
+              this.error = 'No pudimos consultar los billetes y monedas. Vuelve a seleccionar la forma de pago para reintentar.';
+              this.cdr.detectChanges();
+            }
+          });
+        }
       },
       error: (error: unknown) => {
+        if (!isCurrentContext()) return;
         this.eligibleCash = null;
         this.error = apiErrorMessage(
           error,
@@ -690,21 +728,69 @@ export class PaymentsPage implements OnInit {
     } else {
       this.model.principalStrategy = 'REDUCE_TERM';
       this.model.amount = null;
+      this.installmentSelection = { kind: 'CUSTOM' };
     }
     this.requestPreview();
   }
   setPrincipalStrategy(strategy: PrincipalPaymentStrategy): void {
     this.model.principalStrategy = strategy;
   }
-  /** El monto cambió: el resumen deja de valer hasta que llegue el nuevo. */
+  /**
+   * El monto cambió: el resumen deja de valer hasta que llegue el nuevo. Un
+   * importe escrito a mano solo sigue contando como «N cuotas» si coincide al
+   * centavo con el del servidor; si no, pasa a monto libre.
+   */
   amountChanged(): void {
+    if (this.model.paymentType === 'INSTALLMENT') {
+      const amount = this.model.amount === null || this.model.amount === undefined
+        ? null : Number(this.model.amount);
+      this.installmentSelection = selectionForAmount(this.paymentDueContext, amount);
+    }
     this.requestPreview();
+  }
+
+  /** Cuota más antigua, varias, todo lo vencido u otro importe. */
+  selectInstallments(selection: InstallmentSelection): void {
+    if (this.model.paymentType !== 'INSTALLMENT') return;
+    this.error = '';
+    this.applyInstallmentSelection(selection);
+  }
+
+  private applyInstallmentSelection(selection: InstallmentSelection): void {
+    this.installmentSelection = selection;
+    this.model.amount = selection.kind === 'INSTALLMENTS'
+      ? amountForSelection(this.paymentDueContext, selection)
+      : null;
+    this.requestPreview();
+  }
+
+  /** Vuelve a pedir los importes exigibles conservando la selección. */
+  refreshDueContext(): void {
+    const loanId = this.model.loanId;
+    if (!loanId) return;
+    const selection = this.installmentSelection;
+    this.paymentsApi.dueContext(loanId).subscribe({
+      next: (due) => {
+        if (this.model.loanId !== loanId) return;
+        this.paymentDueContext = due;
+        if (this.model.paymentType === 'INSTALLMENT' && selection.kind === 'INSTALLMENTS') {
+          const count = Math.min(selection.count, due.installments.length);
+          // Conserva el aviso: quien cobra debe revisar el importe nuevo.
+          this.applyInstallmentSelection(count > 0 ? { kind: 'INSTALLMENTS', count } : { kind: 'CUSTOM' });
+        } else {
+          this.requestPreview();
+        }
+        this.cdr.detectChanges();
+      }
+    });
   }
   collectorModeChanged(): void {
     this.model.collectedByUserId = '';
   }
   usePendingInstallmentAmount(): void {
-    this.model.amount = this.paymentDueContext?.amount ?? null;
+    this.installmentSelection = defaultInstallmentSelection(this.paymentDueContext);
+    this.model.amount = amountForSelection(this.paymentDueContext, this.installmentSelection)
+      ?? this.paymentDueContext?.amount ?? null;
     this.requestPreview();
   }
   get nextInstallment() {

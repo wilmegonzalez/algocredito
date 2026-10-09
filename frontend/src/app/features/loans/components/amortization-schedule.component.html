@@ -125,14 +125,15 @@
                   <th><abbr title="Parte programada que reduce el capital">CAPITAL</abbr></th>
                   <th><abbr title="Interés ordinario programado">INTERÉS</abbr></th>
                   <th><abbr title="Seguro, comisión u otros cargos programados">CARGOS</abbr></th>
-                  <th><abbr title="Penalidad causada según la política del producto y la fecha operativa">MORA CAUSADA</abbr></th>
+                  <th><abbr title="Mora generada por la cuota según la política del producto, incluida la ya cobrada o condonada. Lo que falta cobrar está en «Mora pendiente».">MORA CAUSADA</abbr></th>
                   <th>TOTAL CUOTA</th>
                   <th>PAGADO</th>
                   <th>CAPITAL PAGADO</th>
                   <th>INTERÉS PAGADO</th>
                   <th>MORA PAGADA</th>
                   <th>CARGOS PAGADOS</th>
-                  <th>PENDIENTE</th>
+                  <th><abbr title="Capital, interés y cargos de la cuota que faltan por pagar. No incluye la mora.">PENDIENTE DE CUOTA</abbr></th>
+                  <th><abbr title="Mora que falta por cobrar: causada menos cobrada menos condonada.">MORA PENDIENTE</abbr></th>
                   <th>SALDO CAPITAL</th>
                   <th>ÚLTIMO PAGO</th>
                   <th>DÍAS ATRASO</th>
@@ -199,7 +200,8 @@
                     <td data-label="Interés pagado">{{ money(item.paidInterest) }}</td>
                     <td data-label="Mora pagada">{{ money(item.paidLateFee) }}</td>
                     <td data-label="Cargos pagados">{{ money(item.paidCharges) }}</td>
-                    <td data-label="Pendiente" class="strong-money">{{ money(item.remainingAmount) }}</td>
+                    <td data-label="Pendiente de cuota" class="strong-money">{{ money(item.remainingAmount) }}</td>
+                    <td data-label="Mora pendiente">{{ money(outstandingLateFee(item)) }}</td>
                     <td data-label="Saldo capital">{{ money(item.principalBalanceAfter) }}</td>
                     <td data-label="Último pago">{{ item.lastPaymentAt ? dateTime(item.lastPaymentAt) : '—' }}</td>
                     <td data-label="Días de atraso">
@@ -215,7 +217,7 @@
                   </tr>
                   @if (expanded.has(item.id)) {
                     <tr class="movement-row" [id]="'movements-' + item.id">
-                      <td colspan="19">
+                      <td colspan="20">
                         <div class="movement-list">
                           <h3>Pagos y movimientos de la cuota #{{ item.installmentNumber }}</h3>
                           @for (movement of item.movements; track movement.id) {
@@ -259,6 +261,7 @@
                   <td>{{ total('paidLateFee') }}</td>
                   <td>{{ total('paidCharges') }}</td>
                   <td>{{ total('remainingAmount') }}</td>
+                  <td>{{ total('lateFeeOutstanding') }}</td>
                   <td colspan="4"></td>
                 </tr>
               </tfoot>

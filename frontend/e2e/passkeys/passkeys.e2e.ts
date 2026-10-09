@@ -61,7 +61,7 @@ test('Real Chromium + API + PostgreSQL: enroll UV passkey, passwordless login, r
   await capture(page,'D1-add-first-identity');
   // Un error al teclear se explica y no cierra la sesión.
   await dialog.locator('input[name=identity-password]').fill('contrasena-incorrecta');
-  await dialog.locator('input[name=identity-totp]').fill('000000');
+  await dialog.locator('input[name=totpCode]').fill('000000');
   await dialog.getByRole('button',{name:'Continuar'}).click();
   await expect(dialog).toContainText('La contraseña o el código no son correctos.');
   await expect(dialog.locator('input[name=identity-password]')).toBeEnabled();
@@ -70,7 +70,7 @@ test('Real Chromium + API + PostgreSQL: enroll UV passkey, passwordless login, r
   // Wait for a NEW TOTP period: codes are correctly single use across login and sensitive actions.
   await expect.poll(async()=> (await (await request.get('/__passkey-test/totp')).json()).code,{timeout:35000,intervals:[1000]}).not.toBe(code1);
   const code2=(await (await request.get('/__passkey-test/totp')).json()).code;
-  await dialog.locator('input[name=identity-totp]').fill(code2);
+  await dialog.locator('input[name=totpCode]').fill(code2);
   await dialog.getByRole('button',{name:'Continuar'}).click();
   await expect(dialog.locator('input[name=passkey-name]')).toBeVisible();
   await dialog.locator('input[name=passkey-name]').fill('Browser test key');

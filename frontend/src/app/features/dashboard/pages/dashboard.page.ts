@@ -2,8 +2,8 @@ import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { compactAmount } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
-import { finalize } from 'rxjs';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { finalize, Subscription } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBanknote as Banknote, LucideCircleAlert as CircleAlert,
@@ -56,7 +56,7 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss'
 })
-export class DashboardPage implements OnInit {
+export class DashboardPage implements OnInit, OnDestroy {
   private readonly dashboardApi = inject(DashboardApiService);
   private readonly operationsApi = inject(OperationsApiService);
   private readonly session = inject(SessionService);
@@ -69,6 +69,10 @@ export class DashboardPage implements OnInit {
   };
   loading = true;
   error = '';
+  metricsLoading = false;
+  metricsError = '';
+  pendingError = '';
+  private reads = new Subscription();
   home: HomeData | null = null;
   data: DashboardData | null = null;
   /**
@@ -129,11 +133,20 @@ export class DashboardPage implements OnInit {
   }
 
   ngOnInit(): void { this.load(); }
+  ngOnDestroy(): void { this.reads.unsubscribe(); }
 
   load(): void {
+    this.reads.unsubscribe();
+    this.reads = new Subscription();
+    this.home = null;
+    this.data = null;
+    this.pendingWork = null;
+    this.metricsLoading = false;
+    this.metricsError = '';
+    this.pendingError = '';
     this.loading = true;
     this.error = '';
-    this.dashboardApi.home().pipe(
+    this.reads.add(this.dashboardApi.home().pipe(
       finalize(() => {
         this.loading = false;
         this.cdr.detectChanges();
@@ -145,26 +158,33 @@ export class DashboardPage implements OnInit {
         if (home.functionCode === 'GENERAL') this.loadGeneral();
       },
       error: (error) => { this.error = apiErrorMessage(error, 'Inténtalo nuevamente.'); }
-    });
+    }));
   }
 
   /** Solo la función General necesita el resumen y el centro de tareas. */
   private loadGeneral(): void {
-    this.operationsApi.pendingWork().subscribe({
+    this.reads.add(this.operationsApi.pendingWork().subscribe({
       next: (work) => {
         this.pendingWork = work;
         this.cdr.detectChanges();
       },
-      error: () => { this.pendingWork = null; }
-    });
+      error: (error) => {
+        this.pendingError = apiErrorMessage(error, 'Inténtalo nuevamente.');
+        this.cdr.detectChanges();
+      }
+    }));
     if (!this.canSeeGeneralNumbers) return;
-    this.dashboardApi.dashboard().subscribe({
+    this.metricsLoading = true;
+    this.reads.add(this.dashboardApi.dashboard().pipe(finalize(() => {
+      this.metricsLoading = false;
+      this.cdr.detectChanges();
+    })).subscribe({
       next: (data) => {
         this.data = data;
         this.cdr.detectChanges();
       },
-      error: () => { this.data = null; }
-    });
+      error: (error) => { this.metricsError = apiErrorMessage(error, 'Inténtalo nuevamente.'); }
+    }));
   }
 
   // --- Permisos que gobiernan los bloques generales -------------------------

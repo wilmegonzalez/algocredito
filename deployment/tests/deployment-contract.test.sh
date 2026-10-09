@@ -500,18 +500,18 @@ contains "$SCRIPTS/build-clean-install-backup.sh" "KEEP_DATA_TABLES=(plans curre
 # restauración real las comprueba; sin ellas ninguna empresa inicializaría su
 # contabilidad.
 contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_templates accounting_chart_template_accounts"
-contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_template_roles)"
-contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_roles"
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('accounting_chart_template_roles')"
+contains "$SCRIPTS/build-clean-install-backup.sh" "to_regclass('public.accounting_chart_template_roles')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_chart_template_roles FROM"
 contains "$SCRIPTS/build-clean-install-backup.sh" "accounting_chart_template_roles fiscal_document_types"
-contains "$SCRIPTS/build-clean-install-backup.sh" "FROM fiscal_document_types"
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('fiscal_document_types')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON fiscal_document_types FROM"
 # 144: el catálogo de conservación contable viaja en el baseline, se comprueba
 # al restaurar y el runtime no lo escribe.
 contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes)"
-contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_retention_classes"
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('accounting_retention_classes')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_retention_classes FROM"
-contains "$SCRIPTS/build-clean-install-backup.sh" "FROM accounting_chart_template_accounts"
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('accounting_chart_template_accounts')"
 contains "$SCRIPTS/build-clean-install-backup.sh" 'FROM algoback_plan_mappings WHERE status='"'"'ACTIVE'"'"''
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "INTERNAL_PLATFORM_CURRENT_SECRET"
 before "$UPDATE" 'STAGE="configuracion"' 'STAGE="migraciones"'

@@ -137,6 +137,11 @@ export interface ReportSummaryValue {
   value: string | number | null;
   type: ReportColumnType;
   currency?: string;
+  /**
+   * Concepto estable del backend (p. ej. EXTERNAL_NET en desembolsos). La
+   * pantalla solo presenta: nunca recalcula importes con la página visible.
+   */
+  metric?: string;
 }
 
 export interface ReportPagination {

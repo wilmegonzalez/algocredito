@@ -2,6 +2,8 @@
 # Official backup.sh + restore.sh --test, real PostgreSQL, synthetic data only.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb pg_restore pg_dump psql node python3 sha256sum; do
   command -v "$tool" >/dev/null || { echo "OMITIDA: falta $tool."; exit 0; }
 done
@@ -22,8 +24,15 @@ CREATE ROLE restore_tester LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOBYPASSRLS;
 CREATE DATABASE restore_source OWNER restore_migrator;
 SQL
 SOURCE_URL="postgresql://restore_migrator@127.0.0.1:$PORT/restore_source"
-(cd "$ROOT/database" && sha256sum --check --status algocredito_baseline_v145.backup.sha256)
-pg_restore --exit-on-error --no-owner --no-privileges --dbname="$SOURCE_URL" "$ROOT/database/algocredito_baseline_v145.backup"
+ARTIFACT="$(python3 - "$ROOT/database/algocredito_baseline.json" <<'PY'
+import json,sys
+artifact=json.load(open(sys.argv[1]))['artifact']
+assert artifact.startswith('algocredito_baseline_v') and artifact.endswith('.backup') and '/' not in artifact
+print(artifact)
+PY
+)"
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$SOURCE_URL" "$ROOT/database/$ARTIFACT"
 psql "$SOURCE_URL" -Xq -v ON_ERROR_STOP=1 -v app_role=restore_runtime \
   -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
 psql "$SOURCE_URL" -Xq -v ON_ERROR_STOP=1 <<'SQL'
@@ -55,12 +64,13 @@ exec python3 "$OPS_RESTORE_ROOT/deployment/tests/restore-runtime-check.py" "$@"
 SH
 chmod 700 "$WORK/bin/pg_restore"
 PATH="$WORK/bin:$PATH" bash "$ROOT/deployment/scripts/restore.sh" --test "$DUMP" --env "$WORK/restore.env"
-python3 - "$BACKUP_STATUS_PATH" "$WORK/verified.json" <<'PY'
+python3 - "$BACKUP_STATUS_PATH" "$WORK/verified.json" "$ROOT/database/algocredito_baseline.json" <<'PY'
 import json,sys
 state=json.load(open(sys.argv[1])); proof=json.load(open(sys.argv[2]))
-assert state['lastBackupOk'] is True and state['restoreTestedAt'] and state['restoreTestedSchemaVersion']==145
-assert proof['runtimeConnected'] and proof['schema']==145
-print('PASS restore: schema 145, constraints/RLS/policies/sequences/data/ownership/grants, conexión runtime real')
+expected=json.load(open(sys.argv[3]))['baselineVersion']
+assert state['lastBackupOk'] is True and state['restoreTestedAt'] and state['restoreTestedSchemaVersion']==expected
+assert proof['runtimeConnected'] and proof['schema']==expected
+print(f'PASS restore: schema {expected}, constraints/RLS/policies/sequences/data/ownership/grants, conexión runtime real')
 PY
 [[ "$(psql "$ADMIN" -XAtqc "SELECT count(*) FROM pg_database WHERE datname LIKE 'algocredito_restore_test_%'")" == 0 ]]
 printf 'Fin backup/restore aislado: %s — PASS, base temporal eliminada\n' "$(date -u +%FT%TZ)"

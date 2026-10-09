@@ -153,6 +153,11 @@ export interface PaymentDueContext {
     outstandingAmount: number;
     lateFeeAmount: number;
     settlementAmount: number;
+    /**
+     * Importe para completar las cuotas exigibles hasta esta, en orden. Si
+     * falta, la pantalla no ofrece completar cuotas (no lo suma ella).
+     */
+    cumulativeSettlementAmount?: number;
   }>;
 }
 

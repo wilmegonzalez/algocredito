@@ -1,4 +1,4 @@
-import { createTextPdf } from '../../shared/simple-pdf.js';
+import { createModernPdf } from '../../shared/modern-pdf.js';
 import { config } from '../../core/config/environment.js';
 import {
   minorToMoneyNumber,
@@ -606,7 +606,7 @@ export function amortizationPdf(
       )
     );
   }
-  return createTextPdf(
+  return createModernPdf(
     `${config.APP_DISPLAY_NAME.toUpperCase()} - TABLA DE AMORTIZACION ${data.loan.loanNumber}`,
     lines
   );

@@ -158,12 +158,14 @@ export class CustomersApiService extends ApiClient {
   clientDocumentAvailability(params: {
       documentType: string;
       documentNumber: string;
+      issuingCountry?: string;
       excludeClientId?: string;
     }) {
       const query = new URLSearchParams({
         documentType: params.documentType,
         documentNumber: params.documentNumber
       });
+      if (params.issuingCountry) query.set('issuingCountry', params.issuingCountry);
       if (params.excludeClientId) query.set('excludeClientId', params.excludeClientId);
       return this.http.get<{
         available: boolean;

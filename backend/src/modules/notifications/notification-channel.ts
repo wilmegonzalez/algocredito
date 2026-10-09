@@ -15,6 +15,7 @@ export interface NotificationDelivery {
   id: string;
   tenant_id: string;
   event_type: string;
+  aggregate_id?: string | null;
   actor_user_id: string | null;
   affected_user_id: string | null;
   assigned_user_id: string | null;
@@ -24,6 +25,101 @@ export interface NotificationDelivery {
   resource_id: string | null;
   action_url: string | null;
   metadata: Record<string, unknown>;
+}
+
+/** Permiso para ver el recurso de un aviso: el mismo que exige abrirlo. */
+const RESOURCE_PERMISSION: Readonly<Record<string, string>> = {
+  loan: 'loans.view',
+  client: 'clients.view',
+  payment: 'payments.view',
+  operational_alert: 'organization.view'
+};
+
+/**
+ * Deja solo a quien hoy puede ver el recurso del aviso.
+ *
+ * Los destinatarios salen de la configuración (propietario, ADMIN, gestor
+ * asignado, un rol, un usuario), pero un aviso sobre un cobro, un préstamo o
+ * un cliente cuenta algo de ese recurso: no puede llegar a quien no lo vería
+ * en su pantalla. Se aplican las reglas de siempre, evaluadas al entregar:
+ * - el permiso del dominio (el mismo que exige abrir el aviso);
+ * - la sucursal del recurso (propietario o `branches.view-all`, o asignación
+ *   vigente a esa sucursal);
+ * - la cartera asignada (`portfolio.assigned` o rol COLLECTOR: solo lo suyo).
+ * Los avisos de la propia cuenta (perfil) no dependen de un recurso.
+ */
+async function recipientsWhoCanSee(
+  client: PoolClient,
+  event: NotificationDelivery,
+  recipients: string[]
+): Promise<string[]> {
+  const permission = RESOURCE_PERMISSION[event.resource_type ?? ''];
+  if (!permission) return recipients;
+  let branchId: string | null = null;
+  let assignedTo: string | null = null;
+  let clientId: string | null = null;
+  if (event.resource_type === 'loan' && event.resource_id) {
+    const loan = await client.query(
+      `SELECT servicing_branch_id AS "branchId", assigned_to AS "assignedTo", client_id AS "clientId"
+         FROM loans WHERE tenant_id = $1 AND id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    if (!loan.rowCount) return [];
+    ({ branchId, assignedTo } = loan.rows[0]);
+  } else if (event.resource_type === 'payment' && event.resource_id) {
+    const payment = await client.query(
+      `SELECT payment.collection_branch_id AS "branchId", loan.assigned_to AS "assignedTo"
+         FROM payments payment
+         JOIN loans loan ON loan.tenant_id = payment.tenant_id AND loan.id = payment.loan_id
+        WHERE payment.tenant_id = $1 AND payment.id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    if (!payment.rowCount) return [];
+    ({ branchId, assignedTo } = payment.rows[0]);
+  } else if (event.resource_type === 'client' && event.resource_id) {
+    const owner = await client.query(
+      `SELECT servicing_branch_id AS "branchId", assigned_to AS "assignedTo"
+         FROM clients WHERE tenant_id = $1 AND id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    if (!owner.rowCount) return [];
+    ({ branchId, assignedTo } = owner.rows[0]);
+    clientId = event.resource_id;
+  }
+  const visible = await client.query<{ userId: string }>(
+    `SELECT membership.user_id AS "userId"
+       FROM memberships membership
+       JOIN roles role ON role.tenant_id = membership.tenant_id AND role.id = membership.role_id
+       CROSS JOIN LATERAL (
+         SELECT membership_effective_permissions_058(membership.tenant_id, membership.id) AS permissions
+       ) effective
+      WHERE membership.tenant_id = $1
+        AND membership.user_id = ANY($2::uuid[])
+        AND membership.is_active = true
+        AND ('*' = ANY(effective.permissions) OR $3 = ANY(effective.permissions))
+        AND ($4::uuid IS NULL
+          OR membership.role = 'OWNER'
+          OR '*' = ANY(effective.permissions)
+          OR 'branches.view-all' = ANY(effective.permissions)
+          OR EXISTS (
+            SELECT 1 FROM user_branch_assignments assignment
+              JOIN branches branch
+                ON branch.tenant_id = assignment.tenant_id AND branch.id = assignment.branch_id
+             WHERE assignment.tenant_id = membership.tenant_id
+               AND assignment.user_id = membership.user_id
+               AND assignment.branch_id = $4::uuid
+               AND assignment.revoked_at IS NULL
+               AND branch.status = 'ACTIVE' AND branch.archived_at IS NULL))
+        AND (NOT (role.code = 'COLLECTOR' OR 'portfolio.assigned' = ANY(effective.permissions))
+          OR membership.user_id = $5::uuid
+          OR ($6::uuid IS NOT NULL AND EXISTS (
+            SELECT 1 FROM loans assigned_loan
+             WHERE assigned_loan.tenant_id = membership.tenant_id
+               AND assigned_loan.client_id = $6::uuid
+               AND assigned_loan.assigned_to = membership.user_id)))`,
+    [event.tenant_id, recipients, permission, branchId, assignedTo, clientId]
+  );
+  return visible.rows.map((row) => row.userId);
 }
 
 export interface NotificationChannel {
@@ -81,6 +177,11 @@ export class InAppNotificationChannel implements NotificationChannel {
       }
     }
     if (!recipients.size) return 0;
+    const allowed = new Set(await recipientsWhoCanSee(client, event, [...recipients]));
+    for (const recipientId of [...recipients]) {
+      if (!allowed.has(recipientId)) recipients.delete(recipientId);
+    }
+    if (!recipients.size) return 0;
     const preferences = await client.query(
       `SELECT preference.user_id AS "userId", preference.enabled,
               setting.is_mandatory AS mandatory
@@ -125,13 +226,34 @@ export class InAppNotificationChannel implements NotificationChannel {
     // límite la tabla crece para siempre. Solo se poda a quien acaba de
     // recibir algo, así el coste va con el propio envío.
     for (const recipientId of recipients) {
-      await client.query(
-        'SELECT prune_notifications_075($1, $2, $3)',
-        [event.tenant_id, recipientId, NOTIFICATION_HISTORY_LIMIT]
-      );
+      await pruneInbox(client, event.tenant_id, recipientId);
     }
     return inserted.rowCount ?? 0;
   }
+}
+
+/**
+ * Poda la bandeja de una persona a sus NOTIFICATION_HISTORY_LIMIT avisos más
+ * recientes sin perder entregas push.
+ *
+ * La regla vive en una sola autoridad, la función de base
+ * `prune_notifications_075` (corregida en la 151, auditoría 13.4): los más
+ * recientes por fecha e id, salvo avisos con una entrega push PENDING,
+ * PROCESSING o FAILED con intentos por delante, que la clave en cascada de la
+ * entrega borraría. Esos quedan por encima del límite hasta que su entrega
+ * termine o venza (NOTIFICATION_PUSH_TTL_DAYS) y la siguiente poda los libera.
+ * Corre en la transacción del envío, con la RLS de la empresa.
+ */
+export async function pruneInbox(
+  client: PoolClient,
+  tenantId: string,
+  recipientId: string
+): Promise<number> {
+  const result = await client.query<{ removed: number }>(
+    'SELECT prune_notifications_075($1, $2, $3) AS removed',
+    [tenantId, recipientId, NOTIFICATION_HISTORY_LIMIT]
+  );
+  return Number(result.rows[0]?.removed ?? 0);
 }
 
 /**

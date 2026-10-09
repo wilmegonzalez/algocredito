@@ -373,7 +373,7 @@ export class AuditPage implements OnInit {
    * moneda invita a confundirlo con el número de cuotas de al lado.
    * `2026-09-04T02:14:04.221Z` tampoco es una fecha para nadie.
    */
-  metadataValue(value: unknown, key = ''): string {
+  metadataValue(value: unknown, key = '', currency = this.currency): string {
     /*
      * Un identificador de sucursal se puede resolver: la respuesta ya trae la
      * lista. Enseñar el nombre cuesta lo mismo que enseñar el UUID y se
@@ -386,7 +386,7 @@ export class AuditPage implements OnInit {
     if (typeof value === 'number' && this.MONEY_KEYS.test(key)) {
       // Los importes en unidades menores llevan el sufijo en su nombre.
       const pesos = /minor$/i.test(key) ? value / 100 : value;
-      return money(pesos, this.currency);
+      return money(pesos, currency);
     }
     if (typeof value === 'number' && this.RATE_KEYS.test(key)) {
       return `${value}%`;
@@ -406,6 +406,17 @@ export class AuditPage implements OnInit {
     }
     if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return this.dateTime(value);
     return null;
+  }
+
+  /**
+   * La moneda en la que se leen los importes de un evento: la de su hecho
+   * cuando el evento la registra. Un préstamo en dólares de una empresa en
+   * pesos no es «RD$». Los eventos anteriores sin moneda conservan la de la
+   * empresa, como antes; la auditoría no se reescribe.
+   */
+  eventCurrency(item: AuditLog): string {
+    const currency = item.metadata?.['currency'];
+    return typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? currency : this.currency;
   }
 
   private get currency(): string {

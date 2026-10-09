@@ -107,6 +107,7 @@ export const EXPORT_CATALOG: ExportDefinition[] = [
       { key: 'installmentNumber', label: 'Cuota' },
       { key: 'dueDate', label: 'Vencimiento' },
       { key: 'daysOverdue', label: 'Días de mora' },
+      { key: 'currency', label: 'Moneda' },
       { key: 'totalAmount', label: 'Importe' },
       { key: 'paidAmount', label: 'Pagado' },
       { key: 'pendingAmount', label: 'Pendiente' }
@@ -122,6 +123,7 @@ export const EXPORT_CATALOG: ExportDefinition[] = [
       { key: 'loanNumber', label: 'Préstamo' },
       { key: 'clientName', label: 'Cliente' },
       { key: 'branchName', label: 'Sucursal' },
+      { key: 'currency', label: 'Moneda' },
       { key: 'promisedAmount', label: 'Monto prometido' },
       { key: 'promisedDate', label: 'Fecha prometida' },
       { key: 'status', label: 'Estado' },
@@ -175,6 +177,7 @@ export const EXPORT_CATALOG: ExportDefinition[] = [
       { key: 'severity', label: 'Severidad' },
       { key: 'loanNumber', label: 'Préstamo' },
       { key: 'clientName', label: 'Cliente' },
+      { key: 'currency', label: 'Moneda' },
       { key: 'expectedAmount', label: 'Esperado' },
       { key: 'foundAmount', label: 'Encontrado' },
       { key: 'differenceAmount', label: 'Diferencia' },
@@ -221,26 +224,44 @@ export function maskSensitive(value: unknown): string {
  *
  * El escape del `=`, `+`, `-` y `@` iniciales evita que una celda se
  * interprete como fórmula al abrir el archivo — un texto guardado por un
- * usuario no debe poder ejecutar nada en la hoja de quien lo abre.
+ * usuario no debe poder ejecutar nada en la hoja de quien lo abre. Una cifra
+ * (también una diferencia negativa) se escribe tal cual (`csvReportCell`):
+ * antes `-50.50` salía como el texto `'-50.50`.
  */
 export function toCsv(
   columns: ExportColumn[],
   rows: Record<string, unknown>[],
   canExportSensitive: boolean
 ): string {
-  const cell = (value: unknown): string => {
+  const header = columns.map((column) => csvCell(column.label)).join(';');
+  const body = rows.map((row) => columns.map((column) => {
+    const raw = row[column.key];
+    return csvReportCell(
+      column.sensitive && !canExportSensitive ? maskSensitive(raw) : raw
+    );
+  }).join(';'));
+  return `﻿${[header, ...body].join('\n')}`;
+}
+
+export function csvCell(value: unknown): string {
     let text = typeof value === 'object' && value !== null
       ? JSON.stringify(value)
       : String(value ?? '');
     if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return `"${text.replaceAll('"', '""')}"`;
-  };
-  const header = columns.map((column) => cell(column.label)).join(';');
-  const body = rows.map((row) => columns.map((column) => {
-    const raw = row[column.key];
-    return cell(
-      column.sensitive && !canExportSensitive ? maskSensitive(raw) : raw
-    );
-  }).join(';'));
-  return `﻿${[header, ...body].join('\n')}`;
+}
+
+/**
+ * Celda de un reporte que mezcla textos y cifras.
+ *
+ * Una cifra (también un neto o faltante negativo) se escribe tal cual; todo lo
+ * demás pasa por `csvCell` y su neutralización de fórmulas. Así `-1000.50`
+ * sigue siendo un número y `-SUM(A1:A2)` no llega a ejecutarse.
+ */
+export function csvReportCell(value: unknown): string {
+  const text = String(value ?? '');
+  if (typeof value === 'number' || /^-?\d+(\.\d+)?$/.test(text)) {
+    return `"${text}"`;
+  }
+  return csvCell(value);
 }

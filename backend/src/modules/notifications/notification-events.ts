@@ -103,6 +103,31 @@ export const NOTIFICATION_EVENT_CATALOG: Array<{
   { eventType: 'OPERATIONAL_ALERT', label: 'Alerta operativa', description: 'Alertas relevantes detectadas por los controles de operación.', defaultAudiences: [{ type: 'OWNER' }, { type: 'ADMIN' }] }
 ];
 
+/**
+ * Lo único de la metadata que viaja con una notificación.
+ *
+ * El aviso nace de la auditoría, pero no es la auditoría: la metadata de un
+ * cobro lleva la ubicación exacta, la clave de idempotencia, el dispositivo y
+ * la caja, y la de un rol la lista de permisos. Nada de eso hace falta para
+ * avisar ni para navegar, y la ubicación exacta exige un permiso propio
+ * (`geolocation.exact.view`). Se guarda y se devuelve solo esta lista.
+ */
+export const NOTIFICATION_METADATA_KEYS = [
+  'loanId', 'amount', 'currency', 'paymentType', 'action', 'newStatus',
+  // Sin `outstandingAmount`: el saldo encolado deja de ser cierto en cuanto
+  // llega un pago, y el aviso no recalcula saldos.
+  'severity', 'alertCode', 'installmentId', 'dueDate',
+  'promiseId', 'promisedDate', 'collectionActionId', 'nextFollowUpDate'
+] as const;
+
+export function notificationMetadata(source: unknown): Record<string, unknown> {
+  if (!source || typeof source !== 'object') return {};
+  const record = source as Record<string, unknown>;
+  return Object.fromEntries(NOTIFICATION_METADATA_KEYS
+    .filter((key) => record[key] !== undefined)
+    .map((key) => [key, record[key]]));
+}
+
 export interface NotificationEvent {
   tenantId: string;
   eventType: NotificationEventType;
@@ -149,7 +174,7 @@ export async function enqueueNotificationEvent(
       event.resourceType?.slice(0, 40) ?? null,
       event.resourceId ?? null,
       event.actionUrl?.slice(0, 300) ?? null,
-      JSON.stringify(event.metadata ?? {}),
+      JSON.stringify(notificationMetadata(event.metadata)),
       event.deduplicationKey.slice(0, 240)
     ]
   );

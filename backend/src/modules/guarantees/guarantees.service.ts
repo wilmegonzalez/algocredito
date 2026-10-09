@@ -12,6 +12,7 @@ import {
   validateSecureUpload
 } from '../../shared/secure-file-storage.js';
 import { audit } from '../../shared/utils.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { refreshLoanReadiness } from '../loans/loan-readiness.service.js';
 import { guaranteesRepository as repository } from './guarantees.repository.js';
 import {
@@ -29,21 +30,76 @@ import {
   validationSchema
 } from './guarantees.schemas.js';
 
-async function loanForActor(
+// Reutiliza la autoridad de cartera de préstamos y la privacidad de clientes.
+// Un cambio global debe poder operar TODOS los préstamos activos afectados.
+async function entityForActor(
   client: import('pg').PoolClient,
-  tenantId: string,
-  loanId: string,
-  assignedOnly: boolean,
-  userId: string,
+  req: Parameters<RequestHandler>[0],
+  table: 'guarantors' | 'collateral_assets',
+  id: string,
+  mutation = false,
   lock = false
 ) {
+  const auth = authOf(req);
+  const links = table === 'guarantors' ? 'loan_guarantors' : 'loan_collateral';
+  const key = table === 'guarantors' ? 'guarantor_id' : 'collateral_id';
   const result = await client.query(
-    `SELECT id, client_id AS "clientId", status::text AS status
-     FROM loans
-     WHERE tenant_id=$1 AND id=$2
-       AND ($3::boolean=false OR assigned_to=$4)
-     ${lock ? 'FOR UPDATE' : ''}`,
-    [tenantId, loanId, assignedOnly, userId]
+    `SELECT entity.id, entity.validation_status AS "validationStatus",
+            entity.is_active AS "isActive"
+     FROM ${table} entity
+     JOIN clients customer ON customer.tenant_id=entity.tenant_id AND customer.id=entity.client_id
+     WHERE entity.tenant_id=$1 AND entity.id=$2
+       AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
+       AND (EXISTS (
+         SELECT 1 FROM ${links} link JOIN loans loan
+           ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+         WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
+           AND ($3::boolean=false OR loan.assigned_to=$4)
+       ) OR (($3::boolean=false OR customer.assigned_to=$4) AND NOT EXISTS (
+         SELECT 1 FROM ${links} link WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
+       )))
+       AND ($6::boolean=false OR NOT EXISTS (
+         SELECT 1 FROM ${links} link
+         WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id AND link.is_active=true
+           AND NOT EXISTS (SELECT 1 FROM loans loan
+             WHERE loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+               AND ($3::boolean=false OR loan.assigned_to=$4))
+       ))
+     ${lock ? 'FOR UPDATE OF entity' : ''}`,
+    [auth.tenantId, id, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions), mutation]
+  );
+  return result.rows[0] ?? null;
+}
+
+async function clientForActor(client: import('pg').PoolClient, req: Parameters<RequestHandler>[0], clientId: string) {
+  const auth = authOf(req);
+  const result = await client.query(
+    `SELECT id FROM clients customer WHERE tenant_id=$1 AND id=$2
+       AND ($5::boolean OR (is_archived=false AND is_anonymized=false))
+       AND ($3::boolean=false OR assigned_to=$4 OR EXISTS (
+         SELECT 1 FROM loans loan WHERE loan.tenant_id=customer.tenant_id
+           AND loan.client_id=customer.id AND loan.assigned_to=$4
+       ))`,
+    [auth.tenantId, clientId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions)]
+  );
+  return result.rows[0] ?? null;
+}
+
+async function loanForActor(
+  client: import('pg').PoolClient,
+  req: Parameters<RequestHandler>[0],
+  loanId: string,
+  lock = false
+) {
+  const auth = authOf(req);
+  const result = await client.query(
+    `SELECT loan.id, loan.client_id AS "clientId", loan.status::text AS status
+     FROM loans loan JOIN clients customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
+     WHERE loan.tenant_id=$1 AND loan.id=$2
+       AND ($3::boolean=false OR loan.assigned_to=$4)
+       AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
+     ${lock ? 'FOR UPDATE OF loan' : ''}`,
+    [auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions)]
   );
   return result.rows[0] ?? null;
 }
@@ -52,10 +108,9 @@ export const getLoanGuarantees: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const loanId = uuid.parse(req.params.loanId);
-    const assignedOnly = assignedPortfolioOnly(req);
     const response = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedOnly, auth.userId
+        client, req, loanId
       );
       if (!loan) return null;
       const guarantors = await client.query(
@@ -152,13 +207,7 @@ export const postGuarantor: RequestHandler = async (req, res, next) => {
     const clientId = uuid.parse(req.params.clientId);
     const data = guarantorSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
-      const owner = await client.query(
-        `SELECT id FROM clients
-         WHERE tenant_id=$1 AND id=$2
-           AND ($3::boolean=false OR assigned_to=$4)`,
-        [auth.tenantId, clientId, assignedPortfolioOnly(req), auth.userId]
-      );
-      if (!owner.rowCount) return null;
+      if (!await clientForActor(client, req, clientId)) return null;
       const inserted = await client.query(
         `INSERT INTO guarantors (
            tenant_id, client_id, first_name, last_name, document_type,
@@ -201,16 +250,21 @@ export const postLoanGuarantor: RequestHandler = async (req, res, next) => {
     const data = guarantorLinkSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId, true
+        client, req, loanId
       );
       if (!loan) return null;
       const guarantor = await client.query(
         `SELECT id, validation_status
          FROM guarantors
-         WHERE tenant_id=$1 AND id=$2 AND client_id=$3 AND is_active=true`,
+         WHERE tenant_id=$1 AND id=$2 AND client_id=$3 AND is_active=true
+         FOR UPDATE`,
         [auth.tenantId, guarantorId, loan.clientId]
       );
       if (!guarantor.rowCount) return null;
+      // Validación global bloquea primero la persona y después sus préstamos.
+      // Mismo orden: copiar el status vigente y evitar invertir estos locks.
+      const lockedLoan = await loanForActor(client, req, loanId, true);
+      if (!lockedLoan || lockedLoan.clientId !== loan.clientId) return null;
       const link = await client.query(
         `INSERT INTO loan_guarantors (
            tenant_id, loan_id, guarantor_id, relationship_to_client,
@@ -260,13 +314,7 @@ export const postCollateral: RequestHandler = async (req, res, next) => {
       );
     }
     const result = await repository.withTenant(auth.tenantId, async (client) => {
-      const owner = await client.query(
-        `SELECT id FROM clients
-         WHERE tenant_id=$1 AND id=$2
-           AND ($3::boolean=false OR assigned_to=$4)`,
-        [auth.tenantId, clientId, assignedPortfolioOnly(req), auth.userId]
-      );
-      if (!owner.rowCount) return null;
+      if (!await clientForActor(client, req, clientId)) return null;
       if (data.guarantorId) {
         const guarantor = await client.query(
           `SELECT 1 FROM guarantors
@@ -326,7 +374,7 @@ export const postLoanCollateral: RequestHandler = async (req, res, next) => {
     const data = collateralLinkSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const loan = await loanForActor(
-        client, auth.tenantId, loanId, assignedPortfolioOnly(req), auth.userId, true
+        client, req, loanId, true
       );
       if (!loan) return null;
       const asset = await client.query(
@@ -377,13 +425,8 @@ async function validateEntity(
   const id = uuid.parse(req.params.id);
   const data = validationSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async (client) => {
-    const current = await client.query(
-      `SELECT id, validation_status AS "validationStatus"
-       FROM ${entity}
-       WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
-      [auth.tenantId, id]
-    );
-    if (!current.rowCount) return null;
+    const current = await entityForActor(client, req, entity, id, true, true);
+    if (!current) return null;
     await client.query(
       `UPDATE ${entity}
        SET validation_status=$3, validation_notes=$4,
@@ -411,7 +454,7 @@ async function validateEntity(
     await audit(
       client, auth.tenantId, auth.userId,
       `${entityType.toUpperCase()}_VALIDATED`, entityType, id,
-      { previousStatus: current.rows[0].validationStatus, ...data }
+      { previousStatus: current.validationStatus, ...data }
     );
     for (const loan of loanIds.rows) {
       await refreshLoanReadiness(client, auth.tenantId, loan.loan_id, auth.userId);
@@ -461,17 +504,19 @@ export const postGuaranteeDocument: RequestHandler = async (req, res, next) => {
       req.get('X-Original-File-Name') ?? '',
       req.get('content-type') ?? ''
     );
+    const table = metadata.targetType === 'GUARANTOR' ? 'guarantors' : 'collateral_assets';
+    const accessible = await repository.withTenant(auth.tenantId,
+      client => entityForActor(client, req, table, metadata.targetId, true));
+    if (!accessible?.isActive) {
+      res.status(404).json({ message: 'Garante o garantía no encontrada.' });
+      return;
+    }
     const stored = await storeSecureFile(auth.tenantId, file);
     storageKey = stored.storageKey;
     const result = await repository.withTenant(auth.tenantId, async (client) => {
-      const table = metadata.targetType === 'GUARANTOR'
-        ? 'guarantors'
-        : 'collateral_assets';
-      const owner = await client.query(
-        `SELECT id FROM ${table} WHERE tenant_id=$1 AND id=$2 AND is_active=true`,
-        [auth.tenantId, metadata.targetId]
-      );
-      if (!owner.rowCount) return null;
+      // El lock del destino serializa MAX(version)+1 sin otro repositorio.
+      const owner = await entityForActor(client, req, table, metadata.targetId, true, true);
+      if (!owner?.isActive) return null;
       const fileResult = await client.query(
         `INSERT INTO stored_files (
            tenant_id, storage_key, original_name, mime_type, extension,
@@ -543,7 +588,8 @@ export const getGuaranteeDocumentContent: RequestHandler = async (req, res, next
       const file = await client.query(
         `SELECT stored.storage_key AS "storageKey",
                 stored.original_name AS "originalName",
-                stored.mime_type AS "mimeType"
+                stored.mime_type AS "mimeType", document.guarantor_id AS "guarantorId",
+                document.collateral_id AS "collateralId"
          FROM guarantee_documents document
          JOIN stored_files stored
            ON stored.tenant_id=document.tenant_id AND stored.id=document.file_id
@@ -551,6 +597,9 @@ export const getGuaranteeDocumentContent: RequestHandler = async (req, res, next
         [auth.tenantId, documentId]
       );
       if (!file.rowCount) return null;
+      const row = file.rows[0];
+      if (!await entityForActor(client, req, row.guarantorId ? 'guarantors' : 'collateral_assets',
+        row.guarantorId ?? row.collateralId)) return null;
       await audit(
         client, auth.tenantId, auth.userId,
         req.query.download === '1'
@@ -572,6 +621,7 @@ export const getGuaranteeDocumentContent: RequestHandler = async (req, res, next
         String(result.originalName).replaceAll('"', '')
       }"`
     );
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(content);
   } catch (error) {
@@ -586,11 +636,14 @@ export const postGuaranteeDocumentArchive: RequestHandler = async (req, res, nex
     const { reason } = archiveSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
-        `SELECT id FROM guarantee_documents
+        `SELECT id, guarantor_id AS "guarantorId", collateral_id AS "collateralId" FROM guarantee_documents
          WHERE tenant_id=$1 AND id=$2 AND is_active=true FOR UPDATE`,
         [auth.tenantId, documentId]
       );
       if (!current.rowCount) return null;
+      const row = current.rows[0];
+      if (!await entityForActor(client, req, row.guarantorId ? 'guarantors' : 'collateral_assets',
+        row.guarantorId ?? row.collateralId, true)) return null;
       await client.query(
         `UPDATE guarantee_documents
          SET is_active=false, archived_at=CURRENT_TIMESTAMP,
@@ -629,11 +682,13 @@ async function archiveLoanGuaranteeLink(
        FROM ${table} link
        JOIN loans loan
          ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+       JOIN clients customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
        WHERE link.tenant_id=$1 AND link.id=$2 AND link.is_active=true
          AND ($3::boolean=false OR loan.assigned_to=$4)
+         AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
        FOR UPDATE OF link, loan`,
       [
-        auth.tenantId, linkId, assignedPortfolioOnly(req), auth.userId
+        auth.tenantId, linkId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions)
       ]
     );
     if (!current.rowCount) return null;

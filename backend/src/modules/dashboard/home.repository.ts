@@ -1,3 +1,4 @@
+import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import { schedulePaidByLoanSql } from '../loans/loan-balance.sql.js';
 import type { PoolClient } from 'pg';
 
@@ -378,7 +379,10 @@ export async function cashierRecentActivity(
   client: PoolClient,
   tenantId: string,
   sessionId: string,
-  limit = 8
+  limit = 8,
+  scope: { clientsVisible: boolean; readArchivedClients: boolean; assignedOnly: boolean; userId: string } = {
+    clientsVisible: false, readArchivedClients: false, assignedOnly: true, userId: ''
+  }
 ): Promise<CashierActivityRow[]> {
   const result = await client.query(
     `SELECT * FROM (
@@ -386,7 +390,7 @@ export async function cashierRecentActivity(
               CASE WHEN payment.status = 'VOIDED' THEN 'PAYMENT_VOID' ELSE 'PAYMENT' END::text AS kind,
               CASE WHEN payment.status = 'VOIDED' THEN coalesce(payment.voided_at, payment.created_at) ELSE payment.created_at END AS at,
               payment.receipt_number::text AS reference,
-              (client.first_name || ' ' || client.last_name)::text AS subject,
+              CASE WHEN $4::boolean THEN (client.first_name || ' ' || client.last_name)::text ELSE NULL END AS subject,
               loan.loan_number::text AS detail,
               payment.amount::text AS amount, payment.currency::text AS currency,
               CASE WHEN payment.status = 'VOIDED' THEN 'OUT' ELSE 'IN' END AS direction,
@@ -396,6 +400,8 @@ export async function cashierRecentActivity(
        JOIN clients client ON client.tenant_id = loan.tenant_id AND client.id = loan.client_id
        WHERE payment.tenant_id = $1 AND payment.cash_session_id = $2
          AND payment.status IN ('CONFIRMED', 'VOIDED')
+         AND ($5::boolean OR (client.is_archived = false AND client.is_anonymized = false))
+         AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
        UNION ALL
        SELECT delivery.id,
               CASE WHEN delivery.direction = 'OFFICER_TO_CASHIER' THEN 'DELIVERY' ELSE 'RETURN' END AS kind,
@@ -437,9 +443,9 @@ export async function cashierRecentActivity(
        WHERE movement.tenant_id = $1 AND movement.cash_session_id = $2
          AND movement.status IN ('POSTED', 'REVERSED')
      ) activity
-     ORDER BY at DESC
+     ORDER BY at DESC, kind, id
      LIMIT $3`,
-    [tenantId, sessionId, limit]
+    [tenantId, sessionId, limit, scope.clientsVisible, scope.readArchivedClients, scope.assignedOnly, scope.userId || null]
   );
   return result.rows;
 }
@@ -657,11 +663,13 @@ export async function officerPortfolio(
        (SELECT count(DISTINCT i.loan_id)::int FROM installments i
          JOIN loans l ON l.tenant_id = i.tenant_id AND l.id = i.loan_id
          WHERE i.tenant_id = $1 AND l.assigned_to = $2
+           AND l.status IN (${LIVE_LOAN_STATUSES_SQL})
            AND i.is_active = true AND i.status <> 'PAID'
            AND i.total_amount > i.paid_amount AND i.due_date < $3::date) AS "overdueLoans",
        (SELECT count(*)::int FROM installments i
          JOIN loans l ON l.tenant_id = i.tenant_id AND l.id = i.loan_id
          WHERE i.tenant_id = $1 AND l.assigned_to = $2
+           AND l.status IN (${LIVE_LOAN_STATUSES_SQL})
            AND i.is_active = true AND i.status <> 'PAID'
            AND i.total_amount > i.paid_amount AND i.due_date = $3::date) AS "dueToday",
        (SELECT count(*)::int FROM payment_promises p
@@ -671,7 +679,7 @@ export async function officerPortfolio(
        (SELECT count(*)::int FROM payment_promises p
          JOIN loans l ON l.tenant_id = p.tenant_id AND l.id = p.loan_id
          WHERE p.tenant_id = $1 AND l.assigned_to = $2
-           AND p.status = 'BROKEN') AS "brokenPromises"`,
+           AND (p.status = 'BROKEN' OR (p.status = 'OPEN' AND p.promised_date < $3::date))) AS "brokenPromises"`,
     [input.tenantId, input.userId, input.operationalDate]
   );
   const amounts = await client.query(
@@ -693,7 +701,8 @@ export async function officerPortfolio(
        FROM installments i
        JOIN loans l ON l.tenant_id = i.tenant_id AND l.id = i.loan_id
        WHERE i.tenant_id = $1 AND l.assigned_to = $2
-         AND i.is_active = true AND i.status <> 'PAID'
+         AND l.status IN (${LIVE_LOAN_STATUSES_SQL})
+           AND i.is_active = true AND i.status <> 'PAID'
          AND i.total_amount > i.paid_amount AND i.due_date < $3::date
        GROUP BY l.currency
      )
@@ -728,7 +737,8 @@ export interface AgendaTaskRow {
  */
 export async function todayTasks(
   client: PoolClient,
-  input: { tenantId: string; userId: string; operationalDate: string; limit?: number }
+  input: { tenantId: string; userId: string; operationalDate: string; limit?: number;
+    clientsVisible?: boolean; loansVisible?: boolean; readArchivedClients?: boolean; assignedOnly?: boolean }
 ): Promise<{ items: AgendaTaskRow[]; overdueCount: number; todayCount: number }> {
   const result = await client.query(
     `WITH scoped AS (
@@ -740,10 +750,21 @@ export async function todayTasks(
        FROM agenda_tasks task
        JOIN organizations org ON org.id = task.tenant_id
        LEFT JOIN clients client ON client.tenant_id = task.tenant_id AND client.id = task.client_id
-       LEFT JOIN loans loan ON loan.tenant_id = task.tenant_id AND loan.id = task.loan_id
+       LEFT JOIN loans loan ON loan.tenant_id = task.tenant_id
+         AND loan.id = COALESCE(task.loan_id, task.application_id)
+       LEFT JOIN clients loan_client ON loan_client.tenant_id = loan.tenant_id AND loan_client.id = loan.client_id
        WHERE task.tenant_id = $1
          AND task.assigned_to_user_id = $2
          AND task.status = 'PENDING'
+         AND (task.client_id IS NULL OR ($5::boolean AND client.id IS NOT NULL
+           AND ($7::boolean OR (client.is_archived = false AND client.is_anonymized = false))
+           AND ($8::boolean = false OR client.assigned_to = $2 OR EXISTS (
+             SELECT 1 FROM loans scoped_loan WHERE scoped_loan.tenant_id = task.tenant_id
+               AND scoped_loan.client_id = client.id AND scoped_loan.assigned_to = $2))))
+         AND (COALESCE(task.loan_id, task.application_id) IS NULL OR ($5::boolean AND $6::boolean
+           AND loan.id IS NOT NULL AND loan_client.id IS NOT NULL
+           AND ($7::boolean OR (loan_client.is_archived = false AND loan_client.is_anonymized = false))
+           AND ($8::boolean = false OR loan.assigned_to = $2)))
      )
      SELECT id, title, "taskType", priority, "scheduledFor", "clientName", "loanNumber",
             (task_day < $3::date) AS overdue,
@@ -751,9 +772,10 @@ export async function todayTasks(
             count(*) FILTER (WHERE task_day = $3::date) OVER ()::int AS "todayCount"
      FROM scoped
      WHERE task_day <= $3::date
-     ORDER BY "scheduledFor"
+     ORDER BY "scheduledFor", id
      LIMIT $4`,
-    [input.tenantId, input.userId, input.operationalDate, input.limit ?? 6]
+    [input.tenantId, input.userId, input.operationalDate, input.limit ?? 6,
+      input.clientsVisible ?? false, input.loansVisible ?? false, input.readArchivedClients ?? false, input.assignedOnly ?? true]
   );
   const first = result.rows[0];
   return {
@@ -780,7 +802,7 @@ export interface PromiseRow {
 /** Promesas de pago que vencen hoy en la cartera del oficial. */
 export async function promisesDueToday(
   client: PoolClient,
-  input: { tenantId: string; userId: string; operationalDate: string; limit?: number }
+  input: { tenantId: string; userId: string; operationalDate: string; limit?: number; readArchivedClients?: boolean }
 ): Promise<PromiseRow[]> {
   const result = await client.query(
     `SELECT promise.id,
@@ -797,9 +819,10 @@ export async function promisesDueToday(
        AND loan.assigned_to = $2
        AND promise.status = 'OPEN'
        AND promise.promised_date = $3::date
-     ORDER BY promise.promised_amount DESC
+       AND ($5::boolean OR (client.is_archived = false AND client.is_anonymized = false))
+     ORDER BY promise.promised_amount DESC, promise.id
      LIMIT $4`,
-    [input.tenantId, input.userId, input.operationalDate, input.limit ?? 5]
+    [input.tenantId, input.userId, input.operationalDate, input.limit ?? 5, input.readArchivedClients ?? false]
   );
   return result.rows;
 }

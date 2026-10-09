@@ -1,16 +1,17 @@
-import { createTextPdf } from '../../shared/simple-pdf.js';
+import { createModernPdf } from '../../shared/modern-pdf.js';
 import { strToU8, zipSync } from 'fflate';
 import { config } from '../../core/config/environment.js';
 import type { ReportDefinition } from './report-catalog.js';
+import { csvReportCell as csvCell } from '../exports/export-catalog.js';
 
 type Report = Record<string, any>;
 
-function csvCell(value: unknown): string {
-  const text = typeof value === 'object'
-    ? JSON.stringify(value)
-    : String(value ?? '');
-  return `"${text.replaceAll('"', '""')}"`;
-}
+/*
+ * El formateador canónico de exportaciones neutraliza fórmulas (=, +, -, @)
+ * en los textos que escribe la gente (nombres de clientes y cobradores). Los
+ * importes del reporte son cifras: un neto negativo se escribe tal cual
+ * (`csvReportCell`).
+ */
 
 export function createReportCsv(report: Report): Buffer {
   const rows: unknown[][] = [
@@ -105,9 +106,10 @@ export function createReportPdf(report: Report): Buffer {
   for (const basis of report.dateBasis) {
     lines.push(`${basis.metric}: ${basis.basis}`);
   }
-  return createTextPdf(
+  return createModernPdf(
     `${config.APP_DISPLAY_NAME.toUpperCase()} - REPORTE OPERATIVO Y FINANCIERO`,
-    lines
+    lines,
+    report.organization.name
   );
 }
 
@@ -141,7 +143,32 @@ function filterDescription(filters: Record<string, string | null>): string {
   return active.length ? active.join(' | ') : 'Sin filtros adicionales';
 }
 
+/*
+ * Columnas exportadas: las del catálogo y, cuando los importes no son todos de
+ * la moneda de la empresa, la moneda de cada fila. La pantalla ya formatea
+ * cada importe con la moneda de su fila; sin esta columna un PDF o Excel de
+ * una cartera en DOP y USD mostraría cifras indistinguibles.
+ */
+export function exportColumns(
+  report: Pick<DetailedExportReport, 'definition' | 'rows'> & {
+    organization?: { currency?: string };
+  }
+) {
+  const columns = report.definition.columns;
+  const hasMoney = columns.some((column) => column.type === 'money');
+  const currencies = new Set(report.rows
+    .map((row) => row.currency)
+    .filter((value): value is string => typeof value === 'string' && value !== ''));
+  const foreign = [...currencies].some((value) => value !== report.organization?.currency);
+  if (!hasMoney || columns.some((column) => column.key === 'currency')
+    || (currencies.size < 2 && !foreign)) {
+    return columns;
+  }
+  return [...columns, { key: 'currency', label: 'Moneda', type: 'text' as const }];
+}
+
 export function createDetailedReportPdf(report: DetailedExportReport): Buffer {
+  const columns = exportColumns(report);
   const lines = [
     `Empresa: ${report.organization.name}`,
     `Zona horaria: ${report.organization.timezone}`,
@@ -154,21 +181,23 @@ export function createDetailedReportPdf(report: DetailedExportReport): Buffer {
       `${item.label}: ${item.currency ? `${item.currency} ` : ''}${item.value}`
     )),
     '',
-    report.definition.columns.map((column) => column.label).join(' | '),
-    ...report.rows.map((row) => report.definition.columns
+    columns.map((column) => column.label).join(' | '),
+    ...report.rows.map((row) => columns
       .map((column) => exportValue(row[column.key]))
       .join(' | '))
   ];
-  return createTextPdf(
+  return createModernPdf(
     `${config.APP_DISPLAY_NAME.toUpperCase()} - ${report.definition.title.toUpperCase()}`,
-    lines
+    lines,
+    report.organization.name
   );
 }
 
 export async function createDetailedReportXlsx(
   report: DetailedExportReport
 ): Promise<Buffer> {
-  const columnCount = Math.max(report.definition.columns.length, 2);
+  const exported = exportColumns(report);
+  const columnCount = Math.max(exported.length, 2);
   const rows: string[] = [];
   let rowNumber = 1;
   const addRow = (cells: Array<{ value: unknown; style?: number; type?: 'number' | 'date' }>) => {
@@ -201,9 +230,9 @@ export async function createDetailedReportXlsx(
   }
   addRow([]);
   const headerRow = rowNumber;
-  addRow(report.definition.columns.map((column) => ({ value: column.label, style: 1 })));
+  addRow(exported.map((column) => ({ value: column.label, style: 1 })));
   for (const source of report.rows) {
-    addRow(report.definition.columns.map((column) => ({
+    addRow(exported.map((column) => ({
       value: source[column.key],
       style: column.type === 'money' ? 3
         : column.type === 'integer' ? 4
@@ -214,7 +243,7 @@ export async function createDetailedReportXlsx(
     })));
   }
   const lastColumn = xlsxColumnName(columnCount);
-  const columns = report.definition.columns.map((column, index) => (
+  const columns = exported.map((column, index) => (
     `<col min="${index + 1}" max="${index + 1}" width="${column.type === 'text' ? 24 : 16}" customWidth="1"/>`
   )).join('');
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -257,8 +286,17 @@ export async function createDetailedReportXlsx(
   return Buffer.from(zipSync(files, { level: 6 }));
 }
 
+/*
+ * XML 1.0 no admite caracteres de control (salvo TAB, LF y CR), U+FFFE/U+FFFF
+ * ni sustitutos sueltos: uno solo, pegado en un nombre o una descripción,
+ * deja el libro inservible. Se omiten al escribir; el texto legible queda.
+ */
+const XML_INVALID_CHARACTERS =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
 function xml(value: unknown): string {
   return String(value ?? '')
+    .replace(XML_INVALID_CHARACTERS, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

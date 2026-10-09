@@ -27,9 +27,10 @@ export class PostgreSqlRepository {
 
   withTenant<Result>(
     tenantId: string,
-    work: (client: PoolClient) => Promise<Result>
+    work: (client: PoolClient) => Promise<Result>,
+    options?: { readOnlySnapshot?: boolean }
   ): Promise<Result> {
-    return withTenant(tenantId, work);
+    return withTenant(tenantId, work, options);
   }
 }
 

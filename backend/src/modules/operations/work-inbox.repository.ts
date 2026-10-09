@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { loanReviewRestrictionSql } from '../loans/loan-review-restriction.sql.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 
 /**
@@ -43,6 +44,10 @@ export interface WorkInboxItem {
   daysOverdue: number | null;
   assignedToUserId: string | null;
   route: string;
+  /** Solo solicitudes por aprobar: la creó quien consulta. */
+  ownRequest?: boolean;
+  /** Solo préstamos por aprobar: por qué quien consulta no los aprobaría. */
+  reviewRestriction?: string | null;
 }
 
 /*
@@ -227,7 +232,7 @@ export function brokenPromises(
 }
 
 /** Columnas comunes a los grupos que parten de un préstamo. */
-const LOAN_COLUMNS = (code: string, referenceColumn: string) => `
+const LOAN_COLUMNS = (code: string, referenceColumn: string, extraColumns = '') => `
     SELECT '${code}' AS code,
            'LOAN' AS "entityKind",
            loan.id AS "entityId",
@@ -241,7 +246,7 @@ const LOAN_COLUMNS = (code: string, referenceColumn: string) => `
            loan.currency,
            loan.${referenceColumn}::date::text AS "referenceDate",
            ($4::date - loan.${referenceColumn}::date)::int AS "daysOverdue",
-           loan.assigned_to AS "assignedToUserId",
+           loan.assigned_to AS "assignedToUserId",${extraColumns}
            '/prestamos/' || loan.id AS route
       FROM loans AS loan
       ${LOAN_JOINS}`;
@@ -263,7 +268,10 @@ export function loansPendingApproval(
   client: PoolClient,
   scope: WorkInboxScope
 ): Promise<WorkInboxItem[]> {
-  return run(client, scope, `${LOAN_COLUMNS('LOANS_PENDING_APPROVAL', 'created_at')}
+  return run(client, scope, `${LOAN_COLUMNS('LOANS_PENDING_APPROVAL', 'created_at',
+    `
+           loan.created_by = $5::uuid AS "ownRequest",
+           ${loanReviewRestrictionSql('loan', '$5', 'false')} AS "reviewRestriction",`)}
      WHERE loan.tenant_id = $1::uuid
        AND loan.status = 'PENDING_APPROVAL'${LOAN_SCOPE}
      ORDER BY loan.created_at
@@ -290,6 +298,7 @@ export function clientsPendingApproval(
            customer.created_at::date::text AS "referenceDate",
            ($4::date - customer.created_at::date)::int AS "daysOverdue",
            customer.assigned_to AS "assignedToUserId",
+           customer.created_by = $5::uuid AS "ownRequest",
            '/clientes/' || customer.id AS route
       FROM clients AS customer
       LEFT JOIN branches AS branch

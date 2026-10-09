@@ -700,3 +700,30 @@ export interface PortfolioLoanDetail {
   unpostedEvents: Array<{ id: string; operationType: string; status: string; businessDate: string; amount: string }>;
   chargeOffs: LoanChargeOff[];
 }
+
+/**
+ * Solicitud de reverso de un asiento manual (148): la pide una persona y la
+ * decide otra. `canDecide` lo calcula el backend para quien consulta.
+ */
+export interface ManualReversalRequest {
+  id: string;
+  manualEntryId: string;
+  branchId: string;
+  branchName: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reason: string;
+  accountingDate: string | null;
+  requestedByUserId: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedByUserId: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  reversalEntryId: string | null;
+  entryDescription: string;
+  entryDate: string;
+  currency: string;
+  entryNumber: string | null;
+  canDecide: boolean;
+}

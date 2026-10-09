@@ -45,12 +45,16 @@ export type IdentityConfirmationMethod = 'PASSKEY' | 'PASSWORD_TOTP';
         </button>
       } @else {
         <form class="identity-form" (ngSubmit)="confirmWithPassword()">
-          <label>Contraseña
-            <input type="password" name="identity-password" [(ngModel)]="password"
+          <label for="identity-username">Usuario
+            <input id="identity-username" type="text" name="username" autocomplete="username"
+              [value]="username" readonly>
+          </label>
+          <label for="identity-password">Contraseña actual
+            <input id="identity-password" type="password" name="identity-password" [(ngModel)]="password"
               autocomplete="current-password" required [disabled]="busy">
           </label>
-          <label>Código TOTP
-            <input name="identity-totp" [(ngModel)]="code" autocomplete="one-time-code" inputmode="numeric"
+          <label for="identity-totp-code">Código TOTP
+            <input id="identity-totp-code" type="text" name="totpCode" [(ngModel)]="code" autocomplete="one-time-code" inputmode="numeric"
               pattern="[0-9]{6}" maxlength="6" required [disabled]="busy" placeholder="6 dígitos">
           </label>
           <div class="identity-actions">
@@ -90,6 +94,7 @@ export class IdentityConfirmationComponent implements OnInit {
   private readonly api = inject(PasskeysApiService);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  @Input() username = '';
   @Input() mode: IdentityConfirmationMode = 'PASSKEY_PREFERRED';
   /** Texto propio del flujo; si falta, se usa uno genérico. */
   @Input() intro = '';

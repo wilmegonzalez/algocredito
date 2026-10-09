@@ -92,7 +92,7 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
   assert.match(calls[0].sql, /a\.user_id = NULLIF\(\$4::text, ''\)::uuid/);
   assert.match(calls[0].sql, /ORDER BY a\.created_at DESC, a\.id DESC/);
   assert.match(calls[0].sql, /a\.branch_id = \$9::uuid/);
-  assert.match(calls[0].sql, /LIMIT \$14 OFFSET \$15/);
+  assert.match(calls[0].sql, /LIMIT \$15 OFFSET \$16/);
   assert.deepEqual(calls[0].params, [
     tenantId,
     'CLIENT_UPDATED',
@@ -106,6 +106,7 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
     '',
     '',
     ['INTERNAL', 'ADMIN'],
+    null,
     null,
     10,
     20

@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import {
   assignedPortfolioOnly,
   authOf,
@@ -29,7 +30,8 @@ async function clientExistsForActor(
   tenantId: string,
   clientId: string,
   assignedOnly: boolean,
-  userId: string
+  userId: string,
+  canReadArchived: boolean
 ) {
   return repository.withTenant(tenantId, async (client) => {
     const result = await client.query(
@@ -37,6 +39,7 @@ async function clientExistsForActor(
        FROM clients
        WHERE tenant_id = $1
          AND id = $2
+         AND ($5::boolean OR (is_archived = false AND is_anonymized = false))
          AND (
            $3::boolean = false
            OR assigned_to = $4
@@ -47,7 +50,7 @@ async function clientExistsForActor(
                AND assigned_loan.assigned_to = $4
            )
          )`,
-      [tenantId, clientId, assignedOnly, userId]
+      [tenantId, clientId, assignedOnly, userId, canReadArchived]
     );
     return result.rows[0] ?? null;
   });
@@ -65,6 +68,7 @@ export const getClientDocuments: RequestHandler = async (req, res, next) => {
          FROM clients
          WHERE tenant_id = $1
            AND id = $2
+           AND ($5::boolean OR (is_archived = false AND is_anonymized = false))
            AND (
              $3::boolean = false
              OR assigned_to = $4
@@ -75,7 +79,7 @@ export const getClientDocuments: RequestHandler = async (req, res, next) => {
                  AND assigned_loan.assigned_to = $4
              )
            )`,
-        [auth.tenantId, clientId, assignedOnly, auth.userId]
+        [auth.tenantId, clientId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
       );
       if (!owner.rowCount) return null;
       const result = await client.query(
@@ -142,7 +146,8 @@ export const putClientDocument: RequestHandler = async (req, res, next) => {
       auth.tenantId,
       clientId,
       assignedOnly,
-      auth.userId
+      auth.userId,
+      canReadArchivedClients(auth.permissions)
     );
     if (!existingClient) {
       res.status(404).json({ message: 'Cliente no encontrado.' });
@@ -361,6 +366,7 @@ export const getClientDocumentContent: RequestHandler = async (req, res, next) =
           AND customer.id = document.client_id
          WHERE document.tenant_id = $1
            AND document.id = $2
+           AND ($5::boolean OR (customer.is_archived = false AND customer.is_anonymized = false))
            AND (
              $3::boolean = false
              OR customer.assigned_to = $4
@@ -371,7 +377,7 @@ export const getClientDocumentContent: RequestHandler = async (req, res, next) =
                  AND assigned_loan.assigned_to = $4
              )
            )`,
-        [auth.tenantId, documentId, assignedOnly, auth.userId]
+        [auth.tenantId, documentId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
       );
       if (!result.rowCount) return null;
       const row = result.rows[0];

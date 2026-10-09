@@ -9,6 +9,45 @@
 -- Uso: psql ... -v ON_ERROR_STOP=1 -v app_role=<rol runtime> -f runtime-privileges.sql
 -- Lo ejecuta el rol de migraciones, dueño de los objetos. Idempotente.
 
+-- Antes de cualquier GRANT/REVOKE: el runtime no puede ser el dueño ni
+-- ser miembro del dueño (NOINHERIT todavía puede permitir SET ROLE).
+-- Revocar UPDATE al mismo dueño que ejecuta una
+-- SECURITY DEFINER rompe el bloqueo FOR SHARE del período (42501). Conceder
+-- UPDATE al runtime ocultaría la configuración inválida y abriría escritura.
+-- No reasignamos ownership aquí: requiere una intervención administrativa
+-- explícita, acotada a la base y respaldada previamente.
+SELECT current_user = :'app_role'
+    OR EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='public' AND c.relname IN ('accounting_periods','audit_logs')
+         AND pg_has_role(:'app_role', c.relowner, 'MEMBER')
+    )
+    OR EXISTS (
+      SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='public' AND p.prosecdef
+         AND p.proname IN ('accounting_period_for_date_124',
+           'accounting_period_transition_124','audit_purge_expired_147','audit_erase_client_147')
+         AND pg_has_role(:'app_role', p.proowner, 'MEMBER')
+    ) AS runtime_ownership_conflict
+\gset
+\if :runtime_ownership_conflict
+  DO $$ BEGIN
+    RAISE EXCEPTION 'RUNTIME_OWNERSHIP_CONFLICT: runtime y dueño/migrador deben ser roles separados, sin membresía del dueño. No se aplicaron privilegios.'
+      USING ERRCODE = '22023';
+  END $$;
+\endif
+
+-- Una reasignación explícita de ownership puede conservar ACL históricos
+-- revocados al dueño anterior. El dueño de la función debe poder consultar,
+-- crear y bloquear períodos; FOR SHARE exige UPDATE aunque no los modifica.
+-- Solo se concede al dueño conjunto de tabla/función, nunca al runtime.
+SELECT format('GRANT SELECT, INSERT, UPDATE ON TABLE public.accounting_periods TO %I', r.rolname)
+  FROM pg_proc p
+  JOIN pg_roles r ON r.oid=p.proowner
+  JOIN pg_class c ON c.oid=to_regclass('public.accounting_periods') AND c.relowner=p.proowner
+ WHERE p.oid=to_regprocedure('public.accounting_period_for_date_124(uuid,date)')
+\gexec
+
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 SELECT format(
   'GRANT CONNECT ON DATABASE %I TO %I',
@@ -31,6 +70,15 @@ SELECT 'REVOKE ALL ON FUNCTION internal_platform_tenant_ids_v074(text,text,text,
 \gexec
 SELECT 'REVOKE ALL ON FUNCTION accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb) FROM PUBLIC'
  WHERE to_regprocedure('accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION audit_purge_expired_147(uuid) FROM PUBLIC'
+ WHERE to_regprocedure('audit_purge_expired_147(uuid)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION audit_erase_client_147(uuid) FROM PUBLIC'
+ WHERE to_regprocedure('audit_erase_client_147(uuid)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION prune_notifications_075(uuid, uuid, integer) FROM PUBLIC'
+ WHERE to_regprocedure('prune_notifications_075(uuid, uuid, integer)') IS NOT NULL
 \gexec
 -- Tablas y funciones de la aplicación, no las de extensiones. `ON ALL ... IN
 -- SCHEMA public` también recorre los objetos de pg_stat_statements, que crea
@@ -92,6 +140,23 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_templ
 -- 140: la asignación de roles de cada edición de plantilla, igual.
 SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_template_roles FROM %I', :'app_role')
  WHERE to_regclass('public.accounting_chart_template_roles') IS NOT NULL
+\gexec
+-- 147: la bitácora de auditoría es de solo añadir para el rol runtime. Inserta
+-- (`audit()`) y lee según RLS, pero no modifica ni borra eventos; la purga
+-- por retención y el borrado de auditoría de un cliente anonimizado pasan por
+-- funciones acotadas del dueño del esquema. Antes de la 147 no existen y el
+-- job de retención todavía borra directamente: se comprueba antes de retirar.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM %I', :'app_role')
+ WHERE to_regprocedure('audit_purge_expired_147(uuid)') IS NOT NULL
+\gexec
+-- 148: la constancia de quién editó condiciones de un préstamo es de solo
+-- añadir, y una solicitud de reversión de asiento manual no se borra (sus
+-- guardas lo exigen también en la base; esto lo refleja en privilegios).
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON loan_term_edits FROM %I', :'app_role')
+ WHERE to_regclass('public.loan_term_edits') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON accounting_manual_reversal_requests FROM %I', :'app_role')
+ WHERE to_regclass('public.accounting_manual_reversal_requests') IS NOT NULL
 \gexec
 -- 142: el catálogo de tipos de comprobante fiscal, igual.
 SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON fiscal_document_types FROM %I', :'app_role')

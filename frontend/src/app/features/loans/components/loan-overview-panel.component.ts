@@ -23,9 +23,9 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
       <section class="overview" [class.at-risk]="data.atRisk"
         aria-label="Resumen del préstamo">
         <article class="cell primary">
-          <span class="label">SALDO PENDIENTE</span>
+          <span class="label" title="Lo que falta pagar de las cuotas (capital, interés y cargos). No incluye la mora.">SALDO PENDIENTE</span>
           <strong>{{ money(data.outstanding) }}</strong>
-          <small>Capital por amortizar {{ money(data.principalRemaining) }}</small>
+          <small>Sin mora · capital por amortizar {{ money(data.principalRemaining) }}</small>
         </article>
 
         <article class="cell">
@@ -58,13 +58,13 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
         </article>
 
         <article class="cell" [class.danger]="data.lateFeeOutstanding > 0">
-          <span class="label">MORA</span>
+          <span class="label">MORA PENDIENTE</span>
           @if (data.lateFeeOutstanding > 0) {
             <strong>{{ money(data.lateFeeOutstanding) }}</strong>
-            <small>Total para poner al día {{ money(data.overdueSettlement) }}</small>
+            <small>Total para ponerse al día {{ money(data.overdueSettlement) }}</small>
           } @else {
-            <strong class="settled">RD$ 0.00</strong>
-            <small>Sin mora devengada</small>
+            <strong class="settled">{{ money(0) }}</strong>
+            <small>Sin mora pendiente</small>
           }
         </article>
 

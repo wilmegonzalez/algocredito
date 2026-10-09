@@ -12,7 +12,8 @@ import type { AuditLog } from '../../../shared/models/audit.models';
 import { EntityTimelineComponent } from '../../timeline/components/entity-timeline.component';
 import { LoanOverviewPanelComponent } from '../components/loan-overview-panel.component';
 import type { Branch } from '../../organization/models/organization.models';
-import type { LoanContract, LoanDetail, LoanDocument } from '../models/loans.models';
+import type { LoanContract, LoanDetail, LoanDocument, LoanReviewRestriction } from '../models/loans.models';
+import { loanReviewNotice } from '../domain/loan-review-notice';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -45,6 +46,7 @@ import { LoanArchiveDialogComponent } from '../components/loan-archive-dialog.co
 
 import { QuickActionsComponent, type QuickAction } from '../../../shared/ui/quick-actions.component';
 import { allowedActions, loanQuickActions } from '../../../shared/utils/quick-actions';
+import { selfReviewBlocked } from '../../../shared/utils/self-review';
 import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.component';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 
@@ -127,7 +129,32 @@ export class LoanDetailPage implements OnInit {
 
   get canRegisterPayment(): boolean { return this.session.hasPermission('payments.create'); }
   get canEdit(): boolean { return this.session.hasPermission('loans.edit'); }
-  get canApprove(): boolean { return this.session.hasPermission('loans.approve'); }
+  get canApprove(): boolean {
+    return this.session.hasPermission('loans.approve') && !this.reviewRestriction;
+  }
+  /** Rechazar solo le está vedado a quien creó la solicitud. */
+  get canReject(): boolean {
+    return this.session.hasPermission('loans.approve') && this.reviewRestriction !== 'CREATOR';
+  }
+  /** Quien creó la solicitud no la revisa (salvo el propietario); el backend lo exige. */
+  get selfReviewBlocked(): boolean {
+    return this.session.hasPermission('loans.approve') && this.reviewRestriction === 'CREATOR';
+  }
+  /**
+   * El motivo lo da el backend con la misma regla que aplica al revisar; si
+   * una respuesta antigua no lo trae, se conserva la regla del creador.
+   */
+  get reviewRestriction(): LoanReviewRestriction | null {
+    if (this.loan?.reviewRestriction !== undefined) return this.loan.reviewRestriction;
+    const current = this.session.session();
+    return selfReviewBlocked(this.loan?.createdById, { role: current?.role, userId: current?.user.id })
+      ? 'CREATOR' : null;
+  }
+  /** Lo que se explica en lugar de ofrecer Aprobar. */
+  get reviewNotice(): string {
+    if (!this.session.hasPermission('loans.approve')) return '';
+    return loanReviewNotice(this.reviewRestriction);
+  }
   get canDisburse(): boolean { return this.session.hasPermission('loans.disburse'); }
   get canViewContracts(): boolean { return this.session.hasPermission('loans.contracts.view'); }
   get canManageContracts(): boolean { return this.session.hasPermission('loans.contracts.manage'); }
@@ -442,6 +469,11 @@ export class LoanDetailPage implements OnInit {
         this.actionError = missing?.length
           ? `${message} Faltan: ${missing.map((item) => this.requirementLabel(item)).join(', ')}.`
           : message;
+        // Otra persona pudo cambiar las condiciones: se vuelve a leer el
+        // préstamo para que la ficha muestre lo que el backend decidió.
+        if ((mode === 'APPROVE' || mode === 'REJECT') && (error.status === 403 || error.status === 409)) {
+          this.load();
+        }
       }
     });
   }

@@ -40,7 +40,7 @@ describe('loans page domain', () => {
       { label: 'Listos', value: 'READY_FOR_DISBURSEMENT' },
       { label: 'Desembolsados', value: 'DISBURSED' },
       { label: 'Pagados', value: 'PAID' },
-      { label: 'En mora', value: 'DEFAULTED' }
+      { label: 'En mora', value: 'OVERDUE' }
     ]);
 
     const seed = {

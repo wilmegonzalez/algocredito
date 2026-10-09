@@ -48,7 +48,12 @@ import {
 export const authRateLimiter = rateLimit({
   windowMs: config.AUTH_RATE_LIMIT_WINDOW_MS,
   max: config.AUTH_RATE_LIMIT_MAX,
-  scope: 'authentication'
+  scope: 'authentication',
+  // Static route identity cannot be changed through query/body or credential IDs.
+  // Authenticated routes run requireAuth first: userId is server-verified.
+  key: (req) => `${req.method}:${String(req.route?.path ?? 'unknown')}:${
+    (req as Partial<import('../../shared/types.js').AuthenticatedRequest>).auth?.userId
+      ?? req.ip ?? req.socket.remoteAddress ?? 'unknown'}`
 });
 
 export const DUMMY_PASSWORD_HASH = '$2a$12$tj1OpfxnC3SsyyugQofLeu58/vkQoaT6lZSxSNwe9c0BFpeI8SpdO';

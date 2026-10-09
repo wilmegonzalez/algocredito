@@ -124,8 +124,8 @@
           <div class="payment-types full" [class.single]="!allowPrincipalPrepayments">
             <button type="button" [class.active]="model.paymentType === 'INSTALLMENT'" (click)="paymentTypeChanged.emit('INSTALLMENT')">
               <span><lucide-icon [img]="icons.ReceiptText" [size]="18" /></span>
-              <strong>Pagar cuota pendiente</strong>
-              <small>Aplica el dinero a la cuota más antigua.</small>
+              <strong>Pagar cuotas</strong>
+              <small>Cobra las cuotas pendientes en orden, empezando por la más antigua.</small>
             </button>
             @if (allowPrincipalPrepayments) {
               <button type="button" [class.active]="model.paymentType === 'PRINCIPAL'" (click)="paymentTypeChanged.emit('PRINCIPAL')">
@@ -146,8 +146,47 @@
                 <strong>{{ money(dueContext!.amount!) }}</strong>
                 <span>{{ dueDateLabel }}</span>
               </div>
-              <span>Importe calculado por el servidor</span>
+              <span>{{ dueContext!.installments.length > 1 ? 'Total para ponerse al día' : 'Total de la cuota con su mora' }}</span>
             </div>
+            <!--
+              Cuánto cobrar. Son formas de elegir el monto del pago de cuotas,
+              no tipos de pago: el importe de cada opción lo da el servidor
+              (saldo y mora de las cuotas, en el orden en que se cobran) y la
+              previsualización de abajo confirma lo que completa.
+            -->
+            @if (selectableCount > 0) {
+              <div class="amount-options full" role="radiogroup" aria-label="¿Cuánto deseas cobrar?">
+                <span class="amount-options-title">¿Cuánto deseas cobrar?</span>
+                <button type="button" role="radio" [attr.aria-checked]="isCountSelected(1)"
+                  [class.active]="isCountSelected(1)" (click)="chooseCount(1)">
+                  <strong>{{ selectableCount > 1 ? 'Cuota más antigua' : 'Cuota pendiente' }}</strong>
+                  <small>{{ money(amountFor(1)) }} · cuota #{{ installmentNumberAt(1) }}</small>
+                </button>
+                @if (selectableCount > 2) {
+                  <label class="amount-option" [class.active]="multipleSelected">
+                    <strong>Varias cuotas</strong>
+                    <select name="installmentCount" [ngModel]="multipleCount" [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="chooseCount(+$event)" aria-label="Cuántas cuotas completar">
+                      @for (count of multipleCounts; track count) {
+                        <option [value]="count">{{ count }} cuotas · {{ money(amountFor(count)) }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                @if (selectableCount > 1) {
+                  <button type="button" role="radio" [attr.aria-checked]="isCountSelected(selectableCount)"
+                    [class.active]="isCountSelected(selectableCount)" (click)="chooseCount(selectableCount)">
+                    <strong>{{ dueContext!.kind === 'OVERDUE' ? 'Todo lo vencido' : 'Todo lo exigible' }}</strong>
+                    <small>{{ money(amountFor(selectableCount)) }} · {{ selectableCount }} cuotas</small>
+                  </button>
+                }
+                <button type="button" role="radio" [attr.aria-checked]="installmentSelection.kind === 'CUSTOM'"
+                  [class.active]="installmentSelection.kind === 'CUSTOM'" (click)="chooseCustom()">
+                  <strong>Otro importe</strong>
+                  <small>Escribe el monto que recibes; puede ser menor.</small>
+                </button>
+              </div>
+            }
             <!--
               El desglose solo aparece cuando hay algo que desglosar. Enseñar
               «mora RD$0.00» en cada cobro al día es ruido; enseñarla cuando
@@ -157,7 +196,7 @@
             @if (hasDueBreakdown) {
               <div class="due-breakdown full">
                 <div class="due-line">
-                  <span>Cuota{{ dueContext!.installments.length > 1 ? 's' : '' }} pendiente{{ dueContext!.installments.length > 1 ? 's' : '' }}</span>
+                  <span>Cuota{{ dueContext!.installments.length > 1 ? 's' : '' }} pendiente{{ dueContext!.installments.length > 1 ? 's' : '' }} (sin mora)</span>
                   <strong>{{ money(dueContext!.breakdown.installmentsAmount) }}</strong>
                 </div>
                 @if (dueContext!.breakdown.chargesAmount > 0) {
@@ -168,12 +207,12 @@
                 }
                 @if (dueContext!.breakdown.lateFeeAmount > 0) {
                   <div class="due-line late">
-                    <span>Mora acumulada al {{ dueContext!.operationalDate }}</span>
+                    <span>Mora pendiente al {{ dueContext!.operationalDate }}</span>
                     <strong>{{ money(dueContext!.breakdown.lateFeeAmount) }}</strong>
                   </div>
                 }
                 <div class="due-line total">
-                  <span>Total para poner al día</span>
+                  <span>Total para ponerse al día</span>
                   <strong>{{ money(dueContext!.amount!) }}</strong>
                 </div>
                 @if (dueContext!.breakdown.lateFeeAmount > 0) {
@@ -209,7 +248,7 @@
                   <small>Mantiene el plazo y baja cada pago futuro.</small>
                 </button>
               </div>
-              <div class="server-calculation full">El servidor calculará y confirmará el nuevo capital, interés y cronograma de forma segura.</div>
+              <div class="server-calculation full">Al confirmar se recalculan el capital, el interés y las cuotas futuras.</div>
             }
           }
         }
@@ -265,7 +304,8 @@
           dónde va el dinero antes de confirmar.
         -->
         <div class="full">
-          <app-payment-preview-panel [preview]="preview" [loading]="previewLoading" [methodLabel]="methodLabel" />
+          <app-payment-preview-panel [preview]="preview" [loading]="previewLoading" [methodLabel]="methodLabel"
+            [expectedInstallments]="model.paymentType === 'INSTALLMENT' ? expectedInstallments : null" />
         </div>
 
         @if (!compact) {
@@ -327,7 +367,7 @@
         -->
         <div class="server-stamp">
           <small>FECHA DEL COBRO</small>
-          <strong>La registra el servidor al confirmar</strong>
+          <strong>Se establecerá automáticamente al registrar el pago</strong>
           <span>No se puede escribir a mano; queda igual en el recibo y en la auditoría.</span>
         </div>
         <label>Referencia {{ eligibleCash?.method?.requiresReference ? '*' : '' }}

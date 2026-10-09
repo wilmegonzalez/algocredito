@@ -2,6 +2,8 @@
 # Disposable PostgreSQL; never uses the developer/production DATABASE_URL.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 DATABASE="$ROOT/database"
 BACKEND="$ROOT/backend"
 for tool in initdb pg_ctl createdb psql pg_dump pg_restore node python3 sha256sum; do
@@ -68,7 +70,7 @@ cmp "$WORK/canonical.sql" "$WORK/fresh.sql"
 # Las comprobaciones históricas anteriores pertenecen a 106. El código actual
 # necesita el schema actual: no ejecutar el runtime vigente sobre ese fixture.
 createdb runtime_current
-(cd "$DATABASE" && sha256sum --check --status algocredito_baseline_v145.backup.sha256)
+app_baseline_artifact_verified "$DATABASE" algocredito_baseline_v145.backup
 pg_restore --exit-on-error --no-owner --no-privileges -d runtime_current \
   "$DATABASE/algocredito_baseline_v145.backup"
 psql -X -v ON_ERROR_STOP=1 -d runtime_current -c 'CREATE ROLE p0_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;

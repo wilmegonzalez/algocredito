@@ -109,3 +109,80 @@ describe('confirmación con motivo', () => {
     confirmation.cancel();
   });
 });
+
+function escribir(fixture: ReturnType<typeof montar>, selector: string, texto: string): void {
+  const campo = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(selector)!;
+  campo.value = texto;
+  campo.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+/*
+ * Una operación sensible (revertir un desembolso) pide motivo y
+ * reautenticación en la misma confirmación: las credenciales de MFA para
+ * acciones sensibles, que viajan una vez con la operación.
+ */
+describe('confirmación con reautenticación', () => {
+  const opciones = (mfaEnabled: boolean) => ({
+    title: 'Confirmar reversión del desembolso',
+    message: 'Se revertirá el desembolso de este préstamo.',
+    reason: { label: 'Motivo de la reversión', minLength: 10 },
+    reauthentication: { username: 'ana', mfaEnabled }
+  });
+
+  it('exige motivo, contraseña y TOTP con MFA activo, y los devuelve juntos', async () => {
+    const fixture = montar();
+    const confirmation = TestBed.inject(ConfirmationService);
+    const respuesta = confirmation.askReauthenticated(opciones(true));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector<HTMLInputElement>('input[autocomplete="username"]')!.value).toBe('ana');
+    expect(element.querySelector('input[autocomplete="current-password"]')).not.toBeNull();
+    expect(element.querySelector('input[autocomplete="one-time-code"]')).not.toBeNull();
+
+    escribirMotivo(fixture, 'Cliente desistió del crédito');
+    expect(boton(fixture, 'Confirmar').disabled).toBeTrue();
+    escribir(fixture, 'input[autocomplete="current-password"]', 'clave-actual');
+    expect(boton(fixture, 'Confirmar').disabled).toBeTrue();
+    escribir(fixture, 'input[autocomplete="one-time-code"]', '12345');
+    expect(boton(fixture, 'Confirmar').disabled).toBeTrue();
+    escribir(fixture, 'input[autocomplete="one-time-code"]', '123456');
+    expect(boton(fixture, 'Confirmar').disabled).toBeFalse();
+
+    boton(fixture, 'Confirmar').click();
+    expect(await respuesta).toEqual({
+      reason: 'Cliente desistió del crédito', password: 'clave-actual', totpCode: '123456'
+    });
+  });
+
+  it('sin MFA activo basta la contraseña', async () => {
+    const fixture = montar();
+    const confirmation = TestBed.inject(ConfirmationService);
+    const respuesta = confirmation.askReauthenticated(opciones(false));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    escribirMotivo(fixture, 'Cliente desistió del crédito');
+    escribir(fixture, 'input[autocomplete="current-password"]', 'clave-actual');
+    boton(fixture, 'Confirmar').click();
+    expect(await respuesta).toEqual({
+      reason: 'Cliente desistió del crédito', password: 'clave-actual', totpCode: ''
+    });
+  });
+
+  it('cancelar no devuelve credenciales y la siguiente confirmación empieza vacía', async () => {
+    const fixture = montar();
+    const confirmation = TestBed.inject(ConfirmationService);
+    const primera = confirmation.askReauthenticated(opciones(false));
+    fixture.detectChanges();
+    escribir(fixture, 'input[autocomplete="current-password"]', 'clave-actual');
+    confirmation.cancel();
+    expect(await primera).toBeNull();
+
+    void confirmation.askReauthenticated(opciones(false));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!.value).toBe('');
+  });
+});

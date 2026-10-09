@@ -29,7 +29,7 @@
         <lucide-icon [img]="icons.PenLine" [size]="16" /> Modificar
       </button>
     }
-    @if (canApprove && reviewable) {
+    @if ((canApprove || canReject) && reviewable) {
       <button class="button secondary" (click)="actionRequested.emit('REJECT')">Rechazar</button>
     }
     @if (canApprove && approvable) {

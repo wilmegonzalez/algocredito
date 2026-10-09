@@ -3,6 +3,8 @@
 # Never reads .env or an existing DATABASE_URL; no production database access.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb pg_restore psql node python3 sha256sum; do
   command -v "$tool" >/dev/null || { echo "OMITIDA: falta $tool."; exit 0; }
 done
@@ -29,7 +31,7 @@ assert artifact.startswith('algocredito_baseline_v') and artifact.endswith('.bac
 print(artifact)
 PY
 )"
-(cd "$ROOT/database" && sha256sum --check --status "$ARTIFACT.sha256")
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
 pg_restore --exit-on-error --no-owner --no-privileges --role=ops_fixture \
   --dbname="$URL" "$ROOT/database/$ARTIFACT"
 cd "$ROOT/backend"

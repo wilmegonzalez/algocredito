@@ -204,7 +204,7 @@ describe('componentes presentacionales de pagos', () => {
     expect(element.querySelector('[name="paymentDate"]')).toBeNull();
     expect(element.querySelectorAll('input[type="datetime-local"]').length).toBe(0);
     expect((element.textContent ?? '').replace(/\s+/g, ' '))
-      .toContain('La registra el servidor al confirmar');
+      .toContain('Se establecerá automáticamente al registrar el pago');
   });
 
   /*

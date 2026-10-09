@@ -609,7 +609,8 @@ export async function assignmentJob(
 export async function assignmentHistory(
   client: PoolClient,
   tenantId: string,
-  filters: { page: number; limit: number; loanId: string; status: string }
+  filters: { page: number; limit: number; loanId: string; status: string },
+  scope: { assignedOnly: boolean; userId: string } | null = null
 ) {
   const offset = (filters.page - 1) * filters.limit;
   const result = await client.query(
@@ -651,11 +652,12 @@ export async function assignmentHistory(
      WHERE assignment.tenant_id = $1
        AND ($2::uuid IS NULL OR assignment.loan_id = $2)
        AND ($3::text = '' OR assignment.status = $3)
+       AND ($6::boolean=false OR loan.assigned_to=$7::uuid)
      ORDER BY assignment.assigned_at DESC, assignment.id DESC
      LIMIT $4 OFFSET $5`,
     [
       tenantId, filters.loanId || null, filters.status,
-      filters.limit, offset
+      filters.limit, offset, scope?.assignedOnly ?? false, scope?.userId ?? null
     ]
   );
   return result.rows;

@@ -1,3 +1,4 @@
+import { loanReviewRestrictionSql } from './loan-review-restriction.sql.js';
 import { createHash } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { assertSupportedCharges, generateSchedule } from './amortization.service.js';
@@ -46,6 +47,60 @@ function disbursementFingerprint(
     .digest('hex');
 }
 
+type DisbursementRequest = ReturnType<typeof loanDisbursementSchema.parse>;
+type DenominationLine = { denominationId: string; quantity: number };
+
+/** Texto libre normalizado: sin espacios de borde; vacío equivale a ausente. */
+function normalizedReason(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Billetes por denominación, sumados y ordenados: el orden o el reparto en líneas no cambian la entrega. */
+function denominationKey(lines: ReadonlyArray<DenominationLine>): string {
+  const totals = new Map<string, number>();
+  for (const line of lines) {
+    totals.set(line.denominationId, (totals.get(line.denominationId) ?? 0) + Number(line.quantity));
+  }
+  return JSON.stringify([...totals].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * DIS-01: una clave idempotente identifica una operación, no solo un préstamo.
+ *
+ * El reintento se compara contra los hechos que el desembolso original dejó
+ * persistidos —como hace Caja con sus movimientos—, sobre la solicitud ya
+ * validada y con sus valores por defecto: quién lo hizo, método, motivo,
+ * caja elegida y billetes entregados. La caja solo se compara si el reintento
+ * la nombra (omitirla pide la jornada propia, que el servidor resolvió). Un
+ * desembolso histórico en efectivo sin billetes registrados no se compara por
+ * billetes: no se inventa un hecho que la base no conserva.
+ */
+function sameDisbursementRequest(
+  stored: {
+    disbursedBy: string;
+    method: string;
+    reason: string | null;
+    cashSessionId: string | null;
+    denominationLines: DenominationLine[];
+  },
+  request: DisbursementRequest,
+  actorId: string
+): boolean {
+  if (stored.disbursedBy !== actorId) return false;
+  if (stored.method !== request.method) return false;
+  if (normalizedReason(stored.reason) !== normalizedReason(request.reason)) return false;
+  if (request.cashSessionId && request.cashSessionId !== stored.cashSessionId) return false;
+  if (
+    stored.method === 'CASH'
+    && stored.denominationLines.length
+    && denominationKey(stored.denominationLines) !== denominationKey(request.denominationLines)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export const postLoanReview: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
@@ -55,6 +110,7 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
     const reviewed = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
         `SELECT id, status::text AS status, approved_at, approved_by,
+                created_by AS "createdBy",
                 principal::float AS principal,
                 product_snapshot AS "productSnapshot",
                 policy_snapshot AS "policySnapshot",
@@ -84,6 +140,39 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
         )
       ) {
         return { error: 'ALREADY_APPROVED', status: row.status } as const;
+      }
+      /*
+       * Segregación de funciones: quien creó la solicitud no la revisa. Es la
+       * misma regla de clientes (`canReviewClient`) y workouts: el propietario
+       * queda fuera porque su autoaprobación es una política explícita de la
+       * empresa (`ownerAutoApproveLoans`). Se comprueba antes de registrar
+       * ninguna decisión, así que un intento rechazado no deja rastro en
+       * `loan_approval_decisions`.
+       */
+      if (auth.role !== 'OWNER' && row.createdBy === auth.userId) {
+        return { error: 'SELF_REVIEW_FORBIDDEN', status: row.status } as const;
+      }
+      /*
+       * La misma regla para quien cambió condiciones materiales en el ciclo
+       * vigente: no aprueba lo que él mismo modificó, aunque no lo haya
+       * creado y aunque su rol combine editar y aprobar. Si falta constancia
+       * de quién editó alguna revisión, no se puede descartar: solo el
+       * propietario aprueba. Rechazar sigue permitido. La evidencia está en
+       * `loan_term_edits`, no en la bitácora, que se purga.
+       */
+      if (data.action === 'APPROVE') {
+        const restriction = await client.query<{ restriction: string | null }>(
+          `SELECT ${loanReviewRestrictionSql('loan', '$3', '$4')} AS restriction
+             FROM loans loan WHERE loan.tenant_id = $1 AND loan.id = $2`,
+          [auth.tenantId, loanId, auth.userId, auth.role === 'OWNER']
+        );
+        const reason = restriction.rows[0]?.restriction;
+        if (reason === 'MATERIAL_EDITOR') {
+          return { error: 'EDITOR_REVIEW_FORBIDDEN', status: row.status } as const;
+        }
+        if (reason === 'EVIDENCE_INCOMPLETE') {
+          return { error: 'REVIEW_EVIDENCE_INCOMPLETE', status: row.status } as const;
+        }
       }
       const requirement = loanApprovalRequirement({
         policy: row.policySnapshot as TenantPolicyConfig,
@@ -250,9 +339,24 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
           `No se puede revisar un préstamo en estado ${reviewed.status}.`,
         ALREADY_APPROVED: 'El préstamo ya completó su aprobación.',
         DUPLICATE_DECISION:
-          'Este usuario ya registró una decisión para esta revisión.'
+          'Este usuario ya registró una decisión para esta revisión.',
+        SELF_REVIEW_FORBIDDEN:
+          'No puedes revisar un préstamo que tú mismo creaste. Debe hacerlo otra persona con permiso de aprobación.',
+        EDITOR_REVIEW_FORBIDDEN:
+          'No puedes aprobar este préstamo porque modificaste sus condiciones. Debe hacerlo otra persona con permiso de aprobación.',
+        REVIEW_EVIDENCE_INCOMPLETE:
+          'No consta quién modificó las condiciones de este préstamo. Debe aprobarlo el propietario.'
       };
-      res.status(reviewed.error === 'NOT_FOUND' ? 404 : 409).json({
+      const forbiddenCodes: Record<string, string> = {
+        SELF_REVIEW_FORBIDDEN: 'LOAN_SELF_REVIEW_FORBIDDEN',
+        EDITOR_REVIEW_FORBIDDEN: 'LOAN_EDITOR_REVIEW_FORBIDDEN',
+        REVIEW_EVIDENCE_INCOMPLETE: 'LOAN_REVIEW_EVIDENCE_INCOMPLETE'
+      };
+      res.status(
+        reviewed.error === 'NOT_FOUND' ? 404
+          : forbiddenCodes[reviewed.error] ? 403 : 409
+      ).json({
+        code: forbiddenCodes[reviewed.error],
         message: messages[reviewed.error as keyof typeof messages]
       });
       return;
@@ -490,6 +594,20 @@ export const patchLoan: RequestHandler = async (req, res, next) => {
           [auth.tenantId, loanId]
         );
       }
+      // Quién produjo esta revisión y si cambió condiciones materiales: la
+      // evidencia de segregación vive aquí, en la misma transacción, y no en
+      // la bitácora, que se purga. Invalida una aprobación completa solo si
+      // el préstamo ya estaba aprobado.
+      await client.query(
+        `INSERT INTO loan_term_edits
+           (tenant_id, loan_id, terms_revision, edited_by, material, invalidated_approval)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          auth.tenantId, loanId, Number(current.terms_revision) + 1, auth.userId,
+          sensitiveChanged,
+          sensitiveChanged && ['APPROVED_PENDING_DOCUMENTS', 'READY_FOR_DISBURSEMENT'].includes(current.status)
+        ]
+      );
       await audit(
         client,
         auth.tenantId,
@@ -508,7 +626,10 @@ export const patchLoan: RequestHandler = async (req, res, next) => {
             termsRevision: Number(current.terms_revision) + 1
           },
           approvalInvalidated:
-            sensitiveChanged && nextStatus === 'PENDING_APPROVAL'
+            sensitiveChanged && nextStatus === 'PENDING_APPROVAL',
+          // Si la edición cambió condiciones materiales (la autoridad para
+          // aprobar es `loan_term_edits`; esto es la huella en la bitácora).
+          sensitiveChanged
         }
       );
       return {
@@ -571,7 +692,22 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
                   disbursement.request_hash AS "requestHash",
                   disbursement.operational_date::text AS "operationalDate",
                   disbursement.disbursed_at AS "disbursedAt",
-                  loan.status::text AS status
+                  loan.status::text AS status,
+                  disbursement.disbursed_by AS "disbursedBy",
+                  disbursement.method,
+                  disbursement.metadata->>'reason' AS reason,
+                  disbursement.cash_session_id AS "cashSessionId",
+                  COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                      'denominationId', line.denomination_id,
+                      'quantity', line.quantity
+                    ))
+                    FROM cash_denomination_movements line
+                    WHERE line.tenant_id = disbursement.tenant_id
+                      AND line.source_type = 'LOAN_DISBURSEMENT'
+                      AND line.source_id = disbursement.id
+                      AND line.direction = 'OUT'
+                  ), '[]'::jsonb) AS "denominationLines"
            FROM loan_disbursements disbursement
            JOIN loans loan
              ON loan.tenant_id = disbursement.tenant_id
@@ -582,13 +718,22 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
           [auth.tenantId, idempotencyKey, assignedOnly, auth.userId]
         );
         if (replay.rowCount) {
+          const {
+            disbursedBy, method, reason, cashSessionId, denominationLines,
+            ...previous
+          } = replay.rows[0];
           if (
-            replay.rows[0].loanId !== loanId
-            || replay.rows[0].requestHash !== requestHash
+            previous.loanId !== loanId
+            || previous.requestHash !== requestHash
+            || !sameDisbursementRequest(
+              { disbursedBy, method, reason, cashSessionId, denominationLines },
+              data,
+              auth.userId
+            )
           ) {
             return { error: 'IDEMPOTENCY_CONFLICT' } as const;
           }
-          return { ...replay.rows[0], idempotentReplay: true };
+          return { ...previous, idempotentReplay: true };
         }
         const loanResult = await client.query(
           `SELECT loan.id, loan.status::text AS status,

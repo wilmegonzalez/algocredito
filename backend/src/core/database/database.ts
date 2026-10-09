@@ -9,9 +9,11 @@ export {
 } from './connection.js';
 export { assertDatabaseMigrations } from './migration-check.js';
 export {
-  AUDIT_RETENTION_DAYS,
+  AUDIT_RETENTION_MONTHS,
   purgeExpiredAuditLogs,
   purgeExpiredAuthSessions,
-  purgeExpiredGeolocationRecords
+  purgeExpiredGeolocationRecords,
+  purgeExpiredNotificationDeliveries,
+  runNotificationRetention
 } from './retention.service.js';
 export { assertDatabaseSecurity } from './security-check.js';

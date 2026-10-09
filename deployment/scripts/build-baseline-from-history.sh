@@ -24,6 +24,10 @@
 # Uso:
 #   ./deployment/scripts/build-baseline-from-history.sh
 #
+# BASELINE_TARGET_VERSION=NNN reconstruye un baseline histórico: aplica solo
+# las migraciones hasta NNN y sus verificaciones (DEPLOY-02). Sin ella, la
+# última versión del repositorio, como siempre.
+#
 # Admite las mismas variables que build-clean-install-backup.sh
 # (CLEAN_INSTALL_BACKUP_PATH, CLEAN_INSTALL_ARCHIVE_DIR).
 set -Eeuo pipefail
@@ -34,6 +38,8 @@ DATABASE_DIR="$ROOT/database"
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 
 log() { printf '[baseline-history] %s\n' "$*" >&2; }
+TARGET="${BASELINE_TARGET_VERSION:-}"
+[[ -z "$TARGET" || "$TARGET" =~ ^[0-9]+$ ]] || { printf '[baseline-history] ERROR: BASELINE_TARGET_VERSION inválida.\n' >&2; exit 1; }
 fail() { log "ERROR: $*"; exit 1; }
 
 for tool in initdb pg_ctl createdb psql sha256sum; do
@@ -78,6 +84,7 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
   name="$(basename "$migration")"
   [[ "$name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
   version=$((10#${BASH_REMATCH[1]}))
+  [[ -z "$TARGET" ]] || ((version <= 10#$TARGET)) || continue
   ((version > LATEST)) && LATEST=$version
   [[ "$(run_psql -Atqc \
     "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$version)")" == t ]] \
@@ -93,6 +100,7 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
   name="$(basename "$migration")"
   [[ "$name" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
   version=$((10#${BASH_REMATCH[1]}))
+  [[ -z "$TARGET" ]] || ((version <= 10#$TARGET)) || continue
   sum="$(app_migration_file_checksum "$migration")"
   run_psql -q -c \
     "UPDATE schema_migrations
@@ -108,11 +116,14 @@ done
 # antes de publicarlo: un baseline que no pase sus propios verify no sirve.
 log "Verificando el esquema canónico."
 for verification in "$DATABASE_DIR"/algocredito_verify_*.sql; do
+  if [[ -n "$TARGET" && "$(basename "$verification")" =~ ^algocredito_verify_([0-9]+) ]]; then
+    ((10#${BASH_REMATCH[1]} <= 10#$TARGET)) || continue
+  fi
   [[ "$(head -1 "$verification")" == *'verify-mode: read-only'* ]] || continue
   run_psql -q -f "$verification" >"$WORK/verify.log" 2>&1 \
     || { tail -4 "$WORK/verify.log" >&2; fail "$(basename "$verification") no pasó."; }
 done
 
 log "Generando baseline v$LATEST desde la base canónica."
-SOURCE_DATABASE_URL="$URL" \
+BASELINE_TARGET_VERSION="$TARGET" SOURCE_DATABASE_URL="$URL" \
   "$ROOT/deployment/scripts/build-clean-install-backup.sh"

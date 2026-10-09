@@ -11,7 +11,9 @@ set -Eeuo pipefail
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$TEST_DIR/../.." && pwd)"
-DATABASE_DIR="$REPO_ROOT/database"
+# APP_TEST_DATABASE_DIR permite probar el directorio database/ de un paquete
+# (por ejemplo, el que build-artifact.sh arma con un baseline regenerado).
+DATABASE_DIR="${APP_TEST_DATABASE_DIR:-$REPO_ROOT/database}"
 
 fail() { printf 'FALLO instalación limpia: %s\n' "$*" >&2; exit 1; }
 info() { printf '[fresh-install] %s\n' "$*"; }

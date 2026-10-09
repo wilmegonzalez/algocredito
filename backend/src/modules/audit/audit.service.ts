@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { AUDIT_RETENTION_DAYS } from '../../core/database/database.js';
+import { AUDIT_RETENTION_MONTHS } from '../../core/database/database.js';
 import {
   assignedPortfolioOnly,
   authOf,
@@ -14,6 +14,7 @@ import {
 import { auditQuerySchema } from './audit.schemas.js';
 import { visibleAuditSections } from './audit-sections.js';
 import { branchContextOf } from '../branches/branch-access.service.js';
+import { hasAssignedPortfolioScope } from '../customers/client-workflow.service.js';
 
 async function respondWithAuditLogs(
   req: Parameters<RequestHandler>[0],
@@ -42,12 +43,15 @@ async function respondWithAuditLogs(
       query,
       forcedActorId,
       branchContextOf(req)?.branchId ?? '',
-      secciones
+      secciones,
+      // AUD-08.3: con alcance de cartera, los eventos de préstamos, clientes y
+      // cobros se limitan a su cartera; el resto conserva su sección.
+      hasAssignedPortfolioScope(auth.roleCode, auth.permissions ?? []) ? auth.userId : null
     );
     return {
       ...result,
       actor,
-      retentionDays: AUDIT_RETENTION_DAYS
+      retentionMonths: AUDIT_RETENTION_MONTHS
     };
   });
   if (!response) {
@@ -95,7 +99,7 @@ export const getLoanAuditLogs: RequestHandler = async (req, res, next) => {
       if (!loan.rowCount) return null;
       return {
         ...(await findLoanAuditLogs(client, auth.tenantId, loanId, query)),
-        retentionDays: AUDIT_RETENTION_DAYS
+        retentionMonths: AUDIT_RETENTION_MONTHS
       };
     });
     if (!response) {

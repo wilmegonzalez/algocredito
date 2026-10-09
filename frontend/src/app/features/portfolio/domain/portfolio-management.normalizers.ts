@@ -3,7 +3,7 @@ import type { PortfolioSelectionItem } from '../models/portfolio.models';
 const LOAN_STATUS_LABELS: Readonly<Record<string, string>> = {
   DISBURSED: 'Desembolsado',
   ACTIVE: 'Activo',
-  DEFAULTED: 'En mora'
+  DEFAULTED: 'Incumplimiento formal'
 };
 
 const RISK_LABELS: Readonly<Record<string, string>> = {

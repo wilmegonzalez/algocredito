@@ -325,10 +325,10 @@
               </div>
               <p class="full form-section-title"><span>2 · Condiciones</span><small>Capital, tasa y plazo. El total se estima al momento.</small></p>
               <label>Capital a prestar *
-                <input #principal="ngModel" name="principal" type="number" [(ngModel)]="model.principal"
-                  appInputFilter="decimal" inputmode="decimal" required
+                <input #principal="ngModel" name="principal" type="text" appAmountInput [(ngModel)]="model.principal"
+                  inputmode="decimal" required
                   [min]="minimumLoanAmount" [max]="maximumLoanAmount"
-                  step="0.01" placeholder="100000">
+                  placeholder="100,000">
                 @if (principal.invalid && principal.touched) {
                   <small class="field-error">El capital debe estar entre {{ money(minimumLoanAmount) }} y {{ money(maximumLoanAmount) }}.</small>
                 }

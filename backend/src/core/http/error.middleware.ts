@@ -299,6 +299,25 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     });
     return;
   }
+  /*
+   * Guardas que nombran su regla en la restricción y explican en el mensaje
+   * (067: día operativo cerrado, que rechaza desembolsos y cobros al
+   * insertar). Se responde con el código de dominio que la pantalla ya
+   * conoce, no con el texto crudo de la base ni con un 500.
+   */
+  const constraintGuards: Record<string, string> = {
+    operational_day_closed_067: 'CASH_OPERATIONAL_DAY_CLOSED'
+  };
+  const constraintGuard = pgError.code === 'P0001' && pgError.constraint
+    ? constraintGuards[pgError.constraint]
+    : undefined;
+  if (constraintGuard) {
+    res.status(409).json({
+      code: constraintGuard,
+      message: databaseGuardMessage(constraintGuard)
+    });
+    return;
+  }
 
   const requestId = String(res.locals.requestId ?? 'sin-id');
   const safeError = error instanceof Error

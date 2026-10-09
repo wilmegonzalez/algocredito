@@ -4,7 +4,10 @@ import { repository } from '../../core/database/repository.js';
 import type { ReportFilters } from './reports.schemas.js';
 import type { DetailedReportFilters } from './reports.schemas.js';
 import type { ReportCode } from './report-catalog.js';
-import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import {
+  DISBURSED_LOAN_STATUSES, LIVE_LOAN_STATUSES_SQL, statusListSql
+} from '../../shared/loan-status.js';
+import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 
 export const reportsRepository = repository;
 
@@ -18,6 +21,21 @@ const loanScope = (alias: string) => `
   AND $8::date <= $9::date
   AND $10::date IS NOT NULL
 `;
+
+/*
+ * REP-10: inicio del día local de la empresa para una fecha del filtro.
+ *
+ * `created_at` es timestamptz; compararlo con una fecha la convierte en la
+ * medianoche de la zona de la sesión de PostgreSQL, que no es la de la empresa.
+ * La fecha local se interpreta en `organizations.timezone` (autoridad de la
+ * fecha operativa) y queda como instante: el rango sigue usando el índice y
+ * respeta los cambios de horario. `dateExpr` es una fecha SQL (p. ej. `$3::date
+ * + 1` para el fin exclusivo); `$1` es siempre la empresa.
+ */
+function tenantDayStart(dateExpr: string): string {
+  return `((${dateExpr})::timestamp AT TIME ZONE (SELECT organization.timezone
+    FROM organizations organization WHERE organization.id=$1))`;
+}
 
 function parameters(tenantId: string, filters: ReportFilters): unknown[] {
   return [
@@ -47,6 +65,40 @@ export async function operationalContext(
     [tenantId]
   );
   return result.rows[0];
+}
+
+/**
+ * Clientes que quien consulta puede elegir en un filtro de reportes.
+ *
+ * Es un directorio de nombres: sigue la misma regla que la ficha. Excluye
+ * archivados y anonimizados sin el permiso de archivo, y con cartera asignada
+ * muestra solo sus clientes. Quien no tiene `clients.view` no recibe la lista
+ * (lo decide el servicio). Parámetros: $1 empresa, $2 lee archivados, $3 solo
+ * cartera asignada, $4 usuario.
+ */
+const CLIENT_OPTIONS_SQL = `COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', option_client.id,
+      'name', btrim(option_client.first_name || ' ' || option_client.last_name)
+    ) ORDER BY option_client.first_name, option_client.last_name)
+    FROM clients option_client
+    WHERE option_client.tenant_id = $1
+      AND ($2::boolean OR (option_client.is_archived = false AND option_client.is_anonymized = false))
+      AND ($3::boolean = false OR option_client.assigned_to = $4::uuid OR EXISTS (
+        SELECT 1 FROM loans option_loan
+         WHERE option_loan.tenant_id = option_client.tenant_id
+           AND option_loan.client_id = option_client.id
+           AND option_loan.assigned_to = $4::uuid))
+  ), '[]'::jsonb)`;
+
+export type ClientOptionScope = {
+  readArchivedClients: boolean;
+  assignedOnly: boolean;
+  userId: string | null;
+};
+
+function clientOptionParameters(scope: ClientOptionScope): unknown[] {
+  return [scope.readArchivedClients, scope.assignedOnly, scope.userId];
 }
 
 export async function reportData(
@@ -126,9 +178,11 @@ export async function reportData(
                 THEN GREATEST(loan.total_payable - COALESCE(paid.amount, 0), 0)
                 ELSE 0 END
             ), 2)::text AS "activePortfolio",
-            ROUND(SUM(COALESCE(schedule.overdue, 0)), 2)::text
+            ROUND(SUM(CASE WHEN ${liveLoan('loan')}
+              THEN COALESCE(schedule.overdue, 0) ELSE 0 END), 2)::text
               AS "overduePortfolio",
-            ROUND(SUM(COALESCE(schedule.principal_pending, 0)), 2)::text
+            ROUND(SUM(CASE WHEN ${liveLoan('loan')}
+              THEN COALESCE(schedule.principal_pending, 0) ELSE 0 END), 2)::text
               AS "principalPending",
             ROUND(SUM(COALESCE(schedule.interest_generated, 0)), 2)::text
               AS "interestGenerated"
@@ -207,7 +261,7 @@ export async function reportData(
             loan.currency, ROUND(SUM(loan.total_payable), 2)::text AS amount
      FROM loans loan
      WHERE ${loanScope('loan')}
-       AND loan.created_at < ($9::date + 1)
+       AND loan.created_at < ${tenantDayStart('$9::date + 1')}
      GROUP BY loan.status, loan.currency
      ORDER BY loan.status, loan.currency`,
     params
@@ -245,6 +299,7 @@ export async function reportData(
          AND installment.due_date < $10::date
          AND installment.total_amount > installment.paid_amount
          AND loan.assigned_to IS NOT NULL
+         AND ${liveLoan('loan')}
        GROUP BY loan.assigned_to, loan.currency
      ),
      active_members AS (
@@ -286,7 +341,8 @@ export async function reportData(
      ORDER BY COALESCE(collected.amount, 0) DESC, member.name`,
     params
   );
-  const delinquentClients = await client.query(
+  // Ranking de clientes con nombre: solo para quien puede ver clientes.
+  const delinquentClients = !filters.clientsVisible ? { rows: [] } : await client.query(
     `SELECT client.id, btrim(client.first_name || ' ' || client.last_name) AS name,
             loan.id AS "loanId", loan.loan_number AS "loanNumber", loan.currency,
             MIN(installment.due_date)::text AS "oldestDueDate",
@@ -303,6 +359,7 @@ export async function reportData(
        AND installment.is_active = true
        AND installment.due_date < $10::date
        AND installment.total_amount > installment.paid_amount
+       AND ${liveLoan('loan')}
      GROUP BY client.id, loan.id
      ORDER BY SUM(
        GREATEST(installment.total_amount - installment.paid_amount, 0)
@@ -328,6 +385,7 @@ export async function reportData(
        AND installment.is_active = true
        AND installment.due_date BETWEEN $10::date AND $10::date + 30
        AND installment.total_amount > installment.paid_amount
+       AND ${liveLoan('loan')}
      ORDER BY installment.due_date, loan.loan_number
      LIMIT 100`,
     params
@@ -383,16 +441,15 @@ export async function reportData(
          JOIN users user_account ON user_account.id = membership.user_id
          WHERE membership.tenant_id = $1 AND membership.is_active = true
        ), '[]'::jsonb),
-       'clients', COALESCE((
-         SELECT jsonb_agg(
-           jsonb_build_object(
-             'id', id, 'name', btrim(first_name || ' ' || last_name)
-           ) ORDER BY first_name, last_name
-         )
-         FROM clients WHERE tenant_id = $1
-       ), '[]'::jsonb)
+       'clients', ${filters.clientsVisible ? CLIENT_OPTIONS_SQL : `'[]'::jsonb`}
      ) AS value`,
-    [tenantId]
+    filters.clientsVisible
+      ? [tenantId, ...clientOptionParameters({
+        readArchivedClients: filters.readArchivedClients ?? false,
+        assignedOnly: filters.assignedOnly,
+        userId: filters.currentUserId
+      })]
+      : [tenantId]
   );
   return {
     portfolio: portfolio.rows,
@@ -406,6 +463,15 @@ export async function reportData(
     options: options.rows[0]?.value ?? { products: [], users: [], clients: [] }
   };
 }
+
+/*
+ * Deuda viva: una reestructuración cancela el préstamo de origen sin
+ * desactivar sus cuotas, y su deuda pasa al préstamo resultante. Vencido,
+ * aging, proyección y capital pendiente solo cuentan préstamos vivos, como ya
+ * hacen la bandeja, la agenda y el análisis de cartera; si no, la misma deuda
+ * se cuenta dos veces. Sin `::text`: el cast esconde las estadísticas del enum.
+ */
+const liveLoan = (alias: string) => `${alias}.status IN (${LIVE_LOAN_STATUSES_SQL})`;
 
 const detailedLoanScope = (alias: string, includeLoanStatus = true) => `
   ${alias}.tenant_id = $1
@@ -437,7 +503,8 @@ function detailedParameters(
     filters.operationalDate,
     filters.search ? `%${filters.search}%` : '',
     pageSize,
-    (page - 1) * pageSize
+    (page - 1) * pageSize,
+    filters.readArchivedClients ?? false
   ];
 }
 
@@ -449,49 +516,124 @@ export interface DetailedReportData {
     value: string | number;
     type: 'money' | 'integer' | 'text';
     currency?: string;
+    /** Concepto estable del importe (DIS-03), independiente de la etiqueta. */
+    metric?: string;
   }>;
 }
 
-function unpackRows(rows: Record<string, unknown>[]): DetailedReportData {
+type SummaryItem = DetailedReportData['summary'][number];
+
+/** Totales por moneda del resultado filtrado completo, no de la página. */
+interface CurrencyTotals {
+  currency: string;
+  rows: number;
+  amount: string | null;
+  debit: string | null;
+  credit: string | null;
+  overdue?: string | null;
+  externalGross?: string | null;
+  externalReversals?: string | null;
+  internalWorkout?: string | null;
+}
+
+/*
+ * Resumen de desembolsos (DIS-03, opción C), por moneda del resultado
+ * completo. El neto externo se deriva en centavos exactos: bruto − reversos.
+ * Con una moneda las etiquetas no llevan sufijo; con varias, sí.
+ */
+function disbursementSummary(byCurrency: CurrencyTotals[]): SummaryItem[] {
+  const suffix = (currency: string) => byCurrency.length > 1 ? ` ${currency}` : '';
+  return byCurrency.flatMap((line) => {
+    const gross = moneyToMinor(line.externalGross ?? '0');
+    const reversals = moneyToMinor(line.externalReversals ?? '0');
+    const item = (metric: string, label: string, value: string) => ({
+      label: `${label}${suffix(line.currency)}`, value, type: 'money' as const,
+      currency: line.currency, metric
+    });
+    return [
+      item('EXTERNAL_GROSS', 'Bruto externo', minorToMoneyText(gross)),
+      item('EXTERNAL_REVERSALS', 'Reversos externos', minorToMoneyText(reversals)),
+      item('EXTERNAL_NET', 'Neto externo', minorToMoneyText(gross - reversals)),
+      item('INTERNAL_WORKOUT', 'Reestructuración interna',
+        minorToMoneyText(moneyToMinor(line.internalWorkout ?? '0')))
+    ];
+  });
+}
+
+const INTERNAL_COLUMNS = new Set([
+  '_total', '_amountTotal', '_debitTotal', '_creditTotal',
+  '_amount', '_debit', '_credit', '_currency', '_currencyMin', '_currencyMax',
+  '_overdue', '_overdueTotal',
+  '_metric_externalGross', '_metric_externalReversals', '_metric_internalWorkout'
+]);
+
+/*
+ * Totales del resumen.
+ *
+ * Con una sola moneda se conserva el total de siempre (`Total`, con la moneda
+ * del resultado, no la de la primera fila). Con varias, cada moneda tiene su
+ * propio total: sin tipo de cambio canónico, sumar DOP y USD no es una cifra
+ * financiera válida.
+ */
+function moneySummary(
+  first: Record<string, unknown> | undefined,
+  byCurrency: CurrencyTotals[] | null
+): SummaryItem[] {
+  if (byCurrency) {
+    return byCurrency.flatMap((line) => [
+      ...(line.amount == null ? [] : [{
+        label: `Total ${line.currency}`, value: line.amount, type: 'money' as const, currency: line.currency
+      }]),
+      ...(line.debit == null ? [] : [{
+        label: `Total débitos ${line.currency}`, value: line.debit, type: 'money' as const, currency: line.currency
+      }]),
+      ...(line.credit == null ? [] : [{
+        label: `Total créditos ${line.currency}`, value: line.credit, type: 'money' as const, currency: line.currency
+      }]),
+      ...(line.overdue == null ? [] : [{
+        label: `Total vencido ${line.currency}`, value: line.overdue, type: 'money' as const, currency: line.currency
+      }])
+    ]);
+  }
+  if (!first) return [];
+  const currency = String(first._currencyMin ?? first.currency ?? 'DOP');
+  return [
+    ...(first._amountTotal == null ? [] : [{
+      label: 'Total', value: String(first._amountTotal), type: 'money' as const, currency
+    }]),
+    ...(first._debitTotal == null ? [] : [{
+      label: 'Total débitos', value: String(first._debitTotal), type: 'money' as const, currency
+    }]),
+    ...(first._creditTotal == null ? [] : [{
+      label: 'Total créditos', value: String(first._creditTotal), type: 'money' as const, currency
+    }]),
+    ...(first._overdueTotal == null ? [] : [{
+      label: 'Total vencido', value: String(first._overdueTotal), type: 'money' as const, currency
+    }])
+  ];
+}
+
+function unpackRows(
+  rows: Record<string, unknown>[],
+  byCurrency: CurrencyTotals[] | null = null,
+  disbursements = false
+): DetailedReportData {
   const first = rows[0];
-  const total = Number(first?._total ?? 0);
-  const summary = first
+  const total = byCurrency
+    ? byCurrency.reduce((sum, line) => sum + line.rows, 0)
+    : Number(first?._total ?? 0);
+  const summary: SummaryItem[] = first || byCurrency?.length
     ? [
-        {
-          label: 'Registros',
-          value: Number(first._total ?? 0),
-          type: 'integer' as const
-        },
-        ...(first._amountTotal == null
-          ? []
-          : [{
-              label: 'Total',
-              value: String(first._amountTotal),
-              type: 'money' as const,
-              currency: String(first.currency ?? 'DOP')
-            }]),
-        ...(first._debitTotal == null
-          ? []
-          : [{
-              label: 'Total débitos',
-              value: String(first._debitTotal),
-              type: 'money' as const,
-              currency: String(first.currency ?? 'DOP')
-            }]),
-        ...(first._creditTotal == null
-          ? []
-          : [{
-              label: 'Total créditos',
-              value: String(first._creditTotal),
-              type: 'money' as const,
-              currency: String(first.currency ?? 'DOP')
-            }])
+        { label: 'Registros', value: total, type: 'integer' as const },
+        ...(disbursements && byCurrency
+          ? disbursementSummary(byCurrency)
+          : moneySummary(first, byCurrency))
       ]
     : [{ label: 'Registros', value: 0, type: 'integer' as const }];
   return {
-    rows: rows.map(({
-      _total, _amountTotal, _debitTotal, _creditTotal, ...row
-    }) => row),
+    rows: rows.map((row) => Object.fromEntries(
+      Object.entries(row).filter(([key]) => !INTERNAL_COLUMNS.has(key))
+    )),
     total,
     summary
   };
@@ -510,29 +652,83 @@ async function runDetailedQuery(
       $4::uuid AS product_id,$5::text AS status,$6::uuid AS user_id,
       $7::uuid AS client_id,$8::uuid AS branch_id,$9::boolean AS assigned_only,
       $10::uuid AS current_user_id,$11::date AS operational_date,
-      $12::text AS search,$13::int AS page_size,$14::int AS page_offset
+      $12::text AS search,$13::int AS page_size,$14::int AS page_offset,
+      $15::boolean AS read_archived_clients
   )`;
   const boundSql = sql.trimStart().startsWith('WITH ')
     ? sql.replace(/^\s*WITH\s+/, `WITH ${bindings}, `)
     : `WITH ${bindings} ${sql}`;
   const result = await client.query(boundSql, parameters);
-  return unpackRows(result.rows);
+  const fields = new Set((result.fields ?? []).map((field) => field.name));
+  const first = result.rows[0];
+  const mixedCurrencies = Boolean(first) && fields.has('_currency')
+    && first._currencyMin !== first._currencyMax;
+  // Página vacía más allá del resultado: el conteo del filtro sigue siendo
+  // el del resultado completo (lo da la misma consulta sin página).
+  const pageBeyondResult = !first && fields.has('_total') && Number(parameters[13] ?? 0) > 0;
+  // DIS-03: el resumen de desembolsos siempre es del resultado completo.
+  const disbursements = fields.has('_metric_externalGross');
+  if (!mixedCurrencies && !pageBeyondResult && !(disbursements && first)) {
+    return unpackRows(result.rows);
+  }
+  /*
+   * La misma consulta, sin página (LIMIT NULL): mismos filtros, mismo alcance
+   * y misma población que las filas. Solo se ejecuta con varias monedas o
+   * cuando la página pedida queda fuera del resultado.
+   */
+  const unpaged = [...parameters];
+  unpaged[12] = null;
+  unpaged[13] = 0;
+  const column = (name: string) => fields.has(name)
+    ? `ROUND(SUM("${name}"),2)::text` : 'NULL::text';
+  const currencyColumn = fields.has('_currency') ? '"_currency"' : `'-'::text`;
+  const totals = await client.query<CurrencyTotals>(
+    `SELECT ${currencyColumn} AS currency, COUNT(*)::int AS rows,
+       ${column('_amount')} AS amount, ${column('_debit')} AS debit,
+       ${column('_credit')} AS credit,
+       ${column('_overdue')} AS overdue,
+       ${column('_metric_externalGross')} AS "externalGross",
+       ${column('_metric_externalReversals')} AS "externalReversals",
+       ${column('_metric_internalWorkout')} AS "internalWorkout"
+     FROM (${boundSql}) report
+     GROUP BY 1 ORDER BY 1`,
+    unpaged
+  );
+  if (disbursements && first) return unpackRows(result.rows, totals.rows, true);
+  if (!mixedCurrencies) {
+    const rowCount = totals.rows.reduce((sum, line) => sum + line.rows, 0);
+    return { rows: [], total: rowCount, summary: [{ label: 'Registros', value: rowCount, type: 'integer' }] };
+  }
+  return unpackRows(result.rows, totals.rows);
 }
+
+/*
+ * REP-08: el saldo es el del módulo de préstamos (`loans.service`): total
+ * pagadero menos lo pagado al calendario, con suelo en cero, solo cuando el
+ * dinero salió (DISBURSED, ACTIVE, PAID, DEFAULTED); en cualquier otro estado
+ * es 0. Antes de desembolsar el préstamo no debe nada —su monto y su total
+ * pactado siguen en `principal` y `totalPayable`— y el origen CANCELED de una
+ * reestructuración ya no debe lo que vive en el préstamo resultante. El
+ * vencido de la fila, como en el resto de reportes, solo es de préstamos vivos.
+ */
+const loanReportBalance = `CASE WHEN loan.status IN (${statusListSql(DISBURSED_LOAN_STATUSES)})
+  THEN GREATEST(loan.total_payable-COALESCE(paid.amount,0),0) ELSE 0 END`;
 
 function loanDetailQuery(code: ReportCode): string {
   const extra = code === 'PORTFOLIO'
     ? `AND loan.status::text IN ('DISBURSED','ACTIVE','DEFAULTED')`
     : code === 'OVERDUE_LOANS'
-      ? `AND COALESCE(schedule.overdue, 0) > 0`
+      ? `AND COALESCE(schedule.overdue, 0) > 0 AND ${liveLoan('loan')}`
       : code === 'ENDING_SOON'
         ? `AND schedule.end_date BETWEEN $2::date AND $3::date
-           AND GREATEST(loan.total_payable - COALESCE(paid.amount, 0), 0) > 0`
+           AND ${loanReportBalance} > 0`
         : code === 'COMPLETED_LOANS'
           ? `AND loan.status::text = 'PAID'
              AND paid.completed_date BETWEEN $2::date AND $3::date`
         : code === 'LOANS'
-          ? `AND loan.created_at >= $2::date AND loan.created_at < ($3::date + 1)`
-          : `AND loan.created_at < ($3::date + 1)`;
+          ? `AND loan.created_at >= ${tenantDayStart('$2::date')}
+             AND loan.created_at < ${tenantDayStart('$3::date + 1')}`
+          : `AND loan.created_at < ${tenantDayStart('$3::date + 1')}`;
   return `WITH paid AS (
       ${schedulePaidByLoanSql({
         tenantParam: '$1',
@@ -557,14 +753,16 @@ function loanDetailQuery(code: ReportCode): string {
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       product.name AS product, loan.status::text AS status, loan.currency,
       loan.principal::text AS principal, loan.total_payable::text AS "totalPayable",
-      ROUND(GREATEST(loan.total_payable-COALESCE(paid.amount,0),0),2)::text AS balance,
-      ROUND(COALESCE(schedule.overdue,0),2)::text AS overdue,
+      ROUND(${loanReportBalance},2)::text AS balance,
+      ROUND(CASE WHEN ${liveLoan('loan')} THEN COALESCE(schedule.overdue,0) ELSE 0 END,2)::text AS overdue,
       schedule.next_due_date::text AS "nextDueDate",
       schedule.end_date::text AS "endDate",
       paid.completed_date::text AS "completedDate",
       user_account.name AS "assignedTo",
       COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(GREATEST(loan.total_payable-COALESCE(paid.amount,0),0)) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(${loanReportBalance}) OVER(),2)::text AS "_amountTotal",
+      (${loanReportBalance})::numeric AS "_amount", loan.currency AS "_currency",
+      MIN(loan.currency) OVER() AS "_currencyMin", MAX(loan.currency) OVER() AS "_currencyMax"
     FROM loans loan
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
     LEFT JOIN loan_products product ON product.tenant_id=loan.tenant_id AND product.id=loan.product_id
@@ -591,14 +789,16 @@ function installmentDetailQuery(projection = false): string {
       ROUND(GREATEST(installment.total_amount-installment.paid_amount,0),2)::text AS outstanding,
       installment.status::text AS status,
       COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(GREATEST(installment.total_amount-installment.paid_amount,0)) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(GREATEST(installment.total_amount-installment.paid_amount,0)) OVER(),2)::text AS "_amountTotal",
+      (GREATEST(installment.total_amount-installment.paid_amount,0))::numeric AS "_amount", loan.currency AS "_currency",
+      MIN(loan.currency) OVER() AS "_currencyMin", MAX(loan.currency) OVER() AS "_currencyMax"
     FROM installments installment
     JOIN loans loan ON loan.tenant_id=installment.tenant_id AND loan.id=installment.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
     WHERE ${detailedLoanScope('loan', false)}
       AND installment.is_active=true
       AND ($5::text='' OR installment.status::text=$5)
-      ${projection ? 'AND installment.total_amount>installment.paid_amount' : ''}
+      ${projection ? `AND installment.total_amount>installment.paid_amount AND ${liveLoan('loan')}` : ''}
       AND installment.due_date BETWEEN $2::date AND $3::date
       AND ($12::text = '' OR loan.loan_number ILIKE $12
         OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
@@ -616,6 +816,7 @@ function agingDetailQuery(): string {
       JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
       WHERE ${detailedLoanScope('loan')} AND installment.is_active=true
         AND installment.total_amount>installment.paid_amount
+        AND ${liveLoan('loan')}
         AND ($12::text='' OR loan.loan_number ILIKE $12
           OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
       GROUP BY loan.id
@@ -638,7 +839,9 @@ function agingDetailQuery(): string {
     )
     SELECT bucket_name AS "bucketName", loans, clients, currency, amount,
       COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(amount::numeric) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(amount::numeric) OVER(),2)::text AS "_amountTotal",
+      (amount::numeric)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM grouped ORDER BY bucket_order,currency LIMIT $13 OFFSET $14`;
 }
 
@@ -659,7 +862,9 @@ function paymentDetailQuery(monthly = false): string {
           OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
       GROUP BY date_trunc('month',payment.operational_date),payment.currency
     ) SELECT month,currency,payments,amount,COUNT(*) OVER()::int AS _total,
-        ROUND(SUM(amount::numeric) OVER(),2)::text AS "_amountTotal"
+        ROUND(SUM(amount::numeric) OVER(),2)::text AS "_amountTotal",
+      (amount::numeric)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
       FROM grouped ORDER BY month DESC,currency LIMIT $13 OFFSET $14`;
   }
   return `SELECT payment.id AS "paymentId", payment.operational_date::text AS "operationalDate",
@@ -668,7 +873,9 @@ function paymentDetailQuery(monthly = false): string {
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       user_account.name AS "receivedBy",COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal",
+      (payment.amount)::numeric AS "_amount", payment.currency AS "_currency",
+      MIN(payment.currency) OVER() AS "_currencyMin", MAX(payment.currency) OVER() AS "_currencyMax"
     FROM payments payment
     JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
@@ -693,7 +900,9 @@ function principalPrepaymentDetailQuery(): string {
       client.id AS "clientId",
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       user_account.name AS "receivedBy", COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal",
+      (payment.amount)::numeric AS "_amount", payment.currency AS "_currency",
+      MIN(payment.currency) OVER() AS "_currencyMin", MAX(payment.currency) OVER() AS "_currencyMax"
     FROM payments payment
     JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
@@ -745,7 +954,9 @@ function promiseDetailQuery(): string {
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       user_account.name AS "recordedBy",COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(promise.promised_amount) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(promise.promised_amount) OVER(),2)::text AS "_amountTotal",
+      (promise.promised_amount)::numeric AS "_amount", loan.currency AS "_currency",
+      MIN(loan.currency) OVER() AS "_currencyMin", MAX(loan.currency) OVER() AS "_currencyMax"
     FROM payment_promises promise
     JOIN loans loan ON loan.tenant_id=promise.tenant_id AND loan.id=promise.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
@@ -759,6 +970,13 @@ function promiseDetailQuery(): string {
     ORDER BY promise.promised_date,promise.created_at DESC LIMIT $13 OFFSET $14`;
 }
 
+/*
+ * REP-09: la moneda de una fila es la de los préstamos del cliente (una fila
+ * por cliente y moneda) y da sentido a su saldo y vencido. Un cliente sin
+ * préstamos no tiene moneda ni importes: moneda, saldo y vencido van nulos
+ * (la pantalla muestra «—»), no DOP con ceros, y no entra en los totales por
+ * moneda. Préstamos activos sí es 0: es un conteo.
+ */
 function clientDetailQuery(code: ReportCode): string {
   const extra = code === 'ACTIVE_CLIENTS'
     ? `AND client.status::text='ACTIVE'`
@@ -770,7 +988,7 @@ function clientDetailQuery(code: ReportCode): string {
         COUNT(*) FILTER (WHERE loan.status::text IN ('DISBURSED','ACTIVE','DEFAULTED'))::int AS active_loans,
         SUM(CASE WHEN loan.status::text IN ('DISBURSED','ACTIVE','DEFAULTED')
           THEN GREATEST(loan.total_payable-COALESCE(paid.amount,0),0) ELSE 0 END) AS balance,
-        SUM(COALESCE(schedule.overdue,0)) AS overdue
+        SUM(CASE WHEN ${liveLoan('loan')} THEN COALESCE(schedule.overdue,0) ELSE 0 END) AS overdue
       FROM loans loan
       LEFT JOIN LATERAL (SELECT ${schedulePaidSql('loan', 'AND pago.operational_date<=$11::date')} AS amount) paid ON true
       LEFT JOIN LATERAL (SELECT SUM(GREATEST(installment.total_amount-installment.paid_amount,0)) AS overdue
@@ -785,14 +1003,17 @@ function clientDetailQuery(code: ReportCode): string {
     ) SELECT client.id AS "clientId",
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       client.document_number AS "documentNumber",client.phone,client.email,
-      client.status::text AS status,COALESCE(portfolio.currency,'DOP') AS currency,
+      client.status::text AS status,portfolio.currency,
       COALESCE(portfolio.active_loans,0)::int AS "activeLoans",
-      ROUND(COALESCE(portfolio.balance,0),2)::text AS balance,
-      ROUND(COALESCE(portfolio.overdue,0),2)::text AS overdue,
+      ROUND(portfolio.balance,2)::text AS balance,
+      ROUND(portfolio.overdue,2)::text AS overdue,
       COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(COALESCE(portfolio.balance,0)) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(portfolio.balance) OVER(),2)::text AS "_amountTotal",
+      portfolio.balance::numeric AS "_amount", portfolio.currency AS "_currency",
+      MIN(portfolio.currency) OVER() AS "_currencyMin", MAX(portfolio.currency) OVER() AS "_currencyMax"
     FROM clients client LEFT JOIN portfolio ON portfolio.client_id=client.id
     WHERE client.tenant_id=$1
+      AND ($15::boolean OR (client.is_archived=false AND client.is_anonymized=false))
       AND ($7::uuid IS NULL OR client.id=$7)
       AND ($5::text='' OR client.status::text=$5)
       AND ($8::uuid IS NULL OR client.servicing_branch_id=$8)
@@ -803,14 +1024,42 @@ function clientDetailQuery(code: ReportCode): string {
     ORDER BY client.first_name,client.last_name LIMIT $13 OFFSET $14`;
 }
 
+/*
+ * DIS-03 — desembolsos (opción C).
+ *
+ * Cada fila es un hecho de `loan_disbursements` y se conservan todas:
+ * vigentes, reversados e internos. El origen es estructural (`origin`, 121):
+ * `REAL_DISBURSEMENT` entregó dinero (EXTERNAL); `WORKOUT_RESTRUCTURE_INTERNAL`
+ * es el desembolso interno del préstamo resultante de una reestructuración
+ * (método INTERNAL) y no tiene reverso. El reverso es `status = 'REVERSED'`,
+ * que el servicio de reverso fija junto con su `financial_reversals`. El
+ * importe y la moneda son los del hecho, no el capital actual del préstamo.
+ *
+ * Las columnas `_metric_*` reparten el importe por concepto para el resumen
+ * por moneda del resultado completo: bruto externo, reversos externos e
+ * interno. El neto externo es bruto − reversos y nunca incluye lo interno.
+ */
 function disbursementDetailQuery(): string {
+  const amount = 'COALESCE(disbursement.amount, loan.principal)';
+  const currency = 'COALESCE(disbursement.currency, loan.currency)';
+  const external = `disbursement.origin='REAL_DISBURSEMENT'`;
   return `SELECT disbursement.id AS "disbursementId",
       disbursement.operational_date::text AS "operationalDate",
-      disbursement.status,loan.principal::text AS amount,loan.currency,
+      disbursement.status,ROUND(${amount},2)::text AS amount,${currency} AS currency,
+      CASE WHEN ${external} THEN 'EXTERNAL' ELSE 'WORKOUT_INTERNAL' END AS origin,
+      CASE WHEN ${external} THEN 'Externo' ELSE 'Reestructuración interna' END AS "originLabel",
+      disbursement.method,
+      CASE disbursement.method WHEN 'CASH' THEN 'Efectivo' WHEN 'TRANSFER' THEN 'Transferencia'
+        WHEN 'CHECK' THEN 'Cheque' ELSE 'Interno' END AS "methodLabel",
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
       btrim(client.first_name || ' ' || client.last_name) AS "clientName",
       user_account.name AS "disbursedBy",COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(loan.principal) OVER(),2)::text AS "_amountTotal"
+      ${currency} AS "_currency",
+      MIN(${currency}) OVER() AS "_currencyMin", MAX(${currency}) OVER() AS "_currencyMax",
+      CASE WHEN ${external} THEN ${amount} ELSE 0 END AS "_metric_externalGross",
+      CASE WHEN ${external} AND disbursement.status='REVERSED' THEN ${amount} ELSE 0 END
+        AS "_metric_externalReversals",
+      CASE WHEN ${external} THEN 0 ELSE ${amount} END AS "_metric_internalWorkout"
     FROM loan_disbursements disbursement
     JOIN loans loan ON loan.tenant_id=disbursement.tenant_id AND loan.id=disbursement.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
@@ -846,15 +1095,27 @@ function cashFlowDetailQuery(): string {
       ROUND(SUM(outflow),2)::text AS outflow,ROUND(SUM(inflow-outflow),2)::text AS net
       FROM movements GROUP BY date,currency)
     SELECT date::text,currency,inflow,outflow,net,COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(net::numeric) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(net::numeric) OVER(),2)::text AS "_amountTotal",
+      (net::numeric)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM grouped ORDER BY date DESC,currency LIMIT $13 OFFSET $14`;
 }
 
+/*
+ * REP-07: una fila por cobrador y moneda real de su actividad, como el panel
+ * de cobradores del resumen general. Antes el vencido se unía solo a la moneda
+ * de lo cobrado y el de otra moneda se perdía. El vencido sigue siendo la
+ * autoridad de siempre (cuotas activas vencidas con saldo de préstamos vivos);
+ * cartera, clientes y cobrado se informan por la moneda de la fila. Un
+ * cobrador sin actividad (sin cartera, cobros ni vencido en el alcance)
+ * conserva su fila sin moneda ni importes (REP-07.1, como REP-09): no recibe
+ * la moneda de la empresa ni entra en los totales; sus conteos son 0.
+ */
 function collectorDetailQuery(): string {
   return `WITH scoped AS (SELECT loan.* FROM loans loan WHERE ${detailedLoanScope('loan')}),
-    assigned AS (SELECT assigned_to,COUNT(*)::int AS loans,
+    assigned AS (SELECT assigned_to AS user_id,currency,COUNT(*)::int AS loans,
       COUNT(DISTINCT client_id)::int AS clients FROM scoped
-      WHERE assigned_to IS NOT NULL GROUP BY assigned_to),
+      WHERE assigned_to IS NOT NULL GROUP BY assigned_to,currency),
     collected AS (SELECT payment.received_by AS user_id,payment.currency,
       COUNT(*)::int AS payments,SUM(payment.amount) AS amount
       FROM payments payment JOIN scoped loan ON loan.id=payment.loan_id
@@ -867,26 +1128,39 @@ function collectorDetailQuery(): string {
       FROM installments installment JOIN scoped loan ON loan.id=installment.loan_id
       WHERE installment.tenant_id=$1 AND installment.is_active=true
         AND installment.due_date<$11::date AND installment.total_amount>installment.paid_amount
+        AND ${liveLoan('loan')}
       GROUP BY loan.assigned_to,loan.currency), combined AS (
       SELECT user_account.id AS "collectorId",user_account.name AS "collectorName",
         COALESCE(assigned.loans,0)::int AS "assignedLoans",
         COALESCE(assigned.clients,0)::int AS "assignedClients",
-        COALESCE(collected.currency,overdue.currency,organization.currency) AS currency,
+        activity.currency,
         COALESCE(collected.payments,0)::int AS payments,
-        ROUND(COALESCE(collected.amount,0),2)::text AS collected,
-        ROUND(COALESCE(overdue.amount,0),2)::text AS overdue
+        CASE WHEN activity.currency IS NOT NULL
+          THEN ROUND(COALESCE(collected.amount,0),2)::text END AS collected,
+        CASE WHEN activity.currency IS NOT NULL
+          THEN ROUND(COALESCE(overdue.amount,0),2)::text END AS overdue
       FROM memberships membership JOIN users user_account ON user_account.id=membership.user_id
-      JOIN organizations organization ON organization.id=membership.tenant_id
-      LEFT JOIN assigned ON assigned.assigned_to=user_account.id
+      LEFT JOIN LATERAL (
+        SELECT item.currency FROM assigned item WHERE item.user_id=user_account.id
+        UNION SELECT item.currency FROM collected item WHERE item.user_id=user_account.id
+        UNION SELECT item.currency FROM overdue item WHERE item.user_id=user_account.id
+      ) activity ON true
+      LEFT JOIN assigned ON assigned.user_id=user_account.id
+        AND assigned.currency=activity.currency
       LEFT JOIN collected ON collected.user_id=user_account.id
+        AND collected.currency=activity.currency
       LEFT JOIN overdue ON overdue.user_id=user_account.id
-        AND (collected.currency IS NULL OR overdue.currency=collected.currency)
+        AND overdue.currency=activity.currency
       WHERE membership.tenant_id=$1 AND membership.is_active=true
         AND ($6::uuid IS NULL OR user_account.id=$6)
         AND ($12::text='' OR user_account.name ILIKE $12)
     ) SELECT *,COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(collected::numeric) OVER(),2)::text AS "_amountTotal"
-      FROM combined ORDER BY collected::numeric DESC,"collectorName"
+      ROUND(SUM(collected::numeric) OVER(),2)::text AS "_amountTotal",
+      ROUND(SUM(overdue::numeric) OVER(),2)::text AS "_overdueTotal",
+      (collected::numeric)::numeric AS "_amount", (overdue::numeric)::numeric AS "_overdue",
+      currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
+      FROM combined ORDER BY collected::numeric DESC NULLS LAST,"collectorName",currency
       LIMIT $13 OFFSET $14`;
 }
 
@@ -917,7 +1191,9 @@ function movementDetailQuery(): string {
       resource_type AS "resourceType",reference,amount::text,currency,
       loan_id AS "loanId",loan_number AS "loanNumber",client_id AS "clientId",
       client_name AS "clientName",COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(CASE WHEN movement_type='PAYMENT' THEN amount ELSE -amount END) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(CASE WHEN movement_type='PAYMENT' THEN amount ELSE -amount END) OVER(),2)::text AS "_amountTotal",
+      (CASE WHEN movement_type='PAYMENT' THEN amount ELSE -amount END)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM movements WHERE ($12::text='' OR reference ILIKE $12 OR loan_number ILIKE $12
       OR client_name ILIKE $12) ORDER BY operational_date DESC,reference
     LIMIT $13 OFFSET $14`;
@@ -930,10 +1206,13 @@ function operationalSummaryQuery(): string {
       extraJoin: 'JOIN scoped loan ON loan.id=pago.loan_id',
       extraWhere: 'AND pago.operational_date<=$11::date'
     })}),
-    overdue AS (SELECT SUM(GREATEST(installment.total_amount-installment.paid_amount,0)) AS amount
+    overdue AS (SELECT loan.currency,
+        SUM(GREATEST(installment.total_amount-installment.paid_amount,0)) AS amount
       FROM installments installment JOIN scoped loan ON loan.id=installment.loan_id
       WHERE installment.tenant_id=$1 AND installment.is_active=true
-      AND installment.due_date<$11::date AND installment.total_amount>installment.paid_amount),
+      AND installment.due_date<$11::date AND installment.total_amount>installment.paid_amount
+      AND ${liveLoan('loan')}
+      GROUP BY loan.currency),
     metrics AS (
       SELECT 'Cartera activa' AS metric,loan.currency,
         SUM(GREATEST(loan.total_payable-COALESCE(paid.amount,0),0)) AS amount FROM scoped loan
@@ -943,8 +1222,10 @@ function operationalSummaryQuery(): string {
         WHERE payment.tenant_id=$1 AND payment.status='CONFIRMED'
           AND payment.operational_date BETWEEN $2::date AND $3::date
           AND ($8::uuid IS NULL OR payment.collection_branch_id=$8) GROUP BY payment.currency
-      UNION ALL SELECT 'Cartera vencida',organization.currency,COALESCE(overdue.amount,0)
-        FROM overdue JOIN organizations organization ON organization.id=$1
+      UNION ALL SELECT 'Cartera vencida',COALESCE(overdue.currency,organization.currency),
+        COALESCE(overdue.amount,0)
+        FROM organizations organization LEFT JOIN overdue ON true
+        WHERE organization.id=$1
     ) SELECT metric,currency,ROUND(amount,2)::text AS amount,
       COUNT(*) OVER()::int AS _total FROM metrics ORDER BY metric LIMIT $13 OFFSET $14`;
 }
@@ -974,7 +1255,9 @@ function generalBalanceDetailQuery(): string {
         ELSE credits-debits END,2)::text AS balance,
       COUNT(*) OVER()::int AS _total,
       ROUND(SUM(debits) OVER(),2)::text AS "_debitTotal",
-      ROUND(SUM(credits) OVER(),2)::text AS "_creditTotal"
+      ROUND(SUM(credits) OVER(),2)::text AS "_creditTotal",
+      debits AS "_debit", credits AS "_credit", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM balances ORDER BY account_code,currency LIMIT $13 OFFSET $14`;
 }
 
@@ -1024,56 +1307,109 @@ function cashRegistersDetailQuery(): string {
       ROUND(outflows,2)::text AS outflows,
       ROUND(openings+inflows-outflows,2)::text AS balance,
       COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(openings+inflows-outflows) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(openings+inflows-outflows) OVER(),2)::text AS "_amountTotal",
+      (openings+inflows-outflows)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM register_totals ORDER BY "branchName","registerName"
     LIMIT $13 OFFSET $14`;
 }
 
+/*
+ * REP-06: libro histórico de eventos de Caja.
+ *
+ * Un hecho original conserva su efecto en su fecha aunque después se revierta;
+ * el reverso entra como evento compensatorio en la fecha en que Caja lo
+ * registró. Caja no escribe una fila compensatoria para el reverso genérico ni
+ * para la anulación de un cobro: deja el original REVERSED/VOIDED. El evento
+ * se deriva de esos mismos hechos, sin otra fuente:
+ *   - movimiento REVERSED: el reverso solo se admite con la jornada abierta,
+ *     así que ocurre en la fecha operativa de su jornada (la misma con la que
+ *     se reversa su asiento);
+ *   - cobro VOIDED con la jornada cerrada: el ajuste PAYMENT_REVERSAL que Caja
+ *     registra con la fecha operativa de la anulación;
+ *   - cobro VOIDED con la jornada abierta (sin ajuste): la jornada lo deja de
+ *     esperar, así que el evento queda en la fecha de esa jornada.
+ * Los reversos con fila propia (el de un desembolso en efectivo) ya son un
+ * movimiento POSTED y no se derivan de nuevo. Caja no revierte parcialmente:
+ * el evento compensa el importe completo.
+ */
 function cashMovementsDetailQuery(): string {
+  const sessionScope = `JOIN cash_sessions session ON session.tenant_id=%T.tenant_id
+        AND session.id=%T.cash_session_id
+      JOIN cash_registers register ON register.tenant_id=session.tenant_id
+        AND register.id=session.cash_register_id
+      JOIN branches branch ON branch.tenant_id=register.tenant_id
+        AND branch.id=register.branch_id`;
+  const paymentScope = `${sessionScope.replaceAll('%T', 'payment')}
+      JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
+      JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id`;
+  const movementScope = sessionScope.replaceAll('%T', 'movement');
+  const paymentReversalDate = 'COALESCE(adjustment.operational_date,session.operational_date)';
   return `WITH cash_activity AS (
       SELECT payment.operational_date,payment.created_at,
         register.id AS register_id,register.name AS register_name,
         branch.name AS branch_name,'PAYMENT'::text AS movement_type,
+        'ORIGINAL'::text AS event,
         'INFLOW'::text AS direction,payment.status::text AS status,
         payment.amount,payment.currency,payment.reference,
+        NULL::uuid AS movement_id,
         payment.id AS payment_id,loan.id AS loan_id,loan.loan_number,
         client.id AS client_id,
         btrim(client.first_name || ' ' || client.last_name) AS client_name,
         payment.received_by AS user_id
       FROM payments payment
-      JOIN cash_sessions session ON session.tenant_id=payment.tenant_id
-        AND session.id=payment.cash_session_id
-      JOIN cash_registers register ON register.tenant_id=session.tenant_id
-        AND register.id=session.cash_register_id
-      JOIN branches branch ON branch.tenant_id=register.tenant_id
-        AND branch.id=register.branch_id
-      JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
-      JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
-      WHERE payment.tenant_id=$1 AND payment.status='CONFIRMED'
+      ${paymentScope}
+      WHERE payment.tenant_id=$1 AND payment.status IN ('CONFIRMED','VOIDED')
         AND payment.operational_date BETWEEN $2::date AND $3::date
         AND ($8::uuid IS NULL OR payment.collection_branch_id=$8)
       UNION ALL
+      SELECT ${paymentReversalDate},COALESCE(adjustment.created_at,payment.voided_at),
+        register.id,register.name,branch.name,'PAYMENT','REVERSAL',
+        COALESCE(adjustment.effect_direction,'OUTFLOW'),payment.status::text,
+        COALESCE(adjustment.amount,payment.amount),payment.currency,
+        COALESCE(adjustment.reason,payment.void_reason),NULL,
+        payment.id,loan.id,loan.loan_number,client.id,
+        btrim(client.first_name || ' ' || client.last_name),payment.voided_by
+      FROM payments payment
+      ${paymentScope}
+      LEFT JOIN cash_post_closure_adjustments adjustment
+        ON adjustment.tenant_id=payment.tenant_id AND adjustment.payment_id=payment.id
+        AND adjustment.adjustment_type='PAYMENT_REVERSAL'
+      WHERE payment.tenant_id=$1 AND payment.status='VOIDED'
+        AND ${paymentReversalDate} BETWEEN $2::date AND $3::date
+        AND ($8::uuid IS NULL OR payment.collection_branch_id=$8)
+      UNION ALL
       SELECT movement.operational_date,movement.created_at,
-        register.id,register.name,branch.name,movement.movement_type,
+        register.id,register.name,branch.name,movement.movement_type,'ORIGINAL',
         movement.direction,movement.status,movement.amount,movement.currency,
-        movement.reason,NULL,NULL,NULL,NULL,NULL,movement.created_by
+        movement.reason,movement.id,NULL,NULL,NULL,NULL,NULL,movement.created_by
       FROM cash_movements movement
-      JOIN cash_sessions session ON session.tenant_id=movement.tenant_id
-        AND session.id=movement.cash_session_id
-      JOIN cash_registers register ON register.tenant_id=session.tenant_id
-        AND register.id=session.cash_register_id
-      JOIN branches branch ON branch.tenant_id=register.tenant_id
-        AND branch.id=register.branch_id
+      ${movementScope}
       WHERE movement.tenant_id=$1
         AND movement.operational_date BETWEEN $2::date AND $3::date
         AND ($8::uuid IS NULL OR movement.branch_id=$8)
+      UNION ALL
+      SELECT session.operational_date,movement.reversed_at,
+        register.id,register.name,branch.name,movement.movement_type,'REVERSAL',
+        CASE WHEN movement.direction='INFLOW' THEN 'OUTFLOW' ELSE 'INFLOW' END,
+        movement.status,movement.amount,movement.currency,
+        movement.reversal_reason,movement.id,NULL,NULL,NULL,NULL,NULL,movement.reversed_by
+      FROM cash_movements movement
+      ${movementScope}
+      WHERE movement.tenant_id=$1 AND movement.status='REVERSED'
+        AND session.operational_date BETWEEN $2::date AND $3::date
+        AND ($8::uuid IS NULL OR movement.branch_id=$8)
     ) SELECT operational_date::text AS "operationalDate",
       register_id AS "cashRegisterId",register_name AS "registerName",
-      branch_name AS "branchName",movement_type AS "movementType",direction,status,
-      amount::text,currency,reference,payment_id AS "paymentId",
+      branch_name AS "branchName",movement_type AS "movementType",
+      event,CASE event WHEN 'REVERSAL' THEN 'Reverso' ELSE 'Original' END AS "eventLabel",
+      direction,status,
+      amount::text,currency,reference,movement_id AS "movementId",payment_id AS "paymentId",
       loan_id AS "loanId",loan_number AS "loanNumber",client_id AS "clientId",
       client_name AS "clientName",COUNT(*) OVER()::int AS _total,
-      ROUND(SUM(CASE WHEN direction='INFLOW' THEN amount ELSE -amount END) OVER(),2)::text AS "_amountTotal"
+      ROUND(SUM(CASE WHEN direction='INFLOW' THEN amount ELSE -amount END) OVER(),2)::text AS "_amountTotal",
+      (CASE WHEN direction='INFLOW' THEN amount ELSE -amount END)::numeric AS "_amount", currency AS "_currency",
+      MIN(currency) OVER() AS "_currencyMin", MAX(currency) OVER() AS "_currencyMax"
     FROM cash_activity WHERE ($5::text='' OR status=$5)
       AND ($6::uuid IS NULL OR user_id=$6)
       AND ($12::text='' OR register_name ILIKE $12 OR branch_name ILIKE $12
@@ -1317,7 +1653,8 @@ export async function detailedReportOptions(
     users?: boolean;
     clients?: boolean;
     branches?: boolean;
-  } = {}
+  } = {},
+  clientScope: ClientOptionScope = { readArchivedClients: false, assignedOnly: false, userId: null }
 ) {
   const products = include.products === false
     ? `'[]'::jsonb`
@@ -1328,10 +1665,7 @@ export async function detailedReportOptions(
     : `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',user_account.id,'name',user_account.name) ORDER BY user_account.name)
         FROM memberships membership JOIN users user_account ON user_account.id=membership.user_id
         WHERE membership.tenant_id=$1 AND membership.is_active=true),'[]'::jsonb)`;
-  const clients = include.clients === false
-    ? `'[]'::jsonb`
-    : `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',btrim(first_name || ' ' || last_name)) ORDER BY first_name,last_name)
-        FROM clients WHERE tenant_id=$1),'[]'::jsonb)`;
+  const clients = include.clients === false ? `'[]'::jsonb` : CLIENT_OPTIONS_SQL;
   const branches = include.branches === false
     ? `'[]'::jsonb`
     : `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY is_main DESC,name)
@@ -1343,7 +1677,7 @@ export async function detailedReportOptions(
       'clients',${clients},
       'branches',${branches}
     ) AS value`,
-    [tenantId]
+    include.clients === false ? [tenantId] : [tenantId, ...clientOptionParameters(clientScope)]
   );
   return result.rows[0]?.value ?? { products: [], users: [], clients: [], branches: [] };
 }

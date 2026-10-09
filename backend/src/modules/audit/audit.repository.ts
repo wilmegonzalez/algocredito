@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { AUDIT_RETENTION_MONTHS } from '../../core/database/retention.service.js';
 import {
   auditSectionExpressionSql,
   auditSubjectSql,
@@ -7,6 +8,12 @@ import {
 } from './audit-sections.js';
 
 export const auditRepository = repository;
+
+/*
+ * Ventana de consulta = período conservado (AUD-08.1). Antes era 30 días fijos,
+ * igual que la purga; ahora la consulta alcanza todo lo que la base conserva.
+ */
+const AUDIT_WINDOW_SQL = `make_interval(months => ${AUDIT_RETENTION_MONTHS})`;
 
 export interface AuditFilters {
   page: number;
@@ -102,6 +109,64 @@ function auditBranchScopeSql(alias: string, parameter: number) {
   )`;
 }
 
+/*
+ * AUD-08.3: alcance de cartera en la bitácora global.
+ *
+ * `audit.view` lee la bitácora de toda la empresa (con RLS de sucursal), pero
+ * no amplía la cartera: si quien consulta tiene alcance de cartera asignada,
+ * los eventos ligados a préstamos, clientes o cobros solo se ven cuando esa
+ * relación está en su cartera, con la misma regla que el resto del sistema
+ * (préstamo asignado; cliente asignado o con un préstamo asignado). La
+ * relación se toma de la estructura —entidad y `metadata.loanId`, `clientId` o
+ * `paymentId`—, nunca de texto libre; un evento de ese tipo sin relación
+ * resoluble no se muestra. Los eventos administrativos, de seguridad y de
+ * sistema conservan el alcance de su sección.
+ */
+const PORTFOLIO_ENTITY_TYPES = [
+  'client', 'loan', 'payment', 'collateral', 'guarantor', 'guarantee_document',
+  'loan_contract', 'loan_document', 'loan_supporting_document'
+];
+
+function auditPortfolioScopeSql(alias: string, userParameter: number): string {
+  const uuidOf = (expression: string) => `CASE WHEN (${expression})
+    ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN (${expression})::uuid END`;
+  const reference = (entityType: string, key: string) => `(CASE WHEN ${alias}.entity_type = '${entityType}'
+    THEN ${alias}.entity_id ELSE ${uuidOf(`${alias}.metadata->>'${key}'`)} END)`;
+  const loan = reference('loan', 'loanId');
+  const client = reference('client', 'clientId');
+  const payment = reference('payment', 'paymentId');
+  const user = `$${userParameter}::uuid`;
+  return `(
+    ${user} IS NULL
+    OR NOT (
+      ${alias}.entity_type IN (${PORTFOLIO_ENTITY_TYPES.map((type) => `'${type}'`).join(', ')})
+      OR ${alias}.metadata ?| ARRAY['loanId', 'clientId', 'paymentId']
+    )
+    OR (
+      (${loan} IS NOT NULL OR ${client} IS NOT NULL OR ${payment} IS NOT NULL)
+      AND (${loan} IS NULL OR EXISTS (
+        SELECT 1 FROM loans scope_loan
+         WHERE scope_loan.tenant_id = ${alias}.tenant_id AND scope_loan.id = ${loan}
+           AND scope_loan.assigned_to = ${user}))
+      AND (${payment} IS NULL OR EXISTS (
+        SELECT 1 FROM payments scope_payment
+          JOIN loans scope_loan ON scope_loan.tenant_id = scope_payment.tenant_id
+           AND scope_loan.id = scope_payment.loan_id
+         WHERE scope_payment.tenant_id = ${alias}.tenant_id AND scope_payment.id = ${payment}
+           AND scope_loan.assigned_to = ${user}))
+      AND (${client} IS NULL OR EXISTS (
+        SELECT 1 FROM clients scope_client
+         WHERE scope_client.tenant_id = ${alias}.tenant_id AND scope_client.id = ${client}
+           AND (scope_client.assigned_to = ${user} OR EXISTS (
+             SELECT 1 FROM loans scope_loan
+              WHERE scope_loan.tenant_id = scope_client.tenant_id
+                AND scope_loan.client_id = scope_client.id
+                AND scope_loan.assigned_to = ${user}))))
+    )
+  )`;
+}
+
 export async function findTenantUser(
   client: PoolClient,
   tenantId: string,
@@ -124,7 +189,8 @@ export async function findAuditLogs(
   query: AuditFilters,
   forcedActorId = '',
   branchId = '',
-  allowedSections: readonly string[] = ['INTERNAL', 'ADMIN']
+  allowedSections: readonly string[] = ['INTERNAL', 'ADMIN'],
+  portfolioUserId: string | null = null
 ) {
   const actorId = forcedActorId || query.actorId;
   const offset = (query.page - 1) * query.limit;
@@ -136,7 +202,7 @@ export async function findAuditLogs(
    */
   const filters = `
     a.tenant_id = $1
-    AND a.created_at >= CURRENT_TIMESTAMP - interval '30 days'
+    AND a.created_at >= CURRENT_TIMESTAMP - ${AUDIT_WINDOW_SQL}
     AND ($2::text = '' OR a.action = $2)
     AND ($3::text = '' OR a.entity_type = $3)
     AND (NULLIF($4::text, '') IS NULL OR a.user_id = NULLIF($4::text, '')::uuid)
@@ -154,7 +220,8 @@ export async function findAuditLogs(
     AND ${auditBranchScopeSql('a', 9)}
     AND ${auditGroupSql(10)}
     AND ${auditSectionSql('a', 11, 12)}
-    AND ($13::uuid IS NULL OR a.branch_id = $13::uuid)`;
+    AND ($13::uuid IS NULL OR a.branch_id = $13::uuid)
+    AND ${auditPortfolioScopeSql('a', 14)}`;
   const params = [
     tenantId,
     query.action,
@@ -168,7 +235,8 @@ export async function findAuditLogs(
     query.group,
     query.section,
     [...allowedSections],
-    query.branchId || null
+    query.branchId || null,
+    portfolioUserId
   ];
 
   // Las consultas comparten una transacción y un PoolClient. Se ejecutan
@@ -190,7 +258,7 @@ export async function findAuditLogs(
        ON branch.tenant_id = a.tenant_id AND branch.id = a.branch_id
      WHERE ${filters}
      ORDER BY a.created_at DESC, a.id DESC
-     LIMIT $14 OFFSET $15`,
+     LIMIT $15 OFFSET $16`,
     [...params, query.limit, offset]
   );
   const countResult = await client.query(
@@ -207,12 +275,13 @@ export async function findAuditLogs(
    */
   const resumenFiltros = `
     a.tenant_id = $1
-    AND a.created_at >= CURRENT_TIMESTAMP - interval '30 days'
+    AND a.created_at >= CURRENT_TIMESTAMP - ${AUDIT_WINDOW_SQL}
     AND (NULLIF($2::text, '') IS NULL OR a.user_id = NULLIF($2::text, '')::uuid)
     AND ${auditBranchScopeSql('a', 3)}
-    AND (${auditSectionExpressionSql('a')}) = ANY($4::text[])`;
+    AND (${auditSectionExpressionSql('a')}) = ANY($4::text[])
+    AND ${auditPortfolioScopeSql('a', 5)}`;
   const resumenParametros = [
-    tenantId, actorId, branchId || null, [...allowedSections]
+    tenantId, actorId, branchId || null, [...allowedSections], portfolioUserId
   ];
   const summaryResult = await client.query(
     `SELECT COUNT(*)::int AS total,
@@ -247,7 +316,7 @@ export async function findAuditLogs(
    * de opciones que siempre devolvían cero resultados.
    */
   const opcionesFiltros = `${resumenFiltros}
-    AND ($5::text = '' OR (${auditSectionExpressionSql('a')}) = $5::text)`;
+    AND ($6::text = '' OR (${auditSectionExpressionSql('a')}) = $6::text)`;
   const opcionesParametros = [...resumenParametros, query.section];
   const actionsResult = await client.query(
     `SELECT DISTINCT a.action
@@ -268,12 +337,13 @@ export async function findAuditLogs(
      FROM audit_logs a
      JOIN users u ON u.id = a.user_id
      WHERE a.tenant_id = $1
-       AND a.created_at >= CURRENT_TIMESTAMP - interval '30 days'
+       AND a.created_at >= CURRENT_TIMESTAMP - ${AUDIT_WINDOW_SQL}
        AND ${auditBranchScopeSql('a', 2)}
        AND (${auditSectionExpressionSql('a')}) = ANY($3::text[])
+       AND ${auditPortfolioScopeSql('a', 4)}
      GROUP BY u.id
      ORDER BY u.name`,
-    [tenantId, branchId || null, [...allowedSections]]
+    [tenantId, branchId || null, [...allowedSections], portfolioUserId]
   );
   const branchesResult = await client.query(
     `SELECT branch.id, branch.name
@@ -320,7 +390,7 @@ export async function findLoanAuditLogs(
   const filters = `
     audit.tenant_id = $1
     AND ${relationFilter}
-    AND audit.created_at >= CURRENT_TIMESTAMP - interval '30 days'
+    AND audit.created_at >= CURRENT_TIMESTAMP - ${AUDIT_WINDOW_SQL}
     AND ($3::text = '' OR audit.action = $3)
     AND (NULLIF($4::text, '') IS NULL OR audit.user_id = NULLIF($4::text, '')::uuid)
     AND ($5::timestamptz IS NULL OR audit.created_at >= $5::timestamptz)
@@ -369,7 +439,7 @@ export async function findLoanAuditLogs(
      FROM audit_logs audit
      WHERE audit.tenant_id = $1
        AND ${relationFilter}
-       AND audit.created_at >= CURRENT_TIMESTAMP - interval '30 days'
+       AND audit.created_at >= CURRENT_TIMESTAMP - ${AUDIT_WINDOW_SQL}
      ORDER BY audit.action`,
     [tenantId, loanId]
   );

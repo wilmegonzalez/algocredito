@@ -3,6 +3,8 @@
 # Loopback-only disposable cluster; never reads installed credentials or .env.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb pg_restore psql python3 sha256sum rg; do
   command -v "$tool" >/dev/null || { echo "OMITIDA: falta $tool"; exit 0; }
 done
@@ -32,7 +34,7 @@ assert value.startswith('algocredito_baseline_v') and value.endswith('.backup') 
 print(value)
 PY
 )"
-(cd "$ROOT/database" && sha256sum --check --status "$ARTIFACT.sha256")
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
 pg_restore --exit-on-error --no-owner --no-privileges --dbname="$MIGRATOR" "$ROOT/database/$ARTIFACT"
 psql "$MIGRATOR" -Xq -v ON_ERROR_STOP=1 -v app_role=acct_runtime \
   -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" > "$WORK/grants.log"

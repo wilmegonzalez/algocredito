@@ -64,6 +64,15 @@ export class ReportsPage implements OnInit {
     return this.session.hasPermission('reports.export');
   }
 
+  /**
+   * Clientes con nombre (ranking de morosos y filtro por cliente) exigen
+   * `clients.view` además de `reports.view`; el backend no los envía sin él.
+   * Aquí solo se evita presentar una lista vacía como «sin atraso».
+   */
+  get canSeeClients(): boolean {
+    return this.session.hasRolePermission('clients.view');
+  }
+
   ngOnInit(): void {
     this.load();
   }

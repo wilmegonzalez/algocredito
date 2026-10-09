@@ -51,7 +51,20 @@ export interface DayBlocker {
 
 export interface OperationalDay {
   operationalDate: string;
-  activity: Record<string, string | number>;
+  capabilities: { canClose: boolean; canReopen: boolean };
+  activity: {
+    confirmedPayments: number;
+    collectedAmount: string | null;
+    collectedCurrency: string | null;
+    collectedAmounts: Array<{ currency: string; amount: string; payments: number }>;
+    voidedPayments: number;
+    confirmedDisbursements: number;
+    cashSessions: number;
+    openCashSessions: number;
+    pendingReviewSessions: number;
+    unresolvedDifferences: number;
+    criticalFindings: number;
+  };
   closure: {
     status: string;
     closedAt: string;

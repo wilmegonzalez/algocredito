@@ -25,6 +25,26 @@ export interface ConfirmationSummaryRow {
   emphasis?: boolean;
 }
 
+/**
+ * Reautenticación pedida dentro de la propia confirmación, para operaciones
+ * que el backend declara sensibles (revertir un desembolso). Son las mismas
+ * credenciales de la verificación de MFA para acciones sensibles: contraseña
+ * actual y, con MFA activo, el código TOTP. No se guardan: viajan una sola vez
+ * con la operación.
+ */
+export interface ConfirmationReauthentication {
+  /** Usuario que se confirma; se muestra para que el gestor de contraseñas lo asocie. */
+  username: string;
+  /** Con MFA activo, el código TOTP también es obligatorio. */
+  mfaEnabled: boolean;
+}
+
+export interface ReauthenticationCredentials {
+  password: string;
+  /** Vacío cuando el usuario no tiene MFA activo. */
+  totpCode: string;
+}
+
 export interface ConfirmationOptions {
   title: string;
   message: string;
@@ -38,6 +58,7 @@ export interface ConfirmationOptions {
   cancelLabel?: string;
   tone?: 'primary' | 'danger';
   reason?: ConfirmationReasonField;
+  reauthentication?: ConfirmationReauthentication;
 }
 
 export interface ConfirmationRequest extends ConfirmationOptions {
@@ -50,6 +71,8 @@ export interface ConfirmationOutcome {
   confirmed: boolean;
   /** Vacío cuando la confirmación no pedía motivo o se canceló. */
   reason: string;
+  /** Solo cuando la confirmación pedía reautenticación y se confirmó. */
+  credentials?: ReauthenticationCredentials;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -77,8 +100,27 @@ export class ConfirmationService {
     );
   }
 
-  confirm(reason = ''): void {
-    this.finish(true, reason);
+  /**
+   * Confirma con motivo y reautenticación en el mismo paso.
+   *
+   * Devuelve `null` si se canceló. El botón no deja confirmar sin el motivo
+   * mínimo, la contraseña y, con MFA activo, un código de seis dígitos.
+   */
+  askReauthenticated(
+    options: ConfirmationOptions & {
+      reason: ConfirmationReasonField;
+      reauthentication: ConfirmationReauthentication;
+    }
+  ): Promise<({ reason: string } & ReauthenticationCredentials) | null> {
+    return this.open(options).then((outcome) =>
+      outcome.confirmed && outcome.credentials
+        ? { reason: outcome.reason, ...outcome.credentials }
+        : null
+    );
+  }
+
+  confirm(reason = '', credentials?: ReauthenticationCredentials): void {
+    this.finish(true, reason, credentials);
   }
 
   cancel(): void {
@@ -98,10 +140,20 @@ export class ConfirmationService {
     });
   }
 
-  private finish(confirmed: boolean, reason = ''): void {
+  private finish(
+    confirmed: boolean,
+    reason = '',
+    credentials?: ReauthenticationCredentials
+  ): void {
     const resolve = this.resolver;
     this.resolver = null;
     this.state.set(null);
-    resolve?.({ confirmed, reason: reason.trim() });
+    resolve?.({
+      confirmed,
+      reason: reason.trim(),
+      ...(confirmed && credentials
+        ? { credentials: { password: credentials.password, totpCode: credentials.totpCode.trim() } }
+        : {})
+    });
   }
 }

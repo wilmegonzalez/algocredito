@@ -60,7 +60,10 @@ export function presentHttpError(error: unknown): HttpErrorResponse | unknown {
   if (!(error instanceof HttpErrorResponse)) return error;
   const body = normalizeBody(error.error);
   const reference = body.requestId || error.headers?.get('x-request-id') || '';
-  const message = friendlyMessage(error.status, body, reference);
+  const retrySeconds = Number(error.headers?.get('Retry-After'));
+  const message = error.status === 429 && Number.isFinite(retrySeconds) && retrySeconds > 0
+    ? `Demasiados intentos. Inténtalo nuevamente en ${Math.ceil(retrySeconds)} segundos.`
+    : friendlyMessage(error.status, body, reference);
   return new HttpErrorResponse({
     error: { ...body, message, requestId: reference || body.requestId },
     headers: error.headers,

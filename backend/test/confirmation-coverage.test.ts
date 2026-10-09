@@ -62,8 +62,10 @@ for (const [ruta, metodo, porque] of ACCIONES) {
     const fuente = frontend(ruta);
     const cuerpo = cuerpoDe(fuente, metodo);
     assert.ok(cuerpo, `${ruta} ya no tiene ${metodo}(); actualiza la lista`);
+    // `askReason` y `askReauthenticated` son la misma confirmación con motivo
+    // o reautenticación dentro del diálogo.
     assert.match(
-      cuerpo!, /confirmation\.ask\(/,
+      cuerpo!, /confirmation\.ask(?:Reason|Reauthenticated)?\(/,
       `${ruta}::${metodo}() ${porque} sin pedir confirmación`
     );
   });

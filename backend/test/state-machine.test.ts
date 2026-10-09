@@ -77,12 +77,22 @@ test('las operaciones sensibles exigen motivo y reautenticación', () => {
     reversal.allowed === true && reversal.transition.requiresReauthentication,
     true
   );
+  // El permiso propio del reverso, no el de desembolsar.
+  assert.equal(
+    reversal.allowed === true && reversal.transition.permission,
+    'financial.disbursements.reverse'
+  );
 
+  // Reabrir la fecha operativa: permiso propio y motivo, sin reautenticación.
   const reopen = canTransition('operational-day', 'CLOSED', 'REOPENED');
   assert.equal(reopen.allowed === true && reopen.transition.requiresReason, true);
   assert.equal(
-    reopen.allowed === true && reopen.transition.requiresReauthentication,
-    true
+    reopen.allowed === true && reopen.transition.permission,
+    'operational-day.reopen'
+  );
+  assert.equal(
+    reopen.allowed === true && Boolean(reopen.transition.requiresReauthentication),
+    false
   );
 });
 

@@ -29,9 +29,13 @@ test('in-app channel resolves owner, role, assigned and affected recipients with
       if (sql.includes('FROM notification_user_preferences')) {
         return { rows: [] };
       }
+      // Recurso del aviso (sucursal y gestor) para filtrar quién puede verlo.
+      if (sql.includes('FROM payments payment')) {
+        return { rowCount: 1, rows: [{ branchId: null, assignedTo: '33333333-3333-4333-8333-333333333333' }] };
+      }
       // La poda que mantiene la bandeja en 100 no forma parte del reparto.
       if (sql.includes('prune_notifications_075')) {
-        return { rowCount: 1, rows: [{ prune_notifications_075: 0 }] };
+        return { rowCount: 1, rows: [{ removed: 0 }] };
       }
       recipients = params[9] as string[];
       return { rowCount: recipients.length, rows: [] };
@@ -82,9 +86,13 @@ test('optional user preferences suppress delivery but mandatory events override 
       if (sql.includes('FROM notification_user_preferences')) {
         return { rows: [{ userId, enabled: false, mandatory }] };
       }
+      // Recurso del aviso (sucursal y gestor) para filtrar quién puede verlo.
+      if (sql.includes('FROM loans WHERE')) {
+        return { rowCount: 1, rows: [{ branchId: null, assignedTo: null, clientId: null }] };
+      }
       // La poda de la bandeja no es un envío: no debe contarse como tal.
       if (sql.includes('prune_notifications_075')) {
-        return { rowCount: 1, rows: [{ prune_notifications_075: 0 }] };
+        return { rowCount: 1, rows: [{ removed: 0 }] };
       }
       inserts += 1;
       return { rowCount: 1, rows: [] };
@@ -180,7 +188,9 @@ test('every report query binds a contiguous typed parameter set', async () => {
       clientId: '',
       operationalDate: '2026-07-26',
       assignedOnly: false,
-      currentUserId: '22222222-2222-4222-8222-222222222222'
+      currentUserId: '22222222-2222-4222-8222-222222222222',
+      // Con permiso de clientes también corre el ranking de morosos.
+      clientsVisible: true
     }
   );
 

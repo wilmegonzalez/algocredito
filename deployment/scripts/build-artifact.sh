@@ -171,17 +171,45 @@ build_database() {
   [[ -f "$manifest" ]] || fail "Falta $manifest."
   artifact="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["artifact"])' "$manifest")"
   expected="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$manifest")"
-  [[ "$artifact" =~ ^algocredito_baseline_v[0-9]{3,}\.backup$ && -f "$SOURCE_ROOT/database/$artifact" ]] \
-    || fail "El manifiesto apunta a un baseline ausente o inválido: sin él no hay artifact de base."
-  actual="$(sha256sum "$SOURCE_ROOT/database/$artifact" | awk '{ print $1 }')"
-  [[ "$actual" == "$expected" ]] || fail "El baseline $artifact no coincide con el SHA-256 del manifiesto."
+  [[ "$artifact" =~ ^algocredito_baseline_v[0-9]{3,}\.backup$ ]] \
+    || fail "El manifiesto apunta a un baseline inválido: sin él no hay artifact de base."
   [[ -n "$SCHEMA_VERSION" ]] || fail "No hay migraciones en $SOURCE_ROOT/database."
   RELEASE_ID="v$SCHEMA_VERSION-$SHORT_HASH"; VERSION="$SCHEMA_VERSION"
   BASELINE_VERSION="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$manifest")"
   find "$SOURCE_ROOT/database" -maxdepth 1 -type f \
-    \( -name '*.sql' -o -name 'README.md' -o -name 'algocredito_baseline.json' \) \
+    \( -name '*.sql' -o -name 'README.md' -o -name 'algocredito_baseline.json' \
+       -o -name 'algocredito_baseline_fingerprints.json' \) \
     -exec cp -p {} "$CONTENT/" \;
-  cp -p "$SOURCE_ROOT/database/$artifact" "$CONTENT/"
+  if [[ -f "$SOURCE_ROOT/database/$artifact" ]]; then
+    # El baseline publicado: su SHA-256 tiene que ser el del manifiesto.
+    actual="$(sha256sum "$SOURCE_ROOT/database/$artifact" | awk '{ print $1 }')"
+    [[ "$actual" == "$expected" ]] || fail "El baseline $artifact no coincide con el SHA-256 del manifiesto."
+    cp -p "$SOURCE_ROOT/database/$artifact" "$CONTENT/"
+    return
+  fi
+  # DEPLOY-02: el `.backup` no se versiona. Desde un checkout limpio se
+  # reconstruye desde la historia canónica y solo se acepta si su huella de
+  # esquema y de datos es la del manifiesto. El paquete lleva entonces el
+  # SHA-256 del artefacto regenerado en su propio manifiesto (el del
+  # repositorio no se toca), y SHA256SUMS lo sella como a todo lo demás. Un
+  # baseline presente con otro SHA-256 sigue fallando arriba: nunca se
+  # sustituye.
+  echo "Falta $artifact: se reconstruye desde la historia y se verifica su huella." >&2
+  "$SOURCE_ROOT/deployment/scripts/regenerate-baseline.sh" \
+    --version "$BASELINE_VERSION" --output-dir "$WORK_DIR/baseline" >/dev/null \
+    || fail "No se pudo reconstruir un baseline equivalente al del manifiesto."
+  python3 - "$manifest" "$WORK_DIR/baseline/algocredito_baseline.json" <<'PY' \
+    || fail "El baseline reconstruido no es equivalente al del manifiesto."
+import json, sys
+published, rebuilt = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
+for key in ("formatVersion", "baselineVersion", "artifact", "schemaSha256", "dataSha256"):
+    if published.get(key) != rebuilt.get(key):
+        raise SystemExit(f"{key}: {published.get(key)!r} frente a {rebuilt.get(key)!r}")
+PY
+  (cd "$WORK_DIR/baseline" && sha256sum --check --status "$artifact.sha256") \
+    || fail "El baseline reconstruido no coincide con su SHA-256."
+  cp -p "$WORK_DIR/baseline/$artifact" "$CONTENT/"
+  cp -p "$WORK_DIR/baseline/algocredito_baseline.json" "$CONTENT/algocredito_baseline.json"
 }
 
 build_deployment() {

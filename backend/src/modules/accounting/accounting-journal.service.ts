@@ -270,38 +270,58 @@ export async function postManualEntry(req: Request) {
  * fecha indicada (por omisión, la operativa de hoy), nunca anterior a la
  * del original.
  */
+/**
+ * Ejecuta el reverso canónico de un asiento manual asentado dentro de una
+ * transacción ya abierta. No decide quién puede: la ruta pública exige una
+ * solicitud aprobada por otra persona (`accounting-manual-reversal.service`),
+ * que llama aquí al aprobar. La lógica contable es la de siempre.
+ */
+export async function executeManualEntryReversal(
+  client: PoolClient,
+  req: Request,
+  manualEntryId: string,
+  data: { reason: string; accountingDate?: string }
+) {
+  const auth = authOf(req);
+  const entry = await journal.manualEntryById(client, auth.tenantId, manualEntryId, true);
+  if (!entry) throw controlled(404, 'ACCOUNTING_MANUAL_ENTRY_NOT_FOUND', 'Asiento manual no encontrado.');
+  assertAuthorizedBranch(req, entry.branchId);
+  if (entry.status !== 'POSTED') {
+    throw controlled(409, 'ACCOUNTING_MANUAL_ENTRY_NOT_POSTED', 'Solo un asiento asentado se reversa.');
+  }
+  const date = data.accountingDate ?? await operationalDate(client, auth.tenantId);
+  if (date < entry.accountingDate) {
+    throw controlled(
+      422, 'ACCOUNTING_ENTRY_REVERSAL_INVALID',
+      'El reverso no puede tener fecha anterior a la del asiento original.'
+    );
+  }
+  const result = await reverseAccountingEvent(client, {
+    tenantId: auth.tenantId,
+    operationType: entry.entryType === 'OPENING_BALANCE' ? 'OPENING_BALANCE' : 'MANUAL_JOURNAL',
+    sourceType: 'accounting_manual_entry',
+    sourceId: manualEntryId,
+    operationalDate: date,
+    reason: data.reason,
+    actorId: auth.userId
+  });
+  if (!result.reversed) {
+    throw controlled(409, 'ACCOUNTING_ENTRY_ALREADY_REVERSED', 'Este asiento ya fue reversado.');
+  }
+  return { ...(await detail(client, auth.tenantId, manualEntryId)), reversalEntryId: result.reversalEntryId };
+}
+
+/**
+ * Reverso inmediato, sin segundo control. Ya no tiene ruta HTTP: queda para
+ * procesos internos y pruebas del motor contable. Las personas usan el
+ * flujo de solicitud y aprobación.
+ */
 export async function reverseManualEntry(req: Request) {
   const auth = authOf(req);
   const manualEntryId = uuid.parse(req.params.manualEntryId);
   const data = reverseManualEntrySchema.parse(req.body);
-  return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
-    const entry = await journal.manualEntryById(client, auth.tenantId, manualEntryId, true);
-    if (!entry) throw controlled(404, 'ACCOUNTING_MANUAL_ENTRY_NOT_FOUND', 'Asiento manual no encontrado.');
-    assertAuthorizedBranch(req, entry.branchId);
-    if (entry.status !== 'POSTED') {
-      throw controlled(409, 'ACCOUNTING_MANUAL_ENTRY_NOT_POSTED', 'Solo un asiento asentado se reversa.');
-    }
-    const date = data.accountingDate ?? await operationalDate(client, auth.tenantId);
-    if (date < entry.accountingDate) {
-      throw controlled(
-        422, 'ACCOUNTING_ENTRY_REVERSAL_INVALID',
-        'El reverso no puede tener fecha anterior a la del asiento original.'
-      );
-    }
-    const result = await reverseAccountingEvent(client, {
-      tenantId: auth.tenantId,
-      operationType: entry.entryType === 'OPENING_BALANCE' ? 'OPENING_BALANCE' : 'MANUAL_JOURNAL',
-      sourceType: 'accounting_manual_entry',
-      sourceId: manualEntryId,
-      operationalDate: date,
-      reason: data.reason,
-      actorId: auth.userId
-    });
-    if (!result.reversed) {
-      throw controlled(409, 'ACCOUNTING_ENTRY_ALREADY_REVERSED', 'Este asiento ya fue reversado.');
-    }
-    return { ...(await detail(client, auth.tenantId, manualEntryId)), reversalEntryId: result.reversalEntryId };
-  });
+  return repository.accountingRepository.withTenant(auth.tenantId, (client) =>
+    executeManualEntryReversal(client, req, manualEntryId, data));
 }
 
 // --- Libro Diario --------------------------------------------------------------

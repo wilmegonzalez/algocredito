@@ -48,7 +48,7 @@ let ultimaPeticion: Record<string, unknown> = {};
 function respuesta(items: AuditLog[]): AuditResponse {
   return {
     items,
-    retentionDays: 30,
+    retentionMonths: 24,
     pagination: { page: 1, limit: 25, total: items.length, totalPages: 1 },
     summary: {
       total: 430, last24Hours: 223, accessEvents: 27, securityEvents: 3,
@@ -238,6 +238,26 @@ describe('auditoría', () => {
     expect(componente.metadataValue('2026-09-03', 'operationalDate'))
       .toContain('sept');
     expect(componente.metadataValue('DOP', 'currency')).toBe('DOP');
+  });
+
+  /*
+   * El importe de un evento se lee en la moneda de su hecho. Un préstamo en
+   * dólares de una empresa en pesos aparecía como «RD$ 1,000.00».
+   */
+  it('los importes de un evento usan su propia moneda, no la de la empresa', async () => {
+    const enDolares = evento({
+      id: 'evento-usd', action: 'PAYMENT_VOIDED', entityType: 'payment',
+      metadata: { currency: 'USD', amount: 150, currentBalance: 1000, reason: 'Cobro duplicado' }
+    });
+    const fixture = await montar([enDolares]);
+    const componente = fixture.componentInstance;
+    const valores = componente.metadataEntries(enDolares)
+      .map(([clave, valor]) => componente.metadataValue(valor, clave, componente.eventCurrency(enDolares)));
+    expect(valores.join(' | ')).toContain('1,000.00');
+    expect(valores.join(' | ')).not.toContain('RD$');
+    expect(componente.eventCurrency(enDolares)).toBe('USD');
+    // Sin moneda en el evento (historia anterior) se conserva la de la empresa.
+    expect(componente.eventCurrency(evento())).toBe('DOP');
   });
 
   /*

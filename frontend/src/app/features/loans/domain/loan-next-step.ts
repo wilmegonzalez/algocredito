@@ -20,6 +20,13 @@ export interface LoanWorkflowInput {
 
 export interface LoanWorkflowPermissions {
   canApprove: boolean;
+  /** Tiene el permiso, pero creó la solicitud: la revisa otra persona. */
+  awaitingOtherReviewer?: boolean;
+  /**
+   * Por qué no puede aprobar, en palabras del motivo que decidió el backend
+   * (creador, editor de condiciones o falta de constancia).
+   */
+  reviewNotice?: string;
   canDisburse: boolean;
   canRegisterPayment: boolean;
   canEdit: boolean;
@@ -52,7 +59,10 @@ export function loanWorkflow(loan: LoanWorkflowInput, can: LoanWorkflowPermissio
     case 'PENDING_APPROVAL':
       return {
         tone: 'WARNING', reason: '',
-        waiting: 'Aprobación por una persona con permiso de aprobar créditos.',
+        waiting: can.reviewNotice
+          || (can.awaitingOtherReviewer
+            ? 'Requiere revisión por otro usuario: quien crea la solicitud no la aprueba.'
+            : 'Aprobación por una persona con permiso de aprobar créditos.'),
         nextStep: can.canApprove ? 'Revisa la solicitud y apruébala o recházala.' : '',
         action: can.canApprove ? { label: 'Aprobar crédito', code: 'APPROVE' } : null
       };

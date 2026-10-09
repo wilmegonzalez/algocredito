@@ -4,6 +4,7 @@ interface RateLimitOptions {
   windowMs: number;
   max: number;
   scope: string;
+  key?: (req: Request) => string;
 }
 
 interface RateLimitEntry {
@@ -27,7 +28,7 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
 
   return (req: Request, res: Response, next: NextFunction): void => {
     const now = Date.now();
-    const key = `${options.scope}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const key = `${options.scope}:${options.key?.(req) ?? req.ip ?? req.socket.remoteAddress ?? 'unknown'}`;
     let entry = entries.get(key);
 
     if (!entry || entry.resetAt <= now) {

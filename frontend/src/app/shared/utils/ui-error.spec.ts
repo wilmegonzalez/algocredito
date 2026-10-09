@@ -1,4 +1,5 @@
-import { apiErrorMessage, friendlyMessage } from './ui-error';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { apiErrorMessage, friendlyMessage, presentHttpError } from './ui-error';
 
 describe('presentación de errores HTTP', () => {
   it('no expone detalles técnicos', () => {
@@ -88,5 +89,15 @@ describe('errores de comunicación y dependencias externas', () => {
 
     expect(message).toContain('Ocurrió un error inesperado');
     expect(message).not.toContain('constraint');
+  });
+});
+
+
+describe('rate limit presentation', () => {
+  it('preserves a real 429 and shows its Retry-After without technical details', () => {
+    const error = presentHttpError(new HttpErrorResponse({status:429,headers:new HttpHeaders({'Retry-After':'43'}),error:{message:'Demasiadas solicitudes.'}})) as HttpErrorResponse;
+    expect(error.status).toBe(429);
+    expect(error.headers.get('Retry-After')).toBe('43');
+    expect(error.error.message).toBe('Demasiados intentos. Inténtalo nuevamente en 43 segundos.');
   });
 });

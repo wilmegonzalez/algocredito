@@ -263,6 +263,8 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
           loanNumber: payment.loan_number,
           receiptNumber: payment.receipt_number,
           amount: payment.amount,
+          // Moneda del cobro: sin ella la bitácora lee los importes en la de la empresa.
+          currency: payment.currency,
           previousStatus: 'CONFIRMED',
           newStatus: 'VOIDED',
           reason: data.reason,

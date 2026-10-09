@@ -5,7 +5,8 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { LabelPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
-import { NOTES_MIN_LENGTH } from '../../../shared/utils/reason';
+import { NOTES_MIN_LENGTH, SENSITIVE_REASON_MIN_LENGTH } from '../../../shared/utils/reason';
+import { AWAITING_OTHER_REVIEWER, selfReviewBlocked } from '../../../shared/utils/self-review';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -18,7 +19,8 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideUpload as Upload
 } from '@lucide/angular';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, firstValueFrom, forkJoin } from 'rxjs';
+import { AuthApiService } from '../../auth/data-access/auth-api.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import { formatMoney } from '../../../shared/utils/currency';
 import { IconComponent } from '../../../shared/ui/icon.component';
@@ -80,6 +82,7 @@ export class LoanOperationsPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly collectionsApi = inject(CollectionsApiService);
   private readonly loansApi = inject(LoansApiService);
+  private readonly authApi = inject(AuthApiService);
   private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly confirmation = inject(ConfirmationService);
@@ -118,6 +121,12 @@ export class LoanOperationsPage implements OnInit {
   get canCreateCollections(): boolean { return this.session.hasPermission('collections.create'); }
   get canCreateWorkout(): boolean { return this.session.hasPermission('workouts.create'); }
   get canApproveWorkout(): boolean { return this.session.hasPermission('workouts.approve'); }
+  readonly awaitingOtherReviewer = AWAITING_OTHER_REVIEWER;
+  /** Quien solicitó el workout no lo revisa (salvo el propietario); el backend lo exige. */
+  workoutSelfReviewBlocked(item: LoanWorkout): boolean {
+    const current = this.session.session();
+    return selfReviewBlocked(item.requestedById, { role: current?.role, userId: current?.user.id });
+  }
   get canApplyWorkout(): boolean { return this.session.hasPermission('workouts.apply'); }
   get canReverseDisbursement(): boolean { return this.session.hasPermission('financial.disbursements.reverse'); }
   get canChangeRate(): boolean {
@@ -432,16 +441,15 @@ export class LoanOperationsPage implements OnInit {
   }
   async reverseDisbursement(): Promise<void> {
     if (!this.loan?.disbursementId) return;
-    const reason = loanOperationReason(
-      window.prompt('Motivo obligatorio de reversión:')
-    );
-    if (!reason) return;
     /*
      * Revertir un desembolso mueve dinero de vuelta y deja un asiento
-     * compensatorio permanente. El motivo ya se pidió; esto confirma la
-     * operación en sí, que es lo que no tiene marcha atrás.
+     * compensatorio permanente. Motivo y reautenticación se piden en la misma
+     * confirmación, junto al resumen de lo que no tiene marcha atrás.
      */
-    const confirmado = await this.confirmation.ask({
+    const mfaEnabled = await firstValueFrom(this.authApi.mfaStatus())
+      .then((status) => status.enabled)
+      .catch(() => false);
+    const confirmado = await this.confirmation.askReauthenticated({
       title: 'Confirmar reversión del desembolso',
       message: 'Se revertirá el desembolso de este préstamo.',
       summary: [
@@ -452,12 +460,23 @@ export class LoanOperationsPage implements OnInit {
       ],
       detail: 'No borra el original: se registra un asiento compensatorio que '
         + 'queda en el historial. No se puede deshacer.',
+      reason: {
+        label: 'Motivo de la reversión',
+        minLength: SENSITIVE_REASON_MIN_LENGTH,
+        maxLength: 1000,
+        hint: `Mínimo ${SENSITIVE_REASON_MIN_LENGTH} caracteres. Queda en la auditoría.`
+      },
+      reauthentication: {
+        username: this.session.session()?.user.username ?? '',
+        mfaEnabled
+      },
       confirmLabel: 'Revertir desembolso',
       tone: 'danger'
     });
-    if (!confirmado || this.saving) return;
+    if (!confirmado || this.saving || !this.loan?.disbursementId) return;
     this.saving = true;
-    this.loansApi.reverseDisbursement(this.loan.disbursementId, reason).pipe(finalize(() => this.finish())).subscribe({
+    const { reason, ...credentials } = confirmado;
+    this.loansApi.reverseDisbursement(this.loan.disbursementId, reason, credentials).pipe(finalize(() => this.finish())).subscribe({
       next: () => { this.toast.success('Desembolso revertido con registro compensatorio.'); this.load(); },
       error: (error) => this.fail(error)
     });

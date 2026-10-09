@@ -12,15 +12,15 @@
 <section class="payment-summary">
   <article>
     <span class="summary-icon"><lucide-icon [img]="icons.HandCoins" [size]="20" /></span>
-    <span><small>TOTAL REGISTRADO</small><strong class="multi-money">{{ moneyBreakdown(totalByCurrency) }}</strong></span>
+    <span><small>CONFIRMADOS EN ESTA PÁGINA</small><strong class="multi-money">{{ moneyBreakdown(totalByCurrency) }}</strong></span>
   </article>
   <article>
     <span class="summary-icon soft"><lucide-icon [img]="icons.ReceiptText" [size]="20" /></span>
-    <span><small>RECIBOS DISPONIBLES</small><strong>{{ availableReceiptCount }}</strong></span>
+    <span><small>RECIBOS DE ESTA PÁGINA</small><strong>{{ availableReceiptCount }}</strong></span>
   </article>
   <article>
     <span class="summary-icon pale"><lucide-icon [img]="icons.CheckCircle2" [size]="20" /></span>
-    <span><small>COBRADO HOY</small><strong class="multi-money">{{ moneyBreakdown(todayTotalByCurrency) }}</strong></span>
+    <span><small>HOY EN ESTA PÁGINA</small><strong class="multi-money">{{ moneyBreakdown(todayTotalByCurrency) }}</strong></span>
   </article>
 </section>
 

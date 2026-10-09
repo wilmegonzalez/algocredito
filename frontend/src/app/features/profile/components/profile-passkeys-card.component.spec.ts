@@ -20,7 +20,7 @@ describe('ProfilePasskeysCardComponent', () => {
   let api: jasmine.SpyObj<PasskeysApiService>;
   let confirmation: { ask: jasmine.Spy };
   let toast: jasmine.SpyObj<ToastService>;
-  let session: { clear: jasmine.Spy };
+  let session: { clear: jasmine.Spy; session: jasmine.Spy };
   let router: { navigateByUrl: jasmine.Spy };
 
   beforeEach(() => {
@@ -35,7 +35,7 @@ describe('ProfilePasskeysCardComponent', () => {
     api.reauthenticateWithPasskey.and.resolveTo();
     confirmation = { ask: jasmine.createSpy().and.resolveTo(false) };
     toast = jasmine.createSpyObj('ToastService', ['success', 'error', 'info']);
-    session = { clear: jasmine.createSpy() };
+    session = { clear: jasmine.createSpy(), session: jasmine.createSpy().and.returnValue({user:{username:'fixture-user'}}) };
     router = { navigateByUrl: jasmine.createSpy().and.resolveTo(true) };
     TestBed.configureTestingModule({
       imports: [ProfilePasskeysCardComponent],

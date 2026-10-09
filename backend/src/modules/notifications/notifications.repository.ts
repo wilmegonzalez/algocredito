@@ -41,6 +41,48 @@ export async function ensureNotificationSettings(
   );
 }
 
+/**
+ * Lo que la persona puede ver hoy de cada recurso, para la bandeja.
+ *
+ * Un aviso operativo sobre un préstamo, cobro, cliente o alerta solo muestra
+ * su contenido si quien lo lee conserva acceso: permiso del dominio, sucursal
+ * (la RLS del contexto de sus sucursales autorizadas), cartera asignada y
+ * regla de archivados. Si no, el aviso sigue en la bandeja (historia y
+ * contador intactos) pero sin título, texto, recurso ni metadata. Los avisos
+ * de la propia cuenta no dependen de un recurso.
+ */
+export type NotificationAccess = {
+  loans: boolean;
+  payments: boolean;
+  clients: boolean;
+  organization: boolean;
+  assignedOnly: boolean;
+  readArchivedClients: boolean;
+};
+
+const NOTIFICATION_VISIBLE_SQL = `CASE notification.resource_type
+    WHEN 'loan' THEN $7::boolean AND EXISTS (
+      SELECT 1 FROM loans visible_loan
+       WHERE visible_loan.tenant_id = notification.tenant_id AND visible_loan.id = notification.resource_id
+         AND ($11::boolean = false OR visible_loan.assigned_to = $2))
+    WHEN 'payment' THEN $8::boolean AND EXISTS (
+      SELECT 1 FROM payments visible_payment
+        JOIN loans visible_loan
+          ON visible_loan.tenant_id = visible_payment.tenant_id AND visible_loan.id = visible_payment.loan_id
+       WHERE visible_payment.tenant_id = notification.tenant_id AND visible_payment.id = notification.resource_id
+         AND ($11::boolean = false OR visible_loan.assigned_to = $2))
+    WHEN 'client' THEN $9::boolean AND EXISTS (
+      SELECT 1 FROM clients visible_client
+       WHERE visible_client.tenant_id = notification.tenant_id AND visible_client.id = notification.resource_id
+         AND ($12::boolean OR (visible_client.is_archived = false AND visible_client.is_anonymized = false))
+         AND ($11::boolean = false OR visible_client.assigned_to = $2 OR EXISTS (
+           SELECT 1 FROM loans assigned_loan
+            WHERE assigned_loan.tenant_id = visible_client.tenant_id
+              AND assigned_loan.client_id = visible_client.id AND assigned_loan.assigned_to = $2)))
+    WHEN 'operational_alert' THEN $10::boolean
+    ELSE true
+  END`;
+
 export async function listNotifications(
   client: PoolClient,
   tenantId: string,
@@ -48,26 +90,45 @@ export async function listNotifications(
   page: number,
   limit: number,
   unreadOnly: boolean,
-  eventTypes: string[] = []
+  eventTypes: string[] = [],
+  access: NotificationAccess = {
+    loans: false, payments: false, clients: false, organization: false,
+    assignedOnly: true, readArchivedClients: false
+  }
 ) {
   const offset = (page - 1) * limit;
   const rows = await client.query(
-    `SELECT notification.id,
-            notification.event_type AS "eventType",
-            notification.title, notification.body,
-            notification.resource_type AS "resourceType",
-            notification.resource_id AS "resourceId",
-            notification.metadata,
-            notification.read_at AS "readAt",
-            notification.created_at AS "createdAt"
-     FROM notifications notification
-     WHERE notification.tenant_id = $1
-       AND notification.recipient_user_id = $2
-       AND ($3::boolean = false OR notification.read_at IS NULL)
-       AND (cardinality($6::text[]) = 0 OR notification.event_type = ANY($6::text[]))
-     ORDER BY notification.created_at DESC, notification.id DESC
-     LIMIT $4 OFFSET $5`,
-    [tenantId, userId, unreadOnly, limit, offset, eventTypes]
+    `SELECT listed.id, listed."eventType",
+            CASE WHEN listed.visible THEN listed.title ELSE 'Aviso no disponible' END AS title,
+            CASE WHEN listed.visible THEN listed.body
+                 ELSE 'Ya no tienes acceso a la información de este aviso.' END AS body,
+            CASE WHEN listed.visible THEN listed."resourceType" END AS "resourceType",
+            CASE WHEN listed.visible THEN listed."resourceId" END AS "resourceId",
+            CASE WHEN listed.visible THEN listed.metadata ELSE '{}'::jsonb END AS metadata,
+            NOT listed.visible AS restricted,
+            listed."readAt", listed."createdAt"
+       FROM (
+         SELECT notification.id,
+                notification.event_type AS "eventType",
+                notification.title, notification.body,
+                notification.resource_type AS "resourceType",
+                notification.resource_id AS "resourceId",
+                notification.metadata,
+                notification.read_at AS "readAt",
+                notification.created_at AS "createdAt",
+                ${NOTIFICATION_VISIBLE_SQL} AS visible
+         FROM notifications notification
+         WHERE notification.tenant_id = $1
+           AND notification.recipient_user_id = $2
+           AND ($3::boolean = false OR notification.read_at IS NULL)
+           AND (cardinality($6::text[]) = 0 OR notification.event_type = ANY($6::text[]))
+         ORDER BY notification.created_at DESC, notification.id DESC
+         LIMIT $4 OFFSET $5
+       ) listed
+      ORDER BY listed."createdAt" DESC, listed.id DESC`,
+    [tenantId, userId, unreadOnly, limit, offset, eventTypes,
+      access.loans, access.payments, access.clients, access.organization,
+      access.assignedOnly, access.readArchivedClients]
   );
   const totals = await client.query(
     `SELECT COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,

@@ -55,13 +55,20 @@ import type { PaymentPreview } from '../models/payments.models';
             </div>
           </dl>
 
+          @if (expectedInstallments !== null && !preview.reschedules
+            && preview.installmentsSettled < expectedInstallments) {
+            <p class="stale" role="alert">
+              Este importe ya no completa {{ expectedInstallments }} cuota(s). Revisa el
+              monto: los importes del préstamo cambiaron.
+            </p>
+          }
           <dl class="balances">
             <div>
-              <dt>Saldo antes</dt>
+              <dt title="Saldo pendiente del préstamo más la mora pendiente">Saldo antes (con mora)</dt>
               <dd>{{ money(preview.balanceBefore) }}</dd>
             </div>
             <div>
-              <dt>Saldo después</dt>
+              <dt title="Saldo pendiente del préstamo más la mora pendiente">Saldo después (con mora)</dt>
               <dd class="after">
                 {{ preview.balanceAfterFinal ? money(preview.balanceAfter) : 'Se recalcula al confirmar' }}
               </dd>
@@ -113,6 +120,8 @@ import type { PaymentPreview } from '../models/payments.models';
     .after { color: var(--text-accent-strong); }
     .blockers { margin: 0; padding-left: 18px; color: var(--text-danger-muted); font-size: 13px; display: grid; gap: 4px; }
     .note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-accent-muted); }
+    .stale { margin: 0; padding: 8px 10px; border-radius: 9px; font-size: 12px; line-height: 1.45;
+      color: var(--text-danger-muted); background: var(--bg-danger-subtle); border: 1px solid var(--border-danger-border); }
     @media (max-width: 700px) {
       .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -123,6 +132,11 @@ export class PaymentPreviewPanelComponent {
   @Input({ required: true }) loading = false;
   /** Forma de pago elegida, para leerla junto al importe sin volver arriba. */
   @Input() methodLabel = '';
+  /**
+   * Cuotas que la opción elegida promete completar. Si el servidor dice que
+   * el importe ya no las completa, se avisa en vez de prometer.
+   */
+  @Input() expectedInstallments: number | null = null;
 
   money(value: number): string {
     return formatMoney(value, this.preview?.currency ?? 'DOP', 2);

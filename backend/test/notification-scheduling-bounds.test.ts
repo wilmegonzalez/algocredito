@@ -58,7 +58,13 @@ test('la ventana es configurable y no un número escrito a mano', () => {
     CONFIG.includes('NOTIFICATION_LOOKBACK_DAYS'),
     'la ventana no es configurable.'
   );
-  const veces = SERVICIO.split('config.NOTIFICATION_LOOKBACK_DAYS').length - 1;
+  // Desde la auditoría 13.2 la ventana pasa por el acotado al horizonte de
+  // deduplicación: nunca mira más atrás que lo que la retención conserva.
+  assert.ok(
+    /Math\.min\(config\.NOTIFICATION_LOOKBACK_DAYS, config\.NOTIFICATION_REMINDER_DEDUP_DAYS\)/.test(CONFIG),
+    'la ventana no está acotada al horizonte de deduplicación.'
+  );
+  const veces = SERVICIO.split('notificationReminderLookbackDays()').length - 1;
   assert.equal(
     veces, COLUMNAS_DE_FECHA.length,
     `la ventana se pasa a ${veces} consultas y hay ${COLUMNAS_DE_FECHA.length}.`

@@ -55,7 +55,6 @@ export type LoanGuarantorCreatePayload = Record<string, unknown> & {
   documentNumber: string;
   phone: string;
   monthlyIncome: number | null;
-  relationshipToClient: string;
   documentType: 'CEDULA';
   issuingCountry: null;
   email: null;

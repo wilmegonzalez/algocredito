@@ -58,6 +58,18 @@ export type ReportFilters = z.infer<typeof reportQuerySchema> & {
   operationalDate: string;
   assignedOnly: boolean;
   currentUserId: string;
+  /**
+   * Quien consulta puede ver clientes individuales (`clients.view`). Sin él,
+   * el resumen no lleva el ranking de morosos ni la lista de clientes del
+   * filtro. Ausente equivale a no.
+   */
+  clientsVisible?: boolean;
+  /**
+   * Quien consulta puede ver clientes archivados o anonimizados (la regla de
+   * la ficha: `canReadArchivedClients`). Sin él no salen en los reportes de
+   * clientes ni en la lista de clientes del filtro. Ausente equivale a no.
+   */
+  readArchivedClients?: boolean;
 };
 
 export type DetailedReportFilters = Omit<ReportFilters, 'productId' | 'userId' |

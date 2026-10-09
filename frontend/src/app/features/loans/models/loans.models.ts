@@ -83,6 +83,14 @@ export interface Loan {
   balance: number;
   status: LoanStatus;
   assignedToId?: string;
+  /** Quien creó la solicitud: decide si quien consulta puede revisarla. */
+  createdById?: string;
+  /**
+   * Por qué quien consulta no podría aprobarla, según la misma regla que
+   * aplica la revisión en el backend: la creó, modificó sus condiciones o no
+   * consta quién lo hizo. `null`: puede aprobarla si tiene el permiso.
+   */
+  reviewRestriction?: LoanReviewRestriction | null;
   originBranchId?: string;
   originBranchName?: string;
   servicingBranchId?: string;
@@ -419,6 +427,7 @@ export interface LoanWorkout {
   documentGeneratedAt?: string;
   resultingLoanId?: string;
   requestedBy: string;
+  requestedById?: string;
   requestedAt: string;
   reviewedBy?: string;
   reviewedAt?: string;
@@ -532,3 +541,6 @@ export interface LoanInterestRateChangeResult extends LoanInterestRateChange {
   totalInterest: number;
   totalPayable: number;
 }
+
+/** Motivo por el que una persona no aprueba un préstamo (lo decide el backend). */
+export type LoanReviewRestriction = 'CREATOR' | 'MATERIAL_EDITOR' | 'EVIDENCE_INCOMPLETE';

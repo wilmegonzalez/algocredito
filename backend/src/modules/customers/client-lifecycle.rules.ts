@@ -1,3 +1,11 @@
+import { grantsPermission } from '../../core/security/permissions.js';
+
+/** La ficha ya exige estos permisos para leer expedientes archivados/anonimizados. */
+export function canReadArchivedClients(permissions: string[]): boolean {
+  return ['clients.archive', 'clients.anonymize', 'clients.purge']
+    .some(permission => grantsPermission(permissions, permission));
+}
+
 export const CLIENT_DEPENDENCY_LABELS = {
   loans: 'Tiene préstamos o solicitudes de préstamo.',
   payments: 'Tiene pagos registrados.',

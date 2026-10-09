@@ -124,7 +124,10 @@ export function loanGuarantorCreatePayload(
   form: LoanGuarantorForm
 ): LoanGuarantorCreatePayload {
   return {
-    ...form,
+    firstName: form.firstName,
+    lastName: form.lastName,
+    documentNumber: form.documentNumber,
+    phone: form.phone,
     documentType: 'CEDULA',
     issuingCountry: null,
     email: null,

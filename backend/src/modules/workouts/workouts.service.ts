@@ -9,8 +9,10 @@ import {
 } from '../../shared/http/request-helpers.js';
 import { audit, referenceNumber } from '../../shared/utils.js';
 import { createTextPdf } from '../../shared/simple-pdf.js';
+import { createModernPdf } from '../../shared/modern-pdf.js';
 import { roundMoney } from '../../shared/money.js';
 import { config } from '../../core/config/environment.js';
+import { nextLoanNumber } from '../loans/loan-number.js';
 import { workoutsRepository as repository } from './workouts.repository.js';
 import {
   workoutApplySchema,
@@ -65,6 +67,7 @@ export const getLoanWorkouts: RequestHandler = async (req, res, next) => {
                 workout.document_generated_at AS "documentGeneratedAt",
                 workout.resulting_loan_id AS "resultingLoanId",
                 requester.name AS "requestedBy",
+                workout.requested_by AS "requestedById",
                 workout.requested_at AS "requestedAt",
                 reviewer.name AS "reviewedBy",
                 workout.reviewed_at AS "reviewedAt",
@@ -93,28 +96,30 @@ function workoutDocumentPdf(snapshot: Record<string, any>): Buffer {
   const schedule = Array.isArray(snapshot.proposedSchedule)
     ? snapshot.proposedSchedule
     : [];
-  return createTextPdf(
-    `${config.APP_DISPLAY_NAME.toUpperCase()} - ${snapshot.documentType} ${snapshot.documentNumber}`,
-    [
-      `Version: ${snapshot.documentVersion}`,
-      `Generado: ${snapshot.generatedAt}`,
-      `Empresa: ${snapshot.companyName}`,
-      `Cliente: ${snapshot.clientName}`,
-      `Prestamo original: ${snapshot.sourceLoanNumber}`,
-      `Tipo: ${snapshot.workoutType}`,
-      `Motivo: ${snapshot.reason}`,
-      '',
-      'CONDICIONES PROPUESTAS',
-      JSON.stringify(snapshot.proposedTerms),
-      '',
-      'NUEVO CRONOGRAMA',
-      ...schedule.map((item: Record<string, any>) =>
-        `Cuota ${item.installmentNumber}: ${item.dueDate}; `
-        + `capital ${item.principalAmount}; interes ${item.interestAmount}; `
-        + `total ${item.totalAmount}; saldo ${item.balanceAfter}.`
-      )
-    ]
-  );
+  const title = `${config.APP_DISPLAY_NAME.toUpperCase()} - ${snapshot.documentType} ${snapshot.documentNumber}`;
+  const lines = [
+    `Version: ${snapshot.documentVersion}`,
+    `Generado: ${snapshot.generatedAt}`,
+    `Empresa: ${snapshot.companyName}`,
+    `Cliente: ${snapshot.clientName}`,
+    `Prestamo original: ${snapshot.sourceLoanNumber}`,
+    `Tipo: ${snapshot.workoutType}`,
+    `Motivo: ${snapshot.reason}`,
+    '',
+    'CONDICIONES PROPUESTAS',
+    JSON.stringify(snapshot.proposedTerms),
+    '',
+    'NUEVO CRONOGRAMA',
+    ...schedule.map((item: Record<string, any>) =>
+      `Cuota ${item.installmentNumber}: ${item.dueDate}; `
+      + `capital ${item.principalAmount}; interes ${item.interestAmount}; `
+      + `total ${item.totalAmount}; saldo ${item.balanceAfter}.`
+    )
+  ];
+  // Los documentos ya emitidos conservan la composición ligada a su hash.
+  return snapshot.pdfLayoutVersion === 2
+    ? createModernPdf(title, lines, String(snapshot.companyName ?? 'AlgoCrédito'))
+    : createTextPdf(title, lines);
 }
 
 export const postWorkoutDocument: RequestHandler = async (req, res, next) => {
@@ -160,6 +165,7 @@ export const postWorkoutDocument: RequestHandler = async (req, res, next) => {
       const snapshot = {
         documentNumber,
         documentVersion: 1,
+        pdfLayoutVersion: 2,
         documentType: workout.workoutType === 'REFINANCING'
           ? 'CONTRATO_DE_REFINANCIAMIENTO'
           : 'ADENDA_DE_REESTRUCTURACION',
@@ -783,6 +789,9 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
       const interestRateBasis = terms.calculationMethod === 'FLAT_INTEREST'
         ? 'FLAT_ANNUAL'
         : 'NOMINAL_ANNUAL';
+      // El préstamo resultante es un préstamo nuevo: recibe el siguiente
+      // número comercial de la empresa, como cualquier alta.
+      const resultingLoanNumber = await nextLoanNumber(client, auth.tenantId);
       const resultingLoan = await client.query(
         `INSERT INTO loans (
            tenant_id, product_id, product_snapshot, calculation_method,
@@ -807,7 +816,7 @@ export const postWorkoutApply: RequestHandler = async (req, res, next) => {
                    principal::text AS "principalText"`,
         [
           auth.tenantId, terms.productId, JSON.stringify(terms.productSnapshot),
-          terms.calculationMethod, workout.client_id, referenceNumber('PRE'),
+          terms.calculationMethod, workout.client_id, resultingLoanNumber,
           workout.currency, terms.principal, terms.annualInterestRate,
           interestRateBasis, terms.installmentCount, terms.frequency,
           terms.firstPaymentDate, operational.rows[0].value,

@@ -3,6 +3,8 @@
 # Never reads .env or an existing DATABASE_URL; no production database access.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb pg_restore psql node python3 sha256sum; do
   command -v "$tool" >/dev/null || { echo "BLOQUEADO: falta $tool."; exit 1; }
 done
@@ -30,7 +32,7 @@ assert artifact.startswith('algocredito_baseline_v') and artifact.endswith('.bac
 print(artifact)
 PY
 )"
-(cd "$ROOT/database" && sha256sum --check --status "$ARTIFACT.sha256")
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
 pg_restore --exit-on-error --no-owner --no-privileges --role=ops_fixture \
   --dbname="$URL" "$ROOT/database/$ARTIFACT"
 cd "$ROOT/backend"
@@ -39,7 +41,7 @@ export DATABASE_URL=postgresql://build@127.0.0.1:1/build APP_TEST_DATABASE_URL="
 export JWT_SECRET=operational-isolated-tests-never-production-0001
 export ALGOBACK_BILLING_MODAL_BASE_URL=https://never-contact.invalid
 export RUN_POSTGRES_TESTS=1 DATABASE_URL="$URL"
-export APP_PASSKEY_E2E=1 APP_PASSKEY_E2E_PORT="$((57500 + RANDOM % 400))" AUTH_RATE_LIMIT_MAX=100
+export APP_PASSKEY_E2E=1 APP_PASSKEY_E2E_PORT="$((57500 + RANDOM % 400))"
 export WEB_URL="http://localhost:$APP_PASSKEY_E2E_PORT"
 export APP_PASSKEY_E2E_URL="$WEB_URL"
 node --import tsx test/passkeys-browser-harness.ts >"$WORK/harness.log" 2>&1 &
@@ -51,4 +53,4 @@ for attempt in {1..60}; do
   sleep 1
 done
 cd "$ROOT/frontend"
-npx playwright test --config playwright.passkeys.config.ts
+npx playwright test --config playwright.passkeys.config.ts "$@"

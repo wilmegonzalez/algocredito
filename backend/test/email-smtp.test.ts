@@ -260,15 +260,20 @@ test('email is optional: disabled means no connection attempt and no queue', () 
   const service = source('src/modules/email/email.service.ts');
   const repository = source('src/modules/email/email.repository.ts');
 
-  // Con el correo apagado se responde false antes de tocar la red.
+  // Con el correo apagado no hay configuración que enviar ni intención que
+  // encolar: no se toca la red.
   assert.match(
     service,
-    /if \(!await repository\.emailEnabled\(client, input\.tenantId\)\) return false;/
+    /if \(!await repository\.emailEnabled\(client, tenantId\)\) return null;/
   );
-  // Un fallo de SMTP nunca propaga: el aviso no puede tumbar la operación.
-  assert.match(service, /} catch \{[\s\S]*?return false;/);
-  // No hay reintentos ni cola de correos fallidos.
-  assert.doesNotMatch(service, /setTimeout|setInterval|retry|queue/i);
+  const users = source('src/modules/users/users.service.ts');
+  assert.match(users, /if \(await securityEmailEnabled\(client, auth\.tenantId\)\)/);
+  // El servicio de correo no envía ni reintenta por su cuenta: el envío lo
+  // hace el worker después del COMMIT (auditoría 13.1), con los intentos del
+  // outbox, y un fallo de SMTP ya no puede tumbar la operación que lo pidió.
+  assert.doesNotMatch(service, /setTimeout|setInterval/);
+  const worker = source('src/modules/notifications/notification-worker.service.ts');
+  assert.match(worker, /aggregate_type = 'security_email'[\s\S]*attempts < 8/);
 
   // El secreto se guarda cifrado, nunca en claro.
   assert.match(service, /encryptMfaSecret/);
@@ -295,8 +300,14 @@ test('email endpoints require organization permissions and are wired', () => {
   assert.match(routes, /allowPermission\('organization\.manage'\)/);
   assert.match(api, /apiRouter\.use\(emailRouter\)/);
 
-  // El aviso de restablecimiento de contraseña usa el envío de seguridad.
+  // El aviso de restablecimiento de contraseña se guarda como intención en el
+  // outbox dentro de la transacción (auditoría 13.1) y lo envía el worker
+  // después del COMMIT; el texto vive en el servicio de correo.
   const users = source('src/modules/users/users.service.ts');
-  assert.match(users, /sendSecurityEmail\(client, \{/);
-  assert.match(users, /tu contraseña fue restablecida/);
+  assert.match(users, /aggregateType: 'security_email'/);
+  assert.doesNotMatch(users, /sendSmtpMessage|sendSecurityEmail/);
+  const service = source('src/modules/email/email.service.ts');
+  assert.match(service, /tu contraseña fue restablecida/);
+  const worker = source('src/modules/notifications/notification-worker.service.ts');
+  assert.match(worker, /export async function processSecurityEmails/);
 });

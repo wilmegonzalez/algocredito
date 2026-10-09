@@ -758,7 +758,7 @@ export async function confirmEnrollment(
     return { recoveryCodes };
   });
   if ('error' in result) {
-    throw new MfaError(401, 'MFA_VALIDATION_FAILED', 'No pudimos validar el código.');
+    throw new MfaError(401, 'MFA_VALIDATION_FAILED', 'Código incorrecto. Inténtalo nuevamente.');
   }
   return result;
 }
@@ -799,6 +799,26 @@ export async function reauthenticateForSensitiveAction(
     throw new MfaError(401, 'REAUTHENTICATION_FAILED', 'No pudimos confirmar tu identidad.');
   }
   if (!await verifySensitiveAction(client, account, password, code)) {
+    throw new MfaError(401, 'REAUTHENTICATION_FAILED', 'No pudimos confirmar tu identidad.');
+  }
+}
+
+/**
+ * La misma reautenticación como paso previo de una ruta sensible, fuera de la
+ * transacción de la operación. Se confirma en su propia transacción, igual que
+ * `disableMfa`, para que un TOTP rechazado cuente para el bloqueo aunque la
+ * operación nunca llegue a ejecutarse.
+ */
+export async function confirmSensitiveAction(
+  auth: AuthenticatedRequest['auth'],
+  password: string,
+  code?: string
+): Promise<void> {
+  const confirmed = await repository.withTenant(auth.tenantId, async (client) => {
+    const account = await loadMfaAccount(client, auth.tenantId, auth.userId, true);
+    return Boolean(account) && await verifySensitiveAction(client, account!, password, code);
+  });
+  if (!confirmed) {
     throw new MfaError(401, 'REAUTHENTICATION_FAILED', 'No pudimos confirmar tu identidad.');
   }
 }

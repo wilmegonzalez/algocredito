@@ -28,6 +28,12 @@ export class LoanDetailHeaderComponent {
   @Input() canEdit = false;
   @Input() editable = false;
   @Input() canApprove = false;
+  /** Puede rechazar: no creó la solicitud (aunque no pueda aprobarla). */
+  @Input() canReject = false;
+  /** Creó la solicitud y no es propietario: no se ofrecen Aprobar/Rechazar. */
+  @Input() awaitingOtherReviewer = false;
+  /** Motivo, decidido por el backend, por el que no puede aprobar. */
+  @Input() reviewNotice = '';
   @Input() reviewable = false;
   @Input() approvable = false;
   @Input() canDisburse = false;
@@ -59,6 +65,8 @@ export class LoanDetailHeaderComponent {
       },
       {
         canApprove: this.canApprove && this.approvable,
+        awaitingOtherReviewer: this.awaitingOtherReviewer,
+        reviewNotice: this.reviewNotice,
         canDisburse: this.canDisburse,
         canRegisterPayment: this.canRegisterPayment,
         canEdit: this.canEdit && this.editable

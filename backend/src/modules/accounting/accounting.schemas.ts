@@ -311,6 +311,16 @@ export const reverseManualEntrySchema = z.object({
 
 export const softClosePeriodSchema = z.object({ reason }).strict();
 
+/** Reverso de asiento manual con dos personas (148). */
+export const manualReversalListSchema = z.object({
+  status: z.preprocess(emptyToUndefined, z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional()),
+  manualEntryId: z.preprocess(emptyToUndefined, uuid.optional())
+});
+export const manualReversalDecisionSchema = z.object({
+  reason: z.preprocess(emptyToUndefined, reason.optional())
+}).strict();
+export const manualReversalRejectionSchema = z.object({ reason }).strict();
+
 // --- Cartera devengada (140) -----------------------------------------------
 
 /** Clasificación de cargos. INTEREST y LATE_FEE son del motor; el resto, de productos. */

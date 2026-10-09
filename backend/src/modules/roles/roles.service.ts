@@ -112,7 +112,7 @@ export const patchRolesByRoleId: RequestHandler = async (req, res, next) => {
     }
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
-        `SELECT id, is_owner, permissions FROM roles
+        `SELECT id, name, is_owner, permissions FROM roles
          WHERE tenant_id = $1 AND id = $2
          FOR UPDATE`,
         [auth.tenantId, roleId]
@@ -154,8 +154,16 @@ export const patchRolesByRoleId: RequestHandler = async (req, res, next) => {
             )`,
         [auth.tenantId, roleId]
       );
+      // Qué se concedió y qué se retiró: con solo la lista nueva no se sabe
+      // qué perdió el rol, y el evento anterior puede ya no existir.
+      const previousPermissions: string[] = current.rows[0].permissions;
       await audit(client, auth.tenantId, auth.userId, 'ROLE_UPDATED', 'role', roleId, {
-        permissions
+        name: data.name,
+        previousName: current.rows[0].name,
+        permissions,
+        previousPermissions,
+        granted: permissions.filter((permission) => !previousPermissions.includes(permission)),
+        revoked: previousPermissions.filter((permission) => !permissions.includes(permission))
       });
       return result.rows[0];
     });
@@ -204,7 +212,8 @@ export const deleteRolesByRoleId: RequestHandler = async (req, res, next) => {
         [auth.tenantId, roleId]
       );
       await audit(client, auth.tenantId, auth.userId, 'ROLE_DELETED', 'role', roleId, {
-        name: current.rows[0].name
+        name: current.rows[0].name,
+        permissions: current.rows[0].permissions
       });
       return { ok: true } as const;
     });

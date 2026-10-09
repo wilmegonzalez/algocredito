@@ -1,3 +1,4 @@
+import { hasAtMostTwoDecimals } from '../../shared/money.js';
 import { z } from 'zod';
 import {
   money,
@@ -42,7 +43,8 @@ export const collateralSchema = z.object({
   guarantorId: z.union([uuid, z.null()]).optional(),
   assetType: z.string().trim().min(2).max(80),
   description: notesText(1000),
-  estimatedValue: z.coerce.number().min(0).max(999_999_999),
+  estimatedValue: z.coerce.number().min(0).max(999_999_999)
+    .refine(hasAtMostTwoDecimals, 'El monto puede tener como máximo dos decimales.'),
   ownerName: z.string().trim().min(2).max(180),
   ownershipReference: optionalText(200),
   location: embeddedGeolocationCaptureSchema.optional()

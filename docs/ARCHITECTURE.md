@@ -1,5 +1,29 @@
 # Arquitectura — índice operativo
 
+## Corte diario / API de conciliación (149)
+
+`GET /api/operational-day` entrega activity.collectedAmounts como
+array `{currency, amount, payments}`; amount es texto NUMERIC, no float ni
+conversión. collectedAmount conserva el escalar únicamente con cero/una moneda
+(cero si no hay pagos), y es null en multimoneda; collectedCurrency es null
+salvo una sola moneda. Angular presenta los códigos reales de cada total.
+
+Close/reopen comparten la función149 con las guardas existentes de pagos,
+desembolsos y físico: writers shared, closer exclusive, hasta fin de la
+transacción tenant. No hay transacción distribuida ni nuevo motor de dinero.
+OCL-04 corregido: la identidad sigue tenant/date. Consulta/historial/cierre/
+reapertura exigen permiso efectivo propio y canViewAll del contexto resuelto
+por backend. Solo entonces runWithBranchContext aplica ALL a la transacción
+completa; snapshot y todos sus pendientes incluyen todas las sucursales.
+No modifica RLS/tenant ni el contexto de otras consultas de la petición.
+Consulta/historial requieren reconciliation.view + scope empresarial; scope
+limitado recibe403 OPERATIONAL_DAY_COMPANY_SCOPE_REQUIRED sin snapshot global.
+GET agrega capabilities `{canClose:boolean, canReopen:boolean}` derivadas de
+permisos existentes. Angular las presenta; backend revalida en cada mutación.
+Tener branches.view-all no concede operational-day.close/reopen. No hay nuevo
+permiso, formulario, motor ni migración OCL-04.
+[Contrato y aceptación](../backend/docs/OPERATIONAL_CLOSINGS_RECONCILIATION_AUDIT.md#ocl-04-enterprise-wide-closing-remediation).
+
 El core financiero existente tiene estado **FINANCIAL CORE PROTECTED** por su
 semántica certificada, no por congelación de paths. La
 [política documental](FINANCIAL_CORE_PROTECTED_BASELINE.md) y el
@@ -34,6 +58,23 @@ y contexto RLS. No usar `BYPASSRLS`.
 Sesiones, DPoP, MFA, autorización contextual, auditoría e idempotencia cruzan
 dominios. Fecha operativa y zona horaria vienen de empresa/backend.
 
+## Expediente del cliente y privacidad de lectura
+
+`clients` conserva identidad/contacto/perfil del prestatario; users/memberships,
+empleados y garantes siguen siendo entidades distintas. No hay otro expediente,
+timeline o almacén documental paralelo. Listado, resumen, historial y exportación
+CLIENTS respetan la cartera asignada; el timeline requiere el permiso de su tipo
+de expediente y filtra préstamos/documentos por sus permisos específicos.
+`client-lifecycle.rules.canReadArchivedClients` reutiliza el acceso a archivados
+de la ficha en sus rutas auxiliares; no altera restricciones de lifecycle.
+
+El GET `/api/clients/document-availability` acepta `issuingCountry` ISO2 opcional
+para pasaportes. Si un duplicado existe pero su expediente está restringido,
+responde `available:false, existing:null`; consumidores deben mostrar aviso
+genérico. La validación definitiva sigue en los índices únicos existentes.
+Compatibilidad, inventario y evidencia:
+[Customer / Credit File Audit](../backend/docs/CUSTOMER_CREDIT_FILE_AUDIT_1_3_16.md).
+
 ## Passkeys / WebAuthn
 
 Passkeys se integran al login/sesiones DPoP existentes; no crean otro RBAC ni
@@ -53,12 +94,34 @@ Revocación conserva historia e invalida sesiones por auth_version global.
 Contrato de rutas, seguridad y validación:
 [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 
+## Ciclo de sesión y factores MFA (1.3.16)
+
+La sesión principal/refresh mantiene su expiración absoluta, separada de
+recent-auth, step-up y challenges. Un401 de factor conocido en su ruta se
+propaga sin logout ni repetición; un401 de sesión admite una renovación y,
+si sigue inválida, termina. Renovación usa single-flight/Web Locks existentes;
+429/5xx/red no destruyen sesión ni clave DPoP, incluido bootstrap de la SPA.
+
+Authentication rate limit usa método/patrón de ruta e identidad verificada
+cuando existe; anónimos usan IP. Límites/ventanas no aumentan. Nginx canónico
+proxifica a loopback: TRUST_PROXY habilitado confía solo en loopback. CORS
+expone Retry-After. [Auditoría y límites de evidencia](../backend/docs/MFA_PASSKEY_SESSION_AUDIT_1_3_16.md).
+
 ## Datos y workers
 
 Servicios escriben hechos y auditoría dentro transacción; outbox/eventos
 persistidos desacoplan notificaciones. Fallo de notificación no revierte hecho
 financiero confirmado. Workers consumen trabajo persistido, no decisiones del
 frontend.
+
+La bandeja (`notifications`) es autónoma: guarda título, texto, recurso,
+metadata permitida, fecha, destinatario y empresa. Su enlace al evento del
+outbox es opcional desde 150 (ON DELETE SET NULL), así que la retención purga
+eventos vencidos sin borrar avisos. La poda de la bandeja tiene una sola
+autoridad, `prune_notifications_075` (151), que llama `pruneInbox`. No borra
+un aviso con entrega push pendiente, en proceso o con reintentos. Esas
+entregas vencen a los 7 días (SKIPPED con `DELIVERY_EXPIRED`), también sin
+FCM configurado.
 
 Los códigos de altas de empleados salen de `nextEmployeeCode` en el repository,
 dentro de la transacción del servicio. Un lock empresa/año serializa las altas;
@@ -293,3 +356,57 @@ de Caja para recibido y cambio, también en modo rápido. No autocompleta
 cantidades ni decide custodia; backend vuelve a validar todo. Métodos
 bancarios/directos conservan contrato. Accounting/reconciliación y legacy
 no cambian. [ADR-015](../backend/docs/cash/adr/ADR-015-custodia-fisica-de-la-jornada.md).
+
+## Garantes y garantías: autorización contextual
+
+El módulo `guarantees` conserva `guarantors`, `collateral_assets`, sus vínculos
+con préstamos y `guarantee_documents` sobre `stored_files`. No introduce persona
+unificada, codeudor, tasación ni workflow nuevo. Altas heredan cliente visible o
+préstamo asignado; lectura/documentos usan préstamos vinculados visibles por
+cartera y RLS de sucursal, o cliente para una entidad todavía sin vínculos.
+Validación/cambios globales requieren acceso a TODOS los préstamos activos
+que afectan. Auxiliares reutilizan `canReadArchivedClients` y responden404 ante
+recurso no autorizado. Binarios son privados y `private, no-store`.
+
+Carga documental bloquea el destino para asignar versiones. Vínculo de garante
+bloquea persona antes de copiar validación y luego revalida/bloquea el préstamo,
+con el mismo orden persona→préstamo de la validación global. Readiness/workouts
+existentes se reutilizan y permanecen sin cambios. El DTO personal excluye
+`relationshipToClient`, que pertenece exclusivamente al vínculo.
+[Contrato, gaps y evidencia](../backend/docs/GUARANTORS_COLLATERAL_AUDIT_1_3_16.md).
+
+## Collections: read model y autorización contextual (2026-10-07)
+
+`GET /api/loans` admite `delinquency=OVERDUE` opcional; vacío conserva el contrato
+anterior. No es un estado de préstamo: usa cuotas activas con saldo persistido y
+vencimiento anterior a la fecha operativa del tenant, sobre estados vivos
+canónicos. Filas y count aplican idéntico predicate, cartera y búsqueda. Angular
+envía ese filtro para En mora; DEFAULTED se presenta como Incumplimiento formal.
+No se persiste flag mora ni se modifican cálculos/lifecycle.
+
+Historiales de asignación/aging y recuperación filtran por préstamo actualmente
+visible/asignado y RLS de sucursal; mantienen datos/importes históricos originales.
+Cinco exports financieros operativos heredan ese scope y privacidad de Customers.
+Timeline solo incluye eventos Collections con `collections.view`, antes de LIMIT.
+CSV de cartera reutiliza neutralización, máscara `sensitive.export` y audit existentes.
+
+Gestiones offline conservan constraint tenant/actor/offlineId. Un replay debe
+pertenecer al préstamo solicitado o devuelve409
+`COLLECTION_ACTION_IDEMPOTENCY_CONFLICT`; mismo préstamo mantiene resultado original.
+Promesas OPEN y acuerdos ACTIVE no alteran deuda. Resolver cumplimiento sigue
+necesitando definición de negocio; no se implementa motor paralelo.
+[Contrato, matriz y evidencia](../backend/docs/COLLECTIONS_OPERATIONS_AUDIT_1_3_16.md).
+
+## Lecturas de Inicio y métricas operativas
+
+`GET /api/dashboard` conserva las autoridades de saldo/cuotas/pagos y la moneda/
+fecha de `reports.operationalContext`. Usa el opt-in `readOnlySnapshot` del
+`withTenant` existente: `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` antes
+establecer contexto RLS; las transacciones por defecto conservan `BEGIN`.
+Así tarjetas y serie mensual comparten corte sin locks nuevos sobre dinero.
+`dashboard.view` permite agregados, pero detalle exige permiso de cliente y
+dominio; archivo y cartera/sucursal siguen sus reglas canónicas. Función Cash
+requiere además `cash.view`. Pendientes operativos heredan scope de cartera y
+hallazgos usan `findingScopeSql`. Inicio Web cancela lecturas viejas al recargar/
+destruirse; no cachea cifras ni ofrece atomicidad entre peticiones diferentes.
+[Contratos, matriz y evidencia](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md).

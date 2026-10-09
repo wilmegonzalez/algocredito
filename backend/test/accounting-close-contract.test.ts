@@ -70,8 +70,12 @@ test('cierre y adopción (144): la base es la autoridad del cierre, la adopción
   for (const table of tables) assert.match(migration, new RegExp(`'${table}'`), `${table} con política tenant_isolation`);
   // Nada de BYPASSRLS ni lecturas globales.
   assert.doesNotMatch(migration.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ''), /BYPASSRLS|SET row_security\s*=\s*off/i);
-  // La limpieza de bitácora no borra decisiones contables ni fiscales.
-  assert.match(source('src/core/database/retention.service.ts'), /ACCOUNTING\\\\_%/);
+  // La limpieza de bitácora no borra decisiones contables ni fiscales. Desde la
+  // 147 (AUD-08.2, autorizado por el usuario) la purga es la función acotada del
+  // dueño del esquema y el job solo la invoca; el trigger 144 sigue vigente.
+  assert.match(readFileSync(new URL('../database/algocredito_upgrade_147_audit_append_only.sql', root), 'utf8'),
+    /FUNCTION audit_purge_expired_147[\s\S]*NOT \(action LIKE 'ACCOUNTING\\_%'/);
+  assert.match(source('src/core/database/retention.service.ts'), /audit_purge_expired_147/);
 });
 
 test('cierre y adopción (144): el resultado del cierre no deforma el estado de resultados', () => {

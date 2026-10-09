@@ -55,14 +55,41 @@ import { AccessibleDialogDirective } from './accessible-dialog.directive';
               @if (reason.hint) { <small>{{ reason.hint }}</small> }
             </label>
           }
+          <!--
+            Reautenticación de una operación sensible: las mismas credenciales
+            que pide MFA para sus acciones sensibles. Usuario visible y
+            autocomplete estándar para que el gestor de contraseñas complete
+            la contraseña y no la confunda con el código.
+          -->
+          @if (request.reauthentication; as reauth) {
+            <div class="confirm-reauth" role="group" aria-label="Confirma tu identidad">
+              <label class="confirm-reason">
+                <span>Usuario</span>
+                <input type="text" name="username" autocomplete="username" [value]="reauth.username" readonly>
+              </label>
+              <label class="confirm-reason">
+                <span>Contraseña actual</span>
+                <input #passwordField type="password" name="current-password" autocomplete="current-password"
+                  maxlength="200" [value]="password" (input)="password = passwordField.value">
+              </label>
+              @if (reauth.mfaEnabled) {
+                <label class="confirm-reason">
+                  <span>Código TOTP</span>
+                  <input #codeField type="text" name="one-time-code" autocomplete="one-time-code"
+                    inputmode="numeric" maxlength="6" placeholder="6 dígitos"
+                    [value]="totpCode" (input)="totpCode = codeField.value">
+                </label>
+              }
+            </div>
+          }
           <div class="confirm-actions">
             <button class="button secondary" type="button" (click)="confirmation.cancel()">{{ request.cancelLabel }}</button>
             <button class="button" [class.primary]="request.tone === 'primary'"
               [class.danger]="request.tone === 'danger'"
               type="button"
               [disabled]="!canConfirm(request)"
-              [attr.title]="canConfirm(request) ? null : 'Escribe el motivo para continuar'"
-              (click)="confirmation.confirm(reasonText)">{{ request.confirmLabel }}</button>
+              [attr.title]="canConfirm(request) ? null : blockedHint(request)"
+              (click)="submit(request)">{{ request.confirmLabel }}</button>
           </div>
         </section>
       </div>
@@ -86,6 +113,10 @@ import { AccessibleDialogDirective } from './accessible-dialog.directive';
     .confirm-reason > span { color: var(--text-neutral-strong); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
     .confirm-reason textarea { min-height: 74px; padding: 10px 12px; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); font: inherit; font-size: 12px; resize: vertical; }
     .confirm-reason textarea:focus { outline: 2px solid var(--border-accent-muted); outline-offset: 1px; }
+    .confirm-reauth { display: grid; gap: 4px; }
+    .confirm-reason input { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-neutral-border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); font: inherit; font-size: 12px; }
+    .confirm-reason input[readonly] { background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); }
+    .confirm-reason input:focus { outline: 2px solid var(--border-accent-muted); outline-offset: 1px; }
     .confirm-reason small { color: var(--text-neutral-muted); font-size: 11px; }
     .confirm-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 24px; }
     .confirm-actions .button:disabled { opacity: .55; cursor: not-allowed; }
@@ -101,11 +132,31 @@ export class ConfirmationOutletComponent {
   readonly icons = { CircleAlert, X };
   /** Lo escrito en el motivo. Se vacía con cada confirmación nueva. */
   reasonText = '';
+  /** Credenciales de reautenticación: solo en memoria y se vacían siempre. */
+  password = '';
+  totpCode = '';
 
   constructor() {
     effect(() => {
-      if (this.confirmation.request()) this.reasonText = '';
+      this.confirmation.request();
+      this.reasonText = '';
+      this.password = '';
+      this.totpCode = '';
     });
+  }
+
+  submit(request: ConfirmationRequest): void {
+    const credentials = request.reauthentication
+      ? { password: this.password, totpCode: this.totpCode }
+      : undefined;
+    this.password = '';
+    this.totpCode = '';
+    this.confirmation.confirm(this.reasonText, credentials);
+  }
+
+  blockedHint(request: ConfirmationRequest): string {
+    if (!this.reasonReady(request)) return 'Escribe el motivo para continuar';
+    return 'Confirma tu identidad para continuar';
   }
 
   /**
@@ -116,8 +167,18 @@ export class ConfirmationOutletComponent {
    * que se escribe aquí mismo.
    */
   canConfirm(request: ConfirmationRequest): boolean {
+    return this.reasonReady(request) && this.reauthenticationReady(request);
+  }
+
+  private reasonReady(request: ConfirmationRequest): boolean {
     if (!request.reason) return true;
     return this.reasonText.trim().length >= (request.reason.minLength ?? 3);
+  }
+
+  private reauthenticationReady(request: ConfirmationRequest): boolean {
+    if (!request.reauthentication) return true;
+    if (!this.password) return false;
+    return !request.reauthentication.mfaEnabled || /^\d{6}$/.test(this.totpCode.trim());
   }
 
   backdrop(event: MouseEvent): void {

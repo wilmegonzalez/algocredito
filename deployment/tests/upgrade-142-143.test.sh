@@ -4,6 +4,8 @@
 # su propio árbol, sin códigos fijos, y el rol runtime puede consultarlos.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=../scripts/lib/migration-policy.sh
+source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 WORK="$(mktemp -d /tmp/algocredito-upgrade-143.XXXXXX)"
 PORT="$((56000 + RANDOM % 1000))"
 mkdir -p "$WORK/socket"
@@ -20,7 +22,7 @@ done
 # El baseline v142 se distribuye fuera de Git; su huella sí está versionada.
 BASELINE="$ROOT/database/algocredito_baseline_v142.backup"
 [[ -s "$BASELINE" ]] || fail "falta $BASELINE (se genera con build-baseline-from-history.sh en la revisión 142)."
-(cd "$ROOT/database" && sha256sum --check --status algocredito_baseline_v142.backup.sha256) \
+app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v142.backup \
   || fail "el baseline v142 local no coincide con su huella."
 
 initdb -D "$WORK/pg" --auth=trust --no-locale >/dev/null

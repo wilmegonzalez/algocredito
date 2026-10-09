@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
+import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { branchContextOf } from '../branches/branch-access.service.js';
 import * as cash from '../cash/cash.repository.js';
 import * as cashiers from '../cash/cash-cashiers.repository.js';
@@ -72,7 +73,7 @@ export async function getHome(req: Request) {
      * presenta como General para no prometer una caja que no existe.
      */
     const functionCode: OperationalFunctionCode =
-      !cashEnabled && (identity.functionCode === 'CASHIER' || identity.functionCode === 'CASH_OFFICER')
+      (!cashEnabled || !can(req, 'cash.view')) && (identity.functionCode === 'CASHIER' || identity.functionCode === 'CASH_OFFICER')
         ? 'GENERAL'
         : identity.functionCode;
 
@@ -158,7 +159,11 @@ async function cashierHome(
   if (session) {
     const summary = await cash.sessionSummary(client, tenantId, session.id);
     const flows = await home.cashierSessionFlows(client, tenantId, session.id);
-    const activity = await home.cashierRecentActivity(client, tenantId, session.id);
+    const activity = await home.cashierRecentActivity(client, tenantId, session.id, 8, {
+      clientsVisible: can(req, 'clients.view'),
+      readArchivedClients: canReadArchivedClients(authOf(req).permissions),
+      assignedOnly: assignedPortfolioOnly(req), userId
+    });
     expectedCash = summary.find((line) => line.code === 'CASH')?.expectedAmount ?? null;
     recentActivity = activity;
     const inflows = moneyToMinor(flows.movementsIn) + moneyToMinor(flows.custodyIn);
@@ -421,12 +426,20 @@ async function businessOfficerHome(
   userId: string,
   today: string
 ) {
+  const detailScope = {
+    clientsVisible: can(req, 'clients.view'),
+    loansVisible: can(req, 'loans.view') || can(req, 'collections.view'),
+    readArchivedClients: canReadArchivedClients(authOf(req).permissions),
+    assignedOnly: assignedPortfolioOnly(req)
+  };
   const [portfolio, tasks, promises] = await Promise.all([
     home.officerPortfolio(client, { tenantId, userId, operationalDate: today }),
     can(req, 'agenda.view')
-      ? home.todayTasks(client, { tenantId, userId, operationalDate: today })
+      ? home.todayTasks(client, { tenantId, userId, operationalDate: today, ...detailScope })
       : Promise.resolve({ items: [], overdueCount: 0, todayCount: 0 }),
-    home.promisesDueToday(client, { tenantId, userId, operationalDate: today })
+    detailScope.clientsVisible && can(req, 'collections.view')
+      ? home.promisesDueToday(client, { tenantId, userId, operationalDate: today, readArchivedClients: detailScope.readArchivedClients })
+      : Promise.resolve([])
   ]);
 
   const pending: HomePending[] = [];

@@ -179,6 +179,51 @@ describe('authInterceptor', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('una reautenticación rechazada en una operación sensible no cierra la sesión', async () => {
+    session.session.and.returnValue({} as ReturnType<SessionService['session']>);
+    for (const path of [
+      '/api/disbursements/0b2c8f1e-1111-4222-8333-944444444444/reverse',
+      '/api/cash/limits/exceptions/0b2c8f1e-1111-4222-8333-944444444444/decision',
+      '/api/cash/audits',
+      '/api/cash/audits/0b2c8f1e-1111-4222-8333-944444444444/resolution'
+    ]) {
+      const requests: HttpRequest<unknown>[] = [];
+      const next: HttpHandlerFn = (request) => {
+        requests.push(request);
+        return throwError(() => new HttpErrorResponse({
+          status: 401, url: path, error: { code: 'REAUTHENTICATION_FAILED', message: 'x' }
+        }));
+      };
+      const failure = await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+        new HttpRequest('POST', path, {}),
+        next
+      ))).then(() => null, (error: unknown) => error);
+
+      expect((failure as HttpErrorResponse).error.code).withContext(path).toBe('REAUTHENTICATION_FAILED');
+      expect(requests.length).withContext(path).toBe(1);
+    }
+    expect(refresh.refresh).not.toHaveBeenCalled();
+    expect(session.clear).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('un 401 de sesión en una operación sensible sigue refrescando como cualquier otro', async () => {
+    const path = '/api/disbursements/0b2c8f1e-1111-4222-8333-944444444444/reverse';
+    const requests: HttpRequest<unknown>[] = [];
+    const next: HttpHandlerFn = (request) => {
+      requests.push(request);
+      return requests.length === 1
+        ? throwError(() => new HttpErrorResponse({ status: 401, url: path, error: { code: 'TOKEN_EXPIRED' } }))
+        : of(new HttpResponse({ status: 200 }));
+    };
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', path, {}),
+      next
+    )));
+    expect(requests.length).toBe(2);
+    expect(refresh.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('un 401 de sesión en la ruta de confirmación sigue refrescando como cualquier otro', async () => {
     const requests: HttpRequest<unknown>[] = [];
     const next: HttpHandlerFn = (request) => {
@@ -193,6 +238,35 @@ describe('authInterceptor', () => {
     )));
     expect(requests.length).toBe(2);
     expect(refresh.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('MFA enrollment invalid code is one request, no refresh and no logout', async () => {
+    session.session.and.returnValue({} as ReturnType<SessionService['session']>);
+    let calls = 0;
+    const next: HttpHandlerFn = () => { calls++; return throwError(() => new HttpErrorResponse({
+      status: 401, url: '/api/auth/mfa/enrollment/confirm', error: { code: 'MFA_VALIDATION_FAILED' }
+    })); };
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('POST', '/api/auth/mfa/enrollment/confirm', { code: '000000' }), next
+    ))).catch(() => undefined);
+    expect(calls).toBe(1);
+    expect(refresh.refresh).not.toHaveBeenCalled();
+    expect(session.clear).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('a permission denial on a retried request does not log out the valid session', async () => {
+    session.session.and.returnValue({} as ReturnType<SessionService['session']>);
+    let calls = 0;
+    const next: HttpHandlerFn = () => { calls++; return throwError(() => new HttpErrorResponse({
+      status: calls === 1 ? 401 : 403, error: { code: calls === 1 ? 'TOKEN_EXPIRED' : 'PERMISSION_DENIED' }
+    })); };
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+      new HttpRequest('GET', '/api/auth/mfa/status'), next
+    ))).catch(() => undefined);
+    expect(calls).toBe(2);
+    expect(session.clear).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('no clasifica como inicial una ruta protegida con ruta auth dentro del query', async () => {
@@ -291,4 +365,30 @@ describe('authInterceptor', () => {
 
     expect(deliveredInsideAngular).toBeTrue();
   });
+  it('invalid proactive refresh attempts once and redirects even after session was cleared', async () => {
+    session.accessTokenNeedsRefresh.and.returnValue(true);
+    refresh.refresh.and.rejectWith(new HttpErrorResponse({status:401,url:'/api/auth/refresh',error:{code:'REFRESH_TOKEN_INVALID'}}));
+    const next = jasmine.createSpy('next');
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('GET','/api/auth/sessions'),next))).catch(() => undefined);
+    expect(refresh.refresh).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/acceso']);
+    expect(dpop.removeKey).toHaveBeenCalled();
+  });
+
+  for (const [path, code] of [
+    ['/api/auth/passkeys/registration/verify', 'PASSKEY_VALIDATION_FAILED'],
+    ['/api/auth/mfa/enrollment/start', 'REAUTHENTICATION_FAILED'],
+    ['/api/auth/mfa/replacement/confirm', 'MFA_VALIDATION_FAILED']
+  ]) {
+    it(`rejected factor at ${path} never refreshes or destroys the principal session`, async () => {
+      const next: HttpHandlerFn = () => throwError(() => new HttpErrorResponse({status:401,error:{code}}));
+      await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('POST',path,{}),next))).catch(() => undefined);
+      expect(refresh.refresh).not.toHaveBeenCalled();
+      expect(session.clear).not.toHaveBeenCalled();
+      expect(dpop.removeKey).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  }
+
 });

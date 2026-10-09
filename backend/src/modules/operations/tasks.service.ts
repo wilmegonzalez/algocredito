@@ -162,6 +162,25 @@ function agendaRoute(task: tasksRepository.AgendaTaskRow): { route: string; quer
   return { route: '/mis-tareas' };
 }
 
+/**
+ * Solicitud que quien consulta no puede aprobar: la creó (clientes,
+ * préstamos y workouts) o, en un préstamo, modificó sus condiciones en el
+ * ciclo vigente o no consta quién las modificó. El propietario conserva su
+ * excepción. Se informa en la bandeja sin pedir una acción que el backend
+ * rechazaría; el motivo viene de la misma regla que aplica la revisión.
+ */
+function awaitingOtherReviewer(
+  row: { ownRequest?: boolean; reviewRestriction?: unknown },
+  isOwner: boolean
+): string | null {
+  if (isOwner) return null;
+  if (row.ownRequest === true) return AWAITING_OTHER_REVIEWER;
+  if (row.reviewRestriction === 'MATERIAL_EDITOR') return 'No puedes aprobarlo: modificaste sus condiciones';
+  if (row.reviewRestriction === 'EVIDENCE_INCOMPLETE') return 'Lo aprueba el propietario';
+  return null;
+}
+const AWAITING_OTHER_REVIEWER = 'Requiere revisión por otro usuario';
+
 export type TasksQuery = z.infer<typeof tasksQuerySchema>;
 
 /** Lee y valida los filtros de la petición. Solo lectura: `req.query` no se toca. */
@@ -207,10 +226,11 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       if (!can(req, kind.permission)) continue;
       for (const row of await kind.load(client, inboxScope)) {
         const daysOverdue = row.daysOverdue ?? daysBetween(operationalDate, row.referenceDate);
+        const awaiting = awaitingOtherReviewer(row, auth.role === 'OWNER');
         push({
           id: `${kind.code}:${row.entityId}`,
           code: kind.code,
-          kindLabel: kind.kindLabel,
+          kindLabel: awaiting ?? kind.kindLabel,
           title: row.clientName,
           subtitle: [row.loanNumber, row.branchName].filter(Boolean).join(' · ') || null,
           entityKind: row.entityKind,
@@ -224,8 +244,8 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
           status: statusOf(daysOverdue, kind.priority),
           amount: row.amount,
           currency: row.currency,
-          action: { label: kind.actionLabel, ...kind.route(row) },
-          requiresAction: kind.requiresAction
+          action: { label: awaiting ? 'Ver solicitud' : kind.actionLabel, ...kind.route(row) },
+          requiresAction: awaiting ? false : kind.requiresAction
         });
       }
     }
@@ -248,10 +268,11 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       if (kind.kind === 'CASH_EXCEPTION' && !cashEnabled) continue;
       for (const row of await approvalLoaders[kind.kind](client, approvalScope)) {
         const daysOverdue = daysBetween(operationalDate, String(row.requestedAt));
+        const awaiting = awaitingOtherReviewer(row, auth.role === 'OWNER');
         push({
           id: `${kind.code}:${row.id}`,
           code: kind.code,
-          kindLabel: kind.kindLabel,
+          kindLabel: awaiting ?? kind.kindLabel,
           title: String(row['title'] ?? row['clientName'] ?? kind.kindLabel),
           subtitle: [row['subtitle'], row['branchName']].filter(Boolean).join(' · ') || null,
           entityKind: kind.kind,
@@ -266,8 +287,8 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
           status: 'PENDING',
           amount: typeof row['amount'] === 'number' ? (row['amount'] as number) : null,
           currency: (row['currency'] as string | null) ?? null,
-          action: { label: kind.actionLabel, ...kind.route(row) },
-          requiresAction: true
+          action: { label: awaiting ? 'Ver solicitud' : kind.actionLabel, ...kind.route(row) },
+          requiresAction: !awaiting
         });
       }
     }

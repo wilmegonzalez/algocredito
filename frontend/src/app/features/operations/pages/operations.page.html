@@ -88,7 +88,7 @@
       @if (loadingDay) {
         <div class="surface-body"><div class="skeleton" style="height:210px"></div></div>
       } @else if (day) {
-        <dl class="day-facts"><div><dt>Pagos confirmados</dt><dd>{{ day.activity['confirmedPayments'] }}</dd></div><div><dt>Cobrado</dt><dd>RD$ {{ day.activity['collectedAmount'] }}</dd></div><div><dt>Reversos</dt><dd>{{ day.activity['voidedPayments'] }}</dd></div><div><dt>Desembolsos</dt><dd>{{ day.activity['confirmedDisbursements'] }}</dd></div><div><dt>Jornadas de caja</dt><dd>{{ day.activity['cashSessions'] }}</dd></div></dl>
+        <dl class="day-facts"><div><dt>Pagos confirmados</dt><dd>{{ day.activity.confirmedPayments }}</dd></div><div><dt>Cobrado</dt><dd>@for (total of day.activity.collectedAmounts; track total.currency) { <span>{{ total.currency }} {{ total.amount }}</span> } @empty { <span>Sin cobros</span> }</dd></div><div><dt>Reversos</dt><dd>{{ day.activity.voidedPayments }}</dd></div><div><dt>Desembolsos</dt><dd>{{ day.activity.confirmedDisbursements }}</dd></div><div><dt>Jornadas de caja</dt><dd>{{ day.activity.cashSessions }}</dd></div></dl>
         @if (day.blockers.length) {
           <div class="blockers"><strong><lucide-icon [img]="icons.CircleAlert" [size]="15" /> Pendientes de esta fecha</strong><ul>@for (blocker of day.blockers; track blocker.code) { <li>{{ blocker.message }}</li> }</ul></div>
         }

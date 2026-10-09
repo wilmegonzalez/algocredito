@@ -694,8 +694,17 @@ export async function agingHistory(
   tenantId: string,
   operationalDate: string,
   months: number,
-  currency: string
+  currency: string,
+  scope: { assignedOnly: boolean; userId: string } | null = null
 ) {
+  // Historical amounts remain the stored snapshots; access follows the
+  // current loan assignment and current branch RLS, as in the live views.
+  const snapshotScope = `AND EXISTS (
+    SELECT 1 FROM loans visible_loan
+    WHERE visible_loan.tenant_id=$1 AND visible_loan.id=snapshot.loan_id
+      AND ($5::boolean=false OR visible_loan.assigned_to=$6::uuid)
+  )`;
+  const parameters = [tenantId, operationalDate, months, currency, scope?.assignedOnly ?? false, scope?.userId ?? null];
   const series = await client.query(
     `SELECT snapshot_date::text AS date, currency, bucket_code AS "bucketCode",
             bucket_name AS "bucketName",
@@ -704,13 +713,14 @@ export async function agingHistory(
             ROUND(SUM(principal_balance), 2)::text AS "principalBalance",
             ROUND(SUM(overdue_amount), 2)::text AS "overdueAmount",
             ROUND(SUM(total_outstanding), 2)::text AS "totalOutstanding"
-     FROM portfolio_aging_snapshot_loans
+     FROM portfolio_aging_snapshot_loans snapshot
      WHERE tenant_id = $1
        AND snapshot_date >= ($2::date - make_interval(months => $3::int))
        AND ($4::text = '' OR currency = $4::text)
+       ${snapshotScope}
      GROUP BY snapshot_date, currency, bucket_code, bucket_name, bucket_min_days
      ORDER BY snapshot_date, currency, bucket_min_days`,
-    [tenantId, operationalDate, months, currency]
+    parameters
   );
   const migrations = await client.query(
     `WITH ordered AS (
@@ -721,10 +731,11 @@ export async function agingHistory(
               lag(bucket_name) OVER (
                 PARTITION BY loan_id, currency ORDER BY snapshot_date
               ) AS previous_name
-       FROM portfolio_aging_snapshot_loans
+       FROM portfolio_aging_snapshot_loans snapshot
        WHERE tenant_id = $1
          AND snapshot_date >= ($2::date - make_interval(months => $3::int))
          AND ($4::text = '' OR currency = $4::text)
+       ${snapshotScope}
      )
      SELECT snapshot_date::text AS date, currency,
             previous_code AS "fromBucketCode",
@@ -739,7 +750,7 @@ export async function agingHistory(
      GROUP BY snapshot_date, currency, previous_code, previous_name,
               bucket_code, bucket_name
      ORDER BY snapshot_date, currency, previous_code, bucket_code`,
-    [tenantId, operationalDate, months, currency]
+    parameters
   );
   const recovery = await client.query(
     `SELECT to_char(payment.operational_date, 'YYYY-MM') AS month,
@@ -756,14 +767,16 @@ export async function agingHistory(
      JOIN payment_allocations allocation
        ON allocation.tenant_id = payment.tenant_id
       AND allocation.payment_id = payment.id
+     JOIN loans visible_loan ON visible_loan.tenant_id=payment.tenant_id AND visible_loan.id=payment.loan_id
      WHERE payment.tenant_id = $1
+       AND ($5::boolean=false OR visible_loan.assigned_to=$6::uuid)
        AND payment.status = 'CONFIRMED'
        AND payment.operational_date >=
            ($2::date - make_interval(months => $3::int))
        AND ($4::text = '' OR payment.currency = $4::text)
      GROUP BY to_char(payment.operational_date, 'YYYY-MM'), payment.currency
      ORDER BY month, payment.currency`,
-    [tenantId, operationalDate, months, currency]
+    parameters
   );
   return {
     series: series.rows,

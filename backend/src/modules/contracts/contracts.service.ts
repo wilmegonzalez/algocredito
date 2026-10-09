@@ -276,6 +276,7 @@ export const postLoanContract: RequestHandler = async (req, res, next) => {
         applicationName: config.APP_DISPLAY_NAME,
         contractNumber,
         contractVersion,
+        pdfLayoutVersion: 2,
         generatedAt: iso(loan.generatedAt),
         operationalDate: loan.operationalDate,
         renderedText: renderTemplate(template.template_body, values),

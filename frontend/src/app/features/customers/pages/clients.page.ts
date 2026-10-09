@@ -386,6 +386,7 @@ export class ClientsPage implements OnInit {
     this.customersApi.clientDocumentAvailability({
       documentType: this.model.documentType,
       documentNumber,
+      issuingCountry: this.model.documentType === 'PASSPORT' ? this.model.issuingCountry || undefined : undefined,
       excludeClientId: this.editingClient?.id
     }).pipe(
       finalize(() => {
@@ -394,7 +395,11 @@ export class ClientsPage implements OnInit {
       })
     ).subscribe({
       next: (result) => {
-        if (result.available || !result.existing) return;
+        if (result.available) return;
+        if (!result.existing) {
+          this.documentWarning = 'Esta identificación ya está registrada.';
+          return;
+        }
         const existing = result.existing;
         this.documentWarning = existing.isArchived
           ? `Esta identificación pertenece a ${existing.name}, un cliente archivado.`
