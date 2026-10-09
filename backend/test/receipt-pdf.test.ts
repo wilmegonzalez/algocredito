@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { extractPdfText } from './helpers/pdf-text.js';
 import {
   createReceiptPdf,
   type ReceiptSnapshot
@@ -41,29 +42,6 @@ const snapshot: ReceiptSnapshot = {
   receivedBy: 'Usuario Demo'
 };
 
-const WIN_ANSI_TO_UNICODE: Record<number, string> = {
-  0x91: '\u2018', 0x92: '\u2019', 0x93: '\u201C', 0x94: '\u201D',
-  0x95: '\u2022', 0x96: '\u2013', 0x97: '\u2014'
-};
-
-/** Texto visible del PDF, ya reunido en una sola cadena. */
-function pdfText(pdf: Buffer): string {
-  const raw = pdf.toString('latin1');
-  return [...raw.matchAll(/\((.*?)\) Tj/g)]
-    .map((match) => match[1] ?? '')
-    .join('\n')
-    .replace(/\\([()\\])/g, '$1')
-    // Los octales del flujo vuelven a su carácter para poder comparar texto.
-    // El tramo 0x80-0x9F de WinAnsi no coincide con Latin-1, así que se
-    // devuelve a Unicode con su tabla propia.
-    .replace(/\\(\d{3})/g, (_, octal: string) => {
-      const code = parseInt(octal, 8);
-      return code >= 0x80 && code <= 0x9F
-        ? (WIN_ANSI_TO_UNICODE[code] ?? String.fromCharCode(code))
-        : String.fromCharCode(code);
-    });
-}
-
 const legacy: ReceiptSnapshot = {
   ...snapshot,
   allocation: { capital: 0, interest: 0, lateFee: 0, charges: 0, other: 0 },
@@ -88,7 +66,7 @@ test('el PDF conserva los acentos y la eñe', () => {
   // La versión anterior normalizaba a ASCII y el recibo decía
   // "Ana Martinez" y "Prestamo". Un recibo con el nombre mal escrito no
   // sirve como comprobante.
-  const text = pdfText(createReceiptPdf(snapshot));
+  const text = extractPdfText(createReceiptPdf(snapshot));
   assert.match(text, /Ana Martínez/);
   assert.match(text, /INFORMACIÓN FINANCIERA/);
   assert.match(text, /TRANSACCIÓN/);
@@ -98,7 +76,7 @@ test('el PDF conserva los acentos y la eñe', () => {
 });
 
 test('el PDF traduce los códigos internos al lenguaje del negocio', () => {
-  const text = pdfText(createReceiptPdf(snapshot));
+  const text = extractPdfText(createReceiptPdf(snapshot));
   assert.match(text, /Abono a capital/);
   assert.match(text, /Efectivo/);
   assert.match(text, /CONFIRMADO/);
@@ -108,7 +86,7 @@ test('el PDF traduce los códigos internos al lenguaje del negocio', () => {
 
 test('PDF e impresión muestran exactamente la misma información', () => {
   const document = buildReceiptDocument(snapshot);
-  const text = pdfText(createReceiptPdf(snapshot));
+  const text = extractPdfText(createReceiptPdf(snapshot));
   const html = renderReceiptHtml(snapshot);
 
   const values = document.sections.flatMap((section) =>
@@ -126,7 +104,7 @@ test('PDF e impresión muestran exactamente la misma información', () => {
 });
 
 test('el recibo histórico avisa y no inventa saldos', () => {
-  const text = pdfText(createReceiptPdf(legacy));
+  const text = extractPdfText(createReceiptPdf(legacy));
   const html = renderReceiptHtml(legacy);
   for (const output of [text, html]) {
     assert.match(output, /Recibo histórico reconstruido/i);
@@ -145,7 +123,7 @@ test('un pago con mora desglosa cada concepto', () => {
       capital: 9_000.25, interest: 2_400.25, lateFee: 750, charges: 250, other: 0
     }
   };
-  const text = pdfText(createReceiptPdf(withLateFee));
+  const text = extractPdfText(createReceiptPdf(withLateFee));
   assert.match(text, /Capital aplicado/);
   assert.match(text, /DOP 9,000\.25/);
   assert.match(text, /DOP 2,400\.25/);
@@ -166,7 +144,7 @@ test('un pago parcial muestra el saldo que queda', () => {
     balanceAfter: 79_500,
     nextPaymentAmount: 1_240
   };
-  const text = pdfText(createReceiptPdf(partial));
+  const text = extractPdfText(createReceiptPdf(partial));
   assert.match(text, /Abono parcial a cuota/);
   assert.match(text, /DOP 79,500\.00/);
   assert.match(text, /Próxima cuota/);
@@ -181,7 +159,7 @@ test('la identificación del cliente se entrega enmascarada', () => {
   assert.equal(maskDocument(''), 'No indicado');
   assert.equal(maskDocument(null), 'No indicado');
 
-  const text = pdfText(createReceiptPdf(snapshot));
+  const text = extractPdfText(createReceiptPdf(snapshot));
   assert.doesNotMatch(text, /00100000001/);
   assert.doesNotMatch(renderReceiptHtml(snapshot), /00100000001/);
 });
@@ -194,7 +172,7 @@ test('el pago anulado se identifica en las dos salidas', () => {
     voidedBy: 'Supervisor Demo',
     voidReason: 'Cobro duplicado en la misma jornada.'
   };
-  const text = pdfText(createReceiptPdf(voided));
+  const text = extractPdfText(createReceiptPdf(voided));
   const html = renderReceiptHtml(voided);
   for (const output of [text, html]) {
     assert.match(output, /ANULADO/);
@@ -262,7 +240,7 @@ test('los datos largos se recortan en vez de desbordar la página', () => {
   };
   const pdf = createReceiptPdf(long);
   assert.equal(pdf.subarray(0, 8).toString('ascii'), '%PDF-1.4');
-  const text = pdfText(pdf);
+  const text = extractPdfText(pdf);
   // El nombre se conserva y el comentario largo se reparte en líneas.
   assert.match(text, /María de los Ángeles/);
   assert.match(text, /Pago recibido en la sucursal/);
@@ -428,7 +406,7 @@ test('el recibo identifica al cajero con su código y la caja por separado', () 
 
   // Las tres salidas dicen lo mismo y ninguna enseña identificadores técnicos.
   const html = renderReceiptHtml(withCashier);
-  const pdf = pdfText(createReceiptPdf(withCashier));
+  const pdf = extractPdfText(createReceiptPdf(withCashier));
   for (const output of [html, pdf]) {
     assert.match(output, /Atendido por/);
     assert.match(output, /María Pérez · CJ-000027/);

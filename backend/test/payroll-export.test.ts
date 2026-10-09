@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { extractPdfText } from './helpers/pdf-text.js';
 import {
   createPayslipPdf,
   type PayslipData
@@ -44,14 +45,9 @@ function buildPayslip(overrides: Partial<PayslipData> = {}): PayslipData {
   };
 }
 
-/** El PDF es binario; se busca el texto en su flujo sin comprimir. */
-function pdfText(buffer: Buffer): string {
-  return buffer.toString('latin1');
-}
-
 test('el volante lleva empleado, período y neto', () => {
   const pdf = createPayslipPdf(buildPayslip());
-  const text = pdfText(pdf);
+  const text = extractPdfText(pdf);
   assert.ok(pdf.subarray(0, 5).toString() === '%PDF-', 'debe ser un PDF');
   assert.match(text, /Ana P/);
   assert.match(text, /EMP-2026-AB12/);
@@ -61,13 +57,13 @@ test('el volante lleva empleado, período y neto', () => {
 
 test('los importes llevan siempre dos decimales', () => {
   // Un volante que dice «43,708.5» invita a pensar que faltan centavos.
-  const text = pdfText(createPayslipPdf(buildPayslip()));
+  const text = extractPdfText(createPayslipPdf(buildPayslip()));
   assert.match(text, /43,708\.50/);
   assert.match(text, /1,291\.50/);
 });
 
 test('sin deducciones lo dice, no deja el bloque vacío', () => {
-  const text = pdfText(createPayslipPdf(buildPayslip({
+  const text = extractPdfText(createPayslipPdf(buildPayslip({
     lines: [{ kind: 'EARNING', label: 'Salario ordinario', amount: 30000 }],
     grossAmount: 30000, deductionsAmount: 0, netAmount: 30000
   })));
@@ -79,24 +75,24 @@ test('una nómina sin cerrar avisa de que puede cambiar', () => {
    * Sin el aviso, alguien firma como definitivo un volante que todavía puede
    * moverse y luego no cuadra con la transferencia.
    */
-  const open = pdfText(createPayslipPdf(buildPayslip({
+  const open = extractPdfText(createPayslipPdf(buildPayslip({
     period: { ...buildPayslip().period, status: 'CALCULATED' }
   })));
-  assert.match(open, /todav.a no est. cerrada/i);
-  const closed = pdfText(createPayslipPdf(buildPayslip()));
-  assert.doesNotMatch(closed, /todav.a no est. cerrada/i);
+  assert.match(open, /todavía no está cerrada/i);
+  const closed = extractPdfText(createPayslipPdf(buildPayslip()));
+  assert.doesNotMatch(closed, /todavía no está cerrada/i);
 });
 
 test('los días trabajados solo aparecen cuando se prorrateó', () => {
-  const full = pdfText(createPayslipPdf(buildPayslip()));
-  assert.doesNotMatch(full, /D.as trabajados/);
-  const partial = pdfText(createPayslipPdf(buildPayslip({ workedDays: 15 })));
-  assert.match(partial, /D.as trabajados/);
+  const full = extractPdfText(createPayslipPdf(buildPayslip()));
+  assert.doesNotMatch(full, /Días trabajados/);
+  const partial = extractPdfText(createPayslipPdf(buildPayslip({ workedDays: 15 })));
+  assert.match(partial, /Días trabajados 15/);
 });
 
 test('las horas extras solo aparecen si las hubo', () => {
-  const none = pdfText(createPayslipPdf(buildPayslip()));
+  const none = extractPdfText(createPayslipPdf(buildPayslip()));
   assert.doesNotMatch(none, /Horas extras/);
-  const some = pdfText(createPayslipPdf(buildPayslip({ overtimeHours: 7.5 })));
+  const some = extractPdfText(createPayslipPdf(buildPayslip({ overtimeHours: 7.5 })));
   assert.match(some, /Horas extras/);
 });

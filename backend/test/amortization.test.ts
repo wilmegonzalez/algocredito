@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { moneyToMinor } from '../src/shared/money.js';
 import test from 'node:test';
+import { extractPdfText } from './helpers/pdf-text.js';
 import {
   generateSchedule,
   reducedTermInstallments,
@@ -141,12 +142,13 @@ test('exports the amortization view as a user-friendly PDF', () => {
       status: 'CONFIRMED'
     }]
   } as any);
-  const source = pdf.toString('ascii');
+  const source = extractPdfText(pdf);
 
-  assert.match(source, /^%PDF-1\.4/);
+  assert.match(pdf.toString('ascii'), /^%PDF-1\.4/);
   assert.match(source, /Pagada/);
-  assert.match(source, /Liquidacion/);
+  assert.match(source, /Liquidación/);
   assert.match(source, /REC-PAYOFF/);
+  assert.match(source, /Ejecución real/);
 });
 
 // ---------------------------------------------------------------------------
