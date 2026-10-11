@@ -1230,3 +1230,115 @@ La preparación, integración propuesta y pruebas parciales son verificables;
 no sustituyen el paquete oficial de un commit limpio. Incluso tras aprobar
 el commit, PR16-01 solo cambia a RESOLVED después de ejecutar y comprobar el
 paquete y su reproducibilidad. No commit/push/tag/deploy realizados.
+
+## AA. Hotfix — migration 152 / reconocimiento SQL del validador
+
+### Causa demostrada y baseline
+
+2026-10-11: producto detectado 1.3.20, HEAD `32a39b8`, schema esperado/baseline
+152 y working tree limpio al entrar. Sin acceso a producción ni bases persistentes.
+Incidente comunicado: `migration_policy_rejected` sobre
+`algocredito_upgrade_152_operational_closing_rounds.sql`.
+
+La autoridad `deployment/scripts/lib/migration-policy.sh` utilizaba el patrón
+`TRUNCATE` sin límites de palabra. Detectaba tanto el evento SQL
+`CREATE TRIGGER ... BEFORE TRUNCATE ON ...` como el fragmento del identificador
+`operational_round_no_truncate_152`. El reporte de la función reproduce la línea
+`EXECUTE format(...)` como operación destructiva. No es un `TRUNCATE TABLE`.
+
+Se inspeccionó la 152 completa: el trigger BEFORE TRUNCATE protege exclusivamente
+las dos tablas nuevas de evidencia histórica, llamando a una función que rechaza
+la operación con 23514. No vacía tablas. El trigger de captura de cierre es otro:
+AFTER INSERT/UPDATE sobre la fila actual. Su contrato y el backfill publicado
+no se modifican. No se encontró una incompatibilidad por la construcción señalada.
+
+### Corrección mínima / alcance
+
+Solo el validador productivo cambia: reconoce un encabezado completo
+`CREATE TRIGGER <identificador> BEFORE TRUNCATE ON` y enmascara únicamente la
+palabra de evento, incluyendo la declaración dentro de `EXECUTE format(...)`.
+Acepta mayúsculas/minúsculas, saltos de línea y nombres entre comillas. Busca
+TRUNCATE como palabra SQL, no como fragmento de identificador.
+
+No se descarta una línea completa: un TRUNCATE TABLE real, TRUNCATE sin TABLE,
+TRUNCATE ONLY, SQL dinámico destructivo, DROP o rename en esa misma línea siguen
+produciendo hallazgo. Los otros patrones incompatibles permanecen iguales.
+Es un reconocimiento focalizado, no un parser SQL general ni certificación de
+cualquier trigger nuevo. Python3 ya es dependencia del migrador/compatibilidad;
+no se agrega librería. No bandera de mantenimiento ni bypass del validador.
+
+Archivos de código/prueba:
+- `deployment/scripts/lib/migration-policy.sh`: reconocimiento del evento y límites de palabra.
+- `backend/test/migration-policy.test.ts`: RED/GREEN del SQL real y fixtures seguros/destructivos.
+- `deployment/tests/upgrade-151-152.test.sh`: extiende el test existente con migrador normal,
+  contrato SQL anterior, aislamiento y rechazo de TRUNCATE por el propio trigger.
+
+La migration, preflight y verify 152 conservan SHA-256 de entrada. Baseline,
+fingerprints, catálogo, permisos, RLS, fórmulas, snapshots y datos históricos
+no fueron editados. Tampoco se tocaron suites financieras P0.
+
+### RED → GREEN y compatibilidad del runtime anterior
+
+RED: dos pruebas focalizadas FAIL con el validador original; el SQL publicado
+produce hallazgo destructivo. GREEN: las mismas pruebas pasan y se conservan
+los negativos de TRUNCATE/DROP/rename. Migration integrity incluido: 13/13 PASS
+(2 pruebas del hotfix y 11 de integridad).
+
+El test de upgrade restaura el original 151 verificado en PostgreSQL desechable,
+prepara dos cierres sintéticos, ejecuta `migrate.sh` **sin --maintenance-window**,
+aplica preflight/verify/checksums/privilegios canónicos y vuelve a comprobar la
+migración publicada. Los snapshots iniciales permanecen exactamente iguales.
+El migrador y el runtime son roles diferentes sin SUPERUSER/BYPASSRLS.
+
+Se comparó el repositorio de reconciliación del release anterior (`43a17b3`,
+schema esperado 151) con el contrato nuevo. Sus operaciones sobre la fila actual
+siguen utilizando INSERT, reapertura condicionada por CLOSED y UPSERT condicionado
+por REOPENED. Esas formas SQL se ejecutan tras el upgrade con rol runtime:
+cierre/reapertura/segundo cierre funcionan, se conserva evidencia de cada ronda,
+y la consulta con otro tenant no ve la historia ajena. El fixture se revierte
+con ROLLBACK. Incluso el dueño de las tablas no puede ejecutar TRUNCATE CASCADE:
+el trigger lo rechaza. Backup/restore sin privilegios, reaplicación canónica y
+nuevas rondas después de restore pasan.
+
+Esto demuestra compatibilidad de las operaciones SQL inspeccionadas, no un
+arranque E2E del binario anterior en un servidor real. `rollback.sh` continúa
+validando el rango de schema del paquete: si el destino no admite 152, rechaza
+el rollback y corresponde corregir hacia delante. No se amplió ese rango ni se
+usó/recomendó --allow-newer-schema. La prueba update/rollback conserva ese rechazo.
+
+### Regresiones / límites de evidencia
+
+| Validación | Resultado |
+| --- | --- |
+| Policy + migration integrity | 13/13 PASS, cero skips |
+| Upgrade real 151 → 152 en modo normal | PASS |
+| Contrato SQL anterior / snapshots / tenant / runtime / trigger | PASS |
+| Backup/restore de historia y ACL/RLS | PASS |
+| Migration matrix | PASS: rolling/maintenance, checksums, huecos, rollback SQL, linaje |
+| PostgreSQL completo | 947 PASS / 0 FAIL / 0 SKIP, 350.9 s; P0/Financial E2E incluidos sin cambios |
+| Backend completo | 985 PASS / 0 FAIL / 193 skips (192 PostgreSQL, 1 Dart ausente); separado del runner PG |
+| Deployment contract | PASS sin omisiones; Jinja2 de venv temporal, no Debian real |
+| Failure paths / migration observability | 30 caminos PASS / PASS |
+| Update/rollback | PASS en copia aislada; rangos de schema y negativa de rollback incompatibles conservados |
+| Backend architecture / types / build | 5/5 PASS / PASS / PASS |
+| SHA de upgrade/preflight/verify publicados | Iguales al inicio |
+| bash syntax / git diff --check | PASS |
+
+Las pruebas utilizan bases desechables y fixtures sintéticos. El test de
+update/rollback se ejecuta en copia aislada de scripts excluyendo la caché Python
+ignorada, igual que el builder oficial; no simula un checkout limpio ni crea
+commits. Los antiguos límites del fixture local están documentados en Audit16.4.
+No se modificó el test de rollback ni su política. No frontend ni paquetes de
+release generados en este hotfix. La corrección debe distribuirse mediante los
+scripts de un paquete íntegro: update.sh se relanza con el updater del paquete,
+y migrate.sh carga su biblioteca hermana. No editar un paquete sellado ni
+alterar checksums SQL para reintentar. Backup, integridad y verificaciones del
+flujo oficial siguen siendo obligatorios; este trabajo no instala el hotfix.
+
+**Financial Core PROTECTED; semántica financiera modificada: NO.**
+Schema 152 → 152; sin migraciones nuevas ni modificación de migraciones
+publicadas. Sin bases persistentes modificadas. Sin commit/push/tag/deploy.
+
+**Resultado: falso positivo corregido y upgrade normal verificado en desarrollo.**
+No se declara un despliegue productivo probado ni READY FOR PRODUCTION. La SQL
+152 y sus huellas no cambian: el hotfix pertenece al validador de deployment.

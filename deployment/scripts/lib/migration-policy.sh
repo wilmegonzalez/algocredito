@@ -6,7 +6,7 @@ APP_DESTRUCTIVE_MIGRATION_PATTERNS=(
   'DROP[[:space:]]+COLUMN'
   'RENAME[[:space:]]+COLUMN'
   'ALTER[[:space:]]+TABLE[[:space:]]+[a-z_."]+[[:space:]]+RENAME[[:space:]]+TO'
-  'TRUNCATE'
+  '(^|[^[:alnum:]_$])TRUNCATE([^[:alnum:]_$]|$)'
   'DROP[[:space:]]+TYPE'
   'DROP[[:space:]]+SCHEMA'
 )
@@ -18,7 +18,24 @@ app_migration_window() {
 
 app_migration_destructive_findings() {
   local file="$1" statements pattern match findings=""
-  statements="$(grep -vE '^[[:space:]]*--' "$file" || true)"
+  statements="$(python3 - "$file" <<'PY'
+import re, sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    sql = "".join(line for line in source if not re.match(r"^\s*--", line))
+# A trigger event declares protection; it does not execute TRUNCATE. Mask only
+# that token in the complete header, including CREATE TRIGGER inside format().
+# Keep every other token/line: real TRUNCATE or DROP beside it still fails.
+identifier = r'(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z_0-9$]*)'
+header = re.compile(r'\bCREATE\s+TRIGGER\s+' + identifier
+                    + r'\s+BEFORE\s+(TRUNCATE)\s+ON\b', re.IGNORECASE)
+def mask_event(match):
+    start, end = match.span(1)
+    text = match.group(0)
+    return text[:start - match.start()] + ' ' * (end - start) + text[end - match.start():]
+sys.stdout.write(header.sub(mask_event, sql))
+PY
+)"
   for pattern in "${APP_DESTRUCTIVE_MIGRATION_PATTERNS[@]}"; do
     match="$(grep -inE "$pattern" <<< "$statements" | head -n 1 || true)"
     [[ -z "$match" ]] || findings+="    ${match:0:100}"$'\n'

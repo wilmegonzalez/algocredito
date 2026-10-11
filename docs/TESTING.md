@@ -1414,3 +1414,24 @@ Python ignorada a lib y /usr/bin/install rechazó ese directorio. Se preservó l
 caché preexistente. Misma prueba en copia aislada de scripts, excluyendo solo
 __pycache__ como hace el builder oficial, PASS; no es un release ni se afirma
 que el comando del working tree haya pasado. No se cambió el test ni producción.
+
+## Hotfix — validador SQL de migration 152
+
+Pruebas dirigidas: desde backend, `node --import tsx --test test/migration-policy.test.ts test/migration-integrity.test.ts` (DOTENV_CONFIG_PATH=/dev/null y URL sintética de build). RED 0/2; GREEN 13/13 con
+integridad, sin skips. Fixtures preservan rechazos TRUNCATE/DROP/rename, incluso
+en la misma línea que un trigger válido, además de eventos dinámicos y multilinea.
+
+`bash deployment/tests/upgrade-151-152.test.sh` ahora ejercita `migrate.sh` normal,
+sin --maintenance-window, contra el original151 en PostgreSQL desechable. Prueba
+formas SQL del runtime anterior, aislamiento, rechazo de TRUNCATE aun como dueño,
+snapshots exactos, idempotencia y restore con ACL/RLS. No altera la migración152.
+Migration-matrix, deployment-contract, failure-paths y migration-observability
+PASS. Update/rollback se ejecuta en copia aislada excluyendo la caché ignorada
+como el builder oficial, sin cambiar su script ni crear commits de fixtures.
+Resultados globales finales en el addendum canónico del hotfix.
+
+Resultados finales del hotfix: PostgreSQL completo 947 PASS/0 FAIL/0 SKIP;
+backend 985 PASS/0 FAIL/193 skips (192 PostgreSQL fuera del modo DB y 1 Dart
+sin proyecto Mobile). Policy+integrity 13 PASS sin skips; architecture 5 PASS,
+types/build, matriz, deployment, observability, failure paths y update/rollback
+PASS. Los P0/Financial E2E permanecen en el runner PostgreSQL, sin cambios.

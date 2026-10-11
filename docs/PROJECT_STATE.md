@@ -2,6 +2,21 @@
 
 **Última actualización: 2026-10-11**
 
+## Hotfix — rechazo de migration 152 por el validador SQL
+
+Producto detectado 1.3.20 / schema 152. El rechazo de `CREATE TRIGGER ... BEFORE
+TRUNCATE ON` fue un falso positivo: el patrón confundía un evento protector y
+un fragmento del nombre del trigger con TRUNCATE real. Corrección exclusivamente
+en migration-policy.sh; SQL, preflight, verify, permisos y Financial Core intactos.
+Upgrade normal 151→152, contrato SQL anterior, snapshots, RLS y runtime distintos
+PASS. PostgreSQL 947/947 PASS sin skips; backend 985 PASS/193 omisiones explicadas;
+policy+integrity 13/13, matriz, deployment, types/build y rollback de fixture PASS.
+Regresiones finales y límites de rollback en el
+[informe canónico](../backend/docs/PRODUCTION_READINESS_AUDIT.md#aa-hotfix--migration-152--reconocimiento-sql-del-validador).
+No commit/push/tag/deploy ni bases persistentes modificadas. No nueva migración.
+Los estados previos de Audit16.4 abajo son evidencia de ese ciclo, no estado Git
+actual: el usuario integró después los cambios en el release 1.3.20.
+
 ## Audit16.4 — Release candidate / PR16-01
 
 **PR16-01: BLOCKED — COMMIT AUTHORIZATION REQUIRED.** Explicit-any legado de
@@ -245,7 +260,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.20**.
+- Producto / objetivo estable: **1.3.21**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

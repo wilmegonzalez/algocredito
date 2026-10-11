@@ -1031,3 +1031,14 @@ comparar manifiestos, dependencias, contenido y bytes; metadata temporal variabl
 se declara, no se normalizan huellas para ocultar diferencias. Un original
 histórico ignorado por Git no se presupone disponible en un checkout limpio.
 La autorización de un commit no autoriza push/tag/deploy ni versión nueva.
+
+## DEPLOY-05 — Eventos de trigger y órdenes destructivas en la política SQL
+
+El evento `CREATE TRIGGER ... BEFORE TRUNCATE ON` no ejecuta un truncado: el
+validador reconoce únicamente ese encabezado y preserva todos los demás tokens.
+TRUNCATE debe detectarse como palabra SQL, no como fragmento de un identificador.
+Nunca excluir toda una línea/declaración ni una migración por contener un trigger;
+un TRUNCATE/DROP real adyacente debe continuar rechazado. No marcar mantenimiento
+para ocultar un falso positivo ni editar la SQL publicada. Compatibilidad de
+DDL no amplía automáticamente el rango de schema permitido para rollback de
+un paquete; sus guardas siguen siendo autoridad. Evidencia en hotfix migration152.

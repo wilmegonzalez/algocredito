@@ -34,6 +34,23 @@ COMMIT;
 SQL
 snapshot() { run -Atc "BEGIN; SELECT set_config('app.tenant_id','$TENANT',true); SELECT md5(string_agg(to_jsonb(c)::text,'|' ORDER BY id)) FROM operational_day_closures c WHERE tenant_id='$TENANT'; COMMIT;" | tail -1; }
 BEFORE="$(snapshot)"
+# Exercise the normal deployment policy, not only psql or maintenance mode.
+mkdir "$WORK/bin" "$WORK/log"
+cat > "$WORK/bin/systemctl" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" != show ]] || { echo loaded; exit 0; }
+[[ "$1" != is-active ]] || exit 3
+exit 1
+SH
+chmod +x "$WORK/bin/systemctl"
+printf 'MIGRATION_DATABASE_URL=%s\n' "$URL" > "$WORK/migration.env"
+printf 'DATABASE_URL=postgresql://round_runtime@127.0.0.1:%s/algocredito_test\nAPP_DB_ROLE=round_runtime\n' "$PORT" > "$WORK/app.env"
+env PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" \
+ MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" \
+ bash "$ROOT/deployment/scripts/migrate.sh" "$ROOT/database" > "$WORK/rolling.log" 2>&1 || {
+ cat "$WORK/rolling.log"; exit 1;
+}
+echo 'PASS: migrate.sh normal policy, no maintenance flag, schema 151 -> current'
 run -f "$ROOT/database/algocredito_preflight_152_operational_closing_rounds.sql"
 for attempt in 1 2; do
  run -f "$ROOT/database/algocredito_upgrade_152_operational_closing_rounds.sql"
@@ -42,6 +59,46 @@ for attempt in 1 2; do
 done
 [[ "$(snapshot)" == "$BEFORE" ]] || { echo 'FAIL: pre-upgrade closing changed'; exit 1; }
 run -v app_role=round_runtime -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
+# The pre-152 runtime only knows the current closure row. Its existing
+# INSERT/reopen/UPSERT contract must still work; roll the fixture back afterward.
+run <<SQL
+BEGIN;
+SELECT set_config('app.tenant_id','$TENANT',true);
+SET LOCAL ROLE round_runtime;
+INSERT INTO operational_day_closures(tenant_id,operational_date,closed_by,closing_notes,summary)
+ VALUES('$TENANT','2002-01-03','22222222-2222-4222-8222-222222222152','Old runtime close','{"confirmedPayments":0}');
+UPDATE operational_day_closures SET status='REOPENED',reopened_by=closed_by,
+ reopened_at=CURRENT_TIMESTAMP,reopen_reason='Old runtime reopening'
+ WHERE tenant_id='$TENANT' AND operational_date='2002-01-03' AND status='CLOSED';
+INSERT INTO operational_day_closures(tenant_id,operational_date,closed_by,closing_notes,summary)
+ VALUES('$TENANT','2002-01-03','22222222-2222-4222-8222-222222222152','Old runtime reclose','{"confirmedPayments":0}')
+ ON CONFLICT(tenant_id,operational_date) DO UPDATE SET status='CLOSED',closed_by=EXCLUDED.closed_by,
+ closed_at=CURRENT_TIMESTAMP,closing_notes=EXCLUDED.closing_notes,summary=EXCLUDED.summary,
+ reopened_by=NULL,reopened_at=NULL,reopen_reason=NULL WHERE operational_day_closures.status='REOPENED';
+DO \$\$ BEGIN
+ IF (SELECT status FROM operational_day_closures WHERE operational_date='2002-01-03')<>'CLOSED'
+ OR (SELECT count(*) FROM operational_day_closing_rounds WHERE operational_date='2002-01-03')<>2 THEN
+  RAISE EXCEPTION 'Pre-152 closure contract failed';
+ END IF;
+END \$\$;
+SELECT set_config('app.tenant_id','33333333-3333-4333-8333-333333333152',true);
+DO \$\$ BEGIN
+ IF EXISTS(SELECT 1 FROM operational_day_closing_rounds) OR EXISTS(SELECT 1 FROM operational_day_round_reopenings) THEN
+  RAISE EXCEPTION 'History visible outside tenant';
+ END IF;
+END \$\$;
+ROLLBACK;
+-- Even the table owner must hit the protective trigger; this is not an ACL test.
+DO \$\$ BEGIN
+ BEGIN
+  TRUNCATE TABLE operational_day_closing_rounds CASCADE;
+  RAISE EXCEPTION 'Protective TRUNCATE trigger did not reject the operation';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END \$\$;
+SQL
+[[ "$(snapshot)" == "$BEFORE" ]] || { echo 'FAIL: legacy contract test changed original data'; exit 1; }
+echo 'PASS: pre-152 closure SQL contract, cross-tenant RLS and owner TRUNCATE rejection'
 run <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);
