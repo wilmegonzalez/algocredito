@@ -1,0 +1,1524 @@
+{
+  "audit": "AUDIT 16.3 / PR16-10",
+  "assessedAt": "2026-10-11",
+  "verdict": "RESOLVED within development scope",
+  "productionReadiness": "NO-GO unchanged; not READY FOR PRODUCTION",
+  "baseline": {
+    "productVersion": "1.3.19",
+    "schema": 152,
+    "commit": "43a17b399fb0cd71be1617f0166eaaf4b2d770c4",
+    "workingTree": "Dirty before task; concurrent changes preserved",
+    "persistentDatabaseSchema": "Not inspected",
+    "productionDatabase": "Not accessed"
+  },
+  "target": {
+    "baselineVersion": 152,
+    "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
+    "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+  },
+  "migrationInventorySha256": "b859e94d49d7f20087aed828e85deb77fc3b09f596b22ec27fa55ae17191aa4d",
+  "compatibilityMatrix": {
+    "formatVersion": 1,
+    "target": {
+      "baselineVersion": 152,
+      "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
+      "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+    },
+    "baselines": [
+      {
+        "schema": 91,
+        "baseline": "algocredito_baseline_v091.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 92,
+        "baseline": "algocredito_baseline_v092.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 93,
+        "baseline": "algocredito_baseline_v093.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 94,
+        "baseline": "algocredito_baseline_v094.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 95,
+        "baseline": "algocredito_baseline_v095.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 96,
+        "baseline": "algocredito_baseline_v096.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 97,
+        "baseline": "algocredito_baseline_v097.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 98,
+        "baseline": "algocredito_baseline_v098.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 99,
+        "baseline": "algocredito_baseline_v099.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 100,
+        "baseline": "algocredito_baseline_v100.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 101,
+        "baseline": "algocredito_baseline_v101.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 102,
+        "baseline": "algocredito_baseline_v102.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": false,
+        "originalChecksumVerified": false,
+        "canonicalFingerprintAvailable": false,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No semantic/upgrade evidence for this baseline",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 103,
+        "baseline": "algocredito_baseline_v103.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 104,
+        "baseline": "algocredito_baseline_v104.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 105,
+        "baseline": "algocredito_baseline_v105.backup",
+        "reproducible": "REQUIRES ORIGINAL ARTIFACT",
+        "originalRequired": true,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 106,
+        "baseline": "algocredito_baseline_v106.backup",
+        "reproducible": "REQUIRES ORIGINAL ARTIFACT",
+        "originalRequired": true,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 107,
+        "baseline": "algocredito_baseline_v107.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 108,
+        "baseline": "algocredito_baseline_v108.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 109,
+        "baseline": "algocredito_baseline_v109.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 110,
+        "baseline": "algocredito_baseline_v110.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 111,
+        "baseline": "algocredito_baseline_v111.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 112,
+        "baseline": "algocredito_baseline_v112.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 116,
+        "baseline": "algocredito_baseline_v116.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 117,
+        "baseline": "algocredito_baseline_v117.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 118,
+        "baseline": "algocredito_baseline_v118.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 119,
+        "baseline": "algocredito_baseline_v119.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 120,
+        "baseline": "algocredito_baseline_v120.backup",
+        "reproducible": "REQUIRES ORIGINAL ARTIFACT",
+        "originalRequired": true,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 121,
+        "baseline": "algocredito_baseline_v121.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 122,
+        "baseline": "algocredito_baseline_v122.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 123,
+        "baseline": "algocredito_baseline_v123.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 124,
+        "baseline": "algocredito_baseline_v124.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 125,
+        "baseline": "algocredito_baseline_v125.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 126,
+        "baseline": "algocredito_baseline_v126.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 127,
+        "baseline": "algocredito_baseline_v127.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 128,
+        "baseline": "algocredito_baseline_v128.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 129,
+        "baseline": "algocredito_baseline_v129.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 130,
+        "baseline": "algocredito_baseline_v130.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 131,
+        "baseline": "algocredito_baseline_v131.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 132,
+        "baseline": "algocredito_baseline_v132.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 133,
+        "baseline": "algocredito_baseline_v133.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 134,
+        "baseline": "algocredito_baseline_v134.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 135,
+        "baseline": "algocredito_baseline_v135.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 136,
+        "baseline": "algocredito_baseline_v136.backup",
+        "reproducible": "NOT VERIFIED",
+        "originalRequired": null,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "No upgrade evidence recorded for this target",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 137,
+        "baseline": "algocredito_baseline_v137.backup",
+        "reproducible": "REQUIRES ORIGINAL ARTIFACT",
+        "originalRequired": true,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "NOT VERIFIED",
+        "target": 152,
+        "supported": "BLOCKED",
+        "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 140,
+        "baseline": "algocredito_baseline_v140.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 141,
+        "baseline": "algocredito_baseline_v141.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 142,
+        "baseline": "algocredito_baseline_v142.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 143,
+        "baseline": "algocredito_baseline_v143.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 144,
+        "baseline": "algocredito_baseline_v144.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 145,
+        "baseline": "algocredito_baseline_v145.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 146,
+        "baseline": "algocredito_baseline_v146.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 147,
+        "baseline": "algocredito_baseline_v147.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 148,
+        "baseline": "algocredito_baseline_v148.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 149,
+        "baseline": "algocredito_baseline_v149.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 150,
+        "baseline": "algocredito_baseline_v150.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 151,
+        "baseline": "algocredito_baseline_v151.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 152,
+        "baseline": "algocredito_baseline_v152.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 152,
+        "supported": "SUPPORTED",
+        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      }
+    ],
+    "historyRoutes": {
+      "1": "PASS",
+      "2": "PASS",
+      "152": "PASS"
+    },
+    "freshInstall": "PASS"
+  },
+  "originalIntegrity": [
+    {
+      "source": 91,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 92,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 93,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 94,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 95,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 96,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 103,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 104,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 105,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 106,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 107,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 108,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 109,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 110,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 111,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 112,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 116,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 117,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 118,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 119,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 120,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 121,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 122,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 123,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 124,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 125,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 126,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 127,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 128,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 129,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 130,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 131,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 132,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 133,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 134,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 135,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 136,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 137,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 140,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 141,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 142,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 143,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 144,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 145,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 146,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 147,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 148,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 149,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 150,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 151,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    },
+    {
+      "source": 152,
+      "available": true,
+      "binaryChecksumVerified": true,
+      "schemaFingerprintVerified": true
+    }
+  ],
+  "reconstructionAttempts": [
+    {
+      "schema": 105,
+      "exit": 1,
+      "seconds": 14.26
+    },
+    {
+      "schema": 106,
+      "exit": 1,
+      "seconds": 12.33
+    },
+    {
+      "schema": 120,
+      "exit": 1,
+      "seconds": 12.83
+    },
+    {
+      "schema": 137,
+      "exit": 1,
+      "seconds": 14.09
+    },
+    {
+      "schema": 140,
+      "exit": 0,
+      "seconds": 15.12
+    },
+    {
+      "schema": 141,
+      "exit": 0,
+      "seconds": 14.23
+    },
+    {
+      "schema": 142,
+      "exit": 0,
+      "seconds": 14.84
+    },
+    {
+      "schema": 143,
+      "exit": 0,
+      "seconds": 15.06
+    },
+    {
+      "schema": 144,
+      "exit": 0,
+      "seconds": 15.26
+    },
+    {
+      "schema": 145,
+      "exit": 0,
+      "seconds": 16.1
+    },
+    {
+      "schema": 146,
+      "exit": 0,
+      "seconds": 16.11
+    },
+    {
+      "schema": 147,
+      "exit": 0,
+      "seconds": 15.19
+    },
+    {
+      "schema": 148,
+      "exit": 0,
+      "seconds": 17.48
+    },
+    {
+      "schema": 149,
+      "exit": 0,
+      "seconds": 16.85
+    },
+    {
+      "schema": 150,
+      "exit": 0,
+      "seconds": 15.61
+    },
+    {
+      "schema": 151,
+      "exit": 0,
+      "seconds": 16.47
+    },
+    {
+      "schema": 152,
+      "exit": 0,
+      "seconds": 16.43
+    }
+  ],
+  "checks": {
+    "compatibilityUnit": {
+      "status": "PASS",
+      "passed": 11
+    },
+    "originalIntegrity": {
+      "status": "PASS",
+      "binaryChecksums": 51,
+      "canonicalSchemaFingerprints": 51
+    },
+    "reconstruction": {
+      "status": "PASS for declared reproducible routes",
+      "equivalent": [
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152
+      ],
+      "requiresOriginal": [
+        105,
+        106,
+        120,
+        137
+      ]
+    },
+    "officialOriginalUpgrades": {
+      "status": "PASS",
+      "routes": [
+        {
+          "source": 140,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 141,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 142,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 143,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 144,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 145,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 146,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 147,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 148,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 149,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 150,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 151,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        },
+        {
+          "source": 152,
+          "target": 152,
+          "kind": "baseline",
+          "status": "PASS",
+          "dataPreserved": true,
+          "runtimeNonOwner": true,
+          "rls": true
+        }
+      ]
+    },
+    "negativePaths": {
+      "status": "PASS",
+      "cases": [
+        "historical ledger identity differs from canonical source",
+        "canonical identity with unverified route",
+        "wrong source fingerprint",
+        "missing target archive",
+        "altered target archive",
+        "missing compatibility catalogue",
+        "wrong target data fingerprint",
+        "future source / downgrade"
+      ],
+      "writeEffects": "None; full schema/data dump compared for last five cases",
+      "snapshotObserver": "Temporary cluster administrator only; runtime tests use restricted nonowner role"
+    },
+    "historyUpgrade": {
+      "status": "PASS",
+      "sources": [
+        1,
+        2
+      ],
+      "target": 152,
+      "alsoChecks": [
+        "current history idempotence",
+        "synthetic next-version preflight/verify"
+      ]
+    },
+    "migrationMatrix": {
+      "status": "PASS",
+      "limitation": "Direct SQL history is not automatic official-route certification"
+    },
+    "upgradeWithSnapshotsAndRestore": {
+      "status": "PASS",
+      "source": 151,
+      "target": 152,
+      "test": "deployment/tests/upgrade-151-152.test.sh"
+    },
+    "freshInstall": {
+      "status": "PASS",
+      "source": "repository current original and actual packaged database"
+    },
+    "officialFreshMigrator": {
+      "status": "PASS",
+      "runtimeNonOwner": true,
+      "idempotent": true,
+      "packagedDatabase": true
+    },
+    "packager": {
+      "status": "PASS",
+      "components": [
+        "database",
+        "deployment"
+      ],
+      "gitDirty": true,
+      "releaseCertified": false,
+      "fixtureContentAndChecksums": "PASS"
+    },
+    "deploymentContract": {
+      "status": "PASS",
+      "skips": 0,
+      "initialRunLimitation": "Nginx render lacked Jinja2; repeated with isolated temporary Jinja2 environment, PASS"
+    },
+    "backend": {
+      "status": "PASS",
+      "passed": 983,
+      "failed": 0,
+      "skipped": 193,
+      "skipReason": "PostgreSQL cases intentionally outside this runner (verified separately) and absent mobile/Dart checkout"
+    },
+    "postgresqlFull": {
+      "status": "PASS",
+      "passed": 947,
+      "failed": 0,
+      "skipped": 0
+    },
+    "frontend": {
+      "status": "PASS",
+      "passed": 1224,
+      "failed": 0
+    },
+    "financialP0AndE2E": {
+      "status": "PASS",
+      "includedIn": "Complete PostgreSQL runner; protected suites unchanged"
+    },
+    "migrationIntegrity": {
+      "status": "PASS",
+      "includedIn": "Complete backend suite; SQL and fingerprints unchanged"
+    },
+    "typechecks": {
+      "status": "PASS",
+      "components": [
+        "backend",
+        "frontend app",
+        "frontend spec"
+      ]
+    },
+    "productionBuilds": {
+      "status": "PASS",
+      "components": [
+        "backend",
+        "frontend"
+      ]
+    },
+    "diffCheck": {
+      "status": "PASS"
+    },
+    "billingBrowserE2E": {
+      "status": "DEFERRED",
+      "notExecuted": true
+    }
+  },
+  "financialCore": {
+    "status": "PROTECTED",
+    "semanticsModified": false,
+    "existingDomainSourcesTestsMigrationsFingerprintsRuntimePrivilegesChangedFromEntry": [],
+    "persistentDatabasesModified": false,
+    "newMigrations": false
+  },
+  "limits": [
+    "Original availability verified in this local checkout only; ignored archives need separate custody/distribution",
+    "Checksums establish integrity against repository metadata, not an external signature",
+    "Other historical routes default to NOT VERIFIED/BLOCKED, not a claim of migration incompatibility",
+    "Runtime/RLS evidence uses synthetic tenants; data-preservation comparison covers the seeded client row, supplemented by existing migration and snapshot/restore tests",
+    "systemctl is simulated for migrator preconditions; no Debian/production deployment executed",
+    "No historic financial repairs, backfills or reconstructed originals were published"
+  ],
+  "existingFilesChangedByTask": [
+    "backend/docs/PRODUCTION_READINESS_AUDIT.md",
+    "database/README.md",
+    "deployment/README.md",
+    "deployment/scripts/build-artifact.sh",
+    "deployment/scripts/migrate.sh",
+    "deployment/tests/build-artifact.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "docs/DECISIONS.md",
+    "docs/INVARIANTS.md",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md"
+  ]
+}

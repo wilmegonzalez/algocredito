@@ -220,7 +220,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(151),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(152),
 
   /*
    * Quién desarrolla el producto, dónde se pide ayuda y dónde están los

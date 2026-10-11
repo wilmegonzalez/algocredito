@@ -214,12 +214,11 @@ export async function cashFlowLines(
  */
 export async function accountEntryLines(
   client: PoolClient, tenantId: string, filters: LineFilters, accountIds: string[], from: string | null, to: string,
-  limit: number, offset: number
+  limit: number, offset: number, options: { runningBalance?: boolean } = {}
 ) {
   const conditions = lineConditions(filters);
   const p = conditions.next;
-  const result = await client.query(
-    `SELECT l.id AS "lineId", l.account_id AS "accountId", a.code AS "accountCode", a.name AS "accountName",
+  const linesSql = `SELECT l.id AS "lineId", l.account_id AS "accountId", a.code AS "accountCode", a.name AS "accountName",
             e.id AS "entryId", e.entry_number::text AS "entryNumber", e.operational_date::text AS date,
             e.description, e.operation_type AS "operationType", e.status AS "entryStatus",
             e.reversal_of_entry_id AS "reversalOfEntryId", e.source_type AS "sourceType", e.source_id AS "sourceId",
@@ -252,17 +251,51 @@ export async function accountEntryLines(
                 'cashMovementId', x.id) FROM cash_movements x WHERE x.tenant_id = e.tenant_id AND x.id = e.source_id)
               ELSE jsonb_build_object('kind', upper(e.source_type), 'label', e.source_type)
             END AS source,
-            count(*) OVER () AS total
+            ${options.runningBalance ? 'paged.total AS total, paged.cumulative AS "periodBalance"' : 'count(*) OVER () AS total'}
        FROM accounting_journal_lines l
        JOIN accounting_journal_entries e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
        JOIN accounting_chart_of_accounts a ON a.tenant_id = l.tenant_id AND a.id = l.account_id
        LEFT JOIN branches b ON b.tenant_id = l.tenant_id AND b.id = l.branch_id
+       ${options.runningBalance ? 'JOIN paged ON paged.id = l.id' : ''}
       WHERE l.tenant_id = $1 AND ${conditions.sql} AND l.account_id = ANY($${p}::uuid[])
         AND ($${p + 1}::date IS NULL OR e.operational_date >= $${p + 1}::date) AND e.operational_date <= $${p + 2}::date
       ORDER BY e.operational_date, e.entry_number, l.id
-      LIMIT $${p + 3} OFFSET $${p + 4}`,
-    [tenantId, ...conditions.values, accountIds, from, to, limit, offset]);
-  return { total: Number(result.rows[0]?.total ?? 0), rows: result.rows.map(({ total: _total, ...row }) => row) };
+      ${options.runningBalance ? '' : `LIMIT $${p + 3} OFFSET $${p + 4}`}`;
+  // H15-01: opening and cumulative values share one SQL snapshot. Only the
+  // requested page (and an opening-only sentinel for empty pages) leaves PG.
+  // Keep the drill-down query unchanged when no running balance is requested.
+  const sql = options.runningBalance ? `
+    WITH eligible AS MATERIALIZED (
+      SELECT l.id, e.operational_date, e.entry_number, l.debit - l.credit AS delta
+        FROM accounting_journal_lines l
+        JOIN accounting_journal_entries e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+       WHERE l.tenant_id = $1 AND ${conditions.sql} AND l.account_id = ANY($${p}::uuid[])
+         AND e.operational_date <= $${p + 2}::date
+    ), opening AS (
+      SELECT coalesce(sum(delta) FILTER (WHERE operational_date < $${p + 1}::date), 0) AS balance
+        FROM eligible
+    ), running AS MATERIALIZED (
+      SELECT id, operational_date, entry_number, count(*) OVER () AS total, sum(delta) OVER (
+        ORDER BY operational_date, entry_number, id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS cumulative
+        FROM eligible
+       WHERE ($${p + 1}::date IS NULL OR operational_date >= $${p + 1}::date)
+    ), paged AS MATERIALIZED (
+      SELECT * FROM running ORDER BY operational_date, entry_number, id
+       LIMIT $${p + 3} OFFSET $${p + 4}
+    )
+    SELECT opening.balance::text AS "openingBalance", page.*,
+           (opening.balance + page."periodBalance")::text AS "runningBalance"
+      FROM opening LEFT JOIN LATERAL (${linesSql}) page ON true
+     ORDER BY page.date, page."entryNumber"::bigint, page."lineId"` : linesSql;
+  const result = await client.query(sql, [tenantId, ...conditions.values, accountIds, from, to, limit, offset]);
+  return {
+    total: Number(result.rows[0]?.total ?? 0),
+    ...(options.runningBalance ? { openingBalance: String(result.rows[0]?.openingBalance ?? '0') } : {}),
+    rows: result.rows.filter(row => row.lineId != null).map(({ total: _total, openingBalance: _opening,
+      periodBalance: _period, ...row }) => row)
+  };
 }
 
 /** Libro diario con dimensiones: asientos del rango y sus líneas dentro del filtro. */

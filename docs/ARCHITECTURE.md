@@ -35,6 +35,28 @@ técnicos para esta protección.
 Estado y versiones: [PROJECT_STATE.md](PROJECT_STATE.md). Arquitectura detallada
 vigente: [ARQUITECTURA_PLATAFORMA.md](../backend/docs/ARQUITECTURA_PLATAFORMA.md).
 
+## Rondas históricas del día operativo (Audit15.2)
+
+`operational_day_closures` conserva la identidad tenant/date y el estado
+operacional CLOSED/REOPENED. Cada confirmación captura una ronda en
+`operational_day_closing_rounds`; reaperturas se vinculan en
+`operational_day_round_reopenings`. Ambas guardan evidencia inmutable, sin
+otro closing engine ni cambio de `dayActivity`. Captura trigger dentro de la
+misma TX/lock149; runtime solo SELECT en historia y mínimo privilegio canónico.
+
+`GET /api/operational-day/history` conserva por defecto array/una fila por
+fecha. Opt-in `rounds=true`, `operationalDate`, `roundId` y cursor `beforeRound`
+requiere reconciliation.view + canViewAll; cursor exige fecha. El historial
+expone UUID/ordinal/provenance/snapshot original y reapertura separada.
+`operationalStatus` representa estado actual; `isCurrent` solo es true para
+última ronda de día CLOSED. Un día REOPENED no se presenta como cerrado.
+
+`LEGACY/0` conserva exclusivamente la foto sobreviviente y no afirma su ordinal
+original. UI Operations consulta bajo demanda,30 filas/página, campos ausentes
+“No conservado” y monedas originales sin sumarlas. Reportes actuales no consumen
+rondas automáticamente ni duplican dinero. No exportador histórico nuevo.
+[Contrato, migración y límites](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation).
+
 ## Capas
 
 | Capa | Propiedad |
@@ -410,3 +432,15 @@ requiere además `cash.view`. Pendientes operativos heredan scope de cartera y
 hallazgos usan `findingScopeSql`. Inicio Web cancela lecturas viejas al recargar/
 destruirse; no cachea cifras ni ofrece atomicidad entre peticiones diferentes.
 [Contratos, matriz y evidencia](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md).
+
+### Progreso de capital de Dashboard — Audit14.1
+
+`recentLoans[].capitalRepayment` es aditivo: originalPrincipal y
+amortizedPrincipal como strings decimales/null, percentage como number/null,
+state AVAILABLE/UNDISBURSED/INVALID_BASE/INCONSISTENT. `getDashboard` reutiliza
+`loan-accounting.repository.loanSnapshot(client,tenant,loan,false)` sobre las
+cinco filas ya autorizadas, dentro del snapshot read-only existente. Campos
+legacy cobrado/calendario mantienen su significado. Backend proyecta el ratio
+(centavos BigInt, cuatro decimales porcentuales truncados); Angular presenta
+el valor autorizado y estados explícitos. No nuevo motor ni permiso; lector
+financiero, allocations y saldos intactos.

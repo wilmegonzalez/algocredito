@@ -80,6 +80,12 @@ SELECT 'REVOKE ALL ON FUNCTION audit_erase_client_147(uuid) FROM PUBLIC'
 SELECT 'REVOKE ALL ON FUNCTION prune_notifications_075(uuid, uuid, integer) FROM PUBLIC'
  WHERE to_regprocedure('prune_notifications_075(uuid, uuid, integer)') IS NOT NULL
 \gexec
+SELECT 'REVOKE ALL ON FUNCTION operational_round_capture_152() FROM PUBLIC'
+ WHERE to_regprocedure('operational_round_capture_152()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION operational_round_immutable_152() FROM PUBLIC'
+ WHERE to_regprocedure('operational_round_immutable_152()') IS NOT NULL
+\gexec
 -- Tablas y funciones de la aplicación, no las de extensiones. `ON ALL ... IN
 -- SCHEMA public` también recorre los objetos de pg_stat_statements, que crea
 -- el superusuario después de migrar: sobre sus vistas el migrador solo
@@ -148,6 +154,17 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_chart_templ
 -- job de retención todavía borra directamente: se comprueba antes de retirar.
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM %I', :'app_role')
  WHERE to_regprocedure('audit_purge_expired_147(uuid)') IS NOT NULL
+\gexec
+-- H15-02: immutable history is written only by the existing closure trigger.
+-- Reapply after --no-privileges restores; ordinary runtime is read-only here.
+SELECT 'REVOKE ALL ON TABLE operational_day_closing_rounds, operational_day_round_reopenings FROM PUBLIC'
+ WHERE to_regclass('public.operational_day_closing_rounds') IS NOT NULL
+\gexec
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON operational_day_closing_rounds, operational_day_round_reopenings FROM %I', :'app_role')
+ WHERE to_regclass('public.operational_day_closing_rounds') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION operational_round_capture_152(), operational_round_immutable_152() FROM %I', :'app_role')
+ WHERE to_regprocedure('public.operational_round_capture_152()') IS NOT NULL
 \gexec
 -- 148: la constancia de quién editó condiciones de un préstamo es de solo
 -- añadir, y una solicitud de reversión de asiento manual no se borra (sus

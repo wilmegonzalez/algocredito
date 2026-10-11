@@ -9,6 +9,30 @@ import { operationalContext } from '../reports/reports.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { dashboardRepository as repository } from './dashboard.repository.js';
+import { loanSnapshot, type LoanAccountingSnapshot } from '../accounting/loan-accounting.repository.js';
+import { minorToMoneyText } from '../../shared/money.js';
+
+/** Presentation ratio only: principal amounts come from the existing financial authority. */
+export function capitalRepaymentProgress(
+  snapshot: Pick<LoanAccountingSnapshot, 'principalMinor' | 'principalPaidMinor'> | undefined,
+  disbursedAt: unknown
+) {
+  const original = snapshot?.principalMinor;
+  const amortized = snapshot?.principalPaidMinor;
+  const amounts = {
+    originalPrincipal: original === undefined ? null : minorToMoneyText(original),
+    amortizedPrincipal: amortized === undefined ? null : minorToMoneyText(amortized)
+  };
+  if (original === undefined || amortized === undefined || original <= 0n) {
+    return { ...amounts, percentage: null, state: 'INVALID_BASE' as const };
+  }
+  if (!disbursedAt) return { ...amounts, percentage: null, state: 'UNDISBURSED' as const };
+  // Four decimal places, truncated: a partially repaid loan cannot round to 100%.
+  // Money remains integer cents; Number is used only at the JSON presentation edge.
+  const percentage = Number(amortized * 1_000_000n / original) / 10_000;
+  const state = amortized < 0n || amortized > original ? 'INCONSISTENT' as const : 'AVAILABLE' as const;
+  return { ...amounts, percentage, state };
+}
 
 export const getDashboard: RequestHandler = async (req, res, next) => {
   try {
@@ -186,7 +210,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
       const recentLoans = loansVisible ? await client.query(
         `WITH recent AS (
            SELECT l.id, l.tenant_id, l.client_id, l.loan_number, l.principal,
-                  l.total_payable, l.status, l.created_at, l.currency
+                  l.total_payable, l.status, l.created_at, l.currency, l.disbursed_at
              FROM loans l
             WHERE l.tenant_id = $1
               AND ($2::boolean = false OR l.assigned_to = $3)
@@ -200,7 +224,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
          )
          SELECT recent.id, recent.loan_number AS "loanNumber", recent.principal::float,
                 recent.total_payable::float AS "totalPayable", recent.status,
-                recent.created_at AS "createdAt", recent.currency,
+                recent.created_at AS "createdAt", recent.currency, recent.disbursed_at AS "disbursedAt",
                 c.first_name || ' ' || c.last_name AS "clientName",
                 COALESCE(paid.amount, 0)::float AS "amountPaid"
            FROM recent
@@ -215,6 +239,13 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
           ORDER BY recent.created_at DESC, recent.id DESC`,
         [auth.tenantId, assignedOnly, auth.userId, readArchived]
       ) : { rows: [] };
+      // Reuse the canonical confirmed principal snapshot without locks/writes.
+      // Scope is resolved above before consulting it; at most five loans.
+      for (const loan of recentLoans.rows) {
+        const snapshot = await loanSnapshot(client, auth.tenantId, loan.id, false);
+        loan.capitalRepayment = capitalRepaymentProgress(snapshot, loan.disbursedAt);
+        delete loan.disbursedAt;
+      }
       const monthly = includeMonthly
         ? await client.query(
             `WITH months AS (

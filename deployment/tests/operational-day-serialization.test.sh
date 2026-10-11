@@ -15,8 +15,8 @@ trap 'exit 130' INT TERM
 export PGGSSENCMODE=disable PGCONNECT_TIMEOUT=5
 initdb -D "$WORK/pg" --auth=trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -h 127.0.0.1 -k $WORK" -l "$WORK/pg.log" -w start >/dev/null
-createdb -h 127.0.0.1 -p "$PORT" algocredito_test
-ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/algocredito_test"
+createdb -h 127.0.0.1 -p "$PORT" algocredito_history_test
+ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/algocredito_history_test"
 run() { psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 "$@"; }
 # Punto de entrada histórico inmutable de esta corrección: 148 → 149.
 app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v148.backup
@@ -48,7 +48,7 @@ INSERT INTO users(id,name,username,email,password_hash)
  VALUES ('22222222-2222-4222-8222-222222222149','Operador prueba','closing-fixture','closing@example.test','test-only');
 SQL
 run -v app_role=closing_runtime -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
-export CLOSING_TEST_URL="postgresql://closing_runtime@127.0.0.1:$PORT/algocredito_test"
+export CLOSING_TEST_URL="postgresql://closing_runtime@127.0.0.1:$PORT/algocredito_history_test"
 cd "$ROOT/backend"
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
@@ -96,6 +96,22 @@ try {
   await a.query('ROLLBACK'); console.log('PASS: no se admite cerrojo con tenant ajeno');
 } finally { await Promise.all(clients.map(c=>c.end())); }
 JS
+# Keep the historical 148 -> 149 contract above intact. The current HTTP
+# reader requires the current schema (including closing rounds since 152),
+# so validate it in a second disposable database with the canonical baseline.
+createdb -h 127.0.0.1 -p "$PORT" algocredito_test
+ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/algocredito_test"
+ARTIFACT="$(python3 - "$ROOT/database/algocredito_baseline.json" <<'PY'
+import json,sys
+artifact=json.load(open(sys.argv[1]))['artifact']
+assert artifact.startswith('algocredito_baseline_v') and artifact.endswith('.backup') and '/' not in artifact
+print(artifact)
+PY
+)"
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$ADMIN" "$ROOT/database/$ARTIFACT"
+run -v app_role=closing_runtime -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
+export CLOSING_TEST_URL="postgresql://closing_runtime@127.0.0.1:$PORT/algocredito_test"
 export DATABASE_URL="$CLOSING_TEST_URL" CLOSING_TEST_ADMIN_URL="$ADMIN" CLOSING_TEST_DISPOSABLE=1
 export DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test JWT_SECRET=closing-isolated-runtime-test-only-0001
 node --import tsx --test test/helpers/operational-closing-runtime.ts

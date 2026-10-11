@@ -77,6 +77,23 @@ function statements(sql: string): string {
     .replace(/'(?:[^']|'')*'/g, "''");
 }
 
+function catalogGuardsPolicy(sql: string, name: string): boolean {
+  const source = sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+  return new RegExp(
+    `IF\\s+NOT\\s+EXISTS\\s*\\(\\s*SELECT\\s+1\\s+FROM\\s+pg_policies\\s+WHERE\\s+schemaname\\s*=\\s*'public'\\s+AND\\s+tablename\\s*=\\s*([A-Za-z_][\\w]*)\\s+AND\\s+policyname\\s*=\\s*'${name}'\\s*\\)\\s+THEN\\s+EXECUTE\\s+format\\(\\$(\\w+)\\$CREATE\\s+POLICY\\s+${name}\\s+ON\\s+%I\\s+[\\s\\S]*?\\$\\2\\$,\\s*\\1\\s*\\)\\s*;\\s*END\\s+IF`, 'i'
+  ).test(source);
+}
+
+test('la guarda de política conserva nombre, tabla variable y bloque de ejecución', () => {
+  const sql = "IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename=tab AND policyname='tenant_isolation') THEN EXECUTE format($policy$CREATE POLICY tenant_isolation ON %I USING (tenant_id=(SELECT current_setting('app.tenant_id')::uuid))$policy$,tab); END IF;";
+  assert.equal(catalogGuardsPolicy(sql, 'tenant_isolation'), true);
+  assert.equal(catalogGuardsPolicy(sql.replace('$policy$,tab', '$policy$,other_tab'), 'tenant_isolation'), false);
+  assert.equal(catalogGuardsPolicy(sql.replace("policyname='tenant_isolation'", "policyname='other_policy'"), 'tenant_isolation'), false);
+  assert.equal(catalogGuardsPolicy(sql.replace('THEN', 'THEN RETURN;'), 'tenant_isolation'), false);
+  assert.equal(catalogGuardsPolicy(sql.replace('ON %I', 'ON other_table'), 'tenant_isolation'), false);
+  assert.equal(catalogGuardsPolicy(`/* ${sql} */ CREATE POLICY tenant_isolation ON closings USING (true)`, 'tenant_isolation'), false);
+});
+
 test('ninguna migración crea objetos sin poder repetirse', () => {
   /*
    * `CREATE TABLE`, `CREATE INDEX` y `CREATE POLICY` fallan si el objeto ya
@@ -89,7 +106,8 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
   for (const file of upgradeFiles()) {
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
     if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
-    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    const source = readFileSync(`${databaseRoot}${file}`, 'utf8');
+    const sql = statements(source);
     // `CONCURRENTLY` puede aparecer entre el tipo de objeto y la guarda, en
     // el CREATE y en el DROP. Sin contemplarlo, el patrón tomaba esa palabra
     // por el nombre del índice y daba por infractora una migración correcta.
@@ -111,7 +129,7 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
       const guarded = new RegExp(
         `DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+${policy[1]}\\b`, 'i'
       ).test(sql);
-      if (!guarded) {
+      if (!guarded && !catalogGuardsPolicy(source, policy[1]!)) {
         offenders.push(`${file}: CREATE POLICY ${policy[1]} sin DROP POLICY IF EXISTS previo`);
       }
     }
@@ -134,17 +152,37 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
  */
 const CONSTRAINT_GUARD_FROM = 79;
 
+// A same-table/same-name catalog guard is additive and repeatable without
+// dropping a constraint that may already protect references (H15-02).
+function catalogGuardsConstraint(sql: string, name: string): boolean {
+  return new RegExp(
+    `IF\\s+NOT\\s+EXISTS\\s*\\(\\s*SELECT\\s+1\\s+FROM\\s+pg_constraint\\s+WHERE\\s+conrelid\\s*=\\s*'([A-Za-z_][\\w]*)'::regclass\\s+AND\\s+conname\\s*=\\s*'${name}'\\s*\\)\\s+THEN\\s+ALTER\\s+TABLE\\s+\\1\\s+ADD\\s+CONSTRAINT\\s+${name}\\b`, 'i'
+  ).test(sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, ''));
+}
+
+test('la guarda aditiva de restricción exige el mismo catálogo, tabla, nombre y bloque', () => {
+  const sql = "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='closings'::regclass AND conname='same_key') THEN ALTER TABLE closings ADD CONSTRAINT same_key UNIQUE (id); END IF;";
+  assert.equal(catalogGuardsConstraint(sql, 'same_key'), true);
+  assert.equal(catalogGuardsConstraint(sql.replace('ALTER TABLE closings', 'ALTER TABLE other_table'), 'same_key'), false);
+  assert.equal(catalogGuardsConstraint(sql.replace("conname='same_key'", "conname='other_key'"), 'same_key'), false);
+  assert.equal(catalogGuardsConstraint(sql.replace('THEN', 'THEN RETURN;'), 'same_key'), false);
+  assert.equal(catalogGuardsConstraint('ALTER TABLE closings ADD CONSTRAINT same_key UNIQUE(id)', 'same_key'), false);
+  assert.equal(catalogGuardsConstraint(`-- ${sql}\nALTER TABLE closings ADD CONSTRAINT same_key UNIQUE(id)`, 'same_key'), false);
+  assert.equal(catalogGuardsConstraint(`/* ${sql} */ ALTER TABLE closings ADD CONSTRAINT same_key UNIQUE(id)`, 'same_key'), false);
+});
+
 test('las migraciones nuevas pueden reejecutarse añadiendo restricciones', () => {
   const offenders: string[] = [];
   for (const file of upgradeFiles()) {
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
     if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
-    const sql = statements(readFileSync(`${databaseRoot}${file}`, 'utf8'));
+    const source = readFileSync(`${databaseRoot}${file}`, 'utf8');
+    const sql = statements(source);
     for (const match of sql.matchAll(/\bADD\s+CONSTRAINT\s+([A-Za-z_][\w]*)/gi)) {
       const guarded = new RegExp(
         `DROP\\s+CONSTRAINT\\s+IF\\s+EXISTS\\s+${match[1]}\\b`, 'i'
       ).test(sql);
-      if (!guarded) {
+      if (!guarded && !catalogGuardsConstraint(source, match[1]!)) {
         offenders.push(`${file}: ADD CONSTRAINT ${match[1]} sin DROP previo`);
       }
     }

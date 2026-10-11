@@ -276,42 +276,69 @@ export async function annotatedInstallmentsByLoan(
   if (loanIds.length === 0) return grouped;
 
   const result = await client.query(
-    `SELECT loan.id AS "loanId", loan.status::text AS "loanStatus",
-            loan.product_snapshot AS "productSnapshot",
-            loan.interest_rate_day_count AS "interestRateDayCount",
-            installment.id,
-            installment.installment_number AS "installmentNumber",
-            installment.due_date::text AS "dueDate",
-            installment.total_amount::text AS "totalAmount",
-            installment.paid_amount::text AS "paidAmount",
-            installment.status::text AS status,
+    `WITH selected_installments AS (
+       SELECT loan.id AS "loanId", loan.tenant_id,
+              loan.status::text AS "loanStatus",
+              loan.product_snapshot AS "productSnapshot",
+              loan.interest_rate_day_count AS "interestRateDayCount",
+              installment.id, installment.installment_number AS "installmentNumber",
+              installment.due_date::text AS "dueDate",
+              installment.total_amount::text AS "totalAmount",
+              installment.paid_amount::text AS "paidAmount",
+              installment.status::text AS status
+         FROM loans AS loan
+         JOIN installments AS installment
+           ON installment.tenant_id = loan.tenant_id
+          AND installment.loan_id = loan.id
+          AND installment.is_active = true
+        WHERE loan.tenant_id = $1
+          AND loan.id = ANY($2::uuid[])
+     ),
+     settled AS (
+       SELECT allocation.tenant_id, allocation.installment_id,
+              SUM(allocation.late_fee_amount) AS paid_late_fee,
+              COALESCE(
+                jsonb_agg(jsonb_build_object(
+                  'operationalDate', payment.operational_date::text,
+                  'amount', (allocation.amount - allocation.late_fee_amount)::text
+                ) ORDER BY payment.operational_date, allocation.created_at)
+                  FILTER (WHERE allocation.amount > allocation.late_fee_amount),
+                '[]'::jsonb
+              ) AS schedule_payments
+         FROM selected_installments installment
+         JOIN payment_allocations allocation
+           ON allocation.tenant_id = installment.tenant_id
+          AND allocation.installment_id = installment.id
+         JOIN payments payment
+           ON payment.tenant_id = allocation.tenant_id
+          AND payment.id = allocation.payment_id
+          AND payment.status = 'CONFIRMED'
+        GROUP BY allocation.tenant_id, allocation.installment_id
+     ),
+     waived AS (
+       SELECT item.tenant_id, item.installment_id, SUM(item.amount) AS waived_late_fee
+         FROM selected_installments installment
+         JOIN loan_late_fee_waivers item
+           ON item.tenant_id = installment.tenant_id
+          AND item.installment_id = installment.id
+        GROUP BY item.tenant_id, item.installment_id
+     )
+       SELECT installment."loanId", installment."loanStatus",
+            installment."productSnapshot", installment."interestRateDayCount",
+            installment.id, installment."installmentNumber",
+            installment."dueDate", installment."totalAmount",
+            installment."paidAmount", installment.status,
             COALESCE(settled.paid_late_fee, 0)::text AS "paidLateFee",
-            COALESCE(waiver.waived_late_fee, 0)::text AS "waivedLateFee",
-            ${schedulePaymentsJsonSql('installment')} AS "schedulePayments"
-       FROM loans AS loan
-       JOIN installments AS installment
-         ON installment.tenant_id = loan.tenant_id
-        AND installment.loan_id = loan.id
-        AND installment.is_active = true
-       LEFT JOIN LATERAL (
-         SELECT SUM(allocation.late_fee_amount) AS paid_late_fee
-           FROM payment_allocations AS allocation
-           JOIN payments AS payment
-             ON payment.tenant_id = allocation.tenant_id
-            AND payment.id = allocation.payment_id
-            AND payment.status = 'CONFIRMED'
-          WHERE allocation.tenant_id = installment.tenant_id
-            AND allocation.installment_id = installment.id
-       ) AS settled ON true
-       LEFT JOIN LATERAL (
-         SELECT SUM(item.amount) AS waived_late_fee
-           FROM loan_late_fee_waivers AS item
-          WHERE item.tenant_id = installment.tenant_id
-            AND item.installment_id = installment.id
-       ) AS waiver ON true
-      WHERE loan.tenant_id = $1
-        AND loan.id = ANY($2::uuid[])
-      ORDER BY loan.id, installment.installment_number`,
+            COALESCE(waived.waived_late_fee, 0)::text AS "waivedLateFee",
+            COALESCE(settled.schedule_payments, '[]'::jsonb) AS "schedulePayments"
+       FROM selected_installments AS installment
+       LEFT JOIN settled
+         ON settled.tenant_id = installment.tenant_id
+        AND settled.installment_id = installment.id
+       LEFT JOIN waived
+         ON waived.tenant_id = installment.tenant_id
+        AND waived.installment_id = installment.id
+      ORDER BY installment."loanId", installment."installmentNumber"`,
     [tenantId, loanIds]
   );
 

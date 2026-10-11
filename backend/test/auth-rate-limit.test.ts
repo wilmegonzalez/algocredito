@@ -51,6 +51,15 @@ test('production loopback proxy boundary selects actual client and ignores forge
     const trust=production.get('trust proxy fn');
     assert.equal(trust('203.0.113.19',0),false);
     assert.equal(trust('127.0.0.1',0),true);
+    assert.equal(trust('::1',0),true);
+    assert.equal(trust('::ffff:127.0.0.1',0),true);
+    assert.equal(trust('::ffff:203.0.113.19',0),false);
+    assert.equal(trust('::ffff:10.0.0.1',0),false);
+    const proxyaddr=(await import('node:module')).createRequire(import.meta.url)('proxy-addr');
+    for (const remoteAddress of ['203.0.113.19','::ffff:203.0.113.19']) {
+      const req={socket:{remoteAddress},connection:{remoteAddress},headers:{'x-forwarded-for':'198.51.100.99'}};
+      assert.equal(proxyaddr(req,trust),remoteAddress,remoteAddress+' must not trust a spoofed X-Forwarded-For');
+    }
     const app=express();app.set('trust proxy',production.get('trust proxy'));
     app.get('/probe',(req,res)=>res.json({ip:req.ip}));
     const server=app.listen(0,'127.0.0.1');await once(server,'listening');

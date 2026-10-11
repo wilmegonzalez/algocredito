@@ -1,6 +1,6 @@
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
-import { compactAmount } from '../../../shared/format/number-format';
+import { compactAmount, quantity } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
@@ -248,7 +248,14 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
   compact(value: number): string { return compactAmount(value); }
   barHeight(value: number): number { return Math.max(2, (value / this.maxCollection) * 92); }
-  progress(loan: DashboardRecentLoan): number { return loan.totalPayable ? Math.min(100, (loan.amountPaid / loan.totalPayable) * 100) : 0; }
+  progress(loan: DashboardRecentLoan): number | null {
+    return loan.capitalRepayment?.state === 'AVAILABLE' ? loan.capitalRepayment.percentage : null;
+  }
+  capitalProgressText(loan: DashboardRecentLoan): string {
+    if (loan.capitalRepayment?.state === 'INCONSISTENT') return 'Datos inconsistentes';
+    const value = this.progress(loan);
+    return value === null ? 'No disponible' : `${quantity(value, 4)} %`;
+  }
   openLoan(loanId: string, event: Event): void {
     const target = event.target;
     if (target instanceof Element && target.closest(

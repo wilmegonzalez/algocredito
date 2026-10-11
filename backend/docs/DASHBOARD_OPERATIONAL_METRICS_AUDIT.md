@@ -560,6 +560,230 @@ No actualización de baseline financiero ni recertificación silenciosa.
 
 **DASHBOARD & OPERATIONAL METRICS ASSESSED**
 
-**DASHBOARD — BUSINESS DECISIONS PENDING** (interpretación del progreso).
+**DASHBOARD — BUSINESS DECISIONS PENDING** en el corte Audit14 (interpretación
+del progreso); resuelta por la autorización y remediación Audit14.1 en §U.
 
 ASSESSED no significa backend global PASS ni READY FOR PRODUCTION.
+
+## U. LOAN CAPITAL REPAYMENT PROGRESS — FUNCTIONAL POLICY FINALIZATION
+
+Audit14.1 · 2026-10-10. Remediación focalizada autorizada por el usuario.
+Esta sección resuelve la decisión de progreso pendiente de Audit14; las
+secciones anteriores conservan la evidencia histórica de aquel corte.
+
+### A. Baseline
+
+- Producto detectado: **1.3.19**, backend/frontend; HEAD de entrada
+  `43a17b3` (release existente). No se creó commit.
+- Repository schema / expected / baseline / última migration: **151**.
+  Base local consultada exclusivamente en modo read-only: **151**, PostgreSQL
+  **17.11**, `session_user=current_user=algocredito`. Producción no consultada.
+- Working tree de entrada: **limpio**. Comparación de contenido contra el
+  estado de entrada; trabajo ajeno preservado, sin reparación de datos reales.
+- Financial Core: **PROTECTED**. Sin cambios a sus motores, contratos, saldos,
+  migrations, estructuras financieras, auditorías P0 ni fixtures/assertions P0.
+
+### B. Previous Behavior
+
+Etiqueta **Progreso**; Angular calculaba
+`min(100, amountPaid / totalPayable * 100)`, o cero sin denominador.
+`amountPaid` era todo el cobro CONFIRMED y `totalPayable` el calendario, no
+capital. Por tanto, intereses/mora/cargos podían avanzar la barra y el límite
+visual podía ocultar una inconsistencia. Era una definición pendiente, ahora
+formalmente resuelta: **Capital amortizado**.
+
+### C. Approved Definition
+
+Se consume **`loan-accounting.repository.loanSnapshot(..., false)`**, autoridad
+existente de la posición financiera del préstamo, en la misma conexión y
+snapshot read-only del Dashboard:
+
+| Dato | Autoridad / tratamiento |
+| --- | --- |
+| Capital original | `snapshot.principalMinor`, procedente de `loans.principal` NUMERIC. No monto solicitado, total de cuotas ni saldo pendiente. |
+| Capital amortizado confirmado | `snapshot.principalPaidMinor`: componentes `payment_allocations.principal_amount` unidos a su Payment por tenant/id y restringidos a ese loan y `CONFIRMED`. Se reutiliza el lector; Dashboard no copia esa consulta ni reparte cobros. |
+| Disponibilidad | `loans.disbursed_at`, escrito por desembolso confirmado o workout aplicado; no inferir solo desde status. Reverso de desembolso limpia esa evidencia mediante el contrato existente. |
+| Cuotas y parciales | Solo el componente principal decidido por el engine, no el importe bruto ni el número de cuotas. |
+| Abonos extraordinarios | La autoridad incluye allocations a nivel Loan con cuota NULL. Tanto REDUCE_TERM como REDUCE_PAYMENT dejan el principal original intacto y aportan el capital confirmado. |
+| Reverso ejecutado / anulación | Payment VOIDED deja de contribuir. Se conserva historia original; no restar por segunda vez un evento contable compensatorio. |
+| Reverso pendiente | No hay workflow de solicitud pendiente de reverso de Payment en el modelo vigente: el endpoint de anulación ejecuta el reverso. Una intención/no ejecución no cambia CONFIRMED. No fabricar otro workflow para la prueba; las solicitudes contables de reverso de asiento son otro dominio. |
+| Cambios de tasa | No cambian el capital original ni el reparto de cobros anteriores. |
+| Workout | El origen mantiene su capital y su historia cobrada aun al quedar CANCELED. El resultante tiene su propio `loans.principal` aprobado y desembolso interno trazable; no hereda porcentaje ni pagos del origen. La capitalización autorizada pertenece a la base del nuevo contrato; no se cuenta como pago de capital. |
+
+Único cálculo nuevo: **cociente de presentación** entre los dos valores
+oficiales. Centavos BigInt para multiplicación/división; dinero no pasa por
+Number. Ratio truncado a cuatro decimales porcentuales y convertido a Number
+solo en el borde JSON. Importes originales viajan como strings decimales
+exactos. La truncación no cambia dinero; 99.6 y 99.9999 siguen siendo parciales,
+100 solo se obtiene cuando el principal aplicado iguala el original.
+
+### D. Existing-first
+
+- REUTILIZADO: loanSnapshot sin lock, money helpers, withTenant READ ONLY /
+  REPEATABLE READ, RBAC/archivo/cartera/sucursal/RLS, componentes de Inicio,
+  utilitario `quantity`, fixtures y servicios financieros reales de pruebas.
+- EXTENDIDO: DTO de recentLoans con `capitalRepayment`; contrato aditivo,
+  mantiene `principal`, `totalPayable` y `amountPaid` legacy sin cambiar significado.
+- CORREGIDO: barra, etiqueta, texto y accesibilidad del progreso Web.
+- NUEVO: pruebas de presentación y PostgreSQL para esta política; ninguna
+  tabla, permiso, fuente de saldo, motor o API financiera paralela.
+
+### E. Financial Scenarios
+
+| Caso requerido | Resultado / evidencia |
+| --- | --- |
+| 01 Sin amortización con base válida | Desembolso real sin pago: 0%. |
+| 02 100,000 / 25,000 | Payment real: 25%. |
+| 03 Capital + intereses | Parcial solo de interés: 0%; tras aplicar interés restante +10,000 a capital: 10%. No inventar reparto cuando un pago cruza a otra cuota. |
+| 04/15 Abono extraordinario, dos estrategias | REDUCE_TERM y REDUCE_PAYMENT: 25%, incluyendo allocation sin cuota. |
+| 05 Anulado / reverso ejecutado | 25% antes; 0% después de void real, historia persistida. |
+| 06 Amortizado completo | Payment real 100,000: 100%. |
+| 07 Base inválida | Unit de proyección con base ausente/cero/negativa: null / INVALID_BASE. No relajar CHECK PostgreSQL para sembrar capital inválido. |
+| 08 Aprobado no desembolsado / nuevo DRAFT | null / UNDISBURSED, UI No disponible. |
+| 09 Empresa ajena | Fila y datos derivados excluidos del endpoint. |
+| 10 Cartera no autorizada | Excluido para otro cobrador; visible para asignado. Sucursal ajena también excluida por RLS. |
+| 11 Cambios de condiciones | Revisión de tasa real: base 100,000, capital amortizado 25,000, conserva 25%. |
+| 12 Frontend = backend | DOM real ChromeHeadless: 25% del DTO aunque cobro bruto sea 32,000/120,000. |
+| 13 Cerrado sin amortización completa | RESTRUCTURING y REFINANCING aplicados: origen CANCELED conserva 25%; resultante base 75,000 y 0%, sin pago ficticio. |
+| 14 Decimales | 1,000.05 / 996.05 → ratio mostrado 99.6%; 1/3 centavos → 33.3333%; casi completo→ 99.9999%, nunca 100 por redondeo. |
+| Anomalía fuera de rango | Test de proyección, no dinero fabricado: se conserva ratio 125% o negativo y estado INCONSISTENT; UI Datos inconsistentes sin barra, no clamp. No se detectó una anomalía real en los escenarios válidos. |
+| Pago/reverso pendiente o rechazado | No son estados de Payment en el contrato actual; no se implementaron ni se generaron hechos artificiales. Solo CONFIRMED aporta. |
+| Desembolso parcial | No existe en el contrato inspeccionado: el desembolso real usa `loan.principalText` completo. No se introdujo otro denominador. |
+
+### F. Backend
+
+`GET /api/dashboard` → `dashboard.service.getDashboard` → repositorio canónico
++ loanSnapshot. Primero se filtran las cinco filas autorizadas por tenant,
+cartera, cliente/archivo y RLS de sucursal; después se lee el snapshot de esas
+filas. Sin nuevos permisos, roles, rutas ni parámetros tenant del cliente.
+Todo permanece dentro del mismo corte READ ONLY / REPEATABLE READ.
+
+`capitalRepayment` expone:
+`originalPrincipal: string|null`, `amortizedPrincipal: string|null`,
+`percentage: number|null`,
+`state: AVAILABLE|UNDISBURSED|INVALID_BASE|INCONSISTENT`.
+No se exponen allocations, PII extra ni fecha interna de desembolso.
+Se reutiliza el lector de tres consultas por Loan, acotado a un máximo de
+cinco filas (máximo 15 lecturas adicionales). El patrón por fila está acotado
+a ese máximo, no crece con la cartera completa; no añade caché financiera ni modifica el lector protegido.
+No se afirma benchmark de producción ni se optimiza el core incidentalmente.
+
+### G. Frontend
+
+`DashboardPage`, mismo listado móvil y tabla desktop. Etiqueta **Capital
+amortizado** y explicación «Porcentaje del capital original que ha sido
+amortizado». Consume porcentaje backend; no divide cobrado/calendario ni
+amortiza dinero en Angular. `quantity(value,4)` conserva convención visual.
+
+Estados sin base/desembolso: **No disponible**, sin barra 0 ficticia. Anomalía:
+**Datos inconsistentes**, sin límite visual. Progressbar con aria-label,
+aria-valuenow/min/max y aria-valuetext; estilos, navegación por clic/teclado,
+responsive, permisos, cancelación de lecturas y errores existentes preservados.
+Al recargar se limpia data; una respuesta fallida no muestra un porcentaje
+anterior como vigente. Cobrado/Monto total siguen sus magnitudes independientes.
+
+### H. RED → GREEN
+
+- RED PostgreSQL: endpoint real no devolvía capitalRepayment; assertions de
+  política fallaban sobre pagos/desembolsos reales. Durante preparación se
+  corrigieron exclusivamente requests de test para usar campos de revisión de
+  tasa existentes y aprobador distinto; ningún contrato financiero fue cambiado.
+- RED ChromeHeadless: etiqueta/porcentaje conforme a la definición nueva no
+  existían. Ejemplo actual anterior: cobro 32,000 / calendario 120,000 produce
+ 26.666…%; principal 25,000 / original 100,000 debe representar 25%.
+- GREEN: lector oficial reutilizado y proyección/presentación focalizada.
+  Nuevos tests DOM envían respuestas mediante el API service de test y la
+  recarga real del componente; no relajan assertions ni cambios financieros.
+
+### I. Regression Results
+
+| Gate | Resultado ejecutado sobre implementación final |
+| --- | --- |
+| Dashboard unitarios de capital | **6 PASS**, sin DB mock ni cálculo de allocations. |
+| Dashboard capital PostgreSQL | **16/16 PASS**, 15 subcasos+raíz; productores reales, sin skips. |
+| Dashboard runtime no propietario | **43/43 PASS**, dos archivos; loanSnapshot con ACL canónica, FORCE RLS y dueño separado. |
+| Frontend Dashboard | **22/22 PASS**, DOM ChromeHeadless; incluido en suite completa. |
+| P0-1 | **PASS**: 19 raíces dirigidas PostgreSQL + 2 fixtures unitarios de redondeo/FLAT. |
+| P0-2 | **18/18 PASS** del contenedor propio; todos los tests Cash/Payments/receipts/concurrencia también incluidos en PostgreSQL completo. No reutilizar149 como conteo nuevo de una selección no ejecutada separadamente. |
+| P0-3 | **15/15 PASS** del contenedor propio; core/ledger/períodos/posting/closing/SoD/reporting incluidos en PostgreSQL completo. No reutilizar200 como conteo de selección nueva. |
+| P0-4 Financial E2E | **31/31 PASS**, incluido F04-03 físico y regresiones concurrentes. |
+| Loans/lifecycle/Payments/capital/allocations/amortization/reversals | **PASS** en unitarios y PostgreSQL completos; sin editar sus fixtures/assertions. |
+| Collections/reporting/portfolio/RBAC/tenant/branch/portfolio/RLS/Loan SoD/Accounting SoD | **PASS** en suites globales y runtime Dashboard; sin nuevos permisos. |
+| PostgreSQL completo | **903/903 PASS**, 132 archivos, 0 FAIL/0 SKIP en dos ejecuciones completas; la segunda sobre el estado final de código y tests. |
+| Backend completo | Final secuencial **980 PASS,0 FAIL,191 SKIP JUSTIFICADO**:190 raíces PG habilitadas en el runner aparte +1 prueba Dart sin proyecto móvil en esta copia. |
+| Frontend completo | **1218/1218 PASS**, ChromeHeadless. |
+| Typechecks | **PASS** backend, app/spec y comprobación strict de los dos tests nuevos. |
+| Builds | **PASS** backend y frontend production. |
+| Migration integrity | **9/9 PASS** dentro de backend; database/migrations/baseline sin cambios. |
+| Shell syntax / git diff --check | **PASS**. |
+
+Comandos reales: `bash deployment/tests/postgres-complete.test.sh`,
+`bash deployment/tests/dashboard-runtime.test.sh`,
+`npm run test:build` en backend, `npm test -- --watch=false --browsers=ChromeHeadless`
+en frontend; `npm run typecheck`, `npm run typecheck:spec`, `npm run build`
+en cada proyecto (frontend `-- --configuration production`).
+Repetición backend usa exactamente los mismos archivos de `test:build` con
+`node --import tsx --test --test-concurrency=1 test/*.test.ts` y configuración
+sintética del script, sin `.env` ni base instalada. No sumar suites solapadas.
+
+La primera pasada backend bajo carga simultánea dio978 PASS/2 FAIL/191 SKIP:
+las dos assertions temporales de `worker-loop.test.ts`. La repetición completa
+secuencial dio980 PASS/0 FAIL sin cambiar test/worker. Las tres fallas iniciales
+frontend pertenecían a tests nuevos que asignaban el campo sin recorrer la
+actualización de vista: se corrigió el harness usando API service+recarga real,
+sin cambiar producción por esos fallos. Repetición completa 1218 PASS.
+Los tres PDF históricos de Audit14 **no fallaron en este checkout**; no se
+modificó PDF. Warning Angular NG01354 y advertencia pg.query simultánea son
+heredados de otras superficies, no corregidos aquí.
+
+Clusters nuevos, loopback, baseline151 íntegro verificado antes del restore;
+fixture/roles/DB temporales eliminados por trap. Ningún test escribió base
+persistente ni producción. La base local solo recibió SELECT en read-only.
+
+### J. Files Changed
+
+| Archivo | Cambio / motivo | Impacto / evidencia |
+| --- | --- | --- |
+| backend/src/modules/dashboard/dashboard.service.ts | EXTENDIDO: lector canónico sin lock, ratio de presentación, estados | Solo read-model; unit/PG/runtime |
+| frontend/src/app/features/dashboard/models/dashboard.models.ts | EXTENDIDO: DTO aditivo | Typechecks / specs |
+| frontend/src/app/features/dashboard/pages/dashboard.page.ts | CORREGIDO: consume porcentaje y formatter existente | Specs UI |
+| frontend/src/app/features/dashboard/pages/dashboard.page.html | CORREGIDO: label/texto/estados/ARIA, misma barra | DOM / navegación / responsive existentes |
+| frontend/src/app/features/dashboard/pages/dashboard.page.spec.ts | EXTENDIDO: política y estados en DOM, conserva casos existentes | ChromeHeadless |
+| backend/test/dashboard-capital-progress.test.ts | NUEVO: precisión, base inválida/anomalías de presentación | Unit, sin engine financiero |
+| backend/test/postgres-dashboard-capital-progress.test.ts | NUEVO: servicios reales y snapshot oficial | PG / runtime no propietario |
+| deployment/tests/dashboard-runtime.test.sh | EXTENDIDO: ejecuta también nueva evidencia con ACL canónica | Sin cambiar permisos ni infraestructura |
+| backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md | Sección canónica de cierre 14.1 | Conserva evidencia 14 histórica |
+| docs/PROJECT_STATE.md, docs/DECISIONS.md, docs/INVARIANTS.md, docs/TESTING.md, docs/ARCHITECTURE.md | Estado/política/invariante/comandos/DTO actualizados | Sin documento paralelo |
+
+### K. Financial Core
+
+**STATUS: PROTECTED. Financial semantics modified: NO.**
+La comparación de entrada/final comprueba fuentes financieras, migrations y
+pruebas P0 intactas. La proyección nueva no modifica reglas de pagos, cuotas,
+amortización, balances, desembolsos, Caja, Accounting, reversos ni cierres.
+
+### L. Remaining Risks
+
+- P0/P1 del KPI: ninguno demostrado abierto en el alcance probado.
+- P2: evidencia local, no validación de volumen/caché/red en producción.
+  Lector acotado a cinco préstamos; cualquier optimización del core se trata
+  separadamente con autorización apropiada.
+- P3: futuras semánticas de desembolso parcial/capital mutable requerirían
+  contrato propio. No existen en el modelo vigente; no anticiparlas.
+- Business decisions del progreso: definición aprobada aplicada a contratos
+  actuales; no se cambió la semántica de capitalización/workout.
+- Protected changes: ninguno requerido ni autorizado en esta tarea.
+- Known unrelated failures: ningún FAIL en las suites finales ejecutadas.
+  Los fallos temporales iniciales y su repetición están registrados en I;
+  el gate adicional de arquitectura frontend conserva deuda explicit-any
+  documentada por Audit14 y no forma parte de los typechecks ejecutados.
+  No se corrigieron incidentalmente otros dominios.
+- Esto no declara READY FOR PRODUCTION ni autoriza commit/push/tag/deploy.
+
+### Veredicto Audit14.1
+
+**LOAN CAPITAL REPAYMENT PROGRESS FINALIZED**.
+
+Capital confirmado, abonos y reversos respetan la autoridad financiera;
+scopes intactos y PostgreSQL completo PASS. Financial Core PROTECTED, sin
+modificación semántica. Este cierre no declara READY FOR PRODUCTION.

@@ -44,12 +44,12 @@ checkout limpio y su checksum externo; el harness no empaqueta el checkout.
 ```bash
 bash deployment/tests/production-vm-e2e.sh \
   --debian 12 \
-  --package artifacts/algocredito-1.3.12.tar.gz \
+  --package /ruta/paquete.tar.gz \
   --hostname algocredito-debian-12.example.test
 
 bash deployment/tests/production-vm-e2e.sh \
   --debian 13 \
-  --package artifacts/algocredito-1.3.12.tar.gz \
+  --package /ruta/paquete.tar.gz \
   --hostname algocredito-debian-13.example.test
 ```
 
@@ -104,3 +104,75 @@ en un host Linux con QEMU/KVM y conserva el resultado.
 `PASS` en esta tabla significa condición que la ejecución manual del E2E debe
 demostrar. Una release no es publicable si falta la ejecución Debian 12,
 Debian 13 o cualquiera falla.
+
+## Audit16 — Procedimiento de release y recuperación
+
+Estado evaluado el2026-10-10: **NO-GO**, no autorización de producción.
+[Auditoría canónica](../backend/docs/PRODUCTION_READINESS_AUDIT.md) y
+[evidencia resumida](reports/production-readiness-audit.json). Los PASS de
+fixtures/DB no acreditan Debian instalado, recuperación del destino ni
+integraciones externas. Repetir esos controles sobre el candidato final.
+
+Este procedimiento reutiliza los scripts anteriores; no crea otro instalador,
+pipeline o sistema de backup. Responsable por designar: operador de release,
+DBA/recuperación, seguridad y aprobador de negocio. Antes de una operación real
+acordar ventana, responsables, RPO/RTO, criterios de aborto y comunicaciones;
+no existen objetivos numéricos aprobados en esta auditoría.
+
+1. **Preparar y revisar.** Detectar versión/schema del repositorio, del manifiesto
+   y del servidor; revisar el diff completo y autorizar el release commit en una
+   tarea separada. Mantener las pruebas P0 y los cambios previos. Resolver el
+   FAIL de billing y la revisión de dependencias; probar las integraciones que
+   realmente se habilitarán. Un paquete de HEAD anterior no representa el árbol
+   pendiente, aunque lleve la misma versión comercial.
+2. **Construir y distribuir.** Desde el commit limpio revisado:
+   `bash deployment/scripts/package-release.sh --output artifacts`.
+   Conservar paquete, checksum externo, manifiesto y origen confiable. Verificar
+   la firma si existe; nunca usar bypass de limpieza/integridad/compatibilidad.
+   Ejecutar el E2E real Debian12/13 de arriba usando ese paquete. Para el manual,
+   seguir el mismo `install.sh` y gate, sin omitir reboot, rerun ni controles.
+3. **Preflight y respaldo.** En el servidor autorizado, revisar estado con
+   `status.sh`; el updater invoca `preflight.sh --update` con su contexto real.
+   `backup.sh --database` usa el rol backup separado. Comprobar checksum/TOC y
+   ejecutar `restore.sh --test` en un destino desechable autorizado. Asegurar
+   además respaldo de archivos privados/configuración/secretos, cifrado y copia
+   fuera del host según política aprobada. El backup PostgreSQL por sí solo no
+   recupera documentos ni claves. No imprimir credenciales ni probar restore
+   destructivo sobre la base instalada. Para fresh install usar `install.sh`
+   conforme al README y `preflight.sh --install`, no una ruta alternativa.
+4. **Quiesce y actualización.** Para una migración que exige ventana, utilizar
+   el mecanismo existente:
+   `sudo /usr/local/lib/algocredito/update.sh /ruta/paquete.tar.gz --backup --maintenance-window`.
+   Detiene el API durante la migración; coordinar también escritores externos,
+   cron/colas independientes y cualquier segunda instancia antes de continuar.
+   El modo normal no garantiza quiesce de todos esos escritores. Verificar que
+   la ventana y el modo declarado por las migraciones correspondan. El flujo
+   manual equivalente conserva preflight → backup verificado → detención
+   aprobada → `migrate.sh` con rol migrador → verify → activación/reinicio; no
+   ejecutar SQL suelto ni aplicar migraciones con el runtime.
+5. **Arranque y comprobación.** El updater exige health y frontend nuevo antes
+   de finalizar. Ejecutar `verify.sh`, `status.sh` y `production-readiness.sh`
+   sobre la instalación; comprobar servicios, PostgreSQL/runtime, Nginx/TLS,
+   ClamAV, backup/timer, reloj y permisos efectivos. Hacer smoke autenticado de
+   roles/tenant/sucursal/cartera con operaciones sintéticas autorizadas; no
+   repetir un cobro real para probar. Conservar correlation IDs sanitizados.
+6. **Monitorear y abortar.** Revisar errors, readiness, workers/backlog y alertas
+   externas atendidas durante la ventana acordada. Ante fallo, detener nueva
+   actividad financiera y conservar logs/snapshot de diagnóstico. No repetir
+   ciegamente operaciones con resultado desconocido ni activar purge/ajustes.
+7. **Elegir recuperación.** Sin avance de schema, el updater puede rollback
+   automático si sus contratos lo permiten. Con schema avanzado, verificar el
+   rango del manifiesto anterior: no forzar su activación ni inventar un DOWN.
+   Si el anterior no es compatible, decidir roll-forward corregido o restore
+   autorizado con DBA/negocio. Restore necesita considerar operaciones posteriores
+   al backup, archivos y secretos; no borrar historia para que el software viejo
+   arranque. El paquete anterior151 observado no es compatible con152.
+8. **Verificación posterior.** Repetir schema/ledger/checksums/roles, health,
+   controles de aislamiento, respaldos y revisión de eventos financieros según
+   autoridades existentes. Registrar resultado, responsable por rol, tiempos
+   medidos y pendientes. Un FAIL esencial mantiene NO-GO; un servicio opcional
+   solo es NOT APPLICABLE si su deshabilitación está documentada/aprobada.
+
+La ruta manual no omite respaldos, preflight, integridad, salud ni compatibilidad.
+Los comandos con privilegios anteriores son instrucciones para una operación
+futura autorizada; no fueron ejecutados contra producción durante Audit16.

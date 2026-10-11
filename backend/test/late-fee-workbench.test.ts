@@ -30,6 +30,18 @@ test('el banco de condonaciones usa el motor de mora, no su propia fórmula', ()
   assert.doesNotMatch(banco, /lateFeePercent|365|dayCount/);
 });
 
+test('la lectura por lotes agrega pagos y condonaciones una vez por cuota', () => {
+  const lotes = leer('src/modules/loans/late-fee.repository.ts').split(
+    'export async function annotatedInstallmentsByLoan'
+  )[1]?.split('export async function outstandingLateFeesByLoan')[0] ?? '';
+  assert.match(lotes, /WITH selected_installments AS/);
+  assert.match(lotes, /GROUP BY allocation\.tenant_id, allocation\.installment_id/);
+  assert.match(lotes, /GROUP BY item\.tenant_id, item\.installment_id/);
+  assert.match(lotes, /payment\.status = 'CONFIRMED'/);
+  assert.match(lotes, /jsonb_agg\(jsonb_build_object\([\s\S]*ORDER BY payment\.operational_date, allocation\.created_at\)/);
+  assert.doesNotMatch(lotes, /schedulePaymentsJsonSql\('installment'\)/);
+});
+
 test('el detalle del préstamo expone la mora por cuota con el mismo motor', () => {
   assert.match(detalle, /annotateLateFees/);
   /*

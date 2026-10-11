@@ -32,6 +32,7 @@ import type {
   JobPage,
   OperationalAlert,
   OperationalDay,
+  OperationalClosingRound,
   PendingWork,
   ReconciliationPage
 } from '../models/operations.models';
@@ -67,6 +68,11 @@ export class OperationsPage implements OnInit {
   work: PendingWork | null = null;
   findings: ReconciliationPage | null = null;
   day: OperationalDay | null = null;
+  closingRounds: OperationalClosingRound[] | null = null;
+  loadingRounds = false;
+  roundsError = '';
+  hasOlderRounds = false;
+  private roundsRequest = 0;
   jobs: JobPage | null = null;
   alerts: OperationalAlert[] = [];
 
@@ -243,7 +249,12 @@ export class OperationsPage implements OnInit {
   }
 
   loadDay(): void {
+    this.roundsRequest++;
+    this.loadingRounds = false;
     this.day = null;
+    this.closingRounds = null;
+    this.roundsError = '';
+    this.hasOlderRounds = false;
     this.loadingDay = true;
     this.api.operationalDay().pipe(finalize(() => {
       this.loadingDay = false;
@@ -255,6 +266,25 @@ export class OperationsPage implements OnInit {
           error, 'No pudimos cargar el estado del día.'
         );
       }
+    });
+  }
+
+  loadClosingRounds(older = false): void {
+    if (!this.day || this.loadingRounds) return;
+    this.loadingRounds = true;
+    this.roundsError = '';
+    const request = ++this.roundsRequest;
+    const before = older ? this.closingRounds?.at(-1)?.roundNumber : undefined;
+    this.api.closingRounds(this.day.operationalDate, before).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { if (request === this.roundsRequest) { this.loadingRounds = false; this.cdr.detectChanges(); } })
+    ).subscribe({
+      next: rounds => {
+        if (request !== this.roundsRequest) return;
+        this.closingRounds = older ? [...(this.closingRounds ?? []), ...rounds] : rounds;
+        this.hasOlderRounds = rounds.length === 30;
+      },
+      error: error => { if (request === this.roundsRequest) this.roundsError = apiErrorMessage(error, 'No pudimos consultar las rondas de cierre.'); }
     });
   }
 

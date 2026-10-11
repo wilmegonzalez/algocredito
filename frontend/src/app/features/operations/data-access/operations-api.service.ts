@@ -4,6 +4,7 @@ import type {
   JobPage,
   OperationalAlert,
   OperationalDay,
+  OperationalClosingRound,
   PendingWork,
   WorkInbox,
   ReconciliationPage,
@@ -79,6 +80,13 @@ export class OperationsApiService {
   operationalDay(operationalDate?: string) {
     return this.http.get<OperationalDay>(`${this.base}/operational-day`, {
       params: operationalDate ? { operationalDate } : {}
+    });
+  }
+
+  closingRounds(operationalDate: string, beforeRound?: number) {
+    return this.http.get<OperationalClosingRound[]>(`${this.base}/operational-day/history`, {
+      params: { rounds: 'true', operationalDate, limit: '30',
+        ...(beforeRound === undefined ? {} : { beforeRound: String(beforeRound) }) }
     });
   }
 

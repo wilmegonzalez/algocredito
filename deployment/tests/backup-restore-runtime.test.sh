@@ -43,6 +43,18 @@ BEGIN;
 SELECT set_config('app.tenant_id','00000000-0000-4000-8000-000000000001',true);
 INSERT INTO organizations(id,name,slug) VALUES('00000000-0000-4000-8000-000000000001','Restore fixture','restore-fixture');
 INSERT INTO branches(tenant_id,name,code,timezone) VALUES('00000000-0000-4000-8000-000000000001','Restore branch','RESTORE','America/Santo_Domingo');
+-- H15-02: official backup/restore includes multiple immutable snapshots and reopen metadata.
+DO $$ BEGIN
+ IF to_regclass('public.operational_day_closing_rounds') IS NOT NULL THEN
+  INSERT INTO operational_day_closures(tenant_id,operational_date,closed_by,summary)
+   VALUES('00000000-0000-4000-8000-000000000001','2001-12-31','22222222-2222-4222-8222-222222222152',
+    '{"collectedAmounts":[{"currency":"DOP","amount":"100.25"},{"currency":"USD","amount":"9.50"}]}');
+  UPDATE operational_day_closures SET status='REOPENED',reopened_by=closed_by,reopened_at=now(),reopen_reason='Synthetic restore reopening'
+   WHERE tenant_id='00000000-0000-4000-8000-000000000001' AND operational_date='2001-12-31';
+  UPDATE operational_day_closures SET status='CLOSED',reopened_by=NULL,reopened_at=NULL,reopen_reason=NULL,closed_at=now(),summary='{"confirmedPayments":3}'
+   WHERE tenant_id='00000000-0000-4000-8000-000000000001' AND operational_date='2001-12-31';
+ END IF;
+END $$;
 COMMIT;
 SQL
 mkdir -p "$WORK/root/etc/algocredito" "$WORK/root/var/lib/algocredito" "$WORK/bin"

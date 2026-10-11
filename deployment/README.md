@@ -1285,3 +1285,29 @@ la derecha dice dónde vive la corrección para que no vuelva a ocurrir.
   `install.sh`/Ansible, no mediante `update.sh`.
 - Observabilidad centralizada y retención externa de backups dependen del
   entorno operativo.
+
+## Compatibilidad de instalaciones y upgrades — Audit16.3
+
+El flujo existente de `update.sh`/preflight/migrate usa el catálogo versionado
+`database/algocredito_baseline_compatibility.json`. Antes del primer cambio de
+base se rechaza una ruta sin evidencia para el destino del paquete. Se conserva
+la validación de ledger, checksums, mantenimiento, preflights/verifies y runtime.
+El empaquetador de database incorpora el catálogo y el registro de fingerprints;
+una evidencia ausente, alterada o correspondiente a otro destino impide empaquetar.
+
+Para consultar soporte y disponibilidad local sin conectarse:
+
+```bash
+python3 deployment/scripts/lib/baseline-compatibility.py inventory database
+```
+
+Un original con checksum válido puede seguir BLOCKED si su upgrade no fue
+probado. `migrate.sh --diagnose` permite investigar de forma READ ONLY, pero no
+habilita una ruta ni modifica la matriz. No hay modo force ni autorebaseline.
+El camino manual usa el mismo migrador y las mismas guardas.
+
+El catálogo se revisa después de verificar el nuevo destino con las pruebas
+oficiales; no se extiende por asumir compatibilidad numérica. Ver la matriz y
+los límites del addendum Audit16.3 en el informe canónico. Los paquetes locales
+de esta tarea son componentes de diagnóstico con `gitDirty`, no releases
+certificados, y no se publicaron ni activaron.

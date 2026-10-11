@@ -1,0 +1,294 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 152,
+    "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
+    "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+  },
+  "assessedAt": "2026-10-11",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "105": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified"
+    },
+    "106": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified"
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "120": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified"
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No upgrade evidence recorded for this target"
+    },
+    "137": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified"
+    },
+    "140": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "141": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "142": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "143": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "144": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "145": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "146": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "147": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "148": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "149": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "150": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "151": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    },
+    "152": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "152": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence.json",
+  "migrationInventorySha256": "b859e94d49d7f20087aed828e85deb77fc3b09f596b22ec27fa55ae17191aa4d",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh"
+  ]
+}

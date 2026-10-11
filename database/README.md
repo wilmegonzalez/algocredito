@@ -1510,3 +1510,73 @@ SHA-256 sigue fallando.
 
 Las pruebas de upgrade desde esas versiones siguen necesitando el artefacto
 original.
+
+
+## Rondas históricas de cierres — migración152
+
+La autoridad actual de schema/baseline es [PROJECT_STATE](../docs/PROJECT_STATE.md).
+`algocredito_upgrade_152_operational_closing_rounds.sql`, su preflight y verify
+son aditivos: archivo de snapshots confirmados y reaperturas vinculadas, FK
+compuestos/UNIQUE, RLS/FORCE RLS, trigger de captura atómica y guardas append-only.
+`operational_day_closures` conserva estado actual y todas sus fotos anteriores
+existentes se copian exactas como LEGACY/0; ordinal anterior desconocido.
+No reconstruye cierres ya sobrescritos ni recalcula importes. Publicados/listos
+1–151 intactos. Baseline152 generado desde historia y restaurado por flujo canónico;
+el151 anterior se conserva. El backup ignorado puede regenerarse mediante
+el mecanismo existente y sus fingerprints registrados.
+
+Upgrade usa rol migrator; runtime no es owner/SUPERUSER/BYPASSRLS y solo lee
+las nuevas tablas. `runtime-privileges.sql` reaplica ACL tras restore sin
+privilegios. Las únicas inserciones ordinarias de evidencia provienen del
+trigger acotado de la transición existente, con tenant explícito y search_path
+fijo. Backup administrativo de solo lectura no equivale a runtime.
+
+Pruebas desechables:
+
+```sh
+bash deployment/tests/upgrade-151-152.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/migration-matrix.test.sh
+```
+
+Recuperación con backup/restore oficial y verificaciones de contenido/identidad,
+ACL y schema antes de habilitar servicio; código rollback debe ser compatible.
+No DOWN ni borrar rondas posteriores para volver a151. Si hubo confirmaciones
+nuevas en152, conservar respaldo/evidencia 152; restaurar151 no preserva esas
+rondas. No procedimiento de reparación automática ni escrituras en base local.
+[Autorización, evidencia y límites](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation).
+
+## Compatibilidad histórica verificable — Audit16.3
+
+Consulta el inventario sin acceder a una base:
+
+```bash
+python3 deployment/scripts/lib/baseline-compatibility.py inventory database
+```
+
+`algocredito_baseline_compatibility.json` complementa el manifiesto y el registro
+de fingerprints existentes; no sustituye ninguno. Su destino y el digest del
+inventario SQL deben coincidir. `migrate.sh` lo consulta antes de escribir, y
+el empaquetador incluye ambos catálogos. El comando no actualiza evidencia.
+
+Soporte demostrado en Audit16.3: instalación limpia del baseline vigente;
+originales/reconstrucciones equivalentes 140–152 hacia schema 152; historia
+canónica original 1 y ledger 2 hacia 152. Las demás rutas quedan NOT VERIFIED /
+BLOCKED, aunque existan sus originales. Las pruebas de la matriz histórica
+que ejecutan SQL directamente no habilitan por sí solas el upgrade oficial.
+
+105/106 requieren capacidades de generación posteriores;120/137 reconstruidos
+no coinciden en datos iniciales. Sus originales locales tienen integridad
+verificada, pero sus upgrades quedan sin certificar. No se demuestra que sean
+migraciones incompatibles. Los seis sidecars97–102 carecen de registro semántico
+y de binario local verificable. La ausencia de un original en otro checkout o
+release debe consultarse allí: disponibilidad local no promete distribución.
+
+No incorporar backups desconocidos. Para ampliar soporte: recuperar el
+original auténtico verificable o reconstruir con el generador canónico; ejecutar
+upgrade real con datos, rol no propietario y RLS, revisar el catálogo y actualizar
+el informe Audit16.3. No modificar SQL histórico ni fingerprints para aprobar.
+La matriz completa y los resultados están en
+`deployment/reports/baseline-compatibility-evidence.json`.

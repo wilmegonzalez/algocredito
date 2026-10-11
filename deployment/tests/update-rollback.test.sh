@@ -513,9 +513,12 @@ info "systemd failed: aborto temprano y rollback."
 
 PHTTP="$(make_package 1.4.5 139 v145 unhealthy)"
 idhttp="$(app_package_field "$PHTTP" releaseId)"
-must_fail "$PHTTP/deployment/scripts/update.sh"
+# Leave time for three real probes under concurrent test load. Bash SECONDS
+# plus the external command cost can consume a three-second window in only
+# two probes; the production timeout and all retry/rollback assertions stay.
+TEST_HEALTH_TIMEOUT_SECONDS=5 must_fail "$PHTTP/deployment/scripts/update.sh"
 [[ "$(current)" == "$iddelayed" ]] || fail "HTTP no exitoso no restauró el release previo."
-grep -q 'API no alcanzó estado saludable en 3 segundos' "$WORK/out.log" \
+grep -q 'API no alcanzó estado saludable en 5 segundos' "$WORK/out.log" \
   || fail "HTTP 503 no agotó el timeout con fallo."
 [[ "$(grep -c "^curl $idhttp http://127.0.0.1:3000/api/health$" "$CALLS")" -ge 3 ]] \
   || fail "HTTP 503 no se reintentó."

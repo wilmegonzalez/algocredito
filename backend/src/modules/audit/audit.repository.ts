@@ -283,54 +283,53 @@ export async function findAuditLogs(
   const resumenParametros = [
     tenantId, actorId, branchId || null, [...allowedSections], portfolioUserId
   ];
-  const summaryResult = await client.query(
-    `SELECT COUNT(*)::int AS total,
-            COUNT(*) FILTER (
-              WHERE a.created_at >= CURRENT_TIMESTAMP - interval '24 hours'
-            )::int AS "last24Hours",
-            COUNT(*) FILTER (
-              WHERE a.action IN (${AUDIT_ACCESS_ACTIONS.map((item) => `'${item}'`).join(', ')})
-            )::int AS "accessEvents",
-            COUNT(*) FILTER (
-              WHERE a.action IN (${AUDIT_SECURITY_ACTIONS.map((item) => `'${item}'`).join(', ')})
-            )::int AS "securityEvents",
-            COUNT(*) FILTER (
-              WHERE (${auditSectionExpressionSql('a')}) = 'INTERNAL'
-            )::int AS "internalEvents",
-            COUNT(*) FILTER (
-              WHERE (${auditSectionExpressionSql('a')}) = 'SECURITY'
-            )::int AS "securitySectionEvents",
-            COUNT(*) FILTER (
-              WHERE (${auditSectionExpressionSql('a')}) = 'ADMIN'
-            )::int AS "adminEvents",
-            COUNT(*) FILTER (
-              WHERE (${auditSectionExpressionSql('a')}) = 'SYSTEM'
-            )::int AS "systemEvents"
-     FROM audit_logs a
-     WHERE ${resumenFiltros}`,
-    resumenParametros
-  );
   /*
    * Las listas de acciones, módulos y sucursales se calculan dentro de la
    * sección elegida. Ofrecer acciones de otra sección llenaba el desplegable
-   * de opciones que siempre devolvían cero resultados.
+   * de opciones que siempre devolvían cero resultados. El mismo conjunto
+   * visible alimenta el resumen y las opciones para evitar repetir cuatro
+   * recorridos de audit_logs dentro de la misma petición.
    */
-  const opcionesFiltros = `${resumenFiltros}
-    AND ($6::text = '' OR (${auditSectionExpressionSql('a')}) = $6::text)`;
-  const opcionesParametros = [...resumenParametros, query.section];
-  const actionsResult = await client.query(
-    `SELECT DISTINCT a.action
-     FROM audit_logs a
-     WHERE ${opcionesFiltros}
-     ORDER BY a.action`,
-    opcionesParametros
-  );
-  const entityTypesResult = await client.query(
-    `SELECT DISTINCT a.entity_type AS "entityType"
-     FROM audit_logs a
-     WHERE ${opcionesFiltros}
-     ORDER BY a.entity_type`,
-    opcionesParametros
+  const summaryOptionsResult = await client.query(
+    `WITH visible AS MATERIALIZED (
+       SELECT a.action, a.entity_type, a.branch_id, a.created_at,
+              ${auditSectionExpressionSql('a')} AS section
+       FROM audit_logs a
+       WHERE ${resumenFiltros}
+     ), summary AS (
+       SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (
+                WHERE created_at >= CURRENT_TIMESTAMP - interval '24 hours'
+              )::int AS "last24Hours",
+              COUNT(*) FILTER (
+                WHERE action IN (${AUDIT_ACCESS_ACTIONS.map((item) => `'${item}'`).join(', ')})
+              )::int AS "accessEvents",
+              COUNT(*) FILTER (
+                WHERE action IN (${AUDIT_SECURITY_ACTIONS.map((item) => `'${item}'`).join(', ')})
+              )::int AS "securityEvents",
+              COUNT(*) FILTER (WHERE section = 'INTERNAL')::int AS "internalEvents",
+              COUNT(*) FILTER (WHERE section = 'SECURITY')::int AS "securitySectionEvents",
+              COUNT(*) FILTER (WHERE section = 'ADMIN')::int AS "adminEvents",
+              COUNT(*) FILTER (WHERE section = 'SYSTEM')::int AS "systemEvents"
+       FROM visible
+     ), selected AS (
+       SELECT * FROM visible
+       WHERE ($6::text = '' OR section = $6::text)
+     )
+     SELECT summary.*,
+       (SELECT COALESCE(json_agg(value ORDER BY value), '[]'::json)
+          FROM (SELECT DISTINCT action AS value FROM selected) actions) AS actions,
+       (SELECT COALESCE(json_agg(value ORDER BY value), '[]'::json)
+          FROM (SELECT DISTINCT entity_type AS value FROM selected) entities) AS "entityTypes",
+       (SELECT COALESCE(json_agg(json_build_object('id', branch.id, 'name', branch.name)
+                                  ORDER BY branch.name), '[]'::json)
+          FROM (
+            SELECT DISTINCT branch_id FROM selected WHERE branch_id IS NOT NULL
+          ) selected_branches
+          JOIN branches branch ON branch.tenant_id = $1 AND branch.id = selected_branches.branch_id
+       ) AS branches
+     FROM summary`,
+    [...resumenParametros, query.section]
   );
   const actorsResult = await client.query(
     `SELECT u.id, u.name, u.email
@@ -345,17 +344,8 @@ export async function findAuditLogs(
      ORDER BY u.name`,
     [tenantId, branchId || null, [...allowedSections], portfolioUserId]
   );
-  const branchesResult = await client.query(
-    `SELECT branch.id, branch.name
-     FROM audit_logs a
-     JOIN branches branch
-       ON branch.tenant_id = a.tenant_id AND branch.id = a.branch_id
-     WHERE ${opcionesFiltros}
-     GROUP BY branch.id, branch.name
-     ORDER BY branch.name`,
-    opcionesParametros
-  );
   const total = Number(countResult.rows[0]?.total ?? 0);
+  const summaryOptions = summaryOptionsResult.rows[0];
   return {
     items: itemsResult.rows,
     pagination: {
@@ -364,14 +354,23 @@ export async function findAuditLogs(
       total,
       totalPages: Math.max(1, Math.ceil(total / query.limit))
     },
-    summary: summaryResult.rows[0],
+    summary: {
+      total: summaryOptions.total,
+      last24Hours: summaryOptions.last24Hours,
+      accessEvents: summaryOptions.accessEvents,
+      securityEvents: summaryOptions.securityEvents,
+      internalEvents: summaryOptions.internalEvents,
+      securitySectionEvents: summaryOptions.securitySectionEvents,
+      adminEvents: summaryOptions.adminEvents,
+      systemEvents: summaryOptions.systemEvents
+    },
     sections: allowedSections,
     options: {
-      actions: actionsResult.rows.map((row) => row.action),
-      entityTypes: entityTypesResult.rows.map((row) => row.entityType),
+      actions: summaryOptions.actions,
+      entityTypes: summaryOptions.entityTypes,
       results: ['SUCCESS', 'DENIED'],
       actors: actorsResult.rows,
-      branches: branchesResult.rows
+      branches: summaryOptions.branches
     }
   };
 }

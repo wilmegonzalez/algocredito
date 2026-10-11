@@ -201,3 +201,20 @@ scripts, flags de desbloqueo, archivos read-only, bloqueos CI ni release gates.
 Los controles existentes de integridad de migraciones, checksums del paquete,
 árbol limpio para empaquetar y seguridad de deployment se mantienen intactos;
 son controles distintos de este baseline documental.
+
+
+## Extensión autorizada — Audit15.2 / H15-02 (2026-10-10)
+
+La instrucción humana directa de Audit15.2 autoriza únicamente persistencia
+histórica de cierres, rondas inmutables, metadata de reapertura, lecturas y
+trazabilidad. La nueva migration aditiva conserva la autoridad operacional;
+no modifica fórmulas, posting, pagos, allocations ni saldos. Nuevos paths se
+registran en el inventario; el corte original de arriba permanece histórico.
+
+La inmutabilidad de snapshots confirmados es una regla del dato requerida por
+H15-02, distinta de congelar source o introducir hashes/CI/flags de unseal.
+No nuevos bloqueos técnicos de la protección documental. La recertificación,
+RED/GREEN, ejecución financiera y límites de historia están en el
+[informe canónicoX](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation)
+y el estado actual en PROJECT_STATE. No inventar releaseCommit ni certificación
+productiva; no modificación de DB persistente ni commit/push/tag/deploy.

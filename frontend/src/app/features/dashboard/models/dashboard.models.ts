@@ -38,6 +38,13 @@ export interface DashboardRecentLoan {
   currency: string;
   clientName: string;
   amountPaid: number;
+  /** Additive Dashboard contract; amounts are canonical decimal strings. */
+  capitalRepayment: {
+    originalPrincipal: string | null;
+    amortizedPrincipal: string | null;
+    percentage: number | null;
+    state: 'AVAILABLE' | 'UNDISBURSED' | 'INVALID_BASE' | 'INCONSISTENT';
+  };
 }
 
 export interface DashboardData {

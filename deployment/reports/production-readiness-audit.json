@@ -1,0 +1,1104 @@
+{
+  "audit": "AUDIT 16 — PRODUCTION READINESS",
+  "assessedAtUtc": "2026-10-10T19:54:54.283637+00:00",
+  "verdict": "NO-GO",
+  "regressionGate": "FAIL",
+  "baseline": {
+    "productVersion": "1.3.19",
+    "commit": "43a17b399fb0cd71be1617f0166eaaf4b2d770c4",
+    "branch": "main",
+    "repositorySchema": 152,
+    "localPersistentSchema": 152,
+    "localDatabaseInspection": "READ ONLY;152 ledger rows;zero checksum mismatches",
+    "headAndExistingPackageSchema": 151,
+    "entryPendingPaths": 44,
+    "runtime": {
+      "node": "v24.18.0",
+      "npm": "11.16.0",
+      "postgresql": "17.11",
+      "host": "macOS27.0.1 arm64"
+    }
+  },
+  "financialCore": {
+    "status": "PROTECTED",
+    "semanticsModified": false,
+    "sourceOrSqlChangedByAudit": false,
+    "p0TestsModified": false,
+    "migrationsCreated": 0,
+    "persistentDatabaseWrites": false
+  },
+  "suites": {
+    "postgresql": {
+      "status": "PASS",
+      "pass": 947,
+      "fail": 0,
+      "skip": 0,
+      "seconds": 426.361,
+      "command": "bash deployment/tests/postgres-complete.test.sh"
+    },
+    "backend": {
+      "status": "PASS",
+      "pass": 982,
+      "fail": 0,
+      "skip": 193,
+      "skipReason": "192 PostgreSQL roots run separately;1 Dart project absent",
+      "finalRun": "backend-final.log",
+      "seconds": 43.027
+    },
+    "frontend": {
+      "status": "PASS",
+      "pass": 1224,
+      "finalRun": "frontend-final.log"
+    },
+    "financialE2E": {
+      "status": "PASS",
+      "pass": 31,
+      "includedIn": "PostgreSQL full; P0-1/P0-2/P0-3 suites intact and PASS"
+    },
+    "browserMfaPasskeys": {
+      "status": "PASS",
+      "pass": 4,
+      "realAccessExpiryWaitSeconds": 305,
+      "authenticators": "virtual Chromium UV USB and platform;not physical YubiKey"
+    },
+    "billingBrowser": {
+      "status": "FAIL",
+      "fail": 1,
+      "notRun": 30,
+      "phase": "dialog not visible after payment-session201;cause not isolated"
+    },
+    "typechecksAndBuilds": [
+      {
+        "test": "backend-typecheck",
+        "exit": 0,
+        "seconds": 6.74
+      },
+      {
+        "test": "backend-build",
+        "exit": 0,
+        "seconds": 5.63
+      },
+      {
+        "test": "frontend-typecheck",
+        "exit": 0,
+        "seconds": 2.19
+      },
+      {
+        "test": "frontend-spec-typecheck",
+        "exit": 0,
+        "seconds": 3.12
+      },
+      {
+        "test": "frontend-build",
+        "exit": 0,
+        "seconds": 25.49
+      }
+    ],
+    "migrationIntegrity": {
+      "status": "PASS",
+      "pass": 11
+    }
+  },
+  "deploymentExecutions": [
+    {
+      "test": "dashboard-runtime",
+      "exit": 0,
+      "seconds": 11.54,
+      "phase": "initial",
+      "command": "bash deployment/tests/dashboard-runtime.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "upgrade-151-152",
+      "exit": 0,
+      "seconds": 4.85,
+      "phase": "initial",
+      "command": "bash deployment/tests/upgrade-151-152.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "fresh-install",
+      "exit": 0,
+      "seconds": 2.63,
+      "phase": "initial",
+      "command": "bash deployment/tests/fresh-install.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "migrate-empty-database",
+      "exit": 0,
+      "seconds": 28.91,
+      "phase": "initial",
+      "command": "bash deployment/tests/migrate-empty-database.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "backup-restore-runtime",
+      "exit": 0,
+      "seconds": 10.88,
+      "phase": "initial",
+      "command": "bash deployment/tests/backup-restore-runtime.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "accounting-role-access",
+      "exit": 0,
+      "seconds": 7.87,
+      "phase": "initial",
+      "command": "bash deployment/tests/accounting-role-access.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "payment-runtime-permissions",
+      "exit": 0,
+      "seconds": 6.07,
+      "phase": "initial",
+      "command": "bash deployment/tests/payment-runtime-permissions.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "backup-role-access",
+      "exit": 0,
+      "seconds": 2.91,
+      "phase": "initial",
+      "command": "bash deployment/tests/backup-role-access.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "deployment-contract",
+      "exit": 0,
+      "seconds": 27.46,
+      "phase": "initial",
+      "command": "bash deployment/tests/deployment-contract.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "production-readiness-contract",
+      "exit": 0,
+      "seconds": 0.25,
+      "phase": "initial",
+      "command": "bash deployment/tests/production-readiness-contract.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "release-integrity",
+      "exit": 0,
+      "seconds": 1.94,
+      "phase": "initial",
+      "command": "bash deployment/tests/release-integrity.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "artifact-hygiene",
+      "exit": 0,
+      "seconds": 0.66,
+      "phase": "initial",
+      "command": "bash deployment/tests/artifact-hygiene.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "build-artifact",
+      "exit": 0,
+      "seconds": 6.6,
+      "phase": "initial",
+      "command": "bash deployment/tests/build-artifact.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "install-package",
+      "exit": 0,
+      "seconds": 13.71,
+      "phase": "initial",
+      "command": "bash deployment/tests/install-package.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "update-rollback",
+      "exit": 1,
+      "seconds": 44.58,
+      "phase": "initial",
+      "command": "bash deployment/tests/update-rollback.test.sh",
+      "status": "FAIL"
+    },
+    {
+      "test": "nginx-render",
+      "exit": 0,
+      "seconds": 0.05,
+      "phase": "initial",
+      "command": "bash deployment/tests/nginx-render.test.sh",
+      "status": "SKIP JUSTIFIED",
+      "reason": "Jinja2 absent; initial exit zero is not PASS"
+    },
+    {
+      "test": "nginx-operational",
+      "exit": 0,
+      "seconds": 0.04,
+      "phase": "initial",
+      "command": "bash deployment/tests/nginx-operational.test.sh",
+      "status": "SKIP JUSTIFIED",
+      "reason": "Jinja2 absent; initial exit zero is not PASS"
+    },
+    {
+      "test": "migration-observability",
+      "exit": 0,
+      "seconds": 0.82,
+      "phase": "initial",
+      "command": "bash deployment/tests/migration-observability.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "migration-matrix",
+      "exit": 0,
+      "seconds": 145.32,
+      "phase": "initial",
+      "command": "bash deployment/tests/migration-matrix.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "health-contract",
+      "exit": 0,
+      "seconds": 0.7,
+      "phase": "initial",
+      "command": "bash deployment/tests/health-contract.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "restore-determinism",
+      "exit": 0,
+      "seconds": 2.66,
+      "phase": "initial",
+      "command": "bash deployment/tests/restore-determinism.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "restore-credentials",
+      "exit": 0,
+      "seconds": 2.58,
+      "phase": "initial",
+      "command": "bash deployment/tests/restore-credentials.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "restore-extensions",
+      "exit": 0,
+      "seconds": 27.97,
+      "phase": "initial",
+      "command": "bash deployment/tests/restore-extensions.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "verify-readonly",
+      "exit": 0,
+      "seconds": 3.27,
+      "phase": "initial",
+      "command": "bash deployment/tests/verify-readonly.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "upgrade-001-current",
+      "exit": 0,
+      "seconds": 80.68,
+      "phase": "initial",
+      "command": "bash deployment/tests/upgrade-001-current.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "clean-install-backup",
+      "exit": 0,
+      "seconds": 0.52,
+      "phase": "initial",
+      "command": "bash deployment/tests/clean-install-backup.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "operational-day-serialization",
+      "exit": 1,
+      "seconds": 3.46,
+      "phase": "initial",
+      "command": "bash deployment/tests/operational-day-serialization.test.sh",
+      "status": "FAIL"
+    },
+    {
+      "test": "install-flow",
+      "exit": 0,
+      "seconds": 24.99,
+      "phase": "initial",
+      "command": "bash deployment/tests/install-flow.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "install-state-machine",
+      "exit": 0,
+      "seconds": 0.67,
+      "phase": "initial",
+      "command": "bash deployment/tests/install-state-machine.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "clean-debian-bootstrap",
+      "exit": 0,
+      "seconds": 5.13,
+      "phase": "initial",
+      "command": "bash deployment/tests/clean-debian-bootstrap.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "remote-database",
+      "exit": 0,
+      "seconds": 1.45,
+      "phase": "initial",
+      "command": "bash deployment/tests/remote-database.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "postgresql-preload-order",
+      "exit": 0,
+      "seconds": 5.16,
+      "phase": "initial",
+      "command": "bash deployment/tests/postgresql-preload-order.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "locale-and-stderr",
+      "exit": 0,
+      "seconds": 0.98,
+      "phase": "initial",
+      "command": "bash deployment/tests/locale-and-stderr.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "billing-local-e2e",
+      "exit": 1,
+      "seconds": 90.08,
+      "phase": "initial",
+      "command": "bash deployment/tests/billing-local-e2e.test.sh",
+      "status": "FAIL"
+    },
+    {
+      "test": "passkeys-browser",
+      "exit": 0,
+      "seconds": 373.7,
+      "phase": "initial",
+      "command": "bash deployment/tests/passkeys-browser.test.sh",
+      "status": "PASS"
+    },
+    {
+      "test": "operational-day-serialization",
+      "phase": "final",
+      "exit": 0,
+      "status": "PASS",
+      "command": "bash deployment/tests/operational-day-serialization.test.sh",
+      "note": "historical149 barriers retained; current152 HTTP4/4",
+      "evidence": "operational-day-final.log"
+    },
+    {
+      "test": "update-rollback",
+      "phase": "final",
+      "exit": 0,
+      "status": "PASS",
+      "command": "bash deployment/tests/update-rollback.test.sh",
+      "note": "fixture503 five second margin, all assertions retained",
+      "evidence": "update-rollback-final.log"
+    },
+    {
+      "test": "update-rollback",
+      "phase": "final",
+      "exit": 0,
+      "status": "PASS",
+      "command": "bash deployment/tests/update-rollback.test.sh",
+      "note": "full independent repeat",
+      "evidence": "update-rollback-repeat.log"
+    },
+    {
+      "test": "nginx-render",
+      "phase": "final",
+      "exit": 0,
+      "status": "PASS",
+      "command": "bash deployment/tests/nginx-render.test.sh",
+      "note": "real Jinja2 temporary venv",
+      "evidence": "nginx-render-final.log"
+    },
+    {
+      "test": "nginx-operational",
+      "phase": "final",
+      "exit": 0,
+      "status": "PASS",
+      "command": "bash deployment/tests/nginx-operational.test.sh",
+      "note": "real nginx TLS/HTTP temporary venv",
+      "evidence": "nginx-operational-final.log"
+    },
+    {
+      "test": "billing-local-e2e",
+      "phase": "final",
+      "exit": 1,
+      "status": "FAIL",
+      "command": "bash deployment/tests/billing-local-e2e.test.sh",
+      "note": "1 failed / 30 not run; dialog absent after payment-session201",
+      "evidence": "billing-local-ui-final.log"
+    },
+    {
+      "test": "deployment-contract",
+      "phase": "final",
+      "command": "bash deployment/tests/deployment-contract.test.sh",
+      "exit": 0,
+      "status": "PASS",
+      "evidence": "deployment-contract-final.log"
+    },
+    {
+      "test": "production-readiness-contract",
+      "phase": "final",
+      "command": "bash deployment/tests/production-readiness-contract.test.sh",
+      "exit": 0,
+      "status": "PASS",
+      "evidence": "production-readiness-contract-final.log"
+    }
+  ],
+  "package": {
+    "status": "BLOCKED",
+    "reason": "dirty checkout rejected by canonical packager;no bypass",
+    "existingIntegrity": "PASS",
+    "existingIsCurrentCandidate": false,
+    "diagnosticComponents": [
+      {
+        "component": "database",
+        "exit": 0,
+        "seconds": 1.8
+      },
+      {
+        "component": "deployment",
+        "exit": 0,
+        "seconds": 0.58
+      },
+      {
+        "component": "backend",
+        "exit": 0,
+        "seconds": 27.57
+      },
+      {
+        "component": "frontend",
+        "exit": 0,
+        "seconds": 66.81
+      }
+    ],
+    "scope": "entry snapshot before test/docs corrections;runtime source identical at final;not full release"
+  },
+  "debian": [
+    {
+      "debian": 12,
+      "exit": 69,
+      "output": "Paquete 1.3.19-eb8702a66611 íntegro:\n  total:       5483 archivos\n  runtime:     5389 archivos\n  deployment/plataforma: 90 archivos\n  otros:       4 archivos\nFalta herramienta host: cloud-localds"
+    },
+    {
+      "debian": 13,
+      "exit": 69,
+      "output": "Paquete 1.3.19-eb8702a66611 íntegro:\n  total:       5483 archivos\n  runtime:     5389 archivos\n  deployment/plataforma: 90 archivos\n  otros:       4 archivos\nFalta herramienta host: cloud-localds"
+    }
+  ],
+  "debianStatus": "BLOCKED before VM boot: cloud-localds absent;trusted keyring also unavailable",
+  "backupRestore": {
+    "status": "PASS synthetic isolated",
+    "officialScripts": [
+      "backup.sh --database",
+      "restore.sh --test"
+    ],
+    "schema": 152,
+    "tables": 216,
+    "runtimeNonOwner": true,
+    "sealUtc": "2026-10-10T19:34:46Z",
+    "operationalRecovery": "BLOCKED:no target backup/files/secrets or approved RPO/RTO"
+  },
+  "nginx": {
+    "status": "PASS real loopback TLS/HTTP",
+    "layouts": [
+      "combined",
+      "split"
+    ],
+    "duplicateHeaders": false,
+    "productionTarget": "NOT TESTED",
+    "headers": {
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "X-Frame-Options": "DENY",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+    }
+  },
+  "historicalBaselineReconstruction": [
+    {
+      "schema": 152,
+      "exit": 0,
+      "seconds": 19.12
+    },
+    {
+      "schema": 151,
+      "exit": 0,
+      "seconds": 21.77
+    },
+    {
+      "schema": 140,
+      "exit": 0,
+      "seconds": 22.18
+    },
+    {
+      "schema": 120,
+      "exit": 1,
+      "seconds": 23.04
+    },
+    {
+      "schema": 137,
+      "exit": 1,
+      "seconds": 27.03
+    },
+    {
+      "schema": 105,
+      "exit": 1,
+      "seconds": 15.67
+    },
+    {
+      "schema": 106,
+      "exit": 1,
+      "seconds": 11.89
+    },
+    {
+      "schema": 141,
+      "exit": 0,
+      "seconds": 15.17
+    },
+    {
+      "schema": 142,
+      "exit": 0,
+      "seconds": 15.06
+    },
+    {
+      "schema": 143,
+      "exit": 0,
+      "seconds": 14.81
+    },
+    {
+      "schema": 144,
+      "exit": 0,
+      "seconds": 15.6
+    },
+    {
+      "schema": 145,
+      "exit": 0,
+      "seconds": 15.46
+    },
+    {
+      "schema": 146,
+      "exit": 0,
+      "seconds": 15.99
+    },
+    {
+      "schema": 147,
+      "exit": 0,
+      "seconds": 15.52
+    },
+    {
+      "schema": 148,
+      "exit": 0,
+      "seconds": 15.67
+    },
+    {
+      "schema": 149,
+      "exit": 0,
+      "seconds": 15.26
+    },
+    {
+      "schema": 150,
+      "exit": 0,
+      "seconds": 15.43
+    }
+  ],
+  "performance": {
+    "scope": "canonical handlers/read repositories with nonowner runtime in disposable PostgreSQL;not full HTTP/auth or production capacity",
+    "datasets": [
+      {
+        "measuredAt": "2026-10-10T19:35:18.968Z",
+        "volume": {
+          "clientes": 500,
+          "prestamos": 600,
+          "cuotas": 7200,
+          "pagos": 3360,
+          "distribuciones": 3360,
+          "auditoria": 10081
+        },
+        "iterations": 8,
+        "serial": [
+          {
+            "name": "clientes: listado página 1",
+            "p50": 6.218333,
+            "p95": 8.624833,
+            "p99": 8.624833,
+            "max": 8.624833
+          },
+          {
+            "name": "clientes: búsqueda por nombre",
+            "p50": 5.075708,
+            "p95": 6.503833,
+            "p99": 6.503833,
+            "max": 6.503833
+          },
+          {
+            "name": "clientes: ficha",
+            "p50": 3.53375,
+            "p95": 4.788542,
+            "p99": 4.788542,
+            "max": 4.788542
+          },
+          {
+            "name": "préstamos: listado página 1",
+            "p50": 3.447667,
+            "p95": 5.297666,
+            "p99": 5.297666,
+            "max": 5.297666
+          },
+          {
+            "name": "préstamos: listado página 40",
+            "p50": 8.113958,
+            "p95": 10.066083,
+            "p99": 10.066083,
+            "max": 10.066083
+          },
+          {
+            "name": "préstamos: búsqueda por número",
+            "p50": 4.111125,
+            "p95": 5.519834,
+            "p99": 5.519834,
+            "max": 5.519834
+          },
+          {
+            "name": "préstamos: ficha 360°",
+            "p50": 6.7845,
+            "p95": 8.563542,
+            "p99": 8.563542,
+            "max": 8.563542
+          },
+          {
+            "name": "pagos: listado página 1",
+            "p50": 14.048541,
+            "p95": 15.555792,
+            "p99": 15.555792,
+            "max": 15.555792
+          },
+          {
+            "name": "pagos: cuota exigible",
+            "p50": 4.333167,
+            "p95": 5.142375,
+            "p99": 5.142375,
+            "max": 5.142375
+          },
+          {
+            "name": "pagos: previsualización",
+            "p50": 4.171959,
+            "p95": 5.31825,
+            "p99": 5.31825,
+            "max": 5.31825
+          },
+          {
+            "name": "cobranza: cartera en mora página 1",
+            "p50": 12.865125,
+            "p95": 15.177834,
+            "p99": 15.177834,
+            "max": 15.177834
+          },
+          {
+            "name": "cobranza: resumen diario",
+            "p50": 6.666584,
+            "p95": 8.563208,
+            "p99": 8.563208,
+            "max": 8.563208
+          },
+          {
+            "name": "cobranza: banco de mora",
+            "p50": 47.623916,
+            "p95": 51.917875,
+            "p99": 51.917875,
+            "max": 51.917875
+          },
+          {
+            "name": "panel: dashboard",
+            "p50": 27.336584,
+            "p95": 38.817791,
+            "p99": 38.817791,
+            "max": 38.817791
+          },
+          {
+            "name": "panel: contadores de trabajo",
+            "p50": 4.628583,
+            "p95": 7.019917,
+            "p99": 7.019917,
+            "max": 7.019917
+          },
+          {
+            "name": "tareas: resumen",
+            "p50": 14.042042,
+            "p95": 17.440125,
+            "p99": 17.440125,
+            "max": 17.440125
+          },
+          {
+            "name": "tareas: listado",
+            "p50": 12.607125,
+            "p95": 17.657583,
+            "p99": 17.657583,
+            "max": 17.657583
+          },
+          {
+            "name": "bandeja: cuotas vencidas",
+            "p50": 2.192416,
+            "p95": 4.698083,
+            "p99": 4.698083,
+            "max": 4.698083
+          },
+          {
+            "name": "búsqueda global",
+            "p50": 16.619833,
+            "p95": 22.678084,
+            "p99": 22.678084,
+            "max": 22.678084
+          },
+          {
+            "name": "auditoría: listado",
+            "p50": 140.129167,
+            "p95": 148.680208,
+            "p99": 148.680208,
+            "max": 148.680208
+          },
+          {
+            "name": "cartera: resumen de antigüedad",
+            "p50": 66.316083,
+            "p95": 79.303125,
+            "p99": 79.303125,
+            "max": 79.303125
+          },
+          {
+            "name": "cartera: préstamos por tramo",
+            "p50": 95.776083,
+            "p95": 102.053584,
+            "p99": 102.053584,
+            "max": 102.053584
+          },
+          {
+            "name": "reportes: resumen",
+            "p50": 31.77075,
+            "p95": 37.761708,
+            "p99": 37.761708,
+            "max": 37.761708
+          }
+        ],
+        "concurrent": {
+          "concurrency": 4,
+          "seconds": 3.138,
+          "requests": 262,
+          "errors": 0,
+          "requestsPerSecond": 83.49267049075844,
+          "p50": 18.790167,
+          "p95": 162.266625,
+          "p99": 482.781792
+        },
+        "database": {
+          "before": {
+            "connections": 1,
+            "deadlocks": "0",
+            "temp_files": "0",
+            "temp_bytes": "0",
+            "cache_hit_percent": "99.98"
+          },
+          "after": {
+            "connections": 4,
+            "deadlocks": "0",
+            "temp_files": "0",
+            "temp_bytes": "0",
+            "cache_hit_percent": "99.98"
+          }
+        }
+      },
+      {
+        "measuredAt": "2026-10-10T19:36:31.046Z",
+        "volume": {
+          "clientes": 5000,
+          "prestamos": 6000,
+          "cuotas": 72000,
+          "pagos": 33600,
+          "distribuciones": 33600,
+          "auditoria": 100801
+        },
+        "iterations": 8,
+        "serial": [
+          {
+            "name": "clientes: listado página 1",
+            "p50": 12.626958,
+            "p95": 15.8555,
+            "p99": 15.8555,
+            "max": 15.8555
+          },
+          {
+            "name": "clientes: búsqueda por nombre",
+            "p50": 22.451084,
+            "p95": 30.868958,
+            "p99": 30.868958,
+            "max": 30.868958
+          },
+          {
+            "name": "clientes: ficha",
+            "p50": 3.83825,
+            "p95": 5.494375,
+            "p99": 5.494375,
+            "max": 5.494375
+          },
+          {
+            "name": "préstamos: listado página 1",
+            "p50": 8.704334,
+            "p95": 11.76975,
+            "p99": 11.76975,
+            "max": 11.76975
+          },
+          {
+            "name": "préstamos: listado página 40",
+            "p50": 18.871,
+            "p95": 29.564625,
+            "p99": 29.564625,
+            "max": 29.564625
+          },
+          {
+            "name": "préstamos: búsqueda por número",
+            "p50": 16.953042,
+            "p95": 20.793875,
+            "p99": 20.793875,
+            "max": 20.793875
+          },
+          {
+            "name": "préstamos: ficha 360°",
+            "p50": 8.74675,
+            "p95": 26.234291,
+            "p99": 26.234291,
+            "max": 26.234291
+          },
+          {
+            "name": "pagos: listado página 1",
+            "p50": 35.841083,
+            "p95": 59.442416,
+            "p99": 59.442416,
+            "max": 59.442416
+          },
+          {
+            "name": "pagos: cuota exigible",
+            "p50": 3.50775,
+            "p95": 5.124167,
+            "p99": 5.124167,
+            "max": 5.124167
+          },
+          {
+            "name": "pagos: previsualización",
+            "p50": 4.279042,
+            "p95": 6.549375,
+            "p99": 6.549375,
+            "max": 6.549375
+          },
+          {
+            "name": "cobranza: cartera en mora página 1",
+            "p50": 68.200625,
+            "p95": 165.546083,
+            "p99": 165.546083,
+            "max": 165.546083
+          },
+          {
+            "name": "cobranza: resumen diario",
+            "p50": 114.349459,
+            "p95": 156.496583,
+            "p99": 156.496583,
+            "max": 156.496583
+          },
+          {
+            "name": "cobranza: banco de mora",
+            "p50": 593.42175,
+            "p95": 779.055125,
+            "p99": 779.055125,
+            "max": 779.055125
+          },
+          {
+            "name": "panel: dashboard",
+            "p50": 66.223875,
+            "p95": 73.591583,
+            "p99": 73.591583,
+            "max": 73.591583
+          },
+          {
+            "name": "panel: contadores de trabajo",
+            "p50": 20.822708,
+            "p95": 21.621625,
+            "p99": 21.621625,
+            "max": 21.621625
+          },
+          {
+            "name": "tareas: resumen",
+            "p50": 16.087042,
+            "p95": 16.8015,
+            "p99": 16.8015,
+            "max": 16.8015
+          },
+          {
+            "name": "tareas: listado",
+            "p50": 14.292458,
+            "p95": 18.961125,
+            "p99": 18.961125,
+            "max": 18.961125
+          },
+          {
+            "name": "bandeja: cuotas vencidas",
+            "p50": 1.604041,
+            "p95": 1.9055,
+            "p99": 1.9055,
+            "max": 1.9055
+          },
+          {
+            "name": "búsqueda global",
+            "p50": 121.742709,
+            "p95": 335.291584,
+            "p99": 335.291584,
+            "max": 335.291584
+          },
+          {
+            "name": "auditoría: listado",
+            "p50": 732.179667,
+            "p95": 845.909125,
+            "p99": 845.909125,
+            "max": 845.909125
+          },
+          {
+            "name": "cartera: resumen de antigüedad",
+            "p50": 291.527625,
+            "p95": 306.554625,
+            "p99": 306.554625,
+            "max": 306.554625
+          },
+          {
+            "name": "cartera: préstamos por tramo",
+            "p50": 299.305792,
+            "p95": 337.740209,
+            "p99": 337.740209,
+            "max": 337.740209
+          },
+          {
+            "name": "reportes: resumen",
+            "p50": 199.215958,
+            "p95": 207.237167,
+            "p99": 207.237167,
+            "max": 207.237167
+          }
+        ],
+        "concurrent": {
+          "concurrency": 4,
+          "seconds": 3.066,
+          "requests": 78,
+          "errors": 0,
+          "requestsPerSecond": 25.44031311154599,
+          "p50": 20.130625,
+          "p95": 1157.45925,
+          "p99": 1174.573708
+        },
+        "database": {
+          "before": {
+            "connections": 1,
+            "deadlocks": "0",
+            "temp_files": "20",
+            "temp_bytes": "20620416",
+            "cache_hit_percent": "99.99"
+          },
+          "after": {
+            "connections": 4,
+            "deadlocks": "0",
+            "temp_files": "20",
+            "temp_bytes": "20620416",
+            "cache_hit_percent": "99.99"
+          }
+        }
+      }
+    ],
+    "noApprovedSla": true
+  },
+  "securityInventory": {
+    "status": "FAIL inventory",
+    "backend": {
+      "dependency": "proxy-addr",
+      "version": "2.0.7",
+      "critical": 1,
+      "advisory": "https://github.com/jshttp/proxy-addr/security/advisories/GHSA-jqcg-44mw-7w3h",
+      "canonicalVectorReproduced": false
+    },
+    "frontend": {
+      "dependency": "@angular/router",
+      "version": "22.1.7",
+      "high": 1,
+      "advisory": "https://github.com/angular/angular/security/advisories/GHSA-ff3f-86qr-9cv3",
+      "canonicalVectorReproduced": false
+    },
+    "dependenciesUpdated": false,
+    "riskAccepted": false,
+    "secretScan": {
+      "scope": "current tracked/untracked nonignored files; limited patterns; no git history or live secrets",
+      "matches": [
+        {
+          "path": "deployment/tests/artifact-hygiene.test.sh",
+          "line": 55,
+          "type": "private_key",
+          "fixture_candidate": true
+        },
+        {
+          "path": "deployment/tests/build-artifact.test.sh",
+          "line": 75,
+          "type": "private_key",
+          "fixture_candidate": true
+        }
+      ]
+    }
+  },
+  "preservation": {
+    "entryFilesCompared": 2360,
+    "changedExistingFilesByAudit": [
+      "deployment/PRODUCTION_READINESS.md",
+      "deployment/tests/billing-local-e2e.test.sh",
+      "deployment/tests/operational-day-serialization.test.sh",
+      "deployment/tests/update-rollback.test.sh",
+      "docs/PROJECT_STATE.md",
+      "docs/TESTING.md",
+      "frontend/e2e/billing/billing.e2e.ts"
+    ],
+    "deletedEntryFiles": [],
+    "sourceSqlAndProtectedP0Untouched": true,
+    "newFiles": [
+      "backend/docs/PRODUCTION_READINESS_AUDIT.md",
+      "deployment/reports/production-readiness-audit.json"
+    ],
+    "noCommitPushTagDeploy": true
+  },
+  "blockingControls": [
+    "current clean release candidate",
+    "Debian12/13 installation and installed gate",
+    "operational DB/files/secrets recovery",
+    "billing browser failure",
+    "physical YubiKey/Safari compatibility",
+    "dependency security review",
+    "target config/monitoring/backup/alert ownership",
+    "authorized sandbox integrations when enabled",
+    "capacity/RPO/RTO/retention decisions"
+  ],
+  "limitations": [
+    "no production access",
+    "no live payments or external charges",
+    "no runtime superuser or BYPASSRLS",
+    "raw logs retained in private temporary directory;summary contains no tenant IDs/tokens/secrets",
+    "ShellCheck absent:SKIP JUSTIFIED;Bash syntax checked",
+    "compiled smoke does not prove install.sh/ClamAV/systemd",
+    "no RPO/RTO/SLA invented"
+  ],
+  "finalChecks": {
+    "bashSyntax": "PASS",
+    "gitDiffCheck": "PASS",
+    "backendRepeat": "PASS982/0FAIL/193SKIP JUSTIFIED",
+    "frontendRepeat": "PASS1224",
+    "financialSourceSqlP0Preservation": "PASS",
+    "entryFilesCompared": 2360
+  }
+}

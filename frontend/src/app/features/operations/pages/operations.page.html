@@ -97,6 +97,21 @@
         } @else if (canCloseDay) {
           <div class="day-close"><label class="full">Observaciones<textarea name="closingNotes" [(ngModel)]="closingNotes" rows="2" maxlength="1000" placeholder="Opcional"></textarea></label>@if (day.blockers.length) { <label class="acknowledge"><input type="checkbox" name="acknowledgePending" [(ngModel)]="acknowledgePending"><span>Cerrar de todos modos, dejando constancia de pendientes.</span></label> }<button class="button primary" type="button" (click)="closeDay()" [disabled]="closing || (day.blockers.length > 0 && !acknowledgePending)">{{ closing ? 'Cerrando…' : 'Cerrar fecha operativa' }}</button></div>
         }
+        <div class="surface-body">
+          <button class="button secondary" type="button" (click)="loadClosingRounds()" [disabled]="loadingRounds">{{ loadingRounds ? 'Consultando…' : 'Ver rondas de cierre' }}</button>
+          @if (roundsError) { <p role="alert">{{ roundsError }}</p> }
+          @if (closingRounds) {
+            @for (round of closingRounds; track round.roundId) {
+              <details>
+                <summary>{{ round.provenance === 'LEGACY' ? 'Cierre legado · ronda original desconocida' : 'Ronda ' + round.roundNumber }} · {{ round.closedAt | appDate:'dateTime' }} · {{ round.isCurrent ? 'Vigente' : 'Histórica' }}</summary>
+                <p>Confirmado por {{ round.closedByName ?? 'Usuario no disponible' }}. {{ round.closingNotes }}</p>
+                <dl class="day-facts"><div><dt>Pagos confirmados</dt><dd>{{ round.summary.confirmedPayments ?? "No conservado" }}</dd></div><div><dt>Cobrado al cerrar</dt><dd>@for (total of round.summary.collectedAmounts ?? []; track total.currency) { <span>{{ total.currency }} {{ total.amount }}</span> } @empty { <span>Sin totales por moneda conservados</span> }</dd></div><div><dt>Jornadas de caja</dt><dd>{{ round.summary.cashSessions ?? "No conservado" }}</dd></div></dl>
+                @if (round.reopenedAt) { <p>Reabierta el {{ round.reopenedAt | appDate:'dateTime' }} por {{ round.reopenedByName ?? 'Usuario no disponible' }}: {{ round.reopenReason }}</p> }
+              </details>
+            } @empty { <p>No hay cierres confirmados para esta fecha.</p> }
+            @if (hasOlderRounds) { <button class="button secondary" type="button" (click)="loadClosingRounds(true)" [disabled]="loadingRounds">Ver rondas anteriores</button> }
+          }
+        </div>
       }
     </section>
   }

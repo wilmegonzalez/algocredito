@@ -1,6 +1,222 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-09**
+**Última actualización: 2026-10-11**
+
+## Audit16.4 — Release candidate / PR16-01
+
+**PR16-01: BLOCKED — COMMIT AUTHORIZATION REQUIRED.** Explicit-any legado de
+Financial Reporting corregido exclusivamente con tipos de las respuestas ya
+existentes; Financial Core semánticamente intacto. Código final: PostgreSQL
+947 PASS/0 FAIL/0 SKIP; backend 983 PASS/0 FAIL/193 skips (192 PostgreSQL, 1 Dart sin proyecto Mobile);
+frontend verify:full 1231 PASS, tipos/arquitectura/build PASS. Auditorías npm de
+producción sin vulnerabilidades; Braces sigue FAIL en tooling de desarrollo.
+
+Dos builds oficiales de cada componente verifican contenido equivalente;
+backend/frontend tarballs difieren solo por builtAt, database/deployment con
+epoch fijo son iguales. Son componentes gitDirty, no release final. El packager
+real rechazó el árbol sucio. Propuesta exacta de 72 paths, pruebas, exclusiones,
+comandos y siguiente autorización en el
+[addendum canónico](../backend/docs/PRODUCTION_READINESS_AUDIT.md#z-audit164--release-candidate--reproducible-packaging-pr16-01).
+Backup/restore, permisos runtime y upgrade históricos PASS. Test update/rollback
+local FAIL por caché heredada copiada al fixture; PASS en copia aislada sin caché,
+sin eliminar ni corregir archivos ajenos. Suite build-artifact con commits de
+fixture NO EJECUTADA bajo la prohibición de commits temporales.
+No commit/add/push/tag/deploy ni bases persistentes modificadas. NO-GO global,
+Billing DEFERRED y controles operacionales excluidos permanecen separados.
+
+## Audit16.3 — Compatibilidad de baselines históricos (PR16-10)
+
+**PR16-10: RESOLVED en desarrollo.** Producto 1.3.19, schema de repositorio 152. El catálogo de compatibilidad separa
+original verificable, reconstrucción equivalente y upgrade demostrado. Solo se
+habilitan las rutas originales/reproducibles 140–152 y las historias canónicas 1/2
+al destino 152. Las demás quedan NOT VERIFIED/BLOCKED antes de escribir. Los
+originales locales del registro existen; no se promete que estén en un checkout
+limpio. No se modificaron migraciones, fingerprints, reglas financieras ni bases
+persistentes. Evidencia definitiva y alcance en el addendum Audit16.3 del
+[informe canónico](../backend/docs/PRODUCTION_READINESS_AUDIT.md#y-audit163--historical-baseline-compatibility-pr16-10).
+
+Regresiones actuales: backend 983 PASS/ 0 FAIL/ 193 skips explicados; PostgreSQL
+947/947 PASS, cero skips; frontend 1224/1224 PASS. Compatibilidad focal, migration
+matrix, integrity, fresh/upgrade, deployment contract sin omisiones, typechecks,
+builds y diff check PASS. Originales:51/51 SHA y schema fingerprints verificados.
+Financial Core PROTECTED; ninguna autoridad financiera de entrada cambió.
+
+El gate global de producción continúa NO-GO y Billing E2E DEFERRED. La
+compatibilidad de desarrollo no declara READY FOR PRODUCTION.
+
+## Actualización Audit16.1 — PR16-05
+
+Los advisories de dependencias de producción de Audit16 fueron remediados:
+backend `proxy-addr` 2.0.8 y toolchain Angular 22.2.2. Los audits de
+dependencias de producción para backend y frontend reportan 0 vulnerabilidades.
+El audit completo backend también está limpio. El audit completo frontend
+conserva un advisory High de `braces` en la cadena de Karma/Chokidar, sin versión
+corregida publicada; requiere aceptación de riesgo o parche upstream. Por ello
+PR16-05 queda **PARTIALLY RESOLVED**, y el gate global permanece **FAIL / NO-GO**.
+Billing browser E2E permanece **DEFERRED**, con su FAIL histórico 1/30 y 29
+NOT RUN; no se reetiqueta como PASS. Financial Core **PROTECTED**, sin cambios
+semánticos ni modificación de pruebas P0. Ver el [addendum PR16-05](../backend/docs/PRODUCTION_READINESS_AUDIT.md#v-audit161--dependency-security-remediation-pr16-05).
+
+## Audit16 — Production Readiness Assessment (2026-10-10)
+
+**FINAL PRODUCTION READINESS VERDICT: NO-GO.** Producto **1.3.19**, repositorio
+schema **152**, base local152 comprobada READ ONLY; HEAD y paquete existente151.
+Financial Core **PROTECTED**, semántica sin cambios. Se preservan44 paths
+pendientes de entrada; no migraciones, cambios de runtime, bases persistentes,
+commit, push, tag ni deploy durante esta auditoría.
+
+Ejecución nueva: PostgreSQL **947/947 PASS,0 FAIL,0 SKIP**; backend **982 PASS,
+0 FAIL,193 SKIP JUSTIFICADO** (192 raíces PG ejecutadas aparte y1 Dart ausente);
+frontend **1224 PASS**. Financial E2E31/31 y P0 existentes verdes. Types/builds,
+roles no propietarios, runtime HTTP82/82 y pagos10/10, restore real sintético,
+migration matrix, fresh/upgrade151→ 152 y Nginx/TLS/headers HTTP locales PASS.
+Browser MFA/Passkeys **4/4 PASS**, refresh tras305s y authenticators virtuales;
+no certificación de YubiKey física. Cuatro correcciones pequeñas de tests:
+baselines de launchers, selector existente y margen del caso503 de rollback;
+producto y suites P0 intactos.
+
+**GATE GLOBAL: FAIL**: billing E2E local1 FAIL/30 NOT RUN (diálogo ausente tras
+payment-session201, causa pendiente), npm audit prod backend1 critical/frontend1
+high; vectores publicados no demostrados aplicables al proxy loopback/SPA actual.
+No se actualizaron dependencias ni se aceptó riesgo automáticamente.
+
+Bloqueos de producción: paquete actual152 requiere revisión/commit autorizado;
+Debian12/13 no arrancaron por prerrequisitos host ausentes; falta restore
+operativo integral DB/files/secrets, configuración efectiva del destino,
+monitorización externa y decisiones RPO/RTO/capacidad/roles. Integraciones
+habilitadas y compatibilidad YubiKey Safari necesitan evidencia independiente.
+Restore sintético y builds no sustituyen estos controles. Baselines140–152
+reconstruidos individualmente PASS; versiones antiguas indicadas en informe
+necesitan originales. No downgrade151 después de migrar a 152.
+
+[Informe canónico A–U](../backend/docs/PRODUCTION_READINESS_AUDIT.md),
+[evidencia resumida](../deployment/reports/production-readiness-audit.json) y
+[runbook vigente](../deployment/PRODUCTION_READINESS.md#audit16--procedimiento-de-release-y-recuperación).
+
+## Audit15.2 — Rondas históricas de cierre y snapshots inmutables (2026-10-10)
+
+**H15-02: PASS — RESOLVED.** **HISTORICAL DATA INTEGRITY & FINANCIAL
+CONSISTENCY — REMEDIATIONS COMPLETED.** Financial Core **PROTECTED WITH NARROW
+H15-02 EXCEPTION**; fórmulas, productores/asientos/saldos, Payments/Allocations,
+H15-01/H15-03 y suites P0 preservados. No READY FOR PRODUCTION.
+
+Producto 1.3.19 permanece. Schema repositorio/expected/baseline **151 → 152**;
+base local persistente **151** durante la auditoría; el 2026-10-10 se
+aplicó 152 a pedido del usuario (preflight, upgrade, verify y checksum PASS).
+Migración152 aditiva: ronda UUID/ordinal y snapshot exacto inmutable, reapertura
+separada, FK/RLS/FORCE RLS y captura en la misma transacción/lock149 existentes.
+La tabla vigente mantiene CLOSED/REOPENED y proyección empresarial. API history
+conserva default y añade opt-in/cursor; Operations permite consultar rondas sin
+rediseño ni agregar importes. Runtime historia SELECT-only, owner separado.
+
+El snapshot previo sobreviviente se conserva LEGACY/ 0 (ordinal original
+desconocido); las rondas ya sobrescritas no se reconstruyen. Baseline152 generado
+por historia, fresh/upgrade151→ 152/backup/restore real sintético PASS;151 intacto.
+No downgrade destructivo ni reparación de datos reales.
+
+Recertificación nueva: **PostgreSQL 947/947 PASS,0 FAIL,0 SKIP** después del
+último cambio funcional; backend **982 PASS,0 FAIL,193 SKIP JUSTIFICADO**
+(192 raíces PG ejecutadas aparte y1 Dart sin proyecto); frontend **1224 PASS**.
+Runtime no propietario, Dashboard/H15-01/H15-02 **82/82 PASS**; H15-02 focal20,
+H15-01/histórico19, H15-03 semanal6, Financial E2E31. P0-1/P0-2/P0-3 PASS.
+Typechecks/builds/migration integrity11/11/role-access/matrix/deployment
+contract/git diff --check: **PASS**. Sin fallos globales pendientes observados.
+
+20 paths pendientes preservados; ampliaciones autorizadas de test histórico,
+launcher runtime y documentos. SQL hasta151 y productores financieros intactos.
+Sin modificaciones a base persistente, commit, push, tag ni deploy.
+[InformeA–N y matriz38](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation).
+
+## Audit15.1 — Remediación focalizada del mayor y prueba semanal (2026-10-10)
+
+**FINANCIAL CORE: PROTECTED WITH NARROW H15-01 EXCEPTION.** Autorización
+humana limitada a lectura del mayor paginado y la prueba H15-03. No cambios
+de posting, asientos, saldos persistidos, períodos, cierres, snapshots ni otras
+semánticas financieras; schema 151 → 151 y producto 1.3.19 permanecen.
+
+Mayor: apertura/acumulación/window antes de paginar en un statement autorizado,
+orden canónico y metadatos/moneda/API/exportación conservados. Solo devuelve la
+página, sin carga completa en Node ni índices/migraciones. Focal runtime no
+propietario **19/19 PASS**; prueba semanal con cinco relojes JS/SQL controlados
+**6/6 PASS**, repetida. Mantiene redondeo acumulado por cuota y avance de uno/dos
+días, sin tolerancias ni modificación del motor de mora.
+
+Validación final: **PostgreSQL 927/927 PASS, 0 FAIL, 0 SKIP**; backend
+**980 PASS, 0 FAIL, 192 SKIP JUSTIFICADO** (191 raíces PG ejecutadas aparte y
+1 Dart sin proyecto Mobile); frontend **1218/1218 PASS**. P0-1/P0-2/P0-3 y
+Financial E2E **31/31 PASS** en el gate completo. Runtime HTTP/ACL/restore
+sintético **10/10 PASS**; tipos backend/frontend app/spec y pruebas nuevas,
+builds de producción, migration integrity **9/9**, deployment contract y
+`git diff --check`: **PASS**. H15-01 y H15-03: **CORREGIDOS**.
+
+Al corte histórico Audit15.1, H15-02 estaba **ABIERTO, P2** y la auditoría en
+REMEDIATION IN PROGRESS. Audit15.2 (arriba) lo resuelve con autorización específica;
+la evidencia de esta sección describe la ejecución anterior, no el estado actual.
+Se preservan los 16 paths pendientes al inicio salvo extensiones documentales
+expresas; ninguna modificación de bases persistentes, commit, push, tag o deploy.
+
+[Informe A–I, matrices GL/WT y autorización](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#w-audit-151--remediation-report).
+
+## Audit15 — Evidencia original de integridad histórica (2026-10-10)
+
+Este corte precede a Audit15.1: sus FAIL/solicitud de autorización se conservan
+como historia; H15-01/H15-02/H15-03 están corregidos en el estado actual de arriba.
+
+**HISTORICAL FINANCIAL INTEGRITY — PROTECTED CORE AUTHORIZATION REQUIRED.**
+Auditoría de lectura y operaciones sintéticas solo en PostgreSQL desechable;
+producto 1.3.19 y schema 151 permanecen. Financial Core **PROTECTED**,
+semántica modificada **NO**; migrations, productores y pruebas P0 intactos.
+Se preservan los 14 paths de Audit14.1 pendientes al inicio, ampliando únicamente
+PROJECT_STATE/TESTING para registrar esta evidencia nueva.
+
+H15-01 **P1 abierto**: Financial Reporting GENERAL_LEDGER reinicia acumulado
+desde apertura del rango en cada página. Mismas líneas dan 150/250/350 en vez
+de 150/350/650 DOP; mayor canónico y XLSX completo son correctos. La corrección
+requiere autorización específica para ese reader protegido; no se implementó.
+H15-02 P2: segundo cierre tras reapertura sustituye el snapshot anterior y
+audit no archiva su copia; definir conservación de todas las rondas.
+H15-03 P2: expectativa semanal dependiente de hora no contempla otra cuota
+vencida ni redondeo acumulado cuando UTC-12 → UTC+14 avanza dos días; los
+lectores financieros coinciden, pero la prueba permanece FAIL sin modificación.
+
+Ejecución final: PostgreSQL **910 PASS / 3 FAIL / 0 SKIP**, 913 casos en 133
+archivos (H15-01 + su contenedor, y H15-03). Focal no propietario **8 PASS /
+2 FAIL / 0 SKIP**; semanal focal **1 FAIL / 0 SKIP**. P0-1/P0-2/P0-3 y
+Financial E2E **31/31 PASS** en el gate completo. Backend **980 PASS / 0 FAIL /
+192 SKIP JUSTIFICADO** (191 raíces PG aparte + 1 Dart sin proyecto); frontend
+**1218/1218 PASS**. Typechecks, builds, migration integrity **9/9** y runtime
+HTTP/restore sintético **10/10 PASS**. No certificar PostgreSQL global PASS ni
+datos históricos productivos; no READY FOR PRODUCTION.
+
+[Informe canónico, matriz de 50 escenarios y límites](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md).
+
+## Audit14.1 — Capital amortizado del Dashboard (2026-10-10)
+
+Política aprobada: capital amortizado confirmado / capital original. Inicio
+reutiliza el snapshot financiero canónico sin locks; DTO aditivo, backend
+proyecta el ratio en centavos, Angular presenta **Capital amortizado**. Sin
+intereses/mora/cargos; abonos y VOIDED respetan la autoridad existente. No
+cerrado = 100%; workout origen mantiene su porcentaje y resultante su base propia.
+Sin base/desembolso: No disponible. Anomalías explícitas, sin clamp y sin
+redondear parcial a 100. Resuelve la decisión de progreso pendiente de Audit14.
+
+Producto detectado 1.3.19; schema/expected/baseline/local 151, sin modificaciones.
+Entrada limpia en HEAD `43a17b3`. Financial Core **PROTECTED**, semántica modificada
+**NO**; fuentes financieras, migrations y pruebas P0 intactas.
+
+Evidencia nueva: Dashboard unit 6, PG capital 16, runtime separado 43, UI 22;
+PostgreSQL completo ejecutado dos veces: 903/903 en 132 archivos
+(0 FAIL/ 0 SKIP en ambas ejecuciones);
+backend 980 PASS/ 0 FAIL/191 SKIP justificados (190 raíces PG aparte + 1 Dart
+sin proyecto), frontend 1218/1218. Typechecks, builds y migration integrity 9
+PASS. Backend inicial 2 fallos temporales worker bajo carga; repetición global
+secuencial PASS sin alterar worker. PDF históricos no fallaron aquí.
+
+[Política, escenarios, RED/GREEN, comandos y límites](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md#u-loan-capital-repayment-progress--functional-policy-finalization).
+**LOAN CAPITAL REPAYMENT PROGRESS FINALIZED**.
+No commit/push/tag/deploy ni READY FOR PRODUCTION.
+
+
 
 Este documento es fuente autoritativa del presente y estado validado. Actualízalo
 solo cuando estado real cambie; no conserva explicación histórica extensa.
@@ -8,9 +224,9 @@ solo cuando estado real cambie; no conserva explicación histórica extensa.
 ## Línea estable
 
 
-Dashboard / métricas operativas (Audit14, 2026-10-09):
-**DASHBOARD & OPERATIONAL METRICS ASSESSED**, con definición económica del
-progreso de recientes pendiente. Se corrigieron exposición de detalle/archivo,
+Dashboard / métricas operativas (Audit14, corte histórico 2026-10-09):
+**DASHBOARD & OPERATIONAL METRICS ASSESSED**. La decisión económica del
+progreso entonces pendiente quedó resuelta en Audit14.1 (arriba). Se corrigieron exposición de detalle/archivo,
 scope de pendientes, lectura monetaria inconsistente entre tarjeta y gráfico,
 loading/error/respuestas obsoletas y etiquetas de resúmenes de página en Pagos.
 Solo read-model/autorización/presentación: Financial Core semánticamente intacto;
@@ -26,12 +242,13 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   [inventario de paths/dominios](FINANCIAL_CORE_SCOPE.json).
   Conserva la evidencia histórica FINANCIAL CORE READY de P0-4.1; la auditoría
   actual de cierres está **OPERATIONAL CLOSINGS & RECONCILIATION ASSESSED**:
-  OCL-01/02/03/04 corregidos con autorización explícita, sin P0/P1 demostrado
+  OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.19**.
-- PostgreSQL schema del repositorio: **151**. Base local: **151** (149, 150 y 151
-  aplicadas el 2026-10-09 con preflight, verify y checksum sellado).
+- Producto / objetivo estable: **1.3.20**.
+- PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
+  **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
+  preflight, verify y checksum sellado).
 - Baseline: `database/algocredito_baseline_v151.backup`. El archivo no se
   versiona: se reconstruye desde la historia y se acepta por su huella
   (`schemaSha256` y `dataSha256`). Ver DEPLOY-02.
@@ -257,7 +474,7 @@ humana limitada. Permiso efectivo + alcance empresarial en consulta/historial/
 close/reopen; transacción ALL conserva tenant/RLS y no depende de la selección
 visual. Snapshot y pendientes abarcan la empresa. Capacidades backend guían
 UX; no concesión de permisos ni modificación de otros motores financieros.
-OCL-01/02/03 y barrera149 preservados, sin migración adicional:149→149.
+OCL-01/ 02/ 03 y barrera149 preservados, sin migración adicional:149→149.
 C14 original RED pasó GREEN sin relajar su aserción. Focal20/20, runtime HTTP
 separado4/4 + seis controles SQL; PostgreSQL completo788/788,0 fail/skip.
 P0-1 21/21, P0-2 canónico149/149, P0-3 200/200 y Financial E2E31/31 PASS.
@@ -391,7 +608,7 @@ quedan documentados, sin crear workflows nuevos.
 | Frontend | READY | Suite1207/1207 PASS, typecheck app/spec y build producción PASS; incluye monedas y capacidades de acciones diarias del backend. Architecture gate explicit-any heredado no reejecutado ni corregido aquí |
 | Integración | PENDING | Respuesta oficial AlgoBack 2026-10-02: antes de crear suscripción el backend consulta el GET firmado `/api/w/clientes/:tenant_id/metodo-pago` (#21) y solo envía #2 con `apta_para_cobro=true`; no persiste el resultado. Son llamadas separadas, no atómicas. Browser #13 lista métodos activos (lista vacía válida); agregar usa `agregar_tarjeta`; eliminar usa sesión nueva `eliminar_tarjeta` y DELETE directo Browser→AlgoBack #22, con restricciones remotas. `tarjeta_recurrente` procede del GET de detalle. E2E local aislado 31/31; falta E2E real en sandbox. |
 | Deployment | BLOCKED | Paquete 1.3.12 schema 145 íntegro instalado realmente en Debian 13.7 arm64: install/reboot/rerun idempotente, PostgreSQL 17, Node 24, Nginx/systemd/ClamAV y headers HTTPS sin duplicaciones. El gate incluido falló por acceso a fixtures ClamAV; corrección actual probada aisladamente: 68 PASS. Falta backup operativo con checksum para restore y paquete desde commit limpio que incorpore/probe esta corrección; sin deploy a producción |
-| Sistema AlgoCrédito | VALIDACIÓN GLOBAL PENDIENTE | Core PROTECTED; cierres OCL-01/02/03/04 ASSESSED con autorización explícita y regresiones financieras verdes. Gate backend conserva3 assertions PDF preexistentes. Producción permanece BLOCKED por dependencias operacionales separadas |
+| Sistema AlgoCrédito | VALIDACIÓN GLOBAL PENDIENTE | Core PROTECTED; cierres OCL-01/ 02/ 03/ 04 ASSESSED con autorización explícita y regresiones financieras verdes. Gate backend conserva3 assertions PDF preexistentes. Producción permanece BLOCKED por dependencias operacionales separadas |
 
 Authentication/MFA1.3.16 (2026-10-05): corregidos401 de factor tratados como
 logout/retry, refresh429/503 que destruía sesión/clave y quotas compartidas
@@ -479,7 +696,7 @@ reejecutarlo después de12:00 UTC sin cambios; frontend1178/1178, backend966
 PASS/3 FAIL PDF paralelos.
 Cierre final DIS-03: **DIS-03 FULLY CLOSED**. PDF validado semánticamente
 (mismo resumen y filas que pantalla/Excel); PostgreSQL657/657 en108 archivos,
-0 FAIL/0 SKIP; DIS-01 27/27; sin cambios de producción ni Financial Core.
+0 FAIL/ 0 SKIP; DIS-01 27/27; sin cambios de producción ni Financial Core.
 REP-06 (2026-10-07, decisión aprobada): **REP-06 CORRECTED**. CASH_MOVEMENTS es
 un libro histórico de eventos: el original conserva su efecto en su fecha y el
 reverso (movimiento REVERSED o cobro VOIDED) entra como evento compensatorio
@@ -528,7 +745,7 @@ backend967 PASS/3 FAIL PDF paralelos, frontend reportes21/21 y builds PASS.
 Audit trail (2026-10-08): **AUDIT TRAIL / TRACEABILITY ASSESSED**. Autoridades
 inventariadas (audit_logs vía `audit()` en la misma transacción, historia de
 entidad, hechos financieros, decisiones y eventos de seguridad); matriz
-transversal sin P0/P1. Corregidos AUD-01/02/03: cambios de permisos de rol y
+transversal sin P0/P1. Corregidos AUD-01/ 02/ 03: cambios de permisos de rol y
 roles adicionales de un miembro ahora registran qué se concedió y retiró.
 Decisión pendiente: retención de 30 días de la bitácora no contable,
 append-only técnico de `audit_logs` y cartera asignada en la bitácora global.
@@ -647,7 +864,7 @@ pasaporte con país, metadata de duplicados restringidos, ficha sin loans.view,
 parámetros/scope de exportación CLIENTS y acceso auxiliar a clientes archivados
 (aprobación/documentos/timeline/CSV). Regla de archivo reutilizada desde la ficha;
 sin SQL nuevo ni semántica financiera modificada. Focalizado PostgreSQL22/22,
-frontend7/7; PostgreSQL completo558/558 (0 FAIL/0 SKIP), backend963 y
+frontend7/7; PostgreSQL completo558/558 (0 FAIL/ 0 SKIP), backend963 y
 frontend1176 PASS; typechecks/builds/migration integrity PASS.667 archivos
 financieros/core tests comparados con entrada:0 cambios. Capacidades ausentes
 que requieren contrato: cliente jurídico, ingresos propios, empleo detallado y
@@ -865,7 +1082,7 @@ ni backfilleada. Evidencia, matriz A–Z, pendientes y riesgo eventual:
 
 **FINANCIAL CORE READY** en alcance local probado; **no significa READY FOR
 PRODUCTION**. Reemplaza el BLOCKED financiero del corte P0-4 anterior.
-F04-03 CORREGIDO; P0/P1 financieros demostrados abiertos0/0.
+F04-03 CORREGIDO; P0/P1 financieros demostrados abiertos0/ 0.
 
 Owner opera su gaveta existente con responsible como custodio inmutable.
 Recibido/cambio real obligatorio para CASH de toda sesión; sin desglose
@@ -877,7 +1094,7 @@ ADR-015 sustituye únicamente la excepción nominal de ADR-002 punto5.
 Frontend reutiliza catálogo/cuadrícula de denominaciones en FULL/QUICK.
 
 P0-1 21/21, P0-2 149/149, P0-3 200/200, Financial E2E31/31 PASS.
-PostgreSQL493/493 en98 archivos,0 FAIL/0 SKIP. Backend953 PASS/157 SKIP
+PostgreSQL493/493 en98 archivos,0 FAIL/ 0 SKIP. Backend953 PASS/157 SKIP
 justificados (156 raíces PG ejecutadas aparte +1 Dart sin proyecto);
 frontend1109/1109. Authorization Loans12/Cash18/Accounting52, typechecks,
 builds producción, migration integrity y git diff --check PASS.
@@ -921,7 +1138,7 @@ bajo lock, reauth para gestión y revocación con invalidación global de sesion
 Evidencia:3 unit criptográficos,25 casos PostgreSQL/HTTP reales; Chrome154 en
 macOS27 con autenticador virtual CTAP2.1 discoverable/UV: enrolamiento,
 passwordless, renombre, refresh y revocación PASS. PostgreSQL tuvo518/518 PASS;
-última ejecución517 PASS/1 FAIL/0 SKIP por test semanal de mora dependiente de
+última ejecución517 PASS/1 FAIL/ 0 SKIP por test semanal de mora dependiente de
 hora UTC ya documentado (expected1010n vs actual1162n, sin cambio financiero).
 Backend956 PASS/158 skips justificados, frontend1118/1118, typechecks/builds,
 upgrade145→146 repetido, runtime grants, baseline y migration matrix PASS.
@@ -945,5 +1162,37 @@ confirmación de identidad reutilizable solo al ejecutar una acción; el
 interceptor ya no cierra la sesión por contraseña/TOTP/passkey rechazados al
 confirmar identidad. Sin cambios backend, schema ni Financial Core. Frontend
 1142/1142, backend956 PASS/158 skips justificados, PostgreSQL518/518 PASS
-(0 FAIL/0 SKIP), E2E navegador passkeys PASS con inspección visual de estados.
+(0 FAIL/ 0 SKIP), E2E navegador passkeys PASS con inspección visual de estados.
 [Detalle](../backend/docs/PASSKEYS_WEBAUTHN.md#j1-experiencia-de-gestión-2026-10-05).
+
+## Audit16.2 — performance PR16-09 (2026-10-10)
+
+Se optimizó únicamente la lectura del resumen/facetas del registro de auditoría:
+7 consultas por solicitud pasan a4, con p50/p95/p99 local reducidos
+aproximadamente48.5%/47.7%/43.1% en el dataset grande. No se modificaron
+semántica financiera, datos, índices ni migraciones. Mora, Aging y Reporting
+requieren autorización específica antes de tocar sus consultas protegidas.
+Estado PR16-09: **PARTIALLY RESOLVED**; medición y límites están en
+[Production Readiness Audit, sección W](../backend/docs/PRODUCTION_READINESS_AUDIT.md#w-audit162--performance--query-optimization-pr16-09).
+Las suites/build/typechecks ejecutados se registran en `docs/TESTING.md`;
+el chequeo de arquitectura de `verify:full` continúa fallando por un
+`explicit-any` concurrente en Financial Reporting. Esto no significa READY FOR
+PRODUCTION. Sin commit/push/tag/deploy.
+
+## Audit16.2.1 — PR16-09, lectura financiera (2026-10-11)
+
+Se optimizó el query por lotes de mora: pagos confirmados, mora pagada,
+condonaciones y calendario se agrupan por cuota sin alterar fórmulas. SQL viejo
+y nuevo dieron filas idénticas en datasets sintéticos small/medium/large; la
+medición grande comparable mejoró p50/p95/p99 de 1851/2172/2296 ms a
+1474/1567/1828 ms. PostgreSQL completo **947/947 PASS**, backend **983 PASS**,
+frontend **1224/1224 PASS**, builds y typechecks PASS. RLS/runtime no propietario
+se conservaron.
+
+Aging y Financial Reporting quedaron sin cambios retenidos: los experimentos
+de Aging no mostraron mejora uniforme y uno produjo un plan regresivo; Reporting
+no mostró una optimización segura medible. Concurrencia queda inconclusa para
+atribuir el p99 a Audit Trail; temporales y variabilidad están documentados.
+**PR16-09 PARTIALLY RESOLVED**, Financial Core PROTECTED; no implica READY FOR
+PRODUCTION. Frontend architecture check mantiene el `explicit-any` concurrente.
+Detalles en [Audit16.2.1](../backend/docs/PRODUCTION_READINESS_AUDIT.md#x-audit-1621--financial-read-only-performance-pr16-09).

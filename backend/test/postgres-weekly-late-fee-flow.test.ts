@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test, { after } from 'node:test';
 import pg, { type PoolClient } from 'pg';
 import type { Request, Response } from 'express';
+import { postgresTestClock } from './helpers/postgres-test-clock.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { closeDatabase } from '../src/core/database/database.js';
 import { recordTenantPolicyVersion } from '../src/core/policies/tenant-policy.service.js';
@@ -30,7 +31,7 @@ import { minorToMoneyNumber, moneyToMinor } from '../src/shared/money.js';
  *   36 % anual (ACTUAL_365), cuota #1 pagada, #2 con 13 días de atraso y #3
  *   con 6, #4 vence mañana.
  *
- * Las fechas se fijan relativas a la fecha operativa real de la empresa, así
+ * El reloj JS/SQL se controla en fixtures desechables; las fechas siguen la zona empresarial, así
  * que los importes son los mismos cualquier día que se ejecute: 19.63 + 9.06
  * de mora, 3,062.64 vencido, 3,091.33 para poner al día, 10,719.25 de saldo.
  *
@@ -344,6 +345,16 @@ async function advanceOperationalDate(client: PoolClient, fixture: Fixture): Pro
 
 test('PostgreSQL: cuotas semanales, atraso, mora y cobro de extremo a extremo', async (t) => {
   if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+  const instants = [
+    '2024-02-15T18:00:00Z', // contained week, one-day timezone advance
+    '2024-03-01T11:00:00Z', // leap-February/month boundary, two days
+    '2025-01-01T11:00:00Z', // year boundary, two days
+    '2026-10-10T11:00:00Z', // original Audit15 failing clock
+    '2026-10-10T18:00:00Z'  // same calendar day, one day
+  ];
+  const clock = postgresTestClock(t, instants[0]!);
+  for (const instant of instants) await t.test(`controlled weekly flow at ${instant}`, async () => {
+  clock.set(instant);
   const pool = new Pool(poolOptions);
   const client = await pool.connect();
   let fixture: Fixture | null = null;
@@ -556,9 +567,14 @@ test('PostgreSQL: cuotas semanales, atraso, mora y cobro de extremo a extremo', 
     // --- 10. Cambio de fecha operativa. ------------------------------------------
     const tomorrow = await advanceOperationalDate(client, fixture);
     const dias = daysBetween(today, tomorrow);
-    // E: lo condonado no reaparece; solo corre el día nuevo (1.51 por cuota y día).
+    // H15-03: accrued mora is rounded per installment at the effective date.
+    // A two-day advance also makes #4 overdue. These exact independent fixtures
+    // preserve the existing annual DAILY/ACTUAL_365 contract, without tolerance.
+    assert.ok(dias === 1 || dias === 2);
     const engineE2 = await assertReconciled(client, fixture, E.loanId, tomorrow, 'E mañana');
-    assert.equal(engineE2.totalMinor, 406n + 2n * 151n * BigInt(dias));
+    const expectedE = dias === 1 ? [151n, 557n, 0n] : [303n, 708n, 151n];
+    assert.deepEqual([2, 3, 4].map(n => engineE2.perInstallment.get(n)), expectedE);
+    assert.equal(engineE2.totalMinor, dias === 1 ? 708n : 1162n);
     // B: la #3 quedó con 28.69; corre sobre ese saldo, no sobre 1,531.32 ni se congela.
     engineB = await assertReconciled(client, fixture, B.loanId, tomorrow, 'B mañana');
     const esperadoB = ((153132n * 6n + 2869n * BigInt(dias)) * 360000n + 365_000_000n / 2n) / 365_000_000n - 906n;
@@ -577,4 +593,5 @@ test('PostgreSQL: cuotas semanales, atraso, mora y cobro de extremo a extremo', 
     client.release();
     await pool.end();
   }
+  });
 });

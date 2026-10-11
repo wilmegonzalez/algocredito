@@ -25,21 +25,60 @@ export interface FinancialRow {
   amounts: Record<string, string>;
 }
 
-export interface FinancialStatement {
-  statement: FinancialStatementCode;
+interface FinancialStatementHeader {
   from: string;
   to: string;
   comparative: { from: string; to: string } | null;
   currency: string;
   source: string;
   columns?: FinancialColumn[];
-  rows: Array<Record<string, any>>;
-  totals?: Record<string, any>;
+  totals?: Record<string, string>;
   validations: FinancialValidation[];
-  accounts?: Array<Record<string, any>>;
   total?: number;
-  openingBalance?: string;
 }
+
+interface FinancialTrialBalanceRow {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  opening: string;
+  debits: string;
+  credits: string;
+  closing: string;
+}
+
+type FinancialJournalRow = Pick<FinancialAccountLine,
+  'lineId' | 'entryId' | 'entryNumber' | 'date' | 'description' | 'operationType' | 'entryStatus' | 'debit' | 'credit'>
+  & { accountCode: string; accountName: string };
+
+interface FinancialPortfolioAccount {
+  accountId: string;
+  code: string;
+  name: string;
+  subledger: string;
+  withoutLoan: string;
+  control: string;
+}
+
+interface FinancialPortfolioRow {
+  loanId: string;
+  loanNumber: string | null;
+  balances: Record<string, string>;
+}
+
+type StatementResponse<Code extends FinancialStatementCode, Row> = FinancialStatementHeader & {
+  statement: Code;
+  rows: Row[];
+};
+
+/** The statement code identifies the existing HTTP row shape; amounts remain decimal text. */
+export type FinancialStatement =
+  | StatementResponse<'BALANCE_SHEET' | 'INCOME_STATEMENT' | 'CASH_FLOW', FinancialRow>
+  | StatementResponse<'EQUITY_CHANGES', Pick<FinancialRow, 'label' | 'amounts'> & { key: string }>
+  | StatementResponse<'TRIAL_BALANCE', FinancialTrialBalanceRow>
+  | StatementResponse<'JOURNAL', FinancialJournalRow>
+  | (StatementResponse<'GENERAL_LEDGER', FinancialAccountLine & { runningBalance: string }> & { openingBalance: string })
+  | (StatementResponse<'PORTFOLIO_SUBLEDGER', FinancialPortfolioRow> & { accounts?: FinancialPortfolioAccount[] });
 
 export interface FinancialLineAccounts {
   line: { id: string; label: string };

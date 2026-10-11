@@ -71,5 +71,10 @@ export const dayReopenSchema = z.object({
 }).strict();
 
 export const dayHistorySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(90).default(30)
-}).strict();
+  limit: z.coerce.number().int().min(1).max(90).default(30),
+  rounds: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  operationalDate: dateText.optional(),
+  roundId: uuid.optional(),
+  beforeRound: z.coerce.number().int().min(0).optional()
+}).strict().refine(value => value.beforeRound === undefined || (value.rounds && !!value.operationalDate),
+  { message: 'El cursor de rondas requiere fecha operativa y consulta histórica.' });

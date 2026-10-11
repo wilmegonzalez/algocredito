@@ -387,7 +387,10 @@
                       <span class="recent-copy">
                         <strong>{{ loan.clientName }}</strong>
                         <small>{{ loan.loanNumber }} · {{ money(loan.amountPaid, loan.currency) }} de {{ money(loan.totalPayable, loan.currency) }}</small>
-                        <span class="progress" aria-hidden="true"><span [style.width.%]="progress(loan)"></span></span>
+                        <small title="Porcentaje del capital original que ha sido amortizado.">Capital amortizado: {{ capitalProgressText(loan) }}</small>
+                        @if (progress(loan) !== null) {
+                          <span class="progress" role="progressbar" aria-label="Capital amortizado" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress(loan)" [attr.aria-valuetext]="capitalProgressText(loan)"><span [style.width.%]="progress(loan)"></span></span>
+                        }
                       </span>
                       <app-status-badge [value]="loan.status" />
                     </a>
@@ -398,7 +401,7 @@
               </ul>
               <div class="table-wrap recent-table">
                 <table class="data-table">
-                  <thead><tr><th>Cliente</th><th>Préstamo</th><th class="numeric">Monto total</th><th class="numeric">Cobrado</th><th>Estado</th><th>Progreso</th></tr></thead>
+                  <thead><tr><th>Cliente</th><th>Préstamo</th><th class="numeric">Monto total</th><th class="numeric">Cobrado</th><th>Estado</th><th title="Porcentaje del capital original que ha sido amortizado.">Capital amortizado</th></tr></thead>
                   <tbody>
                     @for (loan of data.recentLoans; track loan.id) {
                       <tr
@@ -414,7 +417,12 @@
                         <td class="numeric money">{{ money(loan.totalPayable, loan.currency) }}</td>
                         <td class="numeric money">{{ money(loan.amountPaid, loan.currency) }}</td>
                         <td><app-status-badge [value]="loan.status" /></td>
-                        <td><div class="progress"><span [style.width.%]="progress(loan)"></span></div></td>
+                        <td title="Porcentaje del capital original que ha sido amortizado.">
+                          <span>{{ capitalProgressText(loan) }}</span>
+                          @if (progress(loan) !== null) {
+                            <div class="progress" role="progressbar" aria-label="Capital amortizado" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress(loan)" [attr.aria-valuetext]="capitalProgressText(loan)"><span [style.width.%]="progress(loan)"></span></div>
+                          }
+                        </td>
                       </tr>
                     } @empty {
                       <tr><td colspan="6"><app-empty-state compact title="Aún no hay préstamos" message="Crea el primero para ver tu operación aquí." /></td></tr>

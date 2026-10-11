@@ -1014,3 +1014,403 @@ suites P0. Resultado actual: PG887/887, runtime27/27, Web1213/1213; backend
 Los skips PG del backend se ejecutan aparte; runner completo tiene0 skips.
 Benchmark usa herramientas existentes `perf-explain`/`perf-bench`, con setup
 sintético exclusivamente aislado. [Matriz40, comandos y evidencia](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md#q-regression-results).
+
+## Audit14.1 — Capital amortizado de préstamos recientes (2026-10-10)
+
+```sh
+bash deployment/tests/dashboard-runtime.test.sh
+bash deployment/tests/postgres-complete.test.sh
+(cd backend && npm run test:build && npm run build)
+(cd frontend && npm run typecheck && npm run typecheck:spec)
+(cd frontend && npm test -- --watch=false --browsers=ChromeHeadless)
+(cd frontend && npm run build -- --configuration production)
+```
+
+Nuevas pruebas: `dashboard-capital-progress.test.ts` (6 proyecciones),
+`postgres-dashboard-capital-progress.test.ts` (16 contando raíz),
+DashboardPage 22 (5 nuevas). Runtime no propietario ejecuta Dashboard audit 27
++capital 16 = 43, ACL existente sin modificaciones; setup separado del rol real.
+Capital/deuda no se mockean: desembolso, pagos, ambos abonos, void, cambio de
+tasa, aprobación por actor distinto y ambos workouts atraviesan servicios
+reales en PostgreSQL; valores se contrastan con loanSnapshot canónico.
+
+PostgreSQL completo ejecutado dos veces: 903/903 en 132 archivos,
+0 FAIL/0 SKIP en ambas ejecuciones. Backend final980 PASS/0 FAIL/191 SKIP JUSTIFICADO (190 raíces
+PG ejecutadas aparte,1 Dart sin proyecto). Primer backend tuvo2 fallos worker
+bajo carga; suite completa con `--test-concurrency=1` PASS sin cambiar esas
+assertions. Frontend completo1218 PASS, tipos backend/app/spec/tests nuevos,
+builds y migration integrity 9 PASS. Sin modificar pruebas P0 ni migrations.
+
+[Informe y matriz de15 casos](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md#u-loan-capital-repayment-progress--functional-policy-finalization).
+
+## Audit15 — Integridad histórica (2026-10-10)
+
+Nueva `backend/test/postgres-historical-data-integrity.test.ts`: 9 subcasos y
+raíz, descubierta automáticamente por el runner PostgreSQL existente:
+
+```sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/payment-runtime-permissions.test.sh
+```
+
+Siempre cluster nuevo y loopback, baseline verificado, sin `.env`, bases
+persistentes ni producción. El test rechaza un ambiente no desechable.
+Se ejecutan journal/posting/reverso/cierre/reapertura/caja existentes; no se
+mockea el dinero ni se implementa otro reconciliador. La reproducción de
+H15-01 se mantiene RED: saldo de cada línea debe conservarse entre páginas.
+
+Resultados finales: PostgreSQL **910 PASS / 3 FAIL / 0 SKIP**, 913 casos y
+133 archivos. Dos FAIL son H15-01 y su contenedor; el tercero es la prueba
+semanal existente (H15-03), reproducida aislada con **1 FAIL / 0 SKIP**.
+No ocultar el FAIL por ejecutar backend sin PostgreSQL. P0-1/P0-2/P0-3 y
+Financial E2E **31/31 PASS** en esa misma ejecución.
+
+Focal Audit15 no propietario: **8 PASS / 2 FAIL / 0 SKIP**, usando una copia
+temporal del launcher Dashboard con el comando final sustituido por
+`node --import tsx --test test/postgres-historical-data-integrity.test.ts`.
+Setup separado con `DASHBOARD_TEST_ADMIN_URL`, runtime NOSUPERUSER/NOBYPASSRLS
+y ACL canónica; RLS/FORCE RLS sin relajación. La copia cambia ROOT al checkout
+y se destruye el cluster al terminar; no nuevo runner/gate en el repositorio.
+Para repetir la prueba semanal focal se reutiliza el launcher PG completo,
+con ROOT al checkout y su comando final sustituido por
+`DATABASE_URL="$APP_TEST_DATABASE_URL" RUN_POSTGRES_TESTS=1 node --import tsx --test test/postgres-weekly-late-fee-flow.test.ts`.
+No ejecutar estos comandos con una base persistente.
+
+Backend completo secuencial: **980 PASS / 0 FAIL / 192 SKIP JUSTIFICADO**,
+usando el entorno sintético de `test:build` y `--test-concurrency=1`; los
+191 roots PG se ejecutan aparte, y el caso Dart carece de proyecto en esta
+copia. Frontend ChromeHeadless **1218 PASS**; tipos backend/app/spec y nuevo
+test strict, builds y migration integrity **9 PASS**. Runtime payment HTTP,
+denegaciones de privilegios y dump/restore sintético: **10/10 PASS**.
+`git diff --check`: PASS. No se editaron suites P0 ni fuentes financieras.
+
+La expectativa semanal falla cuando el salto de zona avanza dos días:
+otra cuota vence y el redondeo del devengo acumulado no es un incremento
+constante. El diagnóstico reutiliza el motor existente; no hay discrepancia
+demostrada entre sus lectores, pero el gate global sigue FAIL. La corrección
+de esa prueba queda fuera de esta auditoría de lectura.
+
+No se ejecutan `backup-restore-runtime` ni `accounting-role-access` en este
+alcance porque crean backup BYPASSRLS. No modificar esas pruebas para obtener
+PASS. Upgrade/fresh install completo y restore operativo de producción no
+se certifican por estos fixtures.
+
+[Informe, clasificación de invariantes y autorizaciones pendientes](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md).
+
+## Audit15.1 — Remediación autorizada H15-01/H15-03 (2026-10-10)
+
+El mismo runner descubre las pruebas actualizadas, sin cambiar suites P0:
+
+```sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/payment-runtime-permissions.test.sh
+bash deployment/tests/deployment-contract.test.sh
+(cd backend && npx tsc --noEmit -p tsconfig.json && npm run build)
+(cd frontend && npm run typecheck && npm run typecheck:spec)
+(cd frontend && npm test -- --watch=false --browsers=ChromeHeadless)
+(cd frontend && npm run build -- --configuration production)
+git diff --check
+```
+
+Backend completo usa el entorno sintético de `test:build` y ejecución secuencial
+`node --import tsx --test --test-concurrency=1 test/*.test.ts`, sin `.env` ni DB
+instalada. Las raíces PostgreSQL se ejecutan aparte y sus skips se informan.
+
+La suite histórica amplía GL01–25 en **19 tests contando raíz**: páginas,
+apertura, rango vacío, cuenta acreedora, empates UUID, subtree/sucursal,
+autorización HTTP, lectura READ ONLY, export y volumen. El benchmark genera
+50 journals reales / 10.000 líneas con los productores existentes; EXPLAIN
+compara los dos SELECT anteriores con el nuevo statement y sus WindowAgg.
+No mock de dinero ni SLA inventado. Runtime no propietario usa la misma copia
+temporal del launcher de Audit15, con ACL canónica; no nuevo runner técnico.
+
+La prueba semanal ahora ejecuta cinco instantes controlados: febrero2024,
+cambio bisiesto febrero/marzo, diciembre2024/enero2025 y la fecha Audit15 a
+11/18 UTC. Son **6 tests contando raíz**, repetidos aisladamente y en el gate
+completo. `postgres-test-clock.ts` controla Date y CURRENT_TIMESTAMP enviado
+por pg.Client, únicamente en ambiente desechable; no cambia funciones/defaults
+DB ni código productivo. No depende de la hora para pasar. Es anual DAILY,
+ACTUAL_365, con redondeo por cuota acumulado y expected exacto, sin tolerancias.
+
+Validación final: **PostgreSQL 927/927 PASS, 0 FAIL, 0 SKIP**; backend
+**980 PASS, 0 FAIL, 192 SKIP JUSTIFICADO** (191 raíces PG ejecutadas aparte y
+1 Dart sin proyecto Mobile); frontend **1218/1218 PASS**. P0-1/P0-2/P0-3 y
+Financial E2E **31/31 PASS** en el gate completo. Runtime HTTP/ACL/restore
+sintético **10/10 PASS**; tipos backend/frontend app/spec y pruebas nuevas,
+builds de producción, migration integrity **9/9**, deployment contract y
+`git diff --check`: **PASS**. H15-01 y H15-03: **CORREGIDOS**.
+
+H15-02 permanece abierto; su evidencia no se excluye ni se cambian cierres.
+No nueva certificación Debian, hardware o backup productivo en esta tarea.
+[Reporte A–I y matrices](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#w-audit-151--remediation-report).
+
+## Audit15.2 — Rondas históricas H15-02 (2026-10-10)
+
+Todo PostgreSQL se ejecuta en cluster loopback desechable; ningún comando
+usa la DB persistente. Las pruebas de restore usan rol backup administrativo
+solo lectura/BYPASSRLS únicamente en ese cluster, nunca runtime.
+
+```sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/dashboard-runtime.test.sh
+bash deployment/tests/upgrade-151-152.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/accounting-role-access.test.sh
+bash deployment/tests/payment-runtime-permissions.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/deployment-contract.test.sh
+(cd backend && DOTENV_CONFIG_PATH=/dev/null \
+  DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
+  JWT_SECRET=solo-para-compilar-no-es-un-secreto-real-0001 \
+  node --import tsx --test --test-concurrency=1 test/*.test.ts)
+(cd backend && node --import tsx --test test/migration-integrity.test.ts)
+(cd backend && npx tsc --noEmit -p tsconfig.json && npm run build)
+(cd frontend && npm run typecheck && npm run typecheck:spec)
+(cd frontend && npm test -- --watch=false --browsers=ChromeHeadless)
+(cd frontend && npm run build -- --configuration production)
+git diff --check
+```
+
+Para backend se ejecutó la misma selección/entorno sintético de test:build,
+con el flag de concurrencia antes de los paths, usando Node directamente.
+No `.env`, pre/posttest ni limpieza de DB instalada. El runner runtime existente
+ahora añade histórico/rondas a Dashboard sin quitar sus pruebas:82/82 PASS con
+roles migrator/runtime separados, runtime no propietario y ACL canónica.
+
+Resultado final: PostgreSQL947/947 PASS,0 FAIL,0 SKIP (342.1 s); backend982 PASS,
+0 FAIL,193 SKIP JUSTIFICADO (192 raíces PG aparte y1 Dart sin proyecto); frontend
+1224/1224 PASS. H15-02 focal20/20; H15-01/histórico19/19; H15-03 semanal6/6 y
+Financial E2E31/31. P0-1/P0-2/P0-3, roles/HTTP/RLS/scope/SoD PASS sin editar P0.
+Types backend/app/spec y nuevos tests, builds producción, shell, migration
+integrity11/11 y git diff --check PASS. No FAIL global pendiente observado.
+
+El RED H15-02 conserva2 FAIL (caso+raíz) con1 foto en vez de2; GREEN preserva
+ambas y una tercera. Negativos: ACL/guardas append-only, FK cruzados/IDs ajenos,
+revocación HTTP, usuario sin scope empresarial; concurrencia y tres fallos
+reales de persistencia/audit. La lectura tiene cursor ordinal y default actual
+compatible. UI6 casos valida snapshot/estado, monedas, legado ausente, error,
+paginación y respuesta obsoleta, sin simular un PASS físico/DB.
+
+Upgrade151→152 aplicado dos veces: originales exactos LEGACY/0, no historia
+inventada. Restore lógico real --no-owner/--no-privileges preserva identidades,
+contenido y ACL, y permite otra ronda. Backup/restore oficial también incluye
+rondas sintéticas. Fresh, migración vacía, role-access, runtime payments10/10,
+full migration matrix y deployment contract PASS. SQL preparado hasta151 intacto.
+La ampliación del verificador estático reconoce guardas de catálogo equivalentes
+con negativos; no exigir DROP de una restricción activa ni relajar pruebas P0.
+
+Historia previa perdida es información insuficiente; no reconstrucción ni
+recuperación automática. No nuevas certificaciones de producción/infraestructura.
+[InformeA–N,38 criterios y benchmark](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation).
+
+## Audit16 — Production readiness assessment
+
+Auditoría nueva sobre1.3.19/schema 152, sin cambios al runtime o SQL y sin bases
+persistentes. [Informe](../backend/docs/PRODUCTION_READINESS_AUDIT.md) y
+[evidencia resumida](../deployment/reports/production-readiness-audit.json).
+**NO-GO**, gate global FAIL; no transformar bloqueos de entorno en PASS.
+
+Comandos reales reutilizados, desde la raíz salvo los subshells indicados:
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/dashboard-runtime.test.sh
+bash deployment/tests/payment-runtime-permissions.test.sh
+bash deployment/tests/accounting-role-access.test.sh
+bash deployment/tests/backup-role-access.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/upgrade-151-152.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/operational-day-serialization.test.sh
+bash deployment/tests/update-rollback.test.sh
+bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/production-readiness-contract.test.sh
+bash deployment/tests/release-integrity.test.sh
+bash deployment/tests/artifact-hygiene.test.sh
+bash deployment/tests/passkeys-browser.test.sh
+bash deployment/tests/billing-local-e2e.test.sh
+(cd backend && DOTENV_CONFIG_PATH=/dev/null \
+  DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
+  JWT_SECRET=solo-para-compilar-no-es-un-secreto-real-0001 \
+  node --import tsx --test --test-concurrency=1 test/*.test.ts)
+(cd backend && npx tsc --noEmit -p tsconfig.json && npm run build)
+(cd frontend && npm run typecheck && npm run typecheck:spec)
+(cd frontend && npm test -- --watch=false --browsers=ChromeHeadless)
+(cd frontend && npm run build -- --configuration production)
+git diff --check
+```
+
+Nginx render/operational requiere Jinja2 en el Python seleccionado por `PYTHON`.
+Al faltar inicialmente los scripts dijeron OMITIDA: no PASS. Se preparó venv
+fuera del repo y se ejecutaron nuevamente; nginx-t/TLS/HTTP y headers PASS.
+No se instalaron dependencias nuevas del producto. ShellCheck ausente:
+SKIP JUSTIFICADO; sintaxis Bash sí verificada.
+
+Resultados: PostgreSQL947/947,0 FAIL,0 SKIP; backend982 PASS,0 FAIL,193 SKIP
+JUSTIFICADO (192 raíces PG ejecutadas aparte y1 Dart ausente); frontend1224 PASS;
+P0 existentes/Financial E2E31 verdes. Runtime Dashboard82/82, pagos/ACL/restore10/10,
+types/builds/migration integrity11 y matrices fresh/upgrade/restore PASS reales
+locales. Chromium passkeys4/4 incluye305s de espera para renovación real del
+acceso; los authenticators son virtuales, no prueba física YubiKey/Safari.
+
+Correcciones pequeñas de tests, sin cambiar assertions financieras ni casos P0:
+- `operational-day-serialization`: conservar barrera149 y usar segunda DB con
+  baseline actual para HTTP vigente. El RED era reader actual contra schema149.
+- `billing-local-e2e`: fixture145 no tenía `auth_method`; baseline del manifiesto
+  actual evita login500. Selector E2E reconoce las tres etiquetas actuales de
+  la misma acción. **Sigue FAIL1/30 NOT RUN**: tras payment-session201 no aparece
+  diálogo. Causa pendiente de diagnóstico focalizado, no declarar billing PASS.
+- `update-rollback`: caso503 con margen5s de prueba en vez de3s para exigir>=3
+  probes bajo carga. Fallo original intermitente, rerun original PASS; corregido
+  y repetido PASS. Timeout productivo90s intacto y negativa/rollback preservados.
+
+Package-release real BLOCKED por dirtytree; integridad paquete anterior151 PASS,
+no prueba candidato152. Cuatro componentes diagnósticos build-artifact PASS,
+no release completo final. VM Debian12/13 BLOCKED antes de arrancar por
+cloud-localds ausente; llave confiable también pendiente. Restore oficial PASS
+con datos sintéticos, no backup operativo de producción. npm audit prod FAIL:
+backend1 critical/frontend1 high; no actualización ni aceptación automática.
+Regeneración semántica individual140–152 PASS;105/106/120/137 rechazadas según
+contrato y requieren originales. No escribir fingerprints para forzar PASS.
+
+## PR16-05 — dependency security regression (2026-10-10)
+
+Node v24.18.0 / npm 11.16.0; producto 1.3.19. Validación focalizada:
+`node --import tsx --test test/auth-rate-limit.test.ts` **4/4 PASS**;
+`npm audit --omit=dev --audit-level=high` **0 vulnerabilidades** en backend y
+frontend; audit completo backend **0**. Audit completo frontend mantiene
+**GHSA-vfj7-8cjw-p6xm (braces 3.0.3, High)** por la cadena Karma/Chokidar; no hay
+versión corregida publicada y el downgrade sugerido de Karma es incompatible.
+No ocultar este riesgo residual.
+
+Regresiones ejecutadas: backend **982 PASS / 0 FAIL / 193 SKIP justificados**;
+PostgreSQL **947/947 PASS / 0 FAIL / 0 SKIP**; frontend **1224/1224 PASS**;
+typechecks frontend/backend PASS; builds backend y frontend PASS; migration
+integrity **11/11**; deployment contract PASS; MFA/Passkeys **4/4 PASS**.
+El subtest opcional de render Nginx fue omitido por faltar Jinja2 en el entorno
+seleccionado. Billing browser E2E sigue **DEFERRED**: FAIL histórico 1/30,
+resto NOT RUN. No declara production readiness. Evidencia detallada y advisories
+en [Production Readiness Audit, sección V](../backend/docs/PRODUCTION_READINESS_AUDIT.md#v-audit161--dependency-security-remediation-pr16-05).
+
+## Audit16.2 — performance PR16-09 (2026-10-10)
+
+Validación: test focal de auditoría **5/5**; integración PostgreSQL focal
+**9/9**; backend **982 PASS / 0 FAIL / 193 SKIP justificados**; PostgreSQL
+completo **947/947 PASS / 0 FAIL / 0 SKIP**; frontend **1224/1224 PASS**.
+Typechecks backend/frontend app/spec, builds backend/frontend producción y
+deployment contract: **PASS**. El `verify:full` frontend termina en el chequeo
+arquitectónico por `explicit-any` en
+`src/app/features/financial-reporting/models/financial-reporting.models.ts`,
+parte de trabajo concurrente no modificado aquí. Nginx render opcional no
+disponible en ese entorno. Billing browser E2E conserva estado **DEFERRED**.
+
+El query de resumen/facetas de auditoría se redujo de7 consultas a4. En dataset
+grande p50/p95/p99 pasaron de2292/2600/2618ms a1181/1359/1489ms. La medición
+concurrida tuvo p99 peor y unos365MB temporales adicionales; no inferir SLA.
+No se midieron contra host de producción. Mora, Aging y Reporting no se
+modificaron por Financial Core PROTECTED. No se alteraron pruebas P0 ni DB
+persistente. Ver [análisis y límites](../backend/docs/PRODUCTION_READINESS_AUDIT.md#w-audit162--performance--query-optimization-pr16-09).
+
+## Audit16.2.1 — lectura financiera de mora (2026-10-11)
+
+Se optimizó solo la carga por lotes del Delinquency Workbench agrupando pagos
+confirmados, importes de mora pagados y condonaciones por cuota. La igualdad
+fila por fila contra SQL original se verificó en datasets sintéticos de
+3.876/39.780/198.900 cuotas. Focal unit **14/14**, focal PostgreSQL **17/17**;
+backend **983 PASS / 0 FAIL / 193 skips justificados**; PostgreSQL completo
+aislado **947/947 PASS / 0 FAIL / 0 SKIP**; frontend **1224/1224 PASS**. Builds
+y typechecks backend/frontend PASS. Deployment contract PASS. `migration-matrix`
+se ejecutó por separado; ver resultado vigente en el informe canónico.
+
+Portfolio Aging se investigó, pero no se retuvo el cambio porque una variante
+produjo un plan regresivo. Financial Reporting permaneció sin cambios porque
+no se demostró una mejora segura. Tres rondas concurrentes mixtas no permiten
+atribuir el p99 a Audit Trail; los temporales PostgreSQL subieron en las
+muestras posteriores y quedan documentados. Frontend architecture check sigue
+FAIL por un `explicit-any` concurrente en Financial Reporting, ajeno a estos
+cambios. Billing continúa DEFERRED. Financial Core PROTECTED; no READY FOR
+PRODUCTION. [Resultados completos](../backend/docs/PRODUCTION_READINESS_AUDIT.md#x-audit-1621--financial-read-only-performance-pr16-09).
+
+## Audit16.3 — Baselines históricos y upgrades
+
+Pruebas focalizadas, sin bases persistentes:
+
+```bash
+python3 deployment/tests/baseline-compatibility-unit.test.py
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/upgrade-151-152.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/build-artifact.test.sh
+bash deployment/tests/deployment-contract.test.sh
+```
+
+El test focal restaura originales desde el catálogo de candidatos, compara
+fingerprints de datos, agrega fixtures de dos empresas, ejecuta `migrate.sh`,
+comprueba datos de cliente, RLS/FORCE RLS y rol runtime no propietario y repite
+el upgrade. Rechaza original sin ruta verificada, checksum de origen incorrecto,
+artefacto faltante/alterado, catálogo ausente, fingerprint de destino incorrecto
+y downgrade. Los últimos rechazos comparan dump completo antes/después.
+La simulación de systemctl prueba la precondición del script, no Debian real.
+
+El unit test usa bytes sintéticos solo para metadata; no certifica backups.
+Los fixtures futuros del test de upgrade mantienen sus casos de preflight y
+verify: no se publican como baselines auténticos. `migration-matrix` valida
+historia SQL directamente; no certifica por sí sola una ruta del migrador oficial.
+Los resultados definitivos de este ciclo están en el addendum Audit16.3 del
+informe canónico y en `deployment/reports/baseline-compatibility-evidence.json`.
+Para PostgreSQL completo aislado: `bash deployment/tests/postgres-complete.test.sh`.
+Para backend sin limpieza de bases persistentes: ejecutar directamente Node
+con `--import tsx --test --test-concurrency=1 test/*.test.ts`, `DOTENV_CONFIG_PATH`
+`/dev/null` y una URL inaccesible de build. Las omisiones PostgreSQL de esa
+ejecución se verifican por separado en la suite PostgreSQL completa.
+
+Ejecución final Audit16.3: metadata 11/11 ; 13 upgrades originales; historias 1/2;
+rechazos 8; reconstrucciones 140–152 equivalentes; originales 51/51 SHA/schema.
+Backend983 PASS/ 0 FAIL/ 193 skips; PostgreSQL 947 PASS/ 0 FAIL/ 0 SKIP; frontend 1224
+PASS. Deployment contract se repitió con Jinja2 en venv temporal y terminó sin
+omisiones. Fresh/upgrade/packager/typechecks/builds/migration integrity/diff PASS.
+P0/E2E incluidos en PostgreSQL completo. Billing browser E2E DEFERRED.
+
+## Audit16.4 — Release engineering, validación parcial sin commits
+
+Frontend: `npm run verify:full` (1231 PASS; app/spec types, entitlements,
+architecture y production build). Backend: runner directo Node con tsx,
+`--test --test-concurrency=1 test/*.test.ts`, DOTENV_CONFIG_PATH=/dev/null y
+URL inaccesible de build (983 PASS/193 skips: 192 PostgreSQL y 1 Dart sin Mobile); evita hooks sobre bases persistentes.
+`bash deployment/tests/postgres-complete.test.sh`: 947 PASS, cero skips, PostgreSQL
+nuevo desechable. Backend `test:architecture` 5 PASS, `tsc --noEmit` y build PASS.
+Migration integrity incluido en backend; migration-matrix, fresh-install,
+upgrade-151-152, baseline-compatibility, deployment-contract, artifact-hygiene,
+release-integrity e install-package PASS. No Billing E2E ni Debian real.
+
+`build-artifact.sh` backend/frontend/database/deployment se ejecutó dos veces
+por componente; backend/frontend hacen npm ci en copias aisladas. Contenido
+idéntico; sus tarballs difieren solo por builtAt. DB/deployment con epoch fijo
+son binariamente iguales usando el original actual, no un dump regenerado.
+`app_artifact_verify` valida ocho componentes y rechaza alteración de un byte.
+La función canónica de instalación de dependencias backend valida el runtime
+con npm ci --omit=dev --ignore-scripts; audit producción 0, tooling ausente.
+
+`package-release.sh --output <directorio nuevo>` se ejecutó realmente y salió1
+por árbol sucio: **BLOCKED — COMMIT AUTHORIZATION REQUIRED**, no PASS.
+`deployment/tests/build-artifact.test.sh` no se ejecutó porque su fixture crea
+un commit y el alcance prohíbe incluso commits temporales; no se modificó el
+script ni se saltó ese requisito dentro del gate. Full frontend audit sigue
+FAIL por Braces de desarrollo. Logs/reproducibilidad/omitidos y alcance exacto
+en el addendum Audit16.4 del informe canónico; no usar estos componentes como
+release final después del cambio documental o de un commit nuevo.
+
+Backup/restore runtime y Accounting-role PASS; pagos HTTP runtime 10/10 PASS,
+exit0; upgrade historia1/2 y escenarios preflight/verify futuros PASS. Test
+update-rollback en el árbol local **FAIL**: el harness cp -R copió una caché
+Python ignorada a lib y /usr/bin/install rechazó ese directorio. Se preservó la
+caché preexistente. Misma prueba en copia aislada de scripts, excluyendo solo
+__pycache__ como hace el builder oficial, PASS; no es un release ni se afirma
+que el comando del working tree haya pasado. No se cambió el test ni producción.

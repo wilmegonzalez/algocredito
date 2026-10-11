@@ -144,6 +144,12 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   aging, proyección y capital pendiente solo cuentan préstamos vivos
   (`LIVE_LOAN_STATUSES`): el origen de una reestructuración conserva cuotas
   activas pero su deuda vive en el préstamo resultante.
+- Mayor paginado (H15-01, Audit15.1): la página limita filas, nunca reinicia
+  su saldo acumulado. Apertura y acumulado pertenecen al mismo universo
+  autorizado, moneda y snapshot SQL; orden por fecha operativa, número de
+  asiento y UUID de línea. Mantener débitos menos créditos y las dimensiones
+  existentes. No escribir asientos/saldos ni cargar el libro completo en Node
+  para producir una página. [Contrato y pruebas](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#w-audit-151--remediation-report).
 - El saldo de un préstamo en reportes es el de Loans (`loanBalanceSql`) solo
   con dinero fuera (DISBURSED, ACTIVE, PAID, DEFAULTED); en otro estado es 0.
   Total pactado y monto del préstamo no son saldo (REP-08).
@@ -546,3 +552,52 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
   Las transacciones financieras existentes conservan aislamiento por defecto.
 - Resumen monetario de una página no se presenta como total de toda la búsqueda;
   HTTP fallido no equivale a importe cero. No se suman monedas sin FX canónico.
+
+## Capital amortizado de Inicio (Audit14.1)
+
+- Capital original y principal amortizado vienen del snapshot financiero
+  canónico; Dashboard no reparte pagos ni calcula deuda paralela.
+- Interés/mora/cargos no avanzan el indicador. Principal CONFIRMED sí, también
+  abonos sin cuota; reverso ejecutado deja de contribuir conforme a Payment.
+- Loan cerrado/sustituido/castigado no implica 100%. Resultado de workout es
+  préstamo con base/historia propias, sin heredar porcentajes del origen.
+- Sin desembolso/base válida: null/No disponible, no0 ficticio. Anomalía de
+  rango: INCONSISTENT, nunca clamp. Presentación parcial no redondea a 100.
+- Lectura conserva tenant/RLS/FORCE RLS/sucursal/cartera/archivo/permisos y
+  snapshot común; Financial Core y sus suites P0 permanecen protegidos.
+
+
+## Rondas históricas de cierre (Audit15.2)
+
+- Cada cierre confirmado captura su UUID/ordinal/snapshot exacto en la misma
+  transacción que estado vigente y auditoría. Fallo de cualquiera revierte todo.
+- Rondas y metadata de reapertura son append-only para operación ordinaria;
+  UPDATE/DELETE/TRUNCATE rechazados. Reapertura referencia una ronda, no la edita.
+- Cierre vigente sigue tenant/date CLOSED/REOPENED. Día REOPENED no tiene ronda
+  actualmente cerrada; historia nunca suplanta esa autoridad ni multiplica dinero.
+- CLOSE/REOPEN y writers mantienen la barrera149 hasta fin de TX. No rondas
+  adicionales por carrera o retry; UNIQUE tenant/closure/ordinal y tenant/round.
+- Consulta requiere reconciliation.view + canViewAll; selector no concede scope
+  empresarial. Tenant/RLS/FORCE RLS y FK compuestos preceden todo resultado.
+- Runtime no propietario/NOBYPASSRLS solo SELECT en historia; captura acotada con
+  contexto tenant/fixed search_path y no EXECUTE directo. ACL también tras restore.
+- Migración conserva foto sobreviviente como LEGACY/0, no inventa ordinal ni
+  importes perdidos. Recuperación insuficiente se declara; no auto-regularizar.
+- Reportes actuales siguen una fila vigente/fecha; opt-in histórico presenta
+  fotos individuales, nunca suma de rondas. Monedas/precisión/fechas intactas.
+- No DOWN que destruya historia nueva. Backup/restore/rollback de código requieren
+  compatibilidad de schema y preservar evidencia generada después del upgrade.
+
+## Compatibilidad de baseline y actualización — Audit16.3
+
+- Un checksum de backup verifica el archivo, no demuestra la ruta de upgrade.
+- Una reconstrucción debe coincidir con las huellas canónicas de esquema y datos.
+- El catálogo de compatibilidad debe coincidir con el destino y con el inventario
+  publicado de upgrades/preflights/verifies. No contiene permisos ni reglas
+  financieras y no sustituye las guardas del migrador.
+- Una ruta sin evidencia PASS se rechaza antes de cualquier escritura, incluidos
+  bootstrap, ledger/checksums y GRANT runtime. No hay bypass de compatibilidad.
+- No se fabrican originales, no se reescriben fingerprints, no se reparan datos
+  ni se modifican migraciones históricas para conseguir soporte.
+- El soporte para un ledger continuo y verificado no certifica drift manual de
+  estructura/datos, un restore ajeno ni una instalación alterada.

@@ -168,6 +168,9 @@ build_backend() {
 
 build_database() {
   local manifest="$SOURCE_ROOT/database/algocredito_baseline.json" artifact expected actual
+  python3 "$SCRIPT_DIR/lib/baseline-compatibility.py" guard "$SOURCE_ROOT/database" \
+    --kind empty --source 0 --applied 0 \
+    || fail "Baseline/compatibilidad sin evidencia verificable; no se genera artifact database."
   [[ -f "$manifest" ]] || fail "Falta $manifest."
   artifact="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["artifact"])' "$manifest")"
   expected="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$manifest")"
@@ -178,7 +181,8 @@ build_database() {
   BASELINE_VERSION="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$manifest")"
   find "$SOURCE_ROOT/database" -maxdepth 1 -type f \
     \( -name '*.sql' -o -name 'README.md' -o -name 'algocredito_baseline.json' \
-       -o -name 'algocredito_baseline_fingerprints.json' \) \
+       -o -name 'algocredito_baseline_fingerprints.json' \
+       -o -name 'algocredito_baseline_compatibility.json' \) \
     -exec cp -p {} "$CONTENT/" \;
   if [[ -f "$SOURCE_ROOT/database/$artifact" ]]; then
     # El baseline publicado: su SHA-256 tiene que ser el del manifiesto.

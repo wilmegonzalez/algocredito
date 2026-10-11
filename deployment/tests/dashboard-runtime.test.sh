@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dashboard reads with canonical runtime ACL, separate owner, and FORCE RLS.
+# Dashboard and historical integrity with canonical runtime ACL and FORCE RLS.
 # Reuses the PostgreSQL runner and privilege reconciliation; fixture setup only
 # uses the disposable administrator. No installed database or .env is read.
 # Never reads .env or an existing DATABASE_URL; no production database access.
@@ -44,4 +44,5 @@ export DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1
 export DATABASE_URL="$URL" APP_TEST_DATABASE_URL="$URL" RUN_POSTGRES_TESTS=1
 export JWT_SECRET=operational-isolated-tests-never-production-0001
 export ALGOBACK_BILLING_MODAL_BASE_URL=https://never-contact.invalid
-node --import tsx --test test/postgres-dashboard-audit.test.ts
+node --import tsx --test test/postgres-dashboard-audit.test.ts test/postgres-dashboard-capital-progress.test.ts \
+  test/postgres-historical-data-integrity.test.ts test/postgres-operational-closing-rounds.test.ts

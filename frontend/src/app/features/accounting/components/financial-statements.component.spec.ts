@@ -9,6 +9,7 @@ import { OperationalContextService } from '../../../core/operational-context.ser
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
+import type { FinancialStatement } from '../models/financial-reporting.models';
 
 const sheet = {
   statement: 'BALANCE_SHEET', from: '2026-04-01', to: '2026-04-30', comparative: null, currency: 'DOP',
@@ -19,17 +20,17 @@ const sheet = {
     { kind: 'SECTION_TOTAL', section: 'ASSET', lineId: null, lineKey: null, label: 'Total activo', amounts: { current: '61500.00' } }
   ],
   validations: [{ code: 'EQUATION_MISMATCH', severity: 'ERROR', message: 'Activo − (pasivo + patrimonio) = 1.00.' }]
-};
+} satisfies FinancialStatement;
 
 describe('Contabilidad → Estados financieros (143)', () => {
-  function setup() {
+  function setup(report: FinancialStatement = sheet) {
     const calls: { statement: unknown[]; line: unknown[]; account: unknown[] } = { statement: [], line: [], account: [] };
     TestBed.configureTestingModule({
       imports: [FinancialStatementsComponent],
       providers: [
         provideRouter([]),
         { provide: FinancialReportingApiService, useValue: {
-          statement: (code: string, filters: unknown) => { calls.statement.push([code, filters]); return of(sheet); },
+          statement: (code: string, filters: unknown) => { calls.statement.push([code, filters]); return of(report); },
           lineAccounts: (code: string, lineId: string) => { calls.line.push([code, lineId]);
             return of({ line: { id: lineId, label: 'Efectivo' }, columns: sheet.columns,
               accounts: [{ accountId: 'a1', accountCode: '1101', accountName: 'Caja general', amounts: { current: '62000.00' } }] }); },
@@ -49,8 +50,38 @@ describe('Contabilidad → Estados financieros (143)', () => {
       ]
     });
     const fixture = TestBed.createComponent(FinancialStatementsComponent);
+    fixture.componentInstance.statement.set(report.statement);
+    if (report.statement === 'GENERAL_LEDGER') fixture.componentInstance.filters.accountId = 'a1';
     fixture.detectChanges();
     return { fixture, calls, element: fixture.nativeElement as HTMLElement };
+  }
+
+  const header = { from: sheet.from, to: sheet.to, comparative: null, currency: 'DOP', source: sheet.source, validations: [] };
+  const line = { lineId: 'l1', entryId: 'e1', entryNumber: '7', date: '2026-04-05', description: 'Cobro',
+    operationType: 'LOAN_PAYMENT', entryStatus: 'POSTED', debit: '100.00', credit: '0.00' };
+  const reports: FinancialStatement[] = [
+    { ...header, statement: 'INCOME_STATEMENT', columns: sheet.columns, rows: [
+      { ...sheet.rows[0], section: 'INCOME', label: 'Ingreso', amounts: { current: '100.00' } }] },
+    { ...header, statement: 'CASH_FLOW', columns: sheet.columns, rows: [
+      { ...sheet.rows[0], section: 'OPERATING', label: 'Operación', amounts: { current: '100.00' } }] },
+    { ...header, statement: 'EQUITY_CHANGES', columns: sheet.columns,
+      rows: [{ key: 'CLOSING', label: 'Saldo final', amounts: { current: '100.00', TOTAL: '100.00' } }] },
+    { ...header, statement: 'TRIAL_BALANCE', rows: [{ accountId: 'a1', accountCode: '1101', accountName: 'Caja',
+      opening: '0.00', debits: '100.00', credits: '0.00', closing: '100.00' }], totals: { closing: '100.00' } },
+    { ...header, statement: 'JOURNAL', rows: [{ ...line, accountCode: '1101', accountName: 'Caja' }] },
+    { ...header, statement: 'GENERAL_LEDGER', openingBalance: '0.00', rows: [{ ...line, branchName: null,
+      reversalOfEntryId: null, source: { kind: 'PAYMENT', label: 'Recibo', loanId: 'loan-1' }, runningBalance: '100.00' }] },
+    { ...header, statement: 'PORTFOLIO_SUBLEDGER', accounts: [{ accountId: 'a1', code: '1101', name: 'Caja',
+      subledger: '100.00', withoutLoan: '0.00', control: '100.00' }],
+      rows: [{ loanId: 'loan-1', loanNumber: '1', balances: { a1: '100.00' } }] }
+  ];
+  for (const report of reports) {
+    it(`conserva el texto decimal y la forma HTTP de ${report.statement}`, () => {
+      const before = JSON.stringify(report);
+      const { element } = setup(report);
+      expect(element.textContent).toContain('100.00');
+      expect(JSON.stringify(report)).toBe(before);
+    });
   }
 
   it('pide el estado con filtros y muestra las validaciones de la base', () => {

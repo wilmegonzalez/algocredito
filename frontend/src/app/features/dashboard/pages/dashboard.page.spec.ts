@@ -37,7 +37,8 @@ describe('DashboardPage', () => {
       principal: 100000,
       clientName: 'Ana Martínez',
       totalPayable: 120000,
-      amountPaid: 25000,
+      amountPaid: 32000,
+      capitalRepayment: { originalPrincipal: '100000.00', amortizedPrincipal: '25000.00', percentage: 25, state: 'AVAILABLE' as const },
       currency: 'DOP',
       status: 'ACTIVE',
       createdAt: '2026-07-28T12:00:00.000Z'
@@ -485,6 +486,65 @@ describe('DashboardPage', () => {
     fixture.detectChanges();
     expect(text(fixture)).toContain('No pudimos cargar tu inicio');
     expect(text(fixture)).toContain('Intentar de nuevo');
+  });
+
+  it('14.1: el progreso consume el porcentaje de capital del backend, no el cobro bruto', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    expect(fixture.componentInstance.progress(dashboard.recentLoans[0]!)).toBe(25);
+    expect(text(fixture)).toContain('Capital amortizado');
+    expect(text(fixture)).toContain('25 %');
+  });
+
+  it('14.1: conserva 99.6 y 99.9999 sin afirmar amortización completa', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const response = spyOn(TestBed.inject(DashboardApiService), 'dashboard');
+    for (const value of [99.6, 99.9999]) {
+      const loan = { ...dashboard.recentLoans[0]!, capitalRepayment: { ...dashboard.recentLoans[0]!.capitalRepayment, percentage: value } };
+      response.and.returnValue(of({ ...dashboard, recentLoans: [loan] }));
+      fixture.componentInstance.load();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.progress(loan)).toBe(value);
+      expect(text(fixture)).toContain(`${value} %`);
+      expect(text(fixture)).not.toContain('100 %');
+      const bar = fixture.nativeElement.querySelector('[role="progressbar"]') as HTMLElement;
+      expect(bar.getAttribute('aria-valuenow')).toBe(String(value));
+      expect(bar.getAttribute('aria-label')).toBe('Capital amortizado');
+    }
+  });
+
+  it('14.1: sin base/desembolso muestra No disponible, sin barra ni 0% ficticio', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const response = spyOn(TestBed.inject(DashboardApiService), 'dashboard');
+    for (const state of ['UNDISBURSED', 'INVALID_BASE'] as const) {
+      const loan = { ...dashboard.recentLoans[0]!, capitalRepayment: { ...dashboard.recentLoans[0]!.capitalRepayment, percentage: null, state } };
+      response.and.returnValue(of({ ...dashboard, recentLoans: [loan] }));
+      fixture.componentInstance.load();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(text(fixture)).toContain('No disponible');
+      expect(text(fixture)).not.toContain('0 %');
+      expect(fixture.nativeElement.querySelector('[role="progressbar"]')).toBeNull();
+    }
+  });
+
+  it('14.1: anomalía no se convierte en 100% mediante un límite visual', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const response = spyOn(TestBed.inject(DashboardApiService), 'dashboard');
+    const loan = { ...dashboard.recentLoans[0]!, capitalRepayment: { ...dashboard.recentLoans[0]!.capitalRepayment, percentage: 125, state: 'INCONSISTENT' as const } };
+    response.and.returnValue(of({ ...dashboard, recentLoans: [loan] }));
+    fixture.componentInstance.load();
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('Datos inconsistentes');
+    expect(fixture.nativeElement.querySelector('[role="progressbar"]')).toBeNull();
+    expect(fixture.componentInstance.progress(loan)).toBeNull();
+  });
+
+  it('14.1: un préstamo cerrado conserva el porcentaje autorizado, sin inferir 100%', async () => {
+    const fixture = await mount(generalHome, ['loans.view']);
+    const loan = { ...dashboard.recentLoans[0]!, status: 'CANCELED' };
+    expect(fixture.componentInstance.progress(loan)).toBe(25);
   });
 
   it('abre el detalle del préstamo reciente con clic y teclado', async () => {

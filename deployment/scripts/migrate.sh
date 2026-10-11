@@ -454,6 +454,47 @@ if [[ "$DIAGNOSE" == "true" ]]; then
   exit 0
 fi
 
+# Audit16.3: compatibility is evidence for this exact target and SQL inventory.
+# Check before restore, bootstrap 002, checksum adoption or runtime GRANTs.
+# Diagnosis remains read-only and does not itself certify an upgrade route.
+compatibility_kind="history"
+compatibility_source="$MIGRATION_BEFORE_VERSION"
+compatibility_applied="$MIGRATION_BEFORE_VERSION"
+compatibility_checksum=""
+if [[ "$schema_exists" == "no" ]]; then
+  if [[ "$(public_object_count)" == "0" ]]; then
+    compatibility_kind="empty"
+  elif legacy_v1_matches; then
+    compatibility_source=1
+    compatibility_applied=1
+  else
+    MIGRATION_OUTCOME="migration_rejected_by_policy"
+    MIGRATION_FAILED_STAGE="legacy_schema_unrecognized"
+    echo "Base con objetos sin ledger; no coincide con v1 canónica." >&2
+    exit 65
+  fi
+else
+  assert_valid_ledger || {
+    MIGRATION_OUTCOME="migration_rejected_by_policy"
+    MIGRATION_FAILED_STAGE="ledger_validation_failed"
+    exit 65
+  }
+  compatibility_baseline="$("${PSQL[@]}" -Atqc     "SELECT coalesce(max(version),0) FROM schema_migrations WHERE name ~ '^baseline_v[0-9]{3,}$'")"
+  if [[ "$compatibility_baseline" != "0" ]]; then
+    compatibility_kind="baseline"
+    compatibility_source="$compatibility_baseline"
+    if [[ "$(ledger_has_checksum)" == "t" ]]; then
+      compatibility_checksum="$("${PSQL[@]}" -Atqc         "SELECT coalesce(checksum,'') FROM schema_migrations WHERE name ~ '^baseline_v[0-9]{3,}$'")"
+    fi
+  fi
+fi
+if ! python3 "$SCRIPT_DIR/lib/baseline-compatibility.py" guard "$DATABASE_DIR"     --kind "$compatibility_kind" --source "$compatibility_source"     --applied "$compatibility_applied" --checksum "$compatibility_checksum"; then
+  MIGRATION_OUTCOME="migration_rejected_by_policy"
+  MIGRATION_FAILED_STAGE="baseline_compatibility_failed"
+  echo "Ruta sin evidencia compatible. No se modificó la base; release no activado." >&2
+  exit 65
+fi
+
 if [[ "$CHECK_PENDING" == "true" ]]; then
   if [[ "$schema_exists" == "no" ]]; then
     if [[ "$(public_object_count)" != "0" ]] && ! legacy_v1_matches; then

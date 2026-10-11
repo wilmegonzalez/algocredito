@@ -18,13 +18,20 @@ trap cleanup EXIT INT TERM
 for executable in initdb pg_ctl createdb pg_restore psql sha256sum node openssl; do
   command -v "$executable" >/dev/null || { echo "Falta $executable."; exit 1; }
 done
-app_baseline_artifact_verified "$ROOT/database" algocredito_baseline_v145.backup
+ARTIFACT="$(python3 - "$ROOT/database/algocredito_baseline.json" <<'PY'
+import json,sys
+artifact=json.load(open(sys.argv[1]))['artifact']
+assert artifact.startswith('algocredito_baseline_v') and artifact.endswith('.backup') and '/' not in artifact
+print(artifact)
+PY
+)"
+app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
 mkdir "$WORK/socket"
 initdb -D "$WORK/pg" --auth=trust --no-locale >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -k $WORK/socket -h 127.0.0.1" -l "$WORK/postgres.log" -w start >/dev/null
 createdb -h "$WORK/socket" -p "$PORT" billing_e2e_test
 DB_URL="postgresql://$(id -un)@127.0.0.1:$PORT/billing_e2e_test"
-pg_restore --exit-on-error --dbname="$DB_URL" "$ROOT/database/algocredito_baseline_v145.backup"
+pg_restore --exit-on-error --dbname="$DB_URL" "$ROOT/database/$ARTIFACT"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -q -c 'CREATE ROLE billing_e2e_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -q -v app_role=billing_e2e_runtime \
   -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null

@@ -362,14 +362,17 @@ export async function dayClosure(
   lock = false
 ) {
   const result = await client.query(
-    `SELECT id, operational_date::text AS "operationalDate", status,
+    `SELECT c.id, operational_date::text AS "operationalDate", status,
             closed_by AS "closedBy", closed_at AS "closedAt",
             closing_notes AS "closingNotes", summary,
             reopened_by AS "reopenedBy", reopened_at AS "reopenedAt",
-            reopen_reason AS "reopenReason"
-     FROM operational_day_closures
-     WHERE tenant_id = $1 AND operational_date = $2::date
-     ${lock ? 'FOR UPDATE' : ''}`,
+            reopen_reason AS "reopenReason",
+            latest.id AS "roundId", latest.round_number AS "roundNumber", latest.provenance
+     FROM operational_day_closures c
+     LEFT JOIN LATERAL (SELECT id, round_number, provenance FROM operational_day_closing_rounds r
+       WHERE r.tenant_id=c.tenant_id AND r.closure_id=c.id ORDER BY round_number DESC LIMIT 1) latest ON true
+     WHERE c.tenant_id = $1 AND c.operational_date = $2::date
+     ${lock ? 'FOR UPDATE OF c' : ''}`,
     [tenantId, operationalDate]
   );
   return result.rows[0] ?? null;
@@ -409,7 +412,13 @@ export async function closeDay(
       JSON.stringify(input.summary)
     ]
   );
-  return result.rows[0];
+  const closure = result.rows[0];
+  if (!closure) return undefined;
+  const round = await client.query(
+    `SELECT id AS "roundId", round_number AS "roundNumber", provenance
+     FROM operational_day_closing_rounds WHERE tenant_id=$1 AND closure_id=$2
+     ORDER BY round_number DESC LIMIT 1`, [input.tenantId, closure.id]);
+  return { ...closure, ...round.rows[0] };
 }
 
 export async function reopenDay(
@@ -438,8 +447,31 @@ export async function reopenDay(
 
 export async function closedDays(
   client: PoolClient,
-  input: { tenantId: string; limit: number }
+  input: { tenantId: string; limit: number; rounds?: boolean; operationalDate?: string; roundId?: string; beforeRound?: number }
 ) {
+  if (input.rounds || input.roundId) {
+    const result = await client.query(
+      `SELECT r.id AS "roundId", r.closure_id AS "closureId", r.round_number AS "roundNumber", r.provenance,
+              r.operational_date::text AS "operationalDate", r.closed_by AS "closedBy", r.closed_at AS "closedAt",
+              r.closing_notes AS "closingNotes", r.summary,
+              CASE WHEN reopen.id IS NULL THEN 'CLOSED' ELSE 'REOPENED' END AS status,
+              c.status AS "operationalStatus",
+              (c.status='CLOSED' AND NOT EXISTS (SELECT 1 FROM operational_day_closing_rounds later
+                WHERE later.tenant_id=r.tenant_id AND later.closure_id=r.closure_id AND later.round_number>r.round_number)) AS "isCurrent",
+              reopen.reopened_by AS "reopenedBy", reopen.reopened_at AS "reopenedAt", reopen.reopen_reason AS "reopenReason",
+              closer.name AS "closedByName", reopener.name AS "reopenedByName"
+         FROM operational_day_closing_rounds r
+         JOIN operational_day_closures c ON c.tenant_id=r.tenant_id AND c.id=r.closure_id
+         LEFT JOIN operational_day_round_reopenings reopen ON reopen.tenant_id=r.tenant_id AND reopen.round_id=r.id
+         LEFT JOIN users closer ON closer.id=r.closed_by
+         LEFT JOIN users reopener ON reopener.id=reopen.reopened_by
+        WHERE r.tenant_id=$1 AND ($3::date IS NULL OR r.operational_date=$3::date)
+          AND ($4::uuid IS NULL OR r.id=$4::uuid)
+          AND ($5::integer IS NULL OR r.round_number<$5::integer)
+        ORDER BY r.operational_date DESC, r.round_number DESC LIMIT $2`,
+      [input.tenantId,input.limit,input.operationalDate ?? null,input.roundId ?? null,input.beforeRound ?? null]);
+    return result.rows;
+  }
   const result = await client.query(
     `SELECT operational_date::text AS "operationalDate", status,
             closed_at AS "closedAt", closing_notes AS "closingNotes",
@@ -450,10 +482,10 @@ export async function closedDays(
      FROM operational_day_closures AS closure
      LEFT JOIN users AS closer ON closer.id = closure.closed_by
      LEFT JOIN users AS reopener ON reopener.id = closure.reopened_by
-     WHERE closure.tenant_id = $1
+     WHERE closure.tenant_id = $1 AND ($3::date IS NULL OR closure.operational_date=$3::date)
      ORDER BY closure.operational_date DESC
      LIMIT $2`,
-    [input.tenantId, input.limit]
+    [input.tenantId, input.limit, input.operationalDate ?? null]
   );
   return result.rows;
 }

@@ -91,6 +91,15 @@ digest = hashlib.sha256(open(f"{root}/algocredito_baseline_v137.backup", "rb").r
 json.dump({"formatVersion": 1, "baselineVersion": 137, "artifact": "algocredito_baseline_v137.backup",
            "sha256": digest, "schemaSha256": "0" * 64}, open(f"{root}/algocredito_baseline.json", "w"))
 PY
+# Strict compatibility metadata for the synthetic package fixture.
+python3 - "$SCRIPTS/lib/baseline-compatibility.py" "$PROJECT/database" <<'PYFIXTURE'
+import importlib.util,json,pathlib,sys
+spec=importlib.util.spec_from_file_location('compat',sys.argv[1]);compat=importlib.util.module_from_spec(spec);spec.loader.exec_module(compat)
+r=pathlib.Path(sys.argv[2]);p=r/'algocredito_baseline.json';m=json.load(open(p));m['dataSha256']='0'*64;json.dump(m,open(p,'w'))
+f={k:m[k] for k in ('schemaSha256','dataSha256')}
+json.dump({'baselines':{str(m['baselineVersion']):f}},open(r/'algocredito_baseline_fingerprints.json','w'))
+json.dump({'formatVersion':1,'target':{**f,'baselineVersion':m['baselineVersion']},'freshInstall':'PASS','migrationInventorySha256':compat.migration_inventory_digest(r)},open(r/'algocredito_baseline_compatibility.json','w'))
+PYFIXTURE
 echo '#!/usr/bin/env bash' > "$PROJECT/deployment/scripts/deploy.sh"
 chmod +x "$PROJECT/deployment/scripts/deploy.sh"
 echo 'x' > "$PROJECT/deployment/tests/algo.test.sh"
@@ -200,6 +209,8 @@ expect_contents "$DATABASE" "ARTIFACT.json
 database
 database/README.md
 database/algocredito_baseline.json
+database/algocredito_baseline_compatibility.json
+database/algocredito_baseline_fingerprints.json
 database/algocredito_baseline_v137.backup
 database/algocredito_upgrade_137_x.sql
 database/algocredito_verify_137_x.sql"

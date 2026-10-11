@@ -320,15 +320,10 @@ async function generalLedger(client: PoolClient, ctx: Context) {
   const account = accounts.find((item) => item.id === ctx.query.accountId);
   if (!account) fail(404, 'ACCOUNTING_ACCOUNT_NOT_FOUND', 'Cuenta no encontrada.');
   const ids = [...subtree(accounts, [account.id])];
-  const [opening] = await data.accountSums(client, ctx.tenantId, ctx.filters, [{ from: null, to: addDays(ctx.from, -1) }]);
-  const openingBalance = ids.reduce((sum, id) => sum + (opening!.get(id) ?? 0n), 0n);
   const page = await data.accountEntryLines(client, ctx.tenantId, ctx.filters, ids, ctx.from, ctx.to, ctx.query.limit,
-    (ctx.query.page - 1) * ctx.query.limit);
-  let running = openingBalance;
-  const rows = page.rows.map((row) => {
-    running += moneyToMinor(row.debit) - moneyToMinor(row.credit);
-    return { ...row, runningBalance: money(running) };
-  });
+    (ctx.query.page - 1) * ctx.query.limit, { runningBalance: true });
+  const openingBalance = moneyToMinor(page.openingBalance ?? '0');
+  const rows = page.rows.map(row => ({ ...row, runningBalance: money(moneyToMinor(row.runningBalance)) }));
   return { ...header(ctx, 'GENERAL_LEDGER'), account: { id: account.id, code: account.code, name: account.name,
     accountType: account.accountType, normalBalance: account.normalBalance },
   openingBalance: money(openingBalance), rows, total: page.total, page: ctx.query.page, limit: ctx.query.limit, validations: [] };

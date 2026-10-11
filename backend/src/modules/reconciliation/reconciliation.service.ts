@@ -314,6 +314,8 @@ export async function closeDay(req: Request) {
         'operational-day', closure.id,
         {
           operationalDate: data.operationalDate,
+          roundId: closure.roundId,
+          roundNumber: closure.roundNumber,
           acknowledgedPending: blockers.length > 0,
           blockers
         }
@@ -355,7 +357,8 @@ export async function reopenDay(req: Request) {
       await audit(
         client, auth.tenantId, auth.userId, 'OPERATIONAL_DAY_REOPENED',
         'operational-day', existing.id,
-        { operationalDate: data.operationalDate, reason: data.reason }
+        { operationalDate: data.operationalDate, reason: data.reason,
+          roundId: existing.roundId, roundNumber: existing.roundNumber }
       );
       return reopened;
     }
@@ -366,9 +369,12 @@ export async function dayHistory(req: Request) {
   const auth = authOf(req);
   const query = dayHistorySchema.parse(req.query);
   return companyDay(req, 'reconciliation.view',
-    (client) => repository.closedDays(client, {
-      tenantId: auth.tenantId,
-      limit: query.limit
-    })
+    async (client) => {
+      const rows = await repository.closedDays(client, { tenantId: auth.tenantId, ...query });
+      if (query.roundId && rows.length === 0) {
+        throw controlled(404, 'OPERATIONAL_DAY_NOT_CLOSED', 'Cierre histórico no encontrado.');
+      }
+      return rows;
+    }
   );
 }

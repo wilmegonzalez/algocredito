@@ -54,10 +54,17 @@ async function billing() {
   await openSidebarLink(page, /^Resumen$/);
   await openSidebarLink(page, /^Suscripción$/);
   await expect(page.getByRole('heading', { name: 'Suscripción', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Administrar método de pago', exact: true })).toBeVisible();
+  await expect(paymentMethodsAction()).toBeVisible();
+}
+// Same existing openPaymentMethods action; its accessible name reflects the
+// current NONE/UNKNOWN/AVAILABLE state instead of the retired fixed label.
+function paymentMethodsAction() {
+  return page.getByRole('button', {
+    name: /^(Agregar método de pago para contratar|Revisar método de pago|Administrar tarjetas)$/
+  });
 }
 async function open() {
-  await page.getByRole('button', { name: 'Administrar método de pago', exact: true }).click();
+  await paymentMethodsAction().click();
   await expect(page.getByRole('dialog', { name: 'Métodos de pago' })).toBeVisible();
   await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
 }

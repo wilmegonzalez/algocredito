@@ -56,14 +56,18 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
         total: 21,
         last24Hours: 3,
         accessEvents: 2,
-        securityEvents: 1
+        securityEvents: 1,
+        internalEvents: 10,
+        securitySectionEvents: 5,
+        adminEvents: 6,
+        systemEvents: 0,
+        actions: ['CLIENT_UPDATED'],
+        entityTypes: ['client'],
+        branches: [{ id: 'branch-1', name: 'Sucursal principal' }]
       }],
       rowCount: 1
     },
-    { rows: [{ action: 'CLIENT_UPDATED' }], rowCount: 1 },
-    { rows: [{ entityType: 'client' }], rowCount: 1 },
     { rows: [{ id: userId, name: 'Usuario', email: 'u@example.com' }], rowCount: 1 },
-    { rows: [{ id: randomUUID(), name: 'Sucursal principal' }], rowCount: 1 }
   ];
   const client = {
     async query(sql: string, params: unknown[]) {
@@ -87,7 +91,7 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
     branchId: ''
   }, userId);
 
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 4);
   assert.match(calls[0].sql, /a\.tenant_id = \$1/);
   assert.match(calls[0].sql, /a\.user_id = NULLIF\(\$4::text, ''\)::uuid/);
   assert.match(calls[0].sql, /ORDER BY a\.created_at DESC, a\.id DESC/);
@@ -116,6 +120,9 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
    * solo cuando se pide una. Sin esto, no elegir sección devolvía todo.
    */
   assert.match(calls[0].sql, /= ANY\(\$12::text\[\]\)/);
+  assert.match(calls[2].sql, /WITH visible AS MATERIALIZED/);
+  assert.match(calls[2].sql, /json_agg/);
+  assert.deepEqual(calls[2].params, [tenantId, userId, null, ['INTERNAL', 'ADMIN'], null, '']);
   assert.deepEqual(response.pagination, {
     page: 3,
     limit: 10,
@@ -123,6 +130,8 @@ test('audit pagination and filters remain tenant and actor scoped', async () => 
     totalPages: 3
   });
   assert.deepEqual(response.options.entityTypes, ['client']);
+  assert.deepEqual(response.options.actions, ['CLIENT_UPDATED']);
+  assert.deepEqual(response.options.branches, [{ id: 'branch-1', name: 'Sucursal principal' }]);
 });
 
 test('tenant member lookup uses both tenantId and internal userId', async () => {

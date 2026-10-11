@@ -74,6 +74,26 @@ export interface OperationalDay {
   blockers: DayBlocker[];
 }
 
+/** Confirmed snapshot content; later reopening metadata does not replace it. */
+export interface OperationalClosingRound {
+  roundId: string;
+  closureId: string;
+  roundNumber: number;
+  provenance: 'LEGACY' | 'CONFIRMED';
+  operationalDate: string;
+  closedAt: string;
+  closedByName: string | null;
+  closingNotes: string | null;
+  // Older snapshots retain their original shape; missing fields are not zero.
+  summary: Partial<OperationalDay['activity']> & { blockers?: DayBlocker[] };
+  status: 'CLOSED' | 'REOPENED';
+  operationalStatus: 'CLOSED' | 'REOPENED';
+  isCurrent: boolean;
+  reopenedAt: string | null;
+  reopenedByName: string | null;
+  reopenReason: string | null;
+}
+
 export interface BackgroundJob {
   id: string;
   jobType: string;

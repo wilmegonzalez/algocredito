@@ -158,6 +158,32 @@ cat > "$WORK/future-database/algocredito_verify_${NEXT_PADDED}_future_contract.s
 SELECT CASE WHEN EXISTS(SELECT 1 FROM schema_migrations WHERE version=$NEXT)
   THEN 'OK: $NEXT' ELSE 'FALTA: $NEXT' END;
 SQL
+# Compatibility metadata for this synthetic next-version test only. Its
+# route is exercised below; this does not certify/publish a real future release.
+rm "$WORK/future-database/algocredito_baseline_fingerprints.json" \
+   "$WORK/future-database/algocredito_baseline_compatibility.json"
+python3 - "$ROOT/deployment/scripts/lib/baseline-compatibility.py" \
+  "$DATABASE_DIR" "$WORK/future-database" "$LATEST" <<'PYFIXTURE'
+import importlib.util,json,pathlib,sys
+module,source,target,previous=sys.argv[1:]; source=pathlib.Path(source); target=pathlib.Path(target)
+spec=importlib.util.spec_from_file_location('compat',module);compat=importlib.util.module_from_spec(spec);spec.loader.exec_module(compat)
+m=json.load(open(target/'algocredito_baseline.json')); registry=json.load(open(source/'algocredito_baseline_fingerprints.json'))
+registry['baselines'][str(m['baselineVersion'])]={k:m[k] for k in ('schemaSha256','dataSha256')}
+json.dump(registry,open(target/'algocredito_baseline_fingerprints.json','w'))
+p=json.load(open(source/'algocredito_baseline_compatibility.json'))
+p['target']={k:m[k] for k in ('baselineVersion','schemaSha256','dataSha256')}
+p['baselines'][previous]['upgrade']='PASS'
+# Saved after the preflight files are prepared; every mutation is re-bound
+# explicitly by this test fixture, never by the production verifier.
+json.dump(p,open(target/'algocredito_baseline_compatibility.json','w'))
+PYFIXTURE
+refresh_future_inventory() {
+ python3 - "$ROOT/deployment/scripts/lib/baseline-compatibility.py" "$WORK/future-database" <<'PYFIXTURE'
+import importlib.util,json,pathlib,sys
+spec=importlib.util.spec_from_file_location('compat',sys.argv[1]);compat=importlib.util.module_from_spec(spec);spec.loader.exec_module(compat)
+r=pathlib.Path(sys.argv[2]);p=r/'algocredito_baseline_compatibility.json';d=json.load(open(p));d['migrationInventorySha256']=compat.migration_inventory_digest(r);json.dump(d,open(p,'w'))
+PYFIXTURE
+}
 cat > "$WORK/future-database/algocredito_preflight_${NEXT_PADDED}_future_contract.sql" <<'SQL'
 \set ON_ERROR_STOP on
 DO $$ BEGIN RAISE EXCEPTION 'preflight futuro bloqueó'; END $$;
@@ -171,12 +197,14 @@ fi
 grep -q "Más de un preflight para versión $NEXT" "$WORK/future-duplicate.log" \
   || fail "preflight duplicado $NEXT no diagnosticado"
 rm "$WORK/future-database/algocredito_preflight_${NEXT_PADDED}_duplicate.sql"
+refresh_future_inventory
 if run_migrate future > "$WORK/future-preflight.log" 2>&1; then
   fail "no ejecutó preflight $NEXT antes de SQL"
 fi
 [[ "$(db_psql future -c 'SELECT max(version) FROM schema_migrations')" == "$LATEST" ]] \
   || fail "preflight $NEXT no frenó antes de mutación"
 printf 'SELECT 1;\n' > "$WORK/future-database/algocredito_preflight_${NEXT_PADDED}_future_contract.sql"
+refresh_future_inventory
 run_migrate future > "$WORK/future.log" 2>&1 \
   || { tail -20 "$WORK/future.log" >&2; fail "upgrade sintético $NEXT falló"; }
 grep -q "OK algocredito_verify_${NEXT_PADDED}_future_contract.sql" "$WORK/future.log" \

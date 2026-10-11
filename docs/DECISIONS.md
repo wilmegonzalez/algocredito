@@ -940,3 +940,94 @@ antes de set_config. El default `BEGIN` y las escrituras financieras no cambian.
 La moneda/fecha se leen de operationalContext; Dashboard no inicializa versiones
 de políticas al consultar. No se promete atomicidad entre endpoints ni realtime.
 [RED/GREEN y límites](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md).
+
+## 2026-10-10 — Audit14.1: capital amortizado en préstamos recientes
+
+El usuario aprobó que el progreso de Inicio represente principal amortizado
+confirmado / capital original. Se reutiliza `loanSnapshot(..., false)` para
+ambas magnitudes; Dashboard solo proyecta el cociente en centavos BigInt.
+No cobro bruto/calendario, cuota, plazo ni cierre administrativo como 100%.
+Abonos a nivel préstamo cuentan; VOIDED deja de contar. El origen de workout
+conserva su porcentaje, el nuevo préstamo usa su capital contractual y sus
+propios pagos. `disbursed_at` determina disponibilidad conforme a lifecycle.
+DTO aditivo, estados explícitos, sin clamp; truncación de cuatro decimales
+porcentuales evita redondear una amortización parcial a 100. Sin motor financiero,
+permiso, migration ni cambio a Financial Core. [Evidencia y límites](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md#u-loan-capital-repayment-progress--functional-policy-finalization).
+
+## 2026-10-10 — Audit15.1: continuidad del mayor y reloj de prueba semanal
+
+Autorización humana limitada a H15-01: corregir la lectura del mayor paginado,
+sin posting, balances persistidos, períodos, cierres ni migraciones. Se reutiliza
+`accountEntryLines` con opción interna; sus otros consumidores no cambian.
+PostgreSQL calcula apertura y ventana sobre el universo autorizado antes de
+LIMIT/OFFSET y enriquece únicamente la página. Orden, moneda, dimensiones,
+signo contable, API y exportación existentes permanecen. No traer el libro
+entero a Node ni crear snapshots, índices, cache o un segundo ledger.
+
+H15-03 autoriza solo la prueba: controlar Date JS y expresiones de reloj SQL
+en fixtures desechables, manteniendo timezone empresarial e intervalos7 días.
+Los esperados exactos por cuota contemplan nuevas cuotas vencidas y redondeo
+del devengo acumulado; no cambiar mora para satisfacer una fórmula lineal.
+No alterar defaults/triggers SQL ni introducir un reloj productivo.
+
+H15-02, archivo de rondas de cierre, permanece fuera del alcance y pendiente
+independiente. La autorización no implica cerrar toda Audit15 ni producción.
+[Informe y recertificación](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#w-audit-151--remediation-report).
+
+
+## 2026-10-10 — Audit15.2: evidencia histórica de cada cierre
+
+El usuario autoriza H15-02 exclusivamente: conservar cada snapshot confirmado,
+identidad de ronda, reapertura vinculada y consulta/auditoría. Una migración
+aditiva es indispensable porque la proyección tenant/date es mutable y audit
+no archiva las fotos anteriores. Dos tablas pequeñas separan contenido
+inmutable y metadata de reapertura; no sustituyen la autoridad vigente ni crean
+un segundo motor. Trigger en misma TX evita cerrar sin conservar evidencia.
+
+La foto sobreviviente previa se copia exacta como LEGACY/0, ordinal original
+desconocido. No reconstruir ni recalcular rondas perdidas. Runtime solo lee
+historia; captura privilegiada acotada al tenant/fila vigente y ACL reaplicada
+tras restore. API default no cambia y opt-in histórico exige permiso empresarial.
+Una reapertura no modifica la ronda; recierre crea otra. Historia no es otra
+operación monetaria ni se agrega a los reportes vigentes.
+
+H15-01/H15-03 y fórmulas/productores permanecen protegidos. Autoriza conservar
+evidencia, no reparar datos, backfills adicionales, deploy ni cambiar cálculos.
+[Informe y recertificación](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation).
+
+## DEPLOY-03 — Compatibilidad histórica demostrada (Audit16.3)
+
+El soporte de actualización se declara por evidencia para un destino concreto,
+no por la mera existencia de SQL o de un backup. La autoridad complementaria es
+`database/algocredito_baseline_compatibility.json`: mantiene separadas la
+reproducibilidad, la disponibilidad/integridad del original y la ruta probada.
+La identidad del destino y el inventario de SQL publicados deben coincidir con
+la evidencia. Una nueva versión requiere ejecutar las pruebas y revisar
+explícitamente el catálogo; el verificador nunca lo actualiza.
+
+`migrate.sh` rechaza rutas NOT VERIFIED antes de restore, bootstrap, adopción de
+checksums o permisos runtime. `--diagnose` sigue siendo una consulta, no una
+certificación de soporte. Un original válido no convierte una ruta no probada
+en soportada. Un regenerado solo es válido si el mecanismo canónico compara
+esquema y datos; no se cambian fingerprints para aceptar discrepancias.
+Esta validación de compatibilidad no congela código del Financial Core.
+
+Los límites vigentes y su evidencia están en el addendum Audit16.3 del informe
+canónico `backend/docs/PRODUCTION_READINESS_AUDIT.md`. Billing E2E DEFERRED y
+NO-GO de producción permanecen separados.
+
+## DEPLOY-04 — Diagnóstico de componentes y release autorizado (Audit16.4)
+
+Un componente oficial construido sobre gitDirty conserva esa procedencia y
+puede servir de diagnóstico, pero no es un release instalable certificado.
+El release final exige un commit limpio revisado y autorizado: no se simula
+mediante commits temporales, modificación de HEAD, staging oculto o bypass del
+empaquetador. Un build con npm ci y checksums no demuestra por sí solo la
+procedencia del conjunto final ni reproducibilidad completa.
+
+Los checksums prueban integridad contra una referencia; autenticidad exige
+fuente confiable o firma opcional validada si existe. La reproducibilidad debe
+comparar manifiestos, dependencias, contenido y bytes; metadata temporal variable
+se declara, no se normalizan huellas para ocultar diferencias. Un original
+histórico ignorado por Git no se presupone disponible en un checkout limpio.
+La autorización de un commit no autoriza push/tag/deploy ni versión nueva.

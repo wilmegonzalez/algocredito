@@ -16,9 +16,9 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_DOCS": 34,
-    "FINANCIAL_CORE_PROTECTED": 527,
-    "FINANCIAL_CORE_TEST_PROTECTED": 140,
+    "FINANCIAL_CORE_DOCS": 35,
+    "FINANCIAL_CORE_PROTECTED": 530,
+    "FINANCIAL_CORE_TEST_PROTECTED": 142,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
     "SHARED_DEPENDENCY_REVIEW": 37
@@ -91,6 +91,14 @@
       "domain": "certification",
       "reasons": [
         "Auditoría canónica: conservar pruebas, invariantes y límites de evidencia."
+      ]
+    },
+    {
+      "path": "backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "historical-integrity",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
       ]
     },
     {
@@ -2538,6 +2546,14 @@
       ]
     },
     {
+      "path": "backend/test/postgres-operational-closing-rounds.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "reconciliation",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
+      ]
+    },
+    {
       "path": "backend/test/postgres-payment-concurrency.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "certified-evidence",
@@ -2757,6 +2773,14 @@
       "domain": "database-financial-contract",
       "reasons": [
         "SQL existente referencia tablas/contratos financieros; migraciones listas/aplicadas siguen inmutables."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_152_operational_closing_rounds.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "reconciliation",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
       ]
     },
     {
@@ -3496,6 +3520,14 @@
       ]
     },
     {
+      "path": "database/algocredito_upgrade_152_operational_closing_rounds.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "reconciliation",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
+      ]
+    },
+    {
       "path": "database/algocredito_verify_026_credit_operations.sql",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "database-financial-contract",
@@ -3992,6 +4024,14 @@
       ]
     },
     {
+      "path": "database/algocredito_verify_152_operational_closing_rounds.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "reconciliation",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
+      ]
+    },
+    {
       "path": "database/test_branches.sql",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "database-financial-contract",
@@ -4047,6 +4087,14 @@
       "reasons": [
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
         "Runner existente PostgreSQL completo o prueba real de roles: no excluir casos financieros."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-151-152.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "reconciliation",
+      "reasons": [
+        "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
       ]
     },
     {
@@ -6144,6 +6192,17 @@
         "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md",
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
       ]
+    }
+  ],
+  "authorizedExtensions": [
+    {
+      "recordedOn": "2026-10-10",
+      "reason": "Audit15.2 H15-02: historical closing rounds, narrowly authorized by the user",
+      "productVersion": "1.3.19",
+      "repositorySchema": 152,
+      "releaseCommit": null,
+      "evidence": "backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation",
+      "state": "RECERTIFIED / FINANCIAL CORE PROTECTED"
     }
   ]
 }
