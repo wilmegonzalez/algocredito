@@ -25,7 +25,7 @@ export interface ThreeDsFlow {
   requiresThreeDs: true;
   sid: string;
   methodFrameUrl: string;
-  challengeFrameUrl: string;
+  challengeFrameUrl?: string;
 }
 
 export type AddCardResult =
@@ -149,6 +149,12 @@ export class AlgoBackPaymentApiService {
 
   private readFlow(payload: Record<string, unknown>): ThreeDsFlow {
     const sid = validSid(payload['sid']);
+    // Current provider response supplies only the method stage. A challenge
+    // must come from the provider; never manufacture its URL from the sid.
+    if (payload['paso'] === 'method') {
+      return { requiresThreeDs: true, sid,
+        methodFrameUrl: this.validFrameUrl(payload['methodFormUrl']) };
+    }
     const iframes = payload['iframes'];
     if (!isRecord(iframes) || typeof iframes['method'] !== 'string'
         || typeof iframes['challenge'] !== 'string'

@@ -136,25 +136,7 @@
             <div><h2>Historial de cobranza</h2><p>Acciones, promesas y acuerdos inmutables</p></div>
             <lucide-icon [img]="icons.History" [size]="20" />
           </div>
-          <div class="list compact-list">
-            @for (action of collections?.actions || []; track action.id) {
-              <article><div><strong>{{ label(action.actionType) }} · {{ label(action.outcome) }}</strong><small>{{ action.operationalDate }} · {{ action.recordedBy }}</small></div></article>
-            }
-            @for (promise of collections?.promises || []; track promise.id) {
-              <article><div><strong>Promesa · {{ money(promise.promisedAmount) }}</strong><small>{{ promise.promisedDate }} · {{ state(promise.status) }}</small></div></article>
-            }
-            @for (agreementItem of collections?.agreements || []; track agreementItem.id) {
-              <article>
-                <div>
-                  <strong>Acuerdo · {{ agreementItem.terms['title'] || 'Condiciones acordadas' }}</strong>
-                  <small>{{ agreementItem.createdAt | appDate:'dateTime' }} · {{ state(agreementItem.status) }} · {{ agreementItem.recordedBy }}</small>
-                </div>
-              </article>
-            }
-            @if (!(collections?.actions?.length || collections?.promises?.length || collections?.agreements?.length)) {
-              <p class="empty-copy">Sin gestiones registradas.</p>
-            }
-          </div>
+          <app-collection-history [history]="collections" [currency]="loan.currency" />
           @if (canCreateCollections) {
             <form #promiseForm="ngForm" class="inline-form" (ngSubmit)="savePromise(promiseForm)">
               <h3>Registrar promesa de pago</h3>

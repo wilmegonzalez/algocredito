@@ -1,3 +1,4 @@
+import { CollectionHistoryComponent } from '../../collections/components/collection-history.component';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -73,7 +74,7 @@ import type {
 
 @Component({
   standalone: true,
-  imports: [UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,  AppDatePipe, LabelPipe,CommonModule, FormsModule, RouterLink, IconComponent, GeolocationCaptureComponent],
+  imports: [CollectionHistoryComponent, UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,  AppDatePipe, LabelPipe,CommonModule, FormsModule, RouterLink, IconComponent, GeolocationCaptureComponent],
   templateUrl: './loan-operations.page.html',
   styleUrl: './loan-operations.page.scss'
 })

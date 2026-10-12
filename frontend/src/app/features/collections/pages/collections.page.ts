@@ -1,6 +1,9 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { CollectionHistoryComponent } from '../components/collection-history.component';
 import { QuantityPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -20,7 +23,7 @@ import { formatMoney } from '../../../shared/utils/currency';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { GeolocationCaptureComponent } from '../../geolocation/components/geolocation-capture.component';
-import type { DelinquencyItem } from '../models/collections.models';
+import type { CollectionHistory, DailyCollectionSummary, DelinquencyItem } from '../models/collections.models';
 import type { GeolocationCaptureDraft } from '../../geolocation/models/geolocation.models';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -48,7 +51,7 @@ import {
 
 @Component({
   standalone: true,
-  imports: [ QuantityPipe,PageHeaderComponent, 
+  imports: [ CollectionHistoryComponent,QuantityPipe,PageHeaderComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -78,9 +81,23 @@ export class CollectionsPage implements OnInit {
   readonly pageSizes = COLLECTION_PAGE_SIZES;
   readonly filters = [
     { value: '', label: 'Todos' },
+    { value: 'TODAY', label: 'Vencen hoy' },
     { value: 'UPCOMING', label: 'Próximos' },
     { value: 'OVERDUE', label: 'Vencidos' }
   ];
+  private readonly destroyRef = inject(DestroyRef);
+  private portfolioRequest?: Subscription;
+  private historyRequest?: Subscription;
+  private dailyRequest?: Subscription;
+  daily: DailyCollectionSummary | null = null;
+  dailyLoading = true;
+  dailyError = '';
+  historyItem: DelinquencyItem | null = null;
+  history: CollectionHistory | null = null;
+  historyLoading = false;
+  historyError = '';
+  get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
+  get canViewClients(): boolean { return this.session.hasPermission('clients.view'); }
   items: DelinquencyItem[] = [];
   status = '';
   listView: CollectionListView = 'TABLE';
@@ -113,7 +130,8 @@ export class CollectionsPage implements OnInit {
    */
   private readonly filtrosPorNombre: Record<string, string> = {
     vencidas: 'OVERDUE',
-    proximas: 'UPCOMING'
+    proximas: 'UPCOMING',
+    hoy: 'TODAY'
   };
 
   ngOnInit(): void {
@@ -136,7 +154,8 @@ export class CollectionsPage implements OnInit {
      */
     this.searchTerm.pipe(
       debounceTime(300),
-      distinctUntilChanged()
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe((term) => {
       this.search = term;
       this.page = 1;
@@ -147,6 +166,7 @@ export class CollectionsPage implements OnInit {
     const buscar = this.route.snapshot.queryParamMap.get('buscar') ?? '';
     if (buscar) this.search = buscar;
     this.load();
+    this.loadDaily();
   }
 
   onSearch(term: string): void { this.searchTerm.next(term); }
@@ -203,13 +223,14 @@ export class CollectionsPage implements OnInit {
   }
 
   load(): void {
+    this.portfolioRequest?.unsubscribe();
     this.loading = true;
     this.error = '';
-    this.collectionsApi.delinquencyPortfolio(
+    this.portfolioRequest = this.collectionsApi.delinquencyPortfolio(
       this.status, this.page, this.pageSize, this.search.trim()
-    ).pipe(finalize(() => {
+    ).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
       this.loading = false;
-      this.cdr.detectChanges();
+      if (!this.destroyRef.destroyed) this.cdr.detectChanges();
     })).subscribe({
       next: (response) => {
         this.items = response.items;
@@ -220,6 +241,29 @@ export class CollectionsPage implements OnInit {
     });
   }
 
+  loadDaily(): void {
+    this.dailyRequest?.unsubscribe();
+    this.dailyLoading = true;
+    this.dailyError = '';
+    this.dailyRequest = this.collectionsApi.dailySummary().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.dailyLoading = false; this.cdr.markForCheck();
+    })).subscribe({next: daily => { this.daily = daily; },error: error => {
+      this.dailyError = apiErrorMessage(error,'No pudimos cargar el resumen diario.');
+    }});
+  }
+  openHistory(item: DelinquencyItem): void {
+    this.historyRequest?.unsubscribe();
+    this.historyItem = item;
+    this.history = null;
+    this.historyError = '';
+    this.historyLoading = true;
+    this.historyRequest = this.collectionsApi.loanCollectionHistory(item.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.historyLoading = false; this.cdr.markForCheck();
+    })).subscribe({next: history => { this.history = history; }, error: error => {
+      this.historyError = apiErrorMessage(error,'No pudimos cargar el historial de cobranza.');
+    }});
+  }
+  closeHistory(): void { this.historyRequest?.unsubscribe(); this.historyItem = null; this.history = null; }
   setStatus(status: string): void { this.status = status; this.page = 1; this.load(); }
   go(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.page) return;
@@ -227,6 +271,7 @@ export class CollectionsPage implements OnInit {
     this.load();
   }
   openAction(item: DelinquencyItem): void {
+    if (!this.canCreate) return;
     this.selected = item;
     this.model = this.emptyModel();
     this.formError = '';
@@ -236,7 +281,7 @@ export class CollectionsPage implements OnInit {
     if ((event.target as HTMLElement).classList.contains('modal-backdrop')) this.close();
   }
   saveAction(form: NgForm): void {
-    if (!this.selected || form.invalid || this.saving) {
+    if (!this.canCreate || !this.selected || form.invalid || this.saving) {
       form.control.markAllAsTouched();
       this.formError = 'Completa tipo y resultado.';
       return;
@@ -251,10 +296,11 @@ export class CollectionsPage implements OnInit {
       ...(location ? { location } : {})
     }).pipe(finalize(() => {
       this.saving = false;
-      this.cdr.detectChanges();
+      if (!this.destroyRef.destroyed) this.cdr.detectChanges();
     })).subscribe({
       next: () => {
         this.toast.success('Gestión registrada y auditada.');
+        this.loadDaily();
         this.selected = null;
         this.load();
       },

@@ -1,0 +1,25 @@
+<div class="history-list">
+  @for (action of history?.actions || []; track action.id) {
+    <article><strong>{{ action.actionType | label }} · {{ action.outcome | label }}</strong>
+      <small>{{ action.operationalDate }} · {{ action.recordedBy }} · {{ action.occurredAt | appDate:'dateTime' }}</small>
+      @if (action.notes) { <p>{{ action.notes }}</p> }
+      @if (action.nextFollowUpDate) { <small>Próximo seguimiento: {{ action.nextFollowUpDate }}</small> }
+    </article>
+  }
+  @for (promise of history?.promises || []; track promise.id) {
+    <article><strong>Promesa · {{ money(promise.promisedAmount) }}</strong>
+      <app-status-badge [value]="promise.status" />
+      <small>Fecha comprometida: {{ promise.promisedDate }} · {{ promise.recordedBy }}</small>
+      @if (promise.notes) { <p>{{ promise.notes }}</p> }
+    </article>
+  }
+  @for (agreement of history?.agreements || []; track agreement.id) {
+    <article><strong>Acuerdo · {{ agreement.terms['title'] || 'Condiciones acordadas' }}</strong>
+      <app-status-badge [value]="agreement.status" />
+      <small>{{ agreement.createdAt | appDate:'dateTime' }} · {{ agreement.recordedBy }}</small>
+    </article>
+  }
+  @if (!(history?.actions?.length || history?.promises?.length || history?.agreements?.length)) {
+    <p>Sin gestiones, promesas ni acuerdos registrados.</p>
+  }
+</div>

@@ -268,7 +268,7 @@
       }
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
-          <details class="payment-disclosure">
+          <details #paymentDisclosure class="payment-disclosure">
             <summary>Tarjetas y pagos <small>Tarjetas e historial</small></summary>
             <app-algoback-payment-methods [billing]="billing"
               (billingChanged)="refreshBillingOverview()"

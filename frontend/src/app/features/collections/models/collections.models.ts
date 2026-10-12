@@ -103,3 +103,14 @@ export interface LateFeeWaiver {
   dueDate: string | null;
   clientName: string;
 }
+
+/** Existing /collections/daily contract: counts have different explicitly labelled units. */
+export interface DailyCollectionSummary {
+  operationalDate: string;
+  dueToday: number;
+  clientsInArrears: number;
+  promises: number;
+  collected: number;
+  pending: number;
+  amounts: Array<{currency:string;expected:number;collected:number}>;
+}

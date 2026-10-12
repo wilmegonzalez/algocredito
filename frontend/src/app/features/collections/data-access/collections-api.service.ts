@@ -2,7 +2,7 @@ import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
 import type {
-  CollectionHistory, DelinquencyItem, LateFeeWaiver, LateFeeWorkbench
+  DailyCollectionSummary, CollectionHistory, DelinquencyItem, LateFeeWaiver, LateFeeWorkbench
 } from '../models/collections.models';
 
 @Injectable({ providedIn: 'root' })
@@ -22,6 +22,8 @@ export class CollectionsApiService extends ApiClient {
           .set('search', search)
       });
     }
+
+  dailySummary() { return this.http.get<DailyCollectionSummary>(`${this.base}/collections/daily`); }
 
   loanCollectionHistory(loanId: string) {
       return this.http.get<CollectionHistory>(

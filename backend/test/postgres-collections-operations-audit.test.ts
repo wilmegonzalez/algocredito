@@ -62,6 +62,28 @@ test('collections operations: financial authorities, negative scope, promises, e
     const date=(await db.query(`SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Santo_Domingo')::date::text date`)).rows[0].date as string;
     const invoke=<T>(handler:RequestHandler,perms=permissions,loanId='',body:unknown={},query={})=>
       withBranch(f,()=>call<T>(handler,request(f,perms,loanId,body,query)));
+    await t.test('TODAY usa fecha empresarial y encuentra cuota de hoy aunque haya una más antigua vencida',async()=>{
+      await db.query('UPDATE loans SET installment_count=2 WHERE tenant_id=$1 AND id=$2',[f.tenantId,visible]);
+      await db.query('UPDATE installments SET principal_amount=95,total_amount=95,balance_after=5 WHERE tenant_id=$1 AND loan_id=$2 AND installment_number=1',[f.tenantId,visible]);
+      await db.query(`INSERT INTO installments(tenant_id,loan_id,installment_number,due_date,principal_amount,interest_amount,total_amount,paid_amount,balance_after,status)
+        VALUES($1,$2,2,$3::date,5,0,5,0,0,'PENDING')`,[f.tenantId,visible,date]);
+      try {
+        const today=await invoke<Page>(collections.getDelinquencyPortfolio,permissions,'',{}, {status:'TODAY',page:1,limit:10});
+        assert.equal(today.body.pagination.total,1);
+        assert.deepEqual(today.body.items.map(row=>row.id),[visible]);
+        const beyond=await invoke<Page>(collections.getDelinquencyPortfolio,permissions,'',{}, {status:'TODAY',page:2,limit:10});
+        assert.deepEqual(beyond.body.items,[]);
+        assert.equal(beyond.body.pagination.total,1,'an empty requested page must not erase the scoped total');
+        const future=await invoke<Page>(collections.getDelinquencyPortfolio,permissions,'',{}, {status:'UPCOMING',page:1,limit:10});
+        assert.ok(!future.body.items.some(row=>row.id===visible));
+        const other=await invoke<Page>(collections.getDelinquencyPortfolio,permissions,'',{}, {status:'TODAY',search:'no-such-customer',page:1,limit:10});
+        assert.equal(other.body.pagination.total,0);
+      } finally {
+        await db.query('DELETE FROM installments WHERE tenant_id=$1 AND loan_id=$2 AND installment_number=2',[f.tenantId,visible]);
+        await db.query('UPDATE installments SET principal_amount=100,total_amount=100,balance_after=0 WHERE tenant_id=$1 AND loan_id=$2 AND installment_number=1',[f.tenantId,visible]);
+        await db.query('UPDATE loans SET installment_count=1 WHERE tenant_id=$1 AND id=$2',[f.tenantId,visible]);
+      }
+    });
     await t.test('ACTIVE con cuota vencida aparece en filtro En mora del listado, count y scope coinciden',async()=>{
       const result=await invoke<Page>(getLoans,permissions,'',{}, {delinquency:'OVERDUE'});
       assert.deepEqual(result.body.items.map(i=>i.id),[visible]);assert.equal(result.body.pagination.total,1);

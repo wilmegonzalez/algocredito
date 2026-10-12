@@ -444,3 +444,27 @@ legacy cobrado/calendario mantienen su significado. Backend proyecta el ratio
 (centavos BigInt, cuatro decimales porcentuales truncados); Angular presenta
 el valor autorizado y estados explícitos. No nuevo motor ni permiso; lector
 financiero, allocations y saldos intactos.
+
+
+## Centro de trabajo de cobranza
+
+`GET /api/collections/delinquency` admite además `status=TODAY`: cuota pendiente
+con vencimiento en la fecha operativa del tenant, usando el agregado vigente.
+No cambia deuda, mora ni DEFAULTED. Los campos del resultado conservan su
+significado; próxima fecha puede ser una cuota anterior. En páginas vacías fuera
+de rango se reutiliza la misma query autorizada con una fila para recuperar el total.
+Web consume el resumen diario existente y el historial por préstamo bajo
+collections.view. El historial se presenta mediante un componente compartido
+con operaciones del préstamo; altas y permisos originales permanecen intactos.
+
+
+## Tarjetas AlgoBack — entrada intermedia 3DS
+
+El cliente directo admite la respuesta observada paso=method + methodFormUrl,
+además del formato anterior iframes.method/challenge. Challenge no es obligatorio
+en esa primera etapa ni se deriva su URL. Se conservan las rutas #16/#15
+documentadas; no se afirma compatibilidad del nuevo challenge mientras falten
+sus payloads vigentes. Confirmar registro exige método identificado por el
+resultado remoto y presente en la lista de la misma sesión. Cerrar/expirar
+impide aplicar resultados tardíos; un POST incierto termina la sesión de tarjeta.
+Detalles y límites en ALGOBACK_BILLING_P3.md.

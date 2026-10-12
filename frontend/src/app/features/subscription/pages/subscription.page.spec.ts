@@ -148,6 +148,17 @@ describe('suscripción interna real',()=>{
 });
 
 describe('estados locales de Suscripción', () => {
+  it('abre la sección de tarjetas antes del modal iniciado desde contratación', async () => {
+    const fixture=montar(suscripcion({status:'TRIALING',planCode:'TRIAL'}), {
+      authority:'ALGOBACK',provisioningStatus:'TENANT_CREATED',subscriptionLinked:false,freshness:'ABSENT'});
+    const disclosure=fixture.nativeElement.querySelector('.payment-disclosure') as HTMLDetailsElement;
+    expect(disclosure.open).toBeFalse();
+    fixture.componentInstance.openPaymentMethods();
+    await fixture.whenStable();fixture.detectChanges();
+    expect(disclosure.open).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+    fixture.destroy();
+  });
   it('solo errores recuperables AlgoBack ofrecen Reintentar', () => {
     const fixture = montar(suscripcion());
     const api = TestBed.inject(SubscriptionApiService);

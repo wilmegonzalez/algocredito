@@ -2,6 +2,45 @@
 
 **Última actualización: 2026-10-12**
 
+## Hotfix de tarjetas AlgoBack / 3DS — parcial local
+
+Producto 1.3.23/schema 153, sin cambio de versión o migración. Se reprodujo y
+corrigió el rechazo de paso=method + methodFormUrl por el lector que exigía
+iframes.method/challenge. Se reutiliza la continuación y consulta de estado
+existentes; no se inventan URLs ni se aprueba por HTTP 200. Registro exige
+confirmación de método presente en la lista remota. Cancelación/expiración
+descartan respuestas tardías; POST incierto no se reintenta automáticamente.
+
+Se corrigió también el modal oculto por la sección details cerrada al entrar
+desde contratación. Los originales contractuales citados por la documentación
+no están en el checkout; el payload vigente de challenge después de methodFormUrl
+y su validación real en Safari siguen pendientes. PARTIALLY COMPLETED;
+la validación simulada no significa READY FOR PRODUCTION. Frontend final
+1258/1258, focal97/97, backend relacionado112/112, E2E loopback32/32 y PG
+billing12/12 PASS, tipos/arquitectura/builds/render CSP/diff PASS. Evidencia en
+TESTING y backend/docs/ALGOBACK_BILLING_P3.md. Financial Core sin cambio
+semántico; bases persistentes intactas; sin commit/push/tag/deploy.
+
+## Gestión de cobranza y seguimiento
+
+La cartera incorpora filtro Vencen hoy basado en cuotas pendientes y fecha
+operativa del tenant, indicadores del resumen diario existente y acceso a
+historial/compromisos desde sus tres vistas. El historial comparte presentación
+con operaciones del préstamo y conserva sus formularios y permisos originales.
+Mis tareas sigue siendo la autoridad de la cola operativa existente.
+
+Se corrigió la pérdida de total al consultar una página vacía reutilizando la
+misma query autorizada. PostgreSQL completo final: 948 PASS/0 FAIL/0 SKIP;
+backend 987 PASS/0 FAIL/193 omisiones documentadas; frontend 1251/1251,
+35/35 dirigidas, tipos/arquitectura/builds y diff check PASS. Evidencia en
+TESTING y addendum de
+`backend/docs/COLLECTIONS_OPERATIONS_AUDIT_1_3_16.md`.
+
+El usuario decidió definir cierre explícito del seguimiento en una fase posterior.
+Próxima fecha visible no implica estado pendiente/resuelto ni cumplimiento de
+promesa. Financial Core sin cambio semántico; schema 153, sin nueva versión,
+migración, modificación de base persistente, commit, push, tag ni deploy.
+
 ## Compatibilidad del baseline v153
 
 PR16-10 quedó actualizado y certificado localmente contra el esquema 153. La
@@ -298,7 +337,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.23**.
+- Producto / objetivo estable: **1.3.24**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

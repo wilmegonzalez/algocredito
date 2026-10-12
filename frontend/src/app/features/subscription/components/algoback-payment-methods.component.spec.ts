@@ -211,7 +211,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     await fixture.componentInstance.open();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
-      'El servicio de tarjetas devolvió una respuesta no válida.'
+      'No fue posible completar la verificación. Inténtalo nuevamente.'
     );
     expect(fixture.nativeElement.textContent).not.toContain('No tienes métodos de pago registrados.');
   });
@@ -283,6 +283,9 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   });
 
   it('PAN/CVC van solo al cliente directo y se limpian tras enviar', async () => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:31,brand:'visa',last4:'1111',isDefault:false}]),
+      Promise.resolve([{id:31,brand:'visa',last4:'1111',isDefault:true}]));
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: false,
       paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: true } });
     const page = mount().componentInstance;
@@ -302,6 +305,9 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   });
 
   it('en prueba marca la tarjeta predeterminada sin llamar APIs de suscripción inexistente', async () => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:31,brand:'visa',last4:'1111',isDefault:false}]),
+      Promise.resolve([{id:31,brand:'visa',last4:'1111',isDefault:true}]));
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: false,
       paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: false } });
     const trialBilling = { ...billing, subscriptionLinked: false, provisioningStatus: 'TENANT_CREATED' as const,
@@ -336,7 +342,52 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
   });
 
+  it('method sin challenge continúa una vez y espera confirmación sin inventar una URL', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs:true, sid:'sid_test_123',
+      methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123' });
+    remote.continueThreeDs.and.resolveTo({state:'pendiente'});
+    const page=mount().componentInstance;
+    await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    await page.submitCard();await page.onThreeDsFrameLoad();
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    expect(page.state).toBe('processing');expect(page.frameUrl).toBeNull();
+    expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  });
+
+  it('no anuncia registro si el método aprobado no aparece en la lista autorizada', async () => {
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:false,
+      paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:false}});
+    const page=mount().componentInstance;await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    await page.submitCard();
+    expect(page.state).not.toBe('approved');expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  });
+
+  it('descarta una aprobación tardía después de que el usuario cancela', async () => {
+    let resolve!: (value: {requiresThreeDs:false;paymentMethod:{id:number;brand:string;last4:string;isDefault:boolean}}) => void;
+    remote.addPaymentMethod.and.returnValue(new Promise(done=>{resolve=done;}));
+    const page=mount().componentInstance;await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    const submitting=page.submitCard();page.close();
+    resolve({requiresThreeDs:false,paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:false}});await submitting;
+    expect(remote.makeDefault).not.toHaveBeenCalled();expect(page.modalOpen).toBeFalse();expect(page.cardNumber).toBe('');
+  });
+
+  it('un POST de resultado incierto termina la sesión de tarjeta y no se reintenta automáticamente', async () => {
+    remote.addPaymentMethod.and.rejectWith(new AlgoBackPaymentApiError('REQUEST_TIMEOUT'));
+    const page=mount().componentInstance;await page.open();
+    const clears=remote.clear.calls.count();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    await page.submitCard();
+    expect(page.state).toBe('error');expect(remote.clear.calls.count()).toBeGreaterThan(clears);
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(page.cardNumber).toBe('');page.close();
+  });
+
   it('tras 3DS aprobado marca siempre la tarjeta nueva como recurrente', async () => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:false}]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_124',
       methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_124',
       challengeFrameUrl: 'https://billing.example.test/pagos-3ds/challenge/sid_test_124' });

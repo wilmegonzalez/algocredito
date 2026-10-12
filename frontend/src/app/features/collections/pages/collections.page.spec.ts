@@ -60,7 +60,8 @@ let gestionesGuardadas: { loanId: string; body: Record<string, unknown> }[] = []
 
 async function montar(
   respuesta: { items: DelinquencyItem[]; total: number; totalPages: number }
-  = { items: CARTERA, total: 2, totalPages: 1 }
+  = { items: CARTERA, total: 2, totalPages: 1 },
+  hasPermission: (permission: string) => boolean = () => true
 ): Promise<ComponentFixture<CollectionsPage>> {
   llamadas = [];
   gestionesGuardadas = [];
@@ -84,6 +85,8 @@ async function montar(
               }
             });
           },
+          dailySummary: () => of({operationalDate:'2026-09-05',dueToday:3,clientsInArrears:2,promises:1,collected:0,pending:2,amounts:[]}),
+          loanCollectionHistory: () => of({actions:[],promises:[],agreements:[]}),
           createCollectionAction: (loanId: string, body: Record<string, unknown>) => {
             gestionesGuardadas.push({ loanId, body });
             return of({});
@@ -94,7 +97,7 @@ async function montar(
         provide: ActivatedRoute,
         useValue: { snapshot: { queryParamMap: convertToParamMap({}) } }
       },
-      { provide: SessionService, useValue: { hasPermission: () => true } },
+      { provide: SessionService, useValue: { hasPermission } },
       { provide: ToastService, useValue: { success: () => {}, error: () => {} } },
       { provide: BrandService, useValue: { fileSlug: () => 'algocredito' } }
     ]
@@ -253,7 +256,8 @@ describe('mora y cobranza', () => {
           useValue: {
             // Un error de verdad, para que `finalize` corra y la pantalla
             // salga del esqueleto igual que en producción.
-            delinquencyPortfolio: () => throwError(() => ({ status: 500 }))
+            delinquencyPortfolio: () => throwError(() => ({ status: 500 })),
+            dailySummary: () => throwError(() => ({status:500}))
           }
         },
         {
@@ -272,4 +276,44 @@ describe('mora y cobranza', () => {
     expect(contenido).toContain('No pudimos cargar la cartera');
     expect(contenido).not.toContain('No hay préstamos en seguimiento');
   });
+  it('muestra indicadores del backend sin calcularlos desde la página de cartera', async () => {
+    const fixture = await montar();
+    expect(texto(fixture)).toContain('Cuotas que vencen hoy');
+    expect(texto(fixture)).toContain('Clientes con atraso');
+    expect(texto(fixture)).toContain('Promesas por revisar');
+    expect(fixture.componentInstance.daily?.dueToday).toBe(3);
+    expect(fixture.componentInstance.items.length).toBe(2);
+    fixture.componentInstance.setStatus('TODAY'); fixture.detectChanges();
+    expect(llamadas.at(-1)?.status).toBe('TODAY');
+    expect(llamadas.at(-1)?.page).toBe(1);
+  });
+  it('el historial se consulta al abrirlo y puede verse sin registrar una gestión', async () => {
+    const fixture = await montar();
+    fixture.componentInstance.openHistory(CARTERA[0]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=dialog]').textContent).toContain('Historial y compromisos');
+    expect(texto(fixture)).toContain('Sin gestiones, promesas ni acuerdos registrados');
+    fixture.componentInstance.closeHistory(); fixture.detectChanges();
+    expect(fixture.componentInstance.historyItem).toBeNull();
+    expect(gestionesGuardadas.length).toBe(0);
+  });
+  it('ofrece un único acceso al historial por préstamo en cada vista', async () => {
+    const fixture = await montar();
+    for (const view of ['CARDS','TABLE','COMPACT'] as const) {
+      fixture.componentInstance.setListView(view); fixture.detectChanges();
+      const historyButtons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+      expect(historyButtons.filter(button => button.textContent?.trim() === 'Historial y compromisos').length).toBe(CARTERA.length);
+    }
+  });
+  it('un usuario de consulta ve el historial pero no puede abrir el registro de gestión', async () => {
+    const fixture = await montar(undefined, permission => permission === 'collections.view');
+    expect(texto(fixture)).not.toContain('Gestionar');
+    fixture.componentInstance.openAction(CARTERA[0]);
+    expect(fixture.componentInstance.selected).toBeNull();
+    fixture.componentInstance.openHistory(CARTERA[0]); fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('[role=dialog]');
+    expect(dialog.textContent).not.toContain('Registrar gestión');
+    expect(dialog.textContent).not.toContain('Promesas y acuerdos');
+    expect(gestionesGuardadas.length).toBe(0);
+  });
+
 });

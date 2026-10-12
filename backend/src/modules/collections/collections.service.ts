@@ -64,8 +64,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
        * préstamos para devolver 25 filas: 1,5 s y 42 MB de ordenación en
        * disco por página.
        */
-      const result = await client.query(
-        `WITH context AS (
+      const portfolioSql = `WITH context AS (
            SELECT (CURRENT_TIMESTAMP AT TIME ZONE $2)::date AS operational_date
          ),
          ranking AS (
@@ -77,6 +76,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
                   context.operational_date::text AS "operationalDate",
                   pending.next_due_date::text AS "nextDueDate",
                   pending.next_installment_number AS "nextInstallmentNumber",
+                  COALESCE(pending.has_due_today, false) AS "hasDueToday",
                   GREATEST(context.operational_date - pending.oldest_overdue_date, 0)::int AS "daysOverdue",
                   COALESCE(pending.overdue_amount, 0)::float AS "overdueAmount",
                   COALESCE(pending.upcoming_amount, 0)::float AS "upcomingAmount",
@@ -88,7 +88,9 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
              ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
            CROSS JOIN context
            LEFT JOIN LATERAL (
-             SELECT MIN(installment.due_date) FILTER (
+             SELECT BOOL_OR(installment.due_date = context.operational_date
+                      AND installment.total_amount > installment.paid_amount) AS has_due_today,
+                    MIN(installment.due_date) FILTER (
                       WHERE installment.total_amount > installment.paid_amount
                     ) AS next_due_date,
                     MIN(installment.installment_number) FILTER (
@@ -131,6 +133,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
            WHERE (
              $5=''
              OR ($5='OVERDUE' AND "overdueAmount">0)
+             OR ($5='TODAY' AND "hasDueToday")
              OR ($5='UPCOMING' AND "overdueAmount"=0 AND "upcomingAmount">0)
            )
              AND (
@@ -180,14 +183,23 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
               AND installment.status <> 'PAID'
               AND installment.due_date < context.operational_date
          ) components ON true
-         ORDER BY page."daysOverdue" DESC, page."nextDueDate", page."loanNumber"`,
-        [
+         ORDER BY page."daysOverdue" DESC, page."nextDueDate", page."loanNumber"`;
+      const portfolioParameters = [
           auth.tenantId, policy.timezone, assignedOnly, auth.userId,
           query.status, query.limit, offset, query.loanId ?? null,
           query.search, canReadArchivedClients(auth.permissions)
-        ]
-      );
-      const total = Number(result.rows[0]?.total ?? 0);
+        ];
+      const result = await client.query(portfolioSql, portfolioParameters);
+      let total = Number(result.rows[0]?.total ?? 0);
+      if (!result.rows.length && offset > 0) {
+        // Reuse the exact scoped/filter query with one row, not a second debt reader.
+        // COUNT OVER has no row to carry its value on an empty requested page.
+        const firstPageParameters = [...portfolioParameters];
+        firstPageParameters[5] = 1;
+        firstPageParameters[6] = 0;
+        const firstPage = await client.query(portfolioSql, firstPageParameters);
+        total = Number(firstPage.rows[0]?.total ?? 0);
+      }
       const operationalDate = result.rows[0]?.operationalDate as string | undefined;
       const lateFees = operationalDate
         ? await outstandingLateFeesByLoan(
@@ -198,7 +210,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
           )
         : new Map<string, number>();
       return {
-        items: result.rows.map(({ total: _total, ...item }) => {
+        items: result.rows.map(({ total: _total, hasDueToday: _hasDueToday, ...item }) => {
           const lateCharges = lateFees.get(item.id as string) ?? 0;
           return {
             ...item,

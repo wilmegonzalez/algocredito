@@ -36,6 +36,8 @@ export class SubscriptionPage implements OnInit {
 
   @ViewChild(AlgoBackPaymentMethodsComponent)
   private paymentMethodsComponent?: AlgoBackPaymentMethodsComponent;
+  @ViewChild('paymentDisclosure')
+  private paymentDisclosure?: ElementRef<HTMLDetailsElement>;
 
   private readonly subscriptionApi = inject(SubscriptionApiService);
   private readonly session = inject(SessionService);
@@ -158,6 +160,8 @@ export class SubscriptionPage implements OnInit {
   }
 
   openPaymentMethods(): void {
+    // A modal inside a closed native details element is hidden by its ancestor.
+    if (this.paymentDisclosure) this.paymentDisclosure.nativeElement.open = true;
     void this.paymentMethodsComponent?.open();
   }
 

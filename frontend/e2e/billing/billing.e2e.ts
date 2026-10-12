@@ -13,7 +13,7 @@ type State = { cards: Card[]; subscription: null | { estado: string; plan: strin
   records: { method: string; path: string; bodyKeys: string[]; hmacValid?: boolean }[];
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
-  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean };
+  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean; methodOnlyResponse?: boolean };
 const read = (): State => JSON.parse(readFileSync(resolve(work!, 'state.json'), 'utf8'));
 const update = (input: Partial<State>) => writeFileSync(resolve(work!, 'state.json'),
   JSON.stringify({ ...read(), ...input }), { mode: 0o600 });
@@ -61,7 +61,7 @@ async function billing() {
 function paymentMethodsAction() {
   return page.getByRole('button', {
     name: /^(Agregar método de pago para contratar|Revisar método de pago|Administrar tarjetas)$/
-  });
+  }).first(); // The plan notice and expanded card section share the same action.
 }
 async function open() {
   await paymentMethodsAction().click();
@@ -142,7 +142,7 @@ for (const fault of [
 
 test('timeout browser #13: aborta en 15s y se recupera sin asumir éxito', async () => {
   update({ fault: { path: '/pago-externo/metodos-pago', delayMs: 16_000 } });
-  await billing(); await page.getByRole('button', { name: 'Administrar método de pago', exact: true }).click();
+  await billing(); await paymentMethodsAction().click();
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/tardó demasiado/, { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
   await close(); update({ fault: undefined });
@@ -180,7 +180,7 @@ test('S: TARJETA_EN_USO no borra ni inventa éxito', async () => {
 
 test('alta directa: PAN/CVC solo Browser→simulador, predeterminada y limpieza', async () => {
   update({ cards: [], threeDs: undefined }); await billing(); await open(); await enterCard();
-  await expect(page.getByText('Tarjeta verificada', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tu tarjeta se registró correctamente.', { exact: true })).toBeVisible();
   expect(read().cards[0].predeterminado).toBe(true);
   await close();
   expect(paymentPosts.at(-1)).toEqual({ hasDpop: false, hasS2s: false, hasCookie: false,
@@ -204,10 +204,19 @@ test('V: 3DS rechazado no crea ni selecciona método', async () => {
 test('T/U: 3DS aprobado crea y marca nueva tarjeta, sin duplicar continuar', async () => {
   update({ cards: [], threeDs: 'approve' }); await billing(); await open();
   const before = read().records.filter(item => item.path.endsWith('/continuar')).length;
-  await enterCard(); await expect(page.getByText('Tarjeta verificada', { exact: true })).toBeVisible();
+  await enterCard(); await expect(page.getByText('Tu tarjeta se registró correctamente.', { exact: true })).toBeVisible();
   expect(read().cards).toEqual([{ id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: true }]);
   expect(read().records.filter(item => item.path.endsWith('/continuar'))).toHaveLength(before + 1);
   await close(); update({ threeDs: undefined });
+});
+
+test('methodFormUrl real: aprobación simulada se confirma por estado y lista, nunca por load', async () => {
+  update({cards:[],threeDs:'approve',methodOnlyResponse:true});await billing();await open();
+  const before=read().records.filter(item=>item.path.endsWith('/continuar')).length;
+  await enterCard();await expect(page.getByText('Tu tarjeta se registró correctamente.',{exact:true})).toBeVisible();
+  expect(read().cards).toEqual([{id:42,marca:'visa',ultimos_4:'4242',predeterminado:true}]);
+  expect(read().records.filter(item=>item.path.endsWith('/continuar'))).toHaveLength(before+1);
+  await close();update({threeDs:undefined,methodOnlyResponse:false});
 });
 
 test('flujo #21→#2→#4: alta real de proyección, estado activo y auditoría', async () => {

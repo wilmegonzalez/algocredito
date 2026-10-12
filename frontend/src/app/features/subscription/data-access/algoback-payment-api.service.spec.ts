@@ -200,6 +200,26 @@ describe('AlgoBackPaymentApiService', () => {
     );
   });
 
+  it('reconoce el paso method real sin exigir un challenge que todavía no existe', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => response({ success: true, requiere3DS: true,
+      paso: 'method', sid: 'sid_test_123',
+      methodFormUrl: 'https://billing.example.test/pagos-3ds/method-form/sid_test_123' }));
+    const result: unknown = await service.addPaymentMethod(card);
+    expect(result).toEqual({ requiresThreeDs: true,
+      sid: 'sid_test_123',
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method-form/sid_test_123' });
+  });
+
+  it('valida el origen HTTPS de methodFormUrl con los mismos controles del formato anterior', async () => {
+    service.setSession(session());
+    for (const methodFormUrl of ['https://evil.example/method', 'http://billing.example.test/method',
+      'https://user:password@billing.example.test/method']) {
+      fetchSpy.and.callFake(() => response({success:true,requiere3DS:true,paso:'method',sid:'sid_test_123',methodFormUrl}));
+      await expectAsync(service.addPaymentMethod(card)).toBeRejectedWithError(AlgoBackPaymentApiError,'IFRAME_ORIGIN_REJECTED');
+    }
+  });
+
   it('lee estado 3DS en la envoltura contractual, continúa con {} y reconsulta #15', async () => {
     service.setSession(session());
     let stateReads = 0;

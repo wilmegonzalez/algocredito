@@ -116,3 +116,11 @@
       .collection-row .icon-button { grid-area: open; }
       .collection-row .button { grid-area: action; justify-self: start; }
     }
+
+.collection-workday { margin-bottom:16px;padding-bottom:12px }
+.collection-workday>p { padding:0 16px;color:var(--text-neutral-muted);font-size:12px }
+.daily-indicators { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 16px }
+.daily-indicators>button,.daily-indicators>div { display:grid;gap:5px;text-align:left;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-neutral-surface);color:var(--text-neutral-strong) }
+.daily-indicators strong { font-size:22px }.daily-indicators small { color:var(--text-neutral-muted) }
+.collection-history-modal { max-width:760px;max-height:90vh;overflow:auto }.collection-history-modal .modal-actions{display:flex;gap:10px;flex-wrap:wrap;padding:16px}
+@media(max-width:760px){.daily-indicators{grid-template-columns:1fr}}

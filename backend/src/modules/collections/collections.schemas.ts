@@ -9,7 +9,7 @@ import {
 import { embeddedGeolocationCaptureSchema } from '../geolocation/geolocation.schemas.js';
 
 export const delinquencyQuerySchema = z.object({
-  status: z.enum(['', 'UPCOMING', 'OVERDUE']).default(''),
+  status: z.enum(['', 'UPCOMING', 'OVERDUE', 'TODAY']).default(''),
   loanId: uuid.optional(),
   /**
    * Texto libre: nombre del cliente, número de préstamo o teléfono. Se

@@ -73,7 +73,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private destroyed = false;
   private generation = 0;
   private newMethodId: number | null = null;
-  private previousMethodIds = new Set<number>();
 
   cardNumber = '';
   expiration = '';
@@ -186,9 +185,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async submitCard(): Promise<void> {
-    if (this.busy || !this.validCardForm) return;
+    if (this.busy || !this.modalOpen || !this.validCardForm) return;
     this.busy = true;
     this.error = '';
+    const generation = this.generation;
     const card = {
       cardNumber: this.cardNumber.replace(/\s+/g, ''), expiration: this.expiration,
       cvc: this.cvc, nombreTarjetahabiente: this.cardholderName.trim(),
@@ -202,14 +202,16 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
     };
     try {
-      this.previousMethodIds = new Set(this.methods.map(method => method.id));
       this.newMethodId = null;
       const result = await this.remote.addPaymentMethod(card);
+      if (!this.isCurrentFlow(generation)) return;
       this.clearCardFields();
       await this.handleAddResult(result);
     } catch (error) {
       this.clearCardFields();
-      this.fail(error);
+      // A lost/malformed POST response may already have registered a method.
+      // Close this session; a new attempt must first consult the provider list.
+      if (this.isCurrentFlow(generation)) this.fail(error, true);
     } finally {
       this.busy = false;
       this.safeDetectChanges();
@@ -275,15 +277,18 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (this.threeDsStep !== 'method' || !this.rawFrameUrl || this.continuedMethod || this.busy) return;
     this.continuedMethod = true;
     this.busy = true;
+    const generation = this.generation;
     try {
       const status = await this.remote.continueThreeDs(this.sid);
+      if (!this.isCurrentFlow(generation)) return;
       if (status.state === 'pendiente' && this.challengeFrameUrl) {
         this.showFrame('challenge', this.challengeFrameUrl);
         this.schedulePoll();
       } else {
+        if (status.state === 'pendiente') this.clearFrame();
         await this.applyThreeDs(status);
       }
-    } catch (error) { this.fail(error, true); }
+    } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
     finally { this.busy = false; this.safeDetectChanges(); }
   }
 
@@ -331,7 +336,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private async loadMethods(): Promise<void> {
-    this.methods = await this.remote.listPaymentMethods();
+    const generation = this.generation;
+    const methods = await this.remote.listPaymentMethods();
+    if (!this.isCurrentFlow(generation)) return;
+    this.methods = methods;
     this.rememberMethodsForDisplay(this.methods);
     this.emitPaymentMethodAvailability();
   }
@@ -373,7 +381,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private async applyThreeDs(result: ThreeDsFlow | ThreeDsStatus): Promise<void> {
     if ('requiresThreeDs' in result) {
       this.sid = result.sid;
-      this.challengeFrameUrl = result.challengeFrameUrl;
+      this.challengeFrameUrl = result.challengeFrameUrl ?? '';
       this.showFrame('method', result.methodFrameUrl);
       this.schedulePoll();
       return;
@@ -404,24 +412,38 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       if (generation !== this.generation || !this.modalOpen || this.destroyed) return;
       if (this.busy) { this.schedulePoll(); return; }
       this.busy = true;
-      try { await this.applyThreeDs(await this.remote.threeDsStatus(this.sid)); }
-      catch (error) { this.fail(error, true); }
+      try {
+        const result = await this.remote.threeDsStatus(this.sid);
+        if (this.isCurrentFlow(generation)) await this.applyThreeDs(result);
+      }
+      catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
       finally { this.busy = false; }
       this.safeDetectChanges();
     }, 2500);
   }
 
   private async approved(): Promise<void> {
+    const generation = this.generation;
     this.stopPolling();
-    this.clearExpiryTimer();
     this.clearFrame();
     try {
       const methods = await this.remote.listPaymentMethods();
-      const added = this.newMethodId ?? methods.find(method => !this.previousMethodIds.has(method.id))?.id;
-      if (!added) throw new AlgoBackPaymentApiError('METHOD_INVALID');
+      if (!this.isCurrentFlow(generation)) return;
+      const added = this.newMethodId;
+      // The approved result must identify a method actually listed by this
+      // session. A different card added in another tab is not proof of this flow.
+      if (!added || !methods.some(method => method.id === added && method.isActive !== false)) {
+        throw new AlgoBackPaymentApiError('METHOD_INVALID');
+      }
       await this.remote.makeDefault(added);
+      if (!this.isCurrentFlow(generation)) return;
       await this.loadMethods();
-    } catch (error) { this.fail(error, true); return; }
+      if (!this.isCurrentFlow(generation)) return;
+      if (!this.methods.some(method => method.id === added && method.isActive !== false)) {
+        throw new AlgoBackPaymentApiError('METHOD_INVALID');
+      }
+    } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); return; }
+    this.clearExpiryTimer();
     this.remote.clear();
     this.state = 'approved';
     if (this.billing.subscriptionLinked) {
@@ -444,6 +466,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private armExpiry(expiresAt: string): void {
     if (this.expiryTimer !== null) window.clearTimeout(this.expiryTimer);
     this.expiryTimer = window.setTimeout(() => {
+      this.generation++;
       this.stopPolling(); this.clearFrame(); this.clearCardFields(); this.remote.clear();
       this.state = 'expired'; this.error = 'La sesión expiró. Solicita una nueva para continuar.';
       this.safeDetectChanges();
@@ -465,7 +488,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private cleanupSensitiveState(): void {
     this.newMethodId = null;
-    this.previousMethodIds.clear();
     this.generation++;
     this.stopPolling();
     this.clearExpiryTimer();
@@ -508,6 +530,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private safeDetectChanges(): void {
     if (!this.destroyed) this.cdr.detectChanges();
   }
+
+  private isCurrentFlow(generation: number): boolean {
+    return this.modalOpen && !this.destroyed && generation === this.generation;
+  }
 }
 
 function paymentErrorMessage(code: string): string {
@@ -521,7 +547,8 @@ function paymentErrorMessage(code: string): string {
     NETWORK_ERROR: 'No fue posible conectar con el servicio de tarjetas.',
     IFRAME_ORIGIN_REJECTED: 'La página 3DS recibida no pertenece al origen autorizado.',
     MODAL_ROUTE_INVALID: 'La dirección de pagos devolvió la página web en vez del servicio de tarjetas. Verifica con AlgoBack el origen y la ruta del API de pagos.',
-    RESPONSE_INVALID: 'El servicio de tarjetas devolvió una respuesta no válida.'
+    RESPONSE_INVALID: 'No fue posible completar la verificación. Inténtalo nuevamente.',
+    METHOD_INVALID: 'No pudimos confirmar el registro de la tarjeta. Consulta los métodos antes de reintentar.'
   };
   return messages[code] ?? 'No fue posible completar la gestión del método de pago.';
 }

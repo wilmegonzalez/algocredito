@@ -4,6 +4,23 @@
       description="Seguimientos calculados con la fecha operativa de la empresa.">
     </app-page-header>
 
+
+    <section class="surface collection-workday" aria-label="Trabajo diario de cobranza">
+      <div class="surface-header"><div><h2>Trabajo de hoy</h2><p>Fecha operativa: {{ daily?.operationalDate || 'Consultando…' }} · Tu alcance autorizado</p></div>
+        <a class="button secondary" routerLink="/mis-tareas">Abrir Mis tareas</a>
+      </div>
+      @if (dailyLoading) { <p role="status">Cargando indicadores…</p> }
+      @else if (dailyError) { <p role="alert">{{ dailyError }} <button type="button" (click)="loadDaily()">Reintentar resumen</button></p> }
+      @else if (daily) {
+        <div class="daily-indicators">
+          <button type="button" (click)="setStatus('TODAY')"><strong>{{ daily.dueToday | quantity }}</strong><span>Cuotas que vencen hoy</span></button>
+          <button type="button" (click)="setStatus('OVERDUE')"><strong>{{ daily.clientsInArrears | quantity }}</strong><span>Clientes con atraso</span></button>
+          <div><strong>{{ daily.promises | quantity }}</strong><span>Promesas por revisar</span><small>Abiertas con fecha comprometida de hoy o anterior.</small></div>
+        </div>
+      }
+      <p>Mis tareas reúne prioridades y compromisos disponibles por permisos. Para consultar una próxima gestión registrada, abre el historial del préstamo.</p>
+    </section>
+
     <!--
       Buscar, filtrar y elegir vista en su propia fila, igual que Préstamos,
       Roles y Usuarios. La búsqueda va al servidor: la cartera se pagina, y
@@ -50,8 +67,11 @@
       }
     } @else if (items.length) {
       <p class="list-caption">
-        {{ total | quantity }} préstamos en seguimiento · ordenados por prioridad
+        {{ total | quantity }} préstamos en seguimiento · mayor atraso primero, luego vencimiento y número de préstamo
       </p>
+      @if (status === 'TODAY') {
+        <p>Estos préstamos tienen una cuota pendiente de hoy. La fecha de próxima cuota es la pendiente más antigua; los importes no se limitan exclusivamente a hoy.</p>
+      }
       @if (error) {
         <div class="load-error">
           <span>{{ error }}</span>
@@ -93,6 +113,7 @@
                 </p>
                 <div class="card-foot">
                   <a [routerLink]="['/prestamos', item.id]">Ver préstamo</a>
+                  <button type="button" class="button secondary small" (click)="openHistory(item)">Historial y compromisos</button>
                   @if (canCreate) {
                     <button class="button primary small" type="button" (click)="openAction(item)">
                       <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
@@ -153,6 +174,7 @@
                       </span>
                     </td>
                     <td class="row-action">
+                      <button type="button" class="button secondary small" (click)="openHistory(item)">Historial y compromisos</button>
                       @if (canCreate) {
                         <button class="button primary small" type="button" (click)="openAction(item)">
                           <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
@@ -188,6 +210,7 @@
                   [attr.aria-label]="'Abrir el préstamo de ' + item.clientName">
                   <lucide-icon [img]="icons.CalendarClock" [size]="16" />
                 </a>
+                <button type="button" class="button secondary small" (click)="openHistory(item)">Historial y compromisos</button>
                 @if (canCreate) {
                   <button class="button primary small" type="button" (click)="openAction(item)">
                     <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
@@ -285,3 +308,20 @@
         </section>
       </div>
     }
+
+@if (historyItem) {
+  <div class="modal-backdrop">
+    <section class="modal collection-history-modal" role="dialog" aria-modal="true" aria-labelledby="collection-history-title">
+      <div class="modal-header"><div><h2 id="collection-history-title">Historial y compromisos</h2><p>{{ historyItem.clientName }} · {{ historyItem.loanNumber }}</p></div>
+        <button type="button" class="close-button" aria-label="Cerrar historial" data-dialog-close (click)="closeHistory()">×</button></div>
+      @if (historyLoading) { <p role="status">Cargando historial…</p> }
+      @else if (historyError) { <p role="alert">{{ historyError }} <button type="button" (click)="openHistory(historyItem)">Reintentar historial</button></p> }
+      @else { <app-collection-history [history]="history" [currency]="historyItem.currency" /> }
+      <div class="modal-actions">
+        @if (canViewClients) { <a class="button secondary" [routerLink]="['/clientes',historyItem.clientId]">Ver cliente</a> }
+        @if (canViewLoans) { <a class="button secondary" [routerLink]="['/prestamos',historyItem.id,'operaciones']">Promesas y acuerdos</a> }
+        @if (canCreate) { <button type="button" class="button primary" (click)="openAction(historyItem);closeHistory()">Registrar gestión</button> }
+      </div>
+    </section>
+  </div>
+}

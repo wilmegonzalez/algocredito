@@ -1455,3 +1455,78 @@ backend 985 PASS/0 FAIL/193 skips (192 PostgreSQL fuera del modo DB y 1 Dart
 sin proyecto Mobile). Policy+integrity 13 PASS sin skips; architecture 5 PASS,
 types/build, matriz, deployment, observability, failure paths y update/rollback
 PASS. Los P0/Financial E2E permanecen en el runner PostgreSQL, sin cambios.
+
+
+## Gestión de cobranza y seguimiento
+
+Validación local 2026-10-12 sobre producto detectado 1.3.23/schema 153.
+
+```bash
+# Raíz: PostgreSQL desechable, sin .env ni bases persistentes
+bash deployment/tests/postgres-complete.test.sh
+# Backend: suite completa sin base real, typecheck y build
+cd backend
+DOTENV_CONFIG_PATH=/dev/null DATABASE_URL=postgresql://build@127.0.0.1:1/build JWT_SECRET=solo-para-compilar-no-es-un-secreto-real-0001 node --import tsx --test --test-concurrency=1 test/*.test.ts
+npx tsc --noEmit
+npm run build
+# Frontend: tipos, contratos, arquitectura, suite completa y producción
+cd ../frontend
+npm run verify:full
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/features/collections/**/*.spec.ts'
+# Raíz
+cd ..
+git diff --check
+```
+
+PostgreSQL completo: 948 PASS, 0 FAIL, 0 SKIP, incluidos P0 y Financial E2E.
+Collections focal PostgreSQL: 25/25 PASS; nueva prueba RED por total perdido
+en página vacía y GREEN tras reutilizar la misma query autorizada.
+Backend completo: 987 PASS, 0 FAIL, 193 SKIP: 192 raíces PostgreSQL deshabilitadas
+en el modo unitario (ejecutadas en el runner real), una revisión Dart sin sujeto
+Mobile en este checkout. Autorización HTTP Collections: 15 rutas denegadas,
+1 test PASS. Arquitectura backend/migration integrity: 16/16 PASS adicionales.
+Typecheck y build backend PASS. Frontend focal 35/35 PASS; verify:full final
+1251/1251 PASS, typechecks app/spec, arquitectura (558 archivos) y build
+producción PASS. git diff --check PASS. Addendum en la auditoría canónica de Collections.
+
+Las pruebas de historia verifican actor/notas/próxima fecha, estado original,
+moneda mediante el formatter canónico y ausencia de escrituras; las de la
+página comprueban indicadores desde API, filtro TODAY, las tres vistas y
+usuario de consulta sin acceso a creación. No equivalen a validación manual
+completa de navegador ni a definición de resolución de seguimientos.
+
+
+## Hotfix de tarjetas AlgoBack / 3DS
+
+Validación local 2026-10-12, sobre el último código funcional:
+
+```bash
+# Frontend, desde frontend/
+npm run verify:full
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/features/subscription/**/*.spec.ts'
+# Backend, desde backend/, con configuración sintética sin .env/DB persistente
+DOTENV_CONFIG_PATH=/dev/null DATABASE_URL=postgresql://build@127.0.0.1:1/build JWT_SECRET=solo-para-compilar-no-es-un-secreto-real-0001 node --import tsx --test test/algoback*.test.ts test/web-billing-boundary.test.ts test/billing-network-matrix.test.ts test/subscription.test.ts test/architecture.test.ts
+npx tsc --noEmit
+npm run build
+# Raíz: runner oficial, PostgreSQL desechable y proveedor solo loopback
+bash deployment/tests/billing-local-e2e.test.sh
+# Render requiere Jinja2 en el Python de prueba (no modifica dependencias del producto)
+bash deployment/tests/nginx-render.test.sh
+git diff --check
+```
+
+Frontend focal 97/97; completo 1258/1258, tipos/arquitectura/build PASS. Backend
+relacionado 112/112 sin skips, typecheck/build PASS. E2E oficial final 32/32
+PASS y matriz PostgreSQL billing 12/12 sin skips. Render CSP PASS tras preparar
+Jinja2 en venv exclusivamente temporal; primeros intentos OMITIDOS documentados.
+Diff check PASS. No se ejecutaron suites globales backend/PostgreSQL dentro de
+este hotfix; el runtime productivo backend no se modificó.
+
+RED: methodFormUrl rechazado por RESPONSE_INVALID; resultado aprobado sin método
+en lista; modal oculto por details cerrado; POST incierto conservaba sesión de
+alta. GREEN conservó positivos y agregados; el E2E completo mantuvo assertions
+y cobertura. El simulador agrega la entrada inicial observada, pero continuación
+y resultado son el contrato anterior documentado. Datos de tarjeta exclusivamente
+sintéticos, sin tráfico autenticado al proveedor ni cargos reales. No se certifica
+Safari real ni la estructura actual del challenge. Informe canónico:
+`backend/docs/ALGOBACK_BILLING_P3.md`, addendum del hotfix.

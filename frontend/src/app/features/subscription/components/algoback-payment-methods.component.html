@@ -136,7 +136,7 @@
         @if (state === 'method' || state === 'challenge') {
           <div class="three-ds-heading">
             <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
-            <span><strong>Verificación 3DS</strong><small>Completa la validación de tu banco sin cerrar esta ventana.</small></span>
+            <span><strong>Verificación 3DS</strong><small>{{ state === 'method' ? 'Estamos verificando tu tarjeta.' : 'Tu banco necesita confirmar esta tarjeta para continuar.' }}</small></span>
           </div>
           @if (frameUrl) {
             <iframe [src]="frameUrl" title="Verificación bancaria 3DS"
@@ -146,7 +146,7 @@
 
         @if (state === 'processing') { <p class="muted">El banco está procesando la verificación…</p> }
         @if (state === 'approved') {
-          <div class="terminal success"><strong>Tarjeta verificada</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
+            <div class="terminal success"><strong>Tu tarjeta se registró correctamente.</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
         }
         @if (state === 'rejected' || state === 'expired' || state === 'error') {
           <div class="terminal"><strong>No se completó la verificación</strong><p>{{ error }}</p></div>

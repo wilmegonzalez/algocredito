@@ -26,6 +26,7 @@ type State = {
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
+  methodOnlyResponse?: boolean;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
 const save = (state: State) => writeFileSync(statePath, JSON.stringify(state), { mode: 0o600 });
@@ -147,6 +148,10 @@ stub.get('/pago-externo/metodos-pago', (_req, res) => res.json({ success: true, 
 stub.post('/pago-externo/metodos-pago', (_req, res) => {
   const state = read();
   if (state.threeDs) {
+    if (state.methodOnlyResponse) {
+      res.json({success:true,requiere3DS:true,paso:'method',sid:'sid_local_0001',
+        methodFormUrl:`${cardOrigin}/pagos-3ds/method-form/sid_local_0001`}); return;
+    }
     res.json({ success: true, requiere3DS: true, sid: 'sid_local_0001',
       iframes: { method: `${cardOrigin}/pagos-3ds/method/sid_local_0001`,
         challenge: `${cardOrigin}/pagos-3ds/challenge/sid_local_0001` } }); return;

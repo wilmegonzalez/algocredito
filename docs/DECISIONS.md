@@ -1063,3 +1063,24 @@ un TRUNCATE/DROP real adyacente debe continuar rechazado. No marcar mantenimient
 para ocultar un falso positivo ni editar la SQL publicada. Compatibilidad de
 DDL no amplía automáticamente el rango de schema permitido para rollback de
 un paquete; sus guardas siguen siendo autoridad. Evidencia en hotfix migration152.
+
+
+## Seguimiento de cobranza — resolución explícita diferida
+
+El usuario decidió definir cierre explícito del seguimiento en una fase posterior
+(2026-10-12). La próxima fecha existente puede mostrarse, pero no determina por
+sí misma un estado pendiente/resuelto. No inferir cierre por nueva gestión, pago
+o fecha; no crear workflow ni schema hasta definir y autorizar ese contrato.
+Promesas/acuerdos operativos siguen separados de pagos y workouts financieros.
+
+
+## Confirmación de tarjetas y etapas 3DS
+
+La respuesta success=true de una etapa method no confirma una tarjeta. El
+consumidor conserva URLs proporcionadas por AlgoBack y origen HTTPS exacto;
+no fabrica challenge ni interpreta iframe/load o mensajes como aprobación.
+La aprobación remota debe identificar el método y este debe existir en la
+lista autorizada antes de confirmar registro; no se elige cualquier ID nuevo
+que pueda proceder de otra operación. Ante POST incierto no hay replay
+automático: termina la sesión y se consulta la lista con una nueva. La validación
+local simulada no certifica el nuevo contrato ni Safari/pasarela reales.

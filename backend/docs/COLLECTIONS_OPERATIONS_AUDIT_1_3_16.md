@@ -453,3 +453,128 @@ autoridad existente, DEFAULTED conserva significado formal, tenant/cartera/sucur
 endurecidos y Financial Core sin modificación semántica. El resultado no declara
 PASS al backend global ni READY FOR PRODUCTION: tres fallos PDF paralelos quedan
 documentados y fuera de las correcciones de esta tarea.
+
+
+## Addendum — gestión de cobranza y seguimiento (2026-10-12)
+
+### A. Inventario y baseline
+
+Entrada limpia: HEAD `e56e771`, producto detectado 1.3.23, schema/baseline 153.
+Se inspeccionaron Collections, Mis tareas, operaciones del préstamo, scope y
+contratos inmediatos. No se reconstruyó el módulo ni se reabrieron decisiones financieras.
+
+| Capacidad | Estado actual | Reutilización / mejora | Límite o decisión pendiente |
+| --- | --- | --- | --- |
+| Cartera vencida | EXISTE Y FUNCIONA | Query paginada Collections y autoridades vigentes de cuotas/mora | DEFAULTED conserva su significado formal |
+| Vencimientos de hoy | EXTENDIDA | `status=TODAY` en el mismo listado; fecha operativa del tenant | Un préstamo puede tener otra cuota anterior vencida |
+| Indicadores diarios | REUTILIZADA | GET `/api/collections/daily` existente, presentado en web | Cuotas, clientes y promesas son unidades diferentes |
+| Prioridades | REUTILIZADA | Orden actual: días de atraso DESC, vencimiento, número | Sin scoring ni nuevos criterios de riesgo |
+| Búsqueda / filtros | MEJORADA | Cliente/préstamo/teléfono, estado, paginación servidor | Rango arbitrario o nuevo filtro de gestor no implementados |
+| Sucursal / cartera | REUTILIZADA | Contexto autorizado backend y Mi cartera / alcance en Mis tareas | No nuevos permisos ni asignaciones |
+| Gestiones / contactos | MEJORADA | Alta original CALL/VISIT/COMMENT/MESSAGE/OTHER, resultado libre, notas y próxima fecha | No nuevo CRM ni catálogo de resultados |
+| Historia | MEJORADA | GET por préstamo; presentación compartida con operaciones del préstamo | API existente sin paginación histórica |
+| Promesas / acuerdos | REUTILIZADA | Historia, estados reales y formularios originales del préstamo | No automatizar cumplimiento ni resolución |
+| Cola de tareas | REUTILIZADA | Navegación a Mis tareas existente | No equivale a resolución de fechas de collection_actions |
+| Seguimiento resuelto | REQUIERE DEFINICIÓN POSTERIOR | Próxima fecha visible en historial | Usuario decidió cierre explícito en una fase posterior |
+| Pagos / workouts / waivers | REUTILIZADA | Autoridades y flujos previos intactos | No cambios financieros |
+
+### B. Problemas y mejoras operativas
+
+La cartera ofrecía vencidos/próximos, pero no pertenencia a vencimientos del día.
+Comparar solamente la próxima cuota habría omitido préstamos con una cuota vencida
+anterior y otra hoy. El filtro nuevo comprueba si existe una cuota pendiente hoy
+en el agregado existente, sin recalcular deuda, mora ni cronograma. El booleano
+interno no se expone en el JSON. Es una extensión compatible del enum de consulta.
+
+La pantalla incorpora Trabajo de hoy: cuotas que vencen hoy, clientes con atraso
+y promesas abiertas cuya fecha comprometida es hoy o anterior. Son valores de
+la API original, no conteos sobre la página visible ni sumas entre monedas. Las
+promesas por revisar no se etiquetan automáticamente como BROKEN. El filtro de
+vencimientos muestra préstamos; su próxima fecha y sus importes conservan el
+significado anterior, no pasan a representar exclusivamente la cuota de hoy.
+
+Historial y compromisos está disponible en las tres vistas, mediante una consulta
+al abrir el préstamo seleccionado. Presenta notas, resultado, actor, fecha de
+gestión y próxima fecha; promesas y acuerdos conservan estados e importes oficiales.
+El mismo componente de lectura se reutiliza en operaciones del préstamo, donde
+permanecen los formularios originales de promesas/acuerdos. Los enlaces hacia
+cliente/préstamo se condicionan a sus permisos; registrar gestión sigue exigiendo
+collections.create tanto en UI como backend. No hay formularios ni endpoints duplicados.
+
+Las consultas de cartera/historia/resumen cancelan respuestas anteriores y se
+liberan al abandonar la pantalla. Carga, error, reintento, vacío y diálogo accesible
+siguen patrones existentes; una consulta fallida no se convierte en un éxito ni
+en una cartera vacía. No se consulta historia por cada fila (sin N+1).
+
+### C. RED → GREEN y seguridad
+
+Se reprodujo un defecto adicional: COUNT OVER no tiene fila para transmitir el
+total cuando se solicita una página vacía; resultado previo total=0 para un
+conjunto autorizado de un préstamo. La prueba dirigida esperaba total=1 y falló.
+La corrección ejecuta la misma query y parámetros autorizados con limit=1/offset=0
+únicamente para ese caso; devuelve la página vacía original y el total correcto.
+No introduce una segunda fuente de deuda; supone una consulta adicional acotada
+en páginas fuera de rango, no una consulta por fila ni carga de toda la cartera.
+La prueba pasó en PostgreSQL real: focal 25/25, sin skips.
+
+El spec conserva pruebas de tenant, sucursal, cartera, cliente compartido,
+archivados, actor, replay y promesas/acuerdos sin efecto financiero. La fixture
+de TODAY distribuye el mismo capital original entre cuota vencida y cuota de hoy;
+restaura sus datos sintéticos al terminar. No modifica fixtures ni assertions P0.
+Autorización HTTP: 15 acciones reales denegadas sin permiso (1 test PASS).
+RLS/FORCE RLS y permisos no se cambiaron. No hubo escrituras en bases persistentes.
+
+### D. Decisiones y alcance pendiente
+
+Instrucción humana: «Definir cierre explícito del seguimiento en una fase posterior».
+No se crea estado, tabla, migración ni regla implícita de resolución. La fecha
+registrada se presenta como próxima fecha; no se afirma que siga pendiente o esté
+resuelta. Promesas no reducen saldo, crean caja/asientos ni se cumplen por
+coincidencia de fecha/importe. Su resolución requiere contrato posterior.
+
+La creación de promesas/acuerdos conserva la entrada existente en operaciones
+del préstamo, que exige loans.view además del permiso de creación correspondiente.
+Usuarios con collections.view pueden consultar historial desde cobranza sin
+recibir permisos adicionales. Nuevos workflows, filtros estructurales y una cola
+global de seguimientos resueltos requieren definición/autorización separada.
+No se declara validación manual completa de navegador ni de canales externos.
+
+### E. Archivos e impacto
+
+- Backend schemas/service Collections: enum y query de lectura, filtro TODAY y total paginado.
+- Spec PostgreSQL Collections: nuevo caso de vencimiento del día y página vacía.
+- Frontend API/models Collections: reutilización tipada de resumen diario existente.
+- Page Collections TS/HTML/SCSS/spec: indicadores, filtro, historia, navegación y cancelación.
+- Componente compartido collection-history TS/HTML/spec: presentación de historia original, sin escrituras.
+- Loan operations TS/HTML: reutiliza esa presentación; altas existentes intactas.
+- ARCHITECTURE, DECISIONS, TESTING y PROJECT_STATE: contrato, decisión y evidencia.
+
+FINANCIAL CORE: PROTECTED. FINANCIAL CORE SEMANTICS MODIFIED: NO.
+Schema 153 → 153; sin migraciones, nueva versión, Billing, Nómina ni modificaciones
+de préstamos/pagos/caja/contabilidad. Entrada limpia y diff final comparados.
+No commit, push, tag ni deploy.
+
+### F. Validación final
+
+Resultados finales y límites de evidencia se registran junto a los comandos en
+`docs/TESTING.md`, sección Gestión de cobranza y seguimiento.
+
+
+Resultados finales sobre el último código funcional:
+
+| Validación | Resultado |
+| --- | --- |
+| Collections PostgreSQL focal | 25 PASS / 0 FAIL / 0 SKIP |
+| PostgreSQL completo (incluye P0 y Financial E2E) | 948 PASS / 0 FAIL / 0 SKIP |
+| Backend completo | 987 PASS / 0 FAIL / 193 SKIP explicados en TESTING |
+| Collections frontend focal | 35/35 PASS |
+| Frontend completo verify:full | 1251/1251 PASS; tipos app/spec, arquitectura y build producción PASS |
+| Autorización HTTP | 15 rutas bloqueadas, 1 test PASS |
+| Arquitectura backend + integridad migraciones | 16/16 PASS |
+| Typecheck/build backend | PASS |
+| git diff --check | PASS |
+
+**COMPLETED** para el alcance implementado y acordado. Cierre explícito de
+seguimientos queda diferido por instrucción del usuario; no hay defectos
+demostrados pendientes dentro de las mejoras implementadas. No se declara
+READY FOR PRODUCTION ni validación manual completa de navegador.
