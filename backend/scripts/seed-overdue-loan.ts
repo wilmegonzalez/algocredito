@@ -28,6 +28,7 @@ import { postLoans } from '../src/modules/loans/loans.service.js';
 import { postLoanDisbursement } from '../src/modules/loans/loan-lifecycle.service.js';
 import { createDefaultLoanProduct } from '../src/core/tenancy/default-loan-product.js';
 import { recordTenantPolicyVersion } from '../src/core/policies/tenant-policy.service.js';
+import { referenceNumber } from '../src/shared/utils.js';
 
 const EMPRESA = process.env.EMPRESA ?? 'Empresa Demo';
 const DIAS_ATRAS = Number(process.env.DIAS_ATRAS ?? 10);
@@ -135,7 +136,6 @@ try {
     `SELECT current_policy_version_id AS id FROM organizations WHERE id = $1`,
     [tenantId]
   );
-  const sufijo = randomUUID().slice(0, 6);
   const clienteId = randomUUID();
   await cliente.query(
     `INSERT INTO clients (
@@ -145,13 +145,13 @@ try {
        created_by, reviewed_by, reviewed_at, approval_status, status,
        origin_branch_id, servicing_branch_id, client_code
      ) VALUES (
-       $1, $2, 'CEDULA', $3, $4, '{}'::jsonb,
-       'Cliente', $5, '8095550101', 'Calle Prueba 1',
-       $6, $6, CURRENT_TIMESTAMP, 'APPROVED', 'ACTIVE', $7, $7, $8
+       $1, $2, 'CEDULA', NULL, $3, '{}'::jsonb,
+       'Cliente', $4, '8095550101', 'Calle Prueba 1',
+       $5, $5, CURRENT_TIMESTAMP, 'APPROVED', 'ACTIVE', $6, $6, $7
      )`,
     [
-      clienteId, tenantId, `MORA-${sufijo}`, politica.rows[0]?.id,
-      `Moroso ${sufijo}`, duenno.id, sucursal.rows[0].id, `MOR${sufijo.toUpperCase()}`
+      clienteId, tenantId, politica.rows[0]?.id,
+      'de prueba', duenno.id, sucursal.rows[0].id, referenceNumber('CLI')
     ]
   );
   /*
@@ -298,7 +298,7 @@ try {
   console.log('Préstamo sembrado.');
   console.log(`  empresa:        ${EMPRESA}`);
   console.log(`  préstamo:       ${desplazado.numero}`);
-  console.log(`  cliente:        Cliente Moroso ${sufijo}`);
+  console.log('  cliente:        Cliente de prueba para mora (sin documento ficticio)');
   console.log(`  monto:          ${MONTO}   cuotas: ${CUOTAS} semanales`);
   console.log(`  desembolsado:   hace ${DIAS_ATRAS} días`);
   console.log(`  cuotas vencidas: ${desplazado.vencidas}`);

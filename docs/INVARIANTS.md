@@ -186,6 +186,12 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - La entrega de la nómina de un período se audita antes de enviarla y falla
   cerrada. El evento dice que se entregó, no que llegó completa, y no guarda
   importes, nombres ni contenido.
+- Nómina (bonos puntuales): un ingreso manual vinculado a concepto se valida en
+  backend contra el tenant, tipo `EARNING`, cálculo `MANUAL` y empleado dentro
+  del alcance del período. Cada deducción puede declarar su propia lista de
+  códigos de ingreso; `NULL` preserva la base previa y una lista vacía es base
+  cero. No se infiere tratamiento legal de bonos. La base efectivamente usada
+  se conserva en el detalle calculado para poder explicar la retención.
 - Toda fila monetaria exportada lleva su moneda, y el importe de un hecho
   (desembolso) es el del hecho, no el estado actual del préstamo.
 - El archivo de un reporte o libro es el resultado filtrado completo, nunca

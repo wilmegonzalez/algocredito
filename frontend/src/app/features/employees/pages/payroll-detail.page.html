@@ -24,6 +24,10 @@
       -->
       @if (detail.allowed.calculate) {
         <button class="button secondary" type="button" appModuleWriteAccess="payroll"
+          (click)="openBonusEditor()" [disabled]="working === 'calculate' || !canWrite">
+          Agregar bonos
+        </button>
+        <button class="button secondary" type="button" appModuleWriteAccess="payroll"
           (click)="calculate()" [disabled]="working === 'calculate' || !canWrite">
           <lucide-icon [img]="icons.Calculator" [size]="16" />
           {{ working === 'calculate' ? 'Calculando…' : 'Calcular' }}
@@ -54,7 +58,7 @@
       }
       @if (detail.allowed.cancel) {
         <button class="button danger" type="button" appModuleWriteAccess="payroll"
-          (click)="showCancel = true">
+          (click)="openCancelDialog()">
           Anular
         </button>
       }
@@ -178,7 +182,12 @@
                           <ul>
                             @for (line of deductions(item); track line.id) {
                               <li>
-                                <span>{{ line.label }}</span>
+                              <span>
+                                {{ line.label }}
+                                @if (line.basisSnapshot) {
+                                  <small class="payroll-basis-note">{{ basisDescription(line) }}</small>
+                                }
+                              </span>
                                 <span class="money">{{ money(line.amount) }}</span>
                               </li>
                             }
@@ -205,10 +214,16 @@
           suba un salario.
         </p>
         @if (detail.allowed.calculate) {
-          <button class="button primary" type="button" appModuleWriteAccess="payroll"
-            (click)="calculate()" [disabled]="working === 'calculate' || !canWrite">
-            <lucide-icon [img]="icons.Calculator" [size]="16" /> Calcular nómina
-          </button>
+          <div class="empty-state-actions">
+            <button class="button secondary" type="button" appModuleWriteAccess="payroll"
+              (click)="openBonusEditor()" [disabled]="working === 'calculate' || !canWrite">
+              Agregar bonos
+            </button>
+            <button class="button primary" type="button" appModuleWriteAccess="payroll"
+              (click)="calculate()" [disabled]="working === 'calculate' || !canWrite">
+              <lucide-icon [img]="icons.Calculator" [size]="16" /> Calcular nómina
+            </button>
+          </div>
         }
       </div>
     }
@@ -229,7 +244,8 @@
       </div>
       <div class="form-grid">
         <label class="full">Motivo *
-          <textarea name="cancelReason" [(ngModel)]="cancelReason"
+          <textarea #cancelReasonInput name="cancelReason" [(ngModel)]="cancelReason"
+            [ngModelOptions]="{ standalone: true }"
             [attr.minlength]="reasonMin" maxlength="1000" rows="3"
             placeholder="Por qué se anula este período"></textarea>
         </label>
@@ -242,6 +258,105 @@
           [disabled]="!canWrite || working === 'cancel' || cancelReason.trim().length < reasonMin">
           {{ working === 'cancel' ? 'Anulando…' : 'Anular nómina' }}
         </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (showBonusEditor) {
+  <div class="modal-backdrop form-modal"
+    (mousedown)="$event.target === $event.currentTarget && (showBonusEditor = false)">
+    <section class="modal payroll-bonus-modal" role="dialog" aria-modal="true"
+      aria-labelledby="bonus-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="bonus-title">Bonos y otros ingresos</h2>
+          <p>Se agregan a esta nómina como ingresos puntuales. Cada deducción usa la base que configuró tu empresa.</p>
+        </div>
+        <button class="close-button" type="button" (click)="showBonusEditor = false" aria-label="Cerrar">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="modal-body panel-body payroll-bonus-body">
+        <p class="muted">
+          El tratamiento del bono en cada base depende de la configuración de
+          los conceptos de deducción; confirma esas reglas con tu asesor antes
+          de calcular.
+        </p>
+        @if (bonusConceptsLoading) {
+          <p role="status">Cargando conceptos de ingreso…</p>
+        } @else {
+          @if (activeManualEarningConcepts.length) {
+            <div class="payroll-bonus-search">
+              <label>Buscar empleado
+                <input name="bonusEmployeeSearch" [(ngModel)]="employeeSearch"
+                  [ngModelOptions]="{standalone: true}"
+                  (keydown.enter)="$event.preventDefault(); searchBonusEmployees()"
+                  placeholder="Nombre o código de empleado">
+              </label>
+              <button class="button secondary" type="button" (click)="searchBonusEmployees()"
+                [disabled]="employeeSearchLoading">
+                {{ employeeSearchLoading ? 'Buscando…' : 'Buscar' }}
+              </button>
+            </div>
+            @if (employeeSearchError) { <p class="form-error">{{ employeeSearchError }}</p> }
+            @if (employeeSearchResults.length) {
+              <div class="payroll-bonus-results" aria-label="Empleados encontrados">
+                @for (employee of employeeSearchResults; track employee.id) {
+                  <button class="button ghost small" type="button" (click)="addBonusForEmployee(employee)">
+                    <span>{{ employee.fullName }}</span><small>{{ employee.employeeCode }} · Agregar</small>
+                  </button>
+                }
+              </div>
+            }
+          } @else {
+            <div class="notice">
+              <div>
+                <strong>No hay conceptos manuales activos</strong>
+                <p>Configura primero un concepto de ingreso, como un bono o una comisión puntual.</p>
+                <a class="button secondary" routerLink="/nomina/conceptos" (click)="showBonusEditor = false">
+                  Ir a conceptos de nómina
+                </a>
+              </div>
+            </div>
+          }
+          @if (bonusEntries.length) {
+            <div class="payroll-bonus-entries">
+              @for (entry of bonusEntries; track entry.key) {
+                <article class="payroll-bonus-entry">
+                  <strong>{{ entry.employeeName }}</strong>
+                  <label>Tipo de ingreso
+                    <select [ngModel]="entry.conceptId" [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="setBonusConcept(entry.key, $event)">
+                      <option value="">Seleccionar concepto</option>
+                      @for (concept of manualEarningConcepts; track concept.id) {
+                        <option [value]="concept.id"
+                          [disabled]="!concept.isActive && concept.id !== entry.conceptId">
+                          {{ concept.name }}{{ concept.isActive ? '' : ' (inactivo)' }}
+                        </option>
+                      }
+                    </select>
+                  </label>
+                  <label>Importe ({{ currency }})
+                    <input type="number" min="0.01" step="0.01"
+                      [(ngModel)]="entry.amount" [ngModelOptions]="{standalone: true}">
+                  </label>
+                  <button class="button ghost small" type="button" (click)="removeBonusEntry(entry.key)">
+                    Quitar
+                  </button>
+                </article>
+              }
+            </div>
+          } @else if (activeManualEarningConcepts.length) {
+            <p class="muted">Aún no has agregado bonos a esta nómina.</p>
+          } @else {
+            <p class="muted">Puedes quitar los ingresos guardados o reactivar su concepto desde Conceptos de nómina.</p>
+          }
+        }
+        @if (bonusError) { <div class="form-error">{{ bonusError }}</div> }
+      </div>
+      <div class="modal-actions">
+        <button class="button secondary" type="button" (click)="showBonusEditor = false">Listo</button>
       </div>
     </section>
   </div>

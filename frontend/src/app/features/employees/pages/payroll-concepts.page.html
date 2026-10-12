@@ -165,7 +165,7 @@
             placeholder="Ej.: Seguro de salud">
         </label>
         <label>Tipo
-          <select name="kind" [(ngModel)]="form.kind">
+          <select name="kind" [(ngModel)]="form.kind" (ngModelChange)="onKindChange()">
             <option value="EARNING">Ingreso (suma)</option>
             <option value="DEDUCTION">Deducción (resta)</option>
           </select>
@@ -208,11 +208,44 @@
               la seguridad social.
             </small>
           </label>
+          @if (form.kind === 'DEDUCTION') {
+            <label class="checkbox full">
+              <input type="checkbox" name="customBaseEnabled"
+                [(ngModel)]="form.customBaseEnabled">
+              Elegir qué ingresos forman esta base
+            </label>
+            @if (form.customBaseEnabled) {
+              <div class="full earning-base-options">
+                <p class="muted">
+                  La selección reemplaza la base automática solo para este
+                  concepto. Confirma con tu asesor qué ingresos corresponden;
+                  el sistema no decide el tratamiento fiscal. Si no marcas
+                  ninguno, la base de esta deducción será cero.
+                </p>
+                @for (option of baseEarningOptions; track option.code) {
+                  <label class="checkbox">
+                    <input type="checkbox" [name]="'base-earning-' + option.code"
+                      [checked]="form.baseIncludeEarningCodes.includes(option.code)"
+                      (change)="toggleBaseEarning(option.code, $any($event.target).checked)">
+                    <span>{{ option.name }} <small>({{ option.code }})</small>
+                      @if (!option.isActive) { <small>· inactivo</small> }
+                    </span>
+                  </label>
+                } @empty {
+                  <p class="muted">Aún no hay ingresos configurados.</p>
+                }
+              </div>
+            }
+          }
         }
-        <label class="checkbox">
-          <input type="checkbox" name="appliesByDefault" [(ngModel)]="form.appliesByDefault">
-          Aplicar a todos los empleados
-        </label>
+        @if (form.calculation !== 'MANUAL') {
+          <label class="checkbox">
+            <input type="checkbox" name="appliesByDefault" [(ngModel)]="form.appliesByDefault">
+            Aplicar a todos los empleados
+          </label>
+        } @else {
+          <p class="full muted">Este concepto se agrega manualmente a los empleados seleccionados al calcular la nómina.</p>
+        }
         <label class="checkbox">
           <input type="checkbox" name="isActive" [(ngModel)]="form.isActive">
           Activo

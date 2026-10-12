@@ -205,6 +205,10 @@
     "152": {
       "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
       "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+    },
+    "153": {
+      "schemaSha256": "8b7a5c6b1c2621bd9c6d95cd8f07eff6cf2b5f522554650fe2352fabe6a45051",
+      "dataSha256": "48536609460fbb099fb2ef1e6068140da6b6b5b0a972caf4e94810701664faea"
     }
   }
 }

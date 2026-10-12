@@ -309,11 +309,11 @@ test('códigos consecutivos de empleados: concurrencia, tenant y códigos legacy
         await client.query('ROLLBACK'); throw error;
       } finally { client.release(); }
     }));
-    assert.deepEqual(codes.sort(), Array.from({ length: 8 }, (_, i) => `EMP-${year}-${String(i + 1).padStart(4, '0')}`));
+    assert.deepEqual(codes.sort(), Array.from({ length: 8 }, (_, i) => `EMP-${String(i + 1).padStart(5, '0')}`));
     assert.equal((await setup.query('SELECT employee_code FROM employees WHERE id=$1', [legacyId])).rows[0].employee_code, legacy);
     await setup.query('BEGIN');
     await scope(setup, second.tenantId);
-    assert.equal(await nextEmployeeCode(setup, second.tenantId), `EMP-${year}-0001`);
+    assert.equal(await nextEmployeeCode(setup, second.tenantId), 'EMP-00001');
     await setup.query('ROLLBACK');
   } finally {
     if (first) await purgeTenant(setup, first.tenantId);
@@ -322,7 +322,7 @@ test('códigos consecutivos de empleados: concurrencia, tenant y códigos legacy
   }
 });
 
-test('numeración de empleados: rollback, bajas, otro año y crecimiento a cinco dígitos', {
+test('numeración de empleados: rollback, bajas y crecimiento sin reutilizar números', {
   skip: enabled ? false : 'Requiere RUN_POSTGRES_TESTS=1'
 }, async () => {
   const pool = new Pool(poolOptions);
@@ -342,18 +342,18 @@ test('numeración de empleados: rollback, bajas, otro año y crecimiento a cinco
     await client.query('ROLLBACK');
     await client.query('BEGIN');
     assert.equal(await nextEmployeeCode(client, fixture.tenantId), aborted);
-    assert.equal(aborted, `EMP-${year}-0001`);
+    assert.equal(aborted, 'EMP-00001');
     const id = await seedEmployee(client, fixture.tenantId, fixture.userId, 45000, aborted);
     await client.query('COMMIT');
     await client.query("UPDATE employees SET status='INACTIVE' WHERE id=$1", [id]);
     await client.query('BEGIN');
-    assert.equal(await nextEmployeeCode(client, fixture.tenantId), `EMP-${year}-0002`);
+    assert.equal(await nextEmployeeCode(client, fixture.tenantId), 'EMP-00002');
     await client.query('ROLLBACK');
-    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, `EMP-${year}-9999`]);
+    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, 'EMP-99999']);
     await client.query('BEGIN');
-    assert.equal(await nextEmployeeCode(client, fixture.tenantId), `EMP-${year}-10000`);
+    assert.equal(await nextEmployeeCode(client, fixture.tenantId), 'EMP-100000');
     await client.query('ROLLBACK');
-    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, `EMP-${year}-999999999`]);
+    await client.query('UPDATE employees SET employee_code=$2 WHERE id=$1', [id, 'EMP-999999999']);
     await client.query('BEGIN');
     await assert.rejects(nextEmployeeCode(client, fixture.tenantId), {
       status: 409, code: 'EMPLOYEE_CODE_EXHAUSTED'

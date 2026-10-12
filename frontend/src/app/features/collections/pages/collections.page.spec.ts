@@ -1,4 +1,5 @@
 import { TestBed, fakeAsync, tick, type ComponentFixture } from '@angular/core/testing';
+import type { NgForm } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { CollectionsPage } from './collections.page';
@@ -55,12 +56,14 @@ const CARTERA: DelinquencyItem[] = [
 
 /** Lo que pidió la pantalla en cada llamada al servidor. */
 let llamadas: { status: string; page: number; limit: number; search: string }[] = [];
+let gestionesGuardadas: { loanId: string; body: Record<string, unknown> }[] = [];
 
 async function montar(
   respuesta: { items: DelinquencyItem[]; total: number; totalPages: number }
   = { items: CARTERA, total: 2, totalPages: 1 }
 ): Promise<ComponentFixture<CollectionsPage>> {
   llamadas = [];
+  gestionesGuardadas = [];
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [CollectionsPage],
@@ -80,6 +83,10 @@ async function montar(
                 totalPages: respuesta.totalPages
               }
             });
+          },
+          createCollectionAction: (loanId: string, body: Record<string, unknown>) => {
+            gestionesGuardadas.push({ loanId, body });
+            return of({});
           }
         }
       },
@@ -211,6 +218,29 @@ describe('mora y cobranza', () => {
     expect(texto(fixture)).toContain('1,063.00');
     // Y no obliga a leer un cero para saber que alguien está al día.
     expect(texto(fixture)).toContain('Sin atraso');
+  });
+
+  it('oculta el identificador técnico y conserva el envío para evitar duplicados', async () => {
+    const fixture = await montar();
+    const component = fixture.componentInstance;
+    component.openAction(CARTERA[0]!);
+    fixture.detectChanges();
+
+    const contenido = texto(fixture);
+    expect(contenido).not.toContain('Identificador offline');
+    expect(contenido).not.toContain('Evita duplicados al reintentar o sincronizar');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[name="offlineId"]'))
+      .toBeNull();
+
+    const offlineId = component.model.offlineId;
+    component.model.outcome = 'Cliente contactado';
+    component.saveAction({
+      invalid: false,
+      control: { markAllAsTouched: () => {} }
+    } as unknown as NgForm);
+
+    expect(gestionesGuardadas).toHaveSize(1);
+    expect(gestionesGuardadas[0]!.body['offlineId']).toBe(offlineId);
   });
 
   it('con la carga fallida enseña el fallo, no «no hay morosos»', async () => {

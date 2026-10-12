@@ -1,0 +1,18 @@
+@if (current) {
+  <app-client-form-dialog [model]="model" [editingClient]="current" [saving]="saving" [error]="error"
+    [requireClientDocument]="policies?.requireClientDocument ?? false"
+    [requireClientEmail]="policies?.requireClientEmail ?? false"
+    [requireClientAddress]="policies?.requireClientAddress ?? false"
+    [documentWarning]="documentWarning" [checkingDocument]="checkingDocument"
+    (closed)="close()" (submitted)="save($event)" (documentTypeChanged)="documentTypeChanged()"
+    (documentBlurred)="checkDocument()" />
+} @else {
+  <div class="modal-backdrop form-modal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="client-edit-loading-title">
+      <div class="modal-header"><h2 id="client-edit-loading-title">Editar cliente</h2>
+        <button type="button" class="close-button" aria-label="Cerrar" (click)="close()">×</button></div>
+      <p role="status">{{ loading ? 'Cargando información actual del cliente…' : error }}</p>
+      @if (!loading && canEdit) { <button type="button" class="button secondary" (click)="load()">Reintentar</button> }
+    </section>
+  </div>
+}

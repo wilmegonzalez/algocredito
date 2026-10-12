@@ -14,20 +14,28 @@ acceso a alguien no puede mover su historia laboral.
 
 ## Código del empleado
 
-Las altas nuevas reciben `EMP-AAAA-0001`, consecutivo por empresa y año de
-registro según la zona horaria de la organización. No lo elige el navegador
-ni depende de una fecha de contratación retroactiva. El backend calcula el
-siguiente número dentro de la transacción del alta, con un advisory lock por
-empresa/año y el `UNIQUE(tenant_id, employee_code)` existente como defensa final.
-Se cuentan también inactivos y bajas; la aplicación no elimina físicamente
-expedientes. Una transacción revertida no consume un número.
+Las altas nuevas reciben `EMP-00001`, consecutivo permanente por empresa. No
+lo elige el navegador ni depende de la fecha de contratación. El backend
+calcula el siguiente número dentro de la transacción del alta, con un advisory
+lock por empresa y el `UNIQUE(tenant_id, employee_code)` existente como defensa
+final. Se cuentan también inactivos y bajas; la aplicación no elimina
+físicamente expedientes. Una transacción revertida no consume un número.
 
-Los códigos anteriores y snapshots se conservan; el sufijo hexadecimal legacy
-de diez caracteres se excluye del consecutivo incluso si contiene solo dígitos.
-El consecutivo crece de cuatro a nueve dígitos (máximo 999 999 999 por año);
-agotarlo devuelve `409 EMPLOYEE_CODE_EXHAUSTED`, nunca vuelve a cero. Si se
-introduce eliminación física de empleados deberá revisarse este mecanismo.
-No requiere migración ni cambia el schema 145.
+Los códigos existentes —incluidos los legacy con sufijo hexadecimal— y los
+snapshots se conservan tal como fueron emitidos; el cambio aplica a las altas
+nuevas. El consecutivo crece de cinco a nueve dígitos (máximo 999 999 999);
+agotarlo devuelve `409 EMPLOYEE_CODE_EXHAUSTED`, nunca vuelve a cero. No requiere
+migración ni cambia el schema.
+
+## Código del período de nómina
+
+Cada período nuevo recibe `NOM-AAAAMM-NN`, por ejemplo `NOM-202610-01`.
+AAAAMM se toma de la fecha de inicio del período; NN cuenta los períodos de la
+misma empresa y mes. El contador incluye períodos anulados para no reutilizar
+una referencia comunicada, se reserva transaccionalmente y crece a `100` si
+supera 99. Los códigos históricos, recibos, snapshots y referencias contables
+no se modifican. Este código identifica el período: no participa en cálculos,
+montos, aprobaciones ni asientos.
 
 La cédula y el RNC se presentan con guiones; el payload de empleados conserva
 su número sin separadores en altas o al cambiarlo. En edición, un documento
@@ -93,6 +101,31 @@ de aplicarse pasado cierto salario.
 
 Un número cableado se convierte en un error silencioso el día que cambia la
 ley, y en una migración de datos el día que la empresa opera fuera del país.
+
+## Bonos puntuales y bases de deducciones
+
+Un bono de una sola nómina se registra como un concepto `EARNING` con cálculo
+`MANUAL`, y se asigna a un empleado y período al preparar el cálculo. No se
+agrega al salario pactado ni se repite automáticamente en períodos futuros.
+El backend toma el nombre y código del concepto configurado por la empresa.
+
+Cada deducción con una base porcentual o progresiva puede elegir qué códigos de
+ingresos forman esa base. La selección es independiente por concepto de
+deducción; por eso un bono puede entrar en una base y quedar fuera de otra.
+`BASE_SALARY` representa el salario ordinario. Una selección vacía significa
+base cero. Si no se activa una selección personalizada, se conserva exactamente
+la base que usaba ese concepto antes del cambio. No hay una clasificación legal
+de bonos codificada: la empresa configura el criterio con su asesoría laboral
+y fiscal.
+
+Al calcular, cada deducción basada en reglas guarda un snapshot de la fórmula,
+ingresos y montos incluidos, deducciones restadas y efecto del tope. Editar un
+concepto no cambia una nómina ya calculada; una nueva recalculación de un
+período abierto usa la configuración vigente y genera un nuevo detalle. Una
+nómina aprobada o cerrada no se recalcula automáticamente.
+
+La configuración de bases y el snapshot se incorporan en schema 153. La
+migración 153 es nueva; las migraciones históricas no se modifican.
 
 ## Orden del cálculo
 
@@ -203,7 +236,7 @@ POST   /api/payroll/periods/:id/cancellation
 GET    /api/payroll/periods/:id/payslips/:itemId
 ```
 
-## Lo que falta
+## Pendientes registrados en la documentación histórica
 
 - Conceptos y adelantos: el esquema y el cálculo están; faltan sus rutas de
   administración.

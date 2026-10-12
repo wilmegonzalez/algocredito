@@ -91,3 +91,7 @@
     (destructiveRequested)="runDestructive($event)"
   />
 }
+
+@if (editingClient) {
+  <app-client-edit-dialog [client]="editingClient" (closed)="editingClient = null" (saved)="clientEdited($event)" />
+}

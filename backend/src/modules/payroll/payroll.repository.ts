@@ -4,6 +4,38 @@ import type { PayrollConcept } from './payroll-calculation.js';
 
 export const payrollRepository = repository;
 
+/**
+ * Referencia legible por empresa y mes del período (NOM-AAAAMM-01).
+ * La reserva ocurre dentro de la transacción de creación; los períodos
+ * anulados siguen contando para no reutilizar referencias ya comunicadas.
+ */
+export async function nextPayrollPeriodCode(
+  client: PoolClient,
+  tenantId: string,
+  startsOn: string
+): Promise<string> {
+  const date = /^(\d{4})-(\d{2})-\d{2}$/.exec(startsOn);
+  if (!date) throw new Error('No se pudo resolver el mes del período de nómina.');
+  const year = date[1] as string;
+  const month = date[2] as string;
+  const prefix = `NOM-${year}${month}-`;
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    `payroll-period-code:${tenantId}:${year}-${month}`
+  ]);
+  const sequence = await client.query<{ next: string }>(
+    `SELECT (COALESCE(MAX(substring(code FROM $2)::bigint), 0) + 1)::text AS next
+       FROM payroll_periods
+      WHERE tenant_id = $1 AND code ~ $3`,
+    [tenantId, `^${prefix}([0-9]{2,9})$`, `^${prefix}[0-9]{2,9}$`]
+  );
+  const next = sequence.rows[0]?.next ?? '';
+  if (!/^[1-9][0-9]{0,8}$/.test(next)) {
+    throw Object.assign(new Error('Se agotó la numeración mensual de nómina.'),
+      { status: 409, code: 'PAYROLL_PERIOD_CODE_EXHAUSTED' });
+  }
+  return `${prefix}${next.padStart(2, '0')}`;
+}
+
 export const PERIOD_FIELDS = `
   period.id, period.code, period.name,
   period.branch_id AS "branchId", branch.name AS "branchName",
@@ -74,6 +106,7 @@ export async function defaultConcepts(
             value::text AS value, cap_amount::text AS "capAmount",
             base_cap_amount::text AS "baseCapAmount",
             base_exclude_codes AS "baseExcludeCodes",
+            base_include_earning_codes AS "baseIncludeEarningCodes",
             brackets, bracket_period AS "bracketPeriod",
             sort_order AS "sortOrder"
        FROM payroll_concepts

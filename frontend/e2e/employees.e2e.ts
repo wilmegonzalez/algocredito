@@ -78,7 +78,7 @@ test('el alta guarda y el empleado aparece en la lista', async () => {
   await expect(dialog).toBeHidden();
   await expect(main().getByText('Ana Pérez')).toBeVisible();
   await expect(main().getByText('Cajera')).toBeVisible();
-  await expect(main().getByText(/^EMP-\d{4}-0001$/)).toBeVisible();
+  await expect(main().getByText('EMP-00001', { exact: true })).toBeVisible();
 });
 
 test('tabla, tarjetas y lista conservan las acciones y recuerdan la vista', async () => {
@@ -103,7 +103,7 @@ test('tabla, tarjetas y lista conservan las acciones y recuerdan la vista', asyn
   await dialog.getByRole('button', { name: /Guardar cambios/ }).click();
   await expect(dialog).toBeHidden();
   await expect(main().getByText('Operaciones', { exact: true })).toBeVisible();
-  await expect(main().getByText(/^EMP-\d{4}-0001$/)).toBeVisible();
+  await expect(main().getByText('EMP-00001', { exact: true })).toBeVisible();
   await openSection(/^Resumen$/);
   await openSection(/^Empleados$/);
   await expect(main().getByRole('button', { name: 'Lista', exact: true })).toHaveAttribute('aria-pressed', 'true');

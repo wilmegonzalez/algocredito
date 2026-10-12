@@ -7,7 +7,7 @@ import { SessionService } from '../../../core/session.service';
 import type { Employee } from '../models/employees.models';
 
 const employee: Employee = {
-  id: '11111111-1111-4111-8111-111111111111', employeeCode: 'EMP-2026-0001',
+  id: '11111111-1111-4111-8111-111111111111', employeeCode: 'EMP-00001',
   firstName: 'Ana', lastName: 'Pérez', fullName: 'Ana Pérez', position: 'Cajera',
   status: 'ACTIVE', department: 'Operaciones', hiredOn: '2026-01-15',
   documentType: 'CEDULA', documentNumber: '00112345678', issuingCountry: null,

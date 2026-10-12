@@ -1,3 +1,4 @@
+import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
@@ -83,6 +84,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
   standalone: true,
   imports: [
     CommonModule,
+    ClientEditDialogComponent,
     FormsModule,
     RouterLink,
     IconComponent,
@@ -116,7 +118,8 @@ export class ClientDetailPage implements OnInit {
   locations: GeolocationRecord[] = [];
   branches: Branch[] = [];
   geolocationMap: GeolocationRecordsResponse['map'];
-  tab: ClientDetailTab = 'loans';
+  tab: ClientDetailTab = 'general';
+  editing = false;
   loanStatus = '';
   includeHistory = true;
   selectedFile: File | null = null;
@@ -173,6 +176,16 @@ export class ClientDetailPage implements OnInit {
     );
   }
 
+  get canEditClient(): boolean {
+    return this.session.hasPermission('clients.edit') && !!this.client && !this.client.isArchived && !this.client.isAnonymized;
+  }
+  openEdit(): void { if (this.canEditClient) this.editing = true; }
+  clientEdited(saved: Client): void {
+    this.client = saved;
+    this.editing = false;
+    this.load();
+  }
+  registered(value?: string): string { return value?.trim() || 'No registrado'; }
   get canCreateLoan(): boolean { return this.session.hasPermission('loans.create'); }
   get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewDocuments(): boolean { return this.session.hasPermission('clients.documents.view'); }

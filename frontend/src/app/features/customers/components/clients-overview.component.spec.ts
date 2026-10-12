@@ -255,4 +255,11 @@ describe('directorio de clientes', () => {
     expect(acciones).not.toContain('reject');
     expect(acciones).toContain('open');
   });
+  it('el nombre enlaza al expediente individual existente', async () => {
+    const fixture = await montar();
+    const nameLink: HTMLAnchorElement = fixture.nativeElement.querySelector('.client-link');
+    expect(nameLink.textContent).toContain('Ana Pérez');
+    expect(nameLink.getAttribute('href')).toBe('/clientes/cliente-1');
+  });
+
 });

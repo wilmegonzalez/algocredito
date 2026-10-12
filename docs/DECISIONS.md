@@ -310,13 +310,12 @@ fixture local no certifica el backup productivo ni altera su archivo de estado.
 
 ## D-023 Códigos consecutivos de empleados
 
-Las altas nuevas usan `EMP-AAAA-0001`, consecutivo por empresa/año de
-registro resuelto en la zona horaria de la organización. Se genera dentro de
-la transacción de creación, serializando empresa/año mediante advisory lock
-y conservando el UNIQUE existente. Las bajas no liberan números; una
-transacción revertida no consume uno. Códigos legacy y snapshots permanecen
-intactos. El mecanismo usa los expedientes existentes, sin nueva migración;
-introducir borrado físico requeriría revisar la conservación del consecutivo.
+Las altas nuevas usan `EMP-00001`, consecutivo permanente por empresa. Se
+genera dentro de la transacción de creación, serializando por empresa con
+advisory lock y conservando el UNIQUE existente. Las bajas no liberan números;
+una transacción revertida no consume uno. Códigos anteriores y snapshots
+permanecen intactos; no se reescribe historia laboral por cambiar el formato.
+El mecanismo usa los expedientes existentes, sin nueva migración.
 
 
 ## D-024 Integridad del core y dependencias financieras posteriores
@@ -353,6 +352,28 @@ igual que el listado. No se alteran waterfall P0-1, tolerancias, políticas
 de cierre tardío, accounting ni RBAC.
 [ADR-014](../backend/docs/cash/adr/ADR-014-replay-y-reconciliacion-operativa.md)
 y [evidencia P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
+
+## D-026 Referencias legibles para períodos de nómina
+
+Los períodos nuevos usan `NOM-AAAAMM-NN`, donde AAAAMM corresponde al mes de
+inicio del período y NN es consecutivo por empresa/mes (`01`, `02`, ...).
+La reserva usa un advisory lock dentro de la transacción de creación; períodos
+anulados conservan su número y no se reutiliza. Al superar 99, el consecutivo
+crece sin truncarse. Referencias históricas, recibos, snapshots y asientos no
+se reescriben. Es un cambio de identificación, no de cálculo ni de contabilización.
+
+## D-027 Bonos puntuales y base configurable por deducción
+
+Un bono puntual se registra como ingreso manual configurado (`EARNING` /
+`MANUAL`) y se asigna a empleados durante el cálculo de un período. No se
+convierte en salario recurrente. Cada deducción porcentual o progresiva puede
+declarar los códigos de ingreso que forman su base. `NULL` conserva la fórmula
+histórica; una lista explícita limita la base a esos ingresos; `[]` significa
+base cero. Así un mismo bono puede formar parte de una deducción y no de otra.
+El sistema no codifica una regla fiscal/laboral sobre qué bono tributa; la
+empresa define las bases con su asesoría. El cálculo guarda en cada línea una
+foto de la base realmente usada. Schema 153 incorpora la configuración y ese
+snapshot sin reescribir las migraciones anteriores.
 
 ## 2026-10-04 — Libros por moneda y replay contable semántico (P0-3)
 

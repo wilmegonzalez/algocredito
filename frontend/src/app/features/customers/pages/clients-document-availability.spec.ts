@@ -13,7 +13,7 @@ import { UndoService } from '../../../shared/services/undo.service';
 
 describe('disponibilidad del documento del cliente', () => {
   function page(result: {available:boolean;existing:null}) {
-    const api = jasmine.createSpyObj<CustomersApiService>('CustomersApi',['clientDocumentAvailability']);
+    const api = jasmine.createSpyObj<CustomersApiService>('CustomersApi',['clientDocumentAvailability','clients']);
     api.clientDocumentAvailability.and.returnValue(of(result));
     TestBed.configureTestingModule({providers:[
       {provide:CustomersApiService,useValue:api}, {provide:ChangeDetectorRef,useValue:{detectChanges:()=>{}}},
@@ -40,4 +40,14 @@ describe('disponibilidad del documento del cliente', () => {
     instance.model.documentType='CEDULA'; instance.model.issuingCountry='US'; instance.checkDocument();
     expect(api.clientDocumentAvailability).toHaveBeenCalledWith(jasmine.objectContaining({issuingCountry:undefined}));
   });
+  it('la respuesta guardada refresca los datos y el conteo del directorio', () => {
+    const {instance,api} = page({available:true,existing:null});
+    const saved = {id:'client-1',firstName:'Ana',lastName:'Pérez',phone:'8095550101',address:'Dirección guardada'} as import('../models/customers.models').Client;
+    instance.clients = [{...saved,address:'Dirección anterior'}]; instance.editingClient = instance.clients[0];
+    api.clients.and.returnValue(of({items:[saved],pagination:{page:1,limit:25,total:1,totalPages:1}}));
+    instance.clientEdited(saved);
+    expect(instance.visible[0].address).toBe('Dirección guardada');
+    expect(instance.editingClient).toBeNull(); expect(api.clients).toHaveBeenCalled();
+  });
+
 });

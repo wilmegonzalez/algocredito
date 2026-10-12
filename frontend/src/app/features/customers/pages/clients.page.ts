@@ -11,6 +11,7 @@ import { DraftStorageService } from '../../../shared/services/draft-storage.serv
 import { draftAgeLabel } from '../../../shared/services/draft-storage.logic';
 import { ToastService } from '../../../core/toast.service';
 import { UndoService } from '../../../shared/services/undo.service';
+import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { ClientFormDialogComponent } from '../components/client-form-dialog.component';
 import { ClientLifecycleDialogComponent } from '../components/client-lifecycle-dialog.component';
 import { ClientReviewDialogComponent } from '../components/client-review-dialog.component';
@@ -40,12 +41,10 @@ import {
   clientSaveErrorMessage,
   clientSaveSuccessMessage,
   createClientDestructivePayload,
-  createClientForm,
   createClientPayload,
   createEmptyClientForm,
   normalizeClientDocumentFields,
   normalizeClientLifecycleReason,
-  updateClientPayload
 } from '../domain/clients-page.logic';
 import type {
   ClientDestructiveAction,
@@ -80,6 +79,7 @@ function guardarPreferencia(clave: string, valor: string): void {
   standalone: true,
   imports: [
     ClientsOverviewComponent,
+    ClientEditDialogComponent,
     ClientFormDialogComponent,
     ClientReviewDialogComponent,
     ClientLifecycleDialogComponent
@@ -352,11 +352,15 @@ export class ClientsPage implements OnInit {
     this.recoveredDraftAge = '';
   }
   openEdit(client: Client): void {
-    if (!this.canEdit) return;
+    if (!this.canEdit || client.isArchived || client.isAnonymized) return;
     this.editingClient = client;
-    this.model = createClientForm(client);
-    this.error = '';
-    this.showForm = true;
+    this.showForm = false;
+  }
+  clientEdited(saved: Client): void {
+    this.clients = clientsAfterSave(this.clients, saved, true);
+    this.editingClient = null;
+    this.filter();
+    this.load();
   }
   async closeForm(): Promise<void> {
     if (this.saving) return;
@@ -417,24 +421,16 @@ export class ClientsPage implements OnInit {
       this.cdr.detectChanges();
       return;
     }
-    const editing = this.editingClient;
-    const fullName = clientFormFullName(this.model);
+    if (this.editingClient || !this.canCreate) return;
     const confirmed = await this.confirmation.ask({
-      title: editing ? 'Confirmar cambios del cliente' : 'Confirmar nuevo cliente',
-      message: editing
-        ? `Se actualizará la información de ${fullName}.`
-        : `Se agregará a ${fullName} al directorio de clientes.`,
-      detail: editing
-        ? `Estado: ${this.model.status === 'ACTIVE' ? 'Activo' : 'Inactivo'} · Teléfono: ${this.model.phone}`
-        : `Documento: ${this.model.documentNumber || 'No especificado'} · Teléfono: ${this.model.phone}`,
-      confirmLabel: editing ? 'Guardar cambios' : 'Crear cliente'
+      title: 'Confirmar nuevo cliente',
+      message: `Se agregará a ${clientFormFullName(this.model)} al directorio de clientes.`,
+      detail: `Documento: ${this.model.documentNumber || 'No especificado'} · Teléfono: ${this.model.phone}`,
+      confirmLabel: 'Crear cliente'
     });
     if (!confirmed) return;
-
     this.saving = true;
-    const request = editing
-      ? this.customersApi.updateClient(editing.id, updateClientPayload(this.model))
-      : this.customersApi.createClient(createClientPayload(this.model));
+    const request = this.customersApi.createClient(createClientPayload(this.model));
     request.pipe(
       finalize(() => {
         this.saving = false;
@@ -442,19 +438,17 @@ export class ClientsPage implements OnInit {
       })
     ).subscribe({
       next: (saved) => {
-        this.clients = clientsAfterSave(this.clients, saved, Boolean(editing));
+        this.clients = clientsAfterSave(this.clients, saved, false);
         this.filter();
         // El borrador se retira en cuanto el cliente existe de verdad. Un
         // borrador que sobreviva a su propio envío es lo que produce
         // duplicados cuando alguien lo recupera después.
-        if (!editing) {
-          this.drafts.discard(this.draftKind);
-          this.recoveredDraftAge = '';
-        }
+        this.drafts.discard(this.draftKind);
+        this.recoveredDraftAge = '';
         this.showForm = false;
         this.editingClient = null;
         this.toast.success(clientSaveSuccessMessage(
-          Boolean(editing),
+          false,
           saved.approvalStatus
         ));
       },

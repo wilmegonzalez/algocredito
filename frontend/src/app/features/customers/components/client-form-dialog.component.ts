@@ -31,6 +31,7 @@ import {
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { InputFilterDirective } from '../../../shared/ui/input-filter.directive';
+import { InputMaskDirective } from '../../../shared/ui/input-mask.directive';
 import type { ClientForm } from '../domain/clients-page.types';
 import type { Client } from '../models/customers.models';
 
@@ -42,6 +43,7 @@ import type { Client } from '../models/customers.models';
     FormsModule,
     IconComponent,
     InputFilterDirective,
+    InputMaskDirective,
     AccessibleDialogDirective
   ],
   templateUrl: './client-form-dialog.component.html',

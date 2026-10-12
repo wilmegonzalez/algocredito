@@ -61,6 +61,9 @@ describe('componentes presentacionales de caja', () => {
     expect(operationText).not.toContain('Jornadas e historial');
     fixture.componentRef.setInput('view', 'sessions');
     fixture.detectChanges();
+    const sessionText = fixture.nativeElement.textContent as string;
+    expect(sessionText).toContain('CAJ-2026-000001');
+    expect(sessionText).not.toContain('session-1');
     const row = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
     row.click();
     expect(selected).toHaveBeenCalledOnceWith('session-1');
@@ -441,7 +444,7 @@ function cashRegister(): CashRegister {
 
 function cashSession(): CashSession {
   return {
-    id: 'session-1', branchId: 'branch-1', branchName: 'Principal',
+    id: 'session-1', sessionCode: 'CAJ-2026-000001', branchId: 'branch-1', branchName: 'Principal',
     cashRegisterId: 'register-1', cashRegisterName: 'Caja principal',
     responsibleUserId: 'owner-1', responsibleUser: 'Ana Propietaria',
     currency: 'DOP', operationalDate: '2026-08-01', openingAmount: 500,

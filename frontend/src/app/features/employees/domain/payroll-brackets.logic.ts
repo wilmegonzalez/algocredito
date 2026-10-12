@@ -219,6 +219,8 @@ export function createEmptyConceptForm(): PayrollConceptForm {
     capAmount: null,
     baseCapAmount: null,
     baseExcludeCodesText: '',
+    customBaseEnabled: false,
+    baseIncludeEarningCodes: [],
     brackets: [],
     bracketPeriod: 'ANNUAL',
     appliesByDefault: true,
@@ -238,6 +240,9 @@ export function conceptFormFrom(concept: PayrollConcept): PayrollConceptForm {
     capAmount: concept.capAmount,
     baseCapAmount: concept.baseCapAmount ?? null,
     baseExcludeCodesText: (concept.baseExcludeCodes ?? []).join(', '),
+    customBaseEnabled: concept.baseIncludeEarningCodes !== null
+      && concept.baseIncludeEarningCodes !== undefined,
+    baseIncludeEarningCodes: [...(concept.baseIncludeEarningCodes ?? [])],
     brackets: (concept.brackets ?? []).map((tramo) => ({
       from: Number(tramo.from),
       rate: Number(tramo.rate),
@@ -272,11 +277,16 @@ export function conceptPayload(form: PayrollConceptForm): Record<string, unknown
     baseExcludeCodes: usesBaseCap(form.calculation)
       ? parseExcludeCodes(form.baseExcludeCodesText)
       : [],
+    baseIncludeEarningCodes:
+      form.kind === 'DEDUCTION' && usesBaseCap(form.calculation)
+        && form.customBaseEnabled
+        ? [...new Set(form.baseIncludeEarningCodes)]
+        : null,
     // Unos tramos colgando de un concepto que no es escala son cifras que
     // alguien leerá como vigentes.
     brackets: esEscala ? sortedBrackets(form.brackets) : [],
     bracketPeriod: form.bracketPeriod,
-    appliesByDefault: form.appliesByDefault,
+    appliesByDefault: form.calculation === 'MANUAL' ? false : form.appliesByDefault,
     isActive: form.isActive,
     sortOrder: form.sortOrder,
     notes: form.notes.trim()

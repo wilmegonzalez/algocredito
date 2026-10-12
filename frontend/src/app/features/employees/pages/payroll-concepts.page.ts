@@ -97,6 +97,16 @@ export class PayrollConceptsPage implements OnInit {
   get deductions(): PayrollConcept[] {
     return this.concepts.filter((concept) => concept.kind === 'DEDUCTION');
   }
+  get baseEarningOptions(): Array<{ code: string; name: string; isActive: boolean }> {
+    return [
+      { code: 'BASE_SALARY', name: 'Salario ordinario', isActive: true },
+      ...this.earnings.map((concept) => ({
+        code: concept.code,
+        name: concept.name,
+        isActive: concept.isActive
+      }))
+    ];
+  }
 
   ngOnInit(): void { this.load(); }
 
@@ -121,7 +131,20 @@ export class PayrollConceptsPage implements OnInit {
     if (this.isScale && this.form.brackets.length === 0) {
       this.form.brackets = createInitialBrackets();
     }
+    if (this.form.calculation === 'MANUAL') this.form.appliesByDefault = false;
     this.formError = '';
+  }
+
+  onKindChange(): void {
+    if (this.form.kind !== 'DEDUCTION') this.form.customBaseEnabled = false;
+    this.formError = '';
+  }
+
+  toggleBaseEarning(code: string, checked: boolean): void {
+    const selected = new Set(this.form.baseIncludeEarningCodes);
+    if (checked) selected.add(code);
+    else selected.delete(code);
+    this.form.baseIncludeEarningCodes = [...selected];
   }
 
   addBracket(): void {

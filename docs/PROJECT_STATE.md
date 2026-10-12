@@ -2,6 +2,30 @@
 
 **Última actualización: 2026-10-11**
 
+## Bonos de nómina y bases de deducción — implementación local
+
+El cambio solicitado permite configurar bonos puntuales como conceptos de
+ingreso manual y asignarlos a personas durante el cálculo de una nómina. Cada
+deducción porcentual/progresiva admite una lista propia de ingresos para su
+base: `NULL` conserva el comportamiento anterior, una lista limita los
+ingresos incluidos y `[]` define base cero. No se codifican supuestos legales
+sobre los bonos; la empresa debe configurar las bases con su asesoría.
+El cálculo guarda un snapshot de los ingresos y montos usados por cada
+deducción para dar contexto al resultado. Schema 153 agrega la configuración y
+el snapshot; la migración es nueva y las anteriores permanecen intactas.
+El baseline v153 se generó recorriendo la historia canónica en PostgreSQL
+efímero; todas las verificaciones de esquema y la restauración limpia del
+artefacto terminaron correctamente. El catálogo de compatibilidad de upgrades
+sigue sin evidencia para destino 153, así que las rutas de release permanecen
+bloqueadas hasta ejecutar y registrar sus pruebas oficiales.
+
+La funcionalidad es una autorización concreta sobre reglas de nómina. No
+modifica préstamos, cobros, caja ni contabilidad. No se aplicó la migración a
+una base persistente ni se ejecutaron suites de producto; sí se ejecutaron las
+verificaciones necesarias para generar el baseline. No se declara
+recertificado el Financial Core ni READY FOR PRODUCTION. El estado de las
+regresiones está pendiente de validación.
+
 ## Hotfix — rechazo de migration 152 por el validador SQL
 
 Producto detectado 1.3.20 / schema 152. El rechazo de `CREATE TRIGGER ... BEFORE
@@ -260,7 +284,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.21**.
+- Producto / objetivo estable: **1.3.22**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).
@@ -780,8 +804,9 @@ limpia, matriz, restore y contratos de despliegue PASS.
 
 Empleados (2026-10-04): máscaras de documento e importes compartidas,
 vistas tabla/tarjetas/lista con edición según permiso y ficha con estilos
-canónicos. Altas nuevas usan `EMP-AAAA-0001`, consecutivo por empresa/año de
-registro, serializado dentro de la transacción; códigos anteriores se conservan.
+canónicos. En la evidencia de ese corte, las altas usaban `EMP-AAAA-0001`,
+consecutivo por empresa/año; el formato vigente se actualiza abajo. Códigos
+anteriores se conservan.
 Schema y baseline continúan en 145. PostgreSQL cubre altas simultáneas, tenant,
 legacy numérico, rollback, bajas, otros años, crecimiento y agotamiento del rango.
 E2E empleados/nómina: 13/13 contra API real y PostgreSQL desechable con rol
@@ -789,6 +814,13 @@ runtime sin BYPASSRLS; alta, edición, tres vistas, escritorio/móvil, ficha,
 historial y salario. La edición ya no exige remuneración en el PATCH; los
 campos salariales se rechazan allí y conservan su acción específica. El
 formulario refleja fallos de API y permite reintentar.
+
+Ajuste de presentación de identificadores (2026-10-11): las altas nuevas de
+empleados pasan a `EMP-00001` (secuencia permanente por empresa); los períodos
+nuevos de nómina usan `NOM-AAAAMM-NN`, según el mes de inicio (`NOM-202610-01`).
+Los códigos existentes, nóminas históricas, recibos y snapshots quedan intactos;
+no hay migración ni cambios en cálculos o contabilización. Los tests existentes
+se actualizaron para la nueva numeración; no se ejecutaron en este ajuste.
 
 Schemas 139–140 pasaron backend unit, PostgreSQL real, frontend unit, build
 de producción y deployment (fresh install, upgrades 136→137 y 137→140, matriz).

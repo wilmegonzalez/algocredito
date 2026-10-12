@@ -41,6 +41,7 @@ export interface PayrollPeriodsPage {
 
 export interface PayrollLine {
   id: string;
+  conceptId?: string | null;
   kind: 'EARNING' | 'DEDUCTION';
   code: string;
   label: string;
@@ -48,6 +49,22 @@ export interface PayrollLine {
   rate: number | null;
   amount: number;
   source: string;
+  basisSnapshot?: PayrollBasisSnapshot | null;
+}
+
+export interface PayrollBasisSnapshot {
+  version: 1;
+  mode: 'CUSTOM_EARNING_CODES' | 'LEGACY';
+  calculation: string;
+  includedEarningCodes: string[];
+  includedEarnings: Array<{ code: string; label: string; amount: string }>;
+  excludedDeductionCodes: string[];
+  excludedDeductions: Array<{ code: string; label: string; amount: string }>;
+  baseBeforeDeductions: string;
+  excludedDeductionsAmount: string;
+  baseAfterDeductions: string;
+  baseCapAmount: string | null;
+  baseAfterCap: string;
 }
 
 /**
@@ -139,6 +156,8 @@ export interface PayrollConcept {
   baseCapAmount?: number | null;
   /** Deducciones que se restan de la base antes de calcular. */
   baseExcludeCodes?: string[] | null;
+  /** null conserva el criterio anterior; [] define una base sin ingresos. */
+  baseIncludeEarningCodes?: string[] | null;
   brackets?: PayrollScaleBracket[] | null;
   bracketPeriod?: 'ANNUAL' | 'MONTHLY' | null;
   appliesByDefault: boolean;
@@ -158,6 +177,9 @@ export interface PayrollConceptForm {
   baseCapAmount: number | null;
   /** Se edita como texto separado por comas y se envía como arreglo. */
   baseExcludeCodesText: string;
+  /** null/false conserva el mecanismo previo del concepto. */
+  customBaseEnabled: boolean;
+  baseIncludeEarningCodes: string[];
   brackets: PayrollScaleBracket[];
   bracketPeriod: 'ANNUAL' | 'MONTHLY';
   appliesByDefault: boolean;

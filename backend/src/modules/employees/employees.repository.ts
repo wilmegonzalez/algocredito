@@ -4,33 +4,25 @@ import { repository } from '../../core/database/repository.js';
 export const employeesRepository = repository;
 
 /**
- * Dentro de la transacción del alta. La empresa/año se serializa entre
- * procesos y el UNIQUE existente conserva la última defensa. Se incluyen
- * inactivos y bajas: un código no se reutiliza al retirar un empleado.
- * Los códigos legacy llevan diez caracteres hexadecimales; no son secuencia,
- * incluso cuando por azar contienen solamente dígitos.
+ * Código legible, consecutivo por empresa y permanente (EMP-00001).
+ * Dentro de la transacción del alta, el lock por empresa serializa procesos y
+ * el UNIQUE existente conserva la última defensa. Se incluyen inactivos y
+ * bajas; los códigos legacy no secuenciales se conservan sin reinterpretarlos.
  */
 export async function nextEmployeeCode(client: PoolClient, tenantId: string): Promise<string> {
-  const organization = await client.query<{ year: number }>(
-    `SELECT date_part('year', timezone(timezone, CURRENT_TIMESTAMP))::int AS year
-       FROM organizations WHERE id = $1`, [tenantId]
-  );
-  const year = organization.rows[0]?.year;
-  if (!Number.isInteger(year)) throw new Error('No se pudo resolver el año de la empresa.');
-  const prefix = `EMP-${year}-`;
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-    [`employee-code:${tenantId}:${year}`]);
+    [`employee-code:${tenantId}`]);
   const sequence = await client.query<{ next: string }>(
     `SELECT (COALESCE(MAX(substring(employee_code FROM $2)::bigint), 0) + 1)::text AS next
        FROM employees WHERE tenant_id = $1 AND employee_code ~ $3`,
-    [tenantId, `^${prefix}([0-9]{4,9})$`, `^${prefix}[0-9]{4,9}$`]
+    [tenantId, '^EMP-([0-9]{5,9})$', '^EMP-[0-9]{5,9}$']
   );
   const next = sequence.rows[0]?.next ?? '';
   if (!/^[1-9][0-9]{0,8}$/.test(next)) {
-    throw Object.assign(new Error('Se agotó la numeración anual de empleados.'),
+    throw Object.assign(new Error('Se agotó la numeración de empleados.'),
       { status: 409, code: 'EMPLOYEE_CODE_EXHAUSTED' });
   }
-  return `${prefix}${next.padStart(4, '0')}`;
+  return `EMP-${next.padStart(5, '0')}`;
 }
 
 /**

@@ -134,7 +134,7 @@
     @else if (sessions.length) {
       <div class="table-wrap"><table class="data-table"><thead><tr><th>SUCURSAL</th><th>CAJA</th><th>RESPONSABLE</th><th>FECHA OPERATIVA</th><th>FONDO INICIAL</th><th>ESTADO</th><th></th></tr></thead><tbody>
         @for (item of sessions; track item.id) {
-          <tr tabindex="0" (click)="sessionSelected.emit(item.id)" (keydown.enter)="sessionSelected.emit(item.id)"><td><strong>{{ item.branchName }}</strong><small>{{ item.id.slice(0, 8) }}</small></td><td>{{ item.cashRegisterName }}<small>{{ item.currency }}</small></td><td>{{ item.responsibleUser }}</td><td>{{ item.operationalDate | appDate:'medium':true }}</td><td>{{ money(item.openingAmount, item.currency) }}</td><td><app-status-badge [value]="item.status" /></td><td><button class="button secondary small" type="button" (click)="$event.stopPropagation(); sessionSelected.emit(item.id)">Ver detalle</button></td></tr>
+          <tr tabindex="0" (click)="sessionSelected.emit(item.id)" (keydown.enter)="sessionSelected.emit(item.id)"><td><strong>{{ item.branchName }}</strong><small>{{ item.sessionCode || 'Jornada de caja' }}</small></td><td>{{ item.cashRegisterName }}<small>{{ item.currency }}</small></td><td>{{ item.responsibleUser }}</td><td>{{ item.operationalDate | appDate:'medium':true }}</td><td>{{ money(item.openingAmount, item.currency) }}</td><td><app-status-badge [value]="item.status" /></td><td><button class="button secondary small" type="button" (click)="$event.stopPropagation(); sessionSelected.emit(item.id)">Ver detalle</button></td></tr>
         }
       </tbody></table></div>
     } @else {<app-empty-state [icon]="icons.BadgeDollarSign" title="No hay jornadas con estos filtros" message="Abre una jornada o cambia el estado seleccionado." />}

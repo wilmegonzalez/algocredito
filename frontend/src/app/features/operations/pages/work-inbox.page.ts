@@ -110,7 +110,7 @@ import {
                     <a class="button ghost small" [routerLink]="task.action.route" [queryParams]="query(task)">Ver</a>
                   } @else {
                     <a class="button small" [class.primary]="task.status !== 'COMPLETED'" [class.secondary]="task.status === 'COMPLETED'"
-                      [routerLink]="task.action.route" [queryParams]="query(task)">{{ task.action.label }}</a>
+                      [routerLink]="task.action.route" [queryParams]="query(task)">{{ actionLabel(task) }}</a>
                   }
                 </div>
               </li>
@@ -169,6 +169,13 @@ export class WorkInboxPage implements OnInit {
   readonly tone = statusTone;
   readonly due = dueLabel;
   readonly query = actionQuery;
+
+  /** La tarea abre el detalle para revisar y aprobar; no aprueba directamente. */
+  actionLabel(task: UnifiedTask): string {
+    return task.code === 'PAYROLL_PENDING_APPROVAL'
+      ? 'Revisar nómina'
+      : task.action.label;
+  }
 
   tasks: UnifiedTasks | null = null;
   loading = true;

@@ -28,6 +28,9 @@ logs/
 
 # Database binary artifacts
 *.backup
+# El nuevo baseline canónico de esta implementación debe quedar visible para
+# revisión; los backups locales y archives siguen ignorados.
+!/database/algocredito_baseline_v153.backup
 *.dump
 *.sql.gz
 # Los baselines archivados y sus sidecars son respaldos locales, no release.

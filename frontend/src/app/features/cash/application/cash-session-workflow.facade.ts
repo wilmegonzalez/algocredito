@@ -491,7 +491,7 @@ export class CashSessionWorkflowFacade {
     }
     if (!confirmed || !this.detail) return;
     const sessionId = this.detail.session.id;
-    const sessionCode = this.detail.session.sessionCode ?? sessionId.slice(0, 8).toUpperCase();
+    const sessionCode = this.detail.session.sessionCode ?? 'Jornada de caja';
     const currency = this.detail.session.currency;
     this.saving = true;
     this.modalError = '';

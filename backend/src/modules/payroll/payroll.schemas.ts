@@ -73,6 +73,8 @@ export const payrollPeriodSchema = z.object({
 
 /** Ajustes por empleado al calcular: días, horas y líneas manuales. */
 const manualLineSchema = z.object({
+  /** Concepto configurado para un ingreso puntual, cuando corresponda. */
+  conceptId: uuid.optional(),
   code: z.string().trim().min(2).max(40),
   label: z.string().trim().min(2).max(120),
   kind: z.enum(['EARNING', 'DEDUCTION']),
@@ -128,6 +130,13 @@ export const payrollConceptSchema = z.object({
   baseExcludeCodes: z.array(
     z.string().trim().min(2).max(40).regex(/^[A-Z0-9_]+$/)
   ).max(20).default([]),
+  /**
+   * null mantiene la base previa del concepto; [] significa base cero.
+   * BASE_SALARY identifica el salario ordinario del período.
+   */
+  baseIncludeEarningCodes: z.array(
+    z.string().trim().min(2).max(40).regex(/^[A-Z0-9_]+$/)
+  ).max(40).nullable().default(null),
   brackets: z.array(scaleBracketSchema).max(20).default([]),
   bracketPeriod: z.enum(['ANNUAL', 'MONTHLY']).default('ANNUAL'),
   appliesByDefault: z.boolean().default(false),
@@ -135,6 +144,13 @@ export const payrollConceptSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).max(9999).default(100),
   notes: z.union([z.string().trim().max(1000), z.literal('')]).default('')
 }).strict().superRefine((data, context) => {
+  if (data.code === 'BASE_SALARY') {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['code'],
+      message: 'BASE_SALARY está reservado para el salario ordinario.'
+    });
+  }
   // Un porcentaje mayor que 100 casi siempre es un cero de más.
   const isPercent = data.calculation === 'PERCENT_OF_BASE'
     || data.calculation === 'PERCENT_OF_GROSS';
@@ -163,6 +179,25 @@ export const payrollConceptSchema = z.object({
       path: ['brackets'],
       message: 'Los tramos solo aplican a una escala progresiva.'
     });
+  }
+  if (data.baseIncludeEarningCodes !== null) {
+    const permiteBase = data.calculation === 'PERCENT_OF_BASE'
+      || data.calculation === 'PERCENT_OF_GROSS'
+      || data.calculation === 'PROGRESSIVE_SCALE';
+    if (data.kind !== 'DEDUCTION' || !permiteBase) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['baseIncludeEarningCodes'],
+        message: 'La selección de ingresos solo aplica a deducciones con base.'
+      });
+    }
+    if (new Set(data.baseIncludeEarningCodes).size !== data.baseIncludeEarningCodes.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['baseIncludeEarningCodes'],
+        message: 'No repitas ingresos en la base.'
+      });
+    }
   }
   // Dos tramos que empiezan en el mismo monto dejan el impuesto a merced del
   // orden de lectura.

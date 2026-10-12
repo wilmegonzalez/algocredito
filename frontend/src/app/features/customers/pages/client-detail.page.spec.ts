@@ -13,24 +13,25 @@ import { ConfirmationService } from '../../../core/confirmation.service';
 import { ToastService } from '../../../core/toast.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
-import { createEmptyClientLoansResponse } from '../domain/client-detail.factories';
+import { createDisabledClientGeolocationResponse, createEmptyClientLoansResponse } from '../domain/client-detail.factories';
 import type { Client } from '../models/customers.models';
 
 describe('expediente del cliente: permisos de préstamos', () => {
-  async function mount(canViewLoans: boolean) {
+  async function mount(canViewLoans: boolean, extraPermissions: string[] = []) {
     const api = jasmine.createSpyObj<CustomersApiService>('CustomersApi',
       ['client', 'clientLoans', 'clientApprovalHistory', 'clientDocuments']);
     api.client.and.returnValue(of({ id:'client-1', firstName:'Cliente', lastName:'Sintético',
-      documentType:'CEDULA', phone:'8095550101', approvalStatus:'APPROVED', status:'ACTIVE' } as Client));
+      documentType:'CEDULA', phone:'8095550101', email:'cliente@example.test', address:'Calle Principal 10', province:'Santo Domingo', municipality:'Distrito Nacional', sector:'Centro', occupation:'Comerciante', approvalStatus:'APPROVED', status:'ACTIVE' } as Client));
     api.clientApprovalHistory.and.returnValue(of([]));
+    api.clientDocuments.and.returnValue(of([]));
     api.clientLoans.and.returnValue(canViewLoans ? of(createEmptyClientLoansResponse())
       : throwError(()=>({status:403,error:{message:'Acceso denegado.'}})));
     await TestBed.configureTestingModule({ imports:[ClientDetailPage], providers:[
       provideRouter([]),
       {provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap({id:'client-1'})}}},
       {provide:CustomersApiService,useValue:api},
-      {provide:SessionService,useValue:{hasPermission:(p:string)=>p==='clients.view'||(canViewLoans&&p==='loans.view')}},
-      {provide:GeolocationApiService,useValue:{}}, {provide:OrganizationApiService,useValue:{}},
+      {provide:SessionService,useValue:{hasPermission:(p:string)=>p==='clients.view'||extraPermissions.includes(p)||(canViewLoans&&p==='loans.view')}},
+      {provide:GeolocationApiService,useValue:{geolocationRecords:()=>of(createDisabledClientGeolocationResponse())}}, {provide:OrganizationApiService,useValue:{}},
       {provide:ConfirmationService,useValue:{}}, {provide:ToastService,useValue:{error:jasmine.createSpy()}},
       {provide:BrowserFileService,useValue:{}}, {provide:RecentItemsService,useValue:{visit:jasmine.createSpy()}}
     ] }).overrideComponent(ClientDetailPage,{set:{
@@ -47,6 +48,8 @@ describe('expediente del cliente: permisos de préstamos', () => {
     expect(fixture.componentInstance.client?.id).toBe('client-1');
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Cliente Sintético');
     expect(fixture.nativeElement.querySelector('#client-tab-loans')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#client-panel-general')).not.toBeNull();
+    fixture.nativeElement.querySelector('#client-tab-approval').click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#client-panel-approval')).not.toBeNull();
   });
   it('la paginación tampoco solicita préstamos sin permiso', async () => {
@@ -58,6 +61,56 @@ describe('expediente del cliente: permisos de préstamos', () => {
     expect(api.clientLoans).toHaveBeenCalledOnceWith('client-1');
     expect(fixture.componentInstance.error).toBe('');
     expect(fixture.nativeElement.querySelector('#client-tab-loans')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#client-panel-general')).not.toBeNull();
+    fixture.nativeElement.querySelector('#client-tab-loans').click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#client-panel-loans')).not.toBeNull();
   });
+  it('muestra domicilio y contacto oficiales, faltantes y la primera pestaña general', async () => {
+    const {fixture} = await mount(false);
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[role=tab]')?.textContent).toContain('Información general');
+    for (const value of ['Calle Principal 10', 'Santo Domingo', 'Distrito Nacional', 'Centro', 'Comerciante', 'cliente@example.test', '8095550101', 'No registrado']) {
+      expect(element.querySelector('#client-panel-general')?.textContent).toContain(value);
+    }
+    expect(element.querySelector('#client-panel-general')?.textContent).toContain('evidencias GPS');
+    expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.includes('Editar información'))).toBeFalse();
+    fixture.componentInstance.openEdit();
+    expect(fixture.componentInstance.editing).toBeFalse();
+  });
+  it('refresca la ficha desde respuesta guardada y conserva la sección general', async () => {
+    const {fixture, api} = await mount(false);
+    const saved = { ...fixture.componentInstance.client!, address:'Dirección confirmada', approvalStatus:'PENDING_APPROVAL' as const };
+    api.client.and.returnValue(of(saved));
+    fixture.componentInstance.clientEdited(saved); fixture.detectChanges();
+    expect(fixture.componentInstance.editing).toBeFalse();
+    expect(fixture.nativeElement.querySelector('#client-panel-general').textContent).toContain('Dirección confirmada');
+    expect(api.clientApprovalHistory).toHaveBeenCalled();
+    expect(fixture.componentInstance.tab).toBe('general');
+  });
+
+  it('abre el editor compartido con permiso y no lo abre si el cliente está archivado', async () => {
+    const {fixture} = await mount(false, ['clients.edit']);
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.includes('Editar información'));
+    expect(button).toBeDefined(); button!.click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-client-edit-dialog')).not.toBeNull();
+    expect(fixture.componentInstance.editing).toBeTrue();
+    fixture.componentInstance.editing = false;
+    fixture.componentInstance.client = {...fixture.componentInstance.client!,isArchived:true}; fixture.detectChanges();
+    fixture.componentInstance.openEdit(); expect(fixture.componentInstance.editing).toBeFalse();
+  });
+
+  it('Documentos y Ubicaciones conservan sus pestañas y datos independientes', async () => {
+    const {fixture,api} = await mount(false, ['clients.documents.view','geolocation.view']);
+    expect(api.clientDocuments).toHaveBeenCalledOnceWith('client-1',true);
+    fixture.nativeElement.querySelector('#client-tab-documents').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#client-panel-documents')).not.toBeNull();
+    fixture.nativeElement.querySelector('#client-tab-locations').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#client-panel-locations')).not.toBeNull();
+    expect(fixture.componentInstance.locations).toEqual([]);
+    fixture.nativeElement.querySelector('#client-tab-general').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#client-panel-general').textContent).toContain('Calle Principal 10');
+    expect(fixture.componentInstance.locations).toEqual([]);
+  });
+
 });

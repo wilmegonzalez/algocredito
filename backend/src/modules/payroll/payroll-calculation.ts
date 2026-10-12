@@ -71,6 +71,11 @@ export interface PayrollConcept {
    * cotizaciones de seguridad social.
    */
   baseExcludeCodes?: string[] | null;
+  /**
+   * Opcional: códigos de ingresos que componen la base de esta deducción.
+   * `null` conserva el cálculo histórico; `[]` define una base vacía.
+   */
+  baseIncludeEarningCodes?: string[] | null;
   /** Tramos, solo para PROGRESSIVE_SCALE. */
   brackets?: ScaleBracket[] | null;
   /** En qué período están escritos los tramos. */
@@ -79,6 +84,8 @@ export interface PayrollConcept {
 }
 
 export interface ManualLine {
+  /** Concepto de ingreso manual configurado en esta empresa, si aplica. */
+  conceptId?: string | null;
   code: string;
   label: string;
   kind: ConceptKind;
@@ -91,6 +98,21 @@ export interface AdvanceDeduction {
   /** Lo que toca descontar en este período, nunca más que el saldo. */
   amount: string;
   outstanding: string;
+}
+
+export interface PayrollBasisSnapshot {
+  version: 1;
+  mode: 'CUSTOM_EARNING_CODES' | 'LEGACY';
+  calculation: ConceptCalculation;
+  includedEarningCodes: string[];
+  includedEarnings: Array<{ code: string; label: string; amount: string }>;
+  excludedDeductionCodes: string[];
+  excludedDeductions: Array<{ code: string; label: string; amount: string }>;
+  baseBeforeDeductions: string;
+  excludedDeductionsAmount: string;
+  baseAfterDeductions: string;
+  baseCapAmount: string | null;
+  baseAfterCap: string;
 }
 
 export interface PayrollInput {
@@ -146,6 +168,8 @@ export interface CalculatedLine {
   amountMinor: bigint;
   source: 'BASE' | 'RULE' | 'MANUAL' | 'ADVANCE' | 'OVERTIME';
   sortOrder: number;
+  /** Evidencia de qué ingresos/deducciones formaron la base del cálculo. */
+  basisSnapshot?: PayrollBasisSnapshot | null;
 }
 
 export interface CalculatedItem {
@@ -334,7 +358,7 @@ export function calculatePayrollItem(input: PayrollInput): CalculatedItem {
   for (const manual of input.manualLines ?? []) {
     if (manual.kind !== 'EARNING') continue;
     lines.push({
-      conceptId: null,
+      conceptId: manual.conceptId ?? null,
       advanceId: null,
       code: manual.code,
       label: manual.label,
@@ -378,19 +402,60 @@ export function calculatePayrollItem(input: PayrollInput): CalculatedItem {
           .reduce((total, line) => total + line.amountMinor, 0n);
 
     const periodosPorAno = Math.max(1, Math.round(input.periodsPerYear ?? 12));
+    const customEarningCodes = concept.baseIncludeEarningCodes;
+    const customBasis = customEarningCodes !== null && customEarningCodes !== undefined;
+    const selectedEarningCodes = new Set(customEarningCodes ?? []);
+    const earningLines = lines.filter((line) => line.kind === 'EARNING');
+    const includedEarningLines = customBasis
+      ? earningLines.filter((line) => selectedEarningCodes.has(line.code))
+      : earningLines;
+    const includedEarningCodes = customBasis
+      ? [...selectedEarningCodes].sort()
+      : concept.calculation === 'PERCENT_OF_BASE'
+        ? ['BASE_SALARY']
+        : [...new Set(earningLines.map((line) => line.code))].sort();
+    const includedEarnings = includedEarningCodes.map((code) => {
+      const linesForCode = (customBasis ? includedEarningLines : earningLines)
+        .filter((line) => line.code === code);
+      // Keep the established PERCENT_OF_BASE contract and period value;
+      // custom bases use the actual ordinary-salary earning line instead.
+      const amountMinor = !customBasis && concept.calculation === 'PERCENT_OF_BASE'
+        ? baseMinor
+        : linesForCode.reduce((total, line) => total + line.amountMinor, 0n);
+      const label = linesForCode[0]?.label
+        ?? input.concepts.find((candidate) => candidate.code === code)?.label
+        ?? (code === 'BASE_SALARY' ? 'Salario ordinario' : code);
+      return { code, label, amountMinor };
+    });
+    const baseBeforeDeductionsMinor = includedEarnings.reduce(
+      (total, earning) => total + earning.amountMinor, 0n
+    );
+    const excludedDeductions = [...excluidos].sort().map((code) => {
+      const matchingLines = lines.filter(
+        (line) => line.kind === 'DEDUCTION' && line.code === code
+      );
+      const amountMinor = matchingLines.reduce((total, line) => total + line.amountMinor, 0n);
+      const label = matchingLines[0]?.label
+        ?? input.concepts.find((candidate) => candidate.code === code)?.label
+        ?? code;
+      return { code, label, amountMinor };
+    });
+    const baseAfterDeductionsRaw = baseBeforeDeductionsMinor - restaExcluida;
+    // Una selección configurada no debe crear una deducción negativa cuando
+    // las exclusiones superen los ingresos elegidos.
+    const baseAfterDeductionsMinor = customBasis && baseAfterDeductionsRaw < 0n
+      ? 0n
+      : baseAfterDeductionsRaw;
+    const cappedBaseMinor = baseCapped(
+      baseAfterDeductionsMinor, concept.baseCapAmount, periodosPorAno
+    );
     let amountMinor: bigint;
     if (concept.calculation === 'FIXED') {
       amountMinor = moneyToMinor(concept.value);
     } else if (concept.calculation === 'PERCENT_OF_BASE') {
-      amountMinor = percentOf(
-        baseCapped(baseMinor - restaExcluida, concept.baseCapAmount, periodosPorAno),
-        concept.value
-      );
+      amountMinor = percentOf(cappedBaseMinor, concept.value);
     } else if (concept.calculation === 'PERCENT_OF_GROSS') {
-      amountMinor = percentOf(
-        baseCapped(grossMinor - restaExcluida, concept.baseCapAmount, periodosPorAno),
-        concept.value
-      );
+      amountMinor = percentOf(cappedBaseMinor, concept.value);
     } else {
       /*
        * La escala está escrita al año o al mes; la nómina puede ser quincenal.
@@ -400,9 +465,7 @@ export function calculatePayrollItem(input: PayrollInput): CalculatedItem {
        */
       const periodosBig = BigInt(periodosPorAno);
       const periodosEscala = concept.bracketPeriod === 'MONTHLY' ? 12n : 1n;
-      const baseDelPeriodo = baseCapped(
-        grossMinor - restaExcluida, concept.baseCapAmount, periodosPorAno
-      );
+      const baseDelPeriodo = cappedBaseMinor;
       const baseEscalada = (baseDelPeriodo * periodosBig + periodosEscala / 2n)
         / periodosEscala;
       const impuestoEscala = applyProgressiveScale(
@@ -423,7 +486,29 @@ export function calculatePayrollItem(input: PayrollInput): CalculatedItem {
       rate: concept.value,
       amountMinor,
       source: 'RULE',
-      sortOrder: concept.sortOrder
+      sortOrder: concept.sortOrder,
+      basisSnapshot: concept.calculation === 'FIXED' ? null : {
+        version: 1,
+        mode: customBasis ? 'CUSTOM_EARNING_CODES' : 'LEGACY',
+        calculation: concept.calculation,
+        includedEarningCodes,
+        includedEarnings: includedEarnings.map((earning) => ({
+          code: earning.code,
+          label: earning.label,
+          amount: minorToMoneyText(earning.amountMinor)
+        })),
+        excludedDeductionCodes: [...excluidos].sort(),
+        excludedDeductions: excludedDeductions.map((deduction) => ({
+          code: deduction.code,
+          label: deduction.label,
+          amount: minorToMoneyText(deduction.amountMinor)
+        })),
+        baseBeforeDeductions: minorToMoneyText(baseBeforeDeductionsMinor),
+        excludedDeductionsAmount: minorToMoneyText(restaExcluida),
+        baseAfterDeductions: minorToMoneyText(baseAfterDeductionsMinor),
+        baseCapAmount: concept.baseCapAmount ?? null,
+        baseAfterCap: minorToMoneyText(cappedBaseMinor)
+      }
     });
   }
 

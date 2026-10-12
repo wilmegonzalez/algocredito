@@ -7,7 +7,7 @@ import {
   paginationQuerySchema,
   type PaginationQuery
 } from '../../shared/http/pagination.js';
-import { audit, referenceNumber } from '../../shared/utils.js';
+import { audit } from '../../shared/utils.js';
 import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import { createPayslipPdf } from './payroll-export.service.js';
 import {
@@ -22,6 +22,7 @@ import {
   PERIOD_JOINS,
   defaultConcepts,
   findPeriod,
+  nextPayrollPeriodCode,
   payrollEmployees,
   payrollRepository as repository,
   pendingAdvances
@@ -226,13 +227,15 @@ async function loadPeriodDetail(
                   SELECT jsonb_agg(
                     jsonb_build_object(
                       'id', line.id,
+                      'conceptId', line.concept_id,
                       'kind', line.kind,
                       'code', line.code,
                       'label', line.label,
                       'calculation', line.calculation,
                       'rate', line.rate::float,
                       'amount', line.amount::float,
-                      'source', line.source
+                      'source', line.source,
+                      'basisSnapshot', line.basis_snapshot
                     )
                     ORDER BY line.kind DESC, line.sort_order, line.label
                   )
@@ -287,7 +290,9 @@ export const postPayrollPeriods: RequestHandler = async (req, res, next) => {
                  $8, $9, $10, $11)
          RETURNING id`,
         [
-          auth.tenantId, referenceNumber('NOM'), data.name,
+          auth.tenantId,
+          await nextPayrollPeriodCode(client, auth.tenantId, data.startsOn),
+          data.name,
           orNull(data.branchId), data.startsOn, data.endsOn, data.payDate,
           data.payFrequency, data.currency, orNull(data.notes), auth.userId
         ]
@@ -329,6 +334,19 @@ async function calculatePeriod(
 ): Promise<{ employees: number; gross: bigint; deductions: bigint; net: bigint }> {
   const { tenantId, userId, period, request } = input;
   const periodId = period['id'] as string;
+  const priorBonusLines = await client.query<{ employeeId: string; conceptId: string }>(
+    `SELECT item.employee_id AS "employeeId", line.concept_id AS "conceptId"
+       FROM payroll_item_lines AS line
+       JOIN payroll_items AS item
+         ON item.tenant_id = line.tenant_id AND item.id = line.item_id
+      WHERE line.tenant_id = $1 AND item.period_id = $2
+        AND line.kind = 'EARNING' AND line.source = 'MANUAL'
+        AND line.concept_id IS NOT NULL`,
+    [tenantId, periodId]
+  );
+  const priorBonusKeys = new Set(
+    priorBonusLines.rows.map((line) => `${line.employeeId}:${line.conceptId}`)
+  );
   await client.query(
     'DELETE FROM payroll_items WHERE tenant_id = $1 AND period_id = $2',
     [tenantId, periodId]
@@ -347,6 +365,35 @@ async function calculatePeriod(
   const adjustmentByEmployee = new Map(
     request.adjustments.map((adjustment) => [adjustment.employeeId, adjustment])
   );
+  const requestedBonusIds = [...new Set(request.adjustments.flatMap((adjustment) =>
+    adjustment.manualLines
+      .filter((line) => line.kind === 'EARNING' && line.conceptId)
+      .map((line) => line.conceptId as string)
+  ))];
+  const bonusConcepts = requestedBonusIds.length
+    ? await client.query<{
+        id: string; code: string; name: string; isActive: boolean;
+      }>(
+        `SELECT id, code, name, is_active AS "isActive"
+           FROM payroll_concepts
+          WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+            AND kind = 'EARNING' AND calculation = 'MANUAL'`,
+        [tenantId, requestedBonusIds]
+      )
+    : { rows: [], rowCount: 0 };
+  const bonusConceptById = new Map(bonusConcepts.rows.map((concept) => [concept.id, concept]));
+  const payrollEmployeeIds = new Set(employees.map((employee) => employee['id'] as string));
+  for (const adjustment of request.adjustments) {
+    if (!adjustment.manualLines.some((line) => line.kind === 'EARNING' && line.conceptId)) {
+      continue;
+    }
+    if (!payrollEmployeeIds.has(adjustment.employeeId)) {
+      throw Object.assign(
+        new Error('El empleado no pertenece al alcance de esta nómina.'),
+        { status: 422, code: 'PAYROLL_BONUS_EMPLOYEE_OUTSIDE_PERIOD' }
+      );
+    }
+  }
   /* Días naturales del período: la base del prorrateo cuando se declaran
      días trabajados. Se calcula una vez, no por empleado. */
   const periodDays = Math.max(
@@ -365,6 +412,16 @@ async function calculatePeriod(
   for (const employee of employees) {
     const employeeId = employee['id'] as string;
     const adjustment = adjustmentByEmployee.get(employeeId);
+    for (const line of adjustment?.manualLines ?? []) {
+      if (line.kind !== 'EARNING' || !line.conceptId) continue;
+      const concept = bonusConceptById.get(line.conceptId);
+      if (!concept || (!concept.isActive && !priorBonusKeys.has(`${employeeId}:${concept.id}`))) {
+        throw Object.assign(
+          new Error('El bono debe usar un concepto de ingreso manual activo.'),
+          { status: 422, code: 'PAYROLL_MANUAL_EARNING_CONCEPT_INVALID' }
+        );
+      }
+    }
     const employeeAdvances: AdvanceDeduction[] = adjustment?.skipAdvances
       ? []
       : advances
@@ -378,7 +435,15 @@ async function calculatePeriod(
     /* El esquema valida el importe como número; el cálculo trabaja en texto
        decimal para no pasar por punto flotante en ningún momento. */
     const manualLines: ManualLine[] = (adjustment?.manualLines ?? []).map(
-      (line) => ({ ...line, amount: line.amount.toFixed(2) })
+      (line) => {
+        const concept = line.conceptId ? bonusConceptById.get(line.conceptId) : undefined;
+        return {
+          ...line,
+          ...(concept ? { code: concept.code, label: concept.name } : {}),
+          conceptId: concept?.id ?? null,
+          amount: line.amount.toFixed(2)
+        };
+      }
     );
     const periodFrequency = period['payFrequency'] as PayFrequency;
     const calculated = calculatePayrollItem({
@@ -435,12 +500,14 @@ async function calculatePeriod(
       await client.query(
         `INSERT INTO payroll_item_lines
            (tenant_id, item_id, concept_id, advance_id, kind, code, label,
-            calculation, rate, amount, source, sort_order)
-         VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12)`,
+            calculation, rate, amount, source, sort_order, basis_snapshot)
+         VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12,
+                 $13::jsonb)`,
         [
           tenantId, itemId, line.conceptId, line.advanceId, line.kind,
           line.code, line.label, line.calculation, line.rate,
-          minorToMoneyText(line.amountMinor), line.source, line.sortOrder
+          minorToMoneyText(line.amountMinor), line.source, line.sortOrder,
+          line.basisSnapshot ? JSON.stringify(line.basisSnapshot) : null
         ]
       );
     }
@@ -921,6 +988,7 @@ export const getPayrollConcepts: RequestHandler = async (req, res, next) => {
                 concept.cap_amount::float AS "capAmount",
                 concept.base_cap_amount::float AS "baseCapAmount",
                 concept.base_exclude_codes AS "baseExcludeCodes",
+                concept.base_include_earning_codes AS "baseIncludeEarningCodes",
                 concept.brackets, concept.bracket_period AS "bracketPeriod",
                 concept.applies_by_default AS "appliesByDefault",
                 concept.is_active AS "isActive",
@@ -939,20 +1007,42 @@ export const getPayrollConcepts: RequestHandler = async (req, res, next) => {
   }
 };
 
+/** Los códigos de base configurados deben pertenecer a ingresos de la empresa. */
+async function baseEarningCodesAreValid(
+  client: PoolClient,
+  tenantId: string,
+  codes: string[] | null
+): Promise<boolean> {
+  if (codes === null) return true;
+  const selected = codes.filter((code) => code !== 'BASE_SALARY');
+  if (!selected.length) return true;
+  const result = await client.query<{ code: string }>(
+    `SELECT code FROM payroll_concepts
+      WHERE tenant_id = $1 AND kind = 'EARNING' AND code = ANY($2::text[])`,
+    [tenantId, selected]
+  );
+  return result.rowCount === selected.length;
+}
+
 export const postPayrollConcepts: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const data = payrollConceptSchema.parse(req.body);
     const created = await repository.withTenant(auth.tenantId, async (client) => {
+      if (!await baseEarningCodesAreValid(
+        client, auth.tenantId, data.baseIncludeEarningCodes
+      )) return { error: 'INVALID_BASE_EARNING_CODES' as const };
       const result = await client.query(
         `INSERT INTO payroll_concepts
            (tenant_id, code, name, kind, calculation, value, cap_amount,
             applies_by_default, is_active, sort_order, notes, created_by,
-            base_cap_amount, base_exclude_codes, brackets, bracket_period)
+            base_cap_amount, base_exclude_codes, brackets, bracket_period,
+            base_include_earning_codes)
          VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, '')::numeric,
                  $8, $9, $10, NULLIF($11, ''), $12,
                  NULLIF($13, '')::numeric, $14::text[],
-                 CASE WHEN $15 = '[]' THEN NULL ELSE $15::jsonb END, $16)
+                 CASE WHEN $15 = '[]' THEN NULL ELSE $15::jsonb END, $16,
+                 $17::text[])
          ON CONFLICT (tenant_id, code) DO NOTHING
          RETURNING id`,
         [
@@ -960,17 +1050,28 @@ export const postPayrollConcepts: RequestHandler = async (req, res, next) => {
           data.value, data.capAmount, data.appliesByDefault, data.isActive,
           data.sortOrder, data.notes, auth.userId,
           data.baseCapAmount, data.baseExcludeCodes,
-          JSON.stringify(data.brackets), data.bracketPeriod
+          JSON.stringify(data.brackets), data.bracketPeriod,
+          data.baseIncludeEarningCodes
         ]
       );
       if (!result.rowCount) return { error: 'DUPLICATE' as const };
       await audit(
         client, auth.tenantId, auth.userId,
         'PAYROLL_CONCEPT_CREATED', 'payroll_concept', result.rows[0].id,
-        { code: data.code, kind: data.kind, calculation: data.calculation }
+        {
+          code: data.code, kind: data.kind, calculation: data.calculation,
+          baseIncludeEarningCodes: data.baseIncludeEarningCodes
+        }
       );
       return { id: result.rows[0].id as string };
     });
+    if ('error' in created && created.error === 'INVALID_BASE_EARNING_CODES') {
+      res.status(422).json({
+        code: created.error,
+        message: 'La base solo puede incluir ingresos configurados en esta empresa.'
+      });
+      return;
+    }
     if ('error' in created) {
       res.status(409).json({
         message: 'Ya existe un concepto con ese código en esta empresa.'
@@ -996,6 +1097,9 @@ export const patchPayrollConcept: RequestHandler = async (req, res, next) => {
     const conceptId = uuid.parse(req.params.id);
     const data = payrollConceptSchema.parse(req.body);
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
+      if (!await baseEarningCodesAreValid(
+        client, auth.tenantId, data.baseIncludeEarningCodes
+      )) return { error: 'INVALID_BASE_EARNING_CODES' as const };
       const result = await client.query(
         `UPDATE payroll_concepts
             SET code = $3, name = $4, kind = $5, calculation = $6,
@@ -1005,7 +1109,8 @@ export const patchPayrollConcept: RequestHandler = async (req, res, next) => {
                 base_cap_amount = NULLIF($13, '')::numeric,
                 base_exclude_codes = $14::text[],
                 brackets = CASE WHEN $15 = '[]' THEN NULL ELSE $15::jsonb END,
-                bracket_period = $16
+                bracket_period = $16,
+                base_include_earning_codes = $17::text[]
           WHERE tenant_id = $1 AND id = $2
           RETURNING id`,
         [
@@ -1013,17 +1118,28 @@ export const patchPayrollConcept: RequestHandler = async (req, res, next) => {
           data.calculation, data.value, data.capAmount,
           data.appliesByDefault, data.isActive, data.sortOrder, data.notes,
           data.baseCapAmount, data.baseExcludeCodes,
-          JSON.stringify(data.brackets), data.bracketPeriod
+          JSON.stringify(data.brackets), data.bracketPeriod,
+          data.baseIncludeEarningCodes
         ]
       );
       if (!result.rowCount) return { error: 'NOT_FOUND' as const };
       await audit(
         client, auth.tenantId, auth.userId,
         'PAYROLL_CONCEPT_UPDATED', 'payroll_concept', conceptId,
-        { code: data.code, value: data.value, isActive: data.isActive }
+        {
+          code: data.code, value: data.value, isActive: data.isActive,
+          baseIncludeEarningCodes: data.baseIncludeEarningCodes
+        }
       );
       return { id: conceptId };
     });
+    if ('error' in updated && updated.error === 'INVALID_BASE_EARNING_CODES') {
+      res.status(422).json({
+        code: updated.error,
+        message: 'La base solo puede incluir ingresos configurados en esta empresa.'
+      });
+      return;
+    }
     if ('error' in updated) {
       res.status(404).json({ message: 'Concepto no encontrado.' });
       return;

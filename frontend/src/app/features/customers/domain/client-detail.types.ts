@@ -5,6 +5,7 @@ import type {
 } from '../../geolocation/models/geolocation.models';
 
 export type ClientDetailTab =
+  | 'general'
   | 'loans'
   | 'documents'
   | 'locations'

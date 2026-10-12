@@ -1,5 +1,18 @@
 .notice p { margin: .25rem 0 0; max-width: 74ch; }
 
+.earning-base-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-neutral-subtle);
+}
+.earning-base-options > p { grid-column: 1 / -1; margin: 0 0 4px; }
+.earning-base-options label { min-width: 0; }
+.earning-base-options label span { overflow-wrap: anywhere; }
+
 .group-head {
   display: flex; align-items: baseline; gap: .75rem; margin-bottom: .75rem;
 }

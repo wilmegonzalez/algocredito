@@ -54,30 +54,51 @@
           </select>
         </label>
         <label>Número de {{ model.documentType === 'PASSPORT' ? 'pasaporte' : 'cédula' }}{{ requireClientDocument ? ' *' : '' }}
-          <input
-            #documentNumber="ngModel"
-            name="documentNumber"
-            [(ngModel)]="model.documentNumber"
-            [appInputFilter]="model.documentType === 'PASSPORT' ? 'passport' : 'document'"
-            [required]="requireClientDocument"
-            [attr.inputmode]="model.documentType === 'PASSPORT' ? 'text' : 'numeric'"
-            maxlength="40"
-            [pattern]="model.documentType === 'PASSPORT' ? '[A-Za-z0-9 -]+' : '[0-9 -]+'"
-            autocomplete="off"
-            [placeholder]="model.documentType === 'PASSPORT' ? 'AB1234567' : '000-0000000-0'"
-            (blur)="documentBlurred.emit()"
-          >
+          @if (model.documentType === 'PASSPORT') {
+            <input
+              #documentNumber="ngModel"
+              name="documentNumber"
+              [(ngModel)]="model.documentNumber"
+              appInputFilter="passport"
+              [required]="requireClientDocument"
+              inputmode="text"
+              maxlength="40"
+              pattern="[A-Za-z0-9 -]+"
+              autocomplete="off"
+              placeholder="AB1234567"
+              (blur)="documentBlurred.emit()"
+            >
+            @if (documentNumber.invalid && documentNumber.touched) {
+              <small class="field-error">
+                {{ documentNumber.errors?.['required']
+                  ? 'La empresa requiere el documento.'
+                  : 'El pasaporte solo admite letras, números, espacios y guiones.' }}
+              </small>
+            }
+          } @else {
+            <input
+              #documentNumber="ngModel"
+              name="documentNumber"
+              [(ngModel)]="model.documentNumber"
+              appInputMask="CEDULA"
+              [required]="requireClientDocument"
+              inputmode="numeric"
+              maxlength="13"
+              pattern="[0-9-]+"
+              autocomplete="off"
+              placeholder="400-0000000-0"
+              (blur)="documentBlurred.emit()"
+            >
+            @if (documentNumber.invalid && documentNumber.touched) {
+              <small class="field-error">
+                {{ documentNumber.errors?.['required']
+                  ? 'La empresa requiere el documento.'
+                  : 'La cédula solo admite números y guiones.' }}
+              </small>
+            }
+          }
           @if (checkingDocument) {
             <small class="field-hint">Comprobando la identificación…</small>
-          }
-          @if (documentNumber.invalid && documentNumber.touched) {
-            <small class="field-error">
-              {{ documentNumber.errors?.['required']
-                ? 'La empresa requiere el documento.'
-                : model.documentType === 'PASSPORT'
-                  ? 'El pasaporte solo admite letras, números, espacios y guiones.'
-                  : 'La cédula solo admite números, espacios y guiones.' }}
-            </small>
           }
           <!--
             Aviso, no bloqueo: la restricción única de PostgreSQL sigue
@@ -97,7 +118,7 @@
           </label>
         }
         <label>Teléfono *
-          <input #phone="ngModel" name="phone" type="tel" [(ngModel)]="model.phone" appInputFilter="phone" required minlength="7" maxlength="40" pattern="[0-9+() .-]+" inputmode="tel" autocomplete="tel" placeholder="(809) 555-0101">
+          <input #phone="ngModel" name="phone" type="tel" [(ngModel)]="model.phone" appInputMask="PHONE" required minlength="7" maxlength="12" pattern="[0-9-]+" inputmode="tel" autocomplete="tel" placeholder="809-999-9999">
           @if (phone.invalid && phone.touched) {
             <small class="field-error">{{ phone.errors?.['required'] ? 'El teléfono es obligatorio.' : 'Escribe entre 7 y 20 números; no se permiten letras.' }}</small>
           }
