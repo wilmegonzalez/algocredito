@@ -221,3 +221,112 @@ Archivos exactos de esta tarea (diff separado del estado de entrada):
 - `frontend/src/app/features/subscription/pages/subscription.page.html`
 - `frontend/src/app/features/subscription/pages/subscription.page.spec.ts`
 - `frontend/src/app/features/subscription/pages/subscription.page.ts`
+
+
+## Reconciliación final de tarjeta aprobada (2026-10-12)
+
+Entrada detectada: producto 1.3.24, HEAD ce96346, schema 153, working tree limpio.
+La operación real del usuario confirma POST continuar 201 con success=true,
+data.verificado=true y anulacionOk=true; GET estado 200 con success=true,
+data.estado=aprobada y data.metodoPago.verificado=true. No se repitió esa operación
+real ni se utilizaron tarjetas o credenciales del operador.
+
+### Causa y RED
+
+`AlgoBackPaymentApiService.threeDsStatus` leía estado/metodoPago en la raíz.
+Rechazaba el envelope data y además el lector de método solo admitía cuatro
+campos, excluyendo verificado. Prueba RED: la estructura observada lanza
+RESPONSE_INVALID. `AlgoBackPaymentMethodsComponent.approved` trataba método
+todavía ausente, timeout o fallo posterior de lista/selección como error
+terminal, borrando el resultado confirmado. RED adicional: se esperaba
+confirmación pendiente y se obtenía error. La lectura de estado perdida después
+de un POST verificado también se reprodujo como error de red.
+
+### Corrección y estados
+
+Se conserva el envelope anterior y se incorpora data. El método usa la misma
+validación de metadata segura que la lista; no se guardan los campos completos
+ni se amplían claves para PAN/CVC. Si la aprobación trae metadata incompleta,
+se conserva solo su ID entero válido y se busca exactamente ese ID en la lista.
+Sin ID no se infiere una tarjeta por coincidencias ni por cualquier nuevo método.
+
+Estados adaptados al componente existente:
+
+| Concepto | Estado UI | Condición |
+| --- | --- | --- |
+| VERIFYING | method / challenge / processing | Aún sin confirmación remota |
+| VERIFIED_SYNCING | verified-syncing | Aprobación remota conservada, actualizando lista |
+| COMPLETED | approved | Método identificado presente en lista y selección original confirmada |
+| PENDING_CONFIRMATION | pending-confirmation | Falta información, demora, permisos, expiración o lectura posterior fallida |
+| FAILED | rejected / error / expired | Rechazo real o fallo/expiración anterior a confirmación |
+
+La sincronización permite tres rondas de lectura, separadas por 2500ms cuando
+la lista falta o hay fallo transitorio. Si debe ejecutarse la selección
+predeterminada original, se hace una vez y se añade una lectura inmediata para
+confirmarla (máximo cuatro GET de lista por ronda de recuperación). No se
+reintentan automáticamente alta de tarjeta, continuar, selección ni cargos.
+429, errores de contrato y autorización no generan retry automático.
+
+POST continuar verificado no se convierte por sí solo en registro final: si
+GET estado falla, queda una verificación confirmada pero pendiente de identidad
+del método. La consulta manual renueva únicamente payment-session elegir_tarjeta
+y usa GET estado si falta ID, seguido de las lecturas de lista. Conserva la
+referencia 3DS exclusivamente en memoria hasta cerrar; no la registra ni persiste.
+Una selección cuyo POST quedó incierto se confirma por lectura sin repetirlo.
+
+Mientras sincroniza se muestra «Tarjeta verificada. Actualizando métodos de
+pago...». Pendiente ofrece consulta segura; nunca muestra FAILED por un timeout
+posterior a aprobación. Al completar aparece «Tarjeta registrada correctamente.».
+La sección Tarjetas y pagos actualiza su resumen desde la misma lista autorizada.
+Un fallo de reconciliación de suscripción sigue siendo separado y no revoca el
+registro de tarjeta. Se eliminó el texto de error duplicado del terminal.
+
+### Seguridad y alcance
+
+Sesión del tenant, DPoP interno, Bearer efímero, origen HTTPS, CSP/CORS, sandbox
+y permisos originales intactos. No se añadieron listeners postMessage ni
+confirmación por iframe/load. Cancelación/expiración cancela esperas y descarta
+respuestas de generaciones anteriores. Tras confirmar, expiración conserva
+la aprobación como pendiente. Sin nuevas migraciones, versión, datos persistentes,
+Nginx, backend productivo ni Financial Core.
+
+### Pruebas y límites
+
+Pruebas cubren aprobación disponible; lista vacía/demorada; red/timeouts;
+recuperación con nueva sesión; ID mínimo o inválido; selección incierta;
+expiración anterior/posterior a aprobación; cancelación; doble clic; rechazo
+auténtico; actualización de resumen; ausencia de alta adicional y recarga.
+El E2E usa respuestas observadas con datos sintéticos y proveedor de loopback.
+La primera ejecución ampliada llegó a 31 PASS, 1 FAIL y 2 NOT RUN por HTTP 429
+del límite real de API; se conserva la evidencia. El harness ahora respeta
+RateLimit-Remaining/Reset entre escenarios, sin elevar límites ni ocultar
+rechazos ni relajar assertions.
+
+La operación real es evidencia del usuario. Las pruebas de esta tarea no
+certifican una nueva operación productiva, un challenge bancario real en Safari
+ni el contrato completo de todas las respuestas de challenge. Pendientes
+externos del addendum anterior conservan su alcance independiente.
+
+
+### Resultado final de reconciliación
+
+| Validación | Evidencia final |
+| --- | --- |
+| Suscripciones frontend dirigido | 115/115 PASS |
+| Frontend completo verify:full | 1276/1276 PASS; tipos app/spec, arquitectura (558 archivos), producción PASS |
+| E2E oficial billing loopback | 34/34 PASS, sin casos omitidos |
+| PostgreSQL billing dentro del gate | 12/12 PASS, 0 SKIP, runtime no privilegiado |
+| git diff --check | PASS |
+
+COMPLETED para el falso error y reconciliación final descritos. No significa
+validación nueva de producción ni de challenge real en Safari. Versión/schema
+no cambiaron (1.3.24/153). Financial Core permanece protegido y sin cambio
+semántico. No commit, push, tag ni deploy.
+
+Archivos de esta tarea:
+
+- frontend/src/app/features/subscription/data-access/algoback-payment-api.service.ts y spec: envelope, metadata y conservación de verificación POST.
+- frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts/HTML/spec: sincronización acotada, pendiente, recuperación, cancelación y UX.
+- frontend/e2e/billing/billing.e2e.ts: escenarios reales de consumidor con simulador y ritmo basado en headers del límite real.
+- backend/test/fixtures/billing-e2e-server.ts: respuestas observadas sanitizadas y demora/fallo de lista, solo pruebas.
+- ALGOBACK_BILLING_P3, ARCHITECTURE, DECISIONS, PROJECT_STATE y TESTING: decisiones, contratos y evidencia.

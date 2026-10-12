@@ -145,11 +145,16 @@
         }
 
         @if (state === 'processing') { <p class="muted">El banco está procesando la verificación…</p> }
+        @if (state === 'verified-syncing') { <p role="status">Tarjeta verificada. Actualizando métodos de pago...</p> }
+        @if (state === 'pending-confirmation') {
+          <p role="status">La tarjeta fue verificada, pero todavía no pudimos actualizar la información. Puedes consultar tus métodos de pago nuevamente.</p>
+          <button class="button secondary" type="button" [disabled]="busy" (click)="refreshConfirmedMethods()">Consultar métodos de pago</button>
+        }
         @if (state === 'approved') {
-            <div class="terminal success"><strong>Tu tarjeta se registró correctamente.</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
+            <div class="terminal success" role="status"><strong>Tarjeta registrada correctamente.</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
         }
         @if (state === 'rejected' || state === 'expired' || state === 'error') {
-          <div class="terminal"><strong>No se completó la verificación</strong><p>{{ error }}</p></div>
+          <div class="terminal"><strong>No se completó la verificación</strong></div>
         }
       </div>
 

@@ -1530,3 +1530,38 @@ y resultado son el contrato anterior documentado. Datos de tarjeta exclusivament
 sintéticos, sin tráfico autenticado al proveedor ni cargos reales. No se certifica
 Safari real ni la estructura actual del challenge. Informe canónico:
 `backend/docs/ALGOBACK_BILLING_P3.md`, addendum del hotfix.
+
+
+## Reconciliación final de tarjeta aprobada
+
+Validación local 2026-10-12; producto detectado 1.3.24/schema 153, sin cambios de
+versión o DB persistente. Comandos reales:
+
+```bash
+# Desde frontend
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/features/subscription/**/*.spec.ts'
+npm run verify:full
+# Desde raíz: PostgreSQL desechable, app real, proveedor solo loopback
+bash deployment/tests/billing-local-e2e.test.sh
+git diff --check
+```
+
+Focal frontend 115/115 PASS. verify:full final 1276/1276 PASS; tipos app/spec,
+arquitectura (558 archivos) y build producción PASS. Gate E2E final 34/34 PASS;
+matriz PostgreSQL billing 12/12 sin skips. Diff check PASS. No se ejecutaron
+backend completo ni PostgreSQL global en esta tarea: el backend productivo y
+Financial Core no cambiaron.
+
+RED: data.estado rechazado por RESPONSE_INVALID y lista ausente convertida
+en error (2 FAIL/96 PASS); lectura de estado perdida tras POST verificado
+(1 FAIL/22 PASS). GREEN incluye listas demoradas, red/timeouts, pendiente,
+recuperación con token nuevo, ID validado, rechazo, cancelación/expiración,
+una sola alta/continuación/selección y recarga. Las expectativas error→pendiente
+cambian por la política explícita del usuario, sin relajar verificaciones.
+
+Primera matriz E2E ampliada 31 PASS/1 FAIL/2 NOT RUN por agotamiento del límite
+de API durante pruebas consecutivas. El test espera la ventana anunciada cuando
+queda poco presupuesto; no aumenta rate limits, no salta casos ni reenvía
+mutaciones. Recorrido final completo PASS. No tráfico autenticado al proveedor,
+tarjetas/cargos reales ni nueva validación de Safari/producción. Informe
+canónico: backend/docs/ALGOBACK_BILLING_P3.md, addendum de reconciliación final.

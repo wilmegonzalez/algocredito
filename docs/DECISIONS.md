@@ -1084,3 +1084,13 @@ lista autorizada antes de confirmar registro; no se elige cualquier ID nuevo
 que pueda proceder de otra operación. Ante POST incierto no hay replay
 automático: termina la sesión y se consulta la lista con una nueva. La validación
 local simulada no certifica el nuevo contrato ni Safari/pasarela reales.
+
+
+## Registro aprobado vs sincronización de tarjeta
+
+Una verificación confirmada por AlgoBack se conserva aunque una lectura o
+actualización posterior falle. El registro final exige el método identificado
+en la lista autorizada; demora/fallo posterior produce confirmación pendiente,
+no rechazo bancario. Recuperación renueva la sesión efímera de consulta y solo
+reintenta lecturas limitadas; no repite alta, continuar ni cargos. Los IDs
+permanecen en memoria del flujo y no se deducen de métodos ajenos.

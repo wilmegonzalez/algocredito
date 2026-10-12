@@ -13,7 +13,7 @@ type State = { cards: Card[]; subscription: null | { estado: string; plan: strin
   records: { method: string; path: string; bodyKeys: string[]; hmacValid?: boolean }[];
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
-  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean; methodOnlyResponse?: boolean };
+  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean; methodOnlyResponse?: boolean; confirmationLagReads?: number; confirmationFailures?: number };
 const read = (): State => JSON.parse(readFileSync(resolve(work!, 'state.json'), 'utf8'));
 const update = (input: Partial<State>) => writeFileSync(resolve(work!, 'state.json'),
   JSON.stringify({ ...read(), ...input }), { mode: 0o600 });
@@ -21,11 +21,23 @@ const card: Card = { id: 31, marca: 'visa', ultimos_4: '0747', predeterminado: t
 let context: BrowserContext, page: Page;
 let subscriptionPosts: { hasDpop: boolean; hasCredentials: boolean; bodyKeys: string[]; containsCard: boolean }[] = [];
 let paymentPosts: { hasDpop: boolean; hasS2s: boolean; hasCookie: boolean; bodyKeys: string[] }[] = [];
+let remainingApiRequests = Number.POSITIVE_INFINITY;
+let apiWindowEndsAt = 0;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({ ignoreHTTPSErrors: true, storageState: undefined });
   page = await context.newPage();
+  page.on('response', response => {
+    if (!response.url().startsWith(`${ready.uiOrigin}/api/subscription/`)) return;
+    const headers=response.headers();
+    const remaining=Number(headers['ratelimit-remaining']);
+    const reset=Number(headers['ratelimit-reset']);
+    if (Number.isFinite(remaining) && Number.isFinite(reset)) {
+      remainingApiRequests=remaining;
+      apiWindowEndsAt=Date.now()+reset*1000;
+    }
+  });
   // Only metadata; never retain token/header/body values in test artifacts.
   page.on('request', request => {
     const headers = request.headers();
@@ -47,6 +59,13 @@ test.beforeAll(async ({ browser }) => {
   await page.waitForURL(/\/inicio/);
 });
 test.afterAll(async () => { await context?.close(); });
+test.beforeEach(async () => {
+  // The serial matrix creates many real API requests. Respect the existing
+  // advertised window instead of increasing limits or replaying failed writes.
+  if (remainingApiRequests < 40) {
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,apiWindowEndsAt-Date.now())+1000));
+  }
+},75000);
 
 async function billing() {
   // Preserve the live rotating/DPoP-bound session; full reloads would create
@@ -180,7 +199,7 @@ test('S: TARJETA_EN_USO no borra ni inventa éxito', async () => {
 
 test('alta directa: PAN/CVC solo Browser→simulador, predeterminada y limpieza', async () => {
   update({ cards: [], threeDs: undefined }); await billing(); await open(); await enterCard();
-  await expect(page.getByText('Tu tarjeta se registró correctamente.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toBeVisible();
   expect(read().cards[0].predeterminado).toBe(true);
   await close();
   expect(paymentPosts.at(-1)).toEqual({ hasDpop: false, hasS2s: false, hasCookie: false,
@@ -204,7 +223,7 @@ test('V: 3DS rechazado no crea ni selecciona método', async () => {
 test('T/U: 3DS aprobado crea y marca nueva tarjeta, sin duplicar continuar', async () => {
   update({ cards: [], threeDs: 'approve' }); await billing(); await open();
   const before = read().records.filter(item => item.path.endsWith('/continuar')).length;
-  await enterCard(); await expect(page.getByText('Tu tarjeta se registró correctamente.', { exact: true })).toBeVisible();
+  await enterCard(); await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toBeVisible();
   expect(read().cards).toEqual([{ id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: true }]);
   expect(read().records.filter(item => item.path.endsWith('/continuar'))).toHaveLength(before + 1);
   await close(); update({ threeDs: undefined });
@@ -213,10 +232,35 @@ test('T/U: 3DS aprobado crea y marca nueva tarjeta, sin duplicar continuar', asy
 test('methodFormUrl real: aprobación simulada se confirma por estado y lista, nunca por load', async () => {
   update({cards:[],threeDs:'approve',methodOnlyResponse:true});await billing();await open();
   const before=read().records.filter(item=>item.path.endsWith('/continuar')).length;
-  await enterCard();await expect(page.getByText('Tu tarjeta se registró correctamente.',{exact:true})).toBeVisible();
+  await enterCard();await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
   expect(read().cards).toEqual([{id:42,marca:'visa',ultimos_4:'4242',predeterminado:true}]);
   expect(read().records.filter(item=>item.path.endsWith('/continuar'))).toHaveLength(before+1);
   await close();update({threeDs:undefined,methodOnlyResponse:false});
+});
+
+test('3DS aprobada con lista tardía sincroniza, conserva tarjeta tras recarga y no duplica alta', async () => {
+  update({cards:[],threeDs:'approve',methodOnlyResponse:true,confirmationLagReads:2});await billing();await open();
+  const before=read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago').length;
+  await enterCard();
+  await expect(page.getByText('Tarjeta verificada. Actualizando métodos de pago...',{exact:true})).toBeVisible();
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  expect(read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago')).toHaveLength(before+1);
+  await close();await page.reload();await expect(page.getByRole('heading',{name:'Suscripción',exact:true})).toBeVisible();
+  await open();await expect(page.getByText('Visa •••• 4242',{exact:true})).toBeVisible();await close();
+  expect(read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago')).toHaveLength(before+1);
+  update({threeDs:undefined,methodOnlyResponse:false,confirmationLagReads:0});
+});
+
+test('3DS aprobada con fallos de lectura queda pendiente y recupera con sesión nueva sin registro repetido', async () => {
+  update({cards:[],threeDs:'approve',methodOnlyResponse:true,confirmationFailures:3});await billing();await open();
+  const before=read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago').length;
+  await enterCard();
+  await expect(page.getByText(/La tarjeta fue verificada, pero todavía no pudimos actualizar/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button',{name:'Consultar métodos de pago',exact:true}).click();
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  expect(read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago')).toHaveLength(before+1);
+  await close();update({threeDs:undefined,methodOnlyResponse:false,confirmationFailures:0});
 });
 
 test('flujo #21→#2→#4: alta real de proyección, estado activo y auditoría', async () => {

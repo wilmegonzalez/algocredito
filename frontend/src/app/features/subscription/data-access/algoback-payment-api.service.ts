@@ -35,6 +35,8 @@ export type AddCardResult =
 export interface ThreeDsStatus {
   state: ThreeDsState;
   paymentMethod?: AlgoBackPaymentMethod;
+  paymentMethodId?: number;
+  verificationConfirmed?: boolean;
 }
 
 export class AlgoBackPaymentApiError extends Error {
@@ -113,21 +115,42 @@ export class AlgoBackPaymentApiService {
     if (!isRecord(payload) || payload['success'] !== true) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
-    const state = payload['estado'];
+    // Current provider uses data; keep the documented legacy envelope too.
+    const data = 'data' in payload ? payload['data'] : payload;
+    if (!isRecord(data)) throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+    const state = data['estado'];
     if (typeof state !== 'string' || !ALLOWED_STATES.has(state as ThreeDsState)) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
     const result: ThreeDsStatus = { state: state as ThreeDsState };
-    if (payload['metodoPago'] !== undefined) result.paymentMethod = readPaymentMethod(payload['metodoPago']);
+    if (data['metodoPago'] !== undefined) {
+      try { result.paymentMethod = readPaymentMethod(data['metodoPago']); }
+      catch (error) {
+        // Approved bank outcome is still authoritative, but invalid/missing
+        // method metadata cannot be used to claim registration completion.
+        if (result.state !== 'aprobada') throw error;
+        const method = data['metodoPago'];
+        if (isRecord(method) && typeof method['id'] === 'number'
+            && Number.isSafeInteger(method['id']) && method['id'] > 0) {
+          result.paymentMethodId = method['id'];
+        }
+      }
+    }
     return result;
   }
 
   async continueThreeDs(sid: string): Promise<ThreeDsStatus> {
     const valid = encodeURIComponent(validSid(sid));
-    // The contract defines the empty request body but not this response shape;
-    // the following #15 status GET is the documented source of the result.
-    await this.request(`/pago-externo/3ds/${valid}/continuar`, 'POST', {});
-    return this.threeDsStatus(sid);
+    const payload = await this.request(`/pago-externo/3ds/${valid}/continuar`, 'POST', {});
+    const verified = isRecord(payload) && payload['success'] === true
+      && isRecord(payload['data']) && payload['data']['verificado'] === true;
+    try { return await this.threeDsStatus(sid); }
+    catch (error) {
+      if (!verified || !(error instanceof AlgoBackPaymentApiError)) throw error;
+      // The POST confirmed verification, but a failed status read does not
+      // identify the method or prove final registration. Keep it pending.
+      return {state:'pendiente',verificationConfirmed:true};
+    }
   }
 
   async makeDefault(id: number): Promise<void> {
@@ -274,15 +297,7 @@ function validSid(value: unknown): string {
 }
 
 function readPaymentMethod(value: unknown): AlgoBackPaymentMethod {
-  if (!isRecord(value) || !hasOnlyKeys(value, PAYMENT_METHOD_KEYS)) {
-    throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
-  }
-  return readPaymentMethodCore(value);
-}
-
-function readListedPaymentMethod(value: unknown): AlgoBackPaymentMethod {
   if (!isRecord(value) || !hasOnlyKeys(value, LISTED_PAYMENT_METHOD_KEYS)
-      || typeof value['predeterminado'] !== 'boolean'
       || !isOptionalString(value, 'proveedor')
       || !isOptionalString(value, 'nombre_tarjetahabiente')
       || !isOptionalMonth(value, 'mes_expiracion')
@@ -297,6 +312,13 @@ function readListedPaymentMethod(value: unknown): AlgoBackPaymentMethod {
   if (typeof value['activo'] === 'boolean') method.isActive = value['activo'];
   if (typeof value['verificado'] === 'boolean') method.isVerified = value['verificado'];
   return method;
+}
+
+function readListedPaymentMethod(value: unknown): AlgoBackPaymentMethod {
+  if (!isRecord(value) || typeof value['predeterminado'] !== 'boolean') {
+    throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+  }
+  return readPaymentMethod(value);
 }
 
 const PAYMENT_METHOD_KEYS = ['id', 'marca', 'ultimos_4', 'predeterminado'];

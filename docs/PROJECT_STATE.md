@@ -2,6 +2,22 @@
 
 **Última actualización: 2026-10-12**
 
+## Reconciliación final de tarjetas AlgoBack
+
+Producto detectado 1.3.24/schema 153, entrada limpia ce96346. Se reproduce el
+falso error por leer estado fuera de data y rechazar metadata verificado, más
+la conversión de fallos posteriores de sincronización en error terminal. La
+finalización conserva aprobación, distingue sincronizando/pendiente y ofrece
+consulta con sesión nueva; registro y continuar no se repiten. Resumen de
+Tarjetas y pagos se actualiza desde la lista autorizada. COMPLETED en alcance
+del falso error: focal115/115, frontend1276/1276, E2E loopback34/34 y PG
+billing12/12 PASS; tipos/arquitectura/build/diff PASS. Evidencia en TESTING y
+addendum de backend/docs/ALGOBACK_BILLING_P3.md.
+
+Financial Core intacto; sin migración, modificación de versión, base persistente,
+Nginx, commit/push/tag/deploy. El registro real previo fue confirmado por el
+usuario; esta tarea valida el consumidor en entornos aislados, no producción.
+
 ## Hotfix de tarjetas AlgoBack / 3DS — parcial local
 
 Producto 1.3.23/schema 153, sin cambio de versión o migración. Se reprodujo y
@@ -337,7 +353,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.24**.
+- Producto / objetivo estable: **1.3.25**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

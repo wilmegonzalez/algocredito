@@ -30,7 +30,10 @@ type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
   'id' | 'brand' | 'last4' | 'isDefault' | 'isActive'>;
 
 type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
-  | 'approved' | 'rejected' | 'expired' | 'error';
+  | 'verified-syncing' | 'pending-confirmation' | 'approved' | 'rejected' | 'expired' | 'error';
+
+const READ_RETRY_DELAY_MS = 2500;
+const MAX_CONFIRMATION_READS = 3;
 
 @Component({
   selector: 'app-algoback-payment-methods',
@@ -73,6 +76,12 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private destroyed = false;
   private generation = 0;
   private newMethodId: number | null = null;
+  private verificationConfirmed = false;
+  private defaultAttempted = false;
+  private defaultConfirmed = false;
+  private syncInFlight = false;
+  private syncTimer: number | null = null;
+  private syncWaitDone: ((valid: boolean) => void) | null = null;
 
   cardNumber = '';
   expiration = '';
@@ -89,6 +98,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   async open(): Promise<void> {
     if (this.busy) return;
     this.modalOpen = true;
+    this.verificationConfirmed = false;
+    this.defaultAttempted = false;
+    this.defaultConfirmed = false;
     this.state = 'list';
     this.error = '';
     this.success = '';
@@ -104,7 +116,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async showAddForm(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.verificationConfirmed) return;
     // Open the form immediately; submit remains blocked until the fresh
     // direct-to-AlgoBack session is ready. The method list was already
     // loaded when the modal opened, so fetching it again here only delayed the
@@ -185,7 +197,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async submitCard(): Promise<void> {
-    if (this.busy || !this.modalOpen || !this.validCardForm) return;
+    if (this.busy || this.verificationConfirmed || !this.modalOpen || !this.validCardForm) return;
     this.busy = true;
     this.error = '';
     const generation = this.generation;
@@ -281,7 +293,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     try {
       const status = await this.remote.continueThreeDs(this.sid);
       if (!this.isCurrentFlow(generation)) return;
-      if (status.state === 'pendiente' && this.challengeFrameUrl) {
+      if (status.state === 'pendiente' && !status.verificationConfirmed && this.challengeFrameUrl) {
         this.showFrame('challenge', this.challengeFrameUrl);
         this.schedulePoll();
       } else {
@@ -386,7 +398,14 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       this.schedulePoll();
       return;
     }
+    if (this.verificationConfirmed) return;
+    if (result.verificationConfirmed && result.state === 'pendiente') {
+      this.verificationConfirmed = true;
+      this.pendingConfirmation();
+      return;
+    }
     if (result.paymentMethod) this.newMethodId = result.paymentMethod.id;
+    else if (result.paymentMethodId) this.newMethodId = result.paymentMethodId;
     if (result.state === 'aprobada') { await this.approved(); return; }
     if (result.state === 'rechazada') { this.rejected(); return; }
     if (result.state === 'pendiente' && !this.frameUrl) {
@@ -419,39 +438,132 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
       finally { this.busy = false; }
       this.safeDetectChanges();
-    }, 2500);
+    }, READ_RETRY_DELAY_MS);
   }
 
   private async approved(): Promise<void> {
+    if (this.syncInFlight || !this.modalOpen || this.destroyed) return;
     const generation = this.generation;
+    this.verificationConfirmed = true;
+    this.syncInFlight = true;
+    this.state = 'verified-syncing';
+    this.error = '';
     this.stopPolling();
     this.clearFrame();
+    this.safeDetectChanges();
     try {
-      const methods = await this.remote.listPaymentMethods();
-      if (!this.isCurrentFlow(generation)) return;
       const added = this.newMethodId;
-      // The approved result must identify a method actually listed by this
-      // session. A different card added in another tab is not proof of this flow.
-      if (!added || !methods.some(method => method.id === added && method.isActive !== false)) {
-        throw new AlgoBackPaymentApiError('METHOD_INVALID');
+      if (!added) { this.pendingConfirmation(); return; }
+      let waitBeforeRead = false;
+      for (let attempt = 0; attempt < MAX_CONFIRMATION_READS; attempt++) {
+        if (waitBeforeRead && !await this.waitForConfirmationRead(generation)) return;
+        if (!this.isCurrentFlow(generation)) return;
+        try {
+          const methods = await this.remote.listPaymentMethods();
+          if (!this.isCurrentFlow(generation)) return;
+          this.methods = methods;
+          this.rememberMethodsForDisplay(methods);
+          this.emitPaymentMethodAvailability();
+          const registered = methods.find(method => method.id === added && method.isActive !== false);
+          if (!registered) { waitBeforeRead = true; continue; }
+          if (registered.isDefault) this.defaultConfirmed = true;
+          if (!this.defaultConfirmed) {
+            if (this.defaultAttempted) { this.pendingConfirmation(); return; }
+            // Preserve the existing selection operation, at most once. A lost
+            // POST response is reconciled by reading, never by replaying it.
+            this.defaultAttempted = true;
+            try { await this.remote.makeDefault(added); }
+            catch { if (this.isCurrentFlow(generation)) this.pendingConfirmation(); return; }
+            if (!this.isCurrentFlow(generation)) return;
+            this.defaultConfirmed = true;
+            const refreshed = await this.remote.listPaymentMethods();
+            if (!this.isCurrentFlow(generation)) return;
+            this.methods = refreshed;
+            this.rememberMethodsForDisplay(refreshed);
+            this.emitPaymentMethodAvailability();
+            if (!refreshed.some(method => method.id === added && method.isActive !== false)) {
+              waitBeforeRead = true; continue;
+            }
+          }
+          this.clearExpiryTimer();
+          this.remote.clear();
+          this.state = 'approved';
+          this.error = '';
+          if (this.billing.subscriptionLinked) {
+            try { await firstValueFrom(this.api.reconcileAlgoBackBilling()); }
+            catch { /* Registration succeeded; billing projection remains separately confirmed by #4. */ }
+          }
+          if (!this.isCurrentFlow(generation)) return;
+          this.billingChanged.emit();
+          this.loadHistory();
+          return;
+        } catch (error) {
+          if (!this.isCurrentFlow(generation)) return;
+          if (!(error instanceof AlgoBackPaymentApiError)
+              || !['NETWORK_ERROR','REQUEST_TIMEOUT','PROVIDER_UNAVAILABLE'].includes(error.code)) {
+            this.pendingConfirmation(); return;
+          }
+          waitBeforeRead = true;
+        }
       }
-      await this.remote.makeDefault(added);
-      if (!this.isCurrentFlow(generation)) return;
-      await this.loadMethods();
-      if (!this.isCurrentFlow(generation)) return;
-      if (!this.methods.some(method => method.id === added && method.isActive !== false)) {
-        throw new AlgoBackPaymentApiError('METHOD_INVALID');
-      }
-    } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); return; }
-    this.clearExpiryTimer();
-    this.remote.clear();
-    this.state = 'approved';
-    if (this.billing.subscriptionLinked) {
-      try { await firstValueFrom(this.api.reconcileAlgoBackBilling()); }
-      catch { /* no se declara READY; el backend seguirá pendiente hasta confirmar #4 */ }
+      if (this.isCurrentFlow(generation)) this.pendingConfirmation();
+    } finally {
+      this.syncInFlight = false;
+      this.safeDetectChanges();
     }
-    this.billingChanged.emit();
-    this.loadHistory();
+  }
+
+  async refreshConfirmedMethods(): Promise<void> {
+    if (this.busy || !this.verificationConfirmed || this.state !== 'pending-confirmation') return;
+    this.busy = true;
+    const pendingSid = this.sid;
+    this.cleanupTransportOnly();
+    this.sid = pendingSid;
+    const generation = this.generation;
+    try {
+      // Only renew the read/selection session. Never resubmit the card or 3DS.
+      const session = await firstValueFrom(this.api.paymentSession('elegir_tarjeta'));
+      if (!this.isCurrentFlow(generation)) return;
+      this.remote.setSession(session);
+      this.armExpiry(session.expiresAt);
+      if (!this.newMethodId && pendingSid) {
+        const status = await this.remote.threeDsStatus(pendingSid);
+        if (!this.isCurrentFlow(generation)) return;
+        if (status.state !== 'aprobada') { this.pendingConfirmation(); return; }
+        this.newMethodId = status.paymentMethod?.id ?? status.paymentMethodId ?? null;
+      }
+      await this.approved();
+    } catch { if (this.isCurrentFlow(generation)) this.pendingConfirmation(); }
+    finally { this.busy = false; this.safeDetectChanges(); }
+  }
+
+  private pendingConfirmation(): void {
+    this.stopPolling();
+    this.stopConfirmationWait();
+    this.clearExpiryTimer();
+    this.clearFrame();
+    this.remote.clear();
+    this.state = 'pending-confirmation';
+    this.error = '';
+  }
+
+  private waitForConfirmationRead(generation: number): Promise<boolean> {
+    return new Promise(resolve => {
+      this.syncWaitDone = resolve;
+      this.syncTimer = window.setTimeout(() => {
+        this.syncTimer = null;
+        this.syncWaitDone = null;
+        resolve(this.isCurrentFlow(generation));
+      }, READ_RETRY_DELAY_MS);
+    });
+  }
+
+  private stopConfirmationWait(): void {
+    if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
+    this.syncTimer = null;
+    const done = this.syncWaitDone;
+    this.syncWaitDone = null;
+    done?.(false);
   }
 
   private rejected(): void {
@@ -467,6 +579,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (this.expiryTimer !== null) window.clearTimeout(this.expiryTimer);
     this.expiryTimer = window.setTimeout(() => {
       this.generation++;
+      if (this.verificationConfirmed) { this.pendingConfirmation(); this.safeDetectChanges(); return; }
       this.stopPolling(); this.clearFrame(); this.clearCardFields(); this.remote.clear();
       this.state = 'expired'; this.error = 'La sesión expiró. Solicita una nueva para continuar.';
       this.safeDetectChanges();
@@ -474,6 +587,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private fail(error: unknown, terminalThreeDs = false): void {
+    if (this.verificationConfirmed) {
+      if (this.state !== 'approved') this.pendingConfirmation();
+      return;
+    }
     const code = error instanceof AlgoBackPaymentApiError ? error.code : 'UNEXPECTED';
     this.error = error instanceof AlgoBackPaymentApiError && error.providerMessage
       ? error.providerMessage : paymentErrorMessage(code);
@@ -488,7 +605,11 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private cleanupSensitiveState(): void {
     this.newMethodId = null;
+    this.verificationConfirmed = false;
+    this.defaultAttempted = false;
+    this.defaultConfirmed = false;
     this.generation++;
+    this.stopConfirmationWait();
     this.stopPolling();
     this.clearExpiryTimer();
     this.clearFrame();
@@ -501,6 +622,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private cleanupTransportOnly(): void {
     this.generation++;
+    this.stopConfirmationWait();
     this.stopPolling();
     this.clearExpiryTimer();
     this.clearFrame();

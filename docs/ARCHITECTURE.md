@@ -468,3 +468,13 @@ sus payloads vigentes. Confirmar registro exige método identificado por el
 resultado remoto y presente en la lista de la misma sesión. Cerrar/expirar
 impide aplicar resultados tardíos; un POST incierto termina la sesión de tarjeta.
 Detalles y límites en ALGOBACK_BILLING_P3.md.
+
+
+### Finalización de tarjeta 3DS
+
+El estado admite envelope data además del anterior. La confirmación y la
+sincronización de métodos tienen estados distintos en el componente existente:
+verified-syncing y pending-confirmation conservan la evidencia remota. La
+consulta manual usa payment-session elegir_tarjeta y rutas GET ya existentes;
+no reenvía el registro/continuación. Se requieren ID validado y presencia en
+lista para completar; #4 sigue confirmando por separado la suscripción.

@@ -1,10 +1,10 @@
-import { TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
 import { AlgoBackPaymentMethodsComponent } from './algoback-payment-methods.component';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import {
-  AlgoBackPaymentApiError, AlgoBackPaymentApiService
+  AlgoBackPaymentApiError, AlgoBackPaymentApiService, type ThreeDsStatus
 } from '../data-access/algoback-payment-api.service';
 import type { AlgoBackBillingOverview } from '../models/subscription.models';
 
@@ -58,6 +58,148 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  function startConfirmedThreeDs(status: ThreeDsStatus = {state:'aprobada',
+    paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:true,isVerified:true}}) {
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,sid:'sid_test_123',
+      methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123'});
+    remote.continueThreeDs.and.resolveTo(status);
+    const page=mount().componentInstance;
+    void page.open();flushMicrotasks();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    void page.submitCard();flushMicrotasks();
+    void page.onThreeDsFrameLoad();flushMicrotasks();
+    return page;
+  }
+
+  it('aprobada con método presente actualiza Tarjetas y pagos sin otra alta', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
+    const page=startConfirmedThreeDs();
+    expect(page.state).toBe('approved');expect(page.registeredPaymentMethodsSummary).toContain('4242');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('lista inicialmente vacía se sincroniza después de varios segundos con lecturas limitadas', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),Promise.resolve([]),Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
+    const page=startConfirmedThreeDs();
+    expect(page.state).toBe('verified-syncing');expect(page.error).toBe('');
+    tick(2500);flushMicrotasks();expect(page.state).toBe('verified-syncing');
+    tick(2500);flushMicrotasks();expect(page.state).toBe('approved');
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(4);expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);
+    page.close();
+  }));
+
+  it('timeout de sincronización conserva aprobación y permite consulta con sesión nueva', fakeAsync(() => {
+    let reads=0;
+    remote.listPaymentMethods.and.callFake(()=>++reads===1 ? Promise.resolve([])
+      : Promise.reject(new AlgoBackPaymentApiError('REQUEST_TIMEOUT')));
+    const page=startConfirmedThreeDs();tick(5000);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');expect(page.error).toBe('');
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(api.paymentSession.calls.mostRecent().args).toEqual(['elegir_tarjeta']);
+    expect(page.state).toBe('approved');expect(page.registeredPaymentMethodsSummary).toContain('4242');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    page.close();
+  }));
+
+  it('red temporal durante lectura se recupera sin repetir operaciones de tarjeta', fakeAsync(() => {
+    let reads=0;
+    remote.listPaymentMethods.and.callFake(()=> {
+      reads++;
+      if(reads===1) return Promise.resolve([]);
+      if(reads===2) return Promise.reject(new AlgoBackPaymentApiError('NETWORK_ERROR'));
+      return Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    });
+    const page=startConfirmedThreeDs();tick(2500);flushMicrotasks();
+    expect(page.state).toBe('approved');expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  it('expiración durante lectura aprobada no se presenta como verificación fallida', fakeAsync(() => {
+    let resolve!: (methods: Array<{id:number;brand:string;last4:string;isDefault:boolean}>) => void;
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),new Promise(done=>{resolve=done;}));
+    const page=startConfirmedThreeDs();tick(600000);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');
+    resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('cancelar durante espera impide lecturas adicionales y aprobación tardía', fakeAsync(() => {
+    const page=startConfirmedThreeDs();const reads=remote.listPaymentMethods.calls.count();
+    page.close();flushMicrotasks();tick(5000);flushMicrotasks();
+    expect(remote.listPaymentMethods.calls.count()).toBe(reads);expect(page.modalOpen).toBeFalse();
+    expect(page.state).not.toBe('approved');
+  }));
+
+  it('una actualización tardía de suscripción fallida no revoca el registro confirmado', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
+    api.reconcileAlgoBackBilling.and.returnValue(throwError(()=>({status:503})));
+    const page=startConfirmedThreeDs();void page.onThreeDsFrameLoad();flushMicrotasks();
+    expect(page.state).toBe('approved');expect(page.error).toBe('');
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  it('recarga consulta el método persistido y no registra otra tarjeta', async () => {
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    const fixture=mount();await fixture.componentInstance.open();fixture.detectChanges();
+    expect(fixture.componentInstance.registeredPaymentMethodsSummary).toContain('4242');
+    expect(remote.addPaymentMethod).not.toHaveBeenCalled();fixture.destroy();
+  });
+
+  it('rechazo auténtico sigue siendo rechazo y no inicia sincronización', fakeAsync(() => {
+    const page=startConfirmedThreeDs({state:'rechazada'});
+    expect(page.state).toBe('rejected');expect(page.error).toContain('rechazada');
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('sesión que expira antes de aprobar sigue solicitando una sesión nueva', fakeAsync(() => {
+    const page=mount().componentInstance;void page.open();flushMicrotasks();tick(600000);flushMicrotasks();
+    expect(page.state).toBe('expired');expect(remote.addPaymentMethod).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('doble consulta pendiente comparte una sola recuperación y no repite alta', fakeAsync(() => {
+    const page=startConfirmedThreeDs();tick(5000);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(api.paymentSession).toHaveBeenCalledTimes(2);expect(page.state).toBe('approved');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  it('selección predeterminada incierta conserva aprobación y se recupera solo por lectura', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:false}]));
+    remote.makeDefault.and.rejectWith(new AlgoBackPaymentApiError('NETWORK_ERROR'));
+    const page=startConfirmedThreeDs();expect(page.state).toBe('pending-confirmation');expect(page.error).toBe('');
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(page.state).toBe('approved');expect(remote.makeDefault).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  it('verificado por POST con estado no disponible queda pendiente y recupera el ID por GET', fakeAsync(() => {
+    const page=startConfirmedThreeDs({state:'pendiente',verificationConfirmed:true});
+    expect(page.state).toBe('pending-confirmation');expect(page.error).toBe('');
+    remote.threeDsStatus.and.resolveTo({state:'aprobada',paymentMethodId:42});
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(remote.threeDsStatus).toHaveBeenCalledOnceWith('sid_test_123');expect(page.state).toBe('approved');
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  it('otra recuperación de estado pendiente conserva la referencia y solo repite GET', fakeAsync(() => {
+    const page=startConfirmedThreeDs({state:'pendiente',verificationConfirmed:true});
+    remote.threeDsStatus.and.rejectWith(new AlgoBackPaymentApiError('NETWORK_ERROR'));
+    void page.refreshConfirmedMethods();flushMicrotasks();expect(page.state).toBe('pending-confirmation');
+    remote.threeDsStatus.and.resolveTo({state:'aprobada',paymentMethodId:42});
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(remote.threeDsStatus.calls.allArgs()).toEqual([['sid_test_123'],['sid_test_123']]);
+    expect(page.state).toBe('approved');expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);page.close();
+  }));
 
   it('muestra estado vacío normal para success:true con data vacía', async () => {
     const fixture = mount();
@@ -355,14 +497,14 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
   });
 
-  it('no anuncia registro si el método aprobado no aparece en la lista autorizada', async () => {
+  it('no anuncia registro si el método aprobado no aparece en la lista autorizada', fakeAsync(() => {
     remote.addPaymentMethod.and.resolveTo({requiresThreeDs:false,
       paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:false}});
-    const page=mount().componentInstance;await page.open();
+    const page=mount().componentInstance;void page.open();flushMicrotasks();
     page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
-    await page.submitCard();
-    expect(page.state).not.toBe('approved');expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
-  });
+    void page.submitCard();flushMicrotasks();tick(5000);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  }));
 
   it('descarta una aprobación tardía después de que el usuario cancela', async () => {
     let resolve!: (value: {requiresThreeDs:false;paymentMethod:{id:number;brand:string;last4:string;isDefault:boolean}}) => void;
@@ -405,6 +547,8 @@ describe('AlgoBackPaymentMethodsComponent', () => {
   });
 
   it('doble submit se bloquea y destroy cancela transporte/polling', async () => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:31,brand:'visa',last4:'1111',isDefault:true}]));
     let resolve!: (value: { requiresThreeDs: false; paymentMethod: { id: number; brand: string; last4: string; isDefault: boolean } }) => void;
     remote.addPaymentMethod.and.returnValue(new Promise((done) => { resolve = done; }));
     const fixture = mount(); const page = fixture.componentInstance;

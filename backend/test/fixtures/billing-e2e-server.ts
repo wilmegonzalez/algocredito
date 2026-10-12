@@ -27,6 +27,7 @@ type State = {
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   methodOnlyResponse?: boolean;
+  confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
 const save = (state: State) => writeFileSync(statePath, JSON.stringify(state), { mode: 0o600 });
@@ -144,7 +145,18 @@ stub.post('/api/w/suscripciones/:id/cobrar', (_req, res) => {
   const state = read(); state.failedCharge = true; save(state);
   res.status(402).json({ success: false, message: 'Tarjeta de prueba rechazada.' });
 });
-stub.get('/pago-externo/metodos-pago', (_req, res) => res.json({ success: true, data: read().cards }));
+stub.get('/pago-externo/metodos-pago', (_req, res) => {
+  const state=read();
+  if(state.cards.some(card=>card.id===42)) {
+    if((state.confirmationFailures??0)>0) {
+      state.confirmationFailures!--;save(state);res.status(503).json({success:false});return;
+    }
+    if((state.confirmationLagReads??0)>0) {
+      state.confirmationLagReads!--;save(state);res.json({success:true,data:state.cards.filter(card=>card.id!==42)});return;
+    }
+  }
+  res.json({success:true,data:state.cards});
+});
 stub.post('/pago-externo/metodos-pago', (_req, res) => {
   const state = read();
   if (state.threeDs) {
@@ -173,13 +185,16 @@ stub.delete('/pago-externo/metodos-pago/:id', (req, res) => {
   if (state.cards.length && !state.cards.some(card => card.predeterminado)) state.cards.at(-1)!.predeterminado = true;
   save(state); res.json({ success: true, message: 'Método de pago eliminado' });
 });
-stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => res.json({ success: true }));
+stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => {
+  if(read().threeDs==='approve') res.status(201).json({success:true,data:{verificado:true},anulacionOk:true});
+  else res.json({success:true});
+});
 stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
   const state = read();
   if (state.threeDs === 'approve') {
     const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false };
     if (!state.cards.some(method => method.id === 42)) state.cards.push(card);
-    save(state); res.json({ success: true, estado: 'aprobada', metodoPago: card });
+    save(state); res.json({ success: true, data:{estado: 'aprobada', metodoPago: {...card,verificado:true}} });
   } else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
 });
 stub.get('/pagos-3ds/:step/:sid', (_req, res) => res.type('html').send('<!doctype html><title>3DS local</title><p>Emisor simulado</p>'));

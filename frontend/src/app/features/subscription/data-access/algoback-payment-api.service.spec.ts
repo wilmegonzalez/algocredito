@@ -237,6 +237,38 @@ describe('AlgoBackPaymentApiService', () => {
       .toEqual(['estado', 'continuar', 'estado']);
   });
 
+  it('lee aprobación real bajo data con metadata verificado, después de continuar 201', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake((url: string | URL | Request) => String(url).endsWith('/continuar')
+      ? response({success:true,data:{verificado:true},anulacionOk:true},201)
+      : response({success:true,data:{estado:'aprobada',metodoPago:{id:42,marca:'visa',ultimos_4:'4242',verificado:true}}}));
+    expect(await service.continueThreeDs('sid_test_123')).toEqual({state:'aprobada',
+      paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:false,isVerified:true}});
+    expect(fetchSpy.calls.allArgs().map(args=>String(args[0]).split('/').pop())).toEqual(['continuar','estado']);
+  });
+
+  it('conserva aprobación e ID confiable si el estado solo devuelve metadata mínima del método', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(()=>response({success:true,data:{estado:'aprobada',metodoPago:{id:42,verificado:true}}}));
+    expect(await service.threeDsStatus('sid_test_123')).toEqual({state:'aprobada',paymentMethodId:42});
+  });
+
+  it('no usa una aprobación sin ID válido para inferir un método ajeno', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(()=>response({success:true,data:{estado:'aprobada',metodoPago:{id:'42',verificado:true}}}));
+    expect(await service.threeDsStatus('sid_test_123')).toEqual({state:'aprobada'});
+  });
+
+  it('conserva verificación confirmada por continuar si la lectura de estado falla después', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake((url:string|URL|Request)=>String(url).endsWith('/continuar')
+      ? response({success:true,data:{verificado:true},anulacionOk:true},201)
+      : Promise.reject(new TypeError('network unavailable')));
+    const result:unknown = await service.continueThreeDs('sid_test_123');
+    expect(result).toEqual({state:'pendiente',verificationConfirmed:true});
+    expect(fetchSpy.calls.count()).toBe(2);
+  });
+
   it('marca predeterminada en AlgoBack y nunca en el backend de la aplicación', async () => {
     service.setSession(session());
     fetchSpy.and.callFake(() => response({ success: true, message: 'ok' }));
