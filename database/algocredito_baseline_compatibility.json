@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 152,
-    "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
-    "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+    "baselineVersion": 153,
+    "schemaSha256": "8b7a5c6b1c2621bd9c6d95cd8f07eff6cf2b5f522554650fe2352fabe6a45051",
+    "dataSha256": "48536609460fbb099fb2ef1e6068140da6b6b5b0a972caf4e94810701664faea"
   },
-  "assessedAt": "2026-10-11",
+  "assessedAt": "2026-10-12",
   "validationCandidates": [
     140,
     141,
@@ -215,80 +215,86 @@
     "140": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "141": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "142": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "143": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "144": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "145": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "146": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "147": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "148": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "149": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "150": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "151": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
     },
     "152": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat"
+      "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat."
+    },
+    "153": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical v153 baseline restored in a fresh PostgreSQL cluster; official migrate.sh verified no-change behavior, checksum identity and runtime access."
     }
   },
   "historyRoutes": {
     "1": "PASS",
     "2": "PASS",
-    "152": "PASS"
+    "153": "PASS"
   },
   "freshInstall": "PASS",
   "evidence": "deployment/reports/baseline-compatibility-evidence.json",
-  "migrationInventorySha256": "b859e94d49d7f20087aed828e85deb77fc3b09f596b22ec27fa55ae17191aa4d",
+  "migrationInventorySha256": "355f6cd10ac2a7189787739161f7916091603cb430be2ff276940662a6624eb6",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/upgrade-001-current.test.sh",
-    "deployment/tests/migrate-empty-database.test.sh"
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/upgrade-152-153-payroll.test.sh"
   ]
 }

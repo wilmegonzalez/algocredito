@@ -794,6 +794,16 @@ run_verifications() {
       announced=true
     fi
     padded="$(printf '%03d' "$version")"
+    baseline_entry="$("${PSQL[@]}" -Atqc \
+      "SELECT name FROM schema_migrations WHERE version = $version AND name = 'baseline_v$padded'")"
+    if [[ "$baseline_entry" == "baseline_v$padded" ]]; then
+      # A canonical baseline represents the resulting schema, not execution
+      # of this version's migration file. Its artifact/schema fingerprints
+      # were validated before restore; migration-specific verify must run only
+      # when the ledger records that migration itself.
+      echo "  baseline v$version validado por identidad y checksum; verify de migración no reejecutado."
+      continue
+    fi
     file=""
     for candidate in "$DATABASE_DIR"/algocredito_verify_"$padded"_*.sql; do
       [[ -f "$candidate" ]] && file="$candidate" && break

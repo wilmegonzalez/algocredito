@@ -1,6 +1,24 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-11**
+**Última actualización: 2026-10-12**
+
+## Compatibilidad del baseline v153
+
+PR16-10 quedó actualizado y certificado localmente contra el esquema 153. La
+causa del bloqueo del empaquetador era evidencia aún vinculada al target 152 y
+al inventario SQL previo a la migración de nómina 153. Los baselines 140–152
+pasaron el upgrade oficial a 153; las historias canónicas 1 y 2, la instalación
+limpia y el no-op del baseline actual también pasaron. El recorrido directo de
+historia 152 hacia 153 continúa NOT VERIFIED; el origen soportado 152 está
+certificado como baseline mediante su prueba específica.
+
+El test de migración 152→153 preservó nóminas y conceptos históricos, bonos,
+snapshots nulos legados, RLS/FORCE RLS y aislamiento entre empresas. Las suites
+completas locales terminaron PostgreSQL 947/947, backend 987 PASS/0 FAIL/193
+SKIP documentados, frontend verify:full PASS, typechecks/builds y contratos de
+deployment PASS. Evidencia estructurada:
+`deployment/reports/baseline-compatibility-evidence.json`. Estos resultados no
+certifican producción ni implican que se haya consultado una base del servidor.
 
 ## Bonos de nómina y bases de deducción — implementación local
 
@@ -14,17 +32,13 @@ El cálculo guarda un snapshot de los ingresos y montos usados por cada
 deducción para dar contexto al resultado. Schema 153 agrega la configuración y
 el snapshot; la migración es nueva y las anteriores permanecen intactas.
 El baseline v153 se generó recorriendo la historia canónica en PostgreSQL
-efímero; todas las verificaciones de esquema y la restauración limpia del
-artefacto terminaron correctamente. El catálogo de compatibilidad de upgrades
-sigue sin evidencia para destino 153, así que las rutas de release permanecen
-bloqueadas hasta ejecutar y registrar sus pruebas oficiales.
+efímero; la restauración limpia y las rutas compatibles ya están certificadas
+mediante pruebas oficiales locales.
 
 La funcionalidad es una autorización concreta sobre reglas de nómina. No
 modifica préstamos, cobros, caja ni contabilidad. No se aplicó la migración a
-una base persistente ni se ejecutaron suites de producto; sí se ejecutaron las
-verificaciones necesarias para generar el baseline. No se declara
-recertificado el Financial Core ni READY FOR PRODUCTION. El estado de las
-regresiones está pendiente de validación.
+una base persistente. Financial Core permanece protegido y READY/PROTECTED no
+significa READY FOR PRODUCTION.
 
 ## Hotfix — rechazo de migration 152 por el validador SQL
 
@@ -284,7 +298,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.22**.
+- Producto / objetivo estable: **1.3.23**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

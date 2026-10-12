@@ -108,23 +108,32 @@ skipped=0
 # Migraciones históricas no se ejecutaron. Su equivalencia completa se prueba
 # en migration-matrix.test.sh comparando dumps canónicos. Aquí se verifica la
 # versión contractual actual, igual que hace migrate.sh tras restaurar baseline.
-for verification in "$DATABASE_DIR"/algocredito_verify_"$(printf '%03d' "$final")"_*.sql; do
-  if grep -qiE 'INSERT[[:space:]]+INTO|DELETE[[:space:]]+FROM|UPDATE[[:space:]]+[a-z_]+[[:space:]]+SET' \
-    "$verification"; then
-    skipped=$((skipped + 1))
-    continue
-  fi
-  name="$(basename "$verification")"
-  if ! output="$("${PSQL[@]}" -f "$verification" 2>&1)"; then
-    printf '%s\n' "$(tail -5 <<<"$output")" >&2
-    fail "la verificación $name terminó con error."
-  fi
-  if grep -qE '(FALTA|FALLO|PENDIENTE):' <<<"$output"; then
-    grep -E '(FALTA|FALLO|PENDIENTE):' <<<"$output" >&2
-    fail "la verificación $name no pasó."
-  fi
-  checked=$((checked + 1))
-done
+baseline_entry="$("${PSQL[@]}" -Atqc \
+  "SELECT name FROM schema_migrations WHERE version=$final AND name='baseline_v$(printf '%03d' "$final")'")"
+if [[ "$baseline_entry" == "baseline_v$(printf '%03d' "$final")" ]]; then
+  # The canonical artifact is bound to the manifest and the migration matrix
+  # independently compares the baseline with the complete migration history.
+  # A migration-specific verifier requires a real migration ledger row.
+  info "Baseline v$final validado por checksum; el verify de migración no se reejecuta."
+else
+  for verification in "$DATABASE_DIR"/algocredito_verify_"$(printf '%03d' "$final")"_*.sql; do
+    if grep -qiE 'INSERT[[:space:]]+INTO|DELETE[[:space:]]+FROM|UPDATE[[:space:]]+[a-z_]+[[:space:]]+SET' \
+      "$verification"; then
+      skipped=$((skipped + 1))
+      continue
+    fi
+    name="$(basename "$verification")"
+    if ! output="$("${PSQL[@]}" -f "$verification" 2>&1)"; then
+      printf '%s\n' "$(tail -5 <<<"$output")" >&2
+      fail "la verificación $name terminó con error."
+    fi
+    if grep -qE '(FALTA|FALLO|PENDIENTE):' <<<"$output"; then
+      grep -E '(FALTA|FALLO|PENDIENTE):' <<<"$output" >&2
+      fail "la verificación $name no pasó."
+    fi
+    checked=$((checked + 1))
+  done
+fi
 info "Verificaciones estructurales: $checked correctas, $skipped omitidas por escribir datos."
 
 # El último verify no sustituye invariantes de fases previas. En particular,

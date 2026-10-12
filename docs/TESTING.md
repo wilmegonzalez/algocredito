@@ -1378,6 +1378,26 @@ PASS. Deployment contract se repitió con Jinja2 en venv temporal y terminó sin
 omisiones. Fresh/upgrade/packager/typechecks/builds/migration integrity/diff PASS.
 P0/E2E incluidos en PostgreSQL completo. Billing browser E2E DEFERRED.
 
+### Refresh de compatibilidad schema 153 (2026-10-12)
+
+La evidencia del catálogo debe regenerarse después de probar todas las rutas;
+no se debe editar el digest para ocultar cambios de SQL. Para la migración 153
+ejecutar además:
+
+```bash
+bash deployment/tests/upgrade-152-153-payroll.test.sh
+```
+
+Este caso restaura schema 152 en PostgreSQL temporal, conserva nóminas cerradas,
+conceptos/bonos y snapshots históricos, ejecuta `migrate.sh` hasta 153 y valida
+RLS/FORCE RLS, runtime no propietario, aislamiento e idempotencia. A fecha
+2026-10-12 pasaron upgrades de baselines 140–152, rutas históricas 1/2,
+instalación limpia, 152→153, migración matrix, integridad 11/11, PostgreSQL
+947/947, backend 987 PASS/193 skips documentados y frontend `verify:full`.
+El ledger histórico directo 152→153 permanece NOT VERIFIED; la ruta 152
+certificada es la del baseline canónico. Ver la evidencia vigente en
+`deployment/reports/baseline-compatibility-evidence.json`.
+
 ## Audit16.4 — Release engineering, validación parcial sin commits
 
 Frontend: `npm run verify:full` (1231 PASS; app/spec types, entitlements,

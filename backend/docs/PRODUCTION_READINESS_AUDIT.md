@@ -1342,3 +1342,62 @@ publicadas. Sin bases persistentes modificadas. Sin commit/push/tag/deploy.
 **Resultado: falso positivo corregido y upgrade normal verificado en desarrollo.**
 No se declara un despliegue productivo probado ni READY FOR PRODUCTION. La SQL
 152 y sus huellas no cambian: el hotfix pertenece al validador de deployment.
+
+## AB. Baseline compatibility refresh — payroll schema 153 (2026-10-12)
+
+### Causa raíz y baseline
+
+Producto detectado: 1.3.22. Esquema/baseline canónico del repositorio: 153;
+origen inmediatamente anterior documentado: 152. No había credenciales de una
+base persistente configuradas, así que no se afirma haber consultado el schema
+de un servidor activo. El empaquetador bloqueaba porque el catálogo y el reporte
+seguían ligados al target 152 y al digest anterior del inventario: la nueva
+migración de nómina 153 agregó upgrade, preflight y verify, cambiando el digest
+determinista. No se cambió ningún fingerprint para obtener compatibilidad.
+
+El catálogo se reancló a las huellas canónicas del baseline v153 y al digest
+calculado desde los archivos SQL presentes. Se certificaron solo rutas que
+pasaron las pruebas. Los baselines 140–152 convergen a 153; rutas históricas 1
+y 2 llegan a 153; la historia 153 permite su verificación sin cambios; la
+instalación limpia pasa. El origen directo de historia 152 queda
+NOT VERIFIED: el origen 152 certificado es su baseline con checksum, probado
+por separado. Otras rutas históricas mantienen su estado previo NOT
+VERIFIED/BLOCKED.
+
+### Migración de nómina 152→153
+
+`deployment/tests/upgrade-152-153-payroll.test.sh` pasó contra PostgreSQL
+temporal: comparó nóminas cerradas y conceptos antes/después, preservó líneas de
+bono y los snapshots `NULL` legados, ejecutó preflight/verify, comprobó runtime
+no propietario, RLS/FORCE RLS y aislamiento entre dos tenants, y repitió el
+migrador idempotentemente. No se alteraron SQL, preflight ni verify publicados.
+Se amplió la prueba de integridad para reconocer el checksum exacto de la
+migración 153 transaccional con restricciones additivas. Para un baseline
+canónico `baseline_vNNN`, `migrate.sh` valida identidad/checksum y no ejecuta el
+verify que presupone una fila de migración ejecutada; las rutas de migración
+real siguen ejecutando su verify.
+
+### Resultados
+
+| Validación | Resultado |
+| --- | --- |
+| Catálogo/digest e inventario | PASS; 295 archivos upgrade/preflight/verify; target 153 |
+| Baselines 140–152 → 153 | 13/13 PASS; preservación de datos, runtime/RLS e idempotencia |
+| Historical ledger 1/2 → 153 | PASS; verify-only y rechazo de versión futura cubiertos |
+| Historical ledger directo 152 → 153 | NOT VERIFIED; no se promociona por inferencia |
+| Instalación limpia / migrador vacío | PASS; baseline 153 y no-op verificados |
+| Migración 152→153 nómina/bonos/RLS | PASS |
+| Migration integrity / matrix | 11/11 PASS / PASS |
+| PostgreSQL completo / P0 / Financial E2E | 947 PASS / 0 FAIL / 0 SKIP; P0/E2E incluidos |
+| Backend completo | 987 PASS / 0 FAIL / 193 skips documentados (DB separado y Dart ausente) |
+| Frontend `verify:full` | PASS |
+| Typechecks/builds y deployment contract | PASS |
+| Database artifact builder / baseline gate | PASS; artefacto de componente temporal generado |
+| `package-release.sh` completo | BLOCKED por precondición de árbol limpio; no se autorizó commit |
+| `git diff --check` | PASS |
+
+El catálogo canónico es `database/algocredito_baseline_compatibility.json`; el
+reporte calculado es `deployment/reports/baseline-compatibility-evidence.json`.
+Las pruebas usan clusters PostgreSQL desechables; no se modificó una base
+persistentemente. Financial Core permanece PROTECTED. Esto no certifica
+READY FOR PRODUCTION ni un servidor activo.

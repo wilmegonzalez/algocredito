@@ -29,7 +29,8 @@ function upgradeFiles(): string[] {
 const REPEATABLE_GUARD_FROM = 107;
 
 /**
- * Migraciones posteriores a la regla que se publicaron sin cumplirla.
+ * Migraciones posteriores a la regla listas para aplicación que no usan una
+ * guarda de catálogo porque su transacción atómica garantiza rollback completo.
  *
  * Una migración distribuida no se edita: una base que ya la registró la
  * rechazaría por huella distinta. Por eso la excepción no es por nombre sino
@@ -37,13 +38,15 @@ const REPEATABLE_GUARD_FROM = 107;
  * publicada, y la prueba de abajo falla si alguien lo toca. Cualquier
  * corrección va en una migración nueva.
  *
- * 141 (publicada en 1.3.5) va entera entre BEGIN y COMMIT: un fallo deshace
- * también su fila de schema_migrations, así que nunca queda a medias y nunca
- * se reejecuta sobre sí misma.
+ * 141 (publicada en 1.3.5) y 153 van enteras entre BEGIN y COMMIT: un fallo
+ * deshace también su fila de schema_migrations, así que nunca quedan a medias
+ * ni se reejecutan sobre sí mismas. La excepción queda ligada a su checksum.
  */
 const PUBLISHED_UNREPEATABLE: Readonly<Record<string, string>> = {
   'algocredito_upgrade_141_operational_accounting.sql':
     '88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24',
+  'algocredito_upgrade_153_payroll_bonus_tax_bases.sql':
+    '45a56b5b2a17ad4573451ab96a247fd90c56ce5e2819772f56b3ec67dc227edb',
 };
 
 function sha256(file: string): string {

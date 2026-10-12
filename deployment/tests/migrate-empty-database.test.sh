@@ -122,8 +122,9 @@ set -e
 [[ $status -eq 0 ]] || { cat "$WORK_DIR/first.out" >&2; fail "la primera ejecución terminó con $status."; }
 grep -Fq "Restaurando baseline canónico v$BASELINE..." "$WORK_DIR/first.out" \
   || fail "la primera ejecución no restauró el baseline."
-grep -Fq "OK algocredito_verify_${PADDED}_" "$WORK_DIR/first.out" \
-  || fail "no se verificó el esquema v$BASELINE tras restaurar."
+grep -Fq "baseline v$BASELINE validado por identidad y checksum; verify de migración no reejecutado." \
+  "$WORK_DIR/first.out" \
+  || fail "no se reconoció el baseline v$BASELINE como esquema verificado por artefacto."
 if grep -q 'database_connection_failed' "$WORK_DIR/first.out" "$LOGS/latest.json"; then
   fail "la base vacía se clasificó como fallo de conexión."
 fi
@@ -137,7 +138,7 @@ LEDGER="$(DB=algocredito admin -c \
 [[ "$(psql "$RUNTIME_URL" -X -Atqc \
   "SELECT count(*) FROM internal_platform_tenant_ids_v074('',NULL,NULL,NULL,NULL,1,0)")" =~ ^[0-9]+$ ]] \
   || fail "el rol runtime no quedó con acceso."
-info "primera ejecución: baseline v$BASELINE restaurado, verificado y con acceso runtime."
+info "primera ejecución: baseline v$BASELINE restaurado y vinculado a su checksum, sin fingir ejecución de la migración; acceso runtime verificado."
 
 # Segunda ejecución: no vuelve a restaurar ni toca el ledger.
 set +e

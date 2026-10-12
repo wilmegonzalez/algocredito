@@ -113,7 +113,7 @@ run_migrate legacy --maintenance-window > "$WORK/legacy.log" 2>&1 \
 [[ "$(db_psql legacy -c "SELECT checksum IS NULL FROM schema_migrations WHERE version=1")" == t ]] \
   || fail 'v1 sin archivo recibió huella inventada'
 run_migrate legacy --verify-only > "$WORK/verify.log" 2>&1 \
-  || fail "verify-only v$LATEST falló"
+  || { tail -30 "$WORK/verify.log" >&2; fail "verify-only v$LATEST falló"; }
 echo "OK: v1 original a v$LATEST, ledger completo, huellas y verify-only."
 
 # Un ledger previo a la columna checksum también debe llegar sin errores.

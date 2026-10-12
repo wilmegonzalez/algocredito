@@ -110,6 +110,61 @@ test('el porcentaje sobre el bruto se calcula con el bruto ya cerrado', () => {
   assert.equal(minorToMoneyText(line!.amountMinor), '5000.00');
 });
 
+test('cada deducción configurable usa solo los ingresos seleccionados y conserva su base', () => {
+  const result = calculatePayrollItem({
+    baseSalary: '40000.00',
+    concepts: [
+      concept({
+        id: 'taxable-bonus', code: 'BONO_GRAVABLE', label: 'Bono gravable',
+        value: '0.00'
+      }),
+      concept({
+        id: 'income-tax', code: 'RETENCION', label: 'Retención',
+        kind: 'DEDUCTION', calculation: 'PERCENT_OF_BASE', value: '10',
+        baseIncludeEarningCodes: ['BASE_SALARY', 'BONO_GRAVABLE'], sortOrder: 20
+      }),
+      concept({
+        id: 'salary-only', code: 'DESCUENTO_SALARIO', label: 'Descuento salarial',
+        kind: 'DEDUCTION', calculation: 'PERCENT_OF_BASE', value: '5',
+        baseIncludeEarningCodes: ['BASE_SALARY'], sortOrder: 30
+      })
+    ],
+    manualLines: [
+      { conceptId: 'taxable-bonus', code: 'BONO_GRAVABLE', label: 'Bono gravable', kind: 'EARNING', amount: '10000.00' },
+      { code: 'BONO_EXENTO', label: 'Bono excluido', kind: 'EARNING', amount: '2000.00' }
+    ]
+  });
+
+  const tax = result.lines.find((line) => line.code === 'RETENCION')!;
+  const salaryOnly = result.lines.find((line) => line.code === 'DESCUENTO_SALARIO')!;
+  assert.equal(minorToMoneyText(result.grossMinor), '52000.00');
+  assert.equal(minorToMoneyText(tax.amountMinor), '5000.00');
+  assert.equal(tax.basisSnapshot?.mode, 'CUSTOM_EARNING_CODES');
+  assert.deepEqual(tax.basisSnapshot?.includedEarningCodes, ['BASE_SALARY', 'BONO_GRAVABLE']);
+  assert.equal(tax.basisSnapshot?.baseAfterCap, '50000.00');
+  assert.equal(minorToMoneyText(salaryOnly.amountMinor), '2000.00');
+  assert.equal(salaryOnly.basisSnapshot?.baseAfterCap, '40000.00');
+  assert.equal(result.netMinor, result.grossMinor - result.deductionsMinor);
+});
+
+test('una base null conserva la regla histórica y no incorpora bonos automáticamente', () => {
+  const result = calculatePayrollItem({
+    baseSalary: '40000.00',
+    concepts: [concept({
+      id: 'legacy-retention', code: 'RETENCION_LEGACY', label: 'Retención anterior',
+      kind: 'DEDUCTION', calculation: 'PERCENT_OF_BASE', value: '10',
+      baseIncludeEarningCodes: null
+    })],
+    manualLines: [
+      { code: 'BONO', label: 'Bono manual', kind: 'EARNING', amount: '10000.00' }
+    ]
+  });
+  const deduction = result.lines.find((line) => line.code === 'RETENCION_LEGACY')!;
+  assert.equal(minorToMoneyText(deduction.amountMinor), '4000.00');
+  assert.equal(deduction.basisSnapshot?.mode, 'LEGACY');
+  assert.equal(deduction.basisSnapshot?.baseAfterCap, '40000.00');
+});
+
 test('el tope del concepto corta el importe', () => {
   // Muchas cotizaciones dejan de aplicarse pasado cierto salario.
   const result = calculatePayrollItem({

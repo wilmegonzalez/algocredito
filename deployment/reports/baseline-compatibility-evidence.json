@@ -1,28 +1,28 @@
 {
-  "audit": "AUDIT 16.3 / PR16-10",
-  "assessedAt": "2026-10-11",
+  "audit": "AUDIT 16.3 / PR16-10 — schema 153 compatibility refresh",
+  "assessedAt": "2026-10-12",
   "verdict": "RESOLVED within development scope",
   "productionReadiness": "NO-GO unchanged; not READY FOR PRODUCTION",
   "baseline": {
-    "productVersion": "1.3.19",
-    "schema": 152,
-    "commit": "43a17b399fb0cd71be1617f0166eaaf4b2d770c4",
-    "workingTree": "Dirty before task; concurrent changes preserved",
-    "persistentDatabaseSchema": "Not inspected",
+    "productVersion": "1.3.22",
+    "schema": 153,
+    "commit": "fb5d4e9fcfda8127badfb34143cc5eead60608cb",
+    "workingTree": "Dirty from this requested task; no commit created",
+    "persistentDatabaseSchema": "Not queried; no persistent database credentials configured",
     "productionDatabase": "Not accessed"
   },
   "target": {
-    "baselineVersion": 152,
-    "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
-    "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+    "baselineVersion": 153,
+    "schemaSha256": "8b7a5c6b1c2621bd9c6d95cd8f07eff6cf2b5f522554650fe2352fabe6a45051",
+    "dataSha256": "48536609460fbb099fb2ef1e6068140da6b6b5b0a972caf4e94810701664faea"
   },
-  "migrationInventorySha256": "b859e94d49d7f20087aed828e85deb77fc3b09f596b22ec27fa55ae17191aa4d",
+  "migrationInventorySha256": "355f6cd10ac2a7189787739161f7916091603cb430be2ff276940662a6624eb6",
   "compatibilityMatrix": {
     "formatVersion": 1,
     "target": {
-      "baselineVersion": 152,
-      "schemaSha256": "c6d53475a5c4fbe548c69ba9780b48892e2c481e5d16cd99f2c91c40e3f9da8e",
-      "dataSha256": "7b99203824c5fc63c7500aa82a4c3bbe40aa61c95a9646ca43a10cb0e2a9992b"
+      "baselineVersion": 153,
+      "schemaSha256": "8b7a5c6b1c2621bd9c6d95cd8f07eff6cf2b5f522554650fe2352fabe6a45051",
+      "dataSha256": "48536609460fbb099fb2ef1e6068140da6b6b5b0a972caf4e94810701664faea"
     },
     "baselines": [
       {
@@ -34,7 +34,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -48,7 +48,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -62,7 +62,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -76,7 +76,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -90,7 +90,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -104,7 +104,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -118,7 +118,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -132,7 +132,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -146,7 +146,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -160,7 +160,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -174,7 +174,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -188,7 +188,7 @@
         "originalChecksumVerified": false,
         "canonicalFingerprintAvailable": false,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No semantic/upgrade evidence for this baseline",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -202,7 +202,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -216,7 +216,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -230,7 +230,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -244,7 +244,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -258,7 +258,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -272,7 +272,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -286,7 +286,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -300,7 +300,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -314,7 +314,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -328,7 +328,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -342,7 +342,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -356,7 +356,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -370,7 +370,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -384,7 +384,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -398,7 +398,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -412,7 +412,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -426,7 +426,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -440,7 +440,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -454,7 +454,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -468,7 +468,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -482,7 +482,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -496,7 +496,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -510,7 +510,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -524,7 +524,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -538,7 +538,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -552,7 +552,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -566,7 +566,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -580,7 +580,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -594,7 +594,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -608,7 +608,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -622,7 +622,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "No upgrade evidence recorded for this target",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -636,7 +636,7 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "NOT VERIFIED",
-        "target": 152,
+        "target": 153,
         "supported": "BLOCKED",
         "reason": "Current regenerator cannot reproduce canonical original; original required, upgrade not certified",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
@@ -650,9 +650,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -664,9 +664,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -678,9 +678,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -692,9 +692,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -706,9 +706,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -720,9 +720,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -734,9 +734,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -748,9 +748,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -762,9 +762,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -776,9 +776,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -790,9 +790,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -804,9 +804,9 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       },
       {
@@ -818,16 +818,30 @@
         "originalChecksumVerified": true,
         "canonicalFingerprintAvailable": true,
         "upgradeTested": "PASS",
-        "target": 152,
+        "target": 153,
         "supported": "SUPPORTED",
-        "reason": "Official migrate.sh to target passed with two synthetic tenants, preserved client data, nonowner runtime/RLS and idempotent repeat",
+        "reason": "Official migrate.sh to schema 153 passed from the verified baseline with two synthetic tenants, preserved data, runtime nonowner/RLS and idempotent repeat.",
+        "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
+      },
+      {
+        "schema": 153,
+        "baseline": "algocredito_baseline_v153.backup",
+        "reproducible": "REPRODUCIBLE",
+        "originalRequired": false,
+        "artifactAvailable": true,
+        "originalChecksumVerified": true,
+        "canonicalFingerprintAvailable": true,
+        "upgradeTested": "PASS",
+        "target": 153,
+        "supported": "SUPPORTED",
+        "reason": "Canonical v153 baseline restored in a fresh PostgreSQL cluster; official migrate.sh verified no-change behavior, checksum identity and runtime access.",
         "limitation": "Artifact restoration requires verified original or validated reconstruction; existing installations use canonical ledger identity, not an archived dump"
       }
     ],
     "historyRoutes": {
       "1": "PASS",
       "2": "PASS",
-      "152": "PASS"
+      "153": "PASS"
     },
     "freshInstall": "PASS"
   },
@@ -1227,6 +1241,185 @@
     }
   ],
   "checks": {
+    "baselineCompatibility": {
+      "status": "PASS",
+      "certifiedBaselines": [
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152
+      ],
+      "blockedOtherHistoricalRoutes": true
+    },
+    "migrationIntegrity": {
+      "status": "PASS",
+      "passed": 11
+    },
+    "migrationMatrix": {
+      "status": "PASS"
+    },
+    "freshInstall": {
+      "status": "PASS",
+      "schema": 153
+    },
+    "upgrade": {
+      "status": "PASS",
+      "source": 152,
+      "target": 153,
+      "test": "deployment/tests/upgrade-152-153-payroll.test.sh"
+    },
+    "historicalUpgrades": {
+      "status": "PASS",
+      "sources": [
+        1,
+        2
+      ],
+      "target": 153,
+      "directHistory152": "NOT VERIFIED"
+    },
+    "postgresqlFull": {
+      "status": "PASS",
+      "passed": 947,
+      "failed": 0,
+      "skipped": 0,
+      "financialP0AndE2E": "included"
+    },
+    "backendFull": {
+      "status": "PASS",
+      "passed": 987,
+      "failed": 0,
+      "skipped": 193,
+      "skipReason": "PostgreSQL integration tests run in the complete PostgreSQL suite; Dart/mobile test project is absent"
+    },
+    "frontendVerifyFull": {
+      "status": "PASS"
+    },
+    "backendTypecheckAndBuild": {
+      "status": "PASS"
+    },
+    "frontendTypechecksAndProductionBuild": {
+      "status": "PASS"
+    },
+    "deploymentContract": {
+      "status": "PASS"
+    },
+    "officialDatabaseArtifactBuilder": {
+      "status": "PASS",
+      "artifact": "temporary database component artifact generated; compatibility gate passed"
+    },
+    "packageRelease": {
+      "status": "BLOCKED",
+      "reason": "Official precondition rejected the dirty working tree; no commit authorized"
+    },
+    "gitDiffCheck": {
+      "status": "PASS"
+    }
+  },
+  "financialCore": {
+    "status": "PROTECTED",
+    "semanticsModified": false,
+    "existingDomainSourcesTestsMigrationsFingerprintsRuntimePrivilegesChangedFromEntry": [],
+    "persistentDatabasesModified": false,
+    "newMigrations": false
+  },
+  "limits": [
+    "Original availability verified in this local checkout only; ignored archives need separate custody/distribution",
+    "Checksums establish integrity against repository metadata, not an external signature",
+    "Other historical routes default to NOT VERIFIED/BLOCKED, not a claim of migration incompatibility",
+    "Runtime/RLS evidence uses synthetic tenants; data-preservation comparison covers the seeded client row, supplemented by existing migration and snapshot/restore tests",
+    "systemctl is simulated for migrator preconditions; no Debian/production deployment executed",
+    "No historic financial repairs, backfills or reconstructed originals were published"
+  ],
+  "existingFilesChangedByTask": [
+    "backend/docs/PRODUCTION_READINESS_AUDIT.md",
+    "backend/test/migration-integrity.test.ts",
+    "backend/test/payroll-calculation.test.ts",
+    "database/algocredito_baseline_compatibility.json",
+    "deployment/reports/baseline-compatibility-evidence.json",
+    "deployment/scripts/migrate.sh",
+    "deployment/tests/fresh-install.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/upgrade-152-153-payroll.test.sh",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md"
+  ],
+  "schema153Certification": {
+    "productVersion": "1.3.22",
+    "repositorySchema": 153,
+    "serverSchema": "not queried; no persistent database credentials were configured",
+    "previousRecordedSchema": 152,
+    "rootCause": "The prior evidence was bound to target 152 and the SQL inventory digest before migration 153 added its upgrade, preflight and verify files.",
+    "targetFingerprints": {
+      "baselineVersion": 153,
+      "schemaSha256": "8b7a5c6b1c2621bd9c6d95cd8f07eff6cf2b5f522554650fe2352fabe6a45051",
+      "dataSha256": "48536609460fbb099fb2ef1e6068140da6b6b5b0a972caf4e94810701664faea"
+    },
+    "migrationInventorySha256": "355f6cd10ac2a7189787739161f7916091603cb430be2ff276940662a6624eb6",
+    "certifiedRoutes": {
+      "originalOrReproducibleBaselinesTo153": [
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152
+      ],
+      "historicalLedgersTo153": [
+        1,
+        2
+      ],
+      "currentBaselineNoChange153": 153,
+      "freshInstall": "PASS",
+      "directHistoricalLedger152": "NOT VERIFIED; the certified 152 source is the canonical baseline route"
+    },
+    "payrollMigration153": {
+      "result": "PASS",
+      "test": "deployment/tests/upgrade-152-153-payroll.test.sh",
+      "preserved": "closed payroll rows, earning concepts, bonus lines, legacy NULL basis snapshots",
+      "checks": [
+        "migration preflight/verify",
+        "runtime nonowner",
+        "RLS and FORCE RLS",
+        "cross-tenant isolation",
+        "idempotent repeat"
+      ]
+    },
+    "tests": {
+      "baselineCompatibility": "PASS; original/reproducible baselines 140-152; negative routes rejected before writes",
+      "migrationIntegrity": "PASS 11/11",
+      "migrationMatrix": "PASS",
+      "freshInstall": "PASS",
+      "upgrade152To153": "PASS",
+      "historicalUpgrade001Current": "PASS; v1 and v2 to 153, including verify-only and future-version rejection",
+      "postgresqlComplete": "PASS 947/947, 0 failures, 0 skips; P0/Financial E2E included",
+      "backendComplete": "PASS 987 passed, 0 failed, 193 documented skips (DB cases run in PostgreSQL suite; Dart project absent)",
+      "frontendVerifyFull": "PASS",
+      "backendTypecheckAndBuild": "PASS",
+      "deploymentContract": "PASS",
+      "officialDatabaseArtifactBuilder": "PASS; baseline compatibility gate accepted evidence and database component artifact generated",
+      "fullPackageRelease": "BLOCKED by official clean-working-tree precondition; no commit was authorized",
+      "gitDiffCheck": "PASS"
+    },
+    "scope": "Disposable PostgreSQL only; no persistent/local server database modified; no commit, push, tag or deploy. This certification is not READY FOR PRODUCTION."
+  },
+  "priorTarget152Checks": {
     "compatibilityUnit": {
       "status": "PASS",
       "passed": 11
@@ -1492,33 +1685,5 @@
       "status": "DEFERRED",
       "notExecuted": true
     }
-  },
-  "financialCore": {
-    "status": "PROTECTED",
-    "semanticsModified": false,
-    "existingDomainSourcesTestsMigrationsFingerprintsRuntimePrivilegesChangedFromEntry": [],
-    "persistentDatabasesModified": false,
-    "newMigrations": false
-  },
-  "limits": [
-    "Original availability verified in this local checkout only; ignored archives need separate custody/distribution",
-    "Checksums establish integrity against repository metadata, not an external signature",
-    "Other historical routes default to NOT VERIFIED/BLOCKED, not a claim of migration incompatibility",
-    "Runtime/RLS evidence uses synthetic tenants; data-preservation comparison covers the seeded client row, supplemented by existing migration and snapshot/restore tests",
-    "systemctl is simulated for migrator preconditions; no Debian/production deployment executed",
-    "No historic financial repairs, backfills or reconstructed originals were published"
-  ],
-  "existingFilesChangedByTask": [
-    "backend/docs/PRODUCTION_READINESS_AUDIT.md",
-    "database/README.md",
-    "deployment/README.md",
-    "deployment/scripts/build-artifact.sh",
-    "deployment/scripts/migrate.sh",
-    "deployment/tests/build-artifact.test.sh",
-    "deployment/tests/upgrade-001-current.test.sh",
-    "docs/DECISIONS.md",
-    "docs/INVARIANTS.md",
-    "docs/PROJECT_STATE.md",
-    "docs/TESTING.md"
-  ]
+  }
 }
