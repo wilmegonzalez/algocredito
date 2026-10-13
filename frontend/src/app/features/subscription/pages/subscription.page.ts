@@ -2,7 +2,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { money } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ChangeDetectorRef, Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, ElementRef, inject, Injector, OnInit, ViewChild } from '@angular/core';
 import { finalize, forkJoin, of, switchMap } from 'rxjs';
 import {
   LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
@@ -44,6 +44,7 @@ export class SubscriptionPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly confirmation = inject(ConfirmationService);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
   readonly icons = { Check, CreditCard, CircleGauge, ShieldCheck, Sparkles, Lock };
   loading = true;
   subscription: SubscriptionDetails | null = null;
@@ -97,7 +98,7 @@ export class SubscriptionPage implements OnInit {
 
   get canSelectPaidPlan(): boolean {
     const billing = this.algoBackBilling;
-    if (this.internalAccess || !billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
+    if (!this.canManageSubscription || this.internalAccess || !billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
     if (!billing.subscriptionLinked) {
       return billing.provisioningStatus === 'TENANT_CREATED' && billing.freshness === 'ABSENT';
     }
@@ -109,15 +110,20 @@ export class SubscriptionPage implements OnInit {
 
   get planSelectionMessage(): string {
     const billing = this.algoBackBilling;
+    if (!this.canManageSubscription) return 'No tienes permisos para administrar la suscripción.';
     if (this.paymentMethodAvailability === 'NONE') {
-      return 'Agrega un método de pago antes de elegir un plan.';
+      return 'Para contratar un plan, primero debes registrar una tarjeta.';
     }
     if (this.paymentMethodAvailability === 'UNKNOWN') {
-      return 'Consulta con AlgoBack si tienes un método de pago activo y vigente antes de elegir un plan.';
+      return 'Comprobando tus métodos de pago...';
     }
+    if (this.paymentMethodAvailability === 'ERROR') return 'No pudimos comprobar tus métodos de pago.';
+    if (this.paymentMethodAvailability === 'INELIGIBLE') return 'Tu tarjeta no está disponible para contratar. Agrega otra tarjeta de pago.';
+    if (this.paymentMethodAvailability === 'UNVERIFIED') return 'Tu tarjeta no está verificada. Registra una tarjeta mediante la verificación bancaria.';
+    if (this.paymentMethodAvailability === 'UNCONFIRMED') return 'Todavía no pudimos confirmar una tarjeta verificada y disponible para contratar.';
     if (!billing) return 'La información de facturación no está disponible.';
     if (!billing.subscriptionLinked && billing.provisioningStatus !== 'TENANT_CREATED') {
-      return 'La cuenta todavía no termina de vincularse con AlgoBack.';
+      return 'La configuración de tu cuenta todavía no está completa.';
     }
     if (billing.subscriptionLinked && billing.freshness !== 'FRESH') {
       return 'Actualiza el estado de la suscripción antes de elegir un plan.';
@@ -134,18 +140,23 @@ export class SubscriptionPage implements OnInit {
   }
 
   get showPaymentMethodPlanAction(): boolean {
-    return !this.internalAccess && !this.canSelectPaidPlan && this.paymentMethodAvailability !== 'AVAILABLE';
+    return this.canManageSubscription && !this.internalAccess && !this.canSelectPaidPlan
+      && !['AVAILABLE','UNKNOWN'].includes(this.paymentMethodAvailability);
   }
 
   get paymentMethodPlanActionLabel(): string {
-    if (this.paymentMethodAvailability === 'NONE') return 'Agregar método de pago para contratar';
-    if (this.paymentMethodAvailability === 'UNKNOWN') return 'Revisar método de pago';
-    return 'Administrar tarjetas';
+    return ['ERROR','UNCONFIRMED'].includes(this.paymentMethodAvailability) ? 'Reintentar' : 'Agregar tarjeta';
   }
 
   /** Lleva al usuario a los planes sin cambiar la ruta actual de Angular. */
   scrollToPlans(): void {
-    this.plansHeading?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Closing the dialog restores its trigger's focus during destruction.
+    // Navigate after rendering so that restoration cannot override the target.
+    afterNextRender(()=>{
+      const heading = this.plansHeading?.nativeElement;
+      heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      heading?.focus({preventScroll:true});
+    },{injector:this.injector});
   }
 
   get subscriptionStatusDisplay(): string {
@@ -159,10 +170,22 @@ export class SubscriptionPage implements OnInit {
     this.cdr.detectChanges();
   }
 
-  openPaymentMethods(): void {
+  async openPaymentMethods(add = false): Promise<void> {
     // A modal inside a closed native details element is hidden by its ancestor.
     if (this.paymentDisclosure) this.paymentDisclosure.nativeElement.open = true;
-    void this.paymentMethodsComponent?.open();
+    await this.paymentMethodsComponent?.open();
+    if (add && this.paymentMethodsComponent?.state === 'list' && !this.paymentMethodsComponent.error) {
+      await this.paymentMethodsComponent.showAddForm();
+    }
+  }
+
+  retryPaymentMethodCheck(): void {
+    if (this.canManageSubscription) void this.paymentMethodsComponent?.precheckActivePaymentMethod();
+  }
+
+  paymentMethodPlanAction(): void {
+    if (['ERROR','UNCONFIRMED'].includes(this.paymentMethodAvailability)) this.retryPaymentMethodCheck();
+    else void this.openPaymentMethods(true);
   }
 
   /** Actualiza solo la proyección de facturación y mantiene abierto el modal de tarjetas. */
@@ -345,10 +368,10 @@ export class SubscriptionPage implements OnInit {
       message: `Cambiarás a ${plan.name} con ciclo ${
         this.billingCycle === 'YEARLY' ? 'anual' : 'mensual'
       }.`,
-      detail: 'AlgoBack confirmará el cambio antes de ampliar o reducir tus límites.',
+      detail: 'El cambio se confirmará antes de actualizar tu suscripción.',
       confirmLabel: 'Confirmar cambio'
     });
-    if (!confirmed) return;
+    if (!confirmed || this.billingBusy) return;
     this.billingBusy = true;
     this.cdr.detectChanges();
     let availability: PaymentMethodAvailability = 'UNKNOWN';
@@ -360,8 +383,8 @@ export class SubscriptionPage implements OnInit {
     }
     if (availability !== 'AVAILABLE') {
       const message = availability === 'NONE'
-        ? 'Agrega un método de pago antes de elegir un plan.'
-        : 'No pudimos confirmar el método de pago con AlgoBack. Vuelve a consultarlo.';
+        ? 'Para contratar un plan, primero debes registrar una tarjeta.'
+        : this.planSelectionMessage;
       this.toast.info(message);
       return;
     }

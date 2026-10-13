@@ -10,6 +10,7 @@ import {
   LucideTrash2 as Trash, LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { currencySymbol, money } from '../../../shared/format/number-format';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
@@ -38,7 +39,7 @@ const MAX_CONFIRMATION_READS = 3;
 @Component({
   selector: 'app-algoback-payment-methods',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
   templateUrl: './algoback-payment-methods.component.html',
   styleUrl: './algoback-payment-methods.component.scss'
 })
@@ -50,7 +51,11 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
 
   @Input({ required: true }) billing!: AlgoBackBillingOverview;
+  @Input() canContinueToPlans = false;
+  @Input() autoCheckPaymentMethods = false;
+  @Input() canManagePaymentMethods = true;
   @Output() readonly billingChanged = new EventEmitter<void>();
+  @Output() readonly plansRequested = new EventEmitter<void>();
   @Output() readonly paymentMethodAvailabilityChange =
     new EventEmitter<PaymentMethodAvailability>();
 
@@ -58,6 +63,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   methods: AlgoBackPaymentMethod[] = [];
   private displayedMethods: MaskedPaymentMethod[] = [];
   private hasListedMethods = false;
+  private availabilitySequence = 0;
+  private availabilityCheck: Promise<PaymentMethodAvailability> | null = null;
+  checkingPaymentMethods = false;
+  paymentCheckFailed = false;
   history: AlgoBackPaymentHistory | null = null;
   modalOpen = false;
   state: ModalState = 'list';
@@ -65,6 +74,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   error = '';
   success = '';
   deleteBlockedByUse = false;
+  blockedDeletionId: number | null = null;
   sid = '';
   threeDsStep: ThreeDsStep | null = null;
   frameUrl: SafeResourceUrl | null = null;
@@ -88,7 +98,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   cvc = '';
   cardholderName = '';
 
-  ngOnInit(): void { this.loadHistory(); }
+  ngOnInit(): void {
+    this.loadHistory();
+    if (this.autoCheckPaymentMethods && this.canManagePaymentMethods) void this.precheckActivePaymentMethod();
+  }
 
   ngOnDestroy(): void {
     this.destroyed = true;
@@ -96,7 +109,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async open(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || !this.canManagePaymentMethods) return;
+    this.availabilitySequence++;
     this.modalOpen = true;
     this.verificationConfirmed = false;
     this.defaultAttempted = false;
@@ -105,6 +119,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.error = '';
     this.success = '';
     this.deleteBlockedByUse = false;
+    this.blockedDeletionId = null;
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     await this.startSession('elegir_tarjeta');
     if (!this.error && this.state === 'list') this.billingChanged.emit();
@@ -115,8 +130,19 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.cleanupSensitiveState();
   }
 
+  get registeredCardLabel(): string {
+    const method = this.displayedMethods.find(item => item.id === this.newMethodId);
+    return method ? `${this.brandLabel(method.brand)} •••• ${method.last4}` : '';
+  }
+
+  continueToPlans(): void {
+    if (this.state !== 'approved' || !this.canContinueToPlans || this.billing.subscriptionLinked) return;
+    this.close();
+    this.plansRequested.emit();
+  }
+
   async showAddForm(): Promise<void> {
-    if (this.busy || this.verificationConfirmed) return;
+    if (this.busy || this.verificationConfirmed || !this.canManagePaymentMethods) return;
     // Open the form immediately; submit remains blocked until the fresh
     // direct-to-AlgoBack session is ready. The method list was already
     // loaded when the modal opened, so fetching it again here only delayed the
@@ -133,9 +159,18 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   /** Consulta una sesión nueva justo antes de contratar; la lectura solo gobierna la UX. */
-  async precheckActivePaymentMethod(): Promise<PaymentMethodAvailability> {
-    if (this.busy || this.modalOpen || this.destroyed) return 'UNKNOWN';
+  precheckActivePaymentMethod(): Promise<PaymentMethodAvailability> {
+    if (this.availabilityCheck) return this.availabilityCheck;
+    if (this.busy || this.modalOpen || this.destroyed || !this.canManagePaymentMethods) return Promise.resolve('UNKNOWN');
+    this.availabilityCheck=this.checkActivePaymentMethod().finally(()=>{this.availabilityCheck=null;});
+    return this.availabilityCheck;
+  }
+
+  private async checkActivePaymentMethod(): Promise<PaymentMethodAvailability> {
+    this.availabilitySequence++;
     this.busy = true;
+    this.checkingPaymentMethods = true;
+    this.paymentCheckFailed = false;
     this.error = '';
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     try {
@@ -147,14 +182,18 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       if (this.destroyed) return 'UNKNOWN';
       this.methods = methods;
       this.rememberMethodsForDisplay(methods);
-      return this.emitPaymentMethodAvailability();
+      return await this.emitPaymentMethodAvailability();
     } catch {
-      this.paymentMethodAvailabilityChange.emit('UNKNOWN');
-      return 'UNKNOWN';
+      if (!this.destroyed) {
+        this.paymentCheckFailed = true;
+        this.paymentMethodAvailabilityChange.emit('ERROR');
+      }
+      return 'ERROR';
     } finally {
       this.remote.clear();
       this.methods = [];
       this.busy = false;
+      this.checkingPaymentMethods = false;
       this.safeDetectChanges();
     }
   }
@@ -174,7 +213,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   get registeredPaymentMethodsSummary(): string {
-    if (!this.hasListedMethods) return 'Consulta AlgoBack para ver métodos registrados.';
+    if (this.checkingPaymentMethods && !this.hasListedMethods) return 'Comprobando tus métodos de pago...';
+    if (this.paymentCheckFailed && !this.hasListedMethods) return 'No pudimos comprobar tus métodos de pago.';
+    if (!this.hasListedMethods) return 'Métodos de pago todavía no consultados.';
     if (this.displayedMethods.length === 0) return 'Sin métodos activos registrados.';
     return this.displayedMethods.map(method =>
       `${this.brandLabel(method.brand)} •••• ${method.last4}${this.maskedMethodStatusLabel(method)}`
@@ -188,6 +229,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   methodStatusLabel(method: AlgoBackPaymentMethod): string {
     if (method.isActive === false) return 'Inactiva';
+    if (method.isVerified === false) return 'Sin verificar';
     return method.isDefault ? 'Predeterminada' : 'Activa';
   }
 
@@ -231,7 +273,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async makeDefault(method: AlgoBackPaymentMethod): Promise<void> {
-    if (this.busy || method.isDefault) return;
+    if (this.busy || method.isDefault || method.isActive === false || method.isVerified !== true
+      || !this.canManagePaymentMethods || !this.methods.some(item=>item.id===method.id)) return;
     this.busy = true;
     this.error = '';
     try {
@@ -246,11 +289,12 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async deletePaymentMethod(method: AlgoBackPaymentMethod): Promise<void> {
-    if (this.busy || !this.modalOpen || this.destroyed) return;
+    if (this.busy || !this.modalOpen || this.destroyed || !this.canManagePaymentMethods
+      || this.blockedDeletionId===method.id || !this.methods.some(item=>item.id===method.id)) return;
     const confirmed = await this.confirmation.ask({
       title: 'Eliminar método de pago',
       message: `Se eliminará la tarjeta ${this.brandLabel(method.brand)} terminada en ${method.last4}.`,
-      detail: 'AlgoBack verificará si puede retirarla y actualizará la tarjeta recurrente si corresponde.',
+      detail: 'La eliminación debe confirmarse antes de actualizar tus métodos de pago.',
       confirmLabel: 'Eliminar tarjeta', cancelLabel: 'Conservar tarjeta', tone: 'danger'
     });
     if (!confirmed || this.destroyed || !this.modalOpen || this.busy) return;
@@ -276,6 +320,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
       this.billingChanged.emit();
     } catch (error) {
+      if(error instanceof AlgoBackPaymentApiError && ['TARJETA_EN_USO','COBRO_EN_CURSO'].includes(error.code)) {
+        this.blockedDeletionId=method.id;
+      }
       this.fail(error);
     } finally {
       this.clearExpiryTimer();
@@ -353,12 +400,29 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (!this.isCurrentFlow(generation)) return;
     this.methods = methods;
     this.rememberMethodsForDisplay(this.methods);
-    this.emitPaymentMethodAvailability();
+    void this.emitPaymentMethodAvailability();
   }
 
-  private emitPaymentMethodAvailability(): PaymentMethodAvailability {
-    const availability = paymentMethodAvailability(this.methods);
+  private async emitPaymentMethodAvailability(): Promise<PaymentMethodAvailability> {
+    const methods=[...this.methods];
+    const sequence=++this.availabilitySequence;
+    this.checkingPaymentMethods=true;
+    this.paymentCheckFailed=false;
+    this.paymentMethodAvailabilityChange.emit('UNKNOWN');
+    let availability:PaymentMethodAvailability='ERROR';
+    try {
+      if (methods.length===0) availability='NONE';
+      else {
+        const billing=await firstValueFrom(this.api.billing(true));
+        availability=paymentMethodAvailability(methods,
+          billing.authority==='ALGOBACK'?billing.paymentMethodCheck:undefined);
+      }
+    } catch { /* Approval of a card is not undone by an eligibility read failure. */ }
+    if (this.destroyed || sequence!==this.availabilitySequence) return 'UNKNOWN';
+    this.checkingPaymentMethods=false;
+    this.paymentCheckFailed=availability==='ERROR';
     this.paymentMethodAvailabilityChange.emit(availability);
+    this.safeDetectChanges();
     return availability;
   }
 
@@ -592,11 +656,17 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       return;
     }
     const code = error instanceof AlgoBackPaymentApiError ? error.code : 'UNEXPECTED';
-    this.error = error instanceof AlgoBackPaymentApiError && error.providerMessage
+    this.availabilitySequence++;
+    this.checkingPaymentMethods=false;
+    this.paymentCheckFailed=true;
+    this.error = code==='TARJETA_EN_USO' ? 'Esta tarjeta está vinculada a tu suscripción y no puede eliminarse mientras siga en uso.'
+      : code==='COBRO_EN_CURSO' ? 'Esta tarjeta tiene un cobro en proceso. Espera a que termine antes de eliminarla.'
+      : code==='RECURRENTE_DE_OTRAS_EMPRESAS' ? 'Esta tarjeta sigue vinculada a otra suscripción y no puede eliminarse.'
+      : error instanceof AlgoBackPaymentApiError && error.providerMessage
       ? error.providerMessage : paymentErrorMessage(code);
     this.success = '';
     this.deleteBlockedByUse = code === 'TARJETA_EN_USO';
-    this.paymentMethodAvailabilityChange.emit('UNKNOWN');
+    this.paymentMethodAvailabilityChange.emit('ERROR');
     if (terminalThreeDs || code === 'SESSION_EXPIRED') {
       this.stopPolling(); this.clearExpiryTimer(); this.clearFrame(); this.remote.clear();
       this.state = code === 'SESSION_EXPIRED' ? 'expired' : 'error';
@@ -667,8 +737,8 @@ function paymentErrorMessage(code: string): string {
     PROVIDER_UNAVAILABLE: 'El servicio de tarjetas no está disponible temporalmente.',
     REQUEST_TIMEOUT: 'La verificación tardó demasiado. Revisa el estado antes de reintentar.',
     NETWORK_ERROR: 'No fue posible conectar con el servicio de tarjetas.',
-    IFRAME_ORIGIN_REJECTED: 'La página 3DS recibida no pertenece al origen autorizado.',
-    MODAL_ROUTE_INVALID: 'La dirección de pagos devolvió la página web en vez del servicio de tarjetas. Verifica con AlgoBack el origen y la ruta del API de pagos.',
+    IFRAME_ORIGIN_REJECTED: 'No fue posible iniciar la verificación bancaria. Inténtalo nuevamente.',
+    MODAL_ROUTE_INVALID: 'El servicio de tarjetas no está disponible. Inténtalo nuevamente más tarde.',
     RESPONSE_INVALID: 'No fue posible completar la verificación. Inténtalo nuevamente.',
     METHOD_INVALID: 'No pudimos confirmar el registro de la tarjeta. Consulta los métodos antes de reintentar.'
   };

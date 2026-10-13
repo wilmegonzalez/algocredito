@@ -239,8 +239,12 @@ pendiente impide crear otro. Renovaciones y e-CF quedan en AlgoBack.
 Según la respuesta oficial de AlgoBack del 2026-10-02, antes de contratar la
 interfaz crea una payment-session nueva con `proposito: elegir_tarjeta` y el
 navegador consulta directamente `GET /pago-externo/metodos-pago`. Ese GET solo
-devuelve tarjetas activas y no incluye vencimiento ni recencia; una lista no
-vacía permite continuar la UX. Antes de crear una suscripción, el backend hace
+devuelve tarjetas activas y no permite determinar por sí solo vigencia o
+aptitud. Por la regla comercial aprobada de selección automática, la UX exige
+verificación explícita de #13 e ID coincidente con aptitud fresca de #21. Una
+lista no vacía o el flag predeterminada ya no habilitan por sí solos. Al entrar
+se consulta automáticamente; errores y metadata insuficiente mantienen la
+selección bloqueada con reintento. Antes de crear o cambiar una suscripción, el backend hace
 la consulta firmada `GET /api/w/clientes/:tenant_id/metodo-pago` y solo envía
 `POST /api/w/suscripciones` cuando `apta_para_cobro` es verdadero. AlgoBack
 selecciona la predeterminada o, si no hay, la tarjeta activa más reciente, y
@@ -265,6 +269,14 @@ no se simula una eliminación local. La misma sesión puede listar métodos y
 marcar la predeterminada según el contrato. Los métodos del tenant son
 distintos de `tarjeta_recurrente` en suscripción; este último viene de
 `GET /api/w/suscripciones/:id`.
+
+La verificación server-side, la vinculación por ID de la tarjeta de renovación,
+sus dependencias y la sustitución atómica requieren un contrato verificable
+del proveedor. #21 actual no informa verificación; #4 solo expone una máscara
+y #17 cambia predeterminada. No se infiere una sustitución ni se certifican
+esas garantías mediante simuladores. La eliminación conserva la sesión
+eliminar_tarjeta y el DELETE remoto; un rechazo de uso bloquea en UI solo el
+ID rechazado. No se representa ese bloqueo visual como enforcement backend.
 
 ## D-020 Plan interno FULL solo como suscripción remota
 

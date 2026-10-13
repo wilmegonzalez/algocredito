@@ -1,6 +1,54 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-12**
+**Última actualización: 2026-10-13**
+
+## Selección automática de planes y tarjetas — parcial
+
+Producto detectado 1.3.25/schema 153; se preserva el pulido previo sin commit.
+Suscripciones consulta automáticamente métodos, exige verificación explícita
+de la lista y aptitud fresca de la tarjeta seleccionada por #21. Errores,
+metadata insuficiente y tarjetas no aptas mantienen selección protegida;
+Reintentar vuelve a leer, sin registro/cargo. Backend reutiliza la guarda #21
+antes de alta y cambio de plan. Lectura opcional en billing añade solo
+chargeable/methodId, con tenant de sesión y sin persistir esa respuesta.
+
+El rechazo de eliminación conserva los métodos y bloquea solo el ID rechazado
+en UI; #22 sigue siendo autoridad externa. Marcar predeterminada no se presenta
+como cambio de vínculo. Estado PARTIALLY COMPLETED: #21 no prueba verificación
+server-side, #4 no identifica por ID la tarjeta vinculada y no hay contrato
+verificable de sustitución. El usuario confirmó que no posee más documentación.
+No se certifica enforcement remoto de titularidad/dependencias/cobros pendientes
+ni atomicidad del proveedor; no se simulan esas garantías.
+
+Financial Core sin cambio semántico; sin versión, migración, base persistente,
+permisos/RLS, Nginx/CSP/CORS, commit/push/tag/deploy. Alcance y evidencia en
+TESTING y backend/docs/ALGOBACK_BILLING_P3.md, selección automática y protección
+de tarjetas. La validación local no declara READY FOR PRODUCTION.
+
+Resultados finales: frontend focal130/130 y completo1291/1291; backend987
+PASS/0 FAIL/193 omisiones explicadas; PostgreSQL completo950/950 sin omisiones.
+Billing E2E38/38 en Chrome, WebKit escritorio/móvil y Firefox; PG billing13/13
+en cada entorno efímero. Tipos, arquitectura, builds y diff PASS. Estos verdes
+locales no cierran verificación server-side, sustitución ni enforcement del
+proveedor; PARTIALLY COMPLETED permanece.
+
+## Presentación del registro de tarjetas
+
+Producto detectado 1.3.25/schema 153, entrada limpia 1672311. Se reutiliza el
+registro existente: progreso y confirmación compactos, tarjeta enmascarada,
+Listo y acceso a planes únicamente para cuentas elegibles sin suscripción
+vinculada. Elegir plan navega y mueve el foco; no contrata ni activa. Se
+precisa el aviso de privacidad y se reutiliza el control de foco del diálogo.
+No cambia la verificación 3DS, confirmación remota, reintentos, antifraude,
+API, backend productivo, Financial Core, versión ni schema. Evidencia y límites
+en TESTING y la sección de pulido UX de backend/docs/ALGOBACK_BILLING_P3.md.
+Sin base persistente, Nginx, CSP/CORS, commit/push/tag/deploy.
+
+Validación final local: focal118/118 y frontend1279/1279 PASS; tipos,
+arquitectura y build PASS. E2E35/35 en Chrome, WebKit escritorio, WebKit móvil y
+Firefox; PG billing12/12 sin skips en cada base efímera. Capturas sintéticas
+revisadas y diff check PASS. COMPLETED para presentación; no certifica Safari
+instalado, dispositivos físicos ni challenge bancario/productivo real.
 
 ## Reconciliación final de tarjetas AlgoBack
 
@@ -353,7 +401,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.25**.
+- Producto / objetivo estable: **1.3.26**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

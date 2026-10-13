@@ -18,6 +18,40 @@ test('billing matrix: #21 failures, TOCTOU and uncertain #2 never grant a subscr
     const planId = (await pool.query("SELECT id FROM plans WHERE code='ESSENTIAL'")).rows[0].id;
     const cases = [401, 403, 409, 402, 429, 500, 'timeout', 'malformed', 'expired', 'toctou', 'lost-create'] as const;
     let id = 81000;
+    await t.test('read-only readiness checks canonical #21 without creating a subscription', async () => {
+      const tenant=randomUUID(), externalId=++id;
+      await withTenant(tenant,async sql=>{
+        await sql.query(`INSERT INTO organizations(id,name,slug,contact_email)
+          VALUES($1,'Readiness check',$2,'billing@example.test')`,[tenant,`billing-${tenant}`]);
+        await sql.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority,trial_ends_at)
+          SELECT $1,id,'TRIALING','ALGOBACK',now()+interval '14 days' FROM plans WHERE code='TRIAL'`,[tenant]);
+        await sql.query(`INSERT INTO algoback_tenant_links(tenant_id,algoback_tenant_id,external_reference,provisioning_status)
+          VALUES($1,$2,$1,'TENANT_CREATED')`,[tenant,externalId]);
+      });
+      for(const scenario of ['ready','expired','none','offline','wrong-tenant'] as const) {
+        const calls:string[]=[];
+        const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_readiness_key_0001',
+          secret:'synthetic-readiness-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1}, {
+          log:()=>{},fetch:async(url,init)=>{
+            assert.equal(init?.method,'GET');calls.push(new URL(String(url)).pathname);
+            if(scenario==='offline') return Response.json({success:false},{status:503});
+            const hasCard=scenario!=='none';
+            return Response.json({success:true,data:{tenant_id:scenario==='wrong-tenant'?externalId+1:externalId,
+              tiene_tarjeta:hasCard,apta_para_cobro:hasCard&&scenario!=='expired',tarjetas_activas:hasCard?1:0,
+              tarjeta:hasCard?{metodo_pago_id:31,marca:'visa',ultimos_4:'0747',texto:'Visa ****0747',
+                vence:scenario==='expired'?'01/2000':'12/2099',vencida:scenario==='expired',predeterminada:true}:null}});
+          }
+        });
+        const result=await new AlgoBackProvisioningService(client).billing(tenant,undefined,true,true);
+        assert.deepEqual(result.paymentMethodCheck, {
+          chargeable:scenario==='offline'||scenario==='wrong-tenant'?null:scenario==='ready',
+          methodId:['ready','expired'].includes(scenario)?31:null
+        });
+        assert.deepEqual(calls,[`/api/w/clientes/${externalId}/metodo-pago`]);
+        const rows=await withTenant(tenant,sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[tenant]));
+        assert.equal(rows.rowCount,0,'A read must never create a billing command');
+      }
+    });
     for (const scenario of cases) await t.test(String(scenario), async () => {
       const tenant = randomUUID(), externalId = ++id;
       await withTenant(tenant, async sql => {

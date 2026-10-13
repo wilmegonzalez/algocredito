@@ -17,7 +17,7 @@ type State = { cards: Card[]; subscription: null | { estado: string; plan: strin
 const read = (): State => JSON.parse(readFileSync(resolve(work!, 'state.json'), 'utf8'));
 const update = (input: Partial<State>) => writeFileSync(resolve(work!, 'state.json'),
   JSON.stringify({ ...read(), ...input }), { mode: 0o600 });
-const card: Card = { id: 31, marca: 'visa', ultimos_4: '0747', predeterminado: true };
+const card: Card = { id: 31, marca: 'visa', ultimos_4: '0747', predeterminado: true,verificado:true };
 let context: BrowserContext, page: Page;
 let subscriptionPosts: { hasDpop: boolean; hasCredentials: boolean; bodyKeys: string[]; containsCard: boolean }[] = [];
 let paymentPosts: { hasDpop: boolean; hasS2s: boolean; hasCookie: boolean; bodyKeys: string[] }[] = [];
@@ -54,7 +54,9 @@ test.beforeAll(async ({ browser }) => {
   });
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.username);
-  await page.getByLabel(/^Contraseña/i).fill(ready.password);
+  // Select the existing password input independently of the nested reveal
+  // button's label text, which Firefox resolves differently.
+  await page.locator('input[name="password"][autocomplete="current-password"]').fill(ready.password);
   await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
   await page.waitForURL(/\/inicio/);
 });
@@ -70,22 +72,38 @@ test.beforeEach(async () => {
 async function billing() {
   // Preserve the live rotating/DPoP-bound session; full reloads would create
   // unnecessary auth refreshes and exhaust the unchanged rate limit.
-  await openSidebarLink(page, /^Resumen$/);
-  await openSidebarLink(page, /^Suscripción$/);
+  for (const section of [/^Resumen$/, /^Suscripción$/]) {
+    const menu=page.getByRole('button',{name:'Abrir menú',exact:true});
+    if(await menu.isVisible() && !/mobile-open/.test(await page.locator('.sidebar').getAttribute('class')??'')) {
+      await menu.click();
+    }
+    await openSidebarLink(page,section);
+    if(section.source==='^Resumen$') {
+      await expect(page).toHaveURL(/\/inicio$/);
+      await expect(page.getByRole('heading',{name:'Suscripción',exact:true})).toHaveCount(0);
+    } else await expect(page).toHaveURL(/\/suscripcion$/);
+  }
   await expect(page.getByRole('heading', { name: 'Suscripción', exact: true })).toBeVisible();
-  await expect(paymentMethodsAction()).toBeVisible();
+  await expect(page.locator('.plans-grid')).toBeVisible();
 }
-// Same existing openPaymentMethods action; its accessible name reflects the
-// current NONE/UNKNOWN/AVAILABLE state instead of the retired fixed label.
+// Open the existing administration view independently of the plan notice;
+// validated cards no longer require any manual plan precheck action.
 function paymentMethodsAction() {
-  return page.getByRole('button', {
-    name: /^(Agregar método de pago para contratar|Revisar método de pago|Administrar tarjetas)$/
-  }).first(); // The plan notice and expanded card section share the same action.
+  return page.getByRole('button', {name:'Administrar tarjetas',exact:true});
 }
-async function open() {
+async function open(waitForList=true) {
+  const disclosure=page.locator('.payment-disclosure');
+  // Wait for the automatic check before scrolling to the native summary;
+  // otherwise its position can change as the pending notice finishes.
+  await expect(page.getByRole('button',{name:'Administrar tarjetas',exact:true,includeHidden:true})).toBeEnabled({timeout:20_000});
+  if(await disclosure.getAttribute('open')===null) {
+    if(process.env['BILLING_E2E_MOBILE']==='1') await disclosure.locator('summary').tap();
+    else await disclosure.locator('summary').click();
+  }
+  await expect(disclosure).toHaveAttribute('open','');
   await paymentMethodsAction().click();
   await expect(page.getByRole('dialog', { name: 'Métodos de pago' })).toBeVisible();
-  await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
+  if(waitForList) await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
 }
 async function close() { await page.getByRole('dialog', { name: 'Métodos de pago' }).getByRole('button', { name: 'Cerrar', exact: true }).first().click(); }
 async function enterCard() {
@@ -95,6 +113,16 @@ async function enterCard() {
   await page.getByLabel('CVC', { exact: true }).fill('123');
   await page.getByLabel('Nombre del tarjetahabiente', { exact: true }).fill('Persona Prueba');
   await page.getByRole('button', { name: 'Verificar tarjeta', exact: true }).click();
+}
+
+async function capturePaymentState(name: string) {
+  const directory=process.env['BILLING_E2E_VISUAL_DIR'];
+  if(!directory) return;
+  if(!directory.startsWith('/tmp/algocredito-card-ux/')) throw new Error('Visual evidence requires a temporary test directory.');
+  const modal=page.locator('.payment-modal');
+  // Never capture card-entry fields, credentials, browser URLs or network data.
+  await expect(modal.locator('input')).toHaveCount(0);
+  await modal.screenshot({path:resolve(directory,`${name}.png`),animations:'disabled'});
 }
 async function selectPlan(name = 'Esencial') {
   const offer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -115,29 +143,67 @@ test('A/H: prueba sin tarjeta ni contrato no ofrece cancelar/elegir', async () =
 for (const entry of [
   { id: 'B/D', cards: [card], expected: 'Predeterminada' },
   { id: 'C/E', cards: [{ ...card, predeterminado: false }, { ...card, id: 32, ultimos_4: '4242', predeterminado: false }], expected: 'Activa' },
-  { id: 'G', cards: [{ ...card, verificado: false }], expected: 'Predeterminada' }
-]) test(`${entry.id}: muestra tarjetas reales del simulador, sin default/verificado no inventa bloqueo`, async () => {
+  { id: 'G', cards: [{ ...card, verificado: false }], expected: 'Sin verificar' }
+]) test(`${entry.id}: distingue tarjetas verificadas y predeterminadas del simulador`, async () => {
   update({ cards: entry.cards }); await billing(); await open();
   await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible();
   await expect(page.getByRole('dialog').getByText(entry.expected, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('No tienes métodos de pago registrados.')).toHaveCount(0);
-  await close(); await expect(page.getByRole('button', { name: 'Elegir plan', exact: true }).first()).toBeEnabled();
+  await close();
+  const choose=page.getByRole('button', { name: 'Elegir plan', exact: true }).first();
+  if(entry.id==='G') await expect(choose).toBeDisabled();
+  else await expect(choose).toBeEnabled();
 });
 
-test('F: lista no vacía habilita UX, #21 vencida bloquea #2 server-side', async () => {
-  update({ cards: [card], expiredCard: true }); await billing(); await open(); await close();
+test('F: #21 vuelve a comprobar vigencia antes de contratar aunque la vista era elegible', async () => {
+  update({ cards: [card], expiredCard: false }); await billing();
+  await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeEnabled();
+  update({expiredCard:true});
   const before = read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST').length;
   await selectPlan();
-  await expect(page.getByText('Agrega una tarjeta activa y vigente antes de contratar el plan.')).toBeVisible();
+  await expect(page.locator('#plan-selection-blocked')).toContainText('Tu tarjeta no está disponible para contratar.');
   expect(read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST')).toHaveLength(before);
   expect(read().subscription).toBeNull(); update({ expiredCard: false });
+});
+
+test('automático: planes mensual/anual se habilitan sin abrir tarjetas y la espera protege la selección',async()=>{
+  update({cards:[card],fault:{path:'/pago-externo/metodos-pago',delayMs:1000}});
+  await billing();
+  const choose=page.getByRole('button',{name:'Elegir plan',exact:true}).first();
+  await expect(page.locator('#plan-selection-blocked')).toContainText('Comprobando tus métodos');
+  await expect(choose).toBeDisabled();
+  await expect(choose).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.locator('.payment-disclosure').getAttribute('open')).toBeNull();
+  await page.getByRole('button',{name:'Anual',exact:true}).click();await expect(choose).toBeEnabled();
+  await page.getByRole('button',{name:'Mensual',exact:true}).click();await expect(choose).toBeEnabled();
+  update({fault:undefined});
+});
+
+test('aptitud desconocida: no se interpreta como lista vacía y Reintentar solo vuelve a leer',async()=>{
+  update({cards:[card],fault:{path:'/api/w/clientes/71001/metodo-pago',status:503}});await billing();
+  await expect(page.locator('#plan-selection-blocked')).toContainText('No pudimos comprobar tus métodos de pago.');
+  await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeDisabled();
+  const writes=read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago').length;
+  update({fault:undefined});await page.getByRole('button',{name:'Reintentar',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeEnabled();
+  expect(read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago')).toHaveLength(writes);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('sin prueba de verificación: la presencia o predeterminada no habilita un plan',async()=>{
+  update({cards:[{...card,verificado:undefined}]});await billing();
+  await expect(page.locator('#plan-selection-blocked')).toContainText('Todavía no pudimos confirmar una tarjeta verificada');
+  await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeDisabled();
+  update({cards:[card]});await page.getByRole('button',{name:'Reintentar',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeEnabled();
 });
 
 test('C/D/E: seleccionar entre varias tarjetas actualiza predeterminada en AlgoBack', async () => {
   update({ cards: [{ ...card, predeterminado: false },
     { ...card, id: 32, ultimos_4: '4242', predeterminado: false }] });
   await billing(); await open();
-  await page.getByRole('dialog').getByRole('button', { name: 'Usar esta', exact: true }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Marcar predeterminada', exact: true }).last().click();
   await expect(page.getByRole('dialog').getByText('Predeterminada', { exact: true })).toBeVisible();
   expect(read().cards.find(method => method.predeterminado)?.id).toBe(32);
   await close();
@@ -161,7 +227,7 @@ for (const fault of [
 
 test('timeout browser #13: aborta en 15s y se recupera sin asumir éxito', async () => {
   update({ fault: { path: '/pago-externo/metodos-pago', delayMs: 16_000 } });
-  await billing(); await paymentMethodsAction().click();
+  await billing(); await open(false);
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/tardó demasiado/, { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
   await close(); update({ fault: undefined });
@@ -192,7 +258,7 @@ test('S: TARJETA_EN_USO no borra ni inventa éxito', async () => {
   update({ cards: [card], deleteBlocked: 'TARJETA_EN_USO' }); await billing(); await open();
   await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
-  await expect(page.getByText('Agrega otra tarjeta antes de retirar esta.')).toBeVisible();
+  await expect(page.getByText('Esta tarjeta está vinculada a tu suscripción y no puede eliminarse mientras siga en uso.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Agregar otra tarjeta', exact: true })).toBeVisible();
   expect(read().cards).toHaveLength(1); await close(); update({ deleteBlocked: undefined });
 });
@@ -208,6 +274,8 @@ test('alta directa: PAN/CVC solo Browser→simulador, predeterminada y limpieza'
 
 test('T/V: method→challenge pendiente; sesión expira, limpia iframe y deja reintentar', async () => {
   update({ cards: [], threeDs: 'pending', shortSession: true }); await billing(); await open(); await enterCard();
+  await expect(page.locator('.three-ds-heading')).toBeVisible();
+  await capturePaymentState('verification');
   await expect(page.getByText('No se completó la verificación', { exact: true })).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/sesión expiró/);
   await expect(page.locator('iframe')).toHaveCount(0);
@@ -224,7 +292,7 @@ test('T/U: 3DS aprobado crea y marca nueva tarjeta, sin duplicar continuar', asy
   update({ cards: [], threeDs: 'approve' }); await billing(); await open();
   const before = read().records.filter(item => item.path.endsWith('/continuar')).length;
   await enterCard(); await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toBeVisible();
-  expect(read().cards).toEqual([{ id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: true }]);
+  expect(read().cards).toEqual([{ id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: true,verificado:true }]);
   expect(read().records.filter(item => item.path.endsWith('/continuar'))).toHaveLength(before + 1);
   await close(); update({ threeDs: undefined });
 });
@@ -233,9 +301,43 @@ test('methodFormUrl real: aprobación simulada se confirma por estado y lista, n
   update({cards:[],threeDs:'approve',methodOnlyResponse:true});await billing();await open();
   const before=read().records.filter(item=>item.path.endsWith('/continuar')).length;
   await enterCard();await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
-  expect(read().cards).toEqual([{id:42,marca:'visa',ultimos_4:'4242',predeterminado:true}]);
+  expect(read().cards).toEqual([{id:42,marca:'visa',ultimos_4:'4242',predeterminado:true,verificado:true}]);
   expect(read().records.filter(item=>item.path.endsWith('/continuar'))).toHaveLength(before+1);
   await close();update({threeDs:undefined,methodOnlyResponse:false});
+});
+
+test('UX: confirmación compacta guía a planes sin contratar, desktop y viewport móvil', async () => {
+  update({cards:[],threeDs:'approve',methodOnlyResponse:true,confirmationLagReads:1});await billing();await open();
+  const subscriptions=read().records.filter(item=>item.method==='POST'&&item.path==='/api/w/suscripciones').length;
+  const charges=read().records.filter(item=>item.path.endsWith('/cobrar')).length;
+  await enterCard();await expect(page.getByText('Confirmando registro',{exact:true})).toBeVisible();
+  const progressModal=page.locator('.payment-modal');
+  await expect(progressModal).toHaveClass(/is-progress/);
+  await expect(async()=> {
+    const box=await progressModal.boundingBox();expect(box).not.toBeNull();
+    expect(box!.width).toBeLessThanOrEqual(480);expect(box!.height).toBeLessThan(500);
+  }).toPass();
+  await capturePaymentState('confirming');
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  await expect(page.locator('.registered-card')).toHaveText('Visa •••• 4242');
+  await expect(page.locator('.terminal')).not.toContainText('AlgoBack');
+  const modal=page.locator('.payment-modal');
+  await expect(modal).toHaveClass(/is-outcome/);
+  // Wait for the short CSS width transition, never for payment/network success.
+  await expect(async()=> {
+    const box=await modal.boundingBox();expect(box).not.toBeNull();
+    expect(box!.width).toBeLessThanOrEqual(480);expect(box!.height).toBeLessThan(460);
+    expect(await modal.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  }).toPass();
+  await capturePaymentState('success');
+  await modal.getByRole('button',{name:'Elegir plan',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Métodos de pago'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Planes disponibles',exact:true})).toBeInViewport();
+  await expect(page.locator('#planes-disponibles')).toBeFocused();
+  expect(read().subscription).toBeNull();
+  expect(read().records.filter(item=>item.method==='POST'&&item.path==='/api/w/suscripciones')).toHaveLength(subscriptions);
+  expect(read().records.filter(item=>item.path.endsWith('/cobrar'))).toHaveLength(charges);
+  update({threeDs:undefined,methodOnlyResponse:false,confirmationLagReads:0});
 });
 
 test('3DS aprobada con lista tardía sincroniza, conserva tarjeta tras recarga y no duplica alta', async () => {
@@ -256,6 +358,7 @@ test('3DS aprobada con fallos de lectura queda pendiente y recupera con sesión 
   const before=read().records.filter(item=>item.method==='POST'&&item.path==='/pago-externo/metodos-pago').length;
   await enterCard();
   await expect(page.getByText(/La tarjeta fue verificada, pero todavía no pudimos actualizar/)).toBeVisible();
+  await capturePaymentState('pending');
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
   await page.getByRole('button',{name:'Consultar métodos de pago',exact:true}).click();
   await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();

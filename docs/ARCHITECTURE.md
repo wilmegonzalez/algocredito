@@ -196,8 +196,10 @@ AlgoBack es frontera externa de suscripción/entitlements. Contrato específico:
 Precios SaaS no se mezclan con dinero de préstamos. Detalle:
 [ALGOBACK_BILLING_FINAL.md](../backend/docs/ALGOBACK_BILLING_FINAL.md).
 Antes de contratar, Angular crea una payment-session `elegir_tarjeta` y el
-navegador consulta directamente los métodos activos de AlgoBack. Una lista no
-vacía permite continuar la UX; antes de crear una suscripción, el backend
+navegador consulta directamente los métodos activos de AlgoBack. La consulta
+ocurre automáticamente al entrar, sin abrir el administrador. La UX exige una
+tarjeta con verificado=true, no marcada inactiva, cuyo ID coincida con la tarjeta
+cobrable de #21. Antes de crear o cambiar una suscripción, el backend
 consulta con firma `GET /api/w/clientes/:tenant_id/metodo-pago` y solo ejecuta
 `POST /api/w/suscripciones` si `apta_para_cobro` es verdadero. AlgoBack devuelve
 la tarjeta que cobraría (predeterminada o, si no hay, la activa más reciente)
@@ -208,6 +210,16 @@ operación atómica. Los métodos del tenant se muestran separados de
 `agregar_tarjeta`; la eliminación usa una sesión nueva `eliminar_tarjeta` y
 `DELETE /pago-externo/metodos-pago/:id` directamente desde el navegador.
 AlgoBack aplica las restricciones y la UI actualiza la lista tras un borrado.
+El enforcement real externo de dependencias/propiedad y la sustitución del
+vínculo no están certificados por esta mejora: #4 solo da una máscara y #17
+marca predeterminada. No se usan máscaras para autorizar ni inferir sustitución.
+`GET /subscription/billing?checkPaymentMethod=true` añade opcionalmente
+`paymentMethodCheck: {chargeable: boolean|null, methodId: number|null}` desde
+#21, resuelto con tenant de sesión. null significa comprobación no disponible,
+no ausencia de tarjeta. No se persiste ni expone vencimiento o tokens. #21 no
+aporta prueba server-side de verificación; esa garantía comercial sigue
+pendiente del contrato externo. Las consultas UI son single-flight y una
+respuesta antigua no puede habilitar tras una comprobación fallida más nueva.
 `GET /subscription/billing` expone `chargeStatus` desde
 `GET /api/w/suscripciones/:id` cuando AlgoBack responde: intentos fallidos,
 último error y estado del último pago. Si la consulta falla, el campo es `null`;

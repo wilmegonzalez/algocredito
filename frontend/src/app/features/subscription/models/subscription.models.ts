@@ -13,9 +13,15 @@ export type AlgoBackSubscriptionState =
   | 'activa' | 'suspendida' | 'cancelada' | 'cancelada_pendiente'
   | 'expirada' | 'vencida';
 
-/** UI state from #13; AVAILABLE means listed active method, not #21 chargeability. */
+/** UX combines #13 verification and the backend's fresh #21 chargeability check. */
 export type PaymentMethodAvailability =
-  | 'UNKNOWN' | 'NONE' | 'AVAILABLE';
+  | 'UNKNOWN' | 'NONE' | 'AVAILABLE' | 'ERROR' | 'INELIGIBLE' | 'UNVERIFIED' | 'UNCONFIRMED';
+
+export interface PaymentMethodCheck {
+  /** null means the authoritative check failed or was not available. */
+  chargeable: boolean | null;
+  methodId: number | null;
+}
 
 export type SubscriptionReadOnlyReason =
   | 'TRIAL_EXPIRED'
@@ -131,6 +137,8 @@ export interface AlgoBackBillingOverview {
   currency?: string | null;
   nextBillingOn?: string | null;
   recurringCard?: string | null;
+  /** Read-only #21 projection; never proves verification or subscription binding. */
+  paymentMethodCheck?: PaymentMethodCheck;
   chargeStatus?: {
     failedAttempts: number | null;
     lastError: string | null;

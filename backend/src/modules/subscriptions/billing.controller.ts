@@ -58,7 +58,9 @@ export const getBilling: RequestHandler = async (req, res, next) => {
       return;
     }
     requireAlgoBackBilling();
-    res.json(await new AlgoBackProvisioningService().billing(authOf(req).tenantId));
+    const query=z.object({checkPaymentMethod:z.literal('true').optional()}).strict().parse(req.query);
+    res.json(await new AlgoBackProvisioningService().billing(authOf(req).tenantId,undefined,true,
+      query.checkPaymentMethod==='true'));
   } catch (error) { next(error); }
 };
 

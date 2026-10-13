@@ -24,8 +24,8 @@ export class SubscriptionApiService extends ApiClient {
     return this.http.post<SubscriptionPlan[]>(`${this.base}/subscription/plans/refresh`, {});
   }
 
-  billing() {
-    return this.http.get<BillingOverview>(`${this.base}/subscription/billing`);
+  billing(checkPaymentMethod = false) {
+    return this.http.get<BillingOverview>(`${this.base}/subscription/billing${checkPaymentMethod ? '?checkPaymentMethod=true' : ''}`);
   }
 
   paymentSession(purpose: PaymentSessionPurpose) {

@@ -168,7 +168,7 @@ stub.post('/pago-externo/metodos-pago', (_req, res) => {
       iframes: { method: `${cardOrigin}/pagos-3ds/method/sid_local_0001`,
         challenge: `${cardOrigin}/pagos-3ds/challenge/sid_local_0001` } }); return;
   }
-  const card: Card = { id: 31 + state.cards.length, marca: 'visa', ultimos_4: '1111', predeterminado: false };
+  const card: Card = { id: 31 + state.cards.length, marca: 'visa', ultimos_4: '1111', predeterminado: false,verificado:true };
   state.cards.push(card); save(state);
   res.json({ success: true, metodoPago: card });
 });
@@ -192,7 +192,7 @@ stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => {
 stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
   const state = read();
   if (state.threeDs === 'approve') {
-    const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false };
+    const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false,verificado:true };
     if (!state.cards.some(method => method.id === 42)) state.cards.push(card);
     save(state); res.json({ success: true, data:{estado: 'aprobada', metodoPago: {...card,verificado:true}} });
   } else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });

@@ -31,8 +31,9 @@ formulario envía los datos directamente a AlgoBack y los borra después.
 Antes de contratar, Angular crea una sesión nueva `elegir_tarjeta` y consulta
 `GET /pago-externo/metodos-pago` desde el navegador. La respuesta solo incluye
 métodos activos y no permite validar fecha de vencimiento ni recencia; el
-frontend usa una lista no vacía solo como prevalidación UX. Inmediatamente
-antes de crear una suscripción, backend llama mediante HMAC el nuevo
+frontend ya no habilita por una lista no vacía: exige verificación explícita
+y coincidencia por ID con aptitud fresca de #21. La consulta es automática
+al entrar. Inmediatamente antes de crear o cambiar una suscripción, backend llama mediante HMAC el
 `GET /api/w/clientes/:tenant_id/metodo-pago` (#21). El esquema valida tenant,
 tarjeta seleccionada, vencimiento, número de tarjetas y `apta_para_cobro`.
 Solo se envía #2 si AlgoBack devuelve `apta_para_cobro: true`. El resultado se
@@ -330,3 +331,305 @@ Archivos de esta tarea:
 - frontend/e2e/billing/billing.e2e.ts: escenarios reales de consumidor con simulador y ritmo basado en headers del límite real.
 - backend/test/fixtures/billing-e2e-server.ts: respuestas observadas sanitizadas y demora/fallo de lista, solo pruebas.
 - ALGOBACK_BILLING_P3, ARCHITECTURE, DECISIONS, PROJECT_STATE y TESTING: decisiones, contratos y evidencia.
+
+
+## Presentación del registro de tarjetas — pulido UX (2026-10-12)
+
+Entrada detectada limpia: producto 1.3.25, HEAD 1672311, schema 153. Cambios
+exclusivamente de presentación y navegación sobre el componente existente.
+
+- Confirmación final compacta con icono, marca y últimos cuatro dígitos del
+  método ya confirmado en la lista; no se muestra una tarjeta inferida.
+- Verificando/confirmando usan una presentación de progreso consistente.
+  Se anima el ancho y la altura mínima durante 220ms, sin alterar timers o
+  estados del pago. prefers-reduced-motion desactiva las animaciones.
+- La captura móvil inicial mostró espacio vacío al confirmar: esa etapa
+  usa ahora el mismo ancho compacto y altura automática de la confirmación.
+  Las pruebas de navegador comprueban el tamaño tanto al sincronizar como
+  al completar; no se reduce el espacio del iframe del banco.
+- Confirmación/pendiente/rechazo dejan de ocupar toda la pantalla en móvil.
+  Las etapas con iframe conservan dimensiones, sandbox, URL y evento load
+  anteriores. No se ocultan ni eliminan recursos antifraude.
+- Se elimina la frase operativa sobre confirmación de suscripción por AlgoBack.
+  El aviso de privacidad conserva la identidad del proveedor y precisa que
+  el formulario no guarda número completo/CVC; no afirma que AlgoBack borre
+  datos al cerrar. No es certificación PCI ni una nueva declaración legal.
+- Tras éxito se ofrece Listo; Elegir plan solo si no hay suscripción vinculada
+  y la política existente canSelectPaidPlan permite esa acción. La acción
+  cierra el modal y llama scrollToPlans existente; no contrata, cobra ni
+  reactiva una suscripción. Estados vinculados conservan sus acciones actuales.
+  El encabezado de planes recibe el foco para continuar con teclado.
+- Se reutiliza AccessibleDialogDirective: foco, restauración, Tab y Escape
+  hacia el mismo cierre existente. No modifica el documento del emisor.
+
+Pruebas y evidencia visual usan exclusivamente el simulador de loopback.
+Las capturas opcionales solo se generan cuando no hay campos de entrada
+de tarjeta, y se guardan bajo /tmp/algocredito-card-ux/. Traces/HAR/video y
+capturas automáticas permanecen deshabilitados. No se capturan tarjetas reales.
+
+El runner canónico admite elegir Chromium/Chrome, WebKit o Firefox para una
+base efímera nueva por ejecución; móvil configura viewport 390×844 y touch.
+No se salta ningún caso del gate ni se modifica el producto para el test.
+WebKit automatizado no es Safari instalado ni una prueba de un banco real.
+
+Comparación de entrada/salida: submitCard, onThreeDsFrameLoad, applyThreeDs,
+approved y recuperación permanecen intactos; API de tarjetas, backend
+productivo, schema, baseline, Financial Core, Nginx, CSP/CORS y dependencias
+del producto no se modifican. No commit/push/tag/deploy.
+
+Diagnósticos intermedios: el primer recorrido móvil falló al intentar abrir una
+sección con el menú lateral cerrado; el test ahora utiliza el botón existente
+Abrir menú. Firefox se detuvo en el selector de contraseña durante el login
+del fixture; se selecciona el input existente por name/autocomplete, evitando
+el texto combinado del botón Mostrar contraseña. No se modificaron sidebar,
+autenticación, límites ni permisos para superar esas pruebas. Ambos intentos
+fallidos quedaron registrados (1 FAIL/34 NOT RUN cada uno).
+
+Archivos del pulido UX:
+
+| Archivo | Cambio / razón |
+| --- | --- |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.html | Progreso, confirmación, tarjeta enmascarada, acciones y aviso de privacidad |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.scss | Tamaños compactos, transiciones, móvil y reduced-motion |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts | Datos de presentación, navegación explícita, diálogo accesible y mensajes de usuario |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.spec.ts | Elegibilidad, método confirmado y ausencia de contratación implícita |
+| frontend/src/app/features/subscription/pages/subscription.page.html | Reutilización de permisos/política y destino de planes |
+| frontend/src/app/features/subscription/pages/subscription.page.ts | Navegación con foco y reduced-motion |
+| frontend/e2e/billing/billing.e2e.ts | Dimensiones, navegación sin cargos, capturas sintéticas y navegación del fixture entre navegadores/móvil |
+| frontend/playwright.billing.config.ts | Selección opcional del motor y emulación móvil, solo pruebas |
+| backend/docs/ALGOBACK_BILLING_P3.md | Evidencia canónica del pulido |
+| docs/TESTING.md | Comandos reproducibles y límites de navegador/privacidad |
+| docs/PROJECT_STATE.md | Estado local de la mejora |
+
+### Validación final del pulido UX
+
+| Validación | Resultado sobre código final |
+| --- | --- |
+| Frontend suscripciones dirigido | 118/118 PASS |
+| Frontend completo verify:full | 1279/1279 PASS |
+| Tipos app/spec y arquitectura | PASS, 558 archivos de arquitectura |
+| Build producción | PASS |
+| E2E canónico Chrome | 35/35 PASS |
+| E2E canónico WebKit escritorio | 35/35 PASS |
+| E2E canónico WebKit móvil 390×844 | 35/35 PASS |
+| E2E canónico Firefox | 35/35 PASS |
+| PostgreSQL billing dentro de cada gate | 12/12 PASS, 0 FAIL/0 SKIP, cuatro bases efímeras independientes |
+| git diff --check | PASS |
+
+Revisión visual de capturas sintéticas: confirmación y sincronización compactas,
+sin recorte horizontal; marca/últimos cuatro dígitos, aviso de privacidad y
+acciones legibles. En móvil la sincronización dejó de ocupar una pantalla
+vacía; el iframe del emisor mantiene su altura y sandbox. La matriz conserva
+rechazo, cancelación, expiración, pendiente, recuperación, refresco automático y
+persistencia tras recarga. El caso nuevo comprueba foco en planes y ausencia
+de POST de contratación/cobro al elegir esa navegación.
+
+COMPLETED en el alcance de presentación validado localmente. WebKit emulado
+no certifica Safari instalado ni un iPhone físico. No se ejecutó un challenge
+bancario real, operación productiva o cargo real. Backend/PostgreSQL global
+no se repitieron: no cambió código productivo backend ni Financial Core.
+Los doce casos PostgreSQL billing de cada gate sí se ejecutaron con runtime
+no privilegiado. No cambia versión/schema; no commit/push/tag/deploy.
+
+## Selección automática y protección de tarjetas — alcance parcial
+
+### A. Causa raíz y reutilización
+
+Entrada de esta tarea: producto 1.3.25/schema 153; once archivos modificados
+del pulido anterior preservados. SubscriptionPage reiniciaba la disponibilidad
+a UNKNOWN; ngOnInit del componente solo cargaba historial. #13 se consultaba
+al abrir el modal o justo antes de contratar. El helper consideraba suficiente
+una lista no vacía, incluso con activo=false o verificado=false. La regla
+comercial aprobada ahora exige verificación y aptitud, no presencia o default.
+
+Se reutilizan el componente/formulario, SubscriptionApiService, el cliente
+directo de tarjetas, el bridge S2S, #12/#13/#21, la guarda de alta, permisos,
+DPoP, locks, comandos durables y auditoría existentes. No otro motor, almacén
+de tarjetas, endpoint externo, permiso, tabla, migración o versión.
+
+### B. Consulta automática y estados
+
+Al entrar, usuarios con subscription.manage consultan una sesión elegir_tarjeta
+y la lista; el modal permanece cerrado. Se comparte un precheck en curso.
+Para una lista no vacía se pide la aptitud a la API existente con
+checkPaymentMethod=true. El backend consulta #21 mediante HMAC con el tenant
+de sesión, valida identidad y devuelve solo chargeable y methodId; null
+representa desconocido. No guarda tarjeta/vencimiento ni acepta esos valores
+del navegador. El GET de billing conserva su preparación de vínculo previa;
+la nueva comprobación remota es lectura, no un comando de suscripción/cobro.
+
+| Evidencia disponible | Selección / acción |
+| --- | --- |
+| Consulta en curso | Deshabilitada; Comprobando tus métodos de pago |
+| Lista vacía | Deshabilitada; Para contratar un plan, primero debes registrar una tarjeta / Agregar tarjeta |
+| Tarjeta verificada de #13, no marcada inactiva, ID coincide con #21 cobrable | Habilitada automáticamente, según estado/permisos de suscripción existentes |
+| #21 no cobrable | Deshabilitada; agregar otra tarjeta |
+| verificado=false | Deshabilitada; registrar mediante verificación bancaria existente |
+| Verificación ausente o ID de #21 ausente en la lista | Deshabilitada; confirmación insuficiente / Reintentar |
+| Falla de consulta | Deshabilitada; No pudimos comprobar tus métodos de pago / Reintentar |
+
+Reintentar solo repite lecturas y obtiene una sesión efímera nueva; no registra,
+verifica, contrata ni cobra. Agregar tarjeta abre el formulario ya existente.
+Una actualización de lista después del alta/default/eliminación invalida la
+aptitud anterior y vuelve a comprobarla. Una respuesta antigua no puede
+habilitar tras un fallo más nuevo. Si la consulta de aptitud falla después
+de una aprobación bancaria, no convierte el registro aprobado en rechazo.
+La lista confirmada continúa mostrándose separada de la elegibilidad.
+
+### C. Backend y operaciones directas
+
+RED adicional: changePlan con suscripción existente no llamaba #21 y aceptaba
+un cambio aunque el fixture oficial devolviera tarjeta no apta. Se reutiliza
+la guarda requireChargeablePaymentMethod para alta y cambio; comprueba identidad
+y apta_para_cobro antes de preparar/enviar el comando. No modifica precio,
+ciclo, impuestos, primer cobro, cancelación o renovación. Conserva locks,
+idempotencia y la confirmación de entitlements por #4. La API no recibe un
+flag de elegibilidad ni un ID de tarjeta del cliente para contratar.
+
+Garantía limitada: #21 demuestra aptitud/vence, pero el contrato actual no
+incluye verificación server-side. La UI sí exige verificado=true de #13;
+eso NO constituye una garantía para solicitudes HTTP directas de contratación.
+No se declara cumplida la regla de verificación backend con este contrato.
+
+### D. Eliminación y tarjeta vinculada
+
+Se conserva #22 directo con sesión nueva eliminar_tarjeta, tenant resuelto en
+backend y subscription.manage. El proveedor devuelve los rechazos de uso,
+cobro en curso o dependencias. La UI no borra ni muestra éxito si falla; muestra
+un texto seguro y bloquea solo el ID rechazado, permitiendo consultar otras
+tarjetas. IDs ajenos a la lista no se envían desde el componente. La sesión de
+propósito, titularidad y la exclusión de cobros en curso dependen del servidor
+externo; no se presentan las simulaciones como prueba de su enforcement real.
+
+#4 devuelve tarjeta_recurrente como máscara, no ID. No se compara marca/last4
+para decidir permisos. Estado activa, suspendida, cancelada_pendiente,
+cancelada, vencida o expirada no demuestra por sí solo dependencias por tarjeta.
+Las restricciones de las sesiones en estados terminales/cancelación se
+conservan; no se habilita un bypass para facilitar eliminación. Sigue sin
+demostrarse la matriz completa de eliminación por suscripción, renovación,
+reintento, otra empresa y estado desconocido en el proveedor real.
+
+### E. Sustitución y dependencias externas
+
+#17 marca una predeterminada. Su acción ahora se llama Marcar predeterminada,
+requiere verificación conocida en UI y no se presenta como sustitución de la
+tarjeta de una suscripción. Registrar otra tarjeta sigue permitido en los
+estados existentes, sin cancelar; no prueba cambio de vínculo ni libera la
+anterior. No se implementó un falso Cambiar tarjeta, ni se modificaron
+referencias locales para simularlo.
+
+El usuario confirmó que no dispone de documentación adicional. Para cerrar
+estas partes se necesita contrato/evidencia auténtica de:
+
+1. Verificación server-side de la tarjeta seleccionada y rechazo de alta/cambio
+   si no está verificada; #21 actual solo informa aptitud/vigencia.
+2. Identidad estable del método vinculado y autoridad de dependencias por ID,
+   sin inferencias de máscaras; #22 debe verificar tenant/titularidad y rechazar
+   atómicamente eliminación durante suscripción/renovación/cobro/reintento.
+3. Sustitución autorizada y confirmable del vínculo, con conservación de la
+   tarjeta anterior ante fallo y liberación solo sin obligaciones pendientes.
+4. Serialización del proveedor entre #21/#2/#10 y #22/renovación. Los locks
+   locales no hacen atómicas llamadas separadas ni controlan su scheduler.
+
+No se inventan URLs, payloads o campos externos para cubrir esas dependencias.
+Un eventual contrato nuevo o cambio de frontera debe aprobarse antes de
+implementarlo. No hay cargos reales, contacto autenticado al proveedor ni
+modificación de otro proyecto AlgoBack.
+
+### F. Seguridad, alcance y validación
+
+Financial Core permanece PROTECTED, semántica sin cambios. No se tocaron
+Loans/Payments financieros/Amortization/Cash/Accounting/Closings ni sus tests P0.
+Sin migraciones, cambios de permisos/RLS, versión, base persistente,
+Nginx/CSP/CORS o dependencias. Se preservan datos previos y cambios paralelos.
+
+RED frontend: 3 FAIL/118 PASS (consulta automática ausente, inactiva/sin
+verificar habilitadas). RED PostgreSQL de lectura: respuesta sin proyección
+de aptitud; RED de cambio de plan: ausencia del rechazo esperado. GREEN focal
+del lifecycle: 19/19 PASS, PostgreSQL desechable. Las expectativas de lista no
+vacía/sin verificar cambian por la política explícita del usuario, no para
+ocultar un fallo. Los fixtures representan verificado=true solo en tarjetas
+sintéticas verificadas; falso y ausente tienen casos negativos propios.
+
+Los resultados completos finales se registran abajo. PASS local significa
+consumidor probado frente al simulador; no prueba las partes bloqueadas del
+proveedor. La matriz de sustitución no se ejecutó porque no existe operación
+contractual verificable. Safari instalado/iPhone físico y proveedor real no
+se certifican con WebKit emulado. Veredicto global: PARTIALLY COMPLETED.
+
+### G. Archivos de esta tarea (23, frente al estado de entrada)
+
+| Archivos | Cambio |
+| --- | --- |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts | Proyección mínima #21 en lectura opcional y guarda reutilizada antes de alta/cambio |
+| backend/src/modules/subscriptions/billing.controller.ts | Validación del query opcional del endpoint existente |
+| backend/test/postgres-billing-matrix.test.ts | Aptitud, ausencia, vencimiento, error, tenant remoto distinto y ausencia de comandos en lectura |
+| backend/test/postgres-algoback-lifecycle.test.ts | RED/GREEN de cambio de plan sin tarjeta apta |
+| backend/test/fixtures/billing-e2e-server.ts | Metadata explícita de verificación para tarjetas sintéticas verificadas |
+| frontend/src/app/features/subscription/domain/payment-method-availability.ts y .spec.ts | Cruce #13/#21 y casos negativos; no cálculo local de vencimiento |
+| frontend/src/app/features/subscription/models/subscription.models.ts | Estados UX y proyección opcional de aptitud |
+| frontend/src/app/features/subscription/data-access/subscription-api.service.ts | Reutilización del GET billing con query de comprobación |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts, .html y .spec.ts | Consulta automática/single-flight, descartar lecturas viejas, permisos visuales, bloqueo por ID rechazado, mensajes y pruebas |
+| frontend/src/app/features/subscription/pages/subscription.page.ts, .html y .spec.ts | Carga/reintento, acceso al formulario existente, elegibilidad/permisos y foco tras cierre |
+| frontend/e2e/billing/billing.e2e.ts | Consulta automática, espera, error/reintento, verificación ausente, mensual/anual y regresión existente; navegación móvil estable |
+| backend/docs/ALGOBACK_BILLING_P3.md y ALGOBACK_BILLING_FINAL.md | Contrato actual, evidencia y dependencias sin afirmar garantías externas |
+| docs/ARCHITECTURE.md, DECISIONS.md, INVARIANTS.md, PROJECT_STATE.md y TESTING.md | API aditiva, regla aprobada y alcance parcial |
+
+Comparación contra entrada: ningún archivo runtime financiero, migración,
+test P0, configuración de versión, baseline o script de privilegios cambia.
+Los cambios previos de SCSS y configuración Playwright quedan byte idénticos
+a la entrada de esta tarea. HEAD sigue 1672311; no staging/commit/push/tag/deploy.
+
+La aptitud de #21 se refiere al método que el proveedor cobraría. No permite
+afirmar aptitud de todas las demás tarjetas ni elegir automáticamente una
+predeterminada distinta durante una lectura. Si solo otra tarjeta podría ser
+apta, sigue haciendo falta selección explícita y confirmación oficial; no se
+inventan reglas de vencimiento ni se hacen mutaciones automáticas.
+
+### H. Resultados finales y límites de la matriz
+
+| Comprobación | Resultado final |
+| --- | --- |
+| Frontend suscripciones dirigido | 130/130 PASS |
+| Frontend completo verify:full | 1291/1291 PASS |
+| Tipos frontend app/spec, entitlements, arquitectura y producción | PASS; 558 archivos de arquitectura |
+| Backend completo test:build | 987 PASS, 0 FAIL, 193 SKIP documentados |
+| Backend tipos y producción | PASS |
+| PostgreSQL completo oficial | 950 PASS, 0 FAIL, 0 SKIP |
+| Billing E2E Chrome | 38/38 PASS local |
+| Billing E2E WebKit escritorio | 38/38 PASS local |
+| Billing E2E WebKit móvil 390×844 | 38/38 PASS local |
+| Billing E2E Firefox | 38/38 PASS local |
+| Matriz PostgreSQL billing del harness | 13/13 PASS por ejecución, runtime no propietario/NOBYPASSRLS |
+| git diff --check | PASS |
+
+Los 193 skips backend son raíces PostgreSQL ejecutadas en el runner completo
+y Dart sin proyecto Mobile; no se contabilizan como PASS. La primera PG tuvo
+947 PASS/3 FAIL: fixture nuevo sin suscripción local (más su contenedor) y
+aserción intermitente EXPLAIN/RLS que exigía otro índice. Se completó el fixture
+de esta tarea; la consulta/prueba financiera de EXPLAIN permaneció intacta.
+El runner completo se repitió, quedando 950/950 verde.
+
+Diagnósticos E2E intermedios fallaron por selectores retirados, expectativas
+exactas del fixture sin verificado, foco y navegación móvil. Los selectores y
+fixtures se actualizaron para la regla explícita, manteniendo assertions de
+verificación. El foco se corrigió en producto con afterNextRender; no se
+relajó su assert. En móvil el test espera el botón habilitado después del
+precheck, usa un tap real de Playwright y comprueba open del details; espera
+la navegación Angular antes de consultar la nueva vista. No force-click,
+DOM manipulado, límites aumentados, casos borrados ni skips añadidos.
+
+Matriz de evidencia: carga/espera, vacío, verificada, sin verificar, verificación
+ausente, error/reintento, vigencia, mensual/anual, alta, actualización sin
+recarga, default, eliminación confirmada/rechazada, 3DS, confirmación pendiente,
+cancelación/reactivación y permisos del consumidor sí se probaron localmente.
+La guarda #21 de alta/cambio, identidad remota distinta, RLS y runtime se
+ejecutaron en PostgreSQL real. La identidad de la tarjeta vinculada por ID,
+sustitución, exclusión mutua con cobros/renovaciones y autorización del DELETE
+directo cross-tenant del proveedor NO se probaron como garantías reales.
+No están implementados en el simulador como sustituto de evidencia auténtica.
+Safari instalado/dispositivo físico/banco real tampoco son PASS.
+
+PARTIALLY COMPLETED: se entrega la validación automática y las correcciones
+independientes; las garantías comerciales adicionales quedan bloqueadas por
+los límites contractuales descritos. No READY FOR PRODUCTION.

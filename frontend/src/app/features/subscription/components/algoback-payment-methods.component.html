@@ -4,9 +4,11 @@
       <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Métodos de pago</h2>
       <p>Consulta las tarjetas registradas y el historial de cobros.</p>
     </div>
+    @if (canManagePaymentMethods) {
     <button class="button secondary" type="button" [disabled]="busy" (click)="open()">
       <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar tarjetas
     </button>
+    }
   </header>
 
   <div class="billing-summary">
@@ -58,18 +60,18 @@
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-    <section class="payment-modal">
+    <section class="payment-modal" [class.is-progress]="state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
       <header>
         <div>
           <h2 id="payment-title">Métodos de pago</h2>
-          <p>La información sensible se envía directamente a AlgoBack y se elimina al cerrar.</p>
+          <p class="privacy-note">Los datos de tu tarjeta se envían directamente a AlgoBack, proveedor de pagos. Este formulario no guarda el número completo ni el CVC.</p>
         </div>
-        <button type="button" class="icon-button" aria-label="Cerrar" (click)="close()">
+        <button type="button" class="icon-button" aria-label="Cerrar" data-dialog-close (click)="close()">
           <lucide-icon [img]="icons.X" [size]="20" />
         </button>
       </header>
 
-      <div class="modal-body">
+      <div class="modal-body" [class.is-verifying]="state === 'method' || state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
         @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
         @if (deleteBlockedByUse && state === 'list' && !busy) {
@@ -87,9 +89,10 @@
                     <span><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
                     <span class="method-actions">
                       @if (!method.isDefault) {
-                        <button type="button" class="link" [disabled]="busy" (click)="makeDefault(method)">Usar esta</button>
+                        <button type="button" class="link" [disabled]="busy || method.isActive === false || method.isVerified !== true" (click)="makeDefault(method)">Marcar predeterminada</button>
                       }
-                      <button type="button" class="link danger" [disabled]="busy"
+                      <button type="button" class="link danger" [disabled]="busy || blockedDeletionId === method.id"
+                        [attr.title]="blockedDeletionId === method.id ? 'Esta tarjeta sigue en uso.' : null"
                         (click)="deletePaymentMethod(method)">
                         <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
                       </button>
@@ -144,21 +147,39 @@
           }
         }
 
-        @if (state === 'processing') { <p class="muted">El banco está procesando la verificación…</p> }
-        @if (state === 'verified-syncing') { <p role="status">Tarjeta verificada. Actualizando métodos de pago...</p> }
+        @if (state === 'processing' || state === 'verified-syncing') {
+          <div class="verification-progress" role="status">
+            <span class="progress-mark" aria-hidden="true"><lucide-icon [img]="icons.ShieldCheck" [size]="24" /></span>
+            <strong>{{ state === 'verified-syncing' ? 'Confirmando registro' : 'Verificando tarjeta' }}</strong>
+            <p>{{ state === 'verified-syncing' ? 'Tarjeta verificada. Actualizando métodos de pago...' : 'Tu banco está procesando la verificación.' }}</p>
+            <span class="progress-line" aria-hidden="true"></span>
+          </div>
+        }
         @if (state === 'pending-confirmation') {
           <p role="status">La tarjeta fue verificada, pero todavía no pudimos actualizar la información. Puedes consultar tus métodos de pago nuevamente.</p>
           <button class="button secondary" type="button" [disabled]="busy" (click)="refreshConfirmedMethods()">Consultar métodos de pago</button>
         }
         @if (state === 'approved') {
-            <div class="terminal success" role="status"><strong>Tarjeta registrada correctamente.</strong><p>La suscripción se confirmará con el estado recibido de AlgoBack.</p></div>
+          <div class="terminal success" role="status">
+            <span class="confirmation-mark" aria-hidden="true"><lucide-icon [img]="icons.ShieldCheck" [size]="28" /></span>
+            <strong>Tarjeta registrada correctamente.</strong>
+            @if (registeredCardLabel) { <span class="registered-card"><lucide-icon [img]="icons.CreditCard" [size]="16" /> {{ registeredCardLabel }}</span> }
+            <p>{{ canContinueToPlans && !billing.subscriptionLinked ? 'Continúa para elegir el plan que necesitas.' : 'Tu lista de métodos de pago ya está actualizada.' }}</p>
+          </div>
         }
         @if (state === 'rejected' || state === 'expired' || state === 'error') {
           <div class="terminal"><strong>No se completó la verificación</strong></div>
         }
       </div>
 
-      <footer><button type="button" class="button secondary" (click)="close()">Cerrar</button></footer>
+      <footer>
+        @if (state === 'approved') {
+          @if (canContinueToPlans && !billing.subscriptionLinked) {
+            <button type="button" class="button secondary" (click)="close()">Listo</button>
+            <button type="button" class="button primary" (click)="continueToPlans()">Elegir plan</button>
+          } @else { <button type="button" class="button primary" (click)="close()">Listo</button> }
+        } @else { <button type="button" class="button secondary" (click)="close()">Cerrar</button> }
+      </footer>
     </section>
   </div>
 }

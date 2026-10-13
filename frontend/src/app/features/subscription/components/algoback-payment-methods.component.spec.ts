@@ -33,11 +33,12 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     ]);
     remote.listPaymentMethods.and.resolveTo([]);
     api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', [
-      'paymentSession', 'algoBackPayments', 'reconcileAlgoBackBilling'
+      'paymentSession', 'algoBackPayments', 'reconcileAlgoBackBilling', 'billing'
     ]);
     api.paymentSession.and.returnValue(of(session));
     api.algoBackPayments.and.returnValue(of({ items: [], page: 1, limit: 25, total: 0, stale: false }));
     api.reconcileAlgoBackBilling.and.returnValue(of(billing));
+    api.billing.and.returnValue(of({...billing,paymentMethodCheck:{chargeable:true,methodId:31}}));
     confirmation = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['ask']);
     confirmation.ask.and.resolveTo(true);
     TestBed.configureTestingModule({
@@ -59,8 +60,71 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     return fixture;
   }
 
+  it('checks cards automatically without opening the modal when requested by the page', fakeAsync(() => {
+    const fixture=TestBed.createComponent(AlgoBackPaymentMethodsComponent);
+    fixture.componentRef.setInput('billing',billing);
+    fixture.componentRef.setInput('autoCheckPaymentMethods',true);
+    fixture.detectChanges();flushMicrotasks();
+    expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.modalOpen).toBeFalse();
+  }));
+
+  it('shares an in-flight check and does not treat a read failure as no cards', fakeAsync(() => {
+    let finish!:(methods:[])=>void;
+    remote.listPaymentMethods.and.returnValue(new Promise<[]>(resolve=>{finish=resolve;}));
+    const page=mount().componentInstance;
+    const first=page.precheckActivePaymentMethod();
+    expect(page.precheckActivePaymentMethod()).toBe(first);
+    flushMicrotasks();expect(api.paymentSession).toHaveBeenCalledTimes(1);
+    finish([]);flushMicrotasks();expect(page.busy).toBeFalse();
+    remote.listPaymentMethods.and.rejectWith(new AlgoBackPaymentApiError('NETWORK_ERROR'));
+    const states: string[]=[];page.paymentMethodAvailabilityChange.subscribe(value=>states.push(value));
+    void page.precheckActivePaymentMethod();flushMicrotasks();
+    expect(states).toEqual(['UNKNOWN','ERROR']);expect(page.paymentCheckFailed).toBeTrue();
+    expect(page.registeredPaymentMethodsSummary).toContain('Sin métodos');
+  }));
+
+  it('eligibility failure after approved registration cannot turn the card into a rejected result', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true,isVerified:true}]));
+    const page=startConfirmedThreeDs();
+    expect(page.state).toBe('approved');
+    api.billing.and.returnValue(throwError(()=>new Error('read unavailable')));
+    page.close();void page.precheckActivePaymentMethod();flushMicrotasks();
+    expect(page.state).toBe('approved');expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);
+  }));
+
+  it('a late positive eligibility read cannot override a newer failed check', fakeAsync(() => {
+    const pending=new Subject<AlgoBackBillingOverview>();
+    api.billing.and.returnValue(pending);
+    remote.listPaymentMethods.and.resolveTo([{id:31,brand:'visa',last4:'0747',isDefault:true,isVerified:true}]);
+    const page=mount().componentInstance;
+    const states:string[]=[];page.paymentMethodAvailabilityChange.subscribe(value=>states.push(value));
+    void page.open();flushMicrotasks();page.close();
+    api.paymentSession.and.returnValue(throwError(()=>new Error('new read failed')));
+    void page.open();flushMicrotasks();
+    pending.next({...billing,paymentMethodCheck:{chargeable:true,methodId:31}});pending.complete();flushMicrotasks();
+    expect(states.at(-1)).toBe('ERROR');page.close();
+  }));
+
+  it('a provider usage rejection blocks only that card and does not fake a deletion', fakeAsync(() => {
+    remote.listPaymentMethods.and.resolveTo([
+      {id:31,brand:'visa',last4:'0747',isDefault:true,isVerified:true},
+      {id:32,brand:'visa',last4:'4242',isDefault:false,isVerified:true}]);
+    remote.deletePaymentMethod.and.rejectWith(new AlgoBackPaymentApiError('TARJETA_EN_USO',409));
+    const page=mount().componentInstance;void page.open();flushMicrotasks();
+    void page.deletePaymentMethod(page.methods[0]!);flushMicrotasks();
+    expect(page.blockedDeletionId).toBe(31);expect(page.methods.length).toBe(2);
+    expect(page.error).toContain('vinculada a tu suscripción');
+    void page.deletePaymentMethod(page.methods[0]!);flushMicrotasks();
+    expect(remote.deletePaymentMethod).toHaveBeenCalledTimes(1);
+    void page.deletePaymentMethod(page.methods[1]!);flushMicrotasks();
+    expect(remote.deletePaymentMethod).toHaveBeenCalledTimes(2);page.close();
+  }));
+
   function startConfirmedThreeDs(status: ThreeDsStatus = {state:'aprobada',
     paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:true,isVerified:true}}) {
+    api.billing.and.returnValue(of({...billing,paymentMethodCheck:{chargeable:true,methodId:42}}));
     remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,sid:'sid_test_123',
       methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123'});
     remote.continueThreeDs.and.resolveTo(status);
@@ -201,6 +265,40 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(page.state).toBe('approved');expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);page.close();
   }));
 
+  it('confirmación compacta ofrece tarjeta enmascarada y plan solo para una cuenta elegible sin contrato', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
+    const fixture=mount({...billing,subscriptionLinked:false});
+    fixture.componentRef.setInput('canContinueToPlans',true);
+    const page=fixture.componentInstance;
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:false,paymentMethod:{id:42,brand:'visa',last4:'4242',isDefault:true}});
+    void page.open();flushMicrotasks();page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    void page.submitCard();flushMicrotasks();fixture.detectChanges();
+    const dialog=fixture.nativeElement.querySelector('[role=dialog]') as HTMLElement;
+    expect(dialog.querySelector('.payment-modal.is-outcome')).not.toBeNull();
+    expect(dialog.textContent).toContain('Visa •••• 4242');
+    expect(dialog.textContent).not.toContain('estado recibido de AlgoBack');
+    const next=spyOn(page.plansRequested,'emit');
+    page.continueToPlans();expect(next).toHaveBeenCalledTimes(1);expect(page.modalOpen).toBeFalse();
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(api.reconcileAlgoBackBilling).not.toHaveBeenCalled();
+  }));
+
+  it('una suscripción vinculada no ofrece contratar otro plan desde la confirmación', fakeAsync(() => {
+    remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
+      Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
+    const page=startConfirmedThreeDs();
+    page.canContinueToPlans=true;
+    const next=spyOn(page.plansRequested,'emit');page.continueToPlans();
+    expect(next).not.toHaveBeenCalled();expect(page.modalOpen).toBeTrue();page.close();
+  }));
+
+  it('pendiente y rechazo no ofrecen selección de plan ni mensajes de éxito', fakeAsync(() => {
+    const page=startConfirmedThreeDs({state:'pendiente',verificationConfirmed:true});
+    page.canContinueToPlans=true;
+    const next=spyOn(page.plansRequested,'emit');page.continueToPlans();
+    expect(next).not.toHaveBeenCalled();expect(page.state).toBe('pending-confirmation');page.close();
+  }));
+
   it('muestra estado vacío normal para success:true con data vacía', async () => {
     const fixture = mount();
     await fixture.componentInstance.open();
@@ -247,7 +345,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('presenta método del tenant separado y permite solicitar eliminación contractual', async () => {
     remote.listPaymentMethods.and.resolveTo([
-      { id: 77, brand: 'Visa', last4: '0747', isDefault: true,
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true, isVerified:true,
       }
     ]);
     const trialBilling = { ...billing, subscriptionLinked: false,
@@ -288,7 +386,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(remote.clear).toHaveBeenCalled();
   });
 
-  it('muestra el mensaje real de TARJETA_EN_USO y ofrece agregar otra', async () => {
+  it('explica TARJETA_EN_USO sin inferir que agregar otra sustituya el vínculo', async () => {
     const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true };
     remote.listPaymentMethods.and.resolveTo([method]);
     remote.deletePaymentMethod.and.rejectWith(new AlgoBackPaymentApiError(
@@ -300,7 +398,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     await page.deletePaymentMethod(method);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent)
-      .toContain('Agrega otra tarjeta antes de retirar esta.');
+      .toContain('Esta tarjeta está vinculada a tu suscripción y no puede eliminarse mientras siga en uso.');
     expect(fixture.nativeElement.textContent).toContain('Agregar otra tarjeta');
     expect(api.paymentSession.calls.allArgs()).toEqual([
       ['elegir_tarjeta'], ['eliminar_tarjeta']
@@ -309,11 +407,12 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('preconsulta #13 con una sesión elegir_tarjeta nueva y elimina el token al terminar', async () => {
     remote.listPaymentMethods.and.resolveTo([
-      { id: 77, brand: 'Visa', last4: '0747', isDefault: true,
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true, isVerified:true,
       }
     ]);
     const fixture = mount();
     const page = fixture.componentInstance;
+    api.billing.and.returnValue(of({...billing,paymentMethodCheck:{chargeable:true,methodId:77}}));
     const result = await page.precheckActivePaymentMethod();
     expect(result).toBe('AVAILABLE');
     expect(api.paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
@@ -334,14 +433,15 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(await page.precheckActivePaymentMethod()).toBe('NONE');
   });
 
-  it('acepta un método activo aunque no esté predeterminado', async () => {
+  it('rechaza un método activo sin verificar aunque #21 confirme su vigencia', async () => {
     remote.listPaymentMethods.and.resolveTo([
       { id: 77, brand: 'Visa', last4: '0747', isDefault: false,
         isActive: true, isVerified: false
       }
     ]);
     const fixture = mount();
-    expect(await fixture.componentInstance.precheckActivePaymentMethod()).toBe('AVAILABLE');
+    api.billing.and.returnValue(of({...billing,paymentMethodCheck:{chargeable:true,methodId:77}}));
+    expect(await fixture.componentInstance.precheckActivePaymentMethod()).toBe('UNVERIFIED');
     expect(api.paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
   });
 

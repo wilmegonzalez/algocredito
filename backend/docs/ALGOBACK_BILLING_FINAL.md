@@ -31,13 +31,22 @@ logs, storage ni base de datos de AlgoCredito.
 
 La respuesta oficial de AlgoBack del 2026-10-02 establece una sesión nueva
 `elegir_tarjeta` y una lectura directa Browser→AlgoBack de métodos activos
-antes de seleccionar plan. Esa lista vacía es un estado válido y solo gobierna
-UX. El backend consulta el endpoint S2S firmado
-`GET /api/w/clientes/:tenant_id/metodo-pago` antes de crear suscripción; solo
+antes de seleccionar plan. La consulta ocurre automáticamente; la UI exige
+verificación explícita y un ID coincidente con aptitud fresca de #21. Una
+lista vacía es válida; error o metadata insuficiente no habilitan selección.
+El backend consulta el endpoint S2S firmado
+`GET /api/w/clientes/:tenant_id/metodo-pago` antes de crear o cambiar suscripción; solo
 continúa con `apta_para_cobro: true`. El endpoint describe la tarjeta que
 AlgoBack cobraría (predeterminada o más reciente activa) y su vencimiento. El
 resultado no se persiste ni se acepta desde el navegador. Esta prevalidación y
 la creación son dos solicitudes separadas, no atómicas.
+
+La lectura opcional de billing expone esa aptitud sin persistirla. #21 no
+incluye verificación server-side; #4 no identifica por ID el método vinculado
+y #17 solo marca una predeterminada. Verificación backend, dependencias de
+eliminación y sustitución confirmada siguen limitadas por el contrato externo;
+no se certifican mediante mocks ni máscaras. Alcance y resultados:
+`ALGOBACK_BILLING_P3.md`, selección automática y protección de tarjetas.
 
 Alta directa de tarjeta conserva `agregar_tarjeta`. La eliminación ahora está
 documentada como `DELETE /pago-externo/metodos-pago/:id` y exige una nueva

@@ -21,12 +21,15 @@
 .history-meta strong { overflow-wrap: anywhere; text-transform: capitalize; }
 
 .payment-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(8,14,11,.66); }
-.payment-modal { width: min(620px,100%); max-height: 94vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 17px; box-shadow: 0 24px 70px rgba(0,0,0,.38); }
+.payment-modal { width: min(620px,100%); max-height: 94vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 17px; box-shadow: 0 24px 70px rgba(0,0,0,.38); transition: width .22s ease; }
+.payment-modal.is-outcome,.payment-modal.is-progress { width: min(480px,100%); }
 .payment-modal > header { display: flex; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
 .payment-modal h2 { margin: 0; font-size: 17px; }.payment-modal header p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
 .icon-button { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-.modal-body { min-height: 240px; padding: 20px; display: grid; gap: 14px; }
-.payment-modal footer { display: flex; justify-content: flex-end; padding: 13px 20px; border-top: 1px solid var(--border); }
+.modal-body { min-height: 220px; padding: 20px; display: grid; align-content: start; gap: 14px; transition: min-height .22s ease; }
+.modal-body.is-verifying { min-height: 490px; }
+.modal-body.is-outcome { min-height: 0; }
+.payment-modal footer { display: flex; justify-content: flex-end; gap: 10px; padding: 13px 20px; border-top: 1px solid var(--border); }
 .method-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .method-list li { display: flex; align-items: center; gap: 11px; border: 1px solid var(--border); border-radius: 11px; padding: 11px; }
 .method-list li > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }.method-list strong { font-size: 13px; }.method-list small,.muted { color: var(--muted); font-size: 11.5px; }
@@ -41,6 +44,17 @@ form input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 0 12px
 iframe { width: 100%; min-height: 430px; border: 1px solid var(--border); border-radius: 11px; background: #fff; }
 .payment-error { margin: 0; padding: 11px 13px; border-radius: 9px; color: var(--text-danger-muted); background: var(--bg-danger-subtle); font-size: 12px; }
 .payment-success { margin: 0; padding: 11px 13px; border-radius: 9px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); font-size: 12px; }
-.terminal { text-align: center; padding: 30px 12px; }.terminal p { color: var(--muted); }.terminal.success strong { color: var(--text-accent-strong); }
+.terminal { text-align: center; padding: 10px 0; display: grid; justify-items: center; gap: 12px; }
+.terminal p { color: var(--muted); margin: 0; font-size: 12.5px; line-height: 1.5; }
+.terminal.success strong { color: var(--text-accent-strong); font-size: 17px; }
+.confirmation-mark,.progress-mark { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.registered-card { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); font-size: 12px; }
+.verification-progress { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 12px 0; }
+.verification-progress p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.progress-line { width: 120px; height: 3px; border-radius: 3px; overflow: hidden; background: var(--bg-accent-subtle); }
+.progress-line::after { content: ''; display: block; width: 50%; height: 100%; border-radius: inherit; background: var(--text-accent-strong); animation: card-progress 1.4s ease-in-out infinite alternate; }
+@keyframes card-progress { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .payment-modal,.modal-body { transition: none; }.progress-line::after { animation: none; } }
 @media (max-width: 760px){.billing-heading{flex-direction:column}}
 @media (max-width: 520px){.payment-backdrop{padding:0}.payment-modal{width:100%;height:100%;max-height:none;border-radius:0}.billing-summary,.card-fields{grid-template-columns:1fr}.history-meta{grid-template-columns:1fr 1fr}}
+@media (max-width: 520px){.payment-modal.is-outcome,.payment-modal.is-progress{width:calc(100% - 24px);height:auto;max-height:94vh;border-radius:17px}.method-list li{flex-wrap:wrap}.method-actions{flex-wrap:wrap}}

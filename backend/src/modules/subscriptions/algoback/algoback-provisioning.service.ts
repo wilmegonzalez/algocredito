@@ -260,16 +260,7 @@ export class AlgoBackProvisioningService {
 
       // AlgoBack #21 is the server-to-server authority for the method it would
       // charge. Do not persist its response or trust a browser-supplied flag.
-      const paymentMethod=await this.client.request({operation:'GET_PAYMENT_METHOD',
-        tenantId:input.tenantId,correlationId,externalId:candidate.body!.tenant_id});
-      if (paymentMethod.data.tenant_id!==candidate.body!.tenant_id) {
-        throw new AlgoBackIntegrationError(502,'ALGOBACK_TENANT_IDENTITY_MISMATCH',
-          'AlgoBack devolvió información de pago de otro tenant.');
-      }
-      if (!paymentMethod.data.apta_para_cobro) {
-        throw new AlgoBackIntegrationError(409,'ALGOBACK_PAYMENT_METHOD_REQUIRED',
-          'Agrega una tarjeta activa y vigente antes de contratar el plan.');
-      }
+      await this.requireChargeablePaymentMethod(input.tenantId,candidate.body!.tenant_id,correlationId);
 
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const operation=await operations.prepareOperation(sql,{id:randomUUID(),tenantId:input.tenantId,
@@ -372,6 +363,11 @@ export class AlgoBackProvisioningService {
     await this.requireCommercialSubscription(input.tenantId,correlationId);
     const catalog=await this.catalog.get({requireFresh:true,forceRefresh:true,correlationId});
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',async()=>{
+      const tenant=await persistence.provisioningRepository.withTenant(input.tenantId,
+        sql=>persistence.ensureTenantLink(sql,input.tenantId));
+      if(!tenant?.externalTenantId) throw new AlgoBackIntegrationError(409,'ALGOBACK_TENANT_NOT_LINKED',
+        'La empresa todavía no está vinculada al servicio de pagos.');
+      await this.requireChargeablePaymentMethod(input.tenantId,Number(tenant.externalTenantId),correlationId);
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const link=await persistence.readSubscriptionLink(sql,input.tenantId);
         if (!link?.externalSubscriptionId) throw new Error('ALGOBACK_SUBSCRIPTION_NOT_LINKED');
@@ -524,7 +520,16 @@ export class AlgoBackProvisioningService {
     });
   }
 
-  async billing(tenantId:string,correlationId:string=randomUUID(),refresh=true) {
+  private async requireChargeablePaymentMethod(tenantId:string,externalTenantId:number,correlationId:string):Promise<void> {
+    const paymentMethod=await this.client.request({operation:'GET_PAYMENT_METHOD',tenantId,correlationId,
+      externalId:externalTenantId});
+    if(paymentMethod.data.tenant_id!==externalTenantId) throw new AlgoBackIntegrationError(502,
+      'ALGOBACK_TENANT_IDENTITY_MISMATCH','El servicio de pagos devolvió información de otra empresa.');
+    if(!paymentMethod.data.apta_para_cobro) throw new AlgoBackIntegrationError(409,
+      'ALGOBACK_PAYMENT_METHOD_REQUIRED','Agrega una tarjeta activa y vigente antes de contratar el plan.');
+  }
+
+  async billing(tenantId:string,correlationId:string=randomUUID(),refresh=true,checkPaymentMethod=false) {
     requireAlgoBack();
     let link=await persistence.provisioningRepository.withTenant(tenantId,
       sql=>persistence.readSubscriptionLink(sql,tenantId));
@@ -574,6 +579,21 @@ export class AlgoBackProvisioningService {
         }
       } catch { /* health remains unknown; the confirmed projection is still shown */ }
     }
+    let paymentMethodCheck:{chargeable:boolean|null;methodId:number|null}|undefined;
+    if(checkPaymentMethod) {
+      paymentMethodCheck={chargeable:null,methodId:null};
+      if(target?.externalTenantId && subscriptionBillingMode(link?.requestedPlan ?? null)!=='INTERNAL') {
+        try {
+          const remote=await this.client.request({operation:'GET_PAYMENT_METHOD',tenantId,correlationId,
+            externalId:Number(target.externalTenantId)});
+          if(remote.data.tenant_id===Number(target.externalTenantId)) {
+            // #21 proves chargeability/expiry, not verification or a subscription binding.
+            paymentMethodCheck={chargeable:remote.data.apta_para_cobro,
+              methodId:remote.data.tarjeta?.metodo_pago_id ?? null};
+          }
+        } catch { /* Unknown is not an empty list and never enables contracting. */ }
+      }
+    }
     return link?{
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
       subscriptionLinked:Boolean(link.externalSubscriptionId),
@@ -583,12 +603,14 @@ export class AlgoBackProvisioningService {
       recurringCard:link.maskedRecurringCard,pendingChange:link.pendingPlan?{
         plan:link.pendingPlan,cycle:link.pendingCycle,apply:link.pendingApply}:null,
       freshness,lastConfirmedAt:link.lastSyncedAt,chargeStatus,
+      ...(paymentMethodCheck?{paymentMethodCheck}:{}),
       canChargeNow:Boolean(isCustomerSelectablePlan(link.requestedPlan)
         && link.firstChargeOn && link.firstChargeOn>dominicanToday()
         && link.externalStatus==='activa' && link.maskedRecurringCard && chargeStatus
         && chargeStatus.lastPaymentStatus!=='completado')
     }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',
-      subscriptionLinked:false,freshness:'ABSENT' as const};
+      subscriptionLinked:false,freshness:'ABSENT' as const,
+      ...(paymentMethodCheck?{paymentMethodCheck}:{})};
   }
 
   async integrationStatus(tenantId:string) {

@@ -263,6 +263,17 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.ok(!paths.includes('/api/w/sesiones-pago'),
       'la garantía server-side usa solo #21 y no crea una sesión del navegador');
   });
+  await t.test('plan/ciclo no cambia una suscripción activa si #21 rechaza la tarjeta',async()=>{
+    const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='PROFESSIONAL'");
+    paymentMethodApta=false;
+    const before=requests.filter(item=>item.path.endsWith('/plan')).length;
+    try {
+      await assert.rejects(service.changePlan({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,
+        cycle:'YEARLY',apply:'inmediato'}),
+        (error:{code?:string})=>error.code==='ALGOBACK_PAYMENT_METHOD_REQUIRED');
+      assert.equal(requests.filter(item=>item.path.endsWith('/plan')).length,before);
+    } finally {paymentMethodApta=true;}
+  });
   await t.test('plan/ciclo confirma por #4 antes de reemplazar entitlement',async()=>{
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='PROFESSIONAL'");
     const result=await service.changePlan({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,

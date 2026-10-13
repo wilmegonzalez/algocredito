@@ -296,7 +296,9 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - PAN, CVC y vencimiento de tarjeta viajan del navegador a AlgoBack; nunca al
   backend, logs ni almacenamiento de AlgoCrédito.
 - `sp_` vive solo en memoria. La sesión `elegir_tarjeta` consulta métodos
-  activos desde el navegador para la UX. Antes de crear una suscripción, el
+  activos desde el navegador automáticamente para la UX. La selección requiere
+  verificación explícita en la lista y coincidencia por ID con aptitud fresca
+  del backend; ni una lista no vacía ni predeterminada bastan. Antes de crear o cambiar una suscripción, el
   backend consulta con firma `GET /api/w/clientes/:tenant_id/metodo-pago` y
   solo sigue si `apta_para_cobro` es verdadero. No persiste esa respuesta ni
   acepta un flag del navegador como autoridad. La comprobación y creación son
@@ -306,6 +308,9 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   cobraría (predeterminada o activa más reciente) y si está vencida.
 - Métodos del tenant y `tarjeta_recurrente` de suscripción son datos distintos;
   para esta última manda el GET remoto de la suscripción.
+- #21 actual no prueba verificación server-side; #4 solo entrega una máscara
+  de la tarjeta recurrente. No afirmar verificación, bloqueo por ID o
+  sustitución de esa vinculación sin contrato y evidencia suficientes.
 - Un comando activar/suspender/cancelar mantiene su marca pendiente hasta que
   el GET remoto confirma el estado correspondiente; una respuesta antigua no
   desbloquea otro comando. Cancelación admite pendiente de corte o final.

@@ -1565,3 +1565,106 @@ queda poco presupuesto; no aumenta rate limits, no salta casos ni reenvía
 mutaciones. Recorrido final completo PASS. No tráfico autenticado al proveedor,
 tarjetas/cargos reales ni nueva validación de Safari/producción. Informe
 canónico: backend/docs/ALGOBACK_BILLING_P3.md, addendum de reconciliación final.
+
+## Presentación del registro de tarjetas
+
+Pulido UX local, 2026-10-12; entrada limpia 1672311, producto detectado
+1.3.25/schema 153. La API, estados, verificación 3DS y lectura de confirmación
+conservan su comportamiento. Comandos desde frontend:
+
+```bash
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/features/subscription/**/*.spec.ts'
+npm run verify:full
+# Solo herramientas de prueba; no modifica dependencias del producto.
+npx playwright install webkit firefox
+```
+
+Desde la raíz, ejecutar secuencialmente: cada gate utiliza app real, proveedor
+simulado exclusivamente loopback y PostgreSQL desechable. No ejecutar dos gates
+a la vez: comparten la salida del build frontend.
+
+```bash
+bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1 bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=firefox bash deployment/tests/billing-local-e2e.test.sh
+git diff --check
+```
+
+Chromium usa Chrome instalado, el comportamiento predeterminado previo. Móvil
+emula viewport 390×844 y touch; no certifica un dispositivo físico. WebKit es
+el motor automatizado, no Safari instalado. Firefox no admite isMobile en
+Playwright y se prueba en escritorio; la configuración rechaza esa combinación.
+
+Capturas manuales opcionales: crear un directorio bajo
+`/tmp/algocredito-card-ux/` y pasarlo mediante `BILLING_E2E_VISUAL_DIR` al mismo
+gate. Solo captura el modal en etapas sin campos de tarjeta, con datos
+sintéticos; conserva traces/HAR/video/capturas automáticas deshabilitados.
+No usar esta opción con un proveedor real. Informe y resultados:
+`backend/docs/ALGOBACK_BILLING_P3.md`, sección de pulido UX.
+
+Resultado final: focal118/118, frontend1279/1279, tipos app/spec, arquitectura
+(558 archivos), build y diff check PASS. El gate completo pasó 35/35 en cada
+uno de los cuatro perfiles; su matriz PostgreSQL billing pasó 12/12 con cero
+skips en cada base desechable. Se revisaron capturas de verificación,
+sincronización, éxito y pendiente. Los intentos diagnósticos fallidos de
+menú móvil y selector de login Firefox están documentados en el informe;
+se corrigió el fixture, sin alterar sidebar/autenticación ni omitir casos.
+Backend completo/PostgreSQL global y banco real no se ejecutaron en esta
+tarea de presentación; no declarar producción/Safari físico aprobados.
+
+## Selección automática y protección de tarjetas — alcance parcial
+
+Se reutilizan comandos anteriores de frontend y billing loopback. El gate
+agrega aptitud GET firmada y los fixtures incorporan verificado=true solo para
+las tarjetas sintéticas que representan verificación; falso/ausente tienen
+casos negativos. No se relajan asserts, eliminan casos ni saltan P0.
+
+Desde backend, sin leer .env ni usar una base persistente:
+
+```bash
+npm run test:build
+npx tsc --noEmit
+npm run build
+```
+
+Desde la raíz:
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1 bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=firefox bash deployment/tests/billing-local-e2e.test.sh
+git diff --check
+```
+
+Ejecutar gates de navegador secuencialmente porque comparten dist frontend.
+Focused PostgreSQL de lifecycle se ejecutó en un clúster desechable usando
+el mismo setup del runner canónico y solo ese archivo: RED sin rechazo #21
+en cambio de plan; GREEN19/19. Frontend RED3 FAIL/118 PASS. Primera ejecución
+global PG947 PASS/3 FAIL/0 SKIP: fixture nuevo sin suscripción local (y su
+contenedor), más aserción intermitente de índice EXPLAIN/RLS no modificada.
+Se completó el fixture nuevo y se repitió el runner íntegro:950/950 PASS,
+0 FAIL/0 SKIP. Backend completo987 PASS/0 FAIL/193 SKIP (raíces PG ejecutadas
+aparte y Dart sin proyecto Mobile); no se declara que los skips sean PASS.
+
+Frontend final130/130 focal y1291/1291 completo, tipos app/spec, arquitectura,
+entitlements y build PASS. El recorrido detectó foco perdido por restauración
+del diálogo y navegación inmediata; afterNextRender conserva el foco de planes
+después de destruir el modal. El assert de foco se mantuvo. Los fallos de
+selectores antiguos y expectativas sin metadata verificado de fixtures se
+corrigieron para el flujo nuevo, sin omitir escenarios.
+
+Resultados finales de cada navegador y matriz PostgreSQL billing en el informe
+canónico ALGOBACK_BILLING_P3. PASS loopback verifica al consumidor, no reglas
+internas ni cobros reales de AlgoBack. Sustitución, verificación server-side,
+eliminación por vínculos/dependencias y Safari físico requieren evidencia
+externa; no figuran como PASS por pasar mocks.
+
+Billing E2E final38/38 por motor (Chrome, WebKit escritorio, WebKit móvil y
+Firefox); matriz PostgreSQL billing13/13 en cada gate con runtime no propietario.
+El fixture móvil espera fin de la comprobación, toca el summary y exige atributo
+open; no utiliza force ni cambia el sidebar/producto para superar la prueba.
+Tipos/backend build finales, arquitectura frontend y git diff --check PASS.
+Sigue PARTIALLY COMPLETED por los contratos/garantías externas pendientes.
