@@ -5,17 +5,23 @@
       <p>Consulta las tarjetas registradas y el historial de cobros.</p>
     </div>
     @if (canManagePaymentMethods) {
-    <button class="button secondary" type="button" [disabled]="busy" (click)="open()">
+    <button class="button secondary" type="button" [disabled]="busy || !canListCards" (click)="open()">
       <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar tarjetas
     </button>
     }
   </header>
 
+  @if (!canListCards && canManagePaymentMethods) { <p class="muted" role="status">{{ cardRestrictionMessage }}</p> }
   <div class="billing-summary">
     <div><small>MÉTODOS REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
     <div><small>TARJETA DE LA SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
   </div>
 
+  @if (billing.selectedPaymentMethod; as card) {
+    <p class="muted">Tarjeta informada para cobro: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
+      {{ card.chargeable ? 'Vigencia confirmada; verificación no consultada.' : 'No disponible para cobro.' }}
+    </p>
+  }
   @if (history?.items?.length) {
     <details class="payment-history">
       <summary>Historial de pagos</summary>
@@ -73,6 +79,7 @@
 
       <div class="modal-body" [class.is-verifying]="state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
+        @if (!canDeleteCard && methods.length) { <p class="muted" role="status">La eliminación está protegida hasta confirmar las obligaciones de cada tarjeta.</p> }
         @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
         @if (deleteBlockedByUse && state === 'list' && !busy) {
           <button class="button secondary" type="button" (click)="showAddForm()">Agregar otra tarjeta</button>
@@ -89,9 +96,9 @@
                     <span><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
                     <span class="method-actions">
                       @if (!method.isDefault) {
-                        <button type="button" class="link" [disabled]="busy || method.isActive === false || method.isVerified !== true" (click)="makeDefault(method)">Marcar predeterminada</button>
+                        <button type="button" class="link" [disabled]="busy || !canSetDefault || method.isActive === false || method.isVerified !== true" (click)="makeDefault(method)">Marcar predeterminada</button>
                       }
-                      <button type="button" class="link danger" [disabled]="busy || blockedDeletionId === method.id"
+                      <button type="button" class="link danger" [disabled]="busy || !canDeleteCard || blockedDeletionId === method.id"
                         [attr.title]="blockedDeletionId === method.id ? 'Esta tarjeta sigue en uso.' : null"
                         (click)="deletePaymentMethod(method)">
                         <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
@@ -103,7 +110,7 @@
             } @else if (!error) {
               <p class="muted">No tienes métodos de pago registrados.</p>
             }
-            <button class="button primary" type="button" [disabled]="busy" (click)="showAddForm()">
+            <button class="button primary" type="button" [disabled]="busy || !canAddCard" (click)="showAddForm()">
               <lucide-icon [img]="icons.Plus" [size]="15" /> Agregar tarjeta
             </button>
           }

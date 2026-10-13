@@ -15,7 +15,7 @@ export type AlgoBackSubscriptionState =
 
 /** UX combines #13 verification and the backend's fresh #21 chargeability check. */
 export type PaymentMethodAvailability =
-  | 'UNKNOWN' | 'NONE' | 'AVAILABLE' | 'ERROR' | 'INELIGIBLE' | 'UNVERIFIED' | 'UNCONFIRMED';
+  | 'RESTRICTED' | 'UNKNOWN' | 'NONE' | 'AVAILABLE' | 'ERROR' | 'INELIGIBLE' | 'UNVERIFIED' | 'UNCONFIRMED';
 
 export interface PaymentMethodCheck {
   /** null means the authoritative check failed or was not available. */
@@ -138,6 +138,9 @@ export interface AlgoBackBillingOverview {
   nextBillingOn?: string | null;
   billingDateStatus?: 'UNKNOWN' | 'OVERDUE' | 'DUE' | 'UPCOMING';
   selectionPreview?: PlanSelectionPreview;
+  stateConfirmationPending?: boolean;
+  paymentMethodActions?: {canList:boolean;canAdd:boolean;canDelete:boolean;canMakeDefault:boolean};
+  selectedPaymentMethod?: {brand:string;last4:string;expiresOn:string|null;chargeable:boolean};
   initialPayment?: 'APPROVED' | 'DECLINED' | 'PENDING';
   cancellationPending?: boolean;
   initialChargeOperationId?: string;

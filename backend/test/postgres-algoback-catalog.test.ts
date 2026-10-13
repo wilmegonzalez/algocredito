@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { PoolClient } from 'pg';
 import { evaluatePlanResource } from '../src/modules/subscriptions/plan-limits.repository.js';
+import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 
 const enabled=process.env.RUN_POSTGRES_TESTS==='1';
@@ -91,6 +92,7 @@ test('AlgoBack P1: catálogo, entitlement, RLS y límite concurrente real', {ski
       [tenant,tenantLink.rows[0]!.id,subscription.rows[0]!.id,externalBase+100+index,randomUUID()]);
       return {subscriptionId:subscription.rows[0]!.id,subscriptionLinkId:subLink.rows[0]!.id};
     });
+    await approvedBillingPayment(tenant,identity.subscriptionLinkId,externalBase+200+index);
     await catalog.saveEntitlement({tenantId:tenant,subscriptionId:identity.subscriptionId,
       subscriptionLinkId:identity.subscriptionLinkId,externalSubscriptionId:externalBase+100+index,
       plan:projected[index]!,billingCycle:'mensual',externalStatus:'activa',

@@ -2,6 +2,56 @@
 
 **Última actualización: 2026-10-13**
 
+## Recuperación de billing y ciclo de vida — parcial
+
+Revisión posterior solicitada: se preservó código funcional y se reforzaron
+pruebas del orden crear/cobrar/consultar pagos y rechazo backend post-CANCELADA.
+Las cuatro dependencias contractuales siguen abiertas; CANCELADA → nueva alta
+BLOCKED. Preguntas técnicas preparadas, sin envío a terceros: sección
+«Revisión posterior al Prompt1» de backend/docs/ALGOBACK_BILLING_FINAL.md.
+Ejecuciones nuevas de esta revisión se registran allí por separado:
+PostgreSQL focal89 PASS; backend987 PASS/195 omisiones; frontend focal145 y
+checks PASS; Chromium44 PASS. WebKit móvil FAIL: primer intento indicador de
+challenge ausente (23 PASS/1 FAIL/20 no ejecutadas); repetición muestra acción
+de cancelar en el caso CANCELADA (38 PASS/1 FAIL/5 no ejecutadas). Causa no
+aislada; no se atribuye a código nuevo ni se declara validación global PASS.
+
+Producto detectado 1.3.28, schema del repositorio153, entrada main/8664bbc
+limpia. Se preserva el estado histórico: sin cambios sobre suscripción926,
+precios temporales/comerciales, fechas reales ni bases persistentes.
+
+Cancelación perdida: #4 reconcilia intención probada sin repetir #5. La
+operación terminal permanece inmutable y se anexa resolución en auditoría.
+Intención histórica desconocida conserva bloqueo. CANCELADA se muestra como
+final, y un corte pasado no promete acceso futuro. La proyección de estado
+se aplica antes de #8, incluso si falla su consulta posterior.
+
+El gate monetario ahora incluye contratos comerciales históricos/importados;
+ACTIVE no concede features/escrituras sin operación APPROVED y mismo pago
+completado #8. Altas nuevas mantienen correlación. La exención interna utiliza
+el snapshot vigente, evitando heredar un plan antiguo del vínculo. Lectura y
+cancelación autorizada por RBAC conservan rutas de recuperación.
+
+Cuentas vinculadas abren billing/#21 sin sesiones de tarjetas automáticas.
+#21 muestra solo método seleccionado/aptitud, no lista completa o verificación.
+La máscara histórica se distingue; capacidades backend bloquean setup terminal
+sin bucles. DELETE vinculado permanece protegido porque falta contrato por ID
+y obligaciones; marcar predeterminada no sustituye una suscripción.
+
+PARTIALLY COMPLETED: lectura/gestión completa tras cancelar y nueva contratación
+requieren transición y garantías remotas verificables. No se crea otro vínculo,
+no se elimina historia ni se prometen acciones no soportadas. Diagnóstico exacto
+del 502 productivo requiere respuesta/log sanitizados. Propuesta segura para926
+y evidencia local final: sección Billing recovery de
+backend/docs/ALGOBACK_BILLING_FINAL.md. No READY FOR PRODUCTION.
+
+Evidencia final local: PostgreSQL completo981 PASS, 0 FAIL/0 SKIP; focal89;
+frontend completo1306/focal145 PASS; backend987 PASS, 0 FAIL/195 omisiones
+(PostgreSQL condicional + Dart ausente). Billing E2E Chromium44/WebKit móvil44,
+con proveedor simulado; PG runtime no propietario20 por harness. Contratos,
+integridad y arquitectura backend57 PASS; tipos/builds/arquitectura y diff PASS.
+Ningún path del inventario financiero protegido ni database/ cambió.
+
 ## Contratación pagada: cobro inicial y gate de acceso
 
 Contrato operativo confirmado por el usuario: #2 solo crea; alta pagada exige
@@ -465,7 +515,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.28**.
+- Producto / objetivo estable: **1.3.29**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

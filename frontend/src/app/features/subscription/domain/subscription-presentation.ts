@@ -77,6 +77,7 @@ export function subscriptionStatusLabel(
   status: SubscriptionStatus,
   externalState?: AlgoBackSubscriptionState | null
 ): string {
+  if(externalState==='cancelada')return 'Cancelada';
   if (externalState === 'cancelada_pendiente') return 'Cancelación programada';
   return LOCAL_SUBSCRIPTION_STATUS_LABELS[status]
     ?? 'Estado de suscripción pendiente de confirmar';

@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
+import * as operations from '../src/modules/subscriptions/algoback/algoback.repository.js';
+import { operationFingerprint } from '../src/modules/subscriptions/algoback/algoback.signature.js';
+import { config } from '../src/core/config/environment.js';
+import { pool, withTenant } from '../src/core/database/database.js';
+import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
+import { AlgoBackProvisioningService } from '../src/modules/subscriptions/algoback/algoback-provisioning.service.js';
+import { getEffectiveEntitlements } from '../src/modules/subscriptions/effective-entitlements.service.js';
+import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
+
+test('billing recovery: historical authorization, unknown cancellation and card capabilities',
+  {skip:process.env.RUN_POSTGRES_TESTS!=='1'},async t=>{
+    assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE,'1');
+    config.SUBSCRIPTION_BILLING_AUTHORITY='ALGOBACK';
+    t.after(()=>pool.end());
+    let id=96000;
+    async function fixture() {
+      const tenant=randomUUID(),externalTenant=++id,externalSubscription=++id;
+      await withTenant(tenant,async sql=>{
+        await sql.query("INSERT INTO organizations(id,name,slug,contact_email) VALUES($1,'Historical billing simulator',$2,'test@example.test')",[tenant,`recovery-${tenant}`]);
+        const sub=await sql.query("INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority,trial_ends_at) SELECT $1,id,'TRIALING','ALGOBACK',now()-interval '2 days' FROM plans WHERE code='TRIAL' RETURNING id",[tenant]);
+        const link=await sql.query("INSERT INTO algoback_tenant_links(tenant_id,algoback_tenant_id,external_reference,provisioning_status) VALUES($1,$2,$1,'READY') RETURNING id",[tenant,externalTenant]);
+        await sql.query("INSERT INTO algoback_subscription_links(tenant_id,tenant_link_id,subscription_id,external_reference,algoback_subscription_id,requested_plan,requested_cycle,provisioning_status) VALUES($1,$2,$3,$3,$4,'empresarial','anual','READY')",[tenant,link.rows[0].id,sub.rows[0].id,externalSubscription]);
+      });
+      let state='activa',visible=true,cutoff='2000-10-08',failCancellation=false,failPayments=false;
+      const calls:{path:string;method:string}[]=[];
+      const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_recovery_key_0001',secret:'synthetic-recovery-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1},{log:()=>{},fetch:async(url,init)=>{
+        const path=new URL(String(url)).pathname;calls.push({path,method:init?.method??'GET'});
+        if(path==='/api/w/planes')return Response.json(algoBackPlansCurrentResponseFixture());
+        if(path.endsWith('/metodo-pago'))return Response.json({success:true,data:{tenant_id:externalTenant,tiene_tarjeta:true,apta_para_cobro:true,tarjetas_activas:1,
+          tarjeta:{metodo_pago_id:31,marca:'visa',ultimos_4:'0747',texto:'Visa ****0747',vence:'12/2099',vencida:false,predeterminada:true}}});
+        if(path.endsWith('/estado')){
+          state='cancelada';if(failCancellation)return Response.json({success:false},{status:502});
+          return Response.json({success:true,data:{suscripcion_id:externalSubscription,estado:state}});
+        }
+        if(path.endsWith('/pagos'))return failPayments?Response.json({success:false},{status:503})
+          :Response.json({success:true,data:[],paginacion:{page:1,limit:25,total:0}});
+        if(path==='/api/w/sesiones-pago')return Response.json({success:true,data:{token:'synthetic-session-never-production',expira_en:'2099-01-01T00:00:00Z'}});
+        return Response.json({success:true,data:{suscripcion_id:externalSubscription,tenant_id:externalTenant,estado:visible?state:'activa',plan:'empresarial',ciclo:'anual',monto:1,moneda:'USD',proximo_cobro:cutoff,tarjeta_recurrente:'VISA ****0747'}});
+      }});
+      const service=new AlgoBackProvisioningService(client);
+      return {tenant,externalSubscription,service,calls,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;}};
+    }
+    await t.test('historical ACTIVE without an approved payment never grants paid features',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const access=await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant));
+      assert.equal(access.canWrite,false);assert.ok(Object.values(access.features).every(v=>!v));
+      assert.ok(f.calls.every(c=>c.method==='GET'),'No backfill, retrospective charge or cancellation');
+    });
+    await t.test('commercial entitlement cannot inherit a stale internal-plan payment exemption',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      // A read-only entitlement refresh can precede the link projection.
+      await withTenant(f.tenant,sql=>sql.query("UPDATE algoback_subscription_links SET requested_plan='internal_full' WHERE tenant_id=$1",[f.tenant]));
+      const access=await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant));
+      assert.equal(access.canWrite,false);assert.ok(Object.values(access.features).every(v=>!v));
+    });
+    await t.test('502 then 409: #4 final cancellation resolves the same operation without a second #5',async()=>{
+      const f=await fixture();f.fail();f.setVisible(false);
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar',reason:'Cancelación solicitada por el propietario.'}));
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar',reason:'Cancelación solicitada por el propietario.'}),
+        (e:{code?:string})=>e.code==='ALGOBACK_RECONCILIATION_REQUIRED');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      f.setVisible(true);await f.service.syncSubscription(f.tenant);
+      const operations=await withTenant(f.tenant,sql=>sql.query("SELECT status FROM algoback_operations WHERE tenant_id=$1 AND command='CHANGE_SUBSCRIPTION_STATE'",[f.tenant]));
+      assert.deepEqual(operations.rows,[{status:'RECONCILIATION_REQUIRED'}],'Original outcome remains immutable');
+      const resolution=await withTenant(f.tenant,sql=>sql.query("SELECT id FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_STATE_RECONCILED'",[f.tenant]));assert.equal(resolution.rowCount,1);
+      const state=await f.service.billing(f.tenant);assert.equal(state.state,'cancelada');
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      const hidden=await withTenant(randomUUID(),sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[f.tenant]));assert.equal(hidden.rowCount,0);
+    });
+    await t.test('historical approval must have both #7 evidence and the matching official #8 payment',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await approvedBillingPayment(f.tenant,link,++id,1);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
+      await withTenant(f.tenant,sql=>sql.query("UPDATE saas_billing_payment_mirrors SET external_status='anulado' WHERE tenant_id=$1",[f.tenant]));
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+    });
+    await t.test('confirmed cancellation withdraws previously paid access even if #8 fails afterwards',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await approvedBillingPayment(f.tenant,link,++id,1);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
+      f.setState('cancelada');f.failLedger();await assert.rejects(f.service.syncSubscription(f.tenant));
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.equal((await f.service.billing(f.tenant,undefined,false)).state,'cancelada');
+      assert.ok(f.calls.every(c=>c.method==='GET'),'A ledger outage never replays cancellation or charge');
+    });
+    for(const standard of [true,false]) await t.test(`immutable historical cancellation intent ${standard?'proved by fingerprint':'unknown stays blocked'}`,async()=>{
+      const f=await fixture(),operationId=randomUUID();
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await withTenant(f.tenant,async sql=>{
+        const op=await operations.prepareOperation(sql,{id:operationId,tenantId:f.tenant,subscriptionLinkId:link,
+          command:'CHANGE_SUBSCRIPTION_STATE',correlationId:randomUUID(),
+          fingerprint:operationFingerprint({tenantId:f.tenant,command:'CHANGE_SUBSCRIPTION_STATE',target:String(f.externalSubscription),
+            serializedBody:JSON.stringify({accion:'cancelar',motivo:standard?'Cancelación solicitada por el propietario.':'Undocumented historical payload'})})});
+        await operations.claimOperation(sql,op);await operations.recordAttempt(sql,f.tenant,op.id);
+        await operations.finishOperation(sql,op,'RECONCILIATION_REQUIRED',{},'ALGOBACK_NETWORK');
+        await sql.query("UPDATE algoback_subscription_links SET provisioning_status='RECONCILIATION_REQUIRED',last_stage='CHANGE_STATE' WHERE tenant_id=$1",[f.tenant]);
+      });
+      f.setState('cancelada');await f.service.syncSubscription(f.tenant);
+      const result=await f.service.billing(f.tenant);
+      assert.equal(result.stateConfirmationPending,!standard);
+      const stored=await withTenant(f.tenant,sql=>sql.query('SELECT status FROM algoback_operations WHERE tenant_id=$1 AND id=$2',[f.tenant,operationId]));
+      assert.equal(stored.rows[0].status,'RECONCILIATION_REQUIRED');
+      assert.ok(f.calls.every(c=>c.method==='GET'),'Reconciliation never replays a command');
+    });
+    await t.test('cancelled: read #21, no card session; historical mask is not a verified method',async()=>{
+      const f=await fixture();f.setState('cancelada');await f.service.syncSubscription(f.tenant);
+      const billing=await f.service.billing(f.tenant,undefined,true,true);
+      assert.equal(billing.paymentMethodCheck?.chargeable,true);
+      assert.deepEqual(billing.paymentMethodActions,{canList:false,canAdd:false,canDelete:false,canMakeDefault:false});
+      await assert.rejects(f.service.createPaymentSession({tenantId:f.tenant,purpose:'elegir_tarjeta'}));
+      await assert.rejects(f.service.createPaymentSession({tenantId:f.tenant,purpose:'eliminar_tarjeta'}));
+      assert.ok(!f.calls.some(c=>c.path==='/api/w/sesiones-pago'));
+      const planId=(await pool.query("SELECT id FROM plans WHERE code='ESSENTIAL'")).rows[0].id;
+      const preview=await f.service.previewPlanSelection({tenantId:f.tenant,localPlanId:planId,cycle:'MONTHLY'});
+      assert.equal(preview.canSubmit,false);
+      assert.equal(preview.blockedReason,'ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED');
+      await assert.rejects(f.service.confirmPlanSelection({tenantId:f.tenant,localPlanId:planId,cycle:'MONTHLY',
+        expectedSelection:{baseAmount:preview.baseAmount,firstChargeOn:null,methodId:31}}),
+        (error:{code?:string})=>error.code==='ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED');
+      assert.ok(f.calls.every(c=>c.method==='GET'),'Cancelled contract never creates, charges, reactivates or deletes');
+    });
+  });

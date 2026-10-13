@@ -112,7 +112,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
       {id:31,brand:'visa',last4:'0747',isDefault:true,isVerified:true},
       {id:32,brand:'visa',last4:'4242',isDefault:false,isVerified:true}]);
     remote.deletePaymentMethod.and.rejectWith(new AlgoBackPaymentApiError('TARJETA_EN_USO',409));
-    const page=mount().componentInstance;void page.open();flushMicrotasks();
+    const page=mount({...billing,subscriptionLinked:false}).componentInstance;void page.open();flushMicrotasks();
     void page.deletePaymentMethod(page.methods[0]!);flushMicrotasks();
     expect(page.blockedDeletionId).toBe(31);expect(page.methods.length).toBe(2);
     expect(page.error).toContain('vinculada a tu suscripción');
@@ -135,6 +135,34 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     void page.onThreeDsFrameLoad();flushMicrotasks();
     return page;
   }
+
+  it('cancelled capabilities prevent sessions and distinguish a historical mask from current eligibility',async()=>{
+    const page=mount({...billing,state:'cancelada',recurringCard:'VISA ****0747',
+      paymentMethodActions:{canList:false,canAdd:false,canDelete:false,canMakeDefault:false}}).componentInstance;
+    expect(await page.precheckActivePaymentMethod()).toBe('RESTRICTED');
+    await page.open();await page.showAddForm();
+    expect(api.paymentSession).not.toHaveBeenCalled();
+    expect(page.subscriptionCardSummary).toContain('Referencia histórica');
+    expect(page.registeredPaymentMethodsSummary).toContain('Lista no consultada');
+    expect(page.canAddCard).toBeFalse();expect(page.modalOpen).toBeFalse();
+  });
+
+  it('backend business restriction is sticky and does not turn into an empty card list or retry loop',async()=>{
+    api.paymentSession.and.returnValue(throwError(()=>({status:409,error:{code:'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'}})));
+    const page=mount().componentInstance;
+    await page.open();await page.open();await page.showAddForm();
+    expect(api.paymentSession).toHaveBeenCalledTimes(1);
+    expect(page.canAddCard).toBeFalse();expect(page.canListCards).toBeFalse();
+    expect(page.error).toContain('No es posible agregar una tarjeta');
+    expect(page.registeredPaymentMethodsSummary).not.toContain('Sin métodos activos');
+  });
+
+  it('linked subscription deletion is blocked before confirmation or requesting a deletion token',async()=>{
+    const page=mount().componentInstance;
+    await page.open();const calls=api.paymentSession.calls.count();
+    await page.deletePaymentMethod({id:77,brand:'visa',last4:'0747',isDefault:true});
+    expect(api.paymentSession.calls.count()).toBe(calls);expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
+  });
 
   it('aprobada con método presente actualiza Tarjetas y pagos sin otra alta', fakeAsync(() => {
     remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
@@ -369,6 +397,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     remote.deletePaymentMethod.and.resolveTo({ message: 'Metodo de pago eliminado' });
     const fixture = mount();
     const page = fixture.componentInstance;
+    page.billing={...page.billing,subscriptionLinked:false};
     await page.open();
     await page.deletePaymentMethod(method);
     fixture.detectChanges();
@@ -394,6 +423,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     ));
     const fixture = mount();
     const page = fixture.componentInstance;
+    page.billing={...page.billing,subscriptionLinked:false};
     await page.open();
     await page.deletePaymentMethod(method);
     fixture.detectChanges();

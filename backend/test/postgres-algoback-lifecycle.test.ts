@@ -370,10 +370,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       await assert.rejects(service.createPaymentSession({tenantId:tenants[0]!,purpose}),
         (error:any)=>error.code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED' && error.status===409);
     }
-    const deletion=await service.createPaymentSession({tenantId:tenants[0]!,purpose:'eliminar_tarjeta'});
-    assert.equal(deletion.token,'token-efimero-de-prueba-0001');
-    assert.deepEqual(requests.filter(item=>item.path==='/api/w/sesiones-pago').at(-1)?.body,
-      {tenant_id:71001,proposito:'eliminar_tarjeta'});
+    const beforeDeletion=requests.filter(item=>item.path==='/api/w/sesiones-pago').length;
+    await assert.rejects(service.createPaymentSession({tenantId:tenants[0]!,purpose:'eliminar_tarjeta'}),
+      (error:{code?:string})=>error.code==='ALGOBACK_CARD_DELETE_REVIEW_REQUIRED');
+    assert.equal(requests.filter(item=>item.path==='/api/w/sesiones-pago').length,beforeDeletion,'No unsafe deletion token issued');
   });
   await t.test('GET antiguo no confirma cancelación; GET coincidente permite reactivar',async()=>{
     await query(tenants[0]!,sql=>sql.query(

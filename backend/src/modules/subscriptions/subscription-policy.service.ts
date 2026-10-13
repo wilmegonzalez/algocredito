@@ -406,7 +406,9 @@ export async function refreshSubscriptionAccess(
   // factual snapshot, but never turn it into paid authorization. This guard
   // also covers automatic refresh, cached snapshots and direct API requests.
   if (await requiresInitialPayment(client,tenantId) && !await initialPaymentConfirmed(client,tenantId)) {
-    return {...localAccess,status:'SUSPENDED',canWrite:false,
+    return {...localAccess,planCode:entitlement.localPlanCode,planName:entitlement.planName,
+      priceMonthly:entitlement.priceMonthly,priceYearly:entitlement.priceYearly,currency:entitlement.currency,
+      status:entitlement.externalStatus==='cancelada'?'CANCELLED':entitlement.externalStatus==='expirada'?'EXPIRED':'SUSPENDED',canWrite:false,
       readOnlyReason:'ENTITLEMENT_UNAVAILABLE',billingConfirmation:'PENDING',
       entitlements:unavailableEntitlements()};
   }

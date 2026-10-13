@@ -644,7 +644,29 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
   no autorizan acceso de pago, aunque el snapshot remoto diga activa.
 - Consulta/reconciliación de lectura no repite alta/cobro/cancelación. Solo
   recuperación explícita del mismo comando puede reutilizar su clave.
-- Incertidumbre impide cancelar/reactivar. Decline definido permite solicitar
+- Incertidumbre de un cobro impide cancelar/reactivar. Decline definido permite solicitar
   cancelación y comprobarla; cancelada_pendiente no se presenta como final.
 - No se regularizan automáticamente contratos históricos/importados;
   YA_SUSCRITO queda en revisión sin cobro. Precios/fechas reales no se reparan.
+
+
+## Recuperación de billing e historia comercial
+
+- Todo vínculo comercial requiere evidencia de pago aprobado y su mismo ID
+  completado #8, incluido un contrato histórico ACTIVE. Nuevas altas además
+  mantienen correlación con CREATE. El plan interno se identifica por el
+  entitlement confirmado vigente, no por una proyección antigua del vínculo.
+- La consulta nunca cobra, cancela ni regulariza contratos históricos. #4
+  confirmado retira acceso según el estado aunque #8 falle después.
+- Una resolución de estado debe demostrar intención, tenant, suscripción y
+  estado autorizado. RECONCILIATION_REQUIRED no se modifica: se conserva y se
+  anexa resolución en audit_logs; una operación de intención desconocida no se
+  considera resuelta. No se elimina evidencia para desbloquear comandos.
+- CANCELADA no es una cancelación futura. Una fecha pasada no promete acceso
+  posterior; no se reemplaza por hoy ni se altera en el proveedor.
+- #21 acredita aptitud/vence del método seleccionado, no lista completa,
+  verificación 3DS ni vínculo efectivo por ID. La máscara histórica no es una
+  tarjeta disponible. Error/restricción/no consulta no equivalen a lista vacía.
+- Sin garantías por ID y obligaciones, no se emite permiso DELETE para una
+  suscripción vinculada. Predeterminada no implica sustitución. Una cuenta
+  cancelada no se desvincula para simular una nueva contratación.

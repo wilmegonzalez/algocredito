@@ -66,7 +66,7 @@
             <div class="amount"><strong>Acceso interno</strong></div>
           } @else if (subscription.priceMonthly > 0) {
             <div class="amount">
-              <strong>{{ money(algoBackBilling?.cycle === 'anual' ? (subscription.priceYearly ?? subscription.priceMonthly) : subscription.priceMonthly, subscription.currency) }}</strong><span>{{ algoBackBilling?.cycle === 'anual' ? '/ año' : '/ mes' }}</span>
+              <strong>{{ money(contractedPrice, subscription.currency) }}</strong><span>{{ algoBackBilling?.cycle === 'anual' ? '/ año' : '/ mes' }}</span>
             </div>
             @if (subscription.priceYearly) {
               <small>o {{ money(subscription.priceYearly) }} al año</small>
@@ -156,6 +156,12 @@
 
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
+        @if (billing.subscriptionLinked && canManageSubscription) {
+          <div class="subscription-actions surface">
+            <button class="button secondary" type="button" [disabled]="billingBusy"
+              (click)="refreshBillingState()">Actualizar estado</button>
+          </div>
+        }
         @if (billing.billingDateStatus === 'OVERDUE') {
           <section class="notice warning" role="status">
             <strong>Revisar fecha de facturación</strong>
@@ -163,9 +169,9 @@
           </section>
         }
         @if (billingAmountNeedsReview) {
-          <section class="notice warning" role="status">
-            <strong>Revisar importe de facturación</strong>
-            <p>El precio del catálogo y el importe informado por facturación son distintos. Necesitamos aclarar su base antes de cambiar el plan.</p>
+          <section class="notice" role="status">
+            <strong>Precio de tu contratación</strong>
+            <p>El importe contratado puede ser distinto del catálogo actual. Un cambio de plan requiere confirmar sus condiciones.</p>
           </section>
         }
         @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
@@ -285,7 +291,7 @@
           <details #paymentDisclosure class="payment-disclosure">
             <summary>Tarjetas y pagos <small>Tarjetas e historial</small></summary>
             <app-algoback-payment-methods [billing]="billing"
-              [autoCheckPaymentMethods]="canManageSubscription"
+              [autoCheckPaymentMethods]="canManageSubscription && !billing.subscriptionLinked"
               [canManagePaymentMethods]="canManageSubscription"
               [canContinueToPlans]="canSelectPaidPlan && !billing.subscriptionLinked"
               (plansRequested)="scrollToPlans()"

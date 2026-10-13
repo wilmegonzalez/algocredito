@@ -122,8 +122,11 @@ Véase [modelo canónico y compatibilidad](effective-entitlements.md).
 ## POST #2 y POST #10
 
 `POST /api/w/suscripciones` acepta los cuatro códigos contractuales. El cliente
-envía `tenant_id`, `plan`, `ciclo`, `fecha_primer_cobro` y
-`referencia_externa`; nunca monto, precio ni moneda.
+envía `tenant_id`, `plan`, `ciclo` y `referencia_externa`; nunca monto, precio
+ni moneda. `fecha_primer_cobro` es opcional: se omite para la contratación con
+cobro inicial inmediato conforme al contrato operativo confirmado. No se toma
+de trialEndsAt. No está demostrada una nueva alta desde un contrato CANCELADA;
+la ruta web la mantiene bloqueada hasta contar con contrato verificable.
 
 `POST /api/w/suscripciones/:id/plan` acepta los mismos cuatro códigos y envía
 solo `plan`, `ciclo` y `aplicar`. Nunca monto, precio ni moneda.

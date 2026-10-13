@@ -548,11 +548,18 @@ test('J/O: cancelar renovación y reactivar usan estados confirmados', async () 
 
 for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
   test(`K/L/M: ${estado} no ofrece cancelar ni elegir; respeta modo consulta`, async () => {
+    const mutationCount=read().records.filter(item=>item.method==='POST').length;
     update({ subscription: { ...read().subscription!, estado } }); await billing();
     await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
     await expect(page.getByText('Tu espacio está en modo de solo consulta')).toBeVisible();
     for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
     if (estado === 'suspendida') await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
+    if(estado==='cancelada') {
+      await page.getByRole('button',{name:'Actualizar estado',exact:true}).click();
+      await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();
+      await expect(page.getByRole('button',{name:'Actualizar estado',exact:true})).toBeEnabled();
+      expect(read().records.filter(item=>item.method==='POST')).toHaveLength(mutationCount);
+    }
     noTechnicalText(await page.locator('main').innerText());
   });
 

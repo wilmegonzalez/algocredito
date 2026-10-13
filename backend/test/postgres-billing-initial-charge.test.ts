@@ -63,6 +63,13 @@ test('paid signup: durable initial charge, remote reconciliation and access gate
         assert.equal(calls.filter(c=>c.path==='/api/w/suscripciones').length,1);
         const charge=calls.filter(c=>c.path.endsWith('/cobrar'));
         assert.equal(charge.length,scenario==='existing-remote'?0:1);
+        if(charge.length){
+          const createdIndex=calls.findIndex(c=>c.path==='/api/w/suscripciones');
+          const chargedIndex=calls.findIndex(c=>c.path.endsWith('/cobrar'));
+          const ledgerIndex=calls.findIndex(c=>c.path.endsWith('/pagos'));
+          assert.ok(createdIndex<chargedIndex && chargedIndex<ledgerIndex,
+            'Creation precedes charge, and official payment reconciliation follows charge');
+        }
         if(charge.length){assert.match(charge[0]!.key!,/^[0-9a-f-]{36}$/);assert.deepEqual(charge[0]!.body,{});}
         assert.equal('fecha_primer_cobro' in calls.find(c=>c.path==='/api/w/suscripciones')!.body,false);
         const approved=['monthly','annual','voided-payment'].includes(scenario);

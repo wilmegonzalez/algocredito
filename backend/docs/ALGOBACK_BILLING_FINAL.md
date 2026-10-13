@@ -496,9 +496,10 @@ operación inicial sea SUCCEEDED/APPROVED y el mismo paymentId esté completado
 en el mirror #8 del tenant/vínculo. Un pago ajeno o anulado no basta.
 El snapshot conserva el hecho remoto; no se falsifica suspendida en AlgoBack.
 
-La guarda prospectiva se identifica por el par durable correlacionado nuevo.
-No reinterpreta contratos históricos/importados ni el plan interno remoto,
-no hace backfill y no cobra/cancela/regulariza el incidente real. Su estado
+En esta etapa anterior la guarda prospectiva se identificaba por el par
+durable correlacionado nuevo. La recuperación de ciclo de vida documentada
+abajo amplía la protección a contratos históricos/importados. No se hace
+backfill ni se cobra/cancela/regulariza el incidente real. Su estado
 previo necesita revisión autorizada aparte; no se afirma que quedó reparado.
 
 API añade initialPayment y, solo si es recuperable, initialChargeOperationId.
@@ -582,3 +583,413 @@ Financial Core PROTECTED: sin cambios de semántica, migraciones, precios,
 versión, permisos/RLS, bases persistentes, cargos reales, commit/push/tag/deploy.
 Comparación contra entrada: ningún path del inventario protegido ni database/
 fue modificado por esta tarea.
+
+
+## Billing recovery & subscription lifecycle — recuperación focalizada
+
+### A. Causas comprobadas y baseline
+
+Entrada limpia main/8664bbc; backend/frontend 1.3.28; baseline/schema del
+repositorio 153. No se consultó el schema ni logs productivos. La suscripción
+real indicada por el usuario no fue modificada; su importe temporal es
+intencional. No se cambian precios ni se presume que la máscara histórica sea
+una tarjeta vigente.
+
+El comando de cambio de estado conserva la operación durable, pero su catch
+sobrescribía la etapa STATE_CANCELAR_PENDING con CHANGE_STATE. La consulta #4
+actualizaba estado y fechas sin resolver el bloqueo de la operación incierta.
+La guarda del segundo intento detectaba RECONCILIATION_REQUIRED y devolvía 409.
+El gate monetario anterior solo protegía altas correlacionadas nuevas: vínculos
+históricos ACTIVE podían conceder derechos sin pago aprobado. La exención del
+plan interno también dependía de una proyección que podía ir detrás del snapshot.
+
+La apertura web comprobaba tarjetas creando una sesión #12 elegir_tarjeta,
+incluso después de cancelar. El backend rechazaba estados terminales por
+contrato; la UI convertía esa restricción en un fallo genérico y mantenía la
+máscara sin identificar su carácter histórico. La presentación de cancelación
+programada no comprobaba que el corte ya hubiera pasado ni el acceso efectivo.
+
+### B. HTTP 502 y 409
+
+La causa exacta del 502 productivo no es demostrable sin su respuesta sanitizada
+ni logs correlacionados: puede ser transporte o validación del adaptador. No
+se atribuye al proveedor un payload no observado. En simulador se reproduce
+#5 aplicado remotamente cuya respuesta es 502; el segundo intento devuelve
+409 sin enviar otro #5. El defecto local confirmado es la falta de resolución
+posterior del comando durable, no el hecho de rechazar su repetición.
+
+### C. Reconciliación
+
+La intención nueva se audita junto al claim, antes de HTTP. #4 debe confirmar
+suscripción/tenant y el estado compatible con la acción. Se usa el lock
+subscription-command existente. Para operaciones previas se coteja el
+fingerprint inmutable contra los cuerpos estándar del controlador (motivo
+conocido) y el cuerpo sin motivo de la compensación. Un motivo/payload
+histórico desconocido no se adivina.
+
+Migration106 impide editar operaciones terminales RECONCILIATION_REQUIRED.
+Se preserva el original y se añade ALGOBACK_STATE_RECONCILED al audit_logs
+canónico. La consulta de pendientes solo excluye esa resolución para el tenant
+UUID exactos; no se borra ni reinicia la operación. Operaciones todavía mutables
+pueden finalizar SUCCEEDED por esa evidencia. #4/catálogo y snapshot se confirman
+antes de consultar #8: un fallo posterior de pagos no restaura acceso cancelado.
+Reconcile/GET no repiten #5/#7; cancelar cuando #4 ya confirma cancelada es no-op.
+Una intención histórica desconocida permanece bloqueada para revisión autorizada.
+
+### D. CANCELADA, acceso y fechas
+
+cancelada es final: «Tu suscripción fue cancelada». cancelada_pendiente conserva
+su significado remoto, pero una fecha vencida o canWrite=false no promete
+servicio futuro. No se alteran fechas de AlgoBack. ACTIVE, 3DS verificado y
+pago de suscripción son hechos distintos.
+
+Todos los vínculos comerciales, históricos/importados incluidos, requieren
+operación CHARGE_SUBSCRIPTION SUCCEEDED/APPROVED y su mismo paymentId completado
+en el mirror oficial #8, con tenant/vínculo coincidentes. Si existe alta nueva
+correlacionada, sigue exigiéndose ese par. Sin evidencia, features/limits y
+escrituras pagadas quedan UNAVAILABLE, manteniendo lectura y rutas de recuperación.
+El plan interno gratuito vigente es la única exención; el snapshot confirmado
+prevalece sobre una etiqueta antigua del vínculo. No hay cobro retroactivo,
+backfill ni modificación de registros históricos.
+
+### E. Payment sessions
+
+La apertura de cuentas vinculadas usa GET billing y #21 firmado; no emite #12.
+Las capacidades canList/canAdd/canDelete/canMakeDefault vienen del backend y el
+POST vuelve a confirmar #4 antes de emitir tokens. Estado terminal, pendiente
+o desconocido mantiene protegidas las operaciones. 409 de setup se muestra
+como restricción de negocio y no provoca bucles automáticos.
+
+La prueba de registro sin vínculo conserva el precheck existente: #13 sí
+necesita #12 elegir_tarjeta según el contrato disponible. No se inventa una
+consulta server-side de lista completa ni una autorización de sesión después
+de cancelar. La consulta #21 funciona sin sesión de alta y aporta solo el
+método seleccionado, máscara, vence y aptitud; no afirma verificación 3DS.
+
+### F. Tarjetas
+
+Se separan lista no consultada, lista vacía, error, gestión restringida, método
+seleccionado #21 y referencia histórica #4. La UI no considera una máscara
+histórica disponible para contratar. La regresión adicional confirma que #4cancelada retira acceso de una cuenta
+previamente pagada aunque #8 falle después. Una tarjeta seleccionada apta no habilita
+por sí sola un alta vinculada ni sustituye el contrato vigente.
+
+### G. Eliminación y sustitución
+
+El backend no emite proposito eliminar_tarjeta para un contrato vinculado,
+incluso si el consumidor llama directamente: falta ID de vinculación y estado
+de obligaciones por tarjeta. No se permite eludirlo por UI. Para cuentas sin
+vínculo se preserva el mecanismo previo y sus controles remotos; no se certifica
+una garantía por tarjeta que AlgoBack no haya documentado. Tarjetas independientes
+en un contrato vinculado también quedan protegidas por falta de evidencia, una
+limitación explícita. #17 predeterminada no sustituye la tarjeta de renovación.
+
+### H. Cambios mínimos y existing-first
+
+Se reutilizan repositorios/proyecciones/locks/operaciones durables, auditoría,
+#4/#8/#21, rutas de recuperación, RBAC y el componente de tarjetas existente.
+Se extienden DTOs de lectura y mensajes; «Actualizar estado» reutiliza el
+endpoint reconcile autorizado y luego recarga la vista. No hay nuevas rutas, tablas, migraciones
+ni procesos financieros. El precio mostrado de una contratación usa external_amount
+congelado; una diferencia de catálogo es informativa, sin alterar el importe.
+
+Archivos funcionales: algoback-provisioning.repository.ts y service.ts;
+subscription-policy.service.ts; subscription.middleware.ts;
+subscription.models.ts; subscription-presentation.ts; subscription.page.ts/html;
+algoback-payment-methods.component.ts/html. Pruebas: postgres-billing-recovery
+nuevo y helper approved-billing-payment; fixtures de catálogo, refresh,
+lifecycle y internal-full-plan; specs de página y componente. Los fixtures
+comerciales ahora acreditan pago simulado legítimo sin relajar límites, RLS ni
+asserts financieros. Ninguna prueba P0 fue modificada.
+
+### I. RED/GREEN y regresiones
+
+RED inicial PostgreSQL: derechos históricos indebidamente habilitados;
+operación de cancelación perdida sin resolución; capacidades de tarjetas ausentes.
+RED adicional: snapshot comercial con vínculo antiguo internal_full habilitaba
+escritura sin pago. GREEN focal final: 89 PASS, 0 FAIL, 0 SKIP.
+
+Se prueba 502→409→#4cancelada sin segundo #5; operación terminal preservada y
+resolución auditada; fingerprint estándar frente a intención desconocida;
+aprobación+mirror frente a anulación; exención interna desactualizada;
+#21 solo lectura sin sesión para cancelada; denegación de tokens de setup/delete;
+aislación por tenant. Frontend cubre estados terminales/fecha pasada, máscara
+histórica, bloqueo sin reintento y apertura vinculada sin sesión. RED adicional:
+no existía acción visible «Actualizar estado»; GREEN la acción reutiliza POST
+reconcile, sin #5 ni sesión. El E2E cancelada exige cero mutaciones remotas
+al actualizar estado. Las matrices
+previas y E2E cubren RBAC/DPoP, pagos inciertos, concurrencia y regresión 3DS.
+
+| Gate final | Resultado |
+| --- | --- |
+| PostgreSQL focal recovery/initial-charge/lifecycle/catalog/internal | 89 PASS, 0 FAIL, 0 SKIP |
+| PostgreSQL completo final (incluye última regresión de cancelación/#8) | 981 PASS, 0 FAIL, 0 SKIP |
+| Financial E2E/P0 incluidos en las suites canónicas | PASS; pruebas protegidas intactas |
+| Backend completo test:build | 987 PASS, 0 FAIL, 195 SKIP |
+| Frontend focal suscripciones | 145 PASS |
+| Frontend completo verify:full | 1306 PASS; tipos app/spec, arquitectura y build PASS |
+| Backend build/typecheck | PASS |
+| Contratos cliente/boundary, migration integrity y arquitectura backend | 57 PASS, 0 FAIL, 0 SKIP |
+| Billing E2E Chromium final (incluye Actualizar estado sin POST remoto) | 44 PASS; proveedor simulado |
+| Billing E2E WebKit móvil final | 44 PASS; proveedor simulado |
+| PostgreSQL runtime no propietario de cada harness Billing E2E | 20 PASS, 0 FAIL, 0 SKIP |
+| git diff --check y alcance protegido | PASS |
+
+Backend test:build omite194 raíces PostgreSQL condicionales (ejecutadas en el
+runner efímero completo) y Dart ausente; no se cuentan como PASS. La última
+extensión frontend añade solo la acción de lectura y su prueba; backend/SQL
+no cambiaron después de la suite PostgreSQL completa. No se modifican datos
+ni guardas financieras. Chromium/WebKit usan simulador y no certifican Safari
+físico, pasarela bancaria real ni efectos productivos.
+
+
+Incidencias intermedias conservadas: intento de editar terminal produjo23514
+ALGOBACK_OPERATION_FINAL (se abandonó, sin cambiar guardas/migraciones); fixtures
+comerciales sin evidencia de pago dejaron de representar clientes elegibles;
+el simulador del cambio interno/comercial no contemplaba GET_PAYMENTS; y la
+capacidad inicial de prueba bloqueó un caso E2E. Se corrigieron el enfoque y
+fixtures respetando contrato. No se omiten casos ni se declaran esos intentos PASS.
+
+### J. Archivos/documentación y protección
+
+Informe canónico actual, PROJECT_STATE, ARCHITECTURE, DECISIONS, INVARIANTS y
+TESTING reflejan el contrato extendido. Los informes P2/P3 remiten al contrato
+actual para no presentar como vigente la emisión anterior de tokens DELETE. Financial Core PROTECTED: sin cambios
+semánticos, permisos/RLS, versiones, schema, migraciones, precios ni bases
+persistentes. No commit/push/tag/deploy. Validación bancaria/productiva no ejecutada.
+
+
+Archivos de esta tarea (entrada limpia; todos los cambios sin commit):
+
+- `backend/docs/ALGOBACK_BILLING_FINAL.md`
+- `backend/docs/ALGOBACK_BILLING_P3.md`
+- `backend/docs/ALGOBACK_SUBSCRIPTION_LIFECYCLE_P2.md`
+- `backend/src/modules/subscriptions/algoback/algoback-provisioning.repository.ts`
+- `backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts`
+- `backend/src/modules/subscriptions/subscription-policy.service.ts`
+- `backend/src/modules/subscriptions/subscription.middleware.ts`
+- `backend/test/helpers/approved-billing-payment.ts`
+- `backend/test/postgres-algoback-catalog-refresh.test.ts`
+- `backend/test/postgres-algoback-catalog.test.ts`
+- `backend/test/postgres-algoback-lifecycle.test.ts`
+- `backend/test/postgres-billing-recovery.test.ts`
+- `backend/test/postgres-internal-full-plan.test.ts`
+- `docs/ARCHITECTURE.md`
+- `docs/DECISIONS.md`
+- `docs/INVARIANTS.md`
+- `docs/PROJECT_STATE.md`
+- `docs/TESTING.md`
+- `frontend/e2e/billing/billing.e2e.ts`
+- `frontend/src/app/features/subscription/components/algoback-payment-methods.component.html`
+- `frontend/src/app/features/subscription/components/algoback-payment-methods.component.spec.ts`
+- `frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts`
+- `frontend/src/app/features/subscription/domain/subscription-presentation.ts`
+- `frontend/src/app/features/subscription/models/subscription.models.ts`
+- `frontend/src/app/features/subscription/pages/subscription.page.html`
+- `frontend/src/app/features/subscription/pages/subscription.page.spec.ts`
+- `frontend/src/app/features/subscription/pages/subscription.page.ts`
+
+### K. Dependencias de AlgoBack
+
+Faltan: lectura completa de tarjetas después de estado terminal; identificador
+de método vinculado y obligaciones por tarjeta; operación de sustitución con
+confirmación; transición autorizada para nueva contratación posterior a cancelación;
+condiciones de conservación/reutilización del vínculo. Contratos históricos con pagos remotos
+pero sin la operación APPROVED local asociada permanecen protegidos; no se
+fabrica esa evidencia ni se asume el pago desde un estado ACTIVE. Se mantiene el contrato
+histórico, no se desvincula para crear otro. Cotización fiscal/FX y liquidación
+bancaria independiente siguen sin certificar. No se afirma disponibilidad real
+ni protección remota por tarjeta a partir de simulaciones. La denegación de
+un token DELETE nuevo en AlgoCrédito no certifica el rechazo directo de #22
+en AlgoBack con tokens previos o propósitos distintos: su enforcement requiere
+evidencia del proveedor y no se sustituye con un bloqueo visual.
+
+### L. Riesgos y veredicto
+
+PARTIALLY COMPLETED. Correcciones locales de recuperación/acceso/presentación
+implementadas; administración completa y nueva contratación tras cancelación
+siguen protegidas por dependencias contractuales, no por atajos. No READY FOR
+PRODUCTION. La causa productiva exacta del 502 necesita evidencia de diagnóstico.
+
+### M. Propuesta segura de recuperación de la suscripción histórica 926
+
+Solo propuesta; nada ejecutado sobre esa suscripción ni tenant productivo:
+
+1. El operador autorizado consulta #4 y #8 para los identificadores existentes,
+   preservando trazabilidad y sin #5/#7 ni otra creación.
+2. Tras integrar estos cambios mediante el proceso autorizado, «Actualizar
+   estado»/reconcile existente vuelve a leer. Si #4 confirma cancelada y la
+   intención original es demostrable, anexa resolución manteniendo el comando
+   original. Si el fingerprint no corresponde al cuerpo estándar conocido,
+   conservar bloqueo y recuperar evidencia auténtica del payload/intención;
+   no borrar operaciones ni falsificar auditoría para desbloquear.
+3. Sin pago aprobado, conservar modo consulta y derechos pagados bloqueados.
+   No considerar la verificación anulada de DOP10 como pago ni regularizar con
+   un cargo retroactivo. Estado cancelada no implica acceso hasta fecha pasada.
+4. #21 puede consultar la aptitud del método seleccionado, pero no convierte
+   la máscara histórica en lista verificada. Solicitar a AlgoBack un contrato
+   de lectura terminal/obligaciones y sustitución antes de gestionar/eliminar.
+5. Para contratar de nuevo, definir la transición remota autorizada y la
+   conservación del vínculo histórico; luego consentimiento, precio autorizado,
+   #2/#7 idempotentes y #4/#8. No ejecutar una nueva alta como recuperación automática.
+
+
+## Revisión posterior al Prompt 1 — contratación y contratos pendientes
+
+### Alcance y revisión del código vigente
+
+Se revisaron las correcciones de recuperación de la etapa anterior antes de
+extender pruebas. Entrada main/8664bbc con27 archivos modificados/nuevos de esa
+etapa; producto1.3.28 y baseline153 detectados en los manifiestos actuales.
+No se tomaron resultados anteriores como nuevas ejecuciones. No se consultó
+producción ni se alteró la suscripción926, precios temporales, datos persistentes,
+permisos/RLS, versión/schema o Financial Core.
+
+La revisión sigue la ruta pública: subscription.page.changePlan solicita
+preview, pide confirmación y solo entonces llama billing.controller →
+confirmPlanSelection. El backend repite el preview y verifica condiciones;
+createSubscription confirma catálogo/método, serializa el alta y persiste
+CREATE y CHARGE correlacionados antes de #7. La clave monetaria es durable.
+#4 confirma suscripción/tenant; #8 conserva su pago oficial. El guard de acceso
+exige APPROVED y el mismo paymentId completado, incluso con ACTIVE y snapshot
+fresco. Declinado permite compensación; unknown no provoca otra alta/cancelación
+ni otra clave. La recuperación explícita reutiliza la operación existente.
+
+Se preservan íntegramente: resolución auditada sin reescribir la operación
+terminal, interpretación de cancelada, corte pasado sin promesa de acceso,
+gate histórico/no pago y exención interna vigente, apertura vinculada sin
+sesiones de tarjeta, máscara histórica separada y bloqueo backend de tokens
+DELETE sin garantías. No se encontró un motivo demostrado para duplicar o
+reimplementar esas correcciones. No se cambió código funcional.
+
+### Estados y alcance contractual comprobado
+
+| Situación | Operación autorizada actualmente | Evidencia / límite |
+| --- | --- | --- |
+| Empresa provisionada, sin contrato remoto, prueba vigente y método apto | Confirmar → #2 → #7 → #4/#8 → acceso confirmado | Contrato operativo del usuario; matriz anual/concurrencia y E2E simulados |
+| Misma situación, prueba local vencida | Alta inmediata mensual/anual, sin fecha tomada de trialEndsAt | Casos monthly/annual con prueba vencida en PostgreSQL; no equivale a contrato externo cancelado |
+| Contrato comercial existente ACTIVE | Lectura, cancelación/reanudación permitida por su contrato y estado; nueva contratación/cambio web bloqueados | Preview CHANGE/canSubmit=false y rechazo backend; no se inventa prorrateo |
+| cancelada_pendiente | Estado/corte y acceso según evidencia de pago; reanudación explícita existente cuando corresponde | No es nueva alta ni cancelación final; no se extiende acceso con fecha pasada |
+| CANCELADA final | Lectura/reconciliación; nueva contratación BLOCKED | Falta transición remota verificable y política de conservación del vínculo histórico |
+| expirada, suspendida o vencida con vínculo | Lectura y acciones existentes permitidas; no nueva alta independiente | No se elimina el vínculo ni se infiere autorización de #2 desde el enum de respuesta |
+| Alta/cobro/cambio de resultado desconocido | Lectura/reconciliación y protección de nuevas operaciones | Nunca otra suscripción o clave monetaria por recargar |
+| internal_full confirmado | Administración remota existente | No contratación comercial ni sustitución por el usuario |
+
+Enumerar un estado en algoback.schemas no demuestra que #2 acepte una transición
+desde ese estado. La suscripción cancelada conserva su vínculo y la ruta pública
+no crea ni cobra otra, aunque #21 indique una tarjeta apta. Los importes de los
+fixtures son sintéticos: no modifican ni reinterpretan el precio temporal real.
+
+### Extensión de pruebas existente
+
+postgres-billing-initial-charge comprueba ahora expresamente el orden #2 antes
+de #7 y consulta #8 posterior, además del guard previo al cobro y del acceso
+final. postgres-billing-recovery añade al caso CANCELADA la comprobación de
+preview bloqueado, confirmPlanSelection409 y cero mutaciones remotas. Se reutiliza
+la matriz; no se crea un módulo financiero, flujo ni simulador alternativo.
+Se corrigió únicamente el texto contractual que todavía enumeraba
+fecha_primer_cobro como campo enviado siempre; schemas/implementación ya eran correctos.
+
+| Nueva ejecución de esta revisión | Resultado |
+| --- | --- |
+| PostgreSQL focal, incluidos orden de alta/cobro y bloqueo CANCELADA | 89 PASS, 0 FAIL, 0 SKIP |
+| Backend completo test:build | 987 PASS, 0 FAIL, 195 SKIP |
+| Arquitectura backend | 5 PASS |
+| Frontend focal suscripciones | 145 PASS |
+| Frontend tipos app/spec, entitlements y arquitectura | PASS |
+| Billing E2E Chromium | 44 PASS; proveedor simulado |
+| Billing E2E WebKit móvil, primer intento | 23 PASS, 1 FAIL, 20 no ejecutadas |
+| Billing E2E WebKit móvil, repetición íntegra sin cambios | 38 PASS, 1 FAIL, 5 no ejecutadas |
+| PostgreSQL runtime no propietario, cada harness E2E | 20 PASS, 0 FAIL, 0 SKIP |
+| git diff --check | PASS |
+
+Las195 omisiones backend corresponden a PostgreSQL condicional194 y Dart
+no disponible1; no son PASS. En esta revisión no se repitieron PostgreSQL
+completo, frontend completo ni builds: sus resultados previos permanecen como
+evidencia de la etapa anterior, no como ejecución nueva. No cambió código
+funcional y se reutilizó el bundle previo para los recorridos de navegador.
+
+Primer WebKit: la aserción .challenge-loading no encontró el indicador en el
+challenge lento; el título bancario sí apareció. Quedaron20 casos seriales
+sin ejecutar. No se aumentó timeout, omitió escenario ni modificó lógica3DS.
+La causa exacta de la desaparición temprana del indicador no está aislada; el
+componente oculta ese indicador al recibir load, sin que eso implique aprobación.
+Se registra incidencia de presentación/navegador y se repite toda la matriz,
+sin atribuirla a cambios funcionales inexistentes en esta revisión.
+
+La repetición pasó el challenge pero falló en K/L/M cancelada: permaneció
+visible Cancelar renovación. La captura muestra estado Activa, pese a la
+inyección cancelada en el simulador. No se aisló si hubo una carrera del
+fixture, una respuesta/proyección tardía o una condición de navegación; no se
+atribuye a una causa sin evidencia. Quedaron5 casos sin ejecutar. WebKit global:
+FAIL en esta revisión, sin reducir assertions ni modificar sus componentes.
+El flujo inicial de creación/cobro/confirmación sí pasó antes de ese fallo, pero
+no se declara aprobado todo el ciclo de vida de navegador ni Safari real.
+Esta incidencia requiere reproducción dirigida adicional; no se oculta tras
+el PASS Chromium/PostgreSQL ni los resultados anteriores.
+
+Archivos extendidos en esta revisión: postgres-billing-initial-charge.test.ts,
+postgres-billing-recovery.test.ts; contrato de planes (fecha inicial opcional);
+informe canónico, PROJECT_STATE y TESTING. Las correcciones de la etapa anterior
+permanecen byte por byte en todo el código funcional. No cambió ningún archivo
+del inventario financiero protegido ni database/.
+
+
+### Preguntas técnicas concretas para AlgoBack
+
+Enviar únicamente por un canal autorizado, sin credenciales ni datos de tarjeta.
+Estas preguntas están preparadas; no se enviaron a terceros:
+
+1. **Nueva contratación después de CANCELADA.** ¿Puede #2 crear un contrato
+   nuevo para el mismo tenant después de cancelación final, o debe utilizarse
+   otra operación existente? Facilitar precondiciones, estados admitidos,
+   request/response sanitizados y errores. ¿Devuelve un suscripcion_id nuevo o
+   reutiliza el anterior? ¿referencia_externa debe ser nueva
+   o conservarse? ¿Cómo se mantiene el contrato anterior y se garantiza una
+   única suscripción vigente ante solicitudes simultáneas?
+2. **Cancelación final y fecha de corte.** En #4, ¿qué diferencia contractual
+   hay entre cancelada y cancelada_pendiente? ¿Qué fecha determina fin de servicio
+   y en qué zona horaria? ¿Por qué puede seguir apareciendo proximo_cobro pasado?
+   ¿Qué consulta prueba ejecución definitiva cuando #5 terminó con502?
+3. **Lista de tarjetas después de cancelar.** ¿#12 elegir_tarjeta y #13 están
+   autorizados para un tenant con contrato cancelado/expirado, sin iniciar un
+   alta? Si no, proporcionar el mecanismo de lectura existente y su contrato,
+   permisos, alcance, vencimiento del token y respuestas de restricción.
+   #21 solo contiene un método seleccionado: ¿existe lista oficial completa?
+4. **Vinculación y sustitución por ID.** ¿Qué respuesta identifica por ID el
+   método realmente vinculado a la suscripción? ¿Qué operación autorizada lo
+   sustituye por otra tarjeta verificada y cuándo queda confirmado? Indicar
+   atomicidad, idempotencia, lectura de confirmación y conservación de la
+   tarjeta anterior ante fallo. Aclarar el efecto de #17 predeterminada.
+5. **Eliminación segura y concurrencia.** ¿#22 valida tenant/titularidad y exige
+   exclusivamente tokens de propósito eliminar_tarjeta? ¿Qué rechazos aplica
+   ante suscripción vigente, cancelación programada, cobro/renovación/reintento
+   en curso? ¿Cómo se serializa contra #7 y renovaciones? ¿Puede eliminarse una
+   tarjeta independiente y qué evidencia oficial permite acreditarlo?
+6. **Reconciliación de cobro perdido.** Para #7 con timeout/502, ¿cómo #4/#8
+   relacionan un pago con la Idempotency-Key/operación original? Proporcionar
+   estados definitivos/intermedios, demora esperada y ventana de conservación
+   de la clave. ¿Cómo se resuelve expiración de esa ventana sin otro cargo?
+7. **Verificación y aptitud server-side.** ¿#21 garantiza explícitamente
+   verificación, actividad y vigencia de la tarjeta seleccionada, o solamente
+   existencia/vencimiento? ¿Qué fuente server-side prueba verificación y cómo
+   se impide que una tarjeta deje de ser elegible entre consulta, alta y cobro?
+8. **Importe y resultado financiero.** ¿Qué datos oficiales corroboran monto
+   congelado, moneda, ITBIS/FX, autorización/captura/anulación y pago final de
+   #7/#8? Confirmar que el DOP10 de verificación anulado queda excluido del pago
+   de la suscripción. Proporcionar ejemplos sanitizados mensuales/anuales,
+   sin sustituir precios temporales ni comerciales del tenant real.
+
+### Veredicto y límites
+
+PARTIALLY COMPLETED. Flujo inicial local verificado con simulador; las cuatro
+dependencias permanecen abiertas. CANCELADA → nueva contratación: BLOCKED.
+WebKit móvil: FAIL en esta revisión, por los dos casos de presentación/estado
+observados en intentos distintos; causa pendiente de aislar. No se considera
+verificado integralmente el ciclo de vida en ese navegador.
+Listar completamente después de cancelar, sustituir por ID y acreditar borrado
+seguro con obligaciones requieren respuestas verificables del proveedor. No se
+implementan endpoints, transiciones, evidencias de pago ni vínculos alternativos.
+No READY FOR PRODUCTION. Sin suscripciones/cobros/cancelaciones reales,
+sin modificación de926, Financial Core, precios o bases persistentes;
+sin commit/push/tag/deploy.

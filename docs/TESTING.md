@@ -1725,3 +1725,44 @@ backend con los hooks de limpieza apuntando a una base persistente.
 
 Resultados y límites finales de esta ejecución: addendum de cobro inicial
 en backend/docs/ALGOBACK_BILLING_FINAL.md. No reutilizar conteos históricos.
+
+
+## Billing recovery & subscription lifecycle
+
+Nuevas pruebas PostgreSQL: postgres-billing-recovery.test.ts (requiere
+APP_TEST_DISPOSABLE_DATABASE=1). RED: histórico ACTIVE sin pago concedía acceso;
+502→409 no se resolvía; faltaban capacidades; vínculo internal_full antiguo
+eximía un snapshot comercial. GREEN focal89, sin omisiones. Los fixtures pagados
+de catálogo y cambio interno/comercial registran operación APPROVED simulada y
+mirror #8 auténtico de contrato, en lugar de asumir pago desde ACTIVE.
+
+Se verifica operación incierta inmutable + audit de resolución, fingerprint
+conocido/desconocido, no replay, tenant equivocado, estado cancelado y token
+rechazado. Matrices oficiales existentes conservan RBAC, DPoP, RLS y concurrencia. La cancelación confirmada también retira acceso de una
+cuenta pagada cuando falla después #8; se verifica en PostgreSQL real.
+Specs frontend diferencian histórico/lista, bloqueo409 sin bucle, fecha pasada,
+CANCELADA final y apertura vinculada sin sesión. 3DS no cambia.
+
+Comandos finales: backend npm run test:build y npm run build; contratos con
+DOTENV_CONFIG_PATH=/dev/null y DATABASE_URL de loopback inalcanzable; frontend
+npm run verify:full; bash deployment/tests/postgres-complete.test.sh;
+bash deployment/tests/billing-local-e2e.test.sh y el mismo harness con
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1. Solo PostgreSQL efímero/proveedor
+loopback. No npm test backend con hooks de limpieza sobre una base persistente.
+Resultados finales/omisiones/incidencias: informe canónico ALGOBACK_BILLING_FINAL,
+sección Billing recovery. Prueba simulada no certifica banco real, Safari físico,
+contrato de lista terminal, vinculación por ID o nueva alta después de cancelar.
+
+
+### Revisión posterior al Prompt 1
+
+Se amplían las matrices existentes, sin cambio funcional: initial-charge exige
+#2 antes de #7 y #8 después; recovery comprueba que CANCELADA rechaza preview/
+confirmación pública, conserva vínculo y no provoca POST remoto aunque #21 sea
+apto. PostgreSQL focal reutiliza el setup efímero canónico; no toca DB persistente.
+Se repiten test:build/backend architecture, verify/frontend focal y los44 casos
+Billing E2E por Chromium/WebKit móvil con DPoP/runtime reales y proveedor simulado.
+Resultados nuevos y límites: sección de revisión posterior del informe canónico.
+No se presentan la suite PostgreSQL completa ni frontend completo de la etapa
+anterior como ejecuciones nuevas. No hubo cambio de código funcional que
+requiera reconstrucción o recertificación financiera; pruebas P0 intactas.

@@ -146,34 +146,40 @@ export async function readSubscriptionLink(client: PoolClient, tenantId: string)
   return result.rows[0] ?? null;
 }
 
-/** Imported/admin subscriptions have their own remote authority. Locally
- * created commercial subscriptions require the correlated initial payment.
- * This is a read guard, never a retroactive charge/cancellation or backfill. */
+/** All commercial links, including historical/imported contracts, require
+ * evidence of an approved payment. Reading this guard never repairs history. */
 export async function requiresInitialPayment(client:PoolClient,tenantId:string):Promise<boolean> {
   const result=await client.query<{required:boolean}>(`SELECT EXISTS (
-    SELECT 1 FROM algoback_operations created
-    JOIN algoback_subscription_links link ON link.id=created.subscription_link_id AND link.tenant_id=created.tenant_id
-    JOIN algoback_operations initial ON initial.tenant_id=created.tenant_id
-      AND initial.subscription_link_id=created.subscription_link_id
-      AND initial.correlation_id=created.correlation_id AND initial.command='CHARGE_SUBSCRIPTION'
-    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION'
-      AND link.requested_plan<>'internal_full'
+    SELECT 1 FROM algoback_subscription_links link
+    LEFT JOIN subscription_entitlement_snapshots entitlement
+      ON entitlement.tenant_id=link.tenant_id AND entitlement.subscription_link_id=link.id
+      AND entitlement.superseded_at IS NULL
+    WHERE link.tenant_id=$1 AND link.algoback_subscription_id IS NOT NULL
+      AND COALESCE(entitlement.external_plan_code,link.requested_plan) IS DISTINCT FROM 'internal_full'
   ) AS required`,[tenantId]);
   return result.rows[0]?.required===true;
 }
 
 export async function initialPaymentConfirmed(client:PoolClient,tenantId:string):Promise<boolean> {
   const result=await client.query<{confirmed:boolean}>(`SELECT EXISTS (
-    SELECT 1 FROM algoback_operations created
-    JOIN algoback_operations charge ON charge.tenant_id=created.tenant_id
-      AND charge.subscription_link_id=created.subscription_link_id
-      AND charge.correlation_id=created.correlation_id AND charge.command='CHARGE_SUBSCRIPTION'
+    SELECT 1 FROM algoback_operations charge
     JOIN saas_billing_payment_mirrors payment ON payment.tenant_id=charge.tenant_id
       AND payment.subscription_link_id=charge.subscription_link_id
       AND payment.external_payment_id=charge.result_payment_id
-    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
+    WHERE charge.tenant_id=$1 AND charge.command='CHARGE_SUBSCRIPTION'
       AND charge.status='SUCCEEDED' AND charge.result_outcome='APPROVED'
       AND payment.external_status='completado'
+      AND (NOT EXISTS (
+        SELECT 1 FROM algoback_operations created JOIN algoback_operations initial
+          ON initial.tenant_id=created.tenant_id AND initial.subscription_link_id=created.subscription_link_id
+          AND initial.correlation_id=created.correlation_id AND initial.command='CHARGE_SUBSCRIPTION'
+        WHERE created.tenant_id=charge.tenant_id AND created.subscription_link_id=charge.subscription_link_id
+          AND created.command='CREATE_SUBSCRIPTION'
+      ) OR EXISTS (
+        SELECT 1 FROM algoback_operations created WHERE created.tenant_id=charge.tenant_id
+          AND created.subscription_link_id=charge.subscription_link_id AND created.correlation_id=charge.correlation_id
+          AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
+      ))
   ) AS confirmed`,[tenantId]);
   return result.rows[0]?.confirmed===true;
 }
@@ -378,6 +384,8 @@ export async function unresolvedSubscriptionCommand(client:PoolClient,input:{
       WHERE tenant_id=$1 AND subscription_link_id=$2
         AND command IN ('CHANGE_SUBSCRIPTION_PLAN','CHANGE_SUBSCRIPTION_STATE')
         AND status IN ('PENDING','IN_FLIGHT','RECONCILIATION_REQUIRED')
+        AND NOT EXISTS (SELECT 1 FROM audit_logs resolution WHERE resolution.tenant_id=algoback_operations.tenant_id
+          AND resolution.action='ALGOBACK_STATE_RECONCILED' AND resolution.metadata->>'operationId'=algoback_operations.id::text)
       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
     [input.tenantId,input.subscriptionLinkId]
   );

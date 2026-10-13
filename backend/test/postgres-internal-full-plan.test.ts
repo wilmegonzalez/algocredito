@@ -17,6 +17,7 @@ import { hashInternalBody,signInternalRequest } from '../src/modules/internal-pl
 import type { InternalPlatformRequest } from '../src/modules/internal-platform/internal-platform.types.js';
 import { algoBackInternalFullCatalogFixture } from './fixtures/algoback-plans-contract.fixture.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
+import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
 
 test('plan interno: HTTP administrativo, suscripción real proyectada, guards, RLS y revocación',
   {skip:process.env.RUN_POSTGRES_TESTS!=='1'},async t=>{
@@ -37,6 +38,7 @@ test('plan interno: HTTP administrativo, suscripción real proyectada, guards, R
     if(parsed.hostname!=='never-contact.invalid') return originalFetch(url,init);
     if(init?.method==='POST') {commands.push(parsed.pathname);throw new Error('unexpected remote mutation');}
     if(parsed.pathname==='/api/w/planes') return Response.json(algoBackInternalFullCatalogFixture());
+    if(parsed.pathname===`/api/w/suscripciones/${externalSubscription}/pagos`) return Response.json({success:true,data:[],paginacion:{page:1,limit:25,total:0}});
     if(parsed.pathname===`/api/w/suscripciones/${externalSubscription}`) return Response.json({success:true,data:{
       suscripcion_id:externalSubscription,tenant_id:remoteTenant,plan,estado:state,ciclo:'mensual',
       monto:plan==='internal_full'?0:12,moneda:'USD',proximo_cobro:plan==='internal_full'?null:'2099-01-01',
@@ -166,6 +168,10 @@ test('plan interno: HTTP administrativo, suscripción real proyectada, guards, R
     state='cancelada';await service.syncSubscription(tenant);
     assert.equal((await withTenant(tenant,sql=>refreshSubscriptionAccess(sql,tenant))).canWrite,false);
     plan='esencial';state='activa';await service.syncSubscription(tenant);
+    assert.equal((await withTenant(tenant,sql=>refreshSubscriptionAccess(sql,tenant))).canWrite,false,
+      'A commercial subscription loses the free internal exemption until payment is confirmed');
+    const commercialLink=(await withTenant(tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[tenant]))).rows[0].id;
+    await approvedBillingPayment(tenant,commercialLink,externalSubscription+1);
     const access=await withTenant(tenant,sql=>refreshSubscriptionAccess(sql,tenant));
     assert.equal(access.planCode,'ESSENTIAL');assert.equal(access.maxUsers,2);assert.equal(access.maxActiveLoans,500);
     assert.equal(access.includedModules.length,0);assert.equal((await service.billing(tenant)).billingMode,'COMMERCIAL');

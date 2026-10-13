@@ -1,5 +1,12 @@
 # AlgoBack: provisioning y ciclo de suscripción (P2)
 
+
+> Contrato vigente de recuperación: cuentas vinculadas no crean sesiones al
+> abrir la vista, y no reciben tokens de eliminación sin evidencia por ID de
+> tarjeta/obligaciones. Los flujos de las etapas previas descritos abajo quedan
+> sujetos a esa protección. Estado terminal y nuevas altas posteriores requieren
+> contrato verificable. Véase [Billing recovery](ALGOBACK_BILLING_FINAL.md#billing-recovery--subscription-lifecycle--recuperación-focalizada).
+
 ## Alcance
 
 Esta fase conecta organizaciones de AlgoCredito con clientes y suscripciones de

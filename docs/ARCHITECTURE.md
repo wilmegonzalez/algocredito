@@ -536,6 +536,36 @@ reconcile y GET solo consultan #4/#8. No hay cargo nuevo por recargar.
 
 Declinado solicita estado/cancelar mediante el adaptador documentado; unknown
 no cancela. YA_SUSCRITO registra revisión terminal y no se cobra automáticamente.
-La guarda prospectiva usa el par de operaciones de la nueva contratación, sin
-backfill ni regularización de vínculos históricos. La proyección no sustituye
+La guarda incluye vínculos comerciales históricos/importados: exige operación
+APPROVED y mismo pago completado #8; nuevas altas conservan además el par
+correlacionado. La exención interna toma el snapshot vigente antes del vínculo
+que pueda estar desactualizado. No hay backfill ni regularización histórica. La proyección no sustituye
 una cotización final DOP ausente ni confirma liquidación bancaria independiente.
+
+
+### Recuperación SaaS y capacidades de métodos de pago
+
+El reconciliador existente confirma #4 y conserva el snapshot antes de #8.
+Para CHANGE_SUBSCRIPTION_STATE perdido prueba intención (auditoría de solicitud
+nueva o fingerprint estándar histórico), toma el lock subscription-command y
+anexa ALGOBACK_STATE_RECONCILED. RECONCILIATION_REQUIRED original permanece
+inmutable; unresolvedSubscriptionCommand consulta esa resolución por tenant y
+UUID exactos. No reenvía #5 ni borra operaciones. Intenciones desconocidas
+mantienen el bloqueo; sincronizar no fabrica resultados bancarios.
+
+GET /subscription/billing añade campos compatibles stateConfirmationPending,
+paymentMethodActions {canList,canAdd,canDelete,canMakeDefault} y selectedPaymentMethod
+{brand,last4,expiresOn,chargeable}, este último obtenido de #21 sin declarar
+verificación. El componente usa capacidades backend y el POST de sesión vuelve
+a comprobar el estado confirmado. Una cuenta vinculada no crea sesiones en la
+apertura; #13 solo se solicita al gestionar mediante #12. La prueba sin vínculo
+conserva el precheck necesario. DELETE se bloquea antes del token para contratos
+vinculados, porque la máscara #4 no acredita obligaciones por ID. No hay nuevas
+rutas, tablas, migraciones ni cambios de contratos externos.
+
+El middleware de acceso de pago deja pasar la cancelación SaaS como operación
+de recuperación; la ruta mantiene subscription.manage, autenticación y DPoP.
+No se extiende esa excepción a dominios financieros. UI distingue CANCELADA,
+cancelación pendiente, fecha pasada y máscara histórica. Cuentas canceladas
+conservan su vínculo; nueva contratación queda protegida hasta definir la ruta
+remota e historia local autorizadas.

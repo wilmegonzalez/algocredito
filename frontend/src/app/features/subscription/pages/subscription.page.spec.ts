@@ -267,6 +267,7 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
           chargeFirstSubscription: () => of({ outcome: 'APPROVED' }),
           changePlan: () => of(FACTURACION),
           cancelPlan: () => of(FACTURACION),
+          reconcileAlgoBackBilling: () => of(FACTURACION),
           resumePlan: () => of(FACTURACION)
         }
       },
@@ -759,6 +760,32 @@ describe('critical billing consent and frozen selection',()=>{
   afterEach(()=>TestBed.resetTestingModule());
   function trial(){return montar(suscripcion({status:'TRIALING',planCode:'TRIAL'}),{
     authority:'ALGOBACK',provisioningStatus:'TENANT_CREATED',subscriptionLinked:false,freshness:'ABSENT'});}
+  it('final cancellation and an expired pending cutoff never promise future paid access',async()=>{
+    const fixture=montar(suscripcion({status:'CANCELLED',canWrite:false}),{
+      ...FACTURACION,state:'cancelada',nextBillingOn:'2000-10-08',billingDateStatus:'OVERDUE',
+      paymentMethodActions:{canList:false,canAdd:false,canDelete:false,canMakeDefault:false},initialPayment:'PENDING'});
+    await fixture.whenStable();const page=fixture.componentInstance;
+    expect(page.subscriptionStatusDisplay).toBe('Cancelada');expect(page.subscriptionCopy).toBe('Tu suscripción fue cancelada.');
+    expect(page.billingFacts.some(f=>f.label==='Acceso hasta')).toBeFalse();
+    expect(page.canSelectPaidPlan).toBeFalse();expect(page.showPaymentMethodPlanAction).toBeFalse();
+    page.billing={...FACTURACION,state:'cancelada_pendiente',billingDateStatus:'OVERDUE',nextBillingOn:'2000-10-08'};
+    expect(page.subscriptionCopy).not.toContain('se conserva hasta');
+  });
+  it('opening a linked subscription only requests authoritative reads, not a card session',async()=>{
+    const fixture=montar(suscripcion(),FACTURACION);await fixture.whenStable();
+    const session=spyOn(TestBed.inject(SubscriptionApiService),'paymentSession');
+    fixture.componentInstance.load();await fixture.whenStable();expect(session).not.toHaveBeenCalled();
+  });
+  it('offers explicit read-only recovery without replaying cancellation or opening a card session',async()=>{
+    const fixture=montar(suscripcion(),{...FACTURACION,stateConfirmationPending:true});await fixture.whenStable();
+    const api=TestBed.inject(SubscriptionApiService);
+    const reconcile=spyOn(api,'reconcileAlgoBackBilling').and.returnValue(of({...FACTURACION,state:'cancelada'}));
+    const cancel=spyOn(api,'cancelPlan'),session=spyOn(api,'paymentSession');
+    const button=Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(item=>item.textContent?.includes('Actualizar estado'));
+    expect(button).toBeDefined();button!.click();await fixture.whenStable();
+    expect(reconcile).toHaveBeenCalledTimes(1);expect(cancel).not.toHaveBeenCalled();expect(session).not.toHaveBeenCalled();
+  });
   for(const outcome of ['APPROVED','DECLINED','PENDING'] as const) {
     it(`initial payment ${outcome} is presented from the backend, never inferred from activa`,async()=>{
       const fixture=trial();await fixture.whenStable();const page=fixture.componentInstance;

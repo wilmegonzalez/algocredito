@@ -109,8 +109,20 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.cleanupSensitiveState();
   }
 
+  private managementRestricted=false;
+  get canListCards():boolean {
+    return !this.managementRestricted && (this.billing.paymentMethodActions?.canList
+      ?? (!this.billing.stateConfirmationPending && !['cancelada','cancelada_pendiente','expirada'].includes(this.billing.state??'')));
+  }
+  get canAddCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canAdd??this.canListCards);}
+  get canDeleteCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canDelete??!this.billing.subscriptionLinked);}
+  get canSetDefault():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canMakeDefault??this.canListCards);}
+  get cardRestrictionMessage():string {
+    return 'No es posible gestionar tus tarjetas mientras se confirma la autorización de tu suscripción. Puedes actualizar el estado de facturación.';
+  }
+
   async open(): Promise<void> {
-    if (this.busy || !this.canManagePaymentMethods) return;
+    if (this.busy || !this.canManagePaymentMethods || !this.canListCards) return;
     this.availabilitySequence++;
     this.modalOpen = true;
     this.verificationConfirmed = false;
@@ -143,7 +155,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async showAddForm(): Promise<void> {
-    if (this.busy || this.verificationConfirmed || !this.canManagePaymentMethods) return;
+    if (this.busy || this.verificationConfirmed || !this.canManagePaymentMethods || !this.canAddCard) return;
     // Open the form immediately; submit remains blocked until the fresh
     // direct-to-AlgoBack session is ready. The method list was already
     // loaded when the modal opened, so fetching it again here only delayed the
@@ -161,6 +173,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   /** Consulta una sesión nueva justo antes de contratar; la lectura solo gobierna la UX. */
   precheckActivePaymentMethod(): Promise<PaymentMethodAvailability> {
+    if(!this.canListCards){this.paymentMethodAvailabilityChange.emit('RESTRICTED');return Promise.resolve('RESTRICTED');}
     if (this.availabilityCheck) return this.availabilityCheck;
     if (this.busy || this.modalOpen || this.destroyed || !this.canManagePaymentMethods) return Promise.resolve('UNKNOWN');
     this.availabilityCheck=this.checkActivePaymentMethod().finally(()=>{this.availabilityCheck=null;});
@@ -184,7 +197,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       this.methods = methods;
       this.rememberMethodsForDisplay(methods);
       return await this.emitPaymentMethodAvailability();
-    } catch {
+    } catch(error) {
+      const code=(error as {error?:{code?:string}})?.error?.code;
+      if(code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'){this.managementRestricted=true;this.paymentMethodAvailabilityChange.emit('RESTRICTED');return 'RESTRICTED';}
       if (!this.destroyed) {
         this.paymentCheckFailed = true;
         this.paymentMethodAvailabilityChange.emit('ERROR');
@@ -210,11 +225,14 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (!this.billing.subscriptionLinked) {
       return 'No aplica: todavía no hay una suscripción contratada.';
     }
-    return this.billing.recurringCard ?? 'Sin tarjeta recurrente confirmada';
+    return this.billing.recurringCard
+      ?`${this.billing.recurringCard}${['cancelada','expirada'].includes(this.billing.state??'')?' · Referencia histórica; disponibilidad no confirmada':''}`
+      :'Sin tarjeta recurrente confirmada';
   }
 
   get registeredPaymentMethodsSummary(): string {
     if (this.checkingPaymentMethods && !this.hasListedMethods) return 'Comprobando tus métodos de pago...';
+    if(!this.canListCards && !this.hasListedMethods) return 'Lista no consultada: gestión no permitida en este estado.';
     if (this.paymentCheckFailed && !this.hasListedMethods) return 'No pudimos comprobar tus métodos de pago.';
     if (!this.hasListedMethods) return 'Métodos de pago todavía no consultados.';
     if (this.displayedMethods.length === 0) return 'Sin métodos activos registrados.';
@@ -274,6 +292,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async makeDefault(method: AlgoBackPaymentMethod): Promise<void> {
+    if(!this.canSetDefault) return;
     if (this.busy || method.isDefault || method.isActive === false || method.isVerified !== true
       || !this.canManagePaymentMethods || !this.methods.some(item=>item.id===method.id)) return;
     this.busy = true;
@@ -291,7 +310,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   async deletePaymentMethod(method: AlgoBackPaymentMethod): Promise<void> {
     if (this.busy || !this.modalOpen || this.destroyed || !this.canManagePaymentMethods
-      || this.blockedDeletionId===method.id || !this.methods.some(item=>item.id===method.id)) return;
+      || !this.canDeleteCard || this.blockedDeletionId===method.id || !this.methods.some(item=>item.id===method.id)) return;
     const confirmed = await this.confirmation.ask({
       title: 'Eliminar método de pago',
       message: `Se eliminará la tarjeta ${this.brandLabel(method.brand)} terminada en ${method.last4}.`,
@@ -662,7 +681,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       if (this.state !== 'approved') this.pendingConfirmation();
       return;
     }
-    const code = error instanceof AlgoBackPaymentApiError ? error.code : 'UNEXPECTED';
+    const backendCode=(error as {error?:{code?:string}})?.error?.code;
+    const code = error instanceof AlgoBackPaymentApiError ? error.code
+      :['ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED','ALGOBACK_CARD_DELETE_REVIEW_REQUIRED'].includes(backendCode??'')?backendCode!:'UNEXPECTED';
+    if(code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'){this.managementRestricted=true;this.paymentMethodAvailabilityChange.emit('RESTRICTED');}
     this.availabilitySequence++;
     this.checkingPaymentMethods=false;
     this.paymentCheckFailed=true;
@@ -673,7 +695,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       ? error.providerMessage : paymentErrorMessage(code);
     this.success = '';
     this.deleteBlockedByUse = code === 'TARJETA_EN_USO';
-    this.paymentMethodAvailabilityChange.emit('ERROR');
+    this.paymentMethodAvailabilityChange.emit(code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'?'RESTRICTED':'ERROR');
     if (terminalThreeDs || code === 'SESSION_EXPIRED') {
       this.stopPolling(); this.clearExpiryTimer(); this.clearFrame(); this.remote.clear();
       this.state = code === 'SESSION_EXPIRED' ? 'expired' : 'error';
@@ -738,6 +760,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
 function paymentErrorMessage(code: string): string {
   const messages: Record<string, string> = {
+    ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED: 'No es posible agregar una tarjeta mientras se completa la actualización de tu suscripción.',
+    ALGOBACK_CARD_DELETE_REVIEW_REQUIRED: 'No pudimos confirmar que esta tarjeta esté libre de obligaciones. Su eliminación permanece protegida.',
     SESSION_EXPIRED: 'La sesión expiró. Solicita una nueva para continuar.',
     CARD_INVALID: 'Revisa los datos de la tarjeta.',
     METHOD_NOT_FOUND: 'Ese método de pago ya no existe o no pertenece a esta empresa.',

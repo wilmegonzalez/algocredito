@@ -1149,13 +1149,47 @@ Recuperación explícita reutiliza la operación y clave originales, nunca una n
 Cambio de estado durante incertidumbre se bloquea. YA_SUSCRITO se consulta y
 queda en revisión, sin cobro automático ni recuperación monetaria habilitada.
 
-La regla nueva se identifica por la operación inicial correlacionada, persistida
-atómicamente. Vínculos previos/importados y el incidente real deben revisarse
-por separado: no se les cobra, cancela ni regulariza automáticamente. El plan
-interno remoto no es una contratación comercial.
+La recuperación posterior extiende el gate a todos los vínculos comerciales,
+incluidos históricos/importados: ACTIVE por sí solo no acredita pago. Para
+altas nuevas se exige la correlación inicial; para contratos previos, una
+operación APPROVED vinculada y su pago completado #8. No se cobran, cancelan ni
+regularizan automáticamente. Solo el plan interno confirmado vigente conserva
+la exención, aunque la proyección del vínculo todavía indique otro plan.
 
 Se conserva catálogo comercial autorizado, precio completo anual y condiciones
 confirmadas antes de #2. No se reconstruye un total DOP/FX o una cotización que
 el proveedor no ofrece. La política documentada USD + ITBIS18% y conversión por
 el proveedor se muestra con su límite: importe final no cotizado previamente.
 No se implementa cambio/prorrateo de plan sin condiciones verificables.
+
+
+## Recuperación de cancelaciones y administración de tarjetas SaaS
+
+Una cancelación perdida no se repite al consultar. Se conserva su operación y
+clave. #4 confirma identidad y estado; la intención debe acreditarse mediante
+el evento de solicitud o el fingerprint inmutable de un payload web conocido.
+Un payload histórico desconocido permanece pendiente. El estado terminal
+RECONCILIATION_REQUIRED es inmutable: se añade ALGOBACK_STATE_RECONCILED al
+sistema de auditoría canónico; el original no se borra ni se reescribe. Solo
+esa evidencia excluye la operación de la guarda de comandos pendientes.
+
+La proyección confirmada de cancelación se aplica antes de consultar pagos:
+un fallo de #8 no restaura acceso. Cancelar sigue requiriendo subscription.manage
+pero permanece como ruta de recuperación en modo consulta. Reactivar sin pago
+o cambiar estado con un cobro incierto continúa bloqueado. cancelada es final;
+cancelada_pendiente solo conserva acceso cuando estado, pago y fecha lo permiten.
+
+Abrir una cuenta vinculada consulta billing/#21 sin crear sesiones de tarjetas.
+#21 no es una lista completa ni prueba de verificación o vinculación por ID.
+#13 exige actualmente una sesión #12 elegir_tarjeta; la prueba inicial legítima
+conserva esa consulta automática para contratar. Estados terminales no reciben
+sesiones ni habilitan Agregar. La máscara de #4 se presenta como referencia
+histórica, separada del método seleccionado y de la lista no consultada.
+
+No se emite un token de eliminación para un contrato vinculado: faltan el ID
+del método comprometido y obligaciones pendientes verificables. Esto impide
+hacer cumplir una excepción por tarjeta independiente; no se inventa. Marcar
+predeterminada no sustituye la tarjeta de la suscripción. Nueva alta después de
+cancelar necesita contrato remoto y definición de conservación del vínculo
+histórico; no se desvincula ni crea otra automáticamente. Precio congelado de
+#4 puede diferir del catálogo vigente y se presenta sin alterar el importe.

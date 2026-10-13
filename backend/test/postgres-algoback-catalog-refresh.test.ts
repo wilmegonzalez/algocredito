@@ -39,6 +39,7 @@ test('catálogo AlgoBack: TTL, refresh, last-known-good, contratación y entitle
         plan:'esencial',ciclo:'mensual',estado:'activa',monto:12,moneda:'USD',
         proximo_cobro:'2099-01-01',tarjeta_recurrente:'Visa ****0747'}});
     }
+    if(input.operation==='GET_PAYMENTS') return {success:true,data:[],paginacion:{page:1,limit:25,total:0}};
     if (remote.offline) throw new AlgoBackError('TRANSPORT','ALGOBACK_UNAVAILABLE',null,true);
     if (input.operation!=='GET_PLANS') throw new AlgoBackError('TRANSPORT','ALGOBACK_UNAVAILABLE',null,true);
     const parsed=responseSchemas.GET_PLANS.safeParse(remote.body);
@@ -209,7 +210,7 @@ test('catálogo AlgoBack: TTL, refresh, last-known-good, contratación y entitle
       // Se intentó confirmar el catálogo (aunque la caché estaba fresca) y no
       // se envió ningún comando comercial con información vieja.
       assert.deepEqual(calls,tenantId===changing.tenant
-        ? ['GET_SUBSCRIPTION','GET_PLANS'] : ['GET_PLANS']);
+        ? ['GET_SUBSCRIPTION','GET_PAYMENTS','GET_PLANS'] : ['GET_PLANS']);
     }
   });
 
