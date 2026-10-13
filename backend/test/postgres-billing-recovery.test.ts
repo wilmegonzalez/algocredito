@@ -81,6 +81,34 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       await withTenant(f.tenant,sql=>sql.query("UPDATE saas_billing_payment_mirrors SET external_status='anulado' WHERE tenant_id=$1",[f.tenant]));
       assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
     });
+    for(const evidence of ['confirmed','none','scheduled','before-request','other-tenant'] as const) await t.test(`expired after lost cancellation: ${evidence}`,async()=>{
+      const observedCancellation=evidence==='confirmed';
+      const f=await fixture();
+      if(evidence==='before-request'){f.setState('cancelada');await f.service.syncSubscription(f.tenant);f.setState('activa');}
+      f.fail();f.setVisible(false);
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar',reason:'Cancelación solicitada por el propietario.'}));
+      f.setVisible(true);
+      if(observedCancellation || evidence==='scheduled') {
+        // #4 confirms cancellation while a live command still owns the lock.
+        // The immutable snapshot/audit must remain usable on a later read.
+        if(evidence==='scheduled')f.setState('cancelada_pendiente');
+        await operations.algobackRepository.withOperationLock(f.tenant,'subscription-command',()=>f.service.syncSubscription(f.tenant));
+      }
+      if(evidence==='other-tenant'){const other=await fixture();other.setState('cancelada');await other.service.syncSubscription(other.tenant);}
+      f.setState('expirada');await f.service.syncSubscription(f.tenant);
+      const billing=await f.service.billing(f.tenant,undefined,false,true);
+      assert.equal(billing.state,'expirada','Never invent cancelada from expiry');
+      assert.equal(billing.stateConfirmationPending,!observedCancellation);
+      assert.equal(billing.provisioningStatus,observedCancellation?'READY':'RECONCILIATION_REQUIRED');
+      assert.equal(billing.pendingChange,null);
+      assert.deepEqual(billing.pendingOperation,observedCancellation?null:{type:'STATE_CHANGE',status:'RECONCILIATION_REQUIRED'});
+      assert.equal(billing.initialPayment,'PENDING');assert.equal(billing.canChargeNow,false);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.ok(!f.calls.some(c=>c.path==='/api/w/sesiones-pago'));
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      const stored=await withTenant(f.tenant,sql=>sql.query("SELECT status FROM algoback_operations WHERE tenant_id=$1 AND command='CHANGE_SUBSCRIPTION_STATE'",[f.tenant]));
+      assert.deepEqual(stored.rows,[{status:'RECONCILIATION_REQUIRED'}]);
+    });
     await t.test('confirmed cancellation withdraws previously paid access even if #8 fails afterwards',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);
       const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;

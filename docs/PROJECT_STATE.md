@@ -2,6 +2,33 @@
 
 **Última actualización: 2026-10-13**
 
+## Reconciliación pendiente tras cancelación/expiración — parcial
+
+Entrada limpia main/4408c66; producto detectado1.3.29/schema153. Reproducido:
+#5 responde502 y #4 confirma cancelada durante un lock; después #4 devuelve
+expirada. El reconciliador ignoraba el comprobante anterior y mantenía el comando
+pendiente. Ahora exige intención y prueba final posterior a la solicitud,
+correlacionada con #4/snapshot, tenant, vínculo e ID remoto. Conserva expirada
+y la operación terminal, añade resolución auditada y no repite operaciones.
+Expiración sola/cancelación programada/prueba anterior/otro tenant no resuelven.
+
+Billing añade pendingOperation {type,status}: pendingChange solo trata planes.
+READY de provisioning no significa acceso pagado ni permiso de tarjetas. Sin
+pago aprobado y #8 correspondiente, canWrite/canChargeNow permanecen false;
+estados terminales mantienen restricciones contractuales. El DTO recibido era
+AlgoCrédito, no #4: no se afirma la resolución real de926 ni se opera sobre ella.
+
+Evidencia nueva: focal94 PASS, PostgreSQL completo986 PASS sin FAIL/SKIP;
+runtime no propietario34 PASS por harness E2E; backend987 PASS/195 omisiones;
+frontend completo1306 PASS y tipos/arquitectura/builds PASS. Chromium44 PASS.
+WebKit FAIL:23 PASS/1 FAIL/20 no ejecutadas, indicador de challenge lento ya
+registrado; no se debilita3DS ni se omite el caso. Informe canónico:
+backend/docs/ALGOBACK_BILLING_FINAL.md, sección reconciliación tras expiración.
+PARTIALLY COMPLETED en producción: falta confirmar evidencia real y contratos
+externos de tarjetas/nueva alta. Financial Core y database/ sin cambios.
+No READY FOR PRODUCTION, migraciones, precios, versiones, bases persistentes,
+cargos/cancelaciones reales, commit/push/tag/deploy.
+
 ## Recuperación de billing y ciclo de vida — parcial
 
 Revisión posterior solicitada: se preservó código funcional y se reforzaron
@@ -515,7 +542,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.29**.
+- Producto / objetivo estable: **1.3.30**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

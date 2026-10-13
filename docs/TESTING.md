@@ -1766,3 +1766,21 @@ Resultados nuevos y límites: sección de revisión posterior del informe canón
 No se presentan la suite PostgreSQL completa ni frontend completo de la etapa
 anterior como ejecuciones nuevas. No hubo cambio de código funcional que
 requiera reconstrucción o recertificación financiera; pruebas P0 intactas.
+
+
+## Reconciliación cancelada confirmada seguida de expirada
+
+postgres-billing-recovery reproduce el lock perdido durante #4cancelada y
+posterior expiración; verifica la resolución con prueba posterior enlazada por
+correlación, tenant, snapshot y externalSubscriptionId. Sin prueba, programada,
+anterior a solicitud u otro tenant, el estado permanece pendiente. La operación
+terminal se conserva, y no hay sesiones/POST adicionales ni acceso sin pago.
+
+El harness canónico billing-local-e2e incorpora ese archivo junto a billing-matrix
+con concurrencia1 y rol no propietario, usando los privilegios oficiales sin
+cambiar GRANT. Matriz runtime34/focal94 PASS; PostgreSQL completo986 PASS.
+Backend test:build987 PASS/195 omisiones explicadas; frontend verify:full1306,
+tipos/arquitectura/builds PASS. Chromium44 PASS. WebKit FAIL en challenge-loading:
+23 PASS/1 FAIL/20 no ejecutadas; no se oculta ni se modifica3DS por esa prueba.
+Resultados/límites y procedimiento seguro en el informe canónico. Solo simulador,
+PostgreSQL efímero y .env deshabilitado; no bases/productos reales.

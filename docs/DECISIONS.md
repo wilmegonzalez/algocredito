@@ -1193,3 +1193,20 @@ predeterminada no sustituye la tarjeta de la suscripción. Nueva alta después d
 cancelar necesita contrato remoto y definición de conservación del vínculo
 histórico; no se desvincula ni crea otra automáticamente. Precio congelado de
 #4 puede diferir del catálogo vigente y se presenta sin alterar el importe.
+
+
+## Cancelación confirmada seguida de expiración — reconciliación SaaS
+
+El reconciliador no equipara expirada con cancelada. Si la resolución perdió
+el lock mientras #4 ya confirmó cancelada y luego solo observa expirada, puede
+reutilizar la evidencia auditada posterior a la solicitud. Se exige intención
+cancelar demostrada, #4 ALGOBACK_SUBSCRIPTION_SYNCED y entitlement confirmado
+con la misma correlación, tenant, vínculo y externalSubscriptionId. El snapshot
+debe registrar cancelada; ambas observaciones deben ser posteriores al inicio
+de la operación. Expiración sola, confirmación anterior a la solicitud,
+cancelada_pendiente u otro tenant no acreditan cancelación final.
+
+Se conserva el estado remoto actual y la operación terminal original; la
+resolución se anexa al audit canónico con referencia al comprobante. Resolver
+el comando no concede acceso pagado, sesiones de tarjetas ni nueva contratación.
+Esas acciones siguen sujetas a estado, pago y contrato del proveedor.

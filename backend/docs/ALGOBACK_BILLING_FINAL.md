@@ -993,3 +993,131 @@ implementan endpoints, transiciones, evidencias de pago ni vínculos alternativo
 No READY FOR PRODUCTION. Sin suscripciones/cobros/cancelaciones reales,
 sin modificación de926, Financial Core, precios o bases persistentes;
 sin commit/push/tag/deploy.
+
+
+## Reconciliación pendiente tras cancelación y expiración
+
+### Baseline y evidencia disponible
+
+Producto detectado1.3.29, schema/baseline153; entrada limpia main/4408c66.
+Se compara contra esa entrada, preservando las correcciones ya integradas.
+La respuesta facilitada es GET billing de AlgoCrédito, no el JSON oficial #4.
+Acredita estado local expirada reciente y una tarjeta apta, pero no contiene
+la operación ni demuestra por sí sola la cancelación formal. No se accedió a
+producción ni se modificó926. El monto temporal se conserva sin juzgarlo ni
+alterarlo. No hay nueva migración, versión, permisos ni Financial Core.
+
+### Causa reproducida y operación que bloquea
+
+CHANGE_SUBSCRIPTION_STATE que recibe502 queda RECONCILIATION_REQUIRED. Su intención
+se conserva en STATE_REQUESTED y, para cuerpos estándar antiguos, fingerprint.
+El reconciliador solo cotejaba el último estado: cancelar admite cancelada o
+cancelada_pendiente, pero expirada no coincide. Si #4 confirmó cancelada durante
+un lock vivo, el reconciliador se aplazó, aunque snapshot/auditoría se guardaron.
+Una lectura posterior expirada descartaba esa evidencia y mantenía el bloqueo
+indefinido. Se reprodujo con PostgreSQL real, sin equiparar expiración a cancelación.
+
+pendingChange=null describe únicamente un cambio de plan. No descarta una
+operación de estado. stateConfirmationPending también consulta operaciones
+no resueltas y etapas STATE pendientes. La respuesta anterior no identifica
+qué fila productiva está pendiente: la clasificación nueva pendingOperation
+muestra STATE_CHANGE o PLAN_CHANGE y su status, sin IDs/secrets. En el caso
+reproducido la operación es STATE_CHANGE/RECONCILIATION_REQUIRED; para926 se
+necesita contrastar la evidencia autorizada, no inventar esa identidad.
+
+### Condición verificable y corrección mínima
+
+Se conserva el matching actual. Solo para cancelar con estado actual expirada
+se busca una cancelada final ya registrada después de la solicitud:
+
+- Intención original válida por auditoría/fingerprint, sin adivinar payloads.
+- #4 SUBSCRIPTION_SYNCED cancelada y ENTITLEMENT_CONFIRMED cancelada, misma
+  correlación y tenant, unido a su snapshot por entidad/ID.
+- Snapshot del mismo vínculo y metadata con el externalSubscriptionId actual.
+- Ambas observaciones posteriores a started_at (created_at si no existe).
+
+Se anexa STATE_RECONCILED incluyendo la referencia a esa confirmación. La
+operación terminal no cambia; el estado actual sigue expirada. Se limpia el
+bloqueo operacional solo si no queda otro comando sin resolver. No se altera
+nextBillingOn, precio, pagos ni derechos. Confirmación anterior, programada,
+evidencia de otro tenant, intención desconocida o expiración sola no bastan.
+Consulta/reconciliación no reenvían #5/#7 ni crean otra suscripción.
+
+### Estados y acciones recuperados
+
+| Caso | Resultado de reconciliación | Acciones |
+| --- | --- | --- |
+| cancelada actual e intención acreditada | Resolución existente | Lectura autorizada; no cobro nuevo |
+| expirada con cancelada final posterior demostrada | READY, stateConfirmationPending=false, pendingOperation=null | Estado/auditoría/consulta recuperados; preserva expirada |
+| expirada sin prueba de cancelada | RECONCILIATION_REQUIRED, STATE_CHANGE pendiente | Lectura/reconciliación; sin resolver arbitrariamente |
+| cancelada_pendiente | Solicitud programada, distinta de final | Acceso/corte y reanudación sujetos a evidencia/política existente |
+
+En el segundo caso siguen initialPayment=PENDING, canWrite=false y
+canChargeNow=false cuando no hay pago aprobado. Las cuatro capacidades de
+paymentMethodActions siguen false por el estado terminal expirada y el contrato
+pendiente, aunque el comando ya esté resuelto: ese bloqueo es distinto del
+bug corregido. #21 sí permite leer el método seleccionado, no una lista completa
+verificada. Aptitud de una tarjeta no autoriza cargos, sustitución o borrado.
+No se concede acceso desde ACTIVE, 3DS o una verificación anulada.
+
+### RED/GREEN y regresiones
+
+RED: #5 responde502; #4 confirma cancelada con lock ocupado; luego expirada.
+Persisten stateConfirmationPending=true y RECONCILIATION_REQUIRED pese a la
+confirmación auditable. GREEN: reutiliza el comprobante correcto y termina el
+bloqueo sin modificar historia, estado remoto ni emitir otro POST.
+La matriz cubre prueba final válida, ausencia de prueba, cancelación programada,
+confirmación anterior a solicitud y otro tenant. Los casos negativos siguen
+pendientes; la operación original mantiene su status terminal y no se emiten
+sesiones. Se amplía el harness Billing E2E canónico con esta matriz, usando el
+runtime no propietario y privilegios existentes, sin concesiones nuevas.
+
+| Gate final de esta remediación | Resultado |
+| --- | --- |
+| RED PostgreSQL | Caso de confirmación perdida bajo lock permanece pendiente |
+| GREEN PostgreSQL focal | 94 PASS, 0 FAIL, 0 SKIP |
+| PostgreSQL completo posterior al cambio funcional | 986 PASS, 0 FAIL, 0 SKIP |
+| Runtime no propietario en cada harness Billing E2E | 34 PASS, 0 FAIL, 0 SKIP, incluida matriz recovery |
+| Backend completo | 987 PASS, 0 FAIL, 195 SKIP |
+| Arquitectura backend, migration integrity y boundary | 21 PASS, 0 FAIL, 0 SKIP |
+| Backend typecheck/build | PASS |
+| Frontend completo verify:full | 1306 PASS; tipos app/spec, arquitectura, entitlements y build PASS |
+| Billing E2E Chromium | 44 PASS, proveedor simulado |
+| Billing E2E WebKit móvil | FAIL: 23 PASS, 1 FAIL, 20 no ejecutadas |
+| git diff --check | PASS |
+
+Las195 omisiones de test:build son194 raíces PostgreSQL condicionales (ejecutadas
+aparte) y Dart ausente. No se contabilizan como PASS. WebKit falla en
+.challenge-loading del challenge lento, caso registrado en la etapa anterior;
+no se modifica/omite su aserción ni se retoca3DS para obtener PASS. El estado
+funcional de la reconciliación se prueba en PG real y con runtime no propietario,
+pero no se declara el gate de navegador WebKit aprobado ni Safari/banco reales.
+Financial E2E/P0 del runner global permanecen verdes, sin alterar sus tests.
+
+
+### Archivos de esta remediación
+
+- backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts:
+  resolución con evidencia retenida y diagnóstico seguro del tipo pendiente.
+- frontend/src/app/features/subscription/models/subscription.models.ts: campo
+  compatible opcional; sin cambios de la lógica3DS ni permisos visuales.
+- backend/test/postgres-billing-recovery.test.ts: RED y negativos específicos.
+- deployment/tests/billing-local-e2e.test.sh: misma matriz con runtime no propietario.
+- Informe canónico, ARCHITECTURE, DECISIONS, INVARIANTS, PROJECT_STATE y TESTING.
+
+### Límites y recuperación segura
+
+PARTIALLY COMPLETED respecto al incidente productivo: se corrige el bloqueo
+reproducido y no se afirma que926 esté resuelta. El DTO enviado no aporta #4
+cancelada ni la operación/evidencia reales. Tras una integración autorizada,
+la consulta/reconcile existente puede resolverla si cumple los criterios. Si
+solo existe expirada, intención desconocida o falta confirmación, conservar
+bloqueo y obtener evidencia oficial; no modificar flags, inventar auditoría,
+borrar operaciones, cobrar o volver a cancelar como prueba.
+
+Nueva contratación desde un contrato terminal, lista completa de tarjetas,
+vínculo por ID/sustitución y garantías de borrado con cobros pendientes siguen
+requiriendo contrato verificable de AlgoBack. No se interpreta READY operacional
+como autorización de esas acciones. No READY FOR PRODUCTION. Sin modificación
+de926, suscripciones/cobros/cancelaciones reales, datos persistentes, Financial
+Core, precios, versiones, migraciones, commit/push/tag/deploy.

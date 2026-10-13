@@ -139,6 +139,7 @@ export interface AlgoBackBillingOverview {
   billingDateStatus?: 'UNKNOWN' | 'OVERDUE' | 'DUE' | 'UPCOMING';
   selectionPreview?: PlanSelectionPreview;
   stateConfirmationPending?: boolean;
+  pendingOperation?: {type:'STATE_CHANGE'|'PLAN_CHANGE';status:string}|null;
   paymentMethodActions?: {canList:boolean;canAdd:boolean;canDelete:boolean;canMakeDefault:boolean};
   selectedPaymentMethod?: {brand:string;last4:string;expiresOn:string|null;chargeable:boolean};
   initialPayment?: 'APPROVED' | 'DECLINED' | 'PENDING';

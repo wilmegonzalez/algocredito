@@ -569,3 +569,16 @@ No se extiende esa excepción a dominios financieros. UI distingue CANCELADA,
 cancelación pendiente, fecha pasada y máscara histórica. Cuentas canceladas
 conservan su vínculo; nueva contratación queda protegida hasta definir la ruta
 remota e historia local autorizadas.
+
+
+### Evidencia retenida de cancelación SaaS
+
+reconcileStateCommands consulta los eventos canónicos SUBSCRIPTION_SYNCED y
+ENTITLEMENT_CONFIRMED, unidos por request_id y snapshot inmutable, para recuperar
+una confirmación final perdida bajo el lock cuando el estado actual es expirada.
+La consulta se acota por tenant, vínculo, externalSubscriptionId y tiempo
+posterior al inicio de la operación. Nunca infiere cancelada desde expiración.
+La resolución auditada conserva el original RECONCILIATION_REQUIRED y no altera
+pagos/entitlements de pago. Billing añade pendingOperation {type,status} o null
+para distinguir STATE_CHANGE de PLAN_CHANGE: pendingChange describe solo el
+plan. No se publican UUIDs de operación, sesiones, fingerprints ni payloads.

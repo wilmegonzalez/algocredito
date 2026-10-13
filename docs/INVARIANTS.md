@@ -670,3 +670,10 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 - Sin garantías por ID y obligaciones, no se emite permiso DELETE para una
   suscripción vinculada. Predeterminada no implica sustitución. Una cuenta
   cancelada no se desvincula para simular una nueva contratación.
+
+
+- Reconciliación cancelada → expirada: la expiración no prueba cancelación.
+  Solo intención acreditada y confirmación final posterior a la solicitud,
+  unida a #4/snapshot por correlación, tenant, vínculo e ID remoto, permite
+  resolver el comando pendiente. No se reutiliza una cancelación programada o
+  anterior, ni evidencia ajena. Se preservan expirada y el bloqueo de pago.
