@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { config } from '../../core/config/environment.js';
 import { authOf } from '../../shared/http/request-helpers.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
 import { AlgoBackProvisioningService } from './algoback/algoback-provisioning.service.js';
 import { withTenant } from '../../core/database/database.js';
 import { devSimulation, simulatorEnabled, simulationSchema, selectSimulation, resetSimulation, requireSimulator } from './dev-subscription.service.js';
@@ -22,7 +23,9 @@ export const postDevSimulation: RequestHandler = async (req, res, next) => {
 const subscribeSchema = z.object({
   planId: z.string().uuid(),
   billingCycle: z.enum(['MONTHLY', 'YEARLY']),
-  apply: z.enum(['inmediato', 'proximo_ciclo']).default('inmediato')
+  apply: z.enum(['inmediato', 'proximo_ciclo']).default('inmediato'),
+  expectedSelection:z.object({baseAmount:z.number().finite().nonnegative(),
+    firstChargeOn:z.null(),methodId:z.number().int().positive().safe()}).strict()
 }).strict();
 
 const lifecycleSchema = z.object({
@@ -58,9 +61,16 @@ export const getBilling: RequestHandler = async (req, res, next) => {
       return;
     }
     requireAlgoBackBilling();
-    const query=z.object({checkPaymentMethod:z.literal('true').optional()}).strict().parse(req.query);
-    res.json(await new AlgoBackProvisioningService().billing(authOf(req).tenantId,undefined,true,
-      query.checkPaymentMethod==='true'));
+    const query=z.object({checkPaymentMethod:z.literal('true').optional(),
+      previewPlanId:z.string().uuid().optional(),previewCycle:z.enum(['MONTHLY','YEARLY']).optional()
+    }).strict().refine(value=>Boolean(value.previewPlanId)===Boolean(value.previewCycle)).parse(req.query);
+    const service=new AlgoBackProvisioningService();
+    if(query.previewPlanId && !hasPermission(authOf(req),'subscription.manage')) {
+      res.status(403).json({code:'PERMISSION_DENIED',message:'No tienes permiso para administrar la suscripción.'});return;
+    }
+    const result=await service.billing(authOf(req).tenantId,undefined,true,query.checkPaymentMethod==='true');
+    res.json(query.previewPlanId?{...result,selectionPreview:await service.previewPlanSelection({
+      tenantId:authOf(req).tenantId,localPlanId:query.previewPlanId,cycle:query.previewCycle!})}:result);
   } catch (error) { next(error); }
 };
 
@@ -69,11 +79,11 @@ export const postPlanSubscription: RequestHandler = async (req, res, next) => {
     requireAlgoBackBilling();
     const auth = authOf(req);
     const data = subscribeSchema.parse(req.body);
-    res.status(201).json(await new AlgoBackProvisioningService().changePlan({
+    res.status(201).json(await new AlgoBackProvisioningService().confirmPlanSelection({
       tenantId: auth.tenantId,
       localPlanId: data.planId,
       cycle: data.billingCycle,
-      apply: data.apply
+      expectedSelection:data.expectedSelection
     }));
   } catch (error) { next(error); }
 };

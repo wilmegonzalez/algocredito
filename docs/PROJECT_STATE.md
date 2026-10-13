@@ -2,6 +2,70 @@
 
 **Última actualización: 2026-10-13**
 
+## Contratación pagada: cobro inicial y gate de acceso
+
+Contrato operativo confirmado por el usuario: #2 solo crea; alta pagada exige
+#7 con clave estable y #4/#8. Se omite fecha_primer_cobro para altas inmediatas,
+sin reutilizar trialEndsAt. Plan/ciclo/precio base/método se reconfirman antes
+del comando y el consentimiento autoriza explícitamente el cobro inicial.
+
+La nueva operación monetaria se persiste con la correlación del alta. Acceso
+backend permanece protegido hasta APPROVED y el mismo pago completado en #8,
+aunque el snapshot remoto diga activa. Declinado solicita cancelación y
+verifica #4; unknown consulta, no cancela ni crea otro cargo. Recuperación
+explícita conserva operación/key; YA_SUSCRITO queda en revisión sin cobrar.
+Contratos anteriores/importados y el incidente real no se regularizan
+automáticamente. Su revisión queda separada. No cambian 3DS, precios comerciales,
+Financial Core, schema/version, permisos/RLS ni bases persistentes.
+
+PARTIALLY COMPLETED: el contrato aún no proporciona cotización final DOP/FX
+previa ni condiciones verificables de cambio/prorrateo. Evidencia final y límites
+en el addendum de cobro inicial de backend/docs/ALGOBACK_BILLING_FINAL.md.
+Evidencia final local: PostgreSQL completo972 PASS, 0 FAIL/0 SKIP y focal54;
+frontend completo1300 y focal139 PASS; backend987 PASS, 0 FAIL/194 omisiones
+explicadas (PostgreSQL condicional + Dart ausente); E2E Chrome44 y WebKit móvil44
+PASS con simulador, runtime PostgreSQL20/20 por harness. Tipos, arquitectura,
+builds, contratos/integridad52 y diff PASS. Ningún path del inventario financiero
+protegido ni database/ cambió respecto a la entrada de esta tarea.
+
+No se declara READY FOR PRODUCTION. La política de fecha inicial descrita en
+la revisión anterior queda sustituida para nuevas altas inmediatas.
+
+## Revisión crítica de contratación y cobros — parcial
+
+Producto detectado 1.3.27/schema 153, entrada limpia bac7bf6. Contratación web
+consulta resumen backend, congela plan/ciclo, pide consentimiento explícito y
+revalida precio base, fecha y método al ejecutar. No solicita un cargo al abrir
+el resumen. Activa, tarjeta verificada y pago/liquidación se presentan separados.
+Alta con primera fecha pasada se rechaza; no se reprograma ni extiende prueba.
+Respuesta inicial de otro plan/ciclo/fecha requiere reconciliación. Un tenant
+explícito incorrecto en #4 se rechaza sin modificar la proyección confirmada.
+
+Plan actual y Cambiar de plan se distinguen. Cambio web de un vínculo vigente
+se bloquea también en API hasta disponer de condiciones previas verificables.
+Pago pendiente o fecha automática ya debida/ausente bloquean un nuevo primer
+cargo manual; recuperación durable conserva su clave. Precio anual del período
+y monto informado por facturación se muestran separados; fechas pasadas no se
+anuncian como próximas. No se corrigen datos reales.
+
+PARTIALLY COMPLETED: el contrato no ofrece cotización final previa de impuestos,
+DOP/FX/prorrateo ni evidencia de captura/liquidación o política para primera
+fecha tras prueba vencida. No se certifican efectos reales de #2 ni scheduler.
+Ausencia total de confirmación en producción no se reprodujo en la fuente de
+entrada; sí la confirmación incompleta y los defectos locales documentados.
+La UI/API nuevas deben integrarse juntas: el POST exige expectedSelection.
+
+Evidencia final local: frontend focal136 y completo1297 PASS; backend987 PASS,
+0 FAIL, 193 omisiones documentadas; PostgreSQL focal43 y completo961 PASS,
+0 FAIL/0 SKIP. Billing E2E44/44 en Chrome/WebKit móvil y PG runtime19/19 por
+harness. Tipos, arquitectura, builds y diff PASS. Solo simulador, no banco real.
+
+Fuente y límites: addendum de revisión crítica de
+backend/docs/ALGOBACK_BILLING_FINAL.md. Sin cambio de Financial Core, 3DS,
+precios, versión/schema, migraciones, permisos/RLS, base persistente,
+commit/push/tag/deploy. Los resultados finales se registran en ese addendum;
+no se declara READY FOR PRODUCTION.
+
 ## Selección automática de planes y tarjetas — parcial
 
 Producto detectado 1.3.25/schema 153; se preserva el pulido previo sin commit.
@@ -401,7 +465,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.27**.
+- Producto / objetivo estable: **1.3.28**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

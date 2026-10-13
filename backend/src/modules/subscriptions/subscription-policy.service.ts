@@ -1,5 +1,6 @@
 import type { EffectiveEntitlements, EntitlementSource } from '../../shared/entitlements.contract.js';
-import { resolveEffectiveEntitlements } from './effective-entitlements.policy.js';
+import { resolveEffectiveEntitlements, unavailableEntitlements } from './effective-entitlements.policy.js';
+import { requiresInitialPayment, initialPaymentConfirmed } from './algoback/algoback-provisioning.repository.js';
 import { OPTIONAL_MODULE_KEYS } from './plan-limits.service.js';
 import { devSimulation } from './dev-subscription.service.js';
 import type { PoolClient } from 'pg';
@@ -400,6 +401,14 @@ export async function refreshSubscriptionAccess(
       'ALGOBACK_ENTITLEMENT_UNAVAILABLE',
       'La información confirmada de la suscripción no está disponible temporalmente.'
     );
+  }
+  // Provider #2/#4 may say activa before any initial charge. Preserve that
+  // factual snapshot, but never turn it into paid authorization. This guard
+  // also covers automatic refresh, cached snapshots and direct API requests.
+  if (await requiresInitialPayment(client,tenantId) && !await initialPaymentConfirmed(client,tenantId)) {
+    return {...localAccess,status:'SUSPENDED',canWrite:false,
+      readOnlyReason:'ENTITLEMENT_UNAVAILABLE',billingConfirmation:'PENDING',
+      entitlements:unavailableEntitlements()};
   }
   const included = entitlement.enabledModules;
   const blocked = OPTIONAL_MODULE_KEYS.filter((module) => !included.includes(module));

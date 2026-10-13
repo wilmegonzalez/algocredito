@@ -66,7 +66,7 @@
             <div class="amount"><strong>Acceso interno</strong></div>
           } @else if (subscription.priceMonthly > 0) {
             <div class="amount">
-              <strong>{{ money(subscription.priceMonthly) }}</strong><span>/ mes</span>
+              <strong>{{ money(algoBackBilling?.cycle === 'anual' ? (subscription.priceYearly ?? subscription.priceMonthly) : subscription.priceMonthly, subscription.currency) }}</strong><span>{{ algoBackBilling?.cycle === 'anual' ? '/ año' : '/ mes' }}</span>
             </div>
             @if (subscription.priceYearly) {
               <small>o {{ money(subscription.priceYearly) }} al año</small>
@@ -156,6 +156,18 @@
 
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
+        @if (billing.billingDateStatus === 'OVERDUE') {
+          <section class="notice warning" role="status">
+            <strong>Revisar fecha de facturación</strong>
+            <p>La fecha de cobro informada ya pasó. Consulta el estado del pago antes de solicitar otro cobro.</p>
+          </section>
+        }
+        @if (billingAmountNeedsReview) {
+          <section class="notice warning" role="status">
+            <strong>Revisar importe de facturación</strong>
+            <p>El precio del catálogo y el importe informado por facturación son distintos. Necesitamos aclarar su base antes de cambiar el plan.</p>
+          </section>
+        }
         @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
           <div class="subscription-actions surface" role="status">
             <strong>{{ billing.state === 'suspendida' ? 'Suscripción suspendida' : 'Cobro pendiente' }}</strong>
@@ -171,7 +183,7 @@
           <div class="subscription-actions surface">
             <p>También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.</p>
             <button class="button primary" type="button" [disabled]="billingBusy" (click)="chargeNow()">
-              Pagar ahora
+              {{ billing.initialChargeOperationId ? 'Resolver cobro pendiente' : 'Pagar ahora' }}
             </button>
           </div>
         }
@@ -202,9 +214,11 @@
           -->
           <div class="cycle-switch" role="group" aria-label="Ciclo de facturación">
             <button type="button" [class.on]="billingCycle === 'MONTHLY'"
+              [disabled]="billingBusy"
               (click)="billingCycle = 'MONTHLY'"
               [attr.aria-pressed]="billingCycle === 'MONTHLY'">Mensual</button>
             <button type="button" [class.on]="billingCycle === 'YEARLY'"
+              [disabled]="billingBusy"
               (click)="billingCycle = 'YEARLY'"
               [attr.aria-pressed]="billingCycle === 'YEARLY'">Anual</button>
           </div>
@@ -232,9 +246,9 @@
             -->
             <div class="plan-title"><h3>{{ plan.name }}</h3>@if(plan.code === subscription.planCode){<span>PLAN ACTUAL</span>}</div>
             <div class="price">
-              <strong>{{ money(monthlyEquivalent(plan), plan.currency) }}</strong>
+              <strong>{{ money(billingCycle === 'YEARLY' ? (plan.priceYearly ?? plan.priceMonthly) : plan.priceMonthly, plan.currency) }}</strong>
               @if (algoBackBilling) { <small>+ ITBIS</small> }
-              <span>/ mes</span>
+              <span>{{ billingCycle === 'YEARLY' && plan.priceYearly ? '/ año' : '/ mes' }}</span>
             </div>
             <!--
               El ahorro solo se anuncia con el ciclo anual elegido. En mensual
@@ -260,7 +274,7 @@
               [disabled]="billingBusy || plan.code === subscription.planCode || !canSelectPaidPlan"
               [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
               (click)="changePlan(plan)">
-              {{ plan.code === subscription.planCode ? 'Plan seleccionado' : 'Elegir plan' }}
+              {{ plan.code === subscription.planCode ? 'Plan actual' : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
             </button> }
           </article>
         }

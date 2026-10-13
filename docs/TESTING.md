@@ -1668,3 +1668,60 @@ El fixture móvil espera fin de la comprobación, toca el summary y exige atribu
 open; no utiliza force ni cambia el sidebar/producto para superar la prueba.
 Tipos/backend build finales, arquitectura frontend y git diff --check PASS.
 Sigue PARTIALLY COMPLETED por los contratos/garantías externas pendientes.
+
+## Revisión crítica de contratación y cobro de suscripciones
+
+Validar desde frontend con verify:full y specs de subscription; desde backend
+con test:build, test:architecture, build y tsc --noEmit. PostgreSQL completo:
+bash deployment/tests/postgres-complete.test.sh. E2E oficial aislado:
+bash deployment/tests/billing-local-e2e.test.sh; repetir con
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1 para el viewport móvil.
+No usar npm test:postgres contra una DB del operador. Los harnesses restauran
+baseline dinámico únicamente en clústeres efímeros y omiten .env.
+
+La matriz billing incluye fecha de primera cuota pasada, precio/método cambiado,
+respuesta inicial de plan/ciclo/fecha incompatible, consentimiento anual y alta
+concurrente sin cargo. Lifecycle comprueba tenant #4 incorrecto, pago pendiente,
+fecha automática vencida/ausente, protección web de cambio y recuperación
+idempotente. E2E cancela el resumen anual sin comando y manipula proyecciones
+UI, conservando autenticación/DPoP reales para demostrar rechazo backend.
+Registro/3DS permanecen dentro de la regresión existente.
+
+RED: primer cobro pasado enviaba #2; diálogo original carecía de resumen; GET
+#4 aceptaba un tenant explícito incorrecto. La revisión de primer cobro se
+reprodujo con el método de entrada en copia aislada y contexto correcto: tarjeta
+recurrente y fecha futura. Un fixture inicialmente sin tarjeta no probaba ese
+riesgo y se corrigió su contexto, sin alterar Financial Core ni pruebas P0.
+Las respuestas de alta del fixture lifecycle tenían fecha fija pasada: ahora
+usan la fecha del request, conservando el contrato comprobado. Un runner focal
+con archivos concurrentes provocó deadlock; el definitivo respeta la concurrencia
+1 del runner canónico. No se relajan asserts ni se cuentan esos intentos PASS.
+
+Resultados y límites finales: addendum de revisión crítica en
+backend/docs/ALGOBACK_BILLING_FINAL.md. Los pagos/suscripciones son simulados;
+WebKit no equivale a Safari físico. No se certifican total fiscal/FX, captura,
+liquidación, política de prueba vencida ni scheduler/quote atómico de AlgoBack.
+
+## Cobro inicial SaaS — contrato confirmado
+
+Caso específico: backend/test/postgres-billing-initial-charge.test.ts, incluido
+en deployment/tests/postgres-complete.test.sh. Solo admite el harness con
+APP_TEST_DISPOSABLE_DATABASE=1. Provider fetch es simulado, sin credenciales
+reales; cubre mensual/anual, prueba vencida, APPROVED previo al gate, DECLINED
+y compensación, unknown, recuperación con misma clave, demora/fallo de #8,
+paymentId ajeno, pago anulado, cancelación perdida y YA_SUSCRITO sin cargo.
+
+La matriz previa conserva prechecks #21, identidad/términos/precios y concurrencia
+#2/#7. La expectativa antigua de cero #7 después de contratar se reemplaza por
+un solo #7 conforme al contrato autorizado; abrir/cancelar resumen sigue sin
+comandos. 3DS y sus recursos no cambian. Billing E2E usa el runtime no propietario
+en PostgreSQL efímero y un proveedor TLS loopback. No prueba banco/pasarela real.
+
+Comandos pertinentes: backend npm run test:build, npx tsc --noEmit, npm run build;
+frontend npm run verify:full; bash deployment/tests/postgres-complete.test.sh;
+bash deployment/tests/billing-local-e2e.test.sh; para WebKit móvil el mismo
+harness con BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1. No utilizar npm test
+backend con los hooks de limpieza apuntando a una base persistente.
+
+Resultados y límites finales de esta ejecución: addendum de cobro inicial
+en backend/docs/ALGOBACK_BILLING_FINAL.md. No reutilizar conteos históricos.

@@ -1106,3 +1106,56 @@ en la lista autorizada; demora/fallo posterior produce confirmación pendiente,
 no rechazo bancario. Recuperación renueva la sesión efímera de consulta y solo
 reintenta lecturas limitadas; no repite alta, continuar ni cargos. Los IDs
 permanecen en memoria del flujo y no se deducen de métodos ajenos.
+
+## Consentimiento y condiciones previas de contratación web
+
+Por la revisión crítica solicitada, la contratación inicial utiliza un resumen
+del backend y confirmación explícita: precio base del período y fechas/método
+conocidos. Se congela plan/ciclo y se contrastan las expectativas al ejecutar.
+Impuestos, total DOP y renovación no determinados se declaran desconocidos;
+no se calculan políticas comerciales o calendarios nuevos ni se promete un
+importe final. Abrir/cancelar el resumen no ordena una suscripción/cargo.
+
+Cambios web de una suscripción vinculada quedan bloqueados en UI y backend
+hasta tener condiciones previas verificables del proveedor. No se deriva un
+prorrateo de la respuesta posterior #10 ni se impone proximo_ciclo. Se conserva
+el adaptador y sus mecanismos de idempotencia/reconciliación existentes.
+
+La restricción inicial sobre la fecha tras prueba vencida queda sustituida
+para nuevas altas pagadas por el contrato confirmado de cobro inmediato descrito abajo. Fechas históricas
+reales no se reparan ni renovaciones se reprograman. Activa, tarjeta verificada,
+autorización y pago/liquidación no son equivalentes. Datos incoherentes se
+presentan o dejan en reconciliación, sin inventar pagos ni alterar acceso de
+suscripciones existentes.
+
+## Contratación pagada: alta, cobro inicial y autorización de acceso
+
+El usuario confirmó el contrato operativo de AlgoBack: #2 solo crea, #7 cobra
+con Idempotency-Key y #4/#8 confirman suscripción/pagos. Para nuevas altas
+comerciales mensuales/anuales se omite fecha_primer_cobro: el cobro es inmediato
+tras consentimiento explícito; trialEndsAt no es calendario de facturación.
+
+La operación inicial y su clave se persisten junto al vínculo confirmado del
+alta. Se correlacionan las dos operaciones durables existentes, sin tabla,
+flag de activación o motor de cobros paralelo. #2 activa no habilita funciones:
+se requieren #7 APPROVED y el mismo paymentId completado en #8 bajo tenant y
+vínculo correctos; #4 conserva el estado/fecha efectivos. El gate de acceso
+aplica también a snapshots en caché/refrescados.
+
+Un resultado declinado confirmado solicita #5 cancelar, sin cargo alternativo;
+se verifica #4 y se informa si la cancelación sigue pendiente. Resultado perdido
+o incoherente mantiene acceso protegido; consulta/reload no repite el comando.
+Recuperación explícita reutiliza la operación y clave originales, nunca una nueva.
+Cambio de estado durante incertidumbre se bloquea. YA_SUSCRITO se consulta y
+queda en revisión, sin cobro automático ni recuperación monetaria habilitada.
+
+La regla nueva se identifica por la operación inicial correlacionada, persistida
+atómicamente. Vínculos previos/importados y el incidente real deben revisarse
+por separado: no se les cobra, cancela ni regulariza automáticamente. El plan
+interno remoto no es una contratación comercial.
+
+Se conserva catálogo comercial autorizado, precio completo anual y condiciones
+confirmadas antes de #2. No se reconstruye un total DOP/FX o una cotización que
+el proveedor no ofrece. La política documentada USD + ITBIS18% y conversión por
+el proveedor se muestra con su límite: importe final no cotizado previamente.
+No se implementa cambio/prorrateo de plan sin condiciones verificables.

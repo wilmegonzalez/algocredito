@@ -3,7 +3,7 @@ import { ApiClient } from '../../../core/http/api-client';
 import type {
   AlgoBackPaymentHistory, AlgoBackPaymentSession, BillingOverview,
   PaymentSessionPurpose, DevSimulationInput,
-  SubscriptionDetails, SubscriptionPlan
+  SubscriptionDetails, SubscriptionPlan, PlanSelectionExpectation
 } from '../models/subscription.models';
 
 @Injectable({ providedIn: 'root' })
@@ -28,6 +28,12 @@ export class SubscriptionApiService extends ApiClient {
     return this.http.get<BillingOverview>(`${this.base}/subscription/billing${checkPaymentMethod ? '?checkPaymentMethod=true' : ''}`);
   }
 
+  previewPlan(planId:string,cycle:'MONTHLY'|'YEARLY') {
+    return this.http.get<BillingOverview>(`${this.base}/subscription/billing`,{
+      params:{previewPlanId:planId,previewCycle:cycle}
+    });
+  }
+
   paymentSession(purpose: PaymentSessionPurpose) {
     return this.http.post<AlgoBackPaymentSession>(
       `${this.base}/subscription/billing/payment-session`, { purpose }
@@ -35,7 +41,7 @@ export class SubscriptionApiService extends ApiClient {
   }
 
   chargeFirstSubscription(operationId: string) {
-    return this.http.post<{ paymentId?: number; outcome?: 'APPROVED' | 'DECLINED' }>(
+    return this.http.post<{ paymentId?: number; outcome?: 'APPROVED' | 'DECLINED'; confirmationPending?: boolean }>(
       `${this.base}/subscription/billing/charge-first`, { operationId }
     );
   }
@@ -52,9 +58,9 @@ export class SubscriptionApiService extends ApiClient {
     );
   }
 
-  changePlan(planId: string, billingCycle: 'MONTHLY' | 'YEARLY') {
+  changePlan(planId: string, billingCycle: 'MONTHLY' | 'YEARLY',expectedSelection:PlanSelectionExpectation) {
     return this.http.post<BillingOverview>(`${this.base}/subscription/billing/plan`, {
-      planId, billingCycle, apply: 'inmediato'
+      planId, billingCycle, apply: 'inmediato',expectedSelection
     });
   }
 

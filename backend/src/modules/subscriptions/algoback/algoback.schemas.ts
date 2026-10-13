@@ -23,12 +23,12 @@ export const createSubscriptionSchema = z.object({
   tenant_id: externalIdSchema,
   plan: externalPlanSchema,
   ciclo: externalCycleSchema,
-  fecha_primer_cobro: date,
+  fecha_primer_cobro: date.optional(),
   referencia_externa: z.string().uuid()
 }).strict();
 export const changeSubscriptionStateSchema = z.object({
   accion: z.enum(['activar', 'suspender', 'cancelar']),
-  motivo: z.string().trim().min(1).max(500)
+  motivo: z.string().trim().min(1).max(500).optional()
 }).strict();
 export const changeSubscriptionPlanSchema = z.object({
   plan: externalPlanSchema,

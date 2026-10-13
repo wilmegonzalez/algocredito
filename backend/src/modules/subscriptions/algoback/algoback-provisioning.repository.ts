@@ -146,6 +146,60 @@ export async function readSubscriptionLink(client: PoolClient, tenantId: string)
   return result.rows[0] ?? null;
 }
 
+/** Imported/admin subscriptions have their own remote authority. Locally
+ * created commercial subscriptions require the correlated initial payment.
+ * This is a read guard, never a retroactive charge/cancellation or backfill. */
+export async function requiresInitialPayment(client:PoolClient,tenantId:string):Promise<boolean> {
+  const result=await client.query<{required:boolean}>(`SELECT EXISTS (
+    SELECT 1 FROM algoback_operations created
+    JOIN algoback_subscription_links link ON link.id=created.subscription_link_id AND link.tenant_id=created.tenant_id
+    JOIN algoback_operations initial ON initial.tenant_id=created.tenant_id
+      AND initial.subscription_link_id=created.subscription_link_id
+      AND initial.correlation_id=created.correlation_id AND initial.command='CHARGE_SUBSCRIPTION'
+    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION'
+      AND link.requested_plan<>'internal_full'
+  ) AS required`,[tenantId]);
+  return result.rows[0]?.required===true;
+}
+
+export async function initialPaymentConfirmed(client:PoolClient,tenantId:string):Promise<boolean> {
+  const result=await client.query<{confirmed:boolean}>(`SELECT EXISTS (
+    SELECT 1 FROM algoback_operations created
+    JOIN algoback_operations charge ON charge.tenant_id=created.tenant_id
+      AND charge.subscription_link_id=created.subscription_link_id
+      AND charge.correlation_id=created.correlation_id AND charge.command='CHARGE_SUBSCRIPTION'
+    JOIN saas_billing_payment_mirrors payment ON payment.tenant_id=charge.tenant_id
+      AND payment.subscription_link_id=charge.subscription_link_id
+      AND payment.external_payment_id=charge.result_payment_id
+    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
+      AND charge.status='SUCCEEDED' AND charge.result_outcome='APPROVED'
+      AND payment.external_status='completado'
+  ) AS confirmed`,[tenantId]);
+  return result.rows[0]?.confirmed===true;
+}
+
+export async function initialPaymentState(client:PoolClient,tenantId:string):Promise<'APPROVED'|'DECLINED'|'PENDING'|undefined> {
+  if(!await requiresInitialPayment(client,tenantId)) return undefined;
+  if(await initialPaymentConfirmed(client,tenantId)) return 'APPROVED';
+  const result=await client.query(`SELECT 1 FROM algoback_operations created
+    JOIN algoback_operations charge ON charge.tenant_id=created.tenant_id
+      AND charge.subscription_link_id=created.subscription_link_id AND charge.correlation_id=created.correlation_id
+    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION'
+      AND charge.command='CHARGE_SUBSCRIPTION' AND charge.status='SUCCEEDED' AND charge.result_outcome='DECLINED'
+    LIMIT 1`,[tenantId]);
+  return result.rowCount?'DECLINED':'PENDING';
+}
+
+export async function initialChargeOperation(client:PoolClient,tenantId:string) {
+  const result=await client.query<{id:string;status:string}>(`SELECT charge.id,charge.status
+    FROM algoback_operations created JOIN algoback_operations charge
+      ON charge.tenant_id=created.tenant_id AND charge.subscription_link_id=created.subscription_link_id
+      AND charge.correlation_id=created.correlation_id AND charge.command='CHARGE_SUBSCRIPTION'
+    WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
+    ORDER BY charge.created_at DESC LIMIT 1`,[tenantId]);
+  return result.rows[0]??null;
+}
+
 export async function conflictingFirstCharge(client:PoolClient,input:{
   tenantId:string;subscriptionLinkId:string;operationId:string;
 }):Promise<boolean> {
@@ -160,12 +214,11 @@ export async function conflictingFirstCharge(client:PoolClient,input:{
 
 export async function planIntent(client: PoolClient, input: {
   tenantId: string; localPlanId: string; cycle: 'MONTHLY' | 'YEARLY';
-}): Promise<{externalPlan:ExternalCommercialPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string}> {
+}): Promise<{externalPlan:ExternalCommercialPlanCode;externalCycle:'mensual'|'anual';firstChargeOn:string|null}> {
   const result=await client.query<{
-    externalPlan:ExternalPlanCode; trialEndsOn:string|null;
+    externalPlan:ExternalPlanCode;
   }>(
-    `SELECT mapping.external_plan_code AS "externalPlan",
-            TO_CHAR(subscription.trial_ends_at AT TIME ZONE organization.timezone,'YYYY-MM-DD') AS "trialEndsOn"
+    `SELECT mapping.external_plan_code AS "externalPlan"
        FROM subscriptions subscription
        JOIN organizations organization ON organization.id=subscription.tenant_id
        JOIN algoback_plan_mappings mapping ON mapping.local_plan_id=$2 AND mapping.status='ACTIVE'
@@ -177,14 +230,13 @@ export async function planIntent(client: PoolClient, input: {
   if (!isCustomerSelectablePlan(row.externalPlan)) {
     throw new AlgoBackError('CONTRACT', 'ALGOBACK_PLAN_ADMIN_ONLY');
   }
-  if (!row.trialEndsOn) throw new Error('ALGOBACK_FIRST_CHARGE_DATE_REQUIRED');
   return {externalPlan:row.externalPlan,
-    externalCycle:input.cycle==='MONTHLY'?'mensual':'anual',firstChargeOn:row.trialEndsOn};
+    externalCycle:input.cycle==='MONTHLY'?'mensual':'anual',firstChargeOn:null};
 }
 
 export async function markSubscriptionCreating(client:PoolClient,input:{
   tenantId:string;plan:ExternalPlanCode;cycle:'mensual'|'anual';
-  firstChargeOn:string;correlationId:string;
+  firstChargeOn:string|null;correlationId:string;
 }):Promise<SubscriptionLinkRow> {
   await client.query(
     `UPDATE algoback_subscription_links SET provisioning_status='SUBSCRIPTION_CREATING',

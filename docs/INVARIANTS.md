@@ -612,3 +612,39 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
   ni se modifican migraciones históricas para conseguir soporte.
 - El soporte para un ledger continuo y verificado no certifica drift manual de
   estructura/datos, un restore ajeno ni una instalación alterada.
+
+## Consentimiento y seguridad de billing de suscripciones
+
+- Plan/ciclo confirmados no cambian mientras se espera consentimiento; doble
+  clic no abre otra contratación. El resumen usa autoridades backend frescas.
+- expectedSelection compara condiciones, no autoriza dinero ni acredita
+  interacción humana criptográficamente. El cuerpo remoto no lleva precio,
+  impuestos, tarjeta completa ni valores inventados.
+- UI y POST web bloquean cambios de plan sin condiciones previas verificables;
+  una proyección del consumidor falsificada no autoriza #10 ni otra suscripción.
+- Nuevas altas pagadas omiten la primera fecha para el cobro inmediato
+  confirmado por el proveedor. No reutilizan trialEndsAt ni cambian fechas
+  históricas. Respuesta incompatible requiere reconciliación sin replay.
+- UNKNOWN no equivale a cero impuesto, pago rechazado ni lista vacía. Activa y
+  tarjeta verificada no acreditan pago de suscripción ni liquidación.
+- Pago remoto pendiente y fecha automática pasada/de hoy/ausente impiden un
+  nuevo primer cargo manual. Recuperación de operación existente conserva
+  Idempotency-Key y los controles del mecanismo durable.
+- Se rechaza tenant_id remoto explícitamente distinto en la confirmación #4;
+  no se expone ni persiste su proyección. Ausencia del campo no inventa prueba
+  adicional; se conserva el vínculo por ID documentado.
+
+## Cobro inicial SaaS confirmado
+
+- Alta, verificación 3DS, cobro y activación de acceso son hechos distintos.
+- Cada alta pagada nueva persiste una única operación monetaria correlacionada
+  y su clave antes de #7. No se delega esta clave al navegador.
+- El backend exige APPROVED de esa operación y el mismo pago completado en
+  #8, mismo tenant/vínculo. Otro pago, uno anulado o una respuesta desconocida
+  no autorizan acceso de pago, aunque el snapshot remoto diga activa.
+- Consulta/reconciliación de lectura no repite alta/cobro/cancelación. Solo
+  recuperación explícita del mismo comando puede reutilizar su clave.
+- Incertidumbre impide cancelar/reactivar. Decline definido permite solicitar
+  cancelación y comprobarla; cancelada_pendiente no se presenta como final.
+- No se regularizan automáticamente contratos históricos/importados;
+  YA_SUSCRITO queda en revisión sin cobro. Precios/fechas reales no se reparan.

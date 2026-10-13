@@ -1,7 +1,7 @@
 /** Test-only full HTTP topology. No production hooks or invented provider routes. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { resolve } from 'node:path';
@@ -26,11 +26,16 @@ type State = {
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
+  initialPaid?: boolean;
   methodOnlyResponse?: boolean;
   confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
-const save = (state: State) => writeFileSync(statePath, JSON.stringify(state), { mode: 0o600 });
+const save = (state: State) => {
+  const staging=`${statePath}.${process.pid}.${randomUUID()}.tmp`;
+  writeFileSync(staging,JSON.stringify(state),{mode:0o600});
+  renameSync(staging,statePath); // Other test processes must never read a truncated JSON file.
+};
 save({ cards: [], subscription: null, records: [] });
 const sessions = new Map<string, { purpose: string; expires: number }>();
 const apiKey = 'billing_e2e_synthetic_key_0001';
@@ -117,7 +122,7 @@ stub.post('/api/w/suscripciones', (req, res) => {
   const state = read();
   if (!state.cards.length) { res.status(409).json({ success: false, code: 'PAYMENT_METHOD_REQUIRED' }); return; }
   state.subscription = { estado: 'activa', plan: req.body.plan, ciclo: req.body.ciclo,
-    proximo_cobro: req.body.fecha_primer_cobro };
+    proximo_cobro: '2099-01-01' };
   save(state);
   res.json({ success: true, data: { ...detail(state), servicio: 'AlgoCredito' } });
 });
@@ -138,12 +143,14 @@ stub.post('/api/w/suscripciones/:id/estado', (req, res) => {
   state.subscription.estado = req.body.accion === 'cancelar' ? 'cancelada_pendiente' : 'activa'; save(state);
   res.json({ success: true, data: { suscripcion_id: 72001, estado: state.subscription.estado } });
 });
-stub.get('/api/w/suscripciones/:id/pagos', (_req, res) => res.json({ success: true,
-  data: [], paginacion: { page: 1, limit: 25, total: 0 } }));
-// First charge can only be synthetically declined here; no provider/network adapter exists.
+stub.get('/api/w/suscripciones/:id/pagos', (_req, res) => {
+  const state=read();const data=state.initialPaid?[{pago_id:73001,fecha:'2026-10-13T12:00:00Z',monto:detail(state).monto,moneda:'USD',estado:'completado'}]:[];
+  res.json({success:true,data,paginacion:{page:1,limit:25,total:data.length}});
+});
+// Synthetic initial charge only; loopback stub never reaches a bank.
 stub.post('/api/w/suscripciones/:id/cobrar', (_req, res) => {
-  const state = read(); state.failedCharge = true; save(state);
-  res.status(402).json({ success: false, message: 'Tarjeta de prueba rechazada.' });
+  const state=read();state.initialPaid=true;save(state);
+  res.json({success:true,data:{pago_id:73001,resultado:'aprobado'}});
 });
 stub.get('/pago-externo/metodos-pago', (_req, res) => {
   const state=read();

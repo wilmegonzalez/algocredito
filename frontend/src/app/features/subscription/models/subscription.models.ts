@@ -136,6 +136,11 @@ export interface AlgoBackBillingOverview {
   amount?: number | null;
   currency?: string | null;
   nextBillingOn?: string | null;
+  billingDateStatus?: 'UNKNOWN' | 'OVERDUE' | 'DUE' | 'UPCOMING';
+  selectionPreview?: PlanSelectionPreview;
+  initialPayment?: 'APPROVED' | 'DECLINED' | 'PENDING';
+  cancellationPending?: boolean;
+  initialChargeOperationId?: string;
   recurringCard?: string | null;
   /** Read-only #21 projection; never proves verification or subscription binding. */
   paymentMethodCheck?: PaymentMethodCheck;
@@ -152,6 +157,16 @@ export interface AlgoBackBillingOverview {
   } | null;
   freshness: 'ABSENT' | 'FRESH' | 'STALE' | 'EXPIRED';
   lastConfirmedAt?: string | null;
+}
+
+export interface PlanSelectionPreview {
+  mode:'CREATE'|'CHANGE'; planId:string; planName:string; cycle:BillingCycle;
+  baseAmount:number; currency:'USD'; taxAmount:null; totalAmount:null;
+  firstChargeOn:string|null; renewalOn:string|null; methodId:number|null;
+  paymentMethod:string|null; canSubmit:boolean; blockedReason:string|null;
+}
+export interface PlanSelectionExpectation {
+  baseAmount:number; firstChargeOn:string|null; methodId:number;
 }
 
 export type BillingUiState = 'AVAILABLE' | 'LOCAL_DISABLED' | 'LOCAL_DEV_SIMULATION' | 'ON_PREMISES_DISABLED' | 'CONFIGURATION_ERROR' | 'REMOTE_ERROR' | 'LOADING';

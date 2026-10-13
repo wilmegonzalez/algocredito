@@ -133,7 +133,8 @@ describe('suscripción interna real',()=>{
     spyOn(api,'billing').and.returnValue(of({...FACTURACION,billingMode:'COMMERCIAL'}));
     spyOn(api,'subscription').and.returnValue(of(suscripcion()));
     page.load();page.paymentMethodAvailability='AVAILABLE';fixture.detectChanges();
-    expect(page.canSelectPaidPlan).toBeTrue();expect(page.canCancelRenewal).toBeTrue();
+    expect(page.canSelectPaidPlan).toBeFalse();expect(page.canCancelRenewal).toBeTrue();
+    expect(page.planSelectionMessage).toContain('confirmar previamente los importes');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Planes disponibles');
   });
   it('revocado conserva modo consulta sin anunciar un plan gratuito o reactivación comercial',()=>{
@@ -253,6 +254,13 @@ function montar(detalle: SubscriptionDetails, billing: BillingOverview = FACTURA
           refreshPlans: () => of(PLANES),
           billing: () => of(billing.authority==='ALGOBACK'
             ? {...billing,paymentMethodCheck:billing.paymentMethodCheck??{chargeable:true,methodId:31}} : billing),
+          previewPlan: (planId:string, cycle:'MONTHLY'|'YEARLY') => {
+            const plan=PLANES.find(item=>item.id===planId)!;
+            return of({...billing,selectionPreview:{mode:'CREATE',canSubmit:true,blockedReason:null,
+              planId,planName:plan.name,cycle,baseAmount:cycle==='YEARLY'?plan.priceYearly:plan.priceMonthly,
+              currency:'USD',taxAmount:null,totalAmount:null,firstChargeOn:null,renewalOn:null,
+              methodId:7,paymentMethod:'Visa ****0747'}});
+          },
           simulate: () => of({}),
           paymentSession: () => of({ token:'test-only', expiresAt:new Date(Date.now() + 60_000).toISOString(), modalBaseUrl:'https://example.test' }),
           algoBackPayments: () => of({ items: [], page: 1, limit: 20, total: 0, stale: false }),
@@ -419,7 +427,8 @@ describe('SubscriptionPage', () => {
     await page.changePlan(PLANES[1]!);
     expect(paymentSession).toHaveBeenCalledOnceWith('elegir_tarjeta');
     expect(remote.listPaymentMethods).toHaveBeenCalled();
-    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY');
+    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY',
+      {baseAmount:24,firstChargeOn:null,methodId:7});
     expect(remote.clear).toHaveBeenCalled();
   });
 
@@ -469,7 +478,8 @@ describe('SubscriptionPage', () => {
     ]);
 
     await page.changePlan(PLANES[1]!);
-    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY');
+    expect(changePlan).toHaveBeenCalledOnceWith(PLANES[1]!.id, 'MONTHLY',
+      {baseAmount:24,firstChargeOn:null,methodId:7});
   });
 
   it('muestra el rechazo #21 si la tarjeta activa ya no es apta al crear la suscripción', async () => {
@@ -741,5 +751,73 @@ describe('SubscriptionPage · ciclo de facturación', () => {
     expect(texto).toContain('Ahorras US$ 48.00');
     expect(texto).toContain('Ahorras US$ 78.00');
     expect(texto).toContain('Ahorras US$ 138.00');
+  });
+});
+
+
+describe('critical billing consent and frozen selection',()=>{
+  afterEach(()=>TestBed.resetTestingModule());
+  function trial(){return montar(suscripcion({status:'TRIALING',planCode:'TRIAL'}),{
+    authority:'ALGOBACK',provisioningStatus:'TENANT_CREATED',subscriptionLinked:false,freshness:'ABSENT'});}
+  for(const outcome of ['APPROVED','DECLINED','PENDING'] as const) {
+    it(`initial payment ${outcome} is presented from the backend, never inferred from activa`,async()=>{
+      const fixture=trial();await fixture.whenStable();const page=fixture.componentInstance;
+      page.paymentMethodAvailabilityChanged('AVAILABLE');
+      spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(true);
+      const api=TestBed.inject(SubscriptionApiService);
+      spyOn(api,'billing').and.returnValue(of({...FACTURACION,paymentMethodCheck:{chargeable:true,methodId:7}}));
+      const remote=TestBed.inject(AlgoBackPaymentApiService) as jasmine.SpyObj<AlgoBackPaymentApiService>;
+      remote.listPaymentMethods.and.resolveTo([{id:7,brand:'Visa',last4:'0747',isDefault:true,isVerified:true}]);
+      const command=spyOn(api,'changePlan').and.returnValue(of({...FACTURACION,initialPayment:outcome}));
+      const toast=TestBed.inject(ToastService),success=spyOn(toast,'success'),error=spyOn(toast,'error'),info=spyOn(toast,'info');
+      await page.changePlan(PLANES[1]!);
+      expect(command).toHaveBeenCalledTimes(1);
+      if(outcome==='APPROVED')expect(success).toHaveBeenCalledOnceWith('Pago confirmado. Tu suscripción está habilitada.');
+      else {expect(success).not.toHaveBeenCalled();if(outcome==='DECLINED')expect(error).toHaveBeenCalled();else expect(info).toHaveBeenCalled();}
+    });
+  }
+  it('shows the full server summary and cancellation sends no commercial command',async()=>{
+    const fixture=trial();await fixture.whenStable();const page=fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('AVAILABLE');page.billingCycle='YEARLY';
+    const ask=spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(false);
+    const command=spyOn(TestBed.inject(SubscriptionApiService),'changePlan');
+    await page.changePlan(PLANES[1]!);
+    expect(ask.calls.mostRecent().args[0].title).toBe('Confirmar contratación');
+    const rows=ask.calls.mostRecent().args[0].summary!;
+    expect(rows.map(row=>row.label)).toEqual(['Plan','Modalidad','Precio base del período','Impuestos',
+      'Total de facturación','Método de pago','Primer cobro','Renovación']);
+    expect(rows.find(row=>row.label==='Precio base del período')!.value).toContain('240');
+    expect(command).not.toHaveBeenCalled();expect(page.billingBusy).toBeFalse();
+  });
+  it('freezes the annual choice during consent and joins duplicate clicks without extra commands',async()=>{
+    const fixture=trial();await fixture.whenStable();const page=fixture.componentInstance;
+    page.paymentMethodAvailabilityChanged('AVAILABLE');page.billingCycle='YEARLY';
+    let accept!:(result:boolean)=>void;
+    const ask=spyOn(TestBed.inject(ConfirmationService),'ask').and.returnValue(new Promise(done=>{accept=done;}));
+    const command=spyOn(TestBed.inject(SubscriptionApiService),'changePlan').and.returnValue(of(FACTURACION));
+    const attempt=page.changePlan(PLANES[1]!);
+    await Promise.resolve();await Promise.resolve();
+    await page.changePlan(PLANES[2]!);
+    expect(ask).toHaveBeenCalledTimes(1);expect(command).not.toHaveBeenCalled();
+    page.billingCycle='MONTHLY';accept(true);await attempt;
+    expect(command.calls.mostRecent().args[1]).toBe('YEARLY');
+    expect(command).toHaveBeenCalledTimes(1);
+  });
+  it('a linked subscription blocks repricing even when a valid card is available',async()=>{
+    const fixture=montar(suscripcion(),FACTURACION);await fixture.whenStable();
+    const page=fixture.componentInstance;page.paymentMethodAvailabilityChanged('AVAILABLE');
+    const ask=spyOn(TestBed.inject(ConfirmationService),'ask');
+    const command=spyOn(TestBed.inject(SubscriptionApiService),'changePlan');
+    await page.changePlan(PLANES[1]!);
+    expect(page.canSelectPaidPlan).toBeFalse();expect(ask).not.toHaveBeenCalled();expect(command).not.toHaveBeenCalled();
+    fixture.detectChanges();expect(fixture.nativeElement.textContent).toContain('Cambiar de plan');
+  });
+  it('a past provider date is displayed as overdue without rewriting it or assuming payment',()=>{
+    const fixture=montar(suscripcion(),{...FACTURACION,billingDateStatus:'OVERDUE',amount:12,
+      nextBillingOn:'2000-01-01',chargeStatus:null});
+    const facts=fixture.componentInstance.billingFacts;
+    expect(facts.find(row=>row.label==='Fecha de cobro vencida')!.value).toBe(fixture.componentInstance.formatDate('2000-01-01'));
+    expect(facts.find(row=>row.label==='Pago inicial')!.value).toBe('No confirmado');
+    expect(facts.find(row=>row.label==='Importe informado por facturación')!.hint).toContain('No acredita un cargo');
   });
 });

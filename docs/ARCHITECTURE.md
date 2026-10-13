@@ -490,3 +490,52 @@ verified-syncing y pending-confirmation conservan la evidencia remota. La
 consulta manual usa payment-session elegir_tarjeta y rutas GET ya existentes;
 no reenvía el registro/continuación. Se requieren ID validado y presencia en
 lista para completar; #4 sigue confirmando por separado la suscripción.
+
+### Consentimiento y revisión crítica de billing web
+
+GET /subscription/billing acepta opcionalmente previewPlanId/previewCycle,
+ambos juntos y con subscription.manage. selectionPreview se construye desde
+catálogo fresco, planIntent y #21; contiene precio base del período, tarjeta
+enmascarada y fechas conocidas. taxAmount/totalAmount null no son cero ni
+cotización vinculante. Abrir el resumen no ejecuta #2/#7/#10.
+
+POST /subscription/billing/plan exige expectedSelection (baseAmount,
+firstChargeOn, methodId). Son expectativas del consumidor contrastadas con
+fuentes frescas antes de crear; no sustituyen backend, autorización ni un quote
+externo atómico. La selección web de un vínculo existente se rechaza con
+ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED hasta disponer de condiciones previas
+verificables. El adaptador #10 y recuperación histórica se conservan. Clientes
+web antiguos sin ese resumen fallan cerrados; actualizar consumidor y API juntos.
+
+Para altas pagadas inmediatas, el nuevo contrato omite fecha_primer_cobro y
+no deriva fechas desde la prueba local. Respuesta inicial de otro plan/ciclo o
+fecha pasada o precio base incompatible requiere reconciliación; no genera entitlement
+por inferencia. billingDateStatus distingue próxima fecha, hoy, vencida y
+ausente sin reescribir nextBillingOn. Pago pendiente o fecha automática ya
+debida/ausente bloquean un nuevo primer cargo manual. Estado activa se conserva
+como hecho remoto, pero por sí solo no habilita acceso de nuevas altas pagadas.
+
+### Alta SaaS pagada y gate de acceso
+
+POST /subscription/billing/plan exige expectedSelection.firstChargeOn=null
+para altas inmediatas. Resumen/consentimiento preceden #2; no envía fecha ni
+importe al proveedor. #2 confirma identidad, plan, ciclo y base comercial;
+persiste CREATE_SUBSCRIPTION y CHARGE_SUBSCRIPTION con la misma correlación.
+Clave y target de #7 se confirman antes del HTTP.
+
+#4 conserva estado/renovación; #8 proyecta pagos en el mirror existente.
+subscription-policy.service verifica correlación y paymentId antes de permitir
+features/cupos/escrituras pagadas, incluso con un snapshot activa fresco.
+No se modifica el estado remoto para simular suspensión o aprobación.
+
+Billing añade initialPayment APPROVED/DECLINED/PENDING y, solo cuando hay una
+operación recuperable, initialChargeOperationId. El UUID identifica una
+operación durable del tenant, no una sesión/credencial. El endpoint existente
+charge-first conserva RBAC/tenant y recupera esa misma operación con consentimiento.
+reconcile y GET solo consultan #4/#8. No hay cargo nuevo por recargar.
+
+Declinado solicita estado/cancelar mediante el adaptador documentado; unknown
+no cancela. YA_SUSCRITO registra revisión terminal y no se cobra automáticamente.
+La guarda prospectiva usa el par de operaciones de la nueva contratación, sin
+backfill ni regularización de vínculos históricos. La proyección no sustituye
+una cotización final DOP ausente ni confirma liquidación bancaria independiente.

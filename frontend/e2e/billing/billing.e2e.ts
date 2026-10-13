@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import { openSidebarLink } from '../navigation';
@@ -13,10 +13,13 @@ type State = { cards: Card[]; subscription: null | { estado: string; plan: strin
   records: { method: string; path: string; bodyKeys: string[]; hmacValid?: boolean }[];
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
-  shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean; methodOnlyResponse?: boolean; confirmationLagReads?: number; confirmationFailures?: number };
+  shortSession?: boolean; failedCharge?: boolean; initialPaid?: boolean; revokeAfterCheck?: boolean; methodOnlyResponse?: boolean; confirmationLagReads?: number; confirmationFailures?: number };
 const read = (): State => JSON.parse(readFileSync(resolve(work!, 'state.json'), 'utf8'));
-const update = (input: Partial<State>) => writeFileSync(resolve(work!, 'state.json'),
-  JSON.stringify({ ...read(), ...input }), { mode: 0o600 });
+const update = (input: Partial<State>) => {
+  const path=resolve(work!,'state.json'),staging=`${path}.test-${process.pid}.tmp`;
+  writeFileSync(staging,JSON.stringify({...read(),...input}),{mode:0o600});
+  renameSync(staging,path);
+};
 const card: Card = { id: 31, marca: 'visa', ultimos_4: '0747', predeterminado: true,verificado:true };
 let context: BrowserContext, page: Page;
 let subscriptionPosts: { hasDpop: boolean; hasCredentials: boolean; bodyKeys: string[]; containsCard: boolean }[] = [];
@@ -127,7 +130,7 @@ async function capturePaymentState(name: string) {
 async function selectPlan(name = 'Esencial') {
   const offer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
   await offer.getByRole('button', { name: 'Elegir plan', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar cambio', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar contratación', exact: true }).click();
 }
 function noTechnicalText(text: string) { expect(text).not.toMatch(/TENANT_CREATED|PAYMENT_SETUP_PENDING|\bREADY\b|RECONCILIATION_REQUIRED/); }
 
@@ -160,7 +163,7 @@ test('F: #21 vuelve a comprobar vigencia antes de contratar aunque la vista era 
   await expect(page.getByRole('button',{name:'Elegir plan',exact:true}).first()).toBeEnabled();
   update({expiredCard:true});
   const before = read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST').length;
-  await selectPlan();
+  await page.locator('.plan-card').first().getByRole('button',{name:'Elegir plan',exact:true}).click();
   await expect(page.locator('#plan-selection-blocked')).toContainText('Tu tarjeta no está disponible para contratar.');
   expect(read().records.filter(item => item.path === '/api/w/suscripciones' && item.method === 'POST')).toHaveLength(before);
   expect(read().subscription).toBeNull(); update({ expiredCard: false });
@@ -456,31 +459,79 @@ test('3DS aprobada con fallos de lectura queda pendiente y recupera con sesión 
   await close();update({threeDs:undefined,methodOnlyResponse:false,confirmationFailures:0});
 });
 
-test('flujo #21→#2→#4: alta real de proyección, estado activo y auditoría', async () => {
+test('consentimiento: anual muestra precio del período y cancelar no crea ni cobra',async()=>{
+  update({cards:[card]});await billing();
+  await page.getByRole('button',{name:'Anual',exact:true}).click();
+  const plan=page.locator('.plan-card').filter({has:page.getByRole('heading',{name:'Esencial',exact:true})});
+  await expect(plan.locator('.price')).toContainText('120');await expect(plan.locator('.price')).toContainText('/ año');
+  const before=read().records.filter(item=>item.method==='POST'&&(item.path==='/api/w/suscripciones'||item.path.endsWith('/cobrar'))).length;
+  await plan.getByRole('button',{name:'Elegir plan',exact:true}).click();
+  const dialog=page.getByRole('alertdialog');
+  await expect(dialog.getByRole('heading',{name:'Confirmar contratación'})).toBeVisible();
+  await expect(dialog.locator('.confirm-summary')).toContainText('Precio base del período');
+  await expect(dialog.locator('.confirm-summary')).toContainText('120');
+  await expect(dialog.locator('.confirm-summary')).toContainText('importe final no cotizado');
+  await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+  expect(read().subscription).toBeNull();
+  expect(read().records.filter(item=>item.method==='POST'&&(item.path==='/api/w/suscripciones'||item.path.endsWith('/cobrar')))).toHaveLength(before);
+  await page.getByRole('button',{name:'Mensual',exact:true}).click();
+});
+
+test('flujo #21→#2→#7→#4/#8: alta y cobro simulado antes de acceso activo', async () => {
   await billing(); await open(); await close(); await selectPlan();
   await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
   expect(read().subscription?.estado).toBe('activa');
+  expect(read().initialPaid).toBe(true);
+  expect(read().records.filter(item=>item.path.endsWith('/cobrar'))).toHaveLength(1);
   const records = read().records;
   const createIndex = records.findIndex(item => item.path === '/api/w/suscripciones' && item.method === 'POST');
   expect(records.slice(0, createIndex).some(item => item.path === '/api/w/clientes/71001/metodo-pago')).toBe(true);
-  expect(records[createIndex].bodyKeys.sort()).toEqual(['ciclo', 'fecha_primer_cobro', 'plan', 'referencia_externa', 'tenant_id']);
+  expect(records[createIndex].bodyKeys.sort()).toEqual(['ciclo', 'plan', 'referencia_externa', 'tenant_id']);
   noTechnicalText(await page.locator('main').innerText());
 });
 
-test('P: cambia plan y ciclo, entitlement se confirma con GET', async () => {
-  await open(); await close(); await page.getByRole('button', { name: 'Anual', exact: true }).click();
-  await selectPlan('Profesional');
-  await expect(page.locator('.current-plan').getByRole('heading', { name: 'Profesional', exact: true })).toBeVisible();
-  expect(read().subscription?.plan).toBe('profesional'); expect(read().subscription?.ciclo).toBe('anual');
+test('P: suscripción vigente muestra Plan actual y bloquea cambios sin cotización previa', async () => {
+  const before=read().records.length;
+  await page.getByRole('button', { name: 'Anual', exact: true }).click();
+  await expect(page.getByRole('button',{name:'Plan actual',exact:true})).toBeDisabled();
+  for(const button of await page.getByRole('button',{name:'Cambiar de plan',exact:true}).all()) await expect(button).toBeDisabled();
+  await expect(page.locator('#plan-selection-blocked')).toContainText('confirmar previamente los importes');
+  expect(read().records.slice(before).some(item=>item.method==='POST'&&item.path.endsWith('/plan'))).toBe(false);
+  expect(read().subscription?.plan).toBe('esencial');
 });
 
-test('N: primer cobro sintético 402 no se presenta como aprobado', async () => {
-  await expect(page.getByRole('button', { name: 'Pagar ahora', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Pagar ahora', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar cobro', exact: true }).click();
-  await expect(page.getByText('Tarjeta de prueba rechazada.')).toBeVisible();
-  await expect(page.getByText('Cobro aprobado.', { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/Intentos fallidos: 1 de 5/)).toBeVisible();
+test('P seguridad: un consumidor manipulado no evade la guarda backend de cambio de plan', async () => {
+  const before=read().records.filter(item=>item.method==='POST'&&(item.path.endsWith('/plan')||item.path==='/api/w/suscripciones')).length;
+  const pattern=`${ready.uiOrigin}/api/subscription/billing*`;
+  await page.route(pattern,async route=>{
+    if(route.request().method()!=='GET'){await route.continue();return;}
+    const response=await route.fetch();const body=await response.json();
+    body.subscriptionLinked=false;body.provisioningStatus='TENANT_CREATED';body.freshness='ABSENT';
+    if(body.selectionPreview) body.selectionPreview={...body.selectionPreview,mode:'CREATE',canSubmit:true,blockedReason:null,
+      firstChargeOn:null,methodId:31,paymentMethod:'Visa ****0747'};
+    await route.fulfill({response,json:body});
+  });
+  try {
+    await billing();
+    const plan=page.locator('.plan-card').filter({has:page.getByRole('heading',{name:'Profesional',exact:true})});
+    await expect(plan.getByRole('button',{name:'Elegir plan',exact:true})).toBeEnabled();
+    await plan.getByRole('button',{name:'Elegir plan',exact:true}).click();
+    const rejected=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan')&&response.status()===409);
+    await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
+    const response=await rejected;
+    expect((await response.json()).code).toBe('ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED');
+    expect(read().records.filter(item=>item.method==='POST'&&(item.path.endsWith('/plan')||item.path==='/api/w/suscripciones'))).toHaveLength(before);
+    expect(read().subscription?.plan).toBe('esencial');
+  } finally {await page.unroute(pattern);}
+  await billing();
+});
+
+test('N: pago inicial confirmado no ofrece un segundo cobro manual', async () => {
+  const before=read().records.filter(item=>item.path.endsWith('/cobrar')).length;
+  await billing();
+  await expect(page.getByRole('button',{name:'Pagar ahora',exact:true})).toHaveCount(0);
+  expect(read().initialPaid).toBe(true);
+  expect(read().records.filter(item=>item.path.endsWith('/cobrar'))).toHaveLength(before);
 });
 
 test('J/O: cancelar renovación y reactivar usan estados confirmados', async () => {

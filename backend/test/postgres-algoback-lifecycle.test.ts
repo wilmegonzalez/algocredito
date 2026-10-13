@@ -86,6 +86,9 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
   let recurringCard:string|null=null;
   let charged=false;
   let paymentMethodApta=true;
+  let wrongSubscriptionTenant=false;
+  let nextChargeOn:string|null='2026-10-01';
+  let remotePaymentPending=false;
   const requests:{path:string;body:Record<string,unknown>}[]=[];
   const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',
     apiKey:'test_algoback_key_only',secret:'test_algoback_hmac_secret_not_real_108',
@@ -110,9 +113,12 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
         nombre:'Tenant P2',rnc:body.rnc}});
       if (path==='/api/w/sesiones-pago') return Response.json({success:true,data:{
         token:'token-efimero-de-prueba-0001',expira_en:'2099-01-01T00:00:00Z'}});
-      if (path==='/api/w/suscripciones') return Response.json({success:true,data:{
+      if (path==='/api/w/suscripciones') {
+        nextChargeOn='2099-01-01';
+        return Response.json({success:true,data:{
         suscripcion_id:72001,tenant_id:71001,servicio:'AlgoCredito',plan:externalPlan,
-        ciclo:externalCycle,monto:12,moneda:'USD',estado:'activa',proximo_cobro:'2026-10-01'}});
+        ciclo:externalCycle,monto:12,moneda:'USD',estado:'activa',proximo_cobro:nextChargeOn}});
+      }
       if (path.endsWith('/cobrar')) {
         charged=true;
         return Response.json({success:true,data:{pago_id:73002,resultado:'aprobado'}});
@@ -126,15 +132,15 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
         externalState=body.accion==='cancelar'?'cancelada_pendiente':'activa';
         return Response.json({success:true,data:{suscripcion_id:72001,estado:externalState}});
       }
-      if (path.endsWith('/pagos')) return Response.json({success:true,data:[{
+      if (path.endsWith('/pagos')) return Response.json({success:true,data:[...(charged?[{pago_id:73002,fecha:'2026-10-13T12:00:00Z',monto:12,moneda:'USD',estado:'completado'}]:[]),{
         pago_id:73001,fecha:'2026-09-08T12:00:00Z',monto:720,moneda:'DOP',
         monto_origen:12,moneda_origen:'USD',tasa:60,metodo:'tarjeta',estado:'completado',encf:'E310000000001'
       }],paginacion:{page:1,limit:25,total:1}});
-      return Response.json({success:true,data:{suscripcion_id:72001,cliente:'Tenant P2 0',
+      return Response.json({success:true,data:{suscripcion_id:72001,tenant_id:wrongSubscriptionTenant?99999:71001,cliente:'Tenant P2 0',
         estado:externalState,plan:externalPlan,ciclo:externalCycle,monto:12,moneda:'USD',
-        proximo_cobro:'2026-10-01',tarjeta_recurrente:recurringCard,
+        proximo_cobro:nextChargeOn,tarjeta_recurrente:recurringCard,
         intentos_cobro_fallidos:0,ultimo_error_cobro:null,
-        pagos_recientes:charged?[{pago_id:73002,fecha:'2026-09-28T12:00:00Z',monto:850,
+        pagos_recientes:remotePaymentPending?[{pago_id:73003,fecha:'2026-09-28T12:00:00Z',monto:12,moneda:'USD',estado:'pendiente'}]:charged?[{pago_id:73002,fecha:'2026-09-28T12:00:00Z',monto:850,
           moneda:'DOP',estado:'completado'}]:[]}});
     }});
   const service=new AlgoBackProvisioningService(client);
@@ -244,7 +250,7 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     assert.notEqual(link.rows[0]?.provisioning_status,'SUBSCRIPTION_CREATING');
     paymentMethodApta=true;
   });
-  await t.test('#2 no envía monto y deja PAYMENT_SETUP_PENDING con entitlement',async()=>{
+  await t.test('#2 omits date/amount and #7/#8 confirm initial paid access',async()=>{
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'");
     const before=requests.length;
     const result=await service.createSubscription({tenantId:tenants[0]!,localPlanId:plan.rows[0]!.id,cycle:'MONTHLY'});
@@ -257,11 +263,21 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     'catálogo y aptitud de cobro se confirman antes de #2');
     const request=attempt.find(item=>item.path==='/api/w/suscripciones')!;
     assert.deepEqual(Object.keys(request.body).sort(),
-      ['ciclo','fecha_primer_cobro','plan','referencia_externa','tenant_id']);
+      ['ciclo','plan','referencia_externa','tenant_id']);
     const entitlement=await query(tenants[0]!,sql=>catalog.currentEntitlement(sql,tenants[0]!));
     assert.equal(entitlement?.externalPlanCode,'esencial');
     assert.ok(!paths.includes('/api/w/sesiones-pago'),
       'la garantía server-side usa solo #21 y no crea una sesión del navegador');
+  });
+  await t.test('GET #4 rejects an explicit wrong tenant without altering the confirmed projection',async()=>{
+    const before=await query(tenants[0]!,sql=>sql.query('SELECT external_status,requested_plan,next_billing_on FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+    wrongSubscriptionTenant=true;
+    try {
+      await assert.rejects(service.syncSubscription(tenants[0]!),
+        (error:{code?:string})=>error.code==='ALGOBACK_TENANT_IDENTITY_MISMATCH');
+    } finally {wrongSubscriptionTenant=false;}
+    const after=await query(tenants[0]!,sql=>sql.query('SELECT external_status,requested_plan,next_billing_on FROM algoback_subscription_links WHERE tenant_id=$1',[tenants[0]]));
+    assert.deepEqual(after.rows,before.rows);
   });
   await t.test('plan/ciclo no cambia una suscripción activa si #21 rechaza la tarjeta',async()=>{
     const plan=await pool.query<{id:string}>("SELECT id FROM plans WHERE code='PROFESSIONAL'");
@@ -291,16 +307,54 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       }
     } finally { config.ALGOBACK_BILLING_MODAL_BASE_URL=originalModal; }
   });
+  await t.test('a pending remote payment never permits a second immediate signup charge',async()=>{
+    const before=requests.filter(item=>item.path.endsWith('/cobrar')).length;
+    const originalCard=recurringCard;recurringCard='VISA ****5112';
+    await service.syncSubscription(tenants[0]!);remotePaymentPending=true;
+    try {
+      await assert.rejects(service.chargeFirstSubscription({tenantId:tenants[0]!,operationId:randomUUID()}),
+        (error:{code?:string})=>error.code==='ALGOBACK_AUTOMATIC_CHARGE_DUE');
+    } finally {remotePaymentPending=false;charged=false;recurringCard=originalCard;await service.syncSubscription(tenants[0]!);}
+    assert.equal(requests.filter(item=>item.path.endsWith('/cobrar')).length,before);
+  });
+  await t.test('an overdue or unknown automatic date prevents another manual charge',async()=>{
+    const originalDate=nextChargeOn, originalCard=recurringCard;recurringCard='VISA ****5112';
+    for(const date of ['2000-01-01',null] as const) {
+      nextChargeOn=date;
+      try {
+        await service.syncSubscription(tenants[0]!);
+        const before=requests.filter(item=>item.path.endsWith('/cobrar')).length;
+        const projection=await service.billing(tenants[0]!);
+        assert.equal(projection.canChargeNow,false);
+        assert.equal(projection.billingDateStatus,date?'OVERDUE':'UNKNOWN');
+        await assert.rejects(service.chargeFirstSubscription({tenantId:tenants[0]!,operationId:randomUUID()}),
+          (error:{code?:string})=>error.code==='ALGOBACK_AUTOMATIC_CHARGE_DUE');
+        assert.equal(requests.filter(item=>item.path.endsWith('/cobrar')).length,before);
+      } finally {nextChargeOn=originalDate;await service.syncSubscription(tenants[0]!);}
+    }
+    recurringCard=originalCard;await service.syncSubscription(tenants[0]!);
+  });
+  await t.test('selection preview is read-only and web confirmation blocks unquoted linked-plan changes',async()=>{
+    const plan=(await pool.query<{id:string}>("SELECT id FROM plans WHERE code='ESSENTIAL'")).rows[0]!.id;
+    const before=requests.filter(item=>item.path.endsWith('/plan')||item.path==='/api/w/suscripciones').length;
+    const preview=await service.previewPlanSelection({tenantId:tenants[0]!,localPlanId:plan,cycle:'YEARLY'});
+    assert.equal(preview.mode,'CHANGE');assert.equal(preview.canSubmit,false);
+    assert.equal(preview.baseAmount,120);assert.equal(preview.taxAmount,null);assert.equal(preview.totalAmount,null);
+    await assert.rejects(service.confirmPlanSelection({tenantId:tenants[0]!,localPlanId:plan,cycle:'YEARLY',
+      expectedSelection:{baseAmount:120,firstChargeOn:'2099-01-01',methodId:73010}}),
+      (error:{code?:string})=>error.code==='ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED');
+    assert.equal(requests.filter(item=>item.path.endsWith('/plan')||item.path==='/api/w/suscripciones').length,before);
+  });
   await t.test('primer cobro usa una operación durable y repetirla no vuelve a cobrar',async()=>{
     recurringCard='Visa ****1111';
-    const operationId=randomUUID();
+    const operationId=(await query(tenants[0]!,sql=>sql.query("SELECT id FROM algoback_operations WHERE tenant_id=$1 AND command='CHARGE_SUBSCRIPTION'",[tenants[0]]))).rows[0].id as string;
     const first=await service.chargeFirstSubscription({tenantId:tenants[0]!,operationId});
     assert.equal(first.outcome,'APPROVED');
     const second=await service.chargeFirstSubscription({tenantId:tenants[0]!,operationId});
     assert.deepEqual(second,first);
     assert.equal(requests.filter(item=>item.path.endsWith('/cobrar')).length,1);
     await assert.rejects(service.chargeFirstSubscription({tenantId:tenants[0]!,operationId:randomUUID()}),
-      (error:any)=>error.code==='ALGOBACK_FIRST_CHARGE_ALREADY_REQUESTED');
+      (error:any)=>error.code==='ALGOBACK_AUTOMATIC_CHARGE_DUE');
     recurringCard=null;
     await service.syncSubscription(tenants[0]!);
   });
@@ -358,7 +412,8 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     await service.syncSubscription(tenants[0]!);
   });
   await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
-    const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1);
+    const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,2);
+    assert.deepEqual(result.items.map(item=>item.paymentId).sort(),[73001,73002]);
     const invisible=await query(tenants[1]!,sql=>sql.query(
       'SELECT id FROM saas_billing_payment_mirrors WHERE tenant_id=$1',[tenants[0]]));
     assert.equal(invisible.rowCount,0);
