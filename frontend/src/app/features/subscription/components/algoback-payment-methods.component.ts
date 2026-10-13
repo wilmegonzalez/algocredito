@@ -78,6 +78,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   sid = '';
   threeDsStep: ThreeDsStep | null = null;
   frameUrl: SafeResourceUrl | null = null;
+  challengeFrameLoaded = false;
   private rawFrameUrl = '';
   private challengeFrameUrl = '';
   private continuedMethod = false;
@@ -333,6 +334,11 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async onThreeDsFrameLoad(): Promise<void> {
+    // Document load changes presentation only; it is never bank approval.
+    if (this.threeDsStep === 'challenge' && this.frameUrl) {
+      this.challengeFrameLoaded = true;
+      this.safeDetectChanges();
+    }
     if (this.threeDsStep !== 'method' || !this.rawFrameUrl || this.continuedMethod || this.busy) return;
     this.continuedMethod = true;
     this.busy = true;
@@ -479,6 +485,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private showFrame(step: ThreeDsStep, url: string): void {
+    this.challengeFrameLoaded = false;
     this.threeDsStep = step;
     this.state = step;
     this.rawFrameUrl = url;
@@ -711,6 +718,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private clearFrame(): void {
+    this.challengeFrameLoaded = false;
     this.frameUrl = null; this.rawFrameUrl = ''; this.threeDsStep = null;
     this.challengeFrameUrl = '';
   }

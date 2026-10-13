@@ -282,6 +282,96 @@ test('T/V: method→challenge pendiente; sesión expira, limpia iframe y deja re
   expect(read().cards).toHaveLength(0); await close(); update({ shortSession: false });
 });
 
+test('3DS UX: Method ejecuta el recurso sin un recuadro bancario grande', async () => {
+  update({ cards: [], threeDs: 'pending', methodOnlyResponse: true });
+  await billing(); await open();
+  let release!: () => void;
+  const continuing = new Promise<void>(resolve => { release = resolve; });
+  const pattern = '**/pago-externo/3ds/*/continuar';
+  await page.route(pattern, async route => { await continuing; await route.continue(); });
+  try {
+    await enterCard();
+    const frame = page.locator('iframe');
+    await expect(frame).toHaveClass(/three-ds-method/);
+    await expect(frame).toHaveAttribute('aria-hidden', 'true');
+    await expect(frame).toHaveAttribute('tabindex', '-1');
+    const size = await frame.boundingBox();
+    expect(size?.width).toBeLessThanOrEqual(1);
+    expect(size?.height).toBeLessThanOrEqual(1);
+    await expect(page.getByText('Estamos verificando tu tarjeta...', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').locator('html')).toHaveAttribute('data-method-executed', 'true');
+    await capturePaymentState('silent-method');
+    expect(read().cards).toHaveLength(0);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await close(); update({ threeDs: undefined, methodOnlyResponse: false });
+});
+
+test('3DS UX: Challenge lento permanece visible, accesible e interactivo', async () => {
+  update({ cards: [], threeDs: 'pending', methodOnlyResponse: false });
+  await billing(); await open();
+  let release!: () => void;
+  const loading = new Promise<void>(resolve => { release = resolve; });
+  const pattern = '**/pagos-3ds/challenge/*';
+  await page.route(pattern, async route => { await loading; await route.continue(); });
+  try {
+    await enterCard();
+    await expect(page.getByText('Confirma la operación con tu banco.', { exact: true })).toBeVisible();
+    await expect(page.locator('.challenge-loading')).toBeVisible();
+    const frame = page.locator('.three-ds-challenge');
+    await expect(frame).toBeVisible();
+    await expect(frame).not.toHaveAttribute('aria-hidden', 'true');
+    await expect(frame).not.toHaveAttribute('tabindex', '-1');
+    const size = await frame.boundingBox();
+    await expect(frame).toHaveCSS('height', '430px');
+    // Firefox reports fractional layout coordinates (429.999969 for 430px).
+    expect(Math.round(size!.height)).toBe(430);
+    expect(size!.x).toBeGreaterThanOrEqual(0);
+    expect(size!.x + size!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const reservedHeight = (await page.locator('.payment-modal').boundingBox())!.height;
+    await capturePaymentState('challenge-loading');
+    release();
+    await expect(page.locator('.challenge-loading')).toHaveCount(0);
+    await page.frameLocator('.three-ds-challenge').getByRole('button', { name: 'Confirmar con banco simulado' }).click();
+    await expect(page.frameLocator('.three-ds-challenge').getByRole('button', { name: 'Respuesta enviada al simulador' })).toBeVisible();
+    expect((await page.locator('.payment-modal').boundingBox())!.height).toBe(reservedHeight);
+    await capturePaymentState('challenge-interactive');
+    expect(read().cards).toHaveLength(0); // Interaction/load is never approval.
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
+  await close(); await expect(page.locator('iframe')).toHaveCount(0);
+  update({ threeDs: undefined });
+});
+
+test('3DS UX: cancelar Method en carga descarta el resultado tardío sin repetir el alta', async () => {
+  update({ cards: [], threeDs: 'pending', methodOnlyResponse: true });
+  await billing(); await open();
+  let release!: () => void;
+  const loading = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/pagos-3ds/method-form/*', async route => { await loading; await route.continue(); });
+  const before = paymentPosts.length;
+  try {
+    await enterCard();
+    await expect(page.getByText('Estamos verificando tu tarjeta...', { exact: true })).toBeVisible();
+    await close();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toHaveCount(0);
+    expect(paymentPosts).toHaveLength(before + 1);
+    expect(read().cards).toHaveLength(0);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
+  update({ threeDs: undefined, methodOnlyResponse: false });
+});
+
+test('3DS UX: error de continuación termina progreso sin aprobación ficticia', async () => {
+  update({ cards: [], threeDs: 'pending', methodOnlyResponse: true,
+    fault: { path: '/pago-externo/3ds/sid_local_0001/continuar', status: 503 } });
+  await billing(); await open(); await enterCard();
+  await expect(page.getByText('No se completó la verificación', { exact: true })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toHaveCount(0);
+  expect(read().cards).toHaveLength(0);
+  await close(); update({ threeDs: undefined, methodOnlyResponse: false, fault: undefined });
+});
+
 test('V: 3DS rechazado no crea ni selecciona método', async () => {
   update({ cards: [], threeDs: 'reject' }); await billing(); await open(); await enterCard();
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/fue rechazada/);

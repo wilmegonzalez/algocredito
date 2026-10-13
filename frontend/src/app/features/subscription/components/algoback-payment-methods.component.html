@@ -60,7 +60,7 @@
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-    <section class="payment-modal" [class.is-progress]="state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
+    <section class="payment-modal" [class.is-progress]="state === 'method' || state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
       <header>
         <div>
           <h2 id="payment-title">Métodos de pago</h2>
@@ -71,7 +71,7 @@
         </button>
       </header>
 
-      <div class="modal-body" [class.is-verifying]="state === 'method' || state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
+      <div class="modal-body" [class.is-verifying]="state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
         @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
         @if (deleteBlockedByUse && state === 'list' && !busy) {
@@ -137,21 +137,28 @@
         }
 
         @if (state === 'method' || state === 'challenge') {
-          <div class="three-ds-heading">
-            <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
-            <span><strong>Verificación 3DS</strong><small>{{ state === 'method' ? 'Estamos verificando tu tarjeta.' : 'Tu banco necesita confirmar esta tarjeta para continuar.' }}</small></span>
-          </div>
+          @if (state === 'challenge') {
+            <div class="three-ds-heading">
+              <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
+              <span><strong>Confirma la operación con tu banco.</strong></span>
+            </div>
+            @if (!challengeFrameLoaded) {
+              <p class="challenge-loading" role="status">Cargando la verificación del banco...</p>
+            }
+          }
           @if (frameUrl) {
-            <iframe [src]="frameUrl" title="Verificación bancaria 3DS"
+            <iframe [src]="frameUrl" [class.three-ds-method]="state === 'method'" [class.three-ds-challenge]="state === 'challenge'"
+              [attr.aria-hidden]="state === 'method' ? 'true' : null" [attr.tabindex]="state === 'method' ? '-1' : null"
+              [title]="state === 'method' ? 'Verificación automática de tarjeta' : 'Verificación bancaria 3DS'"
               sandbox="allow-forms allow-scripts allow-same-origin" (load)="onThreeDsFrameLoad()"></iframe>
           }
         }
 
-        @if (state === 'processing' || state === 'verified-syncing') {
+        @if (state === 'method' || state === 'processing' || state === 'verified-syncing') {
           <div class="verification-progress" role="status">
             <span class="progress-mark" aria-hidden="true"><lucide-icon [img]="icons.ShieldCheck" [size]="24" /></span>
-            <strong>{{ state === 'verified-syncing' ? 'Confirmando registro' : 'Verificando tarjeta' }}</strong>
-            <p>{{ state === 'verified-syncing' ? 'Tarjeta verificada. Actualizando métodos de pago...' : 'Tu banco está procesando la verificación.' }}</p>
+            <strong>{{ state === 'verified-syncing' ? 'Confirmando registro' : 'Estamos verificando tu tarjeta...' }}</strong>
+            <p>{{ state === 'verified-syncing' ? 'Tarjeta verificada. Actualizando métodos de pago...' : 'Esto puede tardar unos segundos.' }}</p>
             <span class="progress-line" aria-hidden="true"></span>
           </div>
         }

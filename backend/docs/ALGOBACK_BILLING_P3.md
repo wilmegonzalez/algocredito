@@ -633,3 +633,145 @@ Safari instalado/dispositivo físico/banco real tampoco son PASS.
 PARTIALLY COMPLETED: se entrega la validación automática y las correcciones
 independientes; las garantías comerciales adicionales quedan bloqueadas por
 los límites contractuales descritos. No READY FOR PRODUCTION.
+
+## Presentación de Method y Challenge — refinamiento 3DS
+
+### Causa y alcance
+
+Entrada detectada: producto 1.3.26, schema 153, HEAD 9c75253, working tree
+limpio. El componente existente presentaba Method y Challenge con el mismo
+iframe: altura mínima 430px, fondo blanco y cuerpo de verificación mínimo
+490px. Method, aunque no pedía interacción, se mostraba como un gran recuadro
+vacío. El salto posterior a processing/approved reducía el modal.
+La reproducción local usa los dos formatos ya aceptados: methodFormUrl y
+iframes.method/challenge; no inspecciona ni modifica una operación productiva.
+
+EMVCo documenta el Method como recopilación de información del navegador en un
+iframe oculto, distinta del desafío interactivo:
+[Technical Features — Browser-Based Flow](https://www.emvco.com/dynamic/emv-3-d-secure-whitepaper-v2/improving-risk-emv-3-d-secure-whitepaper-v2-analysis-and-frictionless-flow/technical-features/).
+El consumidor ya distingue ambas etapas mediante el contrato existente. Esta
+referencia sustenta su presentación, no sustituye evidencia de ejecución real
+con AlgoBack ni inventa sus callbacks.
+
+### Cambio mínimo
+
+- Method conserva el iframe montado y su URL validada, sandbox, scripts, forms
+  y evento load. Se utiliza un área renderizada de 1×1px con clip-path; no
+  display:none, hidden, visibility:hidden ni carga diferida. Solo Method
+  queda fuera de la presentación y de la navegación por teclado. Se reutiliza
+  el indicador existente: «Estamos verificando tu tarjeta...» y «Esto puede
+  tardar unos segundos.»
+- Method, processing y verified-syncing comparten la anchura compacta. No se
+  crea otro modal, motor 3DS ni indicador duplicado.
+- Challenge conserva el área interactiva de 430px, ancho responsive, foco y
+  sandbox originales. Un aviso de carga separado aparece antes del documento;
+  no se superpone al iframe ni intercepta controles. Se reserva su fila para
+  evitar saltos cuando desaparece el aviso. El encabezado dice «Confirma la
+  operación con tu banco.» y no tiene tooltip nuevo.
+- challengeFrameLoaded es estado exclusivamente visual, reiniciado al cambiar
+  o limpiar el iframe. Load no significa que el banco haya aprobado, ni permite
+  conocer el estado interno de un documento cross-origin. Los controles del
+  banco permanecen visibles incluso antes de load.
+- Confirmación, marca/últimos cuatro dígitos y botones existentes se mantienen.
+  Ninguna transición agrega registro, cargo o continuación.
+
+Las solicitudes, API directa, polling, timers, aprobación, reconciliación,
+DPoP, tokens, autorización, CSP/CORS y backend productivo no cambian. No cambian
+reglas de suscripción, Financial Core, versión, migraciones ni bases persistentes.
+No se usan mensajes del iframe como confirmación.
+
+### RED → GREEN y evidencia
+
+La nueva prueba de navegador falla antes del cambio porque Method no tiene su
+presentación separada: class vacía frente a three-ds-method. RED: 22 PASS,
+1 FAIL, 16 no ejecutadas por la matriz serial. El cleanup del route de prueba
+se ajustó para esperar su finalización, evitando un doble manejo del route.
+Los dos tests nuevos de componente requirieron iniciar el flujo real simulado,
+en lugar de mutar campos del fixture sin notificar la vista; no se cambió el
+producto para solucionar ese montaje de pruebas.
+
+El simulador existente ahora sirve Method con un script observable y Challenge
+con un botón interactivo. El script y el botón no aprueban tarjetas. Las cuatro
+pruebas E2E nuevas comprueban: ejecución del Method recortado; carga lenta y
+controles accesibles del Challenge; cancelación en carga; error de continuación.
+La matriz existente conserva éxito remoto/lista, rechazo, expiración, timeout,
+confirmación pendiente, recuperación y ausencia de registros duplicados.
+
+Firefox reportó altura geométrica 429.999969 para CSS 430px. La prueba verifica
+height CSS exacto y dimensión redondeada al píxel de presentación, sin alterar
+el tamaño del componente ni reducir la validación del contenido interactivo.
+
+### Archivos y reproducción
+
+| Archivo | Cambio |
+| --- | --- |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.html | Presentación separada de Method/Challenge; progreso reutilizado y carga sin overlay |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.scss | Method renderizado y recortado; Challenge responsive con espacio reservado |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts | Bandera de carga exclusivamente visual |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.spec.ts | Dos pruebas de presentación usando el flujo existente |
+| frontend/e2e/billing/billing.e2e.ts | Cuatro casos de navegador; ejecución, interacción, cancelación y comunicación |
+| backend/test/fixtures/billing-e2e-server.ts | HTML del emisor simulado, sin aprobación por script/interacción |
+| backend/docs/ALGOBACK_BILLING_P3.md | Este addendum de alcance, evidencia y limitaciones |
+
+Comandos reutilizados (desde frontend salvo el harness, desde raíz):
+
+```sh
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/features/subscription/**/*.spec.ts'
+npm run verify:full
+bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=firefox bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1 bash deployment/tests/billing-local-e2e.test.sh
+git diff --check
+```
+
+El harness restaura el baseline vigente solo en PostgreSQL efímero y ejecuta
+la matriz billing con runtime no propietario, NOSUPERUSER/NOBYPASSRLS.
+Las capturas opcionales se generan mediante BILLING_E2E_VISUAL_DIR bajo
+/tmp/algocredito-card-ux/, sin formulario de tarjeta, credenciales ni capturas
+Network. Se revisaron Method compacto, Challenge cargando/interactivo,
+sincronización, confirmación y estado pendiente. Ningún secreto ni evidencia
+bancaria privada se incorpora al repositorio.
+
+### Límites de evidencia
+
+No se ejecutó AlgoBack ni un banco real. WebKit/viewport móvil no significa
+Safari instalado, iPhone físico ni certificación de todos los emisores. Load
+solo finaliza el aviso de carga del documento exterior; no permite inspeccionar
+ni confirmar la carga interna de un banco cross-origin. Si el proveedor entrega
+una interfaz interactiva en una etapa marcada Method, ese contrato necesita
+revisión específica; no se ocultaría arbitrariamente un Challenge.
+
+Este cambio es de presentación local y no cierra las dependencias anteriores
+sobre verificación server-side, vínculo de tarjeta, sustitución, enforcement de
+eliminación o payloads adicionales del proveedor. No READY FOR PRODUCTION.
+No commit, push, tag ni deploy.
+
+### Resultados finales locales
+
+| Validación | Resultado |
+| --- | --- |
+| Frontend focalizado suscripción | 132 PASS, 0 FAIL |
+| Frontend completo verify:full | 1293 PASS, 0 FAIL |
+| Typecheck app/spec | PASS |
+| Contrato entitlements | PASS |
+| Arquitectura frontend | PASS, 558 archivos TypeScript |
+| Build de producción frontend | PASS |
+| Billing E2E Chrome | 42/42 PASS |
+| Billing E2E Firefox | 42/42 PASS |
+| Billing E2E WebKit escritorio | 42/42 PASS |
+| Billing E2E WebKit móvil 390×844 | 42/42 PASS |
+| PostgreSQL billing en cada harness terminado | 13 PASS, 0 FAIL, 0 SKIP |
+| git diff --check | PASS |
+
+Los últimos cambios del producto se validaron con las suites finales. Después
+solo se corrigió la comprobación geométrica del test para Firefox y se añadió
+esta documentación. La comparación de entrada confirma que ningún otro archivo
+tracked cambió; HEAD permanece. Las omisiones de matrices RED seriales y los
+fallos de montaje intermedios no se cuentan como PASS de esos intentos.
+
+Veredicto: COMPLETED para el refinamiento visual local de Method/Challenge.
+El iframe necesario para Method sigue cargando/ejecutando y el desafío
+interactivo conserva su presentación; ninguna autenticación se declara exitosa
+por load o por ocultar un recurso. Los límites externos y el estado parcial de
+la mejora comercial anterior permanecen abiertos e independientes.

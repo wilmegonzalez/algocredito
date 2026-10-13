@@ -197,7 +197,13 @@ stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
     save(state); res.json({ success: true, data:{estado: 'aprobada', metodoPago: {...card,verificado:true}} });
   } else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
 });
-stub.get('/pagos-3ds/:step/:sid', (_req, res) => res.type('html').send('<!doctype html><title>3DS local</title><p>Emisor simulado</p>'));
+stub.get('/pagos-3ds/:step/:sid', (req, res) => {
+  // Presentation-only simulator: script execution is observable, never approval.
+  const content = req.params.step === 'challenge'
+    ? '<p>Desafío bancario simulado</p><button onclick="this.textContent=\'Respuesta enviada al simulador\'">Confirmar con banco simulado</button>'
+    : '<script>document.documentElement.dataset.methodExecuted="true";</script>';
+  res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>3DS local</title>${content}`);
+});
 stub.use((_req, res) => res.status(404).json({ success: false }));
 const s2s = createServer(stub);
 const cards = createHttpsServer({ key: readFileSync(resolve(work, 'key.pem')),

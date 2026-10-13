@@ -584,6 +584,58 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
   });
 
+  it('presents Method as compact progress while keeping its iframe mounted and sandboxed', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_123' });
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    spyOn(page, 'onThreeDsFrameLoad').and.stub();
+    await page.open();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
+    page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    const element: HTMLElement = fixture.nativeElement;
+    const frame = element.querySelector('iframe')!;
+    expect(frame.classList.contains('three-ds-method')).toBeTrue();
+    expect(frame.getAttribute('aria-hidden')).toBe('true');
+    expect(frame.getAttribute('tabindex')).toBe('-1');
+    expect(frame.getAttribute('sandbox')).toBe('allow-forms allow-scripts allow-same-origin');
+    expect(element.querySelectorAll('.verification-progress').length).toBe(1);
+    expect(element.querySelector('.modal-body')?.classList.contains('is-verifying')).toBeFalse();
+    expect(element.textContent).toContain('Estamos verificando tu tarjeta...');
+    expect(remote.continueThreeDs).not.toHaveBeenCalled();
+    page.close();
+  });
+
+  it('keeps Challenge accessible while loading and load never confirms a card', async () => {
+    remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
+      methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_123',
+      challengeFrameUrl: 'https://billing.example.test/pagos-3ds/challenge/sid_test_123' });
+    remote.continueThreeDs.and.resolveTo({ state: 'pendiente' });
+    const fixture = mount();
+    const page = fixture.componentInstance;
+    const loaded = page.onThreeDsFrameLoad.bind(page);
+    spyOn(page, 'onThreeDsFrameLoad').and.stub();
+    await page.open();
+    page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
+    page.cardholderName = 'Persona Prueba';
+    await page.submitCard();
+    await loaded(); // Method document load continues via the existing operation.
+    const element: HTMLElement = fixture.nativeElement;
+    const frame = element.querySelector('iframe')!;
+    expect(frame.classList.contains('three-ds-challenge')).toBeTrue();
+    expect(frame.getAttribute('aria-hidden')).toBeNull();
+    expect(frame.getAttribute('tabindex')).toBeNull();
+    expect(element.textContent).toContain('Confirma la operación con tu banco.');
+    expect(element.querySelector('.challenge-loading')).not.toBeNull();
+    await loaded(); // Challenge document load only dismisses its loading text.
+    expect(element.querySelector('.challenge-loading')).toBeNull();
+    expect(page.state).toBe('challenge');
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    expect(remote.makeDefault).not.toHaveBeenCalled();
+    page.close();
+  });
+
   it('method sin challenge continúa una vez y espera confirmación sin inventar una URL', async () => {
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs:true, sid:'sid_test_123',
       methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123' });
