@@ -1,5 +1,11 @@
 # Recuperación auditada y vuelta a contratar
 
+Para un [contrato terminal impagado](billing-terminal-unpaid-recovery.md) que
+cumpla la comprobación estricta del lector canónico, Actualizar estado puede
+habilitar la nueva contratación sin este procedimiento administrativo. No se
+confirma por ello la ejecución de la cancelación original. Esta guía sigue
+aplicando a los casos que requieren revisión externa/independiente.
+
 La herramienta incorpora la revisión administrativa ya existente; no modifica
 la política de autorización ni abre endpoints nuevos. No borra la operación,
 no convierte EXPIRADA en CANCELADA, no modifica fechas históricas y no cobra.

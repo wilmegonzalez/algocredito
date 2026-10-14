@@ -1281,4 +1281,14 @@ un resultado incierto conserva archivo, cuerpo y clave para revisión/reenvío
 idempotente. La identidad de dos personas reales sigue delegada a la autoridad
 administrativa firmante; dos UUID arbitrarios no constituyen esa revisión.
 
+La recuperación administrativa no es requisito universal para volver a comprar:
+el contrato actualizado admite #2 después de EXPIRADA. Una petición legacy de
+cancelación finalizada con HTTP200/response-invalid puede dejar de bloquear un
+contrato actualmente expirado e impagado mediante prueba estricta #4/#8/#4,
+identidad/generación y ausencia de operaciones/pagos incompatibles. Se audita
+TERMINAL_UNPAID_CONTRACT, conservando el resultado original desconocido y sin
+afirmar ejecución de la cancelación. No se cambia su fecha ni se activa acceso;
+la compra nueva mantiene consentimiento, idempotencia y pago confirmado.
+Condiciones: backend/docs/integrations/billing-terminal-unpaid-recovery.md.
+
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

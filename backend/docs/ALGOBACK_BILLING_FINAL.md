@@ -12,6 +12,12 @@ El build backend incluye el cliente firmado para inspección, preparación,
 propuesta y aprobación. Sustituye la limitación anterior de ausencia de cliente
 operativo; conserva las credenciales de plataforma y revisión independiente.
 
+Caso histórico impagado y terminado: [comprobación terminal y vuelta a contratar](integrations/billing-terminal-unpaid-recovery.md).
+Las lecturas oficiales pueden cerrar exclusivamente el bloqueo técnico de una
+petición antigua finalizada HTTP200/response-invalid, con contrato EXPIRADA,
+alta_pagada:false y pagos vacíos verificados. No confirman aquella cancelación.
+La revisión administrativa continúa para los casos que no acreditan esa vía.
+
 
 ## Autoridad y fronteras
 

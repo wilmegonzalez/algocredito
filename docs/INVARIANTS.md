@@ -734,4 +734,13 @@ Una proyección por sí sola no concede derechos: estado, plan y ciclo deben
 coincidir con el snapshot confirmado. Conservar un pago histórico no activa
 una vida finalizada ni resuelve una operación incierta.
 
+El cierre técnico de un contrato terminal impagado no confirma por sí mismo
+que se ejecutara una cancelación. La vía automática exige el contrato actualizado,
+intención probada, intento único finalizado HTTP200/response-invalid anterior a
+la observación, identidad explícita y alta_pagada:false en #4/#4, #8 completo vacío,
+sin pagos locales ni otros comandos/generaciones incompatibles. Se conserva el
+resultado original y se audita TERMINAL_UNPAID_CONTRACT, sin inventar CANCELADA.
+Una fecha histórica vencida no bloquea el nuevo #2 permitido, ni autoriza cobrar
+por sí sola. Pago y derechos nuevos siguen siendo confirmados por AlgoBack.
+
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

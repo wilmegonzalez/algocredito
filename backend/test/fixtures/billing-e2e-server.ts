@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { algoBackPlansCurrentResponseFixture } from './algoback-plans-contract.fixture.js';
-import { signAlgoBack } from '../../src/modules/subscriptions/algoback/algoback.signature.js';
+import { signAlgoBack, operationFingerprint } from '../../src/modules/subscriptions/algoback/algoback.signature.js';
 
 const work = process.env.BILLING_E2E_WORK!;
 const db = new URL(process.env.DATABASE_URL!);
@@ -252,6 +252,31 @@ await withTenant(tenantId, async sql => {
 if(updatedContract){
   const {AlgoBackProvisioningService}=await import('../../src/modules/subscriptions/algoback/algoback-provisioning.service.js');
   await new AlgoBackProvisioningService().provisionTenant(tenantId); // Existing registration provisioning, not a card session.
+}
+if(process.env.BILLING_E2E_TERMINAL_RECOVERY==='1'){
+  assert.ok(updatedContract);
+  let terminalLink='';
+  save({...read(),cards:[{id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true}],initialPaid:false,
+    subscription:{estado:'expirada',plan:'esencial',ciclo:'mensual',proximo_cobro:'2000-10-08'}});
+  await withTenant(tenantId,async sql=>{
+    const subscription=(await sql.query('SELECT id FROM subscriptions WHERE tenant_id=$1',[tenantId])).rows[0].id;
+    const tenantLink=(await sql.query('SELECT id FROM algoback_tenant_links WHERE tenant_id=$1',[tenantId])).rows[0].id;
+    await sql.query("UPDATE subscriptions SET status='EXPIRED',trial_ends_at=now()-interval '1 day' WHERE tenant_id=$1",[tenantId]);
+    terminalLink=(await sql.query(`INSERT INTO algoback_subscription_links(tenant_id,tenant_link_id,subscription_id,external_reference,
+      algoback_subscription_id,requested_plan,requested_cycle,provisioning_status,last_stage)
+      VALUES($1,$2,$3,$3,72001,'esencial','mensual','RECONCILIATION_REQUIRED','STATE_CANCELAR_PENDING') RETURNING id`,[tenantId,tenantLink,subscription])).rows[0].id;
+  });
+  // A historical account already has a confirmed read-only snapshot. Seed it
+  // through the canonical reader before inserting the unresolved legacy command.
+  const {AlgoBackProvisioningService}=await import('../../src/modules/subscriptions/algoback/algoback-provisioning.service.js');
+  await new AlgoBackProvisioningService().syncSubscription(tenantId);
+  await withTenant(tenantId,async sql=>{
+    await sql.query(`INSERT INTO algoback_operations(id,tenant_id,subscription_link_id,command,fingerprint,status,attempts,correlation_id,
+      last_http_status,last_error_code,created_at,started_at,finished_at)
+      VALUES($1,$2,$3,'CHANGE_SUBSCRIPTION_STATE',$4,'RECONCILIATION_REQUIRED',1,$5,200,'ALGOBACK_RESPONSE_INVALID',
+        now()-interval '10 seconds',now()-interval '10 seconds',now()-interval '5 seconds')`,
+      [randomUUID(),tenantId,terminalLink,operationFingerprint({tenantId,command:'CHANGE_SUBSCRIPTION_STATE',target:'72001',serializedBody:JSON.stringify({accion:'cancelar'})}),randomUUID()]);
+  });
 }
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());

@@ -658,4 +658,12 @@ envío están separados; las mutaciones exigen --execute y una solicitud privada
 duradera, con claves independientes del cobro/alta. Guía:
 backend/docs/integrations/billing-cancellation-recovery-operator.md.
 
+El lector de suscripción incorpora reconcileUnpaidTerminalContract para el caso
+legacy HTTP200/response-invalid finalizado e impagado. Reutiliza #4/#8, mutex,
+RLS, snapshots y auditoría; comprueba reloj DB y generación antes/después. Cierra
+el bloqueo de ciclo mediante evidencia actual, sin cambiar el resultado original
+ni declarar CANCELADA. No añade endpoints, permisos ni requests de cobro. La web
+consume canContract; una fecha histórica no cambia una decisión autorizada.
+Especificación: backend/docs/integrations/billing-terminal-unpaid-recovery.md.
+
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

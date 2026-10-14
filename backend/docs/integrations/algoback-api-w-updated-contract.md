@@ -141,6 +141,12 @@ es prueba de pago y no se corrigió manualmente un registro.
 
 ## Caso926 y recuperación después del despliegue
 
+El [caso terminal impagado](billing-terminal-unpaid-recovery.md) tiene una vía
+automática estricta de comprobación #4/#8/#4. Resuelve el bloqueo técnico de una
+petición antigua finalizada, sin afirmar CANCELADA ni alterar su resultado.
+Si acredita todas las condiciones, no requiere ejecutar la excepción administrativa
+para volver a contratar. Esta última conserva su función ante evidencia insuficiente.
+
 Existe ahora un [cliente operativo firmado](billing-cancellation-recovery-operator.md)
 para ejecutar la revisión administrativa existente. No requiere SQL ni agrega
 permisos/endpoints. Mantiene consentimiento de cada envío, claves duraderas,

@@ -12,6 +12,44 @@ regresión amplia.
 
 ## Comandos reales
 
+### Contrato histórico terminal impagado: comprobación y nueva compra
+
+Intervención sobre main/1cb0f32, producto detectado1.3.36/schema153 sin cambios.
+RED real: git archive de HEAD a un directorio temporal aislado con la matriz
+nueva, mismas dependencias y PostgreSQL desechable:21 PASS/3 FAIL (elegible,
+concurrente y suite contenedora). GREEN final:25 PASS/0 FAIL/0 SKIP. Las primeras
+fixtures infringían finished_at/fingerprint; se corrigió la preparación conforme
+al schema canónico antes de repetir RED contra HEAD. No se cambiaron migraciones
+ni se relajaron comprobaciones del código vigente.
+
+La matriz comprueba fecha antigua conservada, recompra atómica explícita y pago
+vigente, RLS, concurrencia, tenant ausente/incorrecto, pagos/ledger parcial/error,
+alta_pagada ausente/true, HTTP502, intento en vuelo/no terminado/repetido, fecha
+de fin futura, intención desconocida/suspender, otros comandos y generación nueva.
+Se conserva la operación original y no se vuelve a emitir #5/#7. Un caso adicional
+detectó que una marca de reconciliación no debía excluir un pago aprobado local:
+RED23 PASS/2 FAIL y GREEN25 PASS tras conservar siempre ese bloqueo.
+
+Backend completo1010 PASS/197 omisiones condicionales; PostgreSQL completo final1047
+PASS/0 FAIL/0 SKIP; frontend1319 PASS; tipos, arquitectura y builds PASS. La prueba
+de UI verifica que una fecha histórica OVERDUE no bloquea Elegir plan cuando el
+backend autoriza. Las matrices de navegador incluyen un caso independiente con
+BILLING_E2E_UPDATED_CONTRACT=1 BILLING_E2E_TERMINAL_RECOVERY=1, manteniendo las
+matrices legacy y actualizada completas. Resultados finales en la guía específica.
+
+Resultado navegador: recuperación1 PASS, actualizada6 PASS y legacy44 PASS por
+motor Chromium/WebKit móvil. Runtime PostgreSQL no propietario95 PASS sin FAIL/SKIP
+por harness final. Integridad de migraciones cubierta por backend y diff-check PASS.
+
+La primera fixture de navegador carecía de snapshot histórico de lectura y el
+login devolvió503; se preparó mediante el lector canónico, sin saltar autenticación.
+Se observó una intermitencia al cerrar el modal en WebKit actualizado:3 PASS,
+1 FAIL/2 no ejecutadas. La repetición completa sin cambios pasó6/6. Se conserva
+el fallo en el log; no se modificó 3DS, la prueba ni el gate para superarlo.
+Logs de esta fase: /tmp/billing-terminal-*.log. Proveedor simulado y DB desechable;
+no se ejecutó recuperación ni cobro reales para926. Guía:
+backend/docs/integrations/billing-terminal-unpaid-recovery.md.
+
 ### Cliente de recuperación auditada SaaS
 
 Nueva intervención sobre ce3cdfe, sin cambios de frontend ni contratos HTTP.

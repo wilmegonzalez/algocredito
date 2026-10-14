@@ -529,6 +529,9 @@ export class AlgoBackProvisioningService {
     if (!target?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
       'ALGOBACK_SUBSCRIPTION_NOT_LINKED','La suscripción todavía no está creada en AlgoBack.');
     const generation=await persistence.provisioningRepository.withTenant(tenantId,sql=>persistence.currentCreationOperation(sql,tenantId));
+    const terminalObservation=config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED&&target.provisioningStatus==='RECONCILIATION_REQUIRED'
+      ?await persistence.provisioningRepository.withTenant(tenantId,async sql=>(await sql.query<{started_at:string}>(
+        'SELECT clock_timestamp()::text AS started_at')).rows[0]!.started_at):null;
     const [catalog,response]=await Promise.all([
       this.catalog.get({requireFresh:true,correlationId}),
       this.client.request({operation:'GET_SUBSCRIPTION',tenantId,correlationId,
@@ -558,6 +561,8 @@ export class AlgoBackProvisioningService {
       });
     }
     const entitlement=await this.saveEntitlement(tenantId,link,plan,response.data,correlationId,generation?.id??null);
+    if(terminalObservation)await this.reconcileUnpaidTerminalContract(tenantId,link,response.data,
+      generation?.id??null,terminalObservation,correlationId);
     await this.reconcileStateCommands(tenantId,link,response.data.estado,correlationId);
     const managed=await persistence.provisioningRepository.withTenant(tenantId,
       sql=>persistence.requiresInitialPayment(sql,tenantId));
@@ -1095,6 +1100,74 @@ export class AlgoBackProvisioningService {
     if(!this.stateMatchesAction(action,state) && !priorConfirmation) return {confirmed:false as const,
       missingEvidence:action==='cancelar' && state==='expirada'?'FINAL_CANCELLATION_CONFIRMATION' as const:'STATE_CONFIRMATION' as const};
     return {confirmed:true as const,action,priorConfirmation};
+  }
+
+  /**
+   * An ended, never-paid contract permits #2 under the updated contract. Close
+   * only the technical lock of a completed legacy #5/HTTP200 schema failure.
+   * This does NOT prove the cancellation executed: preserve that unknown result.
+   */
+  private async reconcileUnpaidTerminalContract(tenantId:string,observedLink:persistence.SubscriptionLinkRow,
+    observed:AlgoBackResponse<'GET_SUBSCRIPTION'>['data'],generationId:string|null,
+    observationStartedAt:string,correlationId:string) {
+    if(!config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED||observed.estado!=='expirada'||observed.alta_pagada!==false
+      ||observed.tenant_id===undefined||subscriptionBillingMode(observed.plan)==='INTERNAL')return;
+    try {
+      await operations.algobackRepository.withOperationLock(tenantId,'subscription-command',async()=>{
+        const check=async(sql:PoolClient)=>{
+          const link=await persistence.readSubscriptionLink(sql,tenantId);
+          const tenant=await persistence.ensureTenantLink(sql,tenantId);
+          const current=await persistence.currentCreationOperation(sql,tenantId);
+          if(!link||link.id!==observedLink.id||link.externalSubscriptionId!==String(observed.suscripcion_id)
+            ||link.externalStatus!=='expirada'||link.pendingPlan||link.provisioningStatus!=='RECONCILIATION_REQUIRED'
+            ||Number(tenant?.externalTenantId)!==observed.tenant_id||(current?.id??null)!==generationId)return null;
+          const operation=await persistence.unresolvedSubscriptionCommand(sql,{tenantId,subscriptionLinkId:link.id});
+          if(!operation||operation.command!=='CHANGE_SUBSCRIPTION_STATE'||operation.status!=='RECONCILIATION_REQUIRED'
+            ||operation.attempts!==1||await this.stateCommandIntent(sql,tenantId,link,operation)!=='cancelar')return null;
+          const completed=await sql.query(`SELECT 1 FROM algoback_operations WHERE tenant_id=$1 AND id=$2
+            AND last_http_status=200 AND last_error_code='ALGOBACK_RESPONSE_INVALID'
+            AND finished_at IS NOT NULL AND started_at IS NOT NULL
+            AND finished_at>=started_at AND finished_at<=$3::timestamptz`,[tenantId,operation.id,observationStartedAt]);
+          if(!completed.rowCount)return null;
+          const conflicts=await sql.query(`SELECT 1 FROM algoback_operations operation WHERE tenant_id=$1 AND id<>$2
+            AND (result_outcome='APPROVED' OR (status IN ('PENDING','IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED')
+            AND NOT EXISTS (SELECT 1 FROM audit_logs resolution WHERE resolution.tenant_id=operation.tenant_id
+              AND resolution.action IN ('ALGOBACK_STATE_RECONCILED','ALGOBACK_SIGNUP_RECONCILED')
+              AND resolution.metadata->>'operationId'=operation.id::text))) LIMIT 1`,[tenantId,operation.id]);
+          const payments=await sql.query('SELECT 1 FROM saas_billing_payment_mirrors WHERE tenant_id=$1 LIMIT 1',[tenantId]);
+          if(conflicts.rowCount||payments.rowCount)return null;
+          return {link,operation};
+        };
+        const candidate=await persistence.provisioningRepository.withTenant(tenantId,check);
+        if(!candidate)return;
+        // Only current, signed official reads. A cached/partial/failed ledger
+        // cannot establish that this never-paid lifecycle is safe to replace.
+        const ledger=await this.client.request({operation:'GET_PAYMENTS',tenantId,correlationId,externalId:observed.suscripcion_id});
+        if(ledger.data.length!==0||ledger.paginacion.total!==0)return;
+        const final=await this.client.request({operation:'GET_SUBSCRIPTION',tenantId,correlationId,externalId:observed.suscripcion_id});
+        if(final.data.suscripcion_id!==observed.suscripcion_id||final.data.tenant_id!==observed.tenant_id
+          ||final.data.estado!=='expirada'||final.data.alta_pagada!==false
+          ||final.data.plan!==observed.plan||final.data.ciclo!==observed.ciclo
+          ||final.data.pagos_recientes?.length)return;
+        await persistence.provisioningRepository.withTenant(tenantId,async sql=>{
+          const verified=await check(sql);
+          if(!verified||verified.operation.id!==candidate.operation.id)return;
+          await persistence.auditTransition(sql,tenantId,correlationId,'ALGOBACK_STATE_RECONCILED',verified.operation.id,{
+            operationId:verified.operation.id,requestedAction:'cancelar',state:'expirada',
+            resolutionSource:'TERMINAL_UNPAID_CONTRACT',cancellationExecutionConfirmed:false,
+            externalSubscriptionId:observed.suscripcion_id,externalTenantId:observed.tenant_id,
+            currentSignupPaid:false,paymentLedgerTotal:0,creationOperationId:generationId});
+          // Resolve the blocking lifecycle, not the immutable outcome of #5.
+          await sql.query(`UPDATE algoback_subscription_links SET provisioning_status='READY',
+            last_stage='TERMINAL_UNPAID_CONTRACT_CONFIRMED',last_error_code=NULL WHERE tenant_id=$1 AND id=$2`,[tenantId,verified.link.id]);
+          await sql.query(`UPDATE algoback_tenant_links SET provisioning_status='READY',
+            last_stage='TERMINAL_UNPAID_CONTRACT_CONFIRMED',last_error_code=NULL WHERE tenant_id=$1`,[tenantId]);
+        });
+      });
+    } catch(error) {
+      // Missing evidence, network failure or a live command never unlocks signup.
+      if(!(error instanceof AlgoBackError))throw error;
+    }
   }
 
   /** Resolve only a proved intent against a validated #4, never replay #5. */

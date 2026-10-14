@@ -907,9 +907,12 @@ describe('Updated API W subscription selection',()=>{
   afterEach(()=>TestBed.resetTestingModule());
   it('permits a fresh ended contract with a chargeable card, including the previous plan',async()=>{
     const fixture=montar(suscripcion({status:'EXPIRED'}),{...FACTURACION,updatedContractEnabled:true,canContract:true,state:'expirada',initialPayment:'PENDING',
-      paymentMethodCheck:{chargeable:true,methodId:31},stateConfirmationPending:false});
+      nextBillingOn:'2000-10-08',billingDateStatus:'OVERDUE',paymentMethodCheck:{chargeable:true,methodId:31},stateConfirmationPending:false});
     await fixture.whenStable();const page=fixture.componentInstance;
     expect(page.canSelectPaidPlan).toBeTrue();
+    fixture.detectChanges();
+    const choices=Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).filter(button=>button.textContent?.includes('Elegir plan'));
+    expect(choices.length).toBeGreaterThan(0);expect(choices.every(button=>!button.disabled)).toBeTrue();
     expect(page.isCurrentPlanSelection(PLANES[0]!)).toBeFalse();
     expect(TestBed.inject(AlgoBackPaymentApiService).listPaymentMethods).not.toHaveBeenCalled();
   });

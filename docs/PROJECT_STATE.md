@@ -2,6 +2,37 @@
 
 **Última actualización: 2026-10-14**
 
+## Compra posterior a contrato histórico impagado y expirado
+
+Entrada limpia main/1cb0f32, producto1.3.36 y schema/baseline153 detectados.
+La fecha histórica no era el bloqueo: el reconciliador exigía confirmar CANCELADA
+para una petición antigua HTTP200/response-invalid aunque #2 permite contratar
+tras EXPIRADA. El lector canónico añade una comprobación estricta de terminación
+del contrato impagado: intención cancelar, un intento finalizado antes de la
+observación, identidad explícita/alta_pagada:false por #4, #8 completo vacío,
+segunda lectura #4 y ausencia de otros comandos/pagos/generaciones incompatibles.
+El mutex protege la comprobación; no se repite #5 ni se envía #2/#7 automáticamente.
+
+Se conserva RECONCILIATION_REQUIRED en la operación original y se registra
+TERMINAL_UNPAID_CONTRACT con cancellationExecutionConfirmed:false. Se resuelve su
+bloqueo técnico, no se fabrica una confirmación de cancelación. canContract puede
+pasar a true con canWrite=false; la web conserva consentimiento y cobro inicial.
+La fecha histórica permanece hasta que una compra autorizada obtiene renovación
+oficial. Ante pagos, comandos inciertos, identidad o evidencia insuficientes,
+conservar bloqueo y la recuperación administrativa existente.
+
+Validación final: matriz nueva25 PASS; PostgreSQL completo1047 PASS sin FAIL/SKIP;
+backend1010 PASS/197 omisiones condicionales; frontend1319 PASS; tipos, arquitectura,
+builds e integridad de migraciones PASS. Chromium/WebKit móvil:1 recuperación+6
+contrato actualizado+44 regresiones anteriores por motor; matriz runtime95 por
+harness final. git diff --check PASS. Todos los pagos/proveedores son simulados.
+
+Pruebas y resultado final de esta intervención: docs/TESTING.md y
+backend/docs/integrations/billing-terminal-unpaid-recovery.md. La recuperación
+real926 sigue sin ejecutarse desde local. No hay cambios de precios, versiones,
+schema, migraciones, RLS, permisos, Financial Core ni bases persistentes;
+sin commit/push/tag/deploy.
+
 ## Cliente operativo de recuperación auditada SaaS
 
 Entrada limpia main/ce3cdfe, producto1.3.35 y schema/baseline153 detectados.
@@ -733,7 +764,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.36**.
+- Producto / objetivo estable: **1.3.37**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).
