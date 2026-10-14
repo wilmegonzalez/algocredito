@@ -56,9 +56,10 @@ test('el router expone solamente el contrato interno solicitado', () => {
     "'/tenants/:tenantId/subscription'",
     "'/tenants/:tenantId/subscription/extend'",
     "'/tenants/:tenantId/subscription/change-plan'",
-    "'/tenants/:tenantId/subscription/algoback-link'"
+    "'/tenants/:tenantId/subscription/algoback-link'",
+    "'/tenants/:tenantId/subscription/cancellation-recovery'"
   ]) assert.match(source, new RegExp(route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.equal((source.match(/internalPlatformRouter\.(?:get|post)\s*\(/g) ?? []).length, 13);
+  assert.equal((source.match(/internalPlatformRouter\.(?:get|post)\s*\(/g) ?? []).length, 15);
   assert.match(source, /requireInternalMachine/);
   assert.match(source, /rateLimit/);
 });

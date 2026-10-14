@@ -1245,3 +1245,15 @@ El desarrollo local no exige conectarse al proveedor. La validación real será
 posterior al despliegue manual del propietario, con etapas de lectura y cargos
 solo autorizados expresamente. Los contratos terminales desconocidos permanecen
 bloqueados; pruebas con simulador no se presentan como validación productiva.
+
+
+## Recuperación administrativa SaaS — 2026-10-14
+
+La excepción histórica de cancelación incierta se resuelve
+mediante revisión administrativa explícita, separada de evidencia automática #4.
+Dos actores distintos certificados por la plataforma firmante revisan documento,
+identidades y tiempo; un SHA-256 solo acredita integridad. Conservar operación
+original y registrar ADMINISTRATIVE_REVIEW. No inferir cancelación de EXPIRADA,
+ni habilitar acceso o contratación terminal sin pago/contrato verificable.
+
+Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.

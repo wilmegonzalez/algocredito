@@ -1856,3 +1856,37 @@ integridad54 PASS, frontend53 focal/1312 global PASS con tipos/arquitectura/buil
 Billing runtime38 PASS y Chromium/WebKit móvil44 PASS por motor. Se conservan
 los tres FAIL WebKit previos y matrices incompletas; no equivalen a PASS. No
 se ejecutó Firefox ni integración bancaria real en esta etapa.
+
+
+## Recuperación administrativa Billing — 2026-10-14
+
+RED: recuperación administrativa inexistente y consulta de método seleccionado
+bloqueada. GREEN: PostgreSQL focal recovery/initial-charge/lifecycle59 PASS,
+componente54 PASS, frontend completo1313 PASS; backend989 PASS/195 omisiones
+condicionales (no se declaran como pruebas ejecutadas).
+
+Comandos seguros: `npm run test:build` backend (sin base real), `npm run build`,
+`npm run test:architecture`; `npm run verify:full` frontend;
+`bash deployment/tests/postgres-complete.test.sh` y
+`bash deployment/tests/billing-local-e2e.test.sh`; WebKit móvil mediante
+`BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1` en ese mismo harness.
+No usar hooks de `npm test`/`test:postgres` que limpian bases persistentes.
+Las pruebas HTTP ejercitan firmas y rechazo al cliente, consulta interna,
+propuesta/aprobación independiente y replay; las PostgreSQL prueban identidad,
+fecha, estado contradictorio y ausencia de acceso sin pago.
+
+Primer Chromium:38 PASS/1 FAIL/5 no ejecutadas; selector nuevo de summary ambiguo,
+corregido hacia el hijo directo sin relajar assertions. Evidencia final en
+backend/docs/ALGOBACK_BILLING_FINAL.md. Proveedor simulado, clusters desechables;
+no es validación bancaria real ni certificación productiva.
+
+PostgreSQL completo997 PASS sin FAIL/SKIP; Chromium final44 PASS y matriz runtime
+no propietario45 PASS. Tipos, arquitectura y builds PASS. El resultado de WebKit
+móvil y diff-check se registra en el addendum de Billing tras su ejecución.
+
+WebKit móvil inicial38 PASS/1 FAIL/5 no ejecutadas: respuesta de reactivación
+pendiente sobrescribía el estado inyectado por la prueba siguiente. El test espera
+ambos POST y comprueba HTTP200 antes de continuar; assertions y 3DS intactos.
+
+WebKit móvil final44 PASS sin FAIL/omisiones; matriz runtime45 PASS. Los fallos
+anteriores se conservan en el informe. Simulación local, no validación bancaria.

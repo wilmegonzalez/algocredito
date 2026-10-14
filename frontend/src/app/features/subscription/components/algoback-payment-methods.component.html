@@ -5,8 +5,8 @@
       <p>Consulta las tarjetas registradas y el historial de cobros.</p>
     </div>
     @if (canManagePaymentMethods) {
-    <button class="button secondary" type="button" [disabled]="busy || !canListCards" (click)="open()">
-      <lucide-icon [img]="icons.CreditCard" [size]="15" /> Administrar tarjetas
+    <button class="button secondary" type="button" [disabled]="busy || (!canListCards && !canInspectSelectedCard)" (click)="open()">
+      <lucide-icon [img]="icons.CreditCard" [size]="15" /> {{ canListCards ? 'Administrar tarjetas' : 'Consultar tarjeta' }}
     </button>
     }
   </header>
@@ -86,7 +86,14 @@
         }
 
         @if (state === 'list') {
-          @if (busy) { <p class="muted">Cargando métodos de pago…</p> }
+          @if (!canListCards && billing.selectedPaymentMethod; as card) {
+            <div class="billing-summary">
+              <div><small>TARJETA CONSULTADA</small><strong>{{ brandLabel(card.brand) }} •••• {{ card.last4 }}</strong></div>
+              <div><small>VENCIMIENTO INFORMADO</small><strong>{{ card.expiresOn || 'No informado' }}</strong></div>
+            </div>
+            <p class="muted">{{ card.chargeable ? 'Aptitud para cobro confirmada en la última consulta.' : 'La última consulta no confirmó aptitud para cobro.' }} Verificación no informada.</p>
+            <p class="muted">Esta consulta no autoriza cobros ni cambios de tarjeta. {{ cardRestrictionMessage }}</p>
+          } @else if (busy) { <p class="muted">Cargando métodos de pago…</p> }
           @else {
             @if (methods.length) {
               <ul class="method-list">

@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
 import * as operations from '../src/modules/subscriptions/algoback/algoback.repository.js';
+import * as internalPlatform from '../src/modules/internal-platform/internal-platform.service.js';
+import { hashInternalBody,signInternalRequest } from '../src/modules/internal-platform/internal-platform.signature.js';
+import express from 'express';
+import { internalPlatformRouter } from '../src/modules/internal-platform/internal-platform.routes.js';
+import type { InternalPlatformRequest } from '../src/modules/internal-platform/internal-platform.types.js';
 import { operationFingerprint } from '../src/modules/subscriptions/algoback/algoback.signature.js';
 import { config } from '../src/core/config/environment.js';
 import { pool, withTenant } from '../src/core/database/database.js';
@@ -27,7 +32,7 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       });
       let state='activa',visible=true,cutoff='2000-10-08',failCancellation=false,failPayments=false,expireAfterCancellation=false,invalidCancellation=false,cancellationState='cancelada';
       const calls:{path:string;method:string}[]=[];
-      const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_recovery_key_0001',secret:'synthetic-recovery-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1},{log:()=>{},fetch:async(url,init)=>{
+      const transport:typeof fetch=async(url,init)=>{
         const path=new URL(String(url)).pathname;calls.push({path,method:init?.method??'GET'});
         if(path==='/api/w/planes')return Response.json(algoBackPlansCurrentResponseFixture());
         if(path.endsWith('/metodo-pago'))return Response.json({success:true,data:{tenant_id:externalTenant,tiene_tarjeta:true,apta_para_cobro:true,tarjetas_activas:1,
@@ -43,9 +48,10 @@ test('billing recovery: historical authorization, unknown cancellation and card 
           :Response.json({success:true,data:[],paginacion:{page:1,limit:25,total:0}});
         if(path==='/api/w/sesiones-pago')return Response.json({success:true,data:{token:'synthetic-session-never-production',expira_en:'2099-01-01T00:00:00Z'}});
         return Response.json({success:true,data:{suscripcion_id:externalSubscription,tenant_id:externalTenant,estado:visible?state:'activa',plan:'empresarial',ciclo:'anual',monto:1,moneda:'USD',proximo_cobro:cutoff,tarjeta_recurrente:'VISA ****0747'}});
-      }});
+      };
+      const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_recovery_key_0001',secret:'synthetic-recovery-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1},{log:()=>{},fetch:transport});
       const service=new AlgoBackProvisioningService(client);
-      return {tenant,externalSubscription,service,calls,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;},expireAfterCancellation:()=>{expireAfterCancellation=true;},invalidCancellation:()=>{invalidCancellation=true;},cancellationState:(value:string)=>{cancellationState=value;}};
+      return {tenant,externalSubscription,service,calls,transport,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;},expireAfterCancellation:()=>{expireAfterCancellation=true;},invalidCancellation:()=>{invalidCancellation=true;},cancellationState:(value:string)=>{cancellationState=value;}};
     }
     await t.test('historical ACTIVE without an approved payment never grants paid features',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);
@@ -158,6 +164,112 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       const result=await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
       assert.equal(result.confirmationPending,true);
       assert.equal((await f.service.billing(f.tenant,undefined,false)).stateConfirmationPending,true);
+    });
+    await t.test('signed administrative review requires two actors and preserves the uncertain cancellation and paid-access guard',async()=>{
+      const f=await fixture();f.invalidCancellation();
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar'}));
+      await f.service.syncSubscription(f.tenant);
+      const operationId=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[f.tenant]))).rows[0].id as string;
+      const actor=randomUUID(),reviewer=randomUUID();
+      const propose={stage:'PROPOSE' as const,operationId,externalSubscriptionId:f.externalSubscription,
+        evidence:{reference:'provider-ticket-synthetic',sha256:'a'.repeat(64),confirmedAt:new Date().toISOString()},reason:'Revisión autorizada de confirmación externa'};
+      const makeInput=(data:Parameters<typeof internalPlatform.recoverAlgoBackCancellation>[0]['data'],actorId:string,key=`recovery-${randomUUID()}`)=>({tenantId:f.tenant,data,
+        reason:data.reason,requestId:randomUUID(),ipAddress:null,userAgent:null,
+        principal:{clientId:'synthetic-recovery-client',keyId:'test-key',actorId,idempotencyKey:key,
+          correlationId:randomUUID(),bodyHash:hashInternalBody(JSON.stringify(data))}});
+      const proposal=await internalPlatform.recoverAlgoBackCancellation(makeInput(propose,actor),f.service);
+      assert.equal(proposal.body.status,'REVIEW_REQUIRED');
+      assert.equal((await f.service.billing(f.tenant,undefined,false)).stateConfirmationPending,true);
+      const approve={stage:'APPROVE' as const,proposalId:proposal.body.proposalId!,reason:'Confirmación independiente de evidencia'};
+      await assert.rejects(internalPlatform.recoverAlgoBackCancellation(makeInput(approve,actor),f.service),
+        (error:{code?:string})=>error.code==='INDEPENDENT_REVIEW_REQUIRED');
+      const approval=makeInput(approve,reviewer);
+      const result=await internalPlatform.recoverAlgoBackCancellation(approval,f.service);
+      assert.equal(result.body.status,'RESOLVED');
+      assert.equal((await internalPlatform.recoverAlgoBackCancellation(approval,f.service)).replayed,true);
+      const billing=await f.service.billing(f.tenant,undefined,false);
+      assert.equal(billing.state,'expirada');assert.equal(billing.stateConfirmationPending,false);
+      assert.deepEqual(billing.reconciliation,{status:'COMPLETED',reason:null});
+      assert.equal(billing.canChargeNow,false);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      const stored=await withTenant(f.tenant,sql=>sql.query('SELECT status FROM algoback_operations WHERE tenant_id=$1 AND id=$2',[f.tenant,operationId]));
+      assert.equal(stored.rows[0].status,'RECONCILIATION_REQUIRED');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      assert.ok(f.calls.every(c=>c.method==='GET'||c.path.endsWith('/estado')));
+    });
+    for(const invalid of ['before-request','future','wrong-contract','wrong-tenant','active'] as const) await t.test(`administrative recovery rejects ${invalid} evidence without resolving the operation`,async()=>{
+      const f=await fixture();f.invalidCancellation();await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar'}));
+      await f.service.syncSubscription(f.tenant);
+      const operationId=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[f.tenant]))).rows[0].id as string;
+      if(invalid==='active')f.setState('activa');
+      const data={stage:'PROPOSE' as const,operationId,externalSubscriptionId:f.externalSubscription+(invalid==='wrong-contract'?1:0),
+        evidence:{reference:'synthetic-support-record',sha256:'b'.repeat(64),confirmedAt:invalid==='before-request'?'2000-01-01T00:00:00Z':invalid==='future'?'2099-01-01T00:00:00Z':new Date().toISOString()},reason:'Revisión externa de prueba'};
+      const other=invalid==='wrong-tenant'?await fixture():null;
+      await assert.rejects(internalPlatform.recoverAlgoBackCancellation({tenantId:other?.tenant??f.tenant,data,reason:data.reason,
+        requestId:randomUUID(),ipAddress:null,userAgent:null,principal:{clientId:'synthetic-review',keyId:'test',actorId:randomUUID(),
+          idempotencyKey:`review-${randomUUID()}`,bodyHash:hashInternalBody(JSON.stringify(data)),correlationId:randomUUID()}},f.service));
+      assert.equal((await f.service.billing(f.tenant,undefined,false)).stateConfirmationPending,true);
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+    });
+    await t.test('administrative recovery HTTP: customer denied, signed proposal and independent approval, immutable evidence',async()=>{
+      const f=await fixture();f.invalidCancellation();await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar'}));
+      await f.service.syncSubscription(f.tenant);
+      const operationId=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[f.tenant]))).rows[0].id as string;
+      const rawFetch=globalThis.fetch,actor=randomUUID(),reviewer=randomUUID();
+      const secret=Buffer.alloc(32,6).toString('base64url');
+      Object.assign(config,{INTERNAL_PLATFORM_API_ENABLED:true,INTERNAL_PLATFORM_CLIENT_ID:'recovery-http-test',
+        INTERNAL_PLATFORM_CURRENT_KEY_ID:'test-key',INTERNAL_PLATFORM_CURRENT_SECRET:secret,
+        INTERNAL_PLATFORM_CURRENT_SECRET_EXPIRES_AT:new Date(Date.now()+3600000).toISOString(),
+        ALGOBACK_BILLING_API_BASE_URL:'https://never-contact.invalid',ALGOBACK_BILLING_API_KEY:'synthetic_recovery_key_0001',
+        ALGOBACK_BILLING_HMAC_SECRET:'synthetic-recovery-hmac-never-production-0001'});
+      globalThis.fetch=async(url,init)=>{
+        if(new URL(String(url)).hostname!=='never-contact.invalid')throw new Error('Unexpected outbound request');
+        return f.transport(url,init);
+      };
+      const app=express();app.use((req,res,next)=>{res.locals.requestId=randomUUID();next();});
+      app.use(express.json({verify:(req,_res,body)=>{(req as InternalPlatformRequest).rawBody=Buffer.from(body);}}));
+      app.use('/internal/platform',internalPlatformRouter);
+      const errors:express.ErrorRequestHandler=(error:unknown,_req,res,_next)=>{
+        const failure=error as {status?:number;code?:string};res.status(failure.status??500).json({code:failure.code??'FAILED'});
+      };app.use(errors);
+      const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));
+      const address=server.address();assert.ok(address&&typeof address!=='string');
+      const path=`/internal/platform/tenants/${f.tenant}/subscription/cancellation-recovery`;
+      const origin=`http://127.0.0.1:${address.port}`;
+      const proposalData={stage:'PROPOSE',operationId,externalSubscriptionId:f.externalSubscription,
+        evidence:{reference:'synthetic-official-report',sha256:'c'.repeat(64),confirmedAt:new Date().toISOString()},reason:'Confirmación externa revisada'};
+      const request=async(data:unknown,actorId:string,key=`http-${randomUUID()}`,method='POST')=>{
+        const body=method==='GET'?'':JSON.stringify(data),timestamp=String(Math.floor(Date.now()/1000)),nonce=randomUUID(),correlationId=randomUUID(),bodyHash=hashInternalBody(body);
+        return rawFetch(origin+path,{method,body:method==='GET'?undefined:body,headers:{'Content-Type':'application/json',
+          'X-Internal-Client-Id':'recovery-http-test','X-Internal-Key-Id':'test-key','X-Internal-Timestamp':timestamp,
+          'X-Internal-Nonce':nonce,'X-Correlation-Id':correlationId,'X-Platform-Actor-Id':actorId,
+          'Idempotency-Key':key,'X-Content-SHA256':bodyHash,
+          'X-Internal-Signature':signInternalRequest(secret,{method,path,clientId:'recovery-http-test',keyId:'test-key',
+            timestamp,nonce,correlationId,actorId,idempotencyKey:key,bodyHash})}});
+      };
+      try {
+        assert.equal((await rawFetch(origin+path,{method:'POST',body:JSON.stringify(proposalData),
+          headers:{'Content-Type':'application/json',Authorization:'Bearer synthetic-customer'}})).status,401);
+        const inspected=await request(undefined,actor,`inspect-${randomUUID()}`,'GET');
+        assert.equal(inspected.status,200);
+        const inspection=await inspected.json() as {operation:{id:string;cancellationIntentConfirmed:boolean}};
+        assert.equal(inspection.operation.id,operationId);assert.equal(inspection.operation.cancellationIntentConfirmed,true);
+        const proposed=await request(proposalData,actor);assert.equal(proposed.status,200);
+        const body=await proposed.json() as {proposalId:string;status:string};assert.equal(body.status,'REVIEW_REQUIRED');
+        const approve={stage:'APPROVE',proposalId:body.proposalId,reason:'Revisión independiente confirmada'};
+        assert.equal((await request(approve,actor)).status,409);
+        const key=`http-approval-${randomUUID()}`;
+        assert.equal((await request(approve,reviewer,key)).status,200);
+        const replay=await request(approve,reviewer,key);assert.equal(replay.status,200);
+        assert.equal(replay.headers.get('Idempotent-Replayed'),'true');
+        const inspectedAfter=await request(undefined,reviewer,`inspect-${randomUUID()}`,'GET');
+        assert.equal(inspectedAfter.status,200);assert.equal((await inspectedAfter.json() as {operation:unknown}).operation,null);
+        const billing=await f.service.billing(f.tenant,undefined,false);
+        assert.equal(billing.stateConfirmationPending,false);assert.equal(billing.state,'expirada');assert.equal(billing.canChargeNow,false);
+        const evidence=await withTenant(f.tenant,sql=>sql.query("SELECT metadata->>'resolutionSource' AS source FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_STATE_RECONCILED'",[f.tenant]));
+        assert.deepEqual(evidence.rows,[{source:'ADMINISTRATIVE_REVIEW'}]);
+        assert.equal(f.calls.filter(call=>call.path.endsWith('/estado')).length,1);
+      } finally {globalThis.fetch=rawFetch;await new Promise<void>(resolve=>server.close(()=>resolve()));}
     });
     await t.test('confirmed cancellation withdraws previously paid access even if #8 fails afterwards',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);

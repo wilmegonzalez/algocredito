@@ -877,8 +877,8 @@ export class AlgoBackProvisioningService {
   }
 
   /** Shared proof reader: presentation must not call a live lock an evidence failure. */
-  private async stateCommandConfirmation(sql:PoolClient,tenantId:string,
-    link:persistence.SubscriptionLinkRow,operation:import('./algoback.types.js').OperationRow,state:string) {
+  async stateCommandIntent(sql:PoolClient,tenantId:string,
+    link:persistence.SubscriptionLinkRow,operation:import('./algoback.types.js').OperationRow):Promise<StateAction|undefined> {
     const audit=await sql.query<{action:StateAction}>(
       `SELECT metadata->>'requestedAction' AS action FROM audit_logs
        WHERE tenant_id=$1 AND action='ALGOBACK_STATE_REQUESTED' AND request_id=$2
@@ -896,6 +896,12 @@ export class AlgoBackProvisioningService {
         }
       }
     }
+    return action;
+  }
+
+  private async stateCommandConfirmation(sql:PoolClient,tenantId:string,
+    link:persistence.SubscriptionLinkRow,operation:import('./algoback.types.js').OperationRow,state:string) {
+    const action=await this.stateCommandIntent(sql,tenantId,link,operation);
     if(!action) return {confirmed:false as const,missingEvidence:'REQUEST_INTENT' as const};
     let priorConfirmation:{id:string}|undefined;
     if(action==='cancelar' && state==='expirada') {

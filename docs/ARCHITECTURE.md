@@ -620,3 +620,16 @@ El cliente registra responseDiagnostic seguro, no un cuerpo remoto. Iframes
 Method/Challenge tienen instancia por etapa; load de about:blank no completa el
 indicador visual del challenge. Estas señales nunca son aprobación bancaria;
 continuar/polling/confirmación remota conservan su autoridad.
+
+
+## Recuperación administrativa SaaS — 2026-10-14
+
+La plataforma interna incorpora GET/POST firmados de
+`/internal/platform/tenants/:tenantId/subscription/cancellation-recovery`.
+GET inspecciona comando/propuestas bajo tenant; POST propone y aprueba evidencia
+administrativa externa con dos actores delegados distintos, idempotencia y mutex.
+Reutiliza auditoría y proyección #4 sin escribir contratos externos. El frontend
+puede consultar el método seleccionado obtenido por #21 sin sesión de registro;
+no equivale a lista completa ni capacidad de modificación.
+
+Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.

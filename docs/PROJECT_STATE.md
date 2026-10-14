@@ -1,6 +1,32 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-13**
+**Última actualización: 2026-10-14**
+
+## Recuperación administrativa SaaS y consulta independiente de tarjeta
+
+Entrada main/784863e, producto detectado 1.3.33, schema/baseline153. Se preservan
+las correcciones anteriores. El incidente histórico no tiene recibo final guardado;
+EXPIRADA no acredita CANCELADA. Se incorporó GET/POST administrativo firmado de
+cancellation-recovery: intención/identidad/tiempo, revisión de dos actores delegados,
+mutex/idempotencia y auditoría ADMINISTRATIVE_REVIEW. Conserva el comando original
+incierto y estado remoto; no concede acceso pagado. Requiere evidencia externa
+auténtica y una integración administrativa autorizada que implemente la firma.
+No hay consola web nueva ni reparación SQL de estados.
+
+El método seleccionado autorizado por #21 puede consultarse en un modal sin
+payment-session ni habilitar modificaciones. No equivale a inventario completo.
+Nueva contratación desde contrato terminado, inventario/alta terminal,
+sustitución contractual y borrado sin obligaciones siguen BLOCKED por contrato
+externo. No se modificó926 ni se ejecutó producción. Estado PARTIALLY COMPLETED.
+
+Validación final: PostgreSQL997 PASS sin FAIL/SKIP; backend989 PASS/195
+omisiones condicionales; frontend1313 PASS, tipos/arquitectura/builds PASS;
+Chromium44 y WebKit móvil44 PASS, con proveedor simulado.
+
+Validación y procedimiento posterior al despliegue:
+backend/docs/ALGOBACK_BILLING_FINAL.md, addendum2026-10-14. Sin cambios de
+versión, schema, precios, permisos o Financial Core; sin bases persistentes,
+commit/push/tag/deploy. Las secciones anteriores conservan evidencia histórica.
 
 ## Cancelación SaaS aceptada seguida de expiración — corrección local
 
@@ -646,7 +672,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.33**.
+- Producto / objetivo estable: **1.3.34**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

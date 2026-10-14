@@ -53,3 +53,11 @@ internalPlatformRouter.post(
   '/tenants/:tenantId/subscription/algoback-link',
   controller.postLinkAlgoBackSubscription
 );
+internalPlatformRouter.post(
+  '/tenants/:tenantId/subscription/cancellation-recovery',
+  controller.postCancellationRecovery
+);
+internalPlatformRouter.get(
+  '/tenants/:tenantId/subscription/cancellation-recovery',
+  controller.getCancellationRecovery
+);

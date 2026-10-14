@@ -114,6 +114,9 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     return !this.managementRestricted && (this.billing.paymentMethodActions?.canList
       ?? (!this.billing.stateConfirmationPending && !['cancelada','cancelada_pendiente','expirada'].includes(this.billing.state??'')));
   }
+  get canInspectSelectedCard():boolean {
+    return Boolean(this.billing.selectedPaymentMethod && this.billing.paymentMethodCheck?.methodId);
+  }
   get canAddCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canAdd??this.canListCards);}
   get canDeleteCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canDelete??!this.billing.subscriptionLinked);}
   get canSetDefault():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canMakeDefault??this.canListCards);}
@@ -125,7 +128,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   async open(): Promise<void> {
-    if (this.busy || !this.canManagePaymentMethods || !this.canListCards) return;
+    if (this.busy || !this.canManagePaymentMethods || (!this.canListCards && !this.canInspectSelectedCard)) return;
     this.availabilitySequence++;
     this.modalOpen = true;
     this.verificationConfirmed = false;
@@ -136,6 +139,12 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.success = '';
     this.deleteBlockedByUse = false;
     this.blockedDeletionId = null;
+    if (!this.canListCards) {
+      // #21 is an authorized read already returned by billing. It is not a
+      // full card inventory, registration session or permission to mutate.
+      this.safeDetectChanges();
+      return;
+    }
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     await this.startSession('elegir_tarjeta');
     if (!this.error && this.state === 'list') this.billingChanged.emit();

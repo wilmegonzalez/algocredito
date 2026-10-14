@@ -803,4 +803,25 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(text).not.toContain('e-CF');
     expect(text).not.toContain('No disponible');
   });
+  it('inspects the authorized selected card during blocked cancellation without a session or mutations',async()=>{
+    const fixture=mount({...billing,state:'expirada',stateConfirmationPending:true,
+      reconciliation:{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence:'FINAL_CANCELLATION_CONFIRMATION'},
+      paymentMethodActions:{canList:false,canAdd:false,canDelete:false,canMakeDefault:false},
+      paymentMethodCheck:{chargeable:true,methodId:45},
+      selectedPaymentMethod:{brand:'visa',last4:'0747',expiresOn:'11/2028',chargeable:true}});
+    const page=fixture.componentInstance;
+    await page.open();fixture.detectChanges();
+    expect(page.modalOpen).toBeTrue();
+    const dialog:HTMLElement=fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain('0747');
+    expect(dialog.textContent).toContain('11/2028');
+    expect(dialog.textContent).toContain('Verificación no informada');
+    expect(api.paymentSession).not.toHaveBeenCalled();
+    expect(remote.listPaymentMethods).not.toHaveBeenCalled();
+    expect(remote.makeDefault).not.toHaveBeenCalled();
+    expect(page.canAddCard).toBeFalse();expect(page.canDeleteCard).toBeFalse();
+    expect(page.canSetDefault).toBeFalse();
+    page.close();
+  });
+
 });

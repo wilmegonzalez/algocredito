@@ -548,12 +548,16 @@ test('N: pago inicial confirmado no ofrece un segundo cobro manual', async () =>
 
 test('J/O: cancelar renovación y reactivar usan estados confirmados', async () => {
   await page.getByRole('button', { name: 'Cancelar renovación', exact: true }).click();
+  const cancellationResponse=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan/cancel')&&response.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Solicitar cancelación', exact: true }).click();
+  expect((await cancellationResponse).status()).toBe(200);
   await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
   expect(read().subscription?.estado).toBe('cancelada_pendiente');
   await page.getByRole('button', { name: 'Reactivar suscripción', exact: true }).click();
+  const reactivationResponse=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan/resume')&&response.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reactivar', exact: true }).click();
+  expect((await reactivationResponse).status()).toBe(200);
   await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
   expect(read().subscription?.estado).toBe('activa');
 });
@@ -572,6 +576,18 @@ for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
       await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();
       await expect(page.getByRole('button',{name:'Actualizar estado',exact:true})).toBeEnabled();
       expect(read().records.filter(item=>item.method==='POST')).toHaveLength(mutationCount);
+    }
+    if(estado==='cancelada'||estado==='expirada') {
+      const readsBefore=read().records.filter(item=>item.method==='POST').length;
+      const disclosure=page.locator('.payment-disclosure');
+      if(await disclosure.getAttribute('open')===null) await disclosure.locator(':scope > summary').click();
+      await page.getByRole('button',{name:'Consultar tarjeta',exact:true}).click();
+      const dialog=page.getByRole('dialog');
+      await expect(dialog.getByText(/Verificación no informada/)).toBeVisible();
+      await expect(dialog.getByRole('button',{name:'Agregar tarjeta',exact:true})).toHaveCount(0);
+      await expect(dialog.getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
+      await close();
+      expect(read().records.filter(item=>item.method==='POST')).toHaveLength(readsBefore);
     }
     noTechnicalText(await page.locator('main').innerText());
   });

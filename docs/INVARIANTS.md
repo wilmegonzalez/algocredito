@@ -704,3 +704,16 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 - Diagnósticos del cliente AlgoBack incluyen solo clasificación MIME, causas
   acotadas, campos estáticos y tipos. Nunca cuerpos, valores recibidos,
   mensajes Zod, claves desconocidas, headers brutos ni tokens/PAN/CVC.
+
+
+## Recuperación administrativa SaaS — 2026-10-14
+
+La recuperación administrativa de cancelación requiere
+intención original acreditada, mismo tenant/vínculo/contrato/operación pendiente,
+confirmación externa posterior/no futura, dos actores delegados distintos y
+estado terminal autorizado consultado por #4. No puede resolver un comando
+posterior, borrar evidencia ni fabricar un recibo del proveedor. El estado actual
+se conserva y no concede acceso pagado sin pago aprobado confirmado. Consultar
+#21 no autoriza modificar tarjetas ni cobrar.
+
+Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.

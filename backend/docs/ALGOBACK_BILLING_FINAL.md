@@ -1771,3 +1771,159 @@ Producto1.3.32, main/b35717a, schema153; no se cambian versiones ni migraciones.
 No declarar recuperación integral COMPLETED: los bloqueos independientes siguen
 existiendo. Financial Core PROTECTED, sin semánticas de préstamos/pagos/caja/
 contabilidad/cierres modificadas. No READY FOR PRODUCTION ni commit/push/tag/deploy.
+
+
+## Recuperación administrativa de cancelación incierta y consulta de tarjeta — 2026-10-14
+
+### Causa y alcance
+
+El incidente original recibió HTTP200 con respuesta rechazada antes de guardar
+un recibo final. No existe confirmación canónica CANCELADA; EXPIRADA no acredita
+por sí sola la cancelación. El reconciliador conserva correctamente el bloqueo
+cuando falta esa evidencia. Este cambio añade una resolución administrativa
+explícita y auditada; no reconstruye el cuerpo perdido ni inventa un recibo #4.
+
+Se reutilizan la plataforma interna firmada, su autorización de máquina,
+idempotencia y auditoría, el mutex de comandos y las proyecciones existentes.
+No hay tablas, migraciones, permisos, precios ni modificaciones de 3DS nuevos.
+La API de cliente no puede invocar la recuperación administrativa.
+
+### Procedimiento para el propietario después del despliegue manual
+
+Usar exclusivamente una integración administrativa autorizada que implemente
+el protocolo firmado de la plataforma interna, con esta habilitada y sus
+credenciales protegidas. Este cambio no incorpora una consola administrativa
+web ni un cliente operativo de firma; disponer de esa integración es una
+precondición para ejecutar la revisión. La firma cubre
+método, ruta, cuerpo, actor, correlación, timestamp, nonce e idempotencia.
+No pegar claves en terminales compartidas ni enviar credenciales en evidencias.
+
+1. GET `/internal/platform/tenants/:tenantId/subscription/cancellation-recovery`
+   obtiene el ID de la operación original, su timestamp preciso, intención
+   acreditada y propuestas previas. No modifica datos ni llama al proveedor.
+2. Verificar un documento oficial de AlgoBack que confirme la cancelación del
+   mismo tenant y contrato, con fecha de confirmación posterior a la solicitud.
+   Conservar el documento en el repositorio administrativo de evidencias: su
+   referencia y SHA-256 identifican el contenido; el hash no prueba autenticidad.
+   La captura del panel EXPIRADA y la aptitud de la tarjeta no bastan. No usar
+   la fecha actual como sustituto de la confirmación histórica.
+3. POST a la misma ruta, con clave idempotente estable para esta propuesta:
+   `stage: PROPOSE`, `operationId`, `externalSubscriptionId`, `reason`,
+   `evidence: {reference, sha256, confirmedAt}`. Devuelve REVIEW_REQUIRED y
+   proposalId. No libera el bloqueo.
+4. Una segunda persona autorizada revisa procedencia, identidad y fechas.
+   Envía `stage: APPROVE`, `proposalId`, `reason`, con otra clave estable.
+   Los actores deben ser distintos y estar certificados por la misma plataforma
+   firmante de confianza. AlgoCrédito verifica esos IDs delegados; no autentica
+   de manera independiente dos personas mediante sus sesiones web.
+5. La aprobación consulta #4 mediante el cliente oficial: exige propiedad y
+   estado actual CANCELADA o EXPIRADA, vínculo y operación exactos, intención
+   cancelar, evidencia posterior/no futura y ausencia de comando posterior.
+   Ante contradicción falla sin resolver ni repetir #5/#7.
+6. Conserva la operación original RECONCILIATION_REQUIRED y añade
+   ALGOBACK_STATE_RECONCILED con fuente ADMINISTRATIVE_REVIEW, actores y evidencia.
+   Libera únicamente su bloqueo. Si no hay otras operaciones pendientes,
+   provisioningStatus pasa a READY y stateConfirmationPending a false.
+   El estado remoto EXPIRADA sigue siendo EXPIRADA. No concede acceso pagado.
+7. Leer billing, reconcile, pagos y acceso después de la aprobación. HTTP200
+   no sustituye revisar reconciliation y pendingOperation. Si otra operación
+   continúa pendiente, conservar su bloqueo y revisar su evidencia por separado.
+
+Este es un procedimiento propuesto para926; no se ejecutó en producción. La
+información ya entregada por el propietario debe someterse a revisión, no se
+incorpora automáticamente como confirmación remota. Si no se acredita la fecha,
+identidad o procedencia requerida, no aprobar la recuperación.
+
+### Tarjetas y recuperación comercial
+
+Cuando #21 ya confirmó un método seleccionado, el botón Consultar tarjeta abre
+esa información sin crear payment-session ni exigir canList. Presenta marca,
+últimos dígitos, vigencia y aptitud de la última consulta; informa que la
+verificación no fue suministrada. No convierte esa información en lista completa,
+no habilita registro, eliminación o cambio de predeterminada, ni autoriza cobros.
+Sin método autorizado disponible, conserva la restricción existente.
+
+La consulta completa después de cancelar/expirar, el alta de tarjeta en ese
+estado, sustitución por ID y eliminación sin obligaciones siguen BLOCKED por
+contrato externo no verificable. No se amplían las capacidades backend.
+Renovación, reactivación y nueva contratación son operaciones distintas: para un
+contrato terminado sin pago como926 no hay transición documentada suficiente.
+No ejecutar activar, cobrar retroactivamente, reemplazar el vínculo o crear otra
+suscripción automáticamente. La contratación admitida conserva confirmar → #2 →
+#7 con clave estable → #4/#8 → acceso solo tras pago aprobado confirmado.
+
+### Validación posterior al despliegue
+
+A. Solo lectura: verificar versión desplegada, vínculo, operación original,
+reconciliación, pagos, acceso y datos autorizados de tarjeta. La consulta de tarjeta
+no debe emitir payment-session. No confundir referencia histórica con inventario.
+B. Recuperación histórica: aplicar la revisión administrativa anterior únicamente
+con autorización del propietario y evidencia suficiente; verificar auditoría y
+conservación de historia. No editar estados ni eliminar operaciones con SQL.
+C. Nueva contratación: permanece bloqueada hasta documentar la transición de
+contrato terminado y sus garantías de unicidad. Cuando esté autorizada, confirmar
+precio/ciclo/tarjeta y autorizar expresamente cualquier cobro; nunca repetir un
+resultado incierto con otra clave. Leer pago y renovación desde AlgoBack.
+D. Las pruebas locales usan proveedor simulado y PostgreSQL desechable. Ningún
+resultado local certifica la integración bancaria real ni READY FOR PRODUCTION.
+
+
+### Archivos y validación local de esta intervención
+
+| Archivos | Motivo / impacto |
+| --- | --- |
+| backend/src/modules/internal-platform/internal-platform.{controller,routes,schemas,service}.ts | Reutilizar API firmada para inspección y revisión administrativa; tenant, intención, tiempo y auditoría |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts | Compartir lector de intención original sin cambiar criterios de prueba automática |
+| backend/test/internal-platform.test.ts | Contrato de las dos rutas firmadas nuevas |
+| backend/test/postgres-billing-recovery.test.ts | Resolución administrativa, rechazo de evidencia inválida y HTTP firmado/idempotente |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.{ts,html,spec.ts} | Consulta independiente #21 sin payment-session ni mutaciones |
+| frontend/e2e/billing/billing.e2e.ts | Estados terminales: consultar sin nueva sesión, sin alta/borrado ni contratación |
+| docs/{PROJECT_STATE,ARCHITECTURE,DECISIONS,INVARIANTS,TESTING}.md y este informe | Contrato, decisión, garantías, pruebas y procedimiento de recuperación |
+
+RED: prueba nueva administrativa falló por servicio inexistente; prueba de
+componente54 falló porque open rechazaba la consulta independiente (53 aprobadas).
+GREEN final: PostgreSQL focal59 PASS,0 FAIL/SKIP; componente54 PASS; frontend
+completo1313 PASS, tipos app/spec, entitlements, arquitectura y build PASS.
+Backend completo989 PASS,195 omisiones condicionales,0 FAIL; build y arquitectura
+PASS. PostgreSQL completo997 PASS,0 FAIL/SKIP en cluster desechable. Integridad
+canónica de migraciones incluida en backend completo; no se modificó migración.
+
+Primer Chromium38 PASS/1 FAIL/5 no ejecutadas: la prueba nueva usaba summary
+ambiguo con dos elementos. Se corrigió únicamente el selector al hijo directo;
+no se cambió la autenticación ni se redujeron assertions. Reejecución Chromium44
+PASS; matriz PostgreSQL/runtime no propietario45 PASS. Logs locales de esta
+fase: /tmp/billing-final-focused.log, /tmp/billing-final-postgres.log,
+/tmp/billing-final-backend.log, /tmp/billing-final-frontend.log,
+/tmp/billing-final-chromium.log (fallo conservado),
+/tmp/billing-final-chromium-retry.log. Estos logs son temporales y no artefactos
+productivos. La validación con AlgoBack real sigue pendiente del despliegue manual.
+
+Resultado por función:
+- COMPLETED localmente: inspección/revisión administrativa y conservación de
+  trazabilidad, denegación de pago/acceso indebido, consulta de tarjeta #21.
+- Preservado y probado con simulador: contratación admitida con confirmación,
+  cobro idempotente, reconciliación de pagos y 3DS.
+- BLOCKED por contrato: nueva contratación/reactivación de contrato terminado
+  sin pago, inventario/alta terminal, sustitución y eliminación sin obligaciones.
+- Pendiente productivo: revisión autorizada de926 y validación bancaria real.
+
+Veredicto global PARTIALLY COMPLETED. No READY FOR PRODUCTION. Ningún cobro,
+cancelación, tarjeta o base persistente real fue modificado. Sin commit/push/tag/deploy.
+
+
+Primer WebKit móvil:38 PASS/1 FAIL/5 no ejecutadas. La prueba de reactivación
+anterior observaba un botón previo antes de terminar su POST; la siguiente
+inyectaba CANCELADA y el POST tardío volvía a ACTIVA en el simulador. Se conserva
+el fallo, y el helper ahora espera las respuestas HTTP200 de cancelar/reactivar
+antes de comprobar UI y pasar al caso terminal. No se relajó la afirmación de
+estado remoto ni se modificó código de producto/3DS. Log del fallo:
+/tmp/billing-final-webkit.log.
+
+WebKit móvil final44 PASS,0 FAIL/omisiones; matriz PostgreSQL/runtime45 PASS.
+La reproducción y la reejecución están en /tmp/billing-final-webkit.log y
+/tmp/billing-final-webkit-retry.log. Method/challenge no fueron debilitados.
+
+Reejecución final Chromium después del ajuste de espera HTTP:44 PASS,0 FAIL/
+omisiones, matriz runtime45 PASS (/tmp/billing-final-chromium-last.log).
+`git diff --check` final PASS. HEAD784863e y versión/schema permanecen sin cambios;
+17 archivos modificados dentro de código/pruebas/documentación de esta tarea.

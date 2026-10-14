@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import {
   changePlanSchema,
+  cancellationRecoverySchema,
   linkAlgoBackSubscriptionSchema,
   extensionSchema,
   listTenantsSchema,
@@ -211,4 +212,19 @@ export const postLinkAlgoBackSubscription: RequestHandler = async (request,res,n
       metadata:{externalSubscriptionId:data.externalSubscriptionId}
     }));
   } catch(error) { next(error); }
+};
+
+export const postCancellationRecovery:RequestHandler=async(request,res,next)=>{
+  try {
+    const req=request as InternalPlatformRequest;
+    const data=cancellationRecoverySchema.parse(req.body);
+    sendMutation(res,await service.recoverAlgoBackCancellation({
+      ...mutationInput(req,String(res.locals.requestId),data.reason),data
+    }));
+  } catch(error) {next(error);}
+};
+
+export const getCancellationRecovery:RequestHandler=async(request,res,next)=>{
+  try {res.json(await service.inspectAlgoBackCancellationRecovery(tenantId(request as InternalPlatformRequest)));}
+  catch(error) {next(error);}
 };

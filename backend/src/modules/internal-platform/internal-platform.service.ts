@@ -18,6 +18,9 @@ import { config } from '../../core/config/environment.js';
 import { AlgoBackProvisioningService } from '../subscriptions/algoback/algoback-provisioning.service.js';
 import * as provisioning from '../subscriptions/algoback/algoback-provisioning.repository.js';
 import { saveEntitlementWithClient } from '../subscriptions/algoback/algoback-catalog.repository.js';
+import { cancellationRecoverySchema, type CancellationRecoveryInput } from './internal-platform.schemas.js';
+import * as billingOperations from '../subscriptions/algoback/algoback.repository.js';
+import type { OperationRow } from '../subscriptions/algoback/algoback.types.js';
 
 interface RequestMetadata {
   requestId: string;
@@ -447,4 +450,115 @@ export async function linkAlgoBackSubscription(input: MutationInput & {externalS
       nextBillingOn:remote.data.proximo_cobro,correlationId:input.requestId});
     return freshSnapshot(client,input.tenantId);
   });
+}
+
+/** Tenant-scoped inspection of the original command and administrative proposals. */
+export async function inspectAlgoBackCancellationRecovery(tenantId:string) {
+  return repository.withTenant(tenantId,async client=>{
+    const link=await provisioning.readSubscriptionLink(client,tenantId);
+    if(!link?.externalSubscriptionId) throw new InternalPlatformError(404,'ALGOBACK_SUBSCRIPTION_NOT_LINKED','No existe un vínculo de facturación.');
+    const rows=await client.query<OperationRow & {requested_at:string}>(
+      `SELECT *,to_char(COALESCE(started_at,created_at) AT TIME ZONE 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS requested_at FROM algoback_operations operation
+       WHERE tenant_id=$1 AND subscription_link_id=$2 AND command='CHANGE_SUBSCRIPTION_STATE'
+         AND status='RECONCILIATION_REQUIRED' AND attempts>0
+         AND NOT EXISTS (SELECT 1 FROM audit_logs resolution WHERE resolution.tenant_id=operation.tenant_id
+           AND resolution.action='ALGOBACK_STATE_RECONCILED' AND resolution.metadata->>'operationId'=operation.id::text)
+       ORDER BY created_at DESC LIMIT 1`,[tenantId,link.id]);
+    const operation=rows.rows[0];
+    const proposals=operation?await client.query<{id:string;actor_id:string;evidence_reference:string}>(
+      `SELECT id,metadata->>'actorId' AS actor_id,metadata->'proposal'->'evidence'->>'reference' AS evidence_reference
+       FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_CANCELLATION_RECOVERY_PROPOSED'
+         AND metadata->'proposal'->>'operationId'=$2 ORDER BY created_at DESC LIMIT 5`,[tenantId,operation.id]):null;
+    return {externalSubscriptionId:Number(link.externalSubscriptionId),currentState:link.externalStatus,
+      operation:operation?{id:operation.id,status:operation.status,requestedAt:operation.requested_at,
+        cancellationIntentConfirmed:await new AlgoBackProvisioningService().stateCommandIntent(client,tenantId,link,operation)==='cancelar'}:null,
+      proposals:proposals?.rows??[]};
+  });
+}
+
+/** An audited administrative decision, never fabricated provider #4 evidence. */
+export async function recoverAlgoBackCancellation(
+  input:MutationInput & {data:CancellationRecoveryInput},
+  billingService=new AlgoBackProvisioningService()
+) {
+  const context=mutationContext(input);
+  if(config.SUBSCRIPTION_BILLING_AUTHORITY!=='ALGOBACK') throw new InternalPlatformError(
+    409,'ALGOBACK_AUTHORITY_REQUIRED','La recuperación requiere facturación externa.');
+  const data=cancellationRecoverySchema.parse(input.data);
+  const proposal=data.stage==='PROPOSE'?null:await repository.withTenant(input.tenantId,async client=>{
+    const row=await client.query<{metadata:Record<string,unknown>}>(
+      `SELECT metadata FROM audit_logs WHERE tenant_id=$1 AND id=$2
+       AND action='ALGOBACK_CANCELLATION_RECOVERY_PROPOSED'`,[input.tenantId,data.proposalId]);
+    if(!row.rows[0]) throw new InternalPlatformError(404,'RECOVERY_PROPOSAL_NOT_FOUND','La revisión no existe para esta empresa.');
+    return row.rows[0].metadata;
+  });
+  const proposed=data.stage==='PROPOSE'?data:cancellationRecoverySchema.parse(proposal?.['proposal']);
+  if(proposed.stage!=='PROPOSE') throw new InternalPlatformError(409,'RECOVERY_EVIDENCE_INVALID','La evidencia de revisión no es válida.');
+  if(data.stage==='APPROVE' && proposal?.['actorId']===context.actorId) throw new InternalPlatformError(
+    409,'INDEPENDENT_REVIEW_REQUIRED','Otra persona autorizada debe revisar la evidencia.');
+  if(data.stage==='APPROVE' && proposal?.['clientId']!==context.clientId) throw new InternalPlatformError(
+    409,'RECOVERY_REVIEW_IDENTITY_MISMATCH','La revisión debe pertenecer a la misma autoridad administrativa.');
+  // Only documented reads. Ownership is checked by the existing signed #4 path.
+  const remote=await billingService.remoteSubscriptionForLink(input.tenantId,
+    proposed.externalSubscriptionId,input.requestId);
+  if(!['cancelada','expirada'].includes(remote.data.estado)) throw new InternalPlatformError(
+    409,'RECOVERY_REMOTE_STATE_CONFLICT','El estado actual no permite confirmar esta recuperación.');
+  return billingOperations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',()=>
+    mutateTenant(input,`CANCELLATION_RECOVERY_${data.stage}`,`PLATFORM_CANCELLATION_RECOVERY_${data.stage}`,async client=>{
+      const link=await provisioning.readSubscriptionLink(client,input.tenantId);
+      const target=await provisioning.ensureTenantLink(client,input.tenantId);
+      if(!link || Number(link.externalSubscriptionId)!==proposed.externalSubscriptionId
+        || !target || target.externalTenantId!==remote.target.externalTenantId) throw new InternalPlatformError(
+          409,'RECOVERY_IDENTITY_MISMATCH','La evidencia no corresponde al vínculo actual.');
+      const rows=await client.query<OperationRow & {evidence_time_valid:boolean}>(
+        `SELECT *,($4::timestamptz>=COALESCE(started_at,created_at)
+          AND $4::timestamptz<=clock_timestamp()) AS evidence_time_valid
+         FROM algoback_operations WHERE tenant_id=$1 AND id=$2
+         AND subscription_link_id=$3 AND command='CHANGE_SUBSCRIPTION_STATE'
+         AND status='RECONCILIATION_REQUIRED' AND attempts>0 FOR UPDATE`,
+        [input.tenantId,proposed.operationId,link.id,proposed.evidence.confirmedAt]);
+      const operation=rows.rows[0];
+      if(!operation || (await provisioning.unresolvedSubscriptionCommand(client,{
+        tenantId:input.tenantId,subscriptionLinkId:link.id}))?.id!==operation.id) throw new InternalPlatformError(
+          409,'RECOVERY_OPERATION_NOT_PENDING','La operación ya no está pendiente o no corresponde al vínculo.');
+      if(await billingService.stateCommandIntent(client,input.tenantId,link,operation)!=='cancelar') throw new InternalPlatformError(
+        409,'RECOVERY_CANCELLATION_INTENT_REQUIRED','No se acreditó la solicitud original de cancelación.');
+      if(!operation.evidence_time_valid) throw new InternalPlatformError(
+          409,'RECOVERY_EVIDENCE_TIME_INVALID','La confirmación debe ser posterior a la solicitud y no futura.');
+      const newer=await client.query(`SELECT 1 FROM algoback_operations newer
+        JOIN algoback_operations original ON original.tenant_id=newer.tenant_id AND original.id=$3
+        WHERE newer.tenant_id=$1 AND newer.subscription_link_id=$2 AND newer.command='CHANGE_SUBSCRIPTION_STATE'
+        AND (newer.created_at,newer.id)>(original.created_at,original.id) LIMIT 1`,
+        [input.tenantId,link.id,operation.id]);
+      if(newer.rowCount) throw new InternalPlatformError(409,'RECOVERY_OPERATION_SUPERSEDED','Existe una solicitud posterior que debe revisarse.');
+      if(data.stage==='PROPOSE') {
+        const inserted=await client.query<{id:string}>(`INSERT INTO audit_logs
+          (tenant_id,action,entity_type,entity_id,request_id,metadata)
+          VALUES($1,'ALGOBACK_CANCELLATION_RECOVERY_PROPOSED','algoback_subscription',$1,$2,$3::jsonb)
+          RETURNING id`,[input.tenantId,input.requestId,JSON.stringify({actorId:context.actorId,
+            clientId:context.clientId,proposal:proposed,remoteState:remote.data.estado})]);
+        return {status:'REVIEW_REQUIRED' as const,proposalId:inserted.rows[0]!.id,
+          operationId:operation.id,externalSubscriptionId:proposed.externalSubscriptionId};
+      }
+      input.metadata={operationId:operation.id,proposalId:data.proposalId,
+        proposerActorId:proposal?.['actorId'],reviewerActorId:context.actorId,
+        evidence:proposed.evidence,remoteState:remote.data.estado};
+      await provisioning.auditTransition(client,input.tenantId,input.requestId,'ALGOBACK_STATE_RECONCILED',operation.id,
+        {...input.metadata,requestedAction:'cancelar',resolutionSource:'ADMINISTRATIVE_REVIEW',
+          confirmedState:'cancelada',state:remote.data.estado});
+      // Preserve the immutable uncertain operation. Resolve only its blocking
+      // marker and project the real current #4 through the existing authority.
+      if(!await provisioning.unresolvedSubscriptionCommand(client,{tenantId:input.tenantId,subscriptionLinkId:link.id})) {
+        await client.query(`UPDATE algoback_subscription_links SET provisioning_status='READY',
+          last_stage='ADMIN_CANCELLATION_REVIEWED',last_error_code=NULL WHERE tenant_id=$1 AND id=$2`,[input.tenantId,link.id]);
+      }
+      await provisioning.saveSubscriptionProjection(client,{tenantId:input.tenantId,data:remote.data,correlationId:input.requestId});
+      await saveEntitlementWithClient(client,{tenantId:input.tenantId,subscriptionId:link.subscriptionId,
+        subscriptionLinkId:link.id,externalSubscriptionId:proposed.externalSubscriptionId,plan:remote.plan,
+        billingCycle:remote.data.ciclo,externalStatus:remote.data.estado,
+        nextBillingOn:remote.data.proximo_cobro,correlationId:input.requestId});
+      return {status:'RESOLVED' as const,proposalId:data.proposalId,operationId:operation.id,
+        externalSubscriptionId:proposed.externalSubscriptionId};
+    }));
 }
