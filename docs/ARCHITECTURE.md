@@ -604,3 +604,19 @@ contratación o acceso. La UI conserva fallback si el campo no viene.
 Guía de validación manual de producción por etapas: informe canónico Billing,
 sección recuperación y preparación; los GET pueden refrescar proyecciones y
 auditar, pero no emiten comandos financieros al proveedor.
+
+
+### Recibo final #5 y presentación de carga 3DS
+
+Una cancelación final #5 validada registra SUCCEEDED y recibo auditado con
+operationId/ID externo. Si #4 ya devuelve expirada, la proyección cierra solo
+STATE_CANCELAR_PENDING del último comando aceptado con identidad/correlación y
+fecha compatibles; el vínculo se bloquea en la misma transacción para no borrar
+una solicitud concurrente. changeState devuelve confirmationPending=false en ese
+caso. No se cambia expirada, acceso pagado ni permisos de tarjetas. Una respuesta
+#5 rechazada sigue incierta: no se acepta por HTTP200 ni por este recibo ajeno.
+
+El cliente registra responseDiagnostic seguro, no un cuerpo remoto. Iframes
+Method/Challenge tienen instancia por etapa; load de about:blank no completa el
+indicador visual del challenge. Estas señales nunca son aprobación bancaria;
+continuar/polling/confirmación remota conservan su autoridad.

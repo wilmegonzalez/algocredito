@@ -2,6 +2,57 @@
 
 **Última actualización: 2026-10-13**
 
+## Cancelación SaaS aceptada seguida de expiración — corrección local
+
+Entrada main/b35717a; producto detectado1.3.32, schema/baseline153. Se preservaron
+los dos documentos ya modificados. RED demostró que #5 final válido/SUCCEEDED
+seguido inmediatamente de #4 EXPIRADA devolvía confirmationPending=true y dejaba
+STATE_CANCELAR_PENDING. La corrección conserva el recibo auditado de la última
+operación aceptada, su identidad/tiempo y el estado remoto expirada. No resuelve
+respuestas200 rechazadas, no cambia derechos ni contratos terminales. Diagnóstico
+seguro del cliente separa JSON inválido de campo/tipo incompatible sin registrar
+cuerpos ni secretos. No se relaja ningún schema de respuesta.
+
+La información externa entregada por el propietario describe cancelación y
+expiración automática, pero no es un comprobante incorporado por el reconciliador.
+No se puede reconstruir el JSON histórico si ambos servidores no conservaron
+el cuerpo. Recuperar926 exige evidencia administrativa verificable y un mecanismo
+auditado todavía no implementado. Nuevas altas/lista terminal/sustitución/borrado
+siguen sujetas a contratos externos; no se inventan transiciones.
+
+WebKit móvil reprodujo además reutilización de iframe Method/Challenge y load
+del documento inicial about:blank que ocultaba el progreso. RED focal demuestra
+ambos; instancia por etapa y guarda de presentación pasan GREEN sin modificar
+continuar/polling/aprobación, CSP, sesiones o solicitudes bancarias. El helper E2E
+exige cierre observable antes de navegar. Las ejecuciones WebKit FAIL y sus casos
+no ejecutados se conservan. Final Chromium/WebKit móvil44 PASS por motor.
+
+Validación final: PostgreSQL focal52/completo990 PASS sin FAIL/SKIP; backend989
+PASS/195 omisiones condicionales; contratos/arquitectura/integridad54 PASS;
+frontend componente53/completo1312 PASS, tipos/arquitectura/builds/diff-check PASS.
+Matriz runtime no propietario38 PASS por harness final. Detalles y fallos WebKit
+previos en backend/docs/ALGOBACK_BILLING_FINAL.md. Sin versión/migración/precios/permisos
+nuevos, Financial Core, bases persistentes, producción ni commit/push/tag/deploy.
+Estado global PARTIALLY COMPLETED; no READY FOR PRODUCTION.
+
+## Incidente histórico de billing: respuesta200 rechazada — pendiente
+
+La evidencia de lectura aportada por el propietario confirma un STATE_CHANGE
+incierto del caso926 con un intento, HTTP200 y ALGOBACK_RESPONSE_INVALID. No
+hay confirmación canónica CANCELADA ni recibo de cancelación aceptada en las
+fuentes consultadas. El cliente rechazó la respuesta antes de acreditarla;
+sin cuerpo original no puede distinguir JSON no interpretable de estructura o
+valores incompatibles. No se concluye que el proveedor no cancelara.
+
+Nueva contratación y gestión terminal de tarjetas tienen restricciones
+independientes en el código/contrato vigente; resolver la operación no promete
+habilitarlas. La recuperación funcional sigue pendiente. Próxima evidencia:
+respuesta original sanitizada y Content-Type, sin repetir la mutación; transición
+terminal y garantías de tarjetas siguen sin contrato acreditado. Informe
+canónico: backend/docs/ALGOBACK_BILLING_FINAL.md, incidente HTTP200 rechazado.
+Solo documentación y datos entregados por el propietario; sin acceso productivo,
+cambios de estados, Financial Core, versión/schema o operaciones reales.
+
 ## Diagnóstico de recuperación y guía posterior al despliegue — parcial
 
 Entrada limpia main/a12b5da; producto detectado1.3.31, schema/baseline153.
@@ -595,7 +646,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.32**.
+- Producto / objetivo estable: **1.3.33**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

@@ -694,3 +694,13 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 - Cobros reales para validar una recuperación requieren autorización expresa
   del propietario después de una transición contractual comprobada. Un PASS
   local nunca equivale a una validación real de AlgoBack o del banco.
+
+
+- Un #5 final validado y auditado en la misma transacción que su comando
+  SUCCEEDED no pierde su confirmación porque #4 ya indique expirada. La
+  proyección exige identidad/correlación/tiempo y el último STATE_CHANGE del
+  vínculo; un recibo viejo o programado no cierra una solicitud nueva. Un
+  HTTP200 rechazado no es un recibo aceptado ni se resuelve por expiración.
+- Diagnósticos del cliente AlgoBack incluyen solo clasificación MIME, causas
+  acotadas, campos estáticos y tipos. Nunca cuerpos, valores recibidos,
+  mensajes Zod, claves desconocidas, headers brutos ni tokens/PAN/CVC.

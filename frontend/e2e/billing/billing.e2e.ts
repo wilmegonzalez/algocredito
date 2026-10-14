@@ -108,7 +108,12 @@ async function open(waitForList=true) {
   await expect(page.getByRole('dialog', { name: 'Métodos de pago' })).toBeVisible();
   if(waitForList) await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
 }
-async function close() { await page.getByRole('dialog', { name: 'Métodos de pago' }).getByRole('button', { name: 'Cerrar', exact: true }).first().click(); }
+async function close() {
+  const dialog=page.getByRole('dialog', { name: 'Métodos de pago' });
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
+  // Navigation must wait for the observable close, not merely dispatch a click.
+  await expect(dialog).toHaveCount(0);
+}
 async function enterCard() {
   await page.getByRole('dialog').getByRole('button', { name: 'Agregar tarjeta', exact: true }).click();
   await page.getByLabel('Número de tarjeta', { exact: true }).fill('4111111111111111');

@@ -28,6 +28,11 @@ export interface SafeRequestLog extends RequestContext {
   code: string;
   durationMs: number;
   attempt: number;
+  responseDiagnostic?: {
+    reason: 'INVALID_JSON' | 'SCHEMA_MISMATCH' | 'RESPONSE_TOO_LARGE';
+    contentType: 'JSON' | 'HTML' | 'OTHER' | 'MISSING';
+    issues?: {path:string;code:string;expected:string;received:string}[];
+  };
 }
 export interface MinimalResult {
   tenantId?: number;

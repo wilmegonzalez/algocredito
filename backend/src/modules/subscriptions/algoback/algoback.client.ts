@@ -39,6 +39,24 @@ const HTTP_CODES: Record<number, string> = {
 };
 const MAX_RESPONSE_BYTES = 1_048_576;
 
+// Only static contract names and types: never Zod messages, input values,
+// unknown object keys, response bodies or raw headers supplied by the provider.
+const DIAGNOSTIC_FIELDS = new Set(['success','data','suscripcion_id','tenant_id','estado',
+  'plan','ciclo','monto','moneda','proximo_cobro','pago_id','resultado','token','expira_en']);
+function schemaDiagnosticIssues(error:z.ZodError):NonNullable<NonNullable<SafeRequestLog['responseDiagnostic']>['issues']> {
+  return error.issues.slice(0,8).map(issue=>({
+    path:issue.path.slice(0,6).map(part=>typeof part==='number'?'[item]'
+      :DIAGNOSTIC_FIELDS.has(part)?part:'[field]').join('.') || '[root]',
+    code:issue.code,
+    expected:issue.code==='invalid_type'?issue.expected:'contract',
+    received:issue.code==='invalid_type'?issue.received:'invalid'
+  }));
+}
+function diagnosticContentType(response:Response):NonNullable<SafeRequestLog['responseDiagnostic']>['contentType'] {
+  const mediaType=response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  return !mediaType?'MISSING':mediaType==='application/json'?'JSON':mediaType==='text/html'?'HTML':'OTHER';
+}
+
 /** Provider text is untrusted even on an otherwise documented rejection. */
 function safeUserMessage(value: unknown, credentials: readonly string[]): string | null {
   if (typeof value !== 'string' || value.length > 500) return null;
@@ -100,6 +118,7 @@ export class AlgoBackClient {
       let status: number | null = null;
       let code = 'OK';
       let failure: AlgoBackError | undefined;
+      let responseDiagnostic:SafeRequestLog['responseDiagnostic'];
       try {
         const timestamp = this.now();
         const headers: Record<string, string> = {
@@ -115,7 +134,9 @@ export class AlgoBackClient {
           ...(request.method === 'POST' ? { body: request.body } : {})
         });
         status = response.status;
-        const payload = await this.readJson(response);
+        const payload = await this.readJson(response,reason=>{
+          responseDiagnostic={reason,contentType:diagnosticContentType(response)};
+        });
         if (!response.ok) {
           const fallback = HTTP_CODES[response.status] ?? 'ALGOBACK_HTTP_ERROR';
           const remoteCode = typeof payload === 'object' && payload !== null && 'code' in payload
@@ -143,6 +164,8 @@ export class AlgoBackClient {
         }
         const validated = responseSchemas[operation].safeParse(payload);
         if (!validated.success) {
+          responseDiagnostic={reason:'SCHEMA_MISMATCH',contentType:diagnosticContentType(response),
+            issues:schemaDiagnosticIssues(validated.error)};
           throw new AlgoBackError('INVALID_RESPONSE', 'ALGOBACK_RESPONSE_INVALID', response.status,
             false, request.method === 'POST');
         }
@@ -160,7 +183,8 @@ export class AlgoBackClient {
         clearTimeout(timer);
         // Logging failure must never turn a committed remote result into a retry.
         try { this.log({ ...context.data, operation, route: request.path.split('?')[0]!,
-          status, code, durationMs: Math.max(0, this.now() - started), attempt }); } catch { /* no payload logging */ }
+          status, code, durationMs: Math.max(0, this.now() - started), attempt,
+          ...(responseDiagnostic?{responseDiagnostic}:{}) }); } catch { /* no payload logging */ }
       }
       if (!failure) throw new AlgoBackError('UNCERTAIN', 'ALGOBACK_UNCERTAIN', status, false, true);
       const delay = Math.max(failure.retryAfterMs ?? 0,
@@ -224,7 +248,8 @@ export class AlgoBackClient {
     return { path, method: post ? 'POST' : 'GET', body: post ? JSON.stringify(parsed.data) : '' };
   }
 
-  private async readJson(response: Response): Promise<unknown> {
+  private async readJson(response: Response,
+    diagnose:(reason:'INVALID_JSON'|'RESPONSE_TOO_LARGE')=>void): Promise<unknown> {
     if (!response.body) return null;
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -235,6 +260,7 @@ export class AlgoBackClient {
         if (item.done) break;
         bytes += item.value.byteLength;
         if (bytes > MAX_RESPONSE_BYTES) {
+          diagnose('RESPONSE_TOO_LARGE');
           await reader.cancel();
           throw new AlgoBackError('INVALID_RESPONSE', 'ALGOBACK_RESPONSE_TOO_LARGE', response.status);
         }
@@ -244,6 +270,7 @@ export class AlgoBackClient {
       catch {
         // HTTP status retains its meaning even with an HTML proxy error page.
         if (!response.ok) return null;
+        diagnose('INVALID_JSON');
         throw new AlgoBackError('INVALID_RESPONSE', 'ALGOBACK_RESPONSE_INVALID', response.status);
       }
     } finally { reader.releaseLock(); }

@@ -355,9 +355,17 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     }
   }
 
-  async onThreeDsFrameLoad(): Promise<void> {
+  async onThreeDsFrameLoad(event?: Event): Promise<void> {
     // Document load changes presentation only; it is never bank approval.
     if (this.threeDsStep === 'challenge' && this.frameUrl) {
+      const frame = event?.target;
+      if (frame instanceof HTMLIFrameElement) {
+        // WebKit may emit load for the initial same-origin empty document
+        // while the real cross-origin bank navigation is still pending.
+        // Never inspect bank content; cross-origin contentDocument is null.
+        try { if (frame.contentDocument?.URL === 'about:blank') return; }
+        catch { /* The actual bank document is protected by the browser. */ }
+      }
       this.challengeFrameLoaded = true;
       this.safeDetectChanges();
     }

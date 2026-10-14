@@ -326,6 +326,36 @@ export async function rejectPlanChange(client:PoolClient,input:{
 export async function saveSubscriptionProjection(client:PoolClient,input:{
   tenantId:string;data:AlgoBackResponse<'GET_SUBSCRIPTION'>['data'];correlationId:string;
 }):Promise<SubscriptionLinkRow> {
+  // #5 is also an authoritative final cancellation receipt. #4 may already
+  // report expiry after the provider's automatic terminal-state transition.
+  // Match the accepted operation, tenant and exact link; expiry alone proves nothing.
+  // Serialize with markPendingCommand: a concurrent new request must not have
+  // its pending marker cleared using the receipt of an older operation.
+  const pendingProjection=input.data.estado==='expirada' ? await client.query<{last_stage:string}>(
+    `SELECT last_stage FROM algoback_subscription_links
+     WHERE tenant_id=$1 AND algoback_subscription_id=$2 FOR UPDATE`,
+    [input.tenantId,input.data.suscripcion_id]) : null;
+  const cancellationReceipt=pendingProjection?.rows[0]?.last_stage==='STATE_CANCELAR_PENDING' ? await client.query(
+    `SELECT receipt.id FROM algoback_operations operation
+     JOIN algoback_subscription_links link ON link.tenant_id=operation.tenant_id
+       AND link.id=operation.subscription_link_id
+     JOIN audit_logs receipt ON receipt.tenant_id=operation.tenant_id
+       AND receipt.request_id=operation.correlation_id AND receipt.entity_id=operation.tenant_id
+       AND receipt.entity_type='algoback_subscription'
+       AND receipt.action='ALGOBACK_CANCELLATION_REQUESTED'
+       AND receipt.metadata->>'state'='cancelada'
+     WHERE operation.tenant_id=$1 AND link.algoback_subscription_id=$2
+       AND operation.command='CHANGE_SUBSCRIPTION_STATE' AND operation.status='SUCCEEDED'
+       AND operation.attempts>0
+       AND NOT EXISTS (SELECT 1 FROM algoback_operations newer
+         WHERE newer.tenant_id=operation.tenant_id AND newer.subscription_link_id=operation.subscription_link_id
+           AND newer.command='CHANGE_SUBSCRIPTION_STATE'
+           AND (newer.created_at,newer.id)>(operation.created_at,operation.id))
+       AND receipt.created_at>=COALESCE(operation.started_at,operation.created_at)
+       AND (operation.result_subscription_id IS NULL OR operation.result_subscription_id=$2)
+       AND (receipt.metadata->>'operationId' IS NULL OR receipt.metadata->>'operationId'=operation.id::text)
+       AND (receipt.metadata->>'externalSubscriptionId' IS NULL OR receipt.metadata->>'externalSubscriptionId'=$2::text)
+     LIMIT 1`,[input.tenantId,input.data.suscripcion_id]) : null;
   const result=await client.query(
     `UPDATE algoback_subscription_links SET external_status=$2,requested_plan=$3::varchar,
        requested_cycle=$4::varchar,external_amount=$5,external_currency=$6,next_billing_on=$7,
@@ -337,6 +367,8 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
            THEN 'SUBSCRIPTION_SYNCED'
          WHEN last_stage='STATE_CANCELAR_PENDING' AND $2::varchar IN ('cancelada_pendiente','cancelada')
            THEN 'SUBSCRIPTION_SYNCED'
+         WHEN last_stage='STATE_CANCELAR_PENDING' AND $2::varchar='expirada' AND $11::boolean
+           THEN 'SUBSCRIPTION_SYNCED'
          ELSE last_stage END,
        provisioning_status=CASE WHEN $10::boolean THEN 'READY' WHEN provisioning_status='PAYMENT_SETUP_PENDING'
          AND $8::varchar IS NOT NULL THEN 'READY' ELSE provisioning_status END,
@@ -346,7 +378,7 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
      WHERE tenant_id=$1 AND algoback_subscription_id=$9 RETURNING id`,
     [input.tenantId,input.data.estado,input.data.plan,input.data.ciclo,input.data.monto,
       input.data.moneda,input.data.proximo_cobro,input.data.tarjeta_recurrente ?? null,
-      input.data.suscripcion_id,subscriptionBillingMode(input.data.plan)==='INTERNAL']
+      input.data.suscripcion_id,subscriptionBillingMode(input.data.plan)==='INTERNAL',Boolean(cancellationReceipt?.rowCount)]
   );
   if (!result.rowCount) throw new Error('ALGOBACK_SUBSCRIPTION_ID_MISMATCH');
   await client.query(

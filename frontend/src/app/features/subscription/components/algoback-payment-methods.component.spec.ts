@@ -645,19 +645,31 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const fixture = mount();
     const page = fixture.componentInstance;
     const loaded = page.onThreeDsFrameLoad.bind(page);
-    spyOn(page, 'onThreeDsFrameLoad').and.stub();
+    const frameLoads = spyOn(page, 'onThreeDsFrameLoad').and.stub();
     await page.open();
     page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
     page.cardholderName = 'Persona Prueba';
     await page.submitCard();
+    const methodFrame: HTMLIFrameElement = fixture.nativeElement.querySelector('iframe');
     await loaded(); // Method document load continues via the existing operation.
     const element: HTMLElement = fixture.nativeElement;
     const frame = element.querySelector('iframe')!;
+    expect(frame).not.toBe(methodFrame); // Method load events must not become challenge load events.
     expect(frame.classList.contains('three-ds-challenge')).toBeTrue();
     expect(frame.getAttribute('aria-hidden')).toBeNull();
     expect(frame.getAttribute('tabindex')).toBeNull();
     expect(element.textContent).toContain('Confirma la operación con tu banco.');
     expect(element.querySelector('.challenge-loading')).not.toBeNull();
+    frameLoads.and.callThrough();
+    methodFrame.dispatchEvent(new Event('load')); // A late retired Method load cannot dismiss Challenge loading.
+    expect(element.querySelector('.challenge-loading')).not.toBeNull();
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    const blankDocument = document.implementation.createHTMLDocument('Initial iframe');
+    expect(blankDocument.URL).toBe('about:blank');
+    spyOnProperty(frame, 'contentDocument', 'get').and.returnValue(blankDocument);
+    frame.dispatchEvent(new Event('load')); // WebKit can load its initial empty document first.
+    expect(element.querySelector('.challenge-loading')).not.toBeNull();
+    frameLoads.and.stub();
     await loaded(); // Challenge document load only dismisses its loading text.
     expect(element.querySelector('.challenge-loading')).toBeNull();
     expect(page.state).toBe('challenge');

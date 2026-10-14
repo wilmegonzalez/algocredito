@@ -1212,6 +1212,17 @@ el comando no concede acceso pagado, sesiones de tarjetas ni nueva contratación
 Esas acciones siguen sujetas a estado, pago y contrato del proveedor.
 
 
+Un recibo final #5 aceptado también confirma su propio comando SUCCEEDED.
+Si la primera consulta #4 ya devuelve expirada, la proyección puede cerrar
+STATE_CANCELAR_PENDING conservando expirada. Se exige recibo auditado cancelada,
+misma correlación/tenant/vínculo, operación con intento y resultado SUCCEEDED,
+fecha posterior al inicio y ausencia de un STATE_CHANGE más reciente. Los IDs
+registrados deben coincidir cuando existen. No reutilizar un recibo anterior
+para otra solicitud ni aceptar cancelada_pendiente como final. Esta regla no
+resuelve un comando RECONCILIATION_REQUIRED cuya respuesta fue rechazada: sigue
+necesitando su prueba canónica. No se habilitan contratación ni tarjetas por ello.
+
+
 ## Presentación de recuperación SaaS con evidencia insuficiente
 
 La consulta exitosa y la resolución son hechos distintos. Se informa resultado

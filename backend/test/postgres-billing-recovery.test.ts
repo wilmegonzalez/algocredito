@@ -25,7 +25,7 @@ test('billing recovery: historical authorization, unknown cancellation and card 
         const link=await sql.query("INSERT INTO algoback_tenant_links(tenant_id,algoback_tenant_id,external_reference,provisioning_status) VALUES($1,$2,$1,'READY') RETURNING id",[tenant,externalTenant]);
         await sql.query("INSERT INTO algoback_subscription_links(tenant_id,tenant_link_id,subscription_id,external_reference,algoback_subscription_id,requested_plan,requested_cycle,provisioning_status) VALUES($1,$2,$3,$3,$4,'empresarial','anual','READY')",[tenant,link.rows[0].id,sub.rows[0].id,externalSubscription]);
       });
-      let state='activa',visible=true,cutoff='2000-10-08',failCancellation=false,failPayments=false;
+      let state='activa',visible=true,cutoff='2000-10-08',failCancellation=false,failPayments=false,expireAfterCancellation=false,invalidCancellation=false,cancellationState='cancelada';
       const calls:{path:string;method:string}[]=[];
       const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_recovery_key_0001',secret:'synthetic-recovery-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1},{log:()=>{},fetch:async(url,init)=>{
         const path=new URL(String(url)).pathname;calls.push({path,method:init?.method??'GET'});
@@ -33,8 +33,11 @@ test('billing recovery: historical authorization, unknown cancellation and card 
         if(path.endsWith('/metodo-pago'))return Response.json({success:true,data:{tenant_id:externalTenant,tiene_tarjeta:true,apta_para_cobro:true,tarjetas_activas:1,
           tarjeta:{metodo_pago_id:31,marca:'visa',ultimos_4:'0747',texto:'Visa ****0747',vence:'12/2099',vencida:false,predeterminada:true}}});
         if(path.endsWith('/estado')){
-          state='cancelada';if(failCancellation)return Response.json({success:false},{status:502});
-          return Response.json({success:true,data:{suscripcion_id:externalSubscription,estado:state}});
+          state=cancellationState;if(invalidCancellation){state='expirada';return Response.json({success:true,data:{suscripcion_id:String(externalSubscription),estado:'cancelada'}});}
+          if(failCancellation)return Response.json({success:false},{status:502});
+          const result=Response.json({success:true,data:{suscripcion_id:externalSubscription,estado:state}});
+          if(expireAfterCancellation)state='expirada';
+          return result;
         }
         if(path.endsWith('/pagos'))return failPayments?Response.json({success:false},{status:503})
           :Response.json({success:true,data:[],paginacion:{page:1,limit:25,total:0}});
@@ -42,7 +45,7 @@ test('billing recovery: historical authorization, unknown cancellation and card 
         return Response.json({success:true,data:{suscripcion_id:externalSubscription,tenant_id:externalTenant,estado:visible?state:'activa',plan:'empresarial',ciclo:'anual',monto:1,moneda:'USD',proximo_cobro:cutoff,tarjeta_recurrente:'VISA ****0747'}});
       }});
       const service=new AlgoBackProvisioningService(client);
-      return {tenant,externalSubscription,service,calls,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;}};
+      return {tenant,externalSubscription,service,calls,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;},expireAfterCancellation:()=>{expireAfterCancellation=true;},invalidCancellation:()=>{invalidCancellation=true;},cancellationState:(value:string)=>{cancellationState=value;}};
     }
     await t.test('historical ACTIVE without an approved payment never grants paid features',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);
@@ -120,6 +123,41 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
       const stored=await withTenant(f.tenant,sql=>sql.query("SELECT status FROM algoback_operations WHERE tenant_id=$1 AND command='CHANGE_SUBSCRIPTION_STATE'",[f.tenant]));
       assert.deepEqual(stored.rows,[{status:'RECONCILIATION_REQUIRED'}]);
+    });
+    await t.test('accepted #5 final cancellation followed immediately by expiry is completed, without paid access',async()=>{
+      const f=await fixture();f.expireAfterCancellation();
+      const result=await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
+      assert.equal(result.state,'expirada');
+      assert.equal(result.confirmationPending,false,'Accepted final #5 receipt must not be lost when #4 has already expired');
+      const billing=await f.service.billing(f.tenant,undefined,false);
+      assert.equal(billing.state,'expirada');
+      assert.equal(billing.stateConfirmationPending,false);
+      assert.deepEqual(billing.reconciliation,{status:'COMPLETED',reason:null});
+      assert.equal(billing.canChargeNow,false);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+    });
+    await t.test('HTTP 200 rejected cancellation followed by expiry stays evidence-blocked and is never replayed',async()=>{
+      const f=await fixture();f.invalidCancellation();
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar'}),
+        (error:{code?:string})=>error.code==='ALGOBACK_RESPONSE_INVALID');
+      await f.service.syncSubscription(f.tenant);
+      const billing=await f.service.billing(f.tenant,undefined,false);
+      assert.equal(billing.state,'expirada');
+      assert.deepEqual(billing.reconciliation,{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence:'FINAL_CANCELLATION_CONFIRMATION'});
+      assert.equal(billing.stateConfirmationPending,true);
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar'}),
+        (error:{code?:string})=>error.code==='ALGOBACK_RECONCILIATION_REQUIRED');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+    });
+    await t.test('an older accepted final receipt cannot resolve a newer scheduled cancellation',async()=>{
+      const f=await fixture();await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
+      f.setState('activa');await f.service.syncSubscription(f.tenant);
+      f.cancellationState('cancelada_pendiente');f.expireAfterCancellation();
+      const result=await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
+      assert.equal(result.confirmationPending,true);
+      assert.equal((await f.service.billing(f.tenant,undefined,false)).stateConfirmationPending,true);
     });
     await t.test('confirmed cancellation withdraws previously paid access even if #8 fails afterwards',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);

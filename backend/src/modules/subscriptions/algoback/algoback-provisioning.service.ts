@@ -614,11 +614,13 @@ export class AlgoBackProvisioningService {
           throw new AlgoBackError('INVALID_RESPONSE','ALGOBACK_SUBSCRIPTION_ID_MISMATCH');
         }
         await operations.algobackRepository.withTenant(input.tenantId,async sql=>{
-          await operations.finishOperation(sql,prepared.operation,'SUCCEEDED');
+          await operations.finishOperation(sql,prepared.operation,'SUCCEEDED',{
+            subscriptionId:response.data.suscripcion_id});
           await persistence.auditTransition(sql,input.tenantId,correlationId,
             input.action==='cancelar'?'ALGOBACK_CANCELLATION_REQUESTED':
               input.action==='activar'?'ALGOBACK_SUBSCRIPTION_ACTIVATED':'ALGOBACK_SUBSCRIPTION_SUSPENDED',
-            prepared.link.id,{state:response.data.estado});
+            prepared.link.id,{state:response.data.estado,operationId:prepared.operation.id,
+              externalSubscriptionId:response.data.suscripcion_id});
         });
       } catch(error) {
         const safe=normalizeAlgoBackError(error); const status=failureStatus(safe);
@@ -632,7 +634,10 @@ export class AlgoBackProvisioningService {
       }
       try {
         const entitlement=await this.syncSubscription(input.tenantId,correlationId);
-        return {state:entitlement.externalStatus,confirmationPending:!this.stateMatchesAction(input.action,entitlement.externalStatus),entitlement};
+        const finalCancellation=input.action==='cancelar' && response.data.estado==='cancelada'
+          && entitlement.externalStatus==='expirada';
+        return {state:entitlement.externalStatus,
+          confirmationPending:!this.stateMatchesAction(input.action,entitlement.externalStatus) && !finalCancellation,entitlement};
       } catch (error) {
         const safe=normalizeAlgoBackError(error);
         await persistence.provisioningRepository.withTenant(input.tenantId,sql=>

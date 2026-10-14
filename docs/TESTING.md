@@ -1823,3 +1823,36 @@ Guía de lectura, revisión histórica y contratación productiva autorizada:
 backend/docs/ALGOBACK_BILLING_FINAL.md, recuperación y preparación. Es una guía
 para el propietario, no instrucciones ejecutadas por el agente ni un gate
 READY FOR PRODUCTION. Resultados nuevos se separan de evidencia histórica.
+
+
+## Recibo final SaaS #5 seguido inmediatamente de expiración
+
+postgres-billing-recovery reproduce #5 final aceptado/SUCCEEDED → #4 expirada,
+HTTP200 incompatible → expirada, y un recibo final viejo seguido de cancelación
+programada nueva. Solo el primero cierra su indicación pendiente; los restantes
+conservan protección. Sin pago no se concede acceso y #5 nunca se repite.
+algoback-client distingue JSON inválido de fallo de schema y comprueba que logs
+no contienen valores privados ni credenciales. Usar el setup efímero canónico de
+postgres-complete y billing-local-e2e; test:build deshabilita .env/DB persistente.
+No existe fixture productivo926 ni operación real. Evidencia final en el informe
+canónico ALGOBACK_BILLING_FINAL; los simuladores no prueban el contrato productivo.
+
+La prueba del componente de métodos de pago exige una instancia de iframe distinta
+por etapa Method/Challenge. RED:1 FAIL/52 PASS; GREEN:53 PASS, sin relajar las
+aserciones. Mantener el challenge retenido de Billing E2E para comprobar carga,
+visibilidad, interacción y ausencia de aprobación por load. Registrar por separado
+el fallo WebKit inicial y la ejecución final; no afirmar prueba bancaria real.
+
+WebKit móvil mostró también load inicial about:blank en Challenge; test del
+componente reproduce RED y exige conservar el indicador antes del documento
+bancario. El callback solo cambia presentación, no continuación/aprobación.
+El helper E2E close exige ausencia de dialog antes de la navegación siguiente;
+no se fuerza click ni se omite un modal persistente. Conservar las ejecuciones
+fallidas y las matrices incompletas en el informe, aunque una final pase.
+
+Resultado final de esta etapa: PostgreSQL focal52/global990 PASS sin omisiones,
+backend989 PASS/195 omisiones condicionales documentadas, contratos/arquitectura/
+integridad54 PASS, frontend53 focal/1312 global PASS con tipos/arquitectura/builds,
+Billing runtime38 PASS y Chromium/WebKit móvil44 PASS por motor. Se conservan
+los tres FAIL WebKit previos y matrices incompletas; no equivalen a PASS. No
+se ejecutó Firefox ni integración bancaria real en esta etapa.

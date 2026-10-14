@@ -496,3 +496,20 @@ test('P3: #12 rechaza PAN/CVC y propósito desconocido antes de red',async t=>{
   ]) await assert.rejects(client.request({...context,operation:'CREATE_PAYMENT_SESSION',body}));
   assert.equal(requests,0);
 });
+
+for(const mode of ['schema','json'] as const) test(`invalid cancellation: safe ${mode} diagnostic, no mutation replay`,async t=>{
+  let calls=0;
+  const {client,logs}=await fixture(t,(_request,response)=>{
+    calls++;
+    if(mode==='json') {response.writeHead(200,{'Content-Type':'text/html'});response.end('<html>synthetic-private-body</html>');}
+    else json(response,{success:true,data:{suscripcion_id:'synthetic-private-id',estado:'synthetic-private-state'},'synthetic-private-key':'never-log'});
+  });
+  await assert.rejects(client.request({...context,operation:'CHANGE_SUBSCRIPTION_STATE',externalId:950,body:{accion:'cancelar'}}),
+    (error:AlgoBackError)=>error.code==='ALGOBACK_RESPONSE_INVALID' && error.uncertain);
+  assert.equal(calls,1);
+  assert.equal(logs[0]?.responseDiagnostic?.reason,mode==='schema'?'SCHEMA_MISMATCH':'INVALID_JSON');
+  assert.equal(logs[0]?.responseDiagnostic?.contentType,mode==='schema'?'JSON':'HTML');
+  if(mode==='schema')assert.ok(logs[0]?.responseDiagnostic?.issues?.some(issue=>issue.path==='data.suscripcion_id' && issue.expected==='number' && issue.received==='string'));
+  assert.ok(!JSON.stringify(logs).includes('synthetic-private'));
+  assert.ok(!JSON.stringify(logs).includes(apiKey));assert.ok(!JSON.stringify(logs).includes(secret));
+});

@@ -1582,3 +1582,192 @@ renovaciones o garantías de obligaciones del proveedor.
 Veredicto general: PARTIALLY COMPLETED. No READY FOR PRODUCTION. Sin operaciones
 reales, cambios de926, precios/versiones, migraciones, bases persistentes,
 Financial Core, commit/push/tag/deploy.
+
+
+## Evidencia del incidente histórico: HTTP200 rechazado por el consumidor
+
+El propietario aportó resultados de dos consultas de solo lectura del caso926.
+El vínculo es visible, estado expirada y una operación STATE_CHANGE permanece
+RECONCILIATION_REQUIRED. Inicio2026-10-13T17:28:55.293939Z, finalización
+17:28:55.327321Z, un intento, last_http_status200 y
+last_error_code ALGOBACK_RESPONSE_INVALID. No hay resultado tipado, evento de
+respuesta de cancelación en su correlación ni observación canónica CANCELADA en
+las fuentes visibles consultadas. Matching_final_proofs=0. No se intervino la base.
+
+Esto demuestra que el consumidor rechazó la respuesta, no un timeout identificado
+como ALGOBACK_TIMEOUT. No demuestra que AlgoBack no ejecutara el comando. El
+cliente utiliza RESPONSE_INVALID tanto al no poder interpretar JSON como al
+rechazar su estructura/valores. Sin el cuerpo original no se puede determinar
+qué campo/formato difirió ni atribuirlo al proveedor, un proxy o el validador.
+El código espera success=true y data con suscripcion_id numérico y estado
+contractual; valida identidad antes de registrar la respuesta aceptada. No se
+modifica ese contrato por hipótesis ni se repite #5 para capturar otra respuesta.
+
+La recuperación completa sigue bloqueada por causas independientes: resolver
+STATE_CHANGE no habilita por sí solo nueva alta de un contrato vinculado ni
+sesiones/tarjetas en estados terminales. Preview de vínculo existente permanece
+CHANGE/canSubmit=false por condiciones comerciales no verificables; sesiones
+rechazan cancelada/cancelada_pendiente/expirada y eliminación vinculada continúa
+protegida por ausencia de garantías por ID/obligaciones. El modo de solo consulta
+sin pago confirmado se conserva; las rutas de recuperación requieren además un
+contrato admitido. No se presenta esta situación como una recuperación completada.
+
+La siguiente evidencia necesaria es el cuerpo original sanitizado y Content-Type
+de la respuesta a POST /api/w/suscripciones/926/estado en ese instante, obtenidos
+de registros conservados o del proveedor, sin repetir cancelación, tokens o
+credenciales. Si no se conserva, hace falta un comprobante histórico oficial
+verificable y una recuperación auditada autorizada; el resultado200 o EXPIRADA no
+lo sustituyen. Para las operaciones terminales sigue faltando la transición de
+contratación/reactivación y autorización de lectura/gestión de tarjetas. Esta
+revisión no introduce código financiero, migraciones, estados forzados ni
+operaciones reales; documenta evidencia aportada por el propietario.
+
+
+## Cancelación final aceptada y expiración inmediata — corrección local
+
+### Evidencia y límites
+
+El propietario aportó el log local de #5: HTTP200/ALGOBACK_RESPONSE_INVALID,
+una sola solicitud, y una captura de investigación de AlgoBack que describe
+cancelación seguida de expiración automática porque la fecha final ya había
+pasado. El contrato #5 entregado exige success:true, data.suscripcion_id numérico
+y data.estado. Ruta y contrato del consumidor coinciden. No se dispone del cuerpo
+histórico: no se concluye qué campo falló, ni se normalizan valores supuestos.
+Las capturas externas no se insertan como snapshots/confirmaciones ficticias.
+
+### Defecto adicional demostrado y corrección
+
+RED: un simulador #5 devuelve cancelada final válida; #4 ya devuelve expirada.
+La operación se registra SUCCEEDED pero changeState responde confirmationPending
+true y la proyección deja STATE_CANCELAR_PENDING. GREEN: conserva el recibo #5
+aceptado y cierra la indicación pendiente al proyectar el #4 autorizado. Mantiene
+expirada y acceso denegado sin pago; no reenvía #5 ni concede permisos de tarjetas.
+
+El lector exige comando SUCCEEDED con intento, tenant/vínculo/correlación iguales,
+recibo ALGOBACK_CANCELLATION_REQUESTED con estado cancelada posterior al inicio y
+el último STATE_CHANGE del vínculo. Se registran además operationId e ID externo
+en el recibo y result_subscription_id en la operación. Los recibos anteriores
+compatibles conservan su evidencia por la correlación y vínculo existentes; no
+se reescriben. IDs presentes incompatibles se rechazan. Una cancelación programada,
+un recibo de otra solicitud o el HTTP200 rechazado no cumplen la prueba.
+
+### Diagnóstico seguro de respuestas
+
+Los eventos operativos añaden responseDiagnostic únicamente ante respuesta
+inválida: INVALID_JSON, SCHEMA_MISMATCH o RESPONSE_TOO_LARGE; MIME clasificado
+JSON/HTML/OTHER/MISSING y hasta8 issues. Solo campos estáticos admitidos y tipos;
+claves desconocidas se sustituyen por [field], índices por [item]. No cuerpos,
+valores, mensajes Zod, tokens, headers brutos ni datos de tarjeta. El validador,
+clasificación de incertidumbre, HMAC y reintentos permanecen intactos. Este
+registro diagnostica respuestas futuras; no recupera el cuerpo histórico.
+
+### Recuperación histórica: propuesta, no ejecución
+
+No existe ruta administrativa para importar prueba externa. Para diseñarla con
+seguridad se necesita evidencia trazable a la operación original: origen oficial,
+referencia verificable del proveedor, identidad de tenant/contrato, acción final y
+fecha posterior a la solicitud. La captura puede iniciar la revisión, pero no
+actuar como instrucción automática. Una revisión autorizada independiente debe
+verificar esos datos y ausencia de contradicción; la implementación deberá tomar
+el lock canónico y anexar resolución con actor, motivo y referencia/huella de la
+evidencia sin alterar la operación terminal, timestamps ni snapshots. No concede
+acceso ni emite cobros/cancelaciones. La falta de prueba o una carrera conserva el
+bloqueo. No se implementa un endpoint genérico de forzar READY ni SQL de reparación.
+
+Después del despliegue manual, primero consultar estado/operación/pagos. Para
+contratos nuevos, el caso válido conserva Confirmar → #2 → #7 con clave estable
+→ #4/#8 → acceso tras pago aprobado. La transición desde un contrato terminal,
+la lista completa de tarjetas terminal, la sustitución por ID y el DELETE ante
+obligaciones siguen sin garantías contractuales acreditadas. No repetir926 ni
+usar chargeable:true para habilitar esas operaciones. Su bloqueo se informa por
+separado; no equivale a fallo de los tests locales.
+
+### Transición visual Method → Challenge: defecto demostrado
+
+La primera ejecución WebKit móvil falló:23 PASS,1 FAIL y20 no ejecutadas.
+El challenge retenido no mostraba .challenge-loading; el diagnóstico de frames
+indicaba todavía Method. El componente reutilizaba el iframe nativo al cambiar
+etapa. Una prueba RED focalizada confirmó que la misma instancia permanecía;
+GREEN exige instancia distinta por etapa y conserva carga/challenge visibles.
+El template usa track por estado para destruir el iframe anterior y crear el
+siguiente. La siguiente ejecución falló antes del challenge:16 PASS/1 FAIL/27 no
+ejecutadas, al navegar con un modal aún presente; el helper close ahora exige su
+cierre observable, sin relajar la aserción ni modificar el cierre de producción.
+Una ejecución posterior volvió a fallar en challenge:23 PASS/1 FAIL/20 no ejecutadas,
+esta vez el frame era about:blank. RED focal demuestra que ese load inicial vacía
+el indicador. El callback recibe el Event y, solo para presentación del challenge,
+ignora el documento inicial about:blank; contentDocument de banco cross-origin
+permanece protegido/null. No se leen contenidos bancarios. No cambia continuar,
+polling, aprobación, sesiones, tokens, CSP/sandbox ni solicitudes antifraude.
+La prueba final del componente también dispara un load tardío del Method retirado
+y exige que no cambie el progreso ni repita continuar. Los fallos iniciales se
+conservan como evidencia y la ejecución final se registra por separado.
+
+### Verificación final
+
+Sobre el código final, exclusivamente PostgreSQL desechable/proveedor simulado:
+
+| Validación | Resultado real |
+| --- | --- |
+| Focal PostgreSQL recovery/initial-charge/lifecycle | 52 PASS,0 FAIL,0 SKIP |
+| PostgreSQL completo canónico | 990 PASS,0 FAIL,0 SKIP |
+| Backend test:build completo | 989 PASS,0 FAIL,195 SKIP |
+| Backend client/architecture/migration-integrity explícitos | 54 PASS,0 FAIL,0 SKIP |
+| Frontend componente métodos de pago | 53 PASS,0 FAIL |
+| Frontend verify:full | 1312 PASS; app/spec typechecks, arquitectura y build producción PASS |
+| Backend build/TypeScript | PASS |
+| Billing matriz runtime no propietario | 38 PASS,0 FAIL,0 SKIP en cada harness final |
+| Billing E2E Chromium final | 44 PASS |
+| Billing E2E WebKit móvil final | 44 PASS |
+| git diff --check | PASS |
+
+Las195 omisiones de test:build son194 raíces PostgreSQL condicionales (el runner
+PostgreSQL separado pasó sin SKIP) y la comprobación Dart del cliente móvil ausente
+en esta copia. No se llama PASS a esas omisiones. Los tres intentos WebKit
+anteriores FAIL y sus casos no ejecutados constan arriba; no se borran ni se
+consideran verdes retroactivamente. La ejecución final pasa challenge retenido,
+timeout, cancelación y flujo de cobro simulado sin relajar aserciones. Chrome y
+WebKit no certifican Safari físico ni banco/pasarela real; Firefox no se ejecutó
+en esta etapa. Sin datos, suscripciones ni credenciales productivos.
+
+
+### Archivos de esta etapa y alcance
+
+Se preservó el working tree inicial (este informe y PROJECT_STATE ya modificados).
+Producto1.3.32, main/b35717a, schema153; no se cambian versiones ni migraciones.
+
+| Archivo | Motivo / impacto |
+| --- | --- |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.repository.ts | Proyección del recibo final aceptado y lock de vínculo; sin derechos/pagos nuevos |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts | Correlación/ID en recibo y resultado; respuesta final coherente con #5/#4 |
+| backend/src/modules/subscriptions/algoback/algoback.client.ts | Diagnóstico acotado de validación; sin aceptar estructuras nuevas |
+| backend/src/modules/subscriptions/algoback/algoback.types.ts | Tipo de diagnóstico seguro, únicamente logging |
+| backend/test/algoback-client.test.ts | RED/GREEN de JSON/schema inválidos y privacidad/no replay |
+| backend/test/postgres-billing-recovery.test.ts | Recibo final → expiry, HTTP200 rechazado y recibo viejo/programado |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.html | Instancia de iframe por etapa y Event del load existente |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts | Ignora about:blank solo al presentar la carga de Challenge |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.spec.ts | Load tardío retirado/blank no oculta carga ni repite continuar |
+| frontend/e2e/billing/billing.e2e.ts | Exige cierre observable antes de navegar; no relaja asserts |
+| backend/docs/ALGOBACK_BILLING_FINAL.md | Evidencia, límites, recuperación propuesta y resultados |
+| docs/PROJECT_STATE.md | Baseline/estado parcial y evidencia actual |
+| docs/ARCHITECTURE.md | Autoridad del recibo y señal de carga sin aprobación |
+| docs/DECISIONS.md | Recibo #5 aceptado no pierde confirmación al expirar |
+| docs/INVARIANTS.md | Identidad/última solicitud y privacidad de logs |
+| docs/TESTING.md | RED/GREEN y comandos canónicos aplicables |
+
+### Clasificación funcional final
+
+- Implementado y probado localmente: preservación de #5 final aceptado seguido de
+  #4 expirada; diagnóstico seguro de rechazo; separación de iframes y carga vacía.
+- Conservado y probado con simulador: #2/#7/#4/#8 y acceso solo tras pago aprobado,
+  idempotencia, autorizaciones, RLS, 3DS, permisos de tarjeta y aislamiento.
+- BLOCKED: recuperar el comando histórico rechazado sin prueba canónica; no hay
+  importador administrativo de evidencia externa. La propuesta no fue ejecutada.
+- BLOCKED por contrato: nueva alta/reanudación de contrato terminal, lista completa
+  terminal, sustitución vinculada por ID y garantías de eliminación con obligaciones.
+- Pendiente de validación productiva: integración real después del despliegue
+  manual; no se opera sobre926 ni se hacen cobros/cancelaciones/borrados reales.
+
+No declarar recuperación integral COMPLETED: los bloqueos independientes siguen
+existiendo. Financial Core PROTECTED, sin semánticas de préstamos/pagos/caja/
+contabilidad/cierres modificadas. No READY FOR PRODUCTION ni commit/push/tag/deploy.

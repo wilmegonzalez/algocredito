@@ -154,10 +154,12 @@
             }
           }
           @if (frameUrl) {
-            <iframe [src]="frameUrl" [class.three-ds-method]="state === 'method'" [class.three-ds-challenge]="state === 'challenge'"
-              [attr.aria-hidden]="state === 'method' ? 'true' : null" [attr.tabindex]="state === 'method' ? '-1' : null"
-              [title]="state === 'method' ? 'Verificación automática de tarjeta' : 'Verificación bancaria 3DS'"
-              sandbox="allow-forms allow-scripts allow-same-origin" (load)="onThreeDsFrameLoad()"></iframe>
+            @for (step of [state]; track step) {
+              <iframe [src]="frameUrl" [class.three-ds-method]="state === 'method'" [class.three-ds-challenge]="state === 'challenge'"
+                [attr.aria-hidden]="state === 'method' ? 'true' : null" [attr.tabindex]="state === 'method' ? '-1' : null"
+                [title]="state === 'method' ? 'Verificación automática de tarjeta' : 'Verificación bancaria 3DS'"
+                sandbox="allow-forms allow-scripts allow-same-origin" (load)="onThreeDsFrameLoad($event)"></iframe>
+            }
           }
         }
 
