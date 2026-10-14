@@ -1784,3 +1784,22 @@ tipos/arquitectura/builds PASS. Chromium44 PASS. WebKit FAIL en challenge-loadin
 23 PASS/1 FAIL/20 no ejecutadas; no se oculta ni se modifica3DS por esa prueba.
 Resultados/límites y procedimiento seguro en el informe canónico. Solo simulador,
 PostgreSQL efímero y .env deshabilitado; no bases/productos reales.
+
+
+## Recuperación integral SaaS: resultado y presentación
+
+postgres-billing-recovery conserva el caso de cancelación perdida seguido de
+expirada con evidencia final, sin evidencia, programada, anterior u otro tenant.
+Añade status COMPLETED/BLOCKED y PENDING con prueba suficiente retenida por lock,
+sin eliminar operaciones ni ampliar permisos. Los tests de SubscriptionPage
+reproducen HTTP200 pendiente sin toast de éxito, bloqueo explícito, plan histórico
+y monto remoto sin periodicidad inferida. Matrices existentes conservan pago
+APPROVED + #8, negativas, idempotencia y límites contractuales.
+
+Usar PostgreSQL completo canónico y billing-local-e2e (Chromium, WebKit móvil)
+con proveedores simulados; nunca npm test backend contra una base persistente.
+test:build utiliza el ambiente seguro de compilación y sus omisiones se reportan.
+El E2E añade diagnóstico de etapa del iframe sin URLs/IDs/secretos y comprueba
+que el simulador conserve el estado terminal solicitado antes de evaluar la UI.
+No se cambia3DS para ocultar un fallo intermitente. Resultados finales separados
+en backend/docs/ALGOBACK_BILLING_FINAL.md, recuperación integral local.

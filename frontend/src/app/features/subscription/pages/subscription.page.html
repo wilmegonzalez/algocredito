@@ -49,14 +49,7 @@
       }
       <section class="current-plan">
         <div class="plan-copy">
-          <!--
-            Durante la prueba no es «tu plan»: es la prueba. Llamarla plan la
-            confundía con Emprendedor, que es otra cosa y cuesta dinero.
-          -->
-          <span class="eyebrow light">{{
-            subscription.status === 'TRIALING'
-              ? 'TU PERÍODO DE PRUEBA' : 'TU PLAN ACTUAL'
-          }}</span>
+          <span class="eyebrow light">{{ subscriptionHeading }}</span>
           <h2>{{ subscription.planName }}</h2>
           <p>{{ subscriptionCopy }}</p>
           <app-status-badge [value]="subscription.status" [label]="subscriptionStatusDisplay" />
@@ -64,14 +57,15 @@
         <div class="plan-price">
           @if (internalAccess) {
             <div class="amount"><strong>Acceso interno</strong></div>
+          } @else if (subscription.status === 'TRIALING') {
+            <div class="amount"><strong>Gratis</strong></div>
+          } @else if (algoBackBilling?.subscriptionLinked) {
+            <div class="amount"><strong>{{ historicalSubscription ? 'Suscripción anterior' : 'Facturación del plan' }}</strong></div>
+            <small>Consulta el importe informado y las condiciones de tu contratación.</small>
           } @else if (subscription.priceMonthly > 0) {
-            <div class="amount">
-              <strong>{{ money(contractedPrice, subscription.currency) }}</strong><span>{{ algoBackBilling?.cycle === 'anual' ? '/ año' : '/ mes' }}</span>
-            </div>
-            @if (subscription.priceYearly) {
-              <small>o {{ money(subscription.priceYearly) }} al año</small>
-            }
-            <small>{{ algoBackBilling ? 'Precio en USD + ITBIS 18%; cobro en DOP a la tasa del día' : 'Precio final' }}</small>
+            <div class="amount"><strong>{{ money(subscription.priceMonthly) }}</strong><span>/ mes</span></div>
+            @if (subscription.priceYearly) { <small>o {{ money(subscription.priceYearly) }} al año</small> }
+            <small>Precio del catálogo</small>
           } @else {
             <!-- La prueba no tiene precio, y un «US$ 0.00 / mes» la haría
                  parecer un plan gratuito permanente. -->
@@ -162,16 +156,17 @@
               (click)="refreshBillingState()">Actualizar estado</button>
           </div>
         }
-        @if (billing.billingDateStatus === 'OVERDUE') {
+        @if (billing.stateConfirmationPending) {
+          <section class="notice" role="status">
+            <strong>{{ billing.reconciliation?.status === 'BLOCKED' ? 'Confirmación pendiente de revisión' : 'Solicitud pendiente de confirmación' }}</strong>
+            <p>{{ reconciliationMessage }}</p>
+            @if (billing.reconciliation?.status === 'BLOCKED') { <small>Actualizar consulta la información disponible; no sustituye la confirmación que falta.</small> }
+          </section>
+        }
+        @if (billing.billingDateStatus === 'OVERDUE' && !historicalSubscription) {
           <section class="notice warning" role="status">
             <strong>Revisar fecha de facturación</strong>
             <p>La fecha de cobro informada ya pasó. Consulta el estado del pago antes de solicitar otro cobro.</p>
-          </section>
-        }
-        @if (billingAmountNeedsReview) {
-          <section class="notice" role="status">
-            <strong>Precio de tu contratación</strong>
-            <p>El importe contratado puede ser distinto del catálogo actual. Un cambio de plan requiere confirmar sus condiciones.</p>
           </section>
         }
         @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
@@ -250,7 +245,7 @@
               Emprendedor, y su tarjeta anunciaba 2 usuarios y 100 préstamos
               mientras el panel de arriba decía 1 y 5.
             -->
-            <div class="plan-title"><h3>{{ plan.name }}</h3>@if(plan.code === subscription.planCode){<span>PLAN ACTUAL</span>}</div>
+            <div class="plan-title"><h3>{{ plan.name }}</h3>@if(plan.code === subscription.planCode){<span>{{ historicalSubscription ? 'PLAN ANTERIOR' : 'PLAN ACTUAL' }}</span>}</div>
             <div class="price">
               <strong>{{ money(billingCycle === 'YEARLY' ? (plan.priceYearly ?? plan.priceMonthly) : plan.priceMonthly, plan.currency) }}</strong>
               @if (algoBackBilling) { <small>+ ITBIS</small> }
@@ -280,7 +275,7 @@
               [disabled]="billingBusy || plan.code === subscription.planCode || !canSelectPaidPlan"
               [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
               (click)="changePlan(plan)">
-              {{ plan.code === subscription.planCode ? 'Plan actual' : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
+              {{ plan.code === subscription.planCode ? (historicalSubscription ? 'Plan anterior' : 'Plan actual') : historicalSubscription ? 'Contratación no disponible' : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
             </button> }
           </article>
         }

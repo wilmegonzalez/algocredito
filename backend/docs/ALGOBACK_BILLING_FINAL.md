@@ -1121,3 +1121,168 @@ requiriendo contrato verificable de AlgoBack. No se interpreta READY operacional
 como autorización de esas acciones. No READY FOR PRODUCTION. Sin modificación
 de926, suscripciones/cobros/cancelaciones reales, datos persistentes, Financial
 Core, precios, versiones, migraciones, commit/push/tag/deploy.
+
+
+## Recuperación integral local: resultado de reconciliación y métodos de pago
+
+### A–C. Causa, resultado real y condiciones de resolución
+
+Entrada main/f191ebf limpia, producto1.3.30, baseline/schema del repositorio153.
+No se inspeccionó una base persistente ni producción. El JSON aportado es el
+resultado público de AlgoCrédito: HTTP200, STATE_CHANGE/RECONCILIATION_REQUIRED,
+expirada y FRESH. HTTP200 confirma que la consulta respondió, no que el comando
+terminó. FRESH describe la proyección, no la intención ni la resolución.
+pendingChange=null es coherente: se refiere a cambios de plan, no de estado.
+
+La etapa anterior ya recupera una cancelación final registrada después de la
+solicitud. Se preserva íntegramente. Un502 puede perder la respuesta de #5;
+la segunda solicitud409 protege contra repetir el comando incierto. El caso
+real no permite afirmar qué prueba existe en la base de926. EXPIRADA por sí
+sola no prueba CANCELADA; chargeable:true de #21 tampoco resuelve el comando.
+
+La intención debe acreditarse por solicitud auditada o fingerprint conocido.
+Se reutiliza #4 actual o la confirmación histórica final: SUBSCRIPTION_SYNCED
+más ENTITLEMENT_CONFIRMED correlacionado y snapshot inmutable, mismo tenant,
+vínculo, ID externo y timestamps posteriores al inicio de la operación. Prueba
+anterior, otro tenant, cancelación programada e intención desconocida no bastan.
+El original terminal se conserva y se anexa STATE_RECONCILED. No se reenvía #5,
+no se convierte expirada en cancelada y no se concede acceso ni cargo nuevo.
+
+### D. Corrección implementada
+
+El reconciliador y la presentación comparten el mismo lector de prueba. Billing
+amplía su DTO sin cambiar endpoints con reconciliation {status,reason}:
+
+| Resultado | Condición | Presentación |
+| --- | --- | --- |
+| COMPLETED / null | No queda confirmación operacional pendiente | Consulta actualizada; no prueba pago o autorización de tarjetas |
+| PENDING / REQUEST_CONFIRMATION_PENDING | Comando sin confirmación definitiva o resolución esperando lock | Solicitud pendiente; no repetir |
+| PENDING / PAYMENT_CONFIRMATION_PENDING | Operación inicial de cobro recuperable | Pago todavía por confirmar; sin alta/cobro nuevo |
+| BLOCKED / EVIDENCE_REQUIRED | STATE_CHANGE terminal incierto, proyección terminal fresca y prueba insuficiente | Revisión de confirmación necesaria; actualizar no garantiza resolución |
+
+El lector compartido evita clasificar una prueba suficiente retenida por un
+comando concurrente como evidencia ausente. El repositorio devuelve internamente
+la operación completa para verificar intención/correlación; el DTO público solo
+expone tipo/status y motivos acotados, sin IDs, payloads o fingerprints.
+La UI conserva compatibilidad con respuestas anteriores: stateConfirmationPending
+impide el toast de éxito aunque no venga reconciliation. No interpreta HTTP200
+como resolución. No agrega otra infraestructura de operaciones/auditoría.
+
+### E. Estados, fechas y precios
+
+Cancelada/expirada son históricos: encabezado, catálogo y botón dicen Plan
+anterior; otros planes no ofrecen una contratación no soportada. CANCELADA final
+no promete un corte futuro. EXPIRADA conserva su nombre y fecha original.
+Cancelada_pendiente conserva las reglas de pago y vigencia existentes.
+
+El monto remoto se presenta como Importe informado por facturación, separado
+del catálogo y sin inferir /año o /mes. No acredita cargo, liquidación o total
+anual. No se compara con el catálogo para anunciar un error sin conocer la
+semántica del campo. US$0.08/US$0.96 temporales no se corrigen ni se consideran
+un defecto; no se multiplican ni se cambian precios/monedas/registros.
+
+### F–I. Tarjetas, eliminación, nueva contratación y contratos
+
+| Operación | Fuente/garantía disponible | Estado local |
+| --- | --- | --- |
+| Método seleccionado y aptitud | #21 firmado con validación de tenant | Consulta independiente; no crea sesión de registro |
+| Lista completa | #13 necesita token #12 elegir_tarjeta | Conserva flujo en estados admitidos; terminales bloqueados por contrato insuficiente |
+| Agregar | Sesión autorizada y 3DS existente | Solo capacidades backend permitidas;409 no genera bucles |
+| Eliminar | ID de vínculo/obligaciones no acreditados para contratos vinculados | Rechazo backend antes de emitir token; no solo visual |
+| Predeterminada | #17 existente | No significa sustitución contractual |
+| Sustituir vinculada | Contrato por ID ausente | BLOCKED |
+| Nueva alta después de cancelada/expirada | Transición y conservación del contrato histórico no documentadas | BLOCKED; no se desvincula ni reutiliza el contrato artificialmente |
+
+Los permisos continúan separados. Sin pago APPROVED y su pago completado #8,
+no hay derechos pagados. Altas admitidas conservan Confirmar → #2 → #7 con clave
+durable → #4/#8 → acceso. No se reintenta un cobro incierto con otra clave.
+Una tarjeta histórica, una seleccionada apta y una lista verificada no son
+intercambiables. La UI explica la restricción terminal sin prometer que una
+actualización desbloqueará administración. No hay contratos nuevos inventados.
+
+### J. RED/GREEN y validaciones
+
+RED reproducido: HTTP200 pendiente mostraba toast de éxito; plan expirada decía
+PLAN ACTUAL; monto remoto anual se utilizaba como precio del período. Otra
+prueba reproduce la clasificación errónea de prueba suficiente bajo un lock
+como BLOCKED. GREEN exige mensajes correctos, mismo lector de evidencia y
+PENDING bajo concurrencia; la matriz conserva los negativos de evidencia.
+
+| Gate ejecutado sobre código final | Resultado |
+| --- | --- |
+| PostgreSQL focal |94 PASS,0 FAIL,0 SKIP |
+| PostgreSQL completo |986 PASS,0 FAIL,0 SKIP; incluye Financial E2E/P0 existentes |
+| Runtime no propietario Billing E2E |34 PASS por ejecución,0 FAIL/SKIP |
+| Backend completo test:build |987 PASS,0 FAIL,195 SKIP |
+| Arquitectura backend/migration integrity/web boundary |21 PASS,0 FAIL/SKIP |
+| Backend typecheck/build |PASS |
+| Frontend completo verify:full |1309 PASS; tipos app/spec, arquitectura, entitlements y producción PASS |
+| Billing E2E Chromium final |44 PASS,0 FAIL; proveedor simulado |
+| Billing E2E WebKit móvil final |44 PASS,0 FAIL; proveedor simulado |
+| git diff --check |PASS |
+
+Las195 omisiones backend son194 raíces PostgreSQL condicionales (ejecutadas
+aparte) y un caso Dart porque el cliente móvil no está en este checkout. No
+se contabilizan como PASS. El primer PostgreSQL global en fase RED detectó la
+clasificación incorrecta de prueba suficiente bajo lock; la ejecución final
+posterior al cambio es la evidencia GREEN indicada. No se reducen assertions.
+
+Navegador: primer diagnóstico WebKit pasó Challenge/cancelada, pero falló en
+suspendida: la pantalla conservó Cancelada (39 PASS,1 FAIL,4 no ejecutadas).
+Repetición con comprobación de que el simulador conserva el estado inyectado:
+44 PASS. Es intermitente; no se demostró una causa bancaria o del producto.
+La hipótesis de carrera entre escritores del simulador no se considera probada.
+El diagnóstico de challenge registra solo etapas, sin URLs/IDs/secretos.
+No se cambia3DS ni se relajan pruebas. Se preserva el fallo anterior como límite
+hasta aislarlo consistentemente; una repetición GREEN no lo borra.
+
+### K–L. Alcance, riesgos y dependencias
+
+| Archivo modificado | Cambio |
+| --- | --- |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.service.ts | Lector canónico de prueba compartido y resultado explícito |
+| backend/src/modules/subscriptions/algoback/algoback-provisioning.repository.ts | Datos internos de intención/correlación para el lector |
+| backend/test/postgres-billing-recovery.test.ts | Resultado y prueba suficiente esperando lock; negativos preservados |
+| frontend/src/app/features/subscription/models/subscription.models.ts | DTO opcional compatible |
+| frontend/src/app/features/subscription/pages/subscription.page.ts | Toast según resultado, plan histórico y monto informado |
+| frontend/src/app/features/subscription/pages/subscription.page.html | Estados, acciones e información coherentes |
+| frontend/src/app/features/subscription/pages/subscription.page.spec.ts | RED/GREEN de HTTP200, bloqueo e importe/plan histórico |
+| frontend/src/app/features/subscription/components/algoback-payment-methods.component.ts | Explicación de capacidades pendientes/terminales |
+| frontend/e2e/billing/billing.e2e.ts | Diagnóstico acotado y validación del estado del simulador |
+| backend/docs/ALGOBACK_BILLING_FINAL.md | Informe y recuperación propuesta |
+| docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/INVARIANTS.md | Contrato compatible y reglas permanentes |
+| docs/PROJECT_STATE.md, docs/TESTING.md | Evidencia local y límites |
+
+Comparación contra entrada:0 cambios en archivos de fuente/tests clasificados
+FINANCIAL_CORE_PROTECTED/FINANCIAL_CORE_TEST_PROTECTED; database/, versiones,
+lockfiles y permisos sin modificaciones. HEAD permanece f191ebf.
+Financial Core: PROTECTED. Financial semantics modified: NO. No cambia 3DS, permisos,
+contratos externos, Financial Core, schema, precios ni bases persistentes.
+
+La consulta completa terminal, vinculación/sustitución por ID, obligaciones por
+tarjeta y nueva contratación posterior siguen BLOCKED por contrato externo.
+Actualizar no fabrica confirmaciones ni prueba autenticidad de un panel humano.
+Una prueba con proveedor simulado no valida un banco, Safari real o producción.
+
+### M. Recuperación propuesta para926 — no ejecutada
+
+1. Un operador autorizado revisa de forma privada intención/operación original,
+   correlación, IDs, snapshots y auditoría posterior. No se publican identificadores
+   adicionales ni se borran registros.
+2. Tras integrar el cambio autorizado, utilizar la consulta/reconcile existente.
+   Si la prueba canónica coincide, resolver auditadamente conservando expirada y
+   los bloqueos comerciales/pago pertinentes. Si falta, mantener BLOCKED.
+3. No cobrar, cancelar de nuevo, borrar tarjetas ni crear otra alta para probar.
+   No modificar fechas, flags, fingerprints o estados manualmente.
+4. No existe un endpoint actual para aceptar prueba externa excepcional de
+   cancelación. El enlace administrativo existente no acredita esa resolución.
+   Un procedimiento futuro requiere contrato verificable y autorización específica:
+   evidencia auténtica preservada con procedencia/integridad, tenant/vínculo/ID,
+   intención y tiempo; revisión independiente, permiso administrativo acotado,
+   actor/motivo/auditoría y exclusión mutua. Debe anexar resolución específica,
+   nunca simular #4/snapshot ni habilitar pago, borrado o nueva contratación.
+   Este diseño no se implementa ni ejecuta en esta tarea.
+
+Veredicto de alcance: PARTIALLY COMPLETED. Implementación/pruebas locales se
+separan de contratos externos BLOCKED y validación productiva pendiente.
+No READY FOR PRODUCTION, commit, push, tag o deploy.

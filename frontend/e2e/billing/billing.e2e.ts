@@ -340,6 +340,13 @@ test('3DS UX: Challenge lento permanece visible, accesible e interactivo', async
     expect((await page.locator('.payment-modal').boundingBox())!.height).toBe(reservedHeight);
     await capturePaymentState('challenge-interactive');
     expect(read().cards).toHaveLength(0); // Interaction/load is never approval.
+  } catch(error) {
+    // Only stage metadata, never session IDs, URLs, headers or card data.
+    console.log('Held challenge diagnostic',JSON.stringify({frames:page.frames().map(frame=>{
+      const url=frame.url();return url==='about:blank'?'blank':url.includes('/pagos-3ds/method/')?'method'
+        :url.includes('/pagos-3ds/challenge/')?'challenge':'other';
+    }),loadingCount:await page.locator('.challenge-loading').count()}));
+    throw error;
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
   await close(); await expect(page.locator('iframe')).toHaveCount(0);
   update({ threeDs: undefined });
@@ -550,6 +557,7 @@ for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
   test(`K/L/M: ${estado} no ofrece cancelar ni elegir; respeta modo consulta`, async () => {
     const mutationCount=read().records.filter(item=>item.method==='POST').length;
     update({ subscription: { ...read().subscription!, estado } }); await billing();
+    expect(read().subscription?.estado,'Simulator must retain the injected authoritative state').toBe(estado);
     await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
     await expect(page.getByText('Tu espacio está en modo de solo consulta')).toBeVisible();
     for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();

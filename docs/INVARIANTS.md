@@ -677,3 +677,11 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
   unida a #4/snapshot por correlación, tenant, vínculo e ID remoto, permite
   resolver el comando pendiente. No se reutiliza una cancelación programada o
   anterior, ni evidencia ajena. Se preservan expirada y el bloqueo de pago.
+
+
+- HTTP200 de reconcile no acredita resolución. PENDING/BLOCKED nunca producen
+  confirmación visual de operación completada. Prueba suficiente bajo lock no
+  se clasifica como ausente; el diagnóstico usa el lector canónico.
+- Resolver un comando SaaS no habilita automáticamente acceso, cargos,
+  eliminación de tarjetas ni nueva contratación terminal. El monto informado
+  por el proveedor no se rotula total anual sin semántica acreditada.

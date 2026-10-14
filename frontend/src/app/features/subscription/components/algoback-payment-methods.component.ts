@@ -118,7 +118,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   get canDeleteCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canDelete??!this.billing.subscriptionLinked);}
   get canSetDefault():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canMakeDefault??this.canListCards);}
   get cardRestrictionMessage():string {
-    return 'No es posible gestionar tus tarjetas mientras se confirma la autorización de tu suscripción. Puedes actualizar el estado de facturación.';
+    if(this.billing.reconciliation?.status==='BLOCKED') return 'La gestión de tarjetas requiere revisar la confirmación de tu solicitud anterior. La tarjeta informada para cobro no autoriza cambios.';
+    if(this.billing.stateConfirmationPending) return 'La gestión de tarjetas está protegida mientras se confirma tu solicitud. No necesitas repetirla.';
+    if(['cancelada','expirada'].includes(this.billing.state??'')) return 'La consulta completa y los cambios de tarjetas no están disponibles para esta suscripción finalizada. La información histórica no confirma tarjetas disponibles.';
+    return 'No pudimos confirmar la autorización para gestionar tus tarjetas. Puedes actualizar el estado de facturación.';
   }
 
   async open(): Promise<void> {

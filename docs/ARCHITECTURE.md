@@ -582,3 +582,15 @@ La resolución auditada conserva el original RECONCILIATION_REQUIRED y no altera
 pagos/entitlements de pago. Billing añade pendingOperation {type,status} o null
 para distinguir STATE_CHANGE de PLAN_CHANGE: pendingChange describe solo el
 plan. No se publican UUIDs de operación, sesiones, fingerprints ni payloads.
+
+
+### Resultado explícito de reconciliación SaaS
+
+Billing y reconcile añaden reconciliation {status: COMPLETED|PENDING|BLOCKED,
+reason: null|REQUEST_CONFIRMATION_PENDING|PAYMENT_CONFIRMATION_PENDING|EVIDENCE_REQUIRED}.
+El lector de prueba de intención/confirmación se comparte con la resolución
+canónica. Una prueba suficiente esperando lock conserva PENDING; una operación
+STATE_CHANGE incierta ante estado terminal fresco sin prueba queda BLOCKED.
+HTTP200, FRESH y tarjeta apta no equivalen a resolución ni a permiso monetario.
+El DTO no expone la operación interna completa. UI identifica planes históricos
+y separa monto informado de precio del período sin alterar datos financieros.

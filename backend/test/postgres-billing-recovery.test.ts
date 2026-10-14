@@ -63,6 +63,8 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'cancelar',reason:'Cancelación solicitada por el propietario.'}),
         (e:{code?:string})=>e.code==='ALGOBACK_RECONCILIATION_REQUIRED');
       assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      const pending=await f.service.billing(f.tenant,undefined,false);
+      assert.deepEqual(pending.reconciliation,{status:'PENDING',reason:'REQUEST_CONFIRMATION_PENDING'});
       f.setVisible(true);await f.service.syncSubscription(f.tenant);
       const operations=await withTenant(f.tenant,sql=>sql.query("SELECT status FROM algoback_operations WHERE tenant_id=$1 AND command='CHANGE_SUBSCRIPTION_STATE'",[f.tenant]));
       assert.deepEqual(operations.rows,[{status:'RECONCILIATION_REQUIRED'}],'Original outcome remains immutable');
@@ -92,7 +94,14 @@ test('billing recovery: historical authorization, unknown cancellation and card 
         // #4 confirms cancellation while a live command still owns the lock.
         // The immutable snapshot/audit must remain usable on a later read.
         if(evidence==='scheduled')f.setState('cancelada_pendiente');
-        await operations.algobackRepository.withOperationLock(f.tenant,'subscription-command',()=>f.service.syncSubscription(f.tenant));
+        await operations.algobackRepository.withOperationLock(f.tenant,'subscription-command',async()=>{
+          await f.service.syncSubscription(f.tenant);
+          if(observedCancellation) {
+            const held=await f.service.billing(f.tenant,undefined,false);
+            assert.deepEqual(held.reconciliation,{status:'PENDING',reason:'REQUEST_CONFIRMATION_PENDING'},
+              'Sufficient proof held by an active command is pending, not evidence-blocked');
+          }
+        });
       }
       if(evidence==='other-tenant'){const other=await fixture();other.setState('cancelada');await other.service.syncSubscription(other.tenant);}
       f.setState('expirada');await f.service.syncSubscription(f.tenant);
@@ -101,6 +110,9 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       assert.equal(billing.stateConfirmationPending,!observedCancellation);
       assert.equal(billing.provisioningStatus,observedCancellation?'READY':'RECONCILIATION_REQUIRED');
       assert.equal(billing.pendingChange,null);
+      assert.ok('reconciliation' in billing);
+      assert.deepEqual(billing.reconciliation,observedCancellation?{status:'COMPLETED',reason:null}
+        :{status:'BLOCKED',reason:'EVIDENCE_REQUIRED'});
       assert.deepEqual(billing.pendingOperation,observedCancellation?null:{type:'STATE_CHANGE',status:'RECONCILIATION_REQUIRED'});
       assert.equal(billing.initialPayment,'PENDING');assert.equal(billing.canChargeNow,false);
       assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);

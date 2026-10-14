@@ -776,6 +776,40 @@ describe('critical billing consent and frozen selection',()=>{
     const session=spyOn(TestBed.inject(SubscriptionApiService),'paymentSession');
     fixture.componentInstance.load();await fixture.whenStable();expect(session).not.toHaveBeenCalled();
   });
+  it('HTTP 200 with an unresolved command never reports reconciliation success',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),{
+      ...FACTURACION,state:'expirada',stateConfirmationPending:true,
+      pendingOperation:{type:'STATE_CHANGE',status:'RECONCILIATION_REQUIRED'}});
+    await fixture.whenStable();
+    const api=TestBed.inject(SubscriptionApiService);
+    spyOn(api,'reconcileAlgoBackBilling').and.returnValue(of({...FACTURACION,state:'expirada',stateConfirmationPending:true}));
+    const toast=TestBed.inject(ToastService),success=spyOn(toast,'success'),info=spyOn(toast,'info');
+    fixture.componentInstance.refreshBillingState();await fixture.whenStable();
+    expect(success).not.toHaveBeenCalled();expect(info).toHaveBeenCalled();
+  });
+  it('an evidence-blocked reconciliation explains the limitation and never reports success',async()=>{
+    const blocked={...FACTURACION,state:'expirada' as const,stateConfirmationPending:true,
+      reconciliation:{status:'BLOCKED' as const,reason:'EVIDENCE_REQUIRED' as const}};
+    const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),blocked);await fixture.whenStable();
+    spyOn(TestBed.inject(SubscriptionApiService),'reconcileAlgoBackBilling').and.returnValue(of(blocked));
+    const toast=TestBed.inject(ToastService),success=spyOn(toast,'success'),info=spyOn(toast,'info');
+    fixture.componentInstance.refreshBillingState();await fixture.whenStable();fixture.detectChanges();
+    expect(success).not.toHaveBeenCalled();expect(info).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Confirmación pendiente de revisión');
+    expect(fixture.nativeElement.textContent).toContain('no sustituye la confirmación que falta');
+  });
+  it('expired contracts are historical and a remote amount does not establish an annual price',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),{
+      ...FACTURACION,state:'expirada',cycle:'anual',amount:0.08});
+    await fixture.whenStable();fixture.detectChanges();
+    const element=fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.plan-copy')!.textContent).toContain('PLAN ANTERIOR');
+    expect(element.querySelector('.plan-copy')!.textContent).not.toContain('necesita reactivación');
+    expect(element.textContent).not.toContain('PLAN ACTUAL');
+    expect(element.textContent).not.toContain('Cambiar de plan');
+    expect(element.querySelector('.plan-price .amount')!.textContent).not.toContain('0.08');
+    expect(element.textContent).toContain('Importe informado por facturación');
+  });
   it('offers explicit read-only recovery without replaying cancellation or opening a card session',async()=>{
     const fixture=montar(suscripcion(),{...FACTURACION,stateConfirmationPending:true});await fixture.whenStable();
     const api=TestBed.inject(SubscriptionApiService);

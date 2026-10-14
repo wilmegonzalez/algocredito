@@ -109,7 +109,8 @@ export class SubscriptionPage implements OnInit {
     const billing = this.algoBackBilling;
     if (!this.canManageSubscription) return 'No tienes permisos para administrar la suscripción.';
     if(billing?.state==='cancelada') return 'Tu suscripción fue cancelada. La contratación de otro plan requiere confirmar las condiciones disponibles.';
-    if(billing?.stateConfirmationPending) return 'Estamos confirmando tu solicitud. No necesitas repetirla.';
+    if(billing?.state==='expirada') return 'Tu suscripción anterior finalizó. Una nueva contratación requiere confirmar las condiciones disponibles.';
+    if(billing?.stateConfirmationPending) return 'La contratación está protegida hasta confirmar la solicitud anterior.';
     if (billing?.initialPayment === 'PENDING') return 'Estamos confirmando el pago. No repitas la contratación; puedes actualizar su estado.';
     if (billing?.initialPayment === 'DECLINED') return 'El cobro inicial fue rechazado. La suscripción no habilita acceso de pago.';
     if (billing?.subscriptionLinked) return 'Para cambiar de plan necesitamos confirmar previamente los importes y las condiciones de facturación.';
@@ -507,7 +508,8 @@ export class SubscriptionPage implements OnInit {
       this.cdr.detectChanges();
     })).subscribe({
       next: result => {
-        if('confirmationPending' in result && result.confirmationPending===true) this.toast.info('Estamos confirmando tu solicitud. No necesitas repetirla.');
+        if(result.authority==='ALGOBACK' && result.reconciliation?.status==='BLOCKED') this.toast.info('Necesitamos confirmar la solicitud anterior antes de permitir nuevos cambios. No necesitas repetirla.');
+        else if((result.authority==='ALGOBACK' && (result.stateConfirmationPending || result.reconciliation?.status==='PENDING')) || ('confirmationPending' in result && result.confirmationPending===true)) this.toast.info('Estamos confirmando tu solicitud. No necesitas repetirla.');
         else this.toast.success(result.state==='cancelada'?'Tu suscripción fue cancelada.':success);
         this.load();
       },
@@ -516,16 +518,20 @@ export class SubscriptionPage implements OnInit {
     });
   }
 
-  get contractedPrice():number {
-    return this.algoBackBilling?.amount ?? (this.algoBackBilling?.cycle==='anual'
-      ?this.subscription?.priceYearly??this.subscription?.priceMonthly??0:this.subscription?.priceMonthly??0);
+  get historicalSubscription():boolean {
+    return ['cancelada','expirada'].includes(this.algoBackBilling?.state??'')
+      || ['CANCELLED','EXPIRED'].includes(this.subscription?.status??'');
   }
 
-  get billingAmountNeedsReview(): boolean {
-    const billing=this.algoBackBilling, subscription=this.subscription;
-    if(this.internalAccess || !billing?.subscriptionLinked || billing.amount==null || !subscription) return false;
-    const base=billing.cycle==='anual'?subscription.priceYearly:subscription.priceMonthly;
-    return base!==null && billing.amount!==base;
+  get subscriptionHeading():string {
+    return this.historicalSubscription?'PLAN ANTERIOR'
+      :this.subscription?.status==='TRIALING'?'TU PERÍODO DE PRUEBA':'TU PLAN ACTUAL';
+  }
+
+  get reconciliationMessage():string {
+    if(this.algoBackBilling?.reconciliation?.status==='BLOCKED')
+      return 'No pudimos confirmar el resultado de la solicitud anterior con la información disponible. Se necesita revisar su confirmación. No necesitas repetirla.';
+    return 'Estamos confirmando tu solicitud. No necesitas repetirla.';
   }
 
   get billingFacts(): { label: string; value: string; hint?: string }[] {
@@ -542,7 +548,7 @@ export class SubscriptionPage implements OnInit {
     }
     if (billing?.nextBillingOn) {
       facts.push({
-        label: billing.state==='cancelada'?'Fecha histórica de facturación'
+        label: this.historicalSubscription?'Fecha histórica de facturación'
           :billing.state === 'cancelada_pendiente' && billing.billingDateStatus==='OVERDUE'?'Fecha de corte informada'
           :billing.state === 'cancelada_pendiente' ? 'Acceso hasta'
           : billing.billingDateStatus === 'OVERDUE' ? 'Fecha de cobro vencida' : 'Próximo cobro',
@@ -559,7 +565,7 @@ export class SubscriptionPage implements OnInit {
     }
     if (billing?.amount != null) {
       facts.push({label: 'Importe informado por facturación', value: money(billing.amount, billing.currency ?? 'USD'),
-        hint: 'No acredita un cargo ni su liquidación.'});
+        hint: 'No acredita un cargo ni su liquidación. Tampoco confirma el total anual.'});
     }
     if (billing?.cycle) {
       facts.push({
@@ -580,7 +586,7 @@ export class SubscriptionPage implements OnInit {
     const billing = this.algoBackBilling;
     if(this.internalAccess && !subscription.canWrite)return 'Acceso interno inactivo';
     if(billing?.state==='cancelada') return 'Tu suscripción fue cancelada.';
-    if(billing?.stateConfirmationPending) return 'Estamos confirmando tu solicitud. No necesitas repetirla.';
+    if(billing?.state==='expirada') return 'Tu suscripción anterior finalizó.';
     if (billing?.state === 'cancelada_pendiente') {
       if(!subscription.canWrite || billing.billingDateStatus==='OVERDUE') return 'La solicitud de cancelación está confirmada. El acceso de pago no está vigente; falta confirmar su finalización.';
       return `La cancelación está programada. El acceso se conserva hasta el ${this.formatDate(billing.nextBillingOn ?? null)}.`;

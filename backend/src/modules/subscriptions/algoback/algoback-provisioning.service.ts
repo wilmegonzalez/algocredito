@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import { config } from '../../../core/config/environment.js';
 import { AlgoBackClient } from './algoback.client.js';
@@ -770,6 +771,18 @@ export class AlgoBackProvisioningService {
     const pending=link && await persistence.provisioningRepository.withTenant(tenantId,sql=>persistence.unresolvedSubscriptionCommand(sql,{tenantId,subscriptionLinkId:link!.id}));
     const stateConfirmationPending=Boolean(pending) || Boolean(link?.lastStage?.startsWith('STATE_') && link.lastStage.endsWith('_PENDING'));
     const pendingOperation=pending?{type:pending.command==='CHANGE_SUBSCRIPTION_STATE'?'STATE_CHANGE' as const:'PLAN_CHANGE' as const,status:pending.status}:null;
+    // This describes outstanding confirmation, not payment/access or card permission.
+    // A terminal state cannot prove an unknown intent or a lost cancellation.
+    const evidenceRequired=Boolean(pending?.command==='CHANGE_SUBSCRIPTION_STATE'
+      && pending.status==='RECONCILIATION_REQUIRED' && freshness==='FRESH'
+      && ['cancelada','expirada'].includes(link?.externalStatus??'')
+      && !await persistence.provisioningRepository.withTenant(tenantId,sql=>
+        this.stateCommandConfirmation(sql,tenantId,link!,pending,link!.externalStatus!)));
+    const reconciliation=evidenceRequired
+      ? {status:'BLOCKED' as const,reason:'EVIDENCE_REQUIRED' as const}
+      : stateConfirmationPending || recoverable || link?.provisioningStatus==='RECONCILIATION_REQUIRED'
+        ? {status:'PENDING' as const,reason:recoverable?'PAYMENT_CONFIRMATION_PENDING' as const:'REQUEST_CONFIRMATION_PENDING' as const}
+        : {status:'COMPLETED' as const,reason:null};
     const registrationTrial=!link?.externalSubscriptionId && await tenantInRegistrationTrial(tenantId);
     // A legitimate registration trial may need its existing tenant-provisioning
     // flow before requesting the read token. A cancelled historical link never does.
@@ -782,7 +795,7 @@ export class AlgoBackProvisioningService {
       canDelete:listAllowed&&!link?.externalSubscriptionId,canMakeDefault:listAllowed};
     return link?{
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
-      subscriptionLinked:Boolean(link.externalSubscriptionId),stateConfirmationPending,pendingOperation,paymentMethodActions,
+      subscriptionLinked:Boolean(link.externalSubscriptionId),stateConfirmationPending,pendingOperation,reconciliation,paymentMethodActions,
       state:link.externalStatus,plan:link.requestedPlan,cycle:link.requestedCycle,
       billingMode:subscriptionBillingMode(link.requestedPlan),
       initialPayment:await persistence.provisioningRepository.withTenant(tenantId,sql=>persistence.initialPaymentState(sql,tenantId)),
@@ -800,7 +813,7 @@ export class AlgoBackProvisioningService {
         && link.externalStatus==='activa' && link.maskedRecurringCard && chargeStatus
         && chargeStatus.lastPaymentStatus!=='completado' && chargeStatus.lastPaymentStatus!=='pendiente'))
     }:{authority:'ALGOBACK' as const,provisioningStatus:target?.provisioningStatus ?? 'PENDING',
-      subscriptionLinked:false,freshness:'ABSENT' as const,paymentMethodActions,stateConfirmationPending,pendingOperation,
+      subscriptionLinked:false,freshness:'ABSENT' as const,paymentMethodActions,stateConfirmationPending,pendingOperation,reconciliation,
       ...(paymentMethodCheck?{paymentMethodCheck}:{}),...(selectedPaymentMethod?{selectedPaymentMethod}:{})};
   }
 
@@ -858,6 +871,56 @@ export class AlgoBackProvisioningService {
       :state===(action==='activar'?'activa':'suspendida');
   }
 
+  /** Shared proof reader: presentation must not call a live lock an evidence failure. */
+  private async stateCommandConfirmation(sql:PoolClient,tenantId:string,
+    link:persistence.SubscriptionLinkRow,operation:import('./algoback.types.js').OperationRow,state:string) {
+    const audit=await sql.query<{action:StateAction}>(
+      `SELECT metadata->>'requestedAction' AS action FROM audit_logs
+       WHERE tenant_id=$1 AND action='ALGOBACK_STATE_REQUESTED' AND request_id=$2
+         AND metadata->>'operationId'=$3 LIMIT 1`,[tenantId,operation.correlation_id,operation.id]);
+    let action=audit.rows[0]?.action;
+    if(!['cancelar','activar','suspender'].includes(action??'')) action=undefined;
+    // Historical standard web payloads can be proved by their immutable
+    // fingerprint. An unknown/custom reason is never guessed.
+    if(!action) {
+      for(const candidate of ['cancelar','activar','suspender'] as const) {
+        const reason=candidate==='cancelar'?'Cancelación solicitada por el propietario.'
+          :candidate==='activar'?'Reactivación solicitada por el propietario.':null;
+        for(const body of [{accion:candidate},...(reason?[{accion:candidate,motivo:reason}]:[])]) {
+          if(fingerprint({tenantId,command:'CHANGE_SUBSCRIPTION_STATE',target:link.externalSubscriptionId!,body})===operation.fingerprint) action=candidate;
+        }
+      }
+    }
+    if(!action) return null;
+    let priorConfirmation:{id:string}|undefined;
+    if(action==='cancelar' && state==='expirada') {
+      // Expiry is not cancellation. Reuse a verified #4 observation
+      // missed under a live lock, tied to its immutable entitlement,
+      // exact tenant/link/external ID and a time after this request.
+      const evidence=await sql.query<{id:string}>(
+        `SELECT confirmed.id FROM audit_logs confirmed
+         JOIN audit_logs entitlement ON entitlement.tenant_id=confirmed.tenant_id
+           AND entitlement.request_id=confirmed.request_id
+           AND entitlement.action='ALGOBACK_ENTITLEMENT_CONFIRMED'
+         JOIN subscription_entitlement_snapshots snapshot
+           ON snapshot.tenant_id=entitlement.tenant_id AND snapshot.id=entitlement.entity_id
+         JOIN algoback_operations operation ON operation.tenant_id=confirmed.tenant_id AND operation.id=$2
+         WHERE confirmed.tenant_id=$1 AND confirmed.action='ALGOBACK_SUBSCRIPTION_SYNCED'
+           AND confirmed.entity_type='algoback_subscription' AND confirmed.metadata->>'state'='cancelada'
+           AND entitlement.entity_type='subscription_entitlement'
+           AND entitlement.metadata->>'externalStatus'='cancelada'
+           AND entitlement.metadata->>'externalSubscriptionId'=$3
+           AND snapshot.subscription_link_id=operation.subscription_link_id
+           AND snapshot.external_status='cancelada'
+           AND confirmed.created_at>=COALESCE(operation.started_at,operation.created_at)
+           AND entitlement.created_at>=COALESCE(operation.started_at,operation.created_at)
+         ORDER BY confirmed.created_at DESC LIMIT 1`,[tenantId,operation.id,link.externalSubscriptionId]);
+      priorConfirmation=evidence.rows[0];
+    }
+    if(!this.stateMatchesAction(action,state) && !priorConfirmation) return null;
+    return {action,priorConfirmation};
+  }
+
   /** Resolve only a proved intent against a validated #4, never replay #5. */
   private async reconcileStateCommands(tenantId:string,link:persistence.SubscriptionLinkRow,state:string,correlationId:string) {
     try {
@@ -872,50 +935,9 @@ export class AlgoBackProvisioningService {
              FOR UPDATE`,[tenantId,link.id]);
           let resolved=false;
           for(const operation of pending.rows) {
-            const audit=await sql.query<{action:StateAction}>(
-              `SELECT metadata->>'requestedAction' AS action FROM audit_logs
-               WHERE tenant_id=$1 AND action='ALGOBACK_STATE_REQUESTED' AND request_id=$2
-                 AND metadata->>'operationId'=$3 LIMIT 1`,[tenantId,operation.correlation_id,operation.id]);
-            let action=audit.rows[0]?.action;
-            if(!['cancelar','activar','suspender'].includes(action??'')) action=undefined;
-            // Historical standard web payloads can be proved by their immutable
-            // fingerprint. An unknown/custom reason is never guessed.
-            if(!action) {
-              for(const candidate of ['cancelar','activar','suspender'] as const) {
-                const reason=candidate==='cancelar'?'Cancelación solicitada por el propietario.'
-                  :candidate==='activar'?'Reactivación solicitada por el propietario.':null;
-                for(const body of [{accion:candidate},...(reason?[{accion:candidate,motivo:reason}]:[])]) {
-                  if(fingerprint({tenantId,command:'CHANGE_SUBSCRIPTION_STATE',target:link.externalSubscriptionId!,body})===operation.fingerprint) action=candidate;
-                }
-              }
-            }
-            if(!action) continue;
-            let priorConfirmation:{id:string}|undefined;
-            if(action==='cancelar' && state==='expirada') {
-              // Expiry is not cancellation. Reuse a verified #4 observation
-              // missed under a live lock, tied to its immutable entitlement,
-              // exact tenant/link/external ID and a time after this request.
-              const evidence=await sql.query<{id:string}>(
-                `SELECT confirmed.id FROM audit_logs confirmed
-                 JOIN audit_logs entitlement ON entitlement.tenant_id=confirmed.tenant_id
-                   AND entitlement.request_id=confirmed.request_id
-                   AND entitlement.action='ALGOBACK_ENTITLEMENT_CONFIRMED'
-                 JOIN subscription_entitlement_snapshots snapshot
-                   ON snapshot.tenant_id=entitlement.tenant_id AND snapshot.id=entitlement.entity_id
-                 JOIN algoback_operations operation ON operation.tenant_id=confirmed.tenant_id AND operation.id=$2
-                 WHERE confirmed.tenant_id=$1 AND confirmed.action='ALGOBACK_SUBSCRIPTION_SYNCED'
-                   AND confirmed.entity_type='algoback_subscription' AND confirmed.metadata->>'state'='cancelada'
-                   AND entitlement.entity_type='subscription_entitlement'
-                   AND entitlement.metadata->>'externalStatus'='cancelada'
-                   AND entitlement.metadata->>'externalSubscriptionId'=$3
-                   AND snapshot.subscription_link_id=operation.subscription_link_id
-                   AND snapshot.external_status='cancelada'
-                   AND confirmed.created_at>=COALESCE(operation.started_at,operation.created_at)
-                   AND entitlement.created_at>=COALESCE(operation.started_at,operation.created_at)
-                 ORDER BY confirmed.created_at DESC LIMIT 1`,[tenantId,operation.id,link.externalSubscriptionId]);
-              priorConfirmation=evidence.rows[0];
-            }
-            if(!this.stateMatchesAction(action,state) && !priorConfirmation) continue;
+            const proof=await this.stateCommandConfirmation(sql,tenantId,link,operation,state);
+            if(!proof) continue;
+            const {action,priorConfirmation}=proof;
             // Migration 106 makes RECONCILIATION_REQUIRED immutable. Preserve
             // it and append authoritative resolution evidence in the canonical audit.
             if(operation.status!=='RECONCILIATION_REQUIRED') await operations.finishOperation(sql,operation,'SUCCEEDED');

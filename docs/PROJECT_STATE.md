@@ -2,6 +2,31 @@
 
 **Última actualización: 2026-10-13**
 
+## Recuperación integral SaaS local — parcial
+
+Entrada limpia main/f191ebf; producto detectado1.3.30/schema153. Preservada la
+resolución previa por prueba final posterior a la solicitud. Billing/reconcile
+ahora distinguen COMPLETED/PENDING/BLOCKED con motivos acotados usando el mismo
+lector de intención/confirmación; prueba suficiente esperando lock queda PENDING.
+HTTP200 pendiente ya no muestra éxito. Cancelada/expirada se presentan como plan
+anterior; monto remoto queda como importe informado sin inferir total anual ni
+cambiar precios temporales. La gestión de tarjetas explica restricciones sin
+prometer que actualizar elimine un bloqueo contractual.
+
+Evidencia final: focal94 PASS, PostgreSQL completo986 PASS sin FAIL/SKIP;
+backend987 PASS/195 omisiones explicadas; frontend1309 PASS con tipos,
+arquitectura y builds PASS; contratos21 PASS; Chromium44 PASS y WebKit móvil final44 PASS. Diagnóstico previo WebKit39 PASS/1 FAIL/4 no ejecutadas
+(suspendida conservaba Cancelada); repetición44 PASS. Fallo intermitente sin
+causa confirmada, no ocultado y sin modificar3DS.
+
+Lista completa terminal, sustitución/vínculo por ID, obligaciones por tarjeta y
+nueva contratación posterior siguen BLOCKED por contrato externo. No se afirma
+resolución productiva de926: propuesta privada/administrativa documentada, sin
+ejecutarla ni fabricar prueba. Sin evidencia suficiente el bloqueo se conserva.
+Financial Core, schema, precios, permisos y bases persistentes intactos.
+Informe canónico: backend/docs/ALGOBACK_BILLING_FINAL.md, recuperación integral
+local. PARTIALLY COMPLETED; no READY FOR PRODUCTION ni commit/push/tag/deploy.
+
 ## Reconciliación pendiente tras cancelación/expiración — parcial
 
 Entrada limpia main/4408c66; producto detectado1.3.29/schema153. Reproducido:
@@ -542,7 +567,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.30**.
+- Producto / objetivo estable: **1.3.31**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

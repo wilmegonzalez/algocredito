@@ -1210,3 +1210,15 @@ Se conserva el estado remoto actual y la operación terminal original; la
 resolución se anexa al audit canónico con referencia al comprobante. Resolver
 el comando no concede acceso pagado, sesiones de tarjetas ni nueva contratación.
 Esas acciones siguen sujetas a estado, pago y contrato del proveedor.
+
+
+## Presentación de recuperación SaaS con evidencia insuficiente
+
+La consulta exitosa y la resolución son hechos distintos. Se informa resultado
+COMPLETED/PENDING/BLOCKED usando el lector de prueba existente; falta de evidencia
+no se resuelve con un flag, un estado EXPIRADA o una tarjeta apta. El mismo lector
+mantiene PENDING si la prueba existe pero el lock impide finalizar todavía.
+Actualizar estado no promete resolver excepciones históricas. El importe #4 se
+muestra como informado sin inferir periodicidad/precio anual ni modificar precios
+temporales. Una recuperación administrativa externa requiere diseño/autorización
+específicos; no se implementa un bypass del reconciliador.

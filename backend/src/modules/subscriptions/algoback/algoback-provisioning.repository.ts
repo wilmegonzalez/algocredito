@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { repository } from '../../../core/database/repository.js';
 import type { AlgoBackResponse } from './algoback.schemas.js';
-import type { RequestOperation } from './algoback.types.js';
+import type { RequestOperation, OperationRow } from './algoback.types.js';
 import { AlgoBackError } from './algoback.errors.js';
 import type { ExternalPlanCode } from './algoback-catalog.types.js';
 import { isCustomerSelectablePlan, subscriptionBillingMode } from '../plan-catalog.contract.js';
@@ -378,9 +378,9 @@ export async function markPendingCommand(client:PoolClient,input:{
 
 export async function unresolvedSubscriptionCommand(client:PoolClient,input:{
   tenantId:string;subscriptionLinkId:string;
-}):Promise<{command:string;status:string}|null> {
-  const result=await client.query<{command:string;status:string}>(
-    `SELECT command,status FROM algoback_operations
+}):Promise<OperationRow|null> {
+  const result=await client.query<OperationRow>(
+    `SELECT * FROM algoback_operations
       WHERE tenant_id=$1 AND subscription_link_id=$2
         AND command IN ('CHANGE_SUBSCRIPTION_PLAN','CHANGE_SUBSCRIPTION_STATE')
         AND status IN ('PENDING','IN_FLIGHT','RECONCILIATION_REQUIRED')
