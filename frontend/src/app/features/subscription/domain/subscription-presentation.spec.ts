@@ -1,7 +1,7 @@
 import {
   algoBackSubscriptionStateLabel, billingOverviewStateLabel, paymentCycleLabel,
   paymentMethodSummary, paymentPlanLabel, paymentStatusLabel, provisioningStatusLabel,
-  subscriptionStatusLabel
+  subscriptionStatusLabel, billingPaymentDateLabel, paymentStatusTone
 } from './subscription-presentation';
 import type { AlgoBackBillingOverview, AlgoBackProvisioningStatus, AlgoBackSubscriptionState,
   SubscriptionStatus } from '../models/subscription.models';
@@ -63,5 +63,23 @@ describe('subscription presentation', () => {
     expect(paymentCycleLabel('YEARLY')).toBe('Ciclo pendiente');
     expect(paymentMethodSummary('tarjeta')).toBe('Tarjeta');
     expect(paymentMethodSummary('PROVIDER_INTERNAL_CODE')).toBe('Otro método de pago');
+  });
+});
+
+describe('presentación del historial de pagos', () => {
+  it('presenta fechas sin correrlas por el huso y conserva valores no interpretables', () => {
+    expect(billingPaymentDateLabel('2026-10-03')).toContain('2026');
+    expect(billingPaymentDateLabel('2026-10-03')).toContain('3');
+    expect(billingPaymentDateLabel('2026-10-14T03:30:00.000Z')).toContain('13');
+    expect(billingPaymentDateLabel('pago-sin-fecha')).toBe('pago-sin-fecha');
+    expect(billingPaymentDateLabel(null)).toBe('Fecha no informada');
+  });
+
+  it('asigna tono solo para presentación y deja neutro lo desconocido', () => {
+    expect(paymentStatusTone('completado')).toBe('POSITIVE');
+    expect(paymentStatusTone('pendiente')).toBe('WARNING');
+    expect(paymentStatusTone('fallido')).toBe('NEGATIVE');
+    expect(paymentStatusTone('anulado')).toBe('NEUTRAL');
+    expect(paymentStatusTone('otro')).toBe('NEUTRAL');
   });
 });

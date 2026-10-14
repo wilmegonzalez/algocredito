@@ -1,11 +1,11 @@
-<section class="algoback-billing surface">
+<section class="algoback-billing" aria-labelledby="payment-methods-heading">
   <header class="billing-heading">
     <div>
-      <h2><lucide-icon [img]="icons.CreditCard" [size]="18" /> Métodos de pago</h2>
-      <p>Consulta las tarjetas registradas y el historial de cobros.</p>
+      <h2 id="payment-methods-heading"><lucide-icon [img]="icons.CreditCard" [size]="18" /> Métodos de pago</h2>
+      <p>Administra las tarjetas registradas para tu suscripción.</p>
     </div>
     @if (canManagePaymentMethods) {
-    <button class="button secondary" type="button" [disabled]="busy || (!canListCards && !canInspectSelectedCard)" (click)="open()">
+    <button class="button secondary small" type="button" [disabled]="busy || (!canListCards && !canInspectSelectedCard)" (click)="open()">
       <lucide-icon [img]="icons.CreditCard" [size]="15" /> {{ canListCards ? 'Administrar tarjetas' : 'Consultar tarjeta' }}
     </button>
     }
@@ -18,51 +18,76 @@
   </div>
 
   @if (billing.selectedPaymentMethod; as card) {
-    <p class="muted">Tarjeta informada para cobro: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
+    <p class="muted selected-card">Tarjeta informada para cobro: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
       {{ card.chargeable ? 'Vigencia confirmada; verificación no consultada.' : 'No disponible para cobro.' }}
     </p>
   }
-  @if (history?.items?.length) {
-    <details class="payment-history">
-      <summary>Historial de pagos</summary>
-      <div class="history-table">
-        @for (payment of history!.items; track payment.paymentId) {
-          <article class="history-payment">
-            <header>
-              <span>
-                <small>Importe cobrado</small>
-                <strong>{{ formatMoney(payment.amount, payment.currency) }}</strong>
-              </span>
-              <span class="payment-status">Estado · {{ paymentStatusLabel(payment.status) }}</span>
-            </header>
-
-            @if (payment.sourceAmount != null && payment.sourceCurrency) {
-              <div class="history-line">
-                <small>Importe del plan/origen</small>
-                <strong>{{ formatMoney(payment.sourceAmount, payment.sourceCurrency) }}</strong>
-              </div>
-            }
-            @if (payment.exchangeRate != null && payment.sourceCurrency) {
-              <div class="history-line">
-                <small>Tasa aplicada</small>
-                <strong>{{ formatExchangeRate(payment.exchangeRate, payment.currency, payment.sourceCurrency) }}</strong>
-              </div>
-            }
-
-            <div class="history-meta">
-              <span><small>Método</small><strong>{{ paymentMethodLabel(payment.method) }}</strong></span>
-              <span><small>Fecha</small><strong>{{ payment.date }}</strong></span>
-              @if (payment.encf) {
-                <span><small>e-CF</small><strong>{{ payment.encf }}</strong></span>
-              }
-            </div>
-          </article>
-        }
-      </div>
-      @if (history.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
-    </details>
-  }
 </section>
+
+@if (history; as paymentHistory) {
+  <section class="payment-history" aria-labelledby="payment-history-heading">
+    <header class="billing-heading">
+      <div>
+        <h2 id="payment-history-heading">Historial de pagos</h2>
+        <p>Cobros informados por AlgoBack para tu suscripción.</p>
+      </div>
+    </header>
+    @if (paymentHistory.items.length) {
+      <div class="table-wrap">
+        <table class="data-table history-table">
+          <caption class="visually-hidden">Historial de pagos de la suscripción</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="amount">Importe cobrado</th>
+              <th scope="col">Moneda</th>
+              <th scope="col">Estado</th>
+              <th scope="col">e-CF</th>
+              <th scope="col" class="row-actions"><span class="visually-hidden">Detalle</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (payment of paymentHistory.items; track payment.paymentId) {
+              <tr class="history-row" [class.expanded]="expandedPaymentId === payment.paymentId">
+                <td data-label="Fecha"><time [attr.datetime]="payment.date" [attr.title]="payment.date">{{ paymentDateLabel(payment.date) }}</time></td>
+                <td data-label="Importe cobrado" class="amount"><strong>{{ formatMoney(payment.amount, payment.currency) }}</strong></td>
+                <td data-label="Moneda">{{ payment.currency }}</td>
+                <td data-label="Estado"><app-status-badge [label]="paymentStatusLabel(payment.status)" [tone]="paymentStatusTone(payment.status)" /></td>
+                <td data-label="e-CF" class="encf">{{ payment.encf || '—' }}</td>
+                <td class="row-actions">
+                  <button type="button" class="button ghost small" [attr.aria-expanded]="expandedPaymentId === payment.paymentId"
+                    [attr.aria-controls]="'payment-detail-' + payment.paymentId" (click)="togglePaymentDetail(payment.paymentId)">
+                    {{ expandedPaymentId === payment.paymentId ? 'Ocultar detalle' : 'Ver detalle' }}
+                  </button>
+                </td>
+              </tr>
+              @if (expandedPaymentId === payment.paymentId) {
+                <tr class="history-detail" [id]="'payment-detail-' + payment.paymentId">
+                  <td colspan="6">
+                    <dl>
+                      <div><dt>Método</dt><dd>{{ paymentMethodLabel(payment.method) }}</dd></div>
+                      @if (payment.sourceAmount != null && payment.sourceCurrency) {
+                        <div><dt>Importe del plan/origen</dt><dd>{{ formatMoney(payment.sourceAmount, payment.sourceCurrency) }}</dd></div>
+                      }
+                      @if (payment.exchangeRate != null && payment.sourceCurrency) {
+                        <div><dt>Tasa aplicada</dt><dd>{{ formatExchangeRate(payment.exchangeRate, payment.currency, payment.sourceCurrency) }}</dd></div>
+                      }
+                      <div><dt>Fecha registrada</dt><dd>{{ payment.date }}</dd></div>
+                      <div><dt>Referencia de pago</dt><dd>{{ payment.paymentId }}</dd></div>
+                    </dl>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="muted">Todavía no hay pagos registrados para esta suscripción.</p>
+    }
+    @if (paymentHistory.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
+  </section>
+}
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
@@ -98,18 +123,20 @@
             @if (methods.length) {
               <ul class="method-list">
                 @for (method of methods; track method.id) {
-                  <li>
+                  <li [class.is-default]="method.isDefault">
                     <span class="card-mark"><lucide-icon [img]="icons.CreditCard" [size]="17" /></span>
-                    <span><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><small>{{ methodStatusLabel(method) }}</small></span>
+                    <span class="method-identity"><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><app-status-badge [label]="methodStatusLabel(method)" [tone]="methodStatusTone(method)" /></span>
                     <span class="method-actions">
                       @if (!method.isDefault) {
                         <button type="button" class="link" [disabled]="busy || !canSetDefault || method.isActive === false || method.isVerified !== true" (click)="makeDefault(method)">Marcar predeterminada</button>
                       }
-                      <button type="button" class="link danger" [disabled]="busy || !canDeleteCard || blockedDeletionId === method.id"
-                        [attr.title]="blockedDeletionId === method.id ? 'Esta tarjeta sigue en uso.' : null"
-                        (click)="deletePaymentMethod(method)">
-                        <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
-                      </button>
+                      @if (canDeleteCard) {
+                        <button type="button" class="link danger" [disabled]="busy || blockedDeletionId === method.id"
+                          [attr.title]="blockedDeletionId === method.id ? 'Esta tarjeta sigue en uso.' : null"
+                          (click)="deletePaymentMethod(method)">
+                          <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
+                        </button>
+                      }
                     </span>
                   </li>
                 }

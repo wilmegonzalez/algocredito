@@ -433,6 +433,11 @@ contains "$DEPLOYMENT_ROOT/env/app.env.j2" "COOKIE_SECURE=true"
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" 'ALGOBACK_BILLING_API_BASE_URL={{ app_algoback_billing_api_base_url | quote }}'
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" 'ALGOBACK_BILLING_MODAL_BASE_URL={{ app_algoback_billing_modal_base_url | quote }}'
 contains "$DEPLOYMENT_ROOT/env/app.env.j2" "ALGOBACK_BILLING_API_KEY={{ app_algoback_billing_api_key | quote }}"
+contains "$INSTALL" '"app_algoback_updated_contract_enabled": value("ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED") == "true"'
+contains "$INSTALL" "printf 'ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=%s"
+contains "$DEPLOYMENT_ROOT/env/app.env.j2" 'app_algoback_updated_contract_enabled | default(true)'
+contains "$DEPLOYMENT_ROOT/ansible/site.yml" 'app_algoback_updated_contract_enabled: true'
+
 contains "$DEPLOYMENT_ROOT/env/frontend-runtime-config.json.j2" "app_frontend_api_base_url"
 contains "$NGINX_CONF" "location = /runtime-config.json"
 contains "$NGINX_CONF" 'app_csp_connect_origins'

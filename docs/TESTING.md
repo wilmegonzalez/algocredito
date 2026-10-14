@@ -1981,3 +1981,14 @@ RED adicional: #4 confirma cancelada y la lectura posterior falla; la proyecció
 previa seguía mostrando activa. GREEN conserva cancelada, conserva la evidencia
 histórica de pago y deniega escritura. Se cubren también operaciones PAYMENT
 pendientes y la recomendación de precio desde el catálogo backend disponible.
+
+## Modernización visual de Suscripción (2026-10-14)
+
+Solo presentación. Specs de suscripción 161/161 (las dos de historial abren el
+detalle antes de comprobar origen/tasa/método; la columna e-CF sin comprobante
+muestra «—»); helpers nuevos de fecha/tono probados. `npm run verify:full`
+1322/1322, tipos app/spec, arquitectura y build PASS. Billing E2E oficial
+Chromium 44/44 y WebKit móvil 44/44 PASS, proveedor simulado y PostgreSQL
+efímero. `BILLING_E2E_VISUAL_DIR` captura además la página (`page-*.png`) con
+datos sintéticos y sin campos de tarjeta. No se ejecutaron backend ni
+PostgreSQL global: no hubo cambios fuera del frontend.

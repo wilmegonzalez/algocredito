@@ -23,8 +23,10 @@ import type {
   PaymentMethodAvailability, PaymentSessionPurpose
 } from '../models/subscription.models';
 import {
-  paymentMethodSummary, paymentStatusLabel
+  billingPaymentDateLabel, paymentMethodSummary, paymentStatusLabel, paymentStatusTone,
+  type PaymentStatusTone
 } from '../domain/subscription-presentation';
+import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
 
 type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
@@ -39,7 +41,7 @@ const MAX_CONFIRMATION_READS = 3;
 @Component({
   selector: 'app-algoback-payment-methods',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, StatusBadgeComponent],
   templateUrl: './algoback-payment-methods.component.html',
   styleUrl: './algoback-payment-methods.component.scss'
 })
@@ -68,6 +70,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   checkingPaymentMethods = false;
   paymentCheckFailed = false;
   history: AlgoBackPaymentHistory | null = null;
+  /** Fila del historial con su detalle desplegado; solo presentación. */
+  expandedPaymentId: number | null = null;
   modalOpen = false;
   state: ModalState = 'list';
   busy = false;
@@ -241,6 +245,20 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
   paymentMethodLabel(method: string | null | undefined): string {
     return paymentMethodSummary(method);
+  }
+  paymentStatusTone(status: string | null | undefined): PaymentStatusTone {
+    return paymentStatusTone(status);
+  }
+  paymentDateLabel(value: string | null | undefined): string {
+    return billingPaymentDateLabel(value);
+  }
+  togglePaymentDetail(paymentId: number): void {
+    this.expandedPaymentId = this.expandedPaymentId === paymentId ? null : paymentId;
+  }
+  methodStatusTone(method: AlgoBackPaymentMethod): StatusTone {
+    if (method.isActive === false) return 'NEUTRAL';
+    if (method.isVerified === false) return 'WARNING';
+    return method.isDefault ? 'POSITIVE' : 'INFO';
   }
 
   get subscriptionCardSummary(): string {

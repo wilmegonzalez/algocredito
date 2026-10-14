@@ -25,6 +25,7 @@
     # install.sh y una ejecución directa de Ansible debe fallar, no activar
     # silenciosamente un segundo motor de suscripciones.
     app_subscription_billing_authority: ""
+    app_algoback_updated_contract_enabled: true
     app_algoback_billing_api_base_url: ""
     app_algoback_billing_modal_base_url: ""
     app_algoback_billing_api_key: ""

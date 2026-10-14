@@ -2,6 +2,35 @@
 
 **Última actualización: 2026-10-14**
 
+## Modernización visual de Suscripción y Facturación
+
+Producto detectado 1.3.37/schema153. Cambio exclusivamente de presentación:
+plan vigente con nombre/estado/precio jerarquizados y precios contratados
+rotulados frente al precio de catálogo; avisos y acciones de facturación en una
+barra compacta; ciclo y «Aplicar cambio» integrados sobre las tarjetas de planes;
+métodos de pago e historial de pagos en bloques separados. El historial pasa a
+tabla adaptable (fecha legible, importe, moneda, estado, e-CF) con detalle bajo
+demanda que conserva el valor original recibido. Sin cambios de servicios,
+contratos, estados, permisos, cobros, backend, schema ni Financial Core.
+Limitación: el historial sigue cargado por el componente de tarjetas y vive en el
+mismo desplegable; moverlo a otra sección exige cambiar su flujo de datos.
+
+
+## Configuración del contrato API W en instalaciones CLOUD
+
+El instalador selecciona por defecto el contrato actualizado de AlgoBack, lo
+transmite como booleano a Ansible y lo persiste en el entorno y respuestas
+exportadas. Conserva una selección instalada explícita; entorno/respuestas
+permiten reemplazarla. Ansible directo y ejemplos incluyen el default true.
+Las actualizaciones de releases conservan el entorno; el fallback del backend
+permanece false para compatibilidad. Reemplaza el default de instalación
+conservador descrito en las intervenciones anteriores. El propietario confirmó
+una compra mensual real; no se acredita todavía una renovación automática.
+
+Validación local: fallo RED del default reproducido, flujo de instalación en
+seco y contratos de despliegue GREEN; sintaxis shell y diff-check PASS. Sin
+cambios de versión, schema, datos, Financial Core ni operaciones productivas.
+
 ## Compra posterior a contrato histórico impagado y expirado
 
 Entrada limpia main/1cb0f32, producto1.3.36 y schema/baseline153 detectados.
@@ -764,9 +793,9 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.37**.
-- PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
-  **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
+- Producto / objetivo estable: **1.3.38**.
+- PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
+  aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
 - Baseline: `database/algocredito_baseline_v151.backup`. El archivo no se
   versiona: se reconstruye desde la historia y se acepta por su huella

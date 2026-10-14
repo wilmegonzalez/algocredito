@@ -132,6 +132,19 @@ async function capturePaymentState(name: string) {
   await expect(modal.locator('input')).toHaveCount(0);
   await modal.screenshot({path:resolve(directory,`${name}.png`),animations:'disabled'});
 }
+// Opt-in UX evidence of the subscription page with synthetic data only.
+// Reuses the same temporary-directory guard; the page has no card inputs.
+async function captureSubscriptionPage(name: string, withPayments = false) {
+  const directory=process.env['BILLING_E2E_VISUAL_DIR'];
+  if(!directory) return;
+  if(!directory.startsWith('/tmp/algocredito-card-ux/')) throw new Error('Visual evidence requires a temporary test directory.');
+  const disclosure=page.locator('.payment-disclosure');
+  const opened=withPayments && await disclosure.count()>0 && await disclosure.getAttribute('open')===null;
+  if(opened) await disclosure.locator(':scope > summary').click();
+  await expect(page.locator('main input[autocomplete^="cc-"]')).toHaveCount(0);
+  await page.locator('main').screenshot({path:resolve(directory,`page-${name}.png`),animations:'disabled'});
+  if(opened) await disclosure.locator(':scope > summary').click();
+}
 async function selectPlan(name = 'Esencial') {
   const offer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
   await offer.getByRole('button', { name: 'Elegir plan', exact: true }).click();
@@ -146,6 +159,7 @@ test('A/H: prueba sin tarjeta ni contrato no ofrece cancelar/elegir', async () =
   await close();
   for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
   noTechnicalText(await page.locator('main').innerText());
+  await captureSubscriptionPage('trial-sin-tarjeta');
 });
 
 for (const entry of [
@@ -500,6 +514,7 @@ test('flujo #21→#2→#7→#4/#8: alta y cobro simulado antes de acceso activo'
   expect(records.slice(0, createIndex).some(item => item.path === '/api/w/clientes/71001/metodo-pago')).toBe(true);
   expect(records[createIndex].bodyKeys.sort()).toEqual(['ciclo', 'plan', 'referencia_externa', 'tenant_id']);
   noTechnicalText(await page.locator('main').innerText());
+  await captureSubscriptionPage('activa-con-pagos', true);
 });
 
 test('P: suscripción vigente muestra Plan actual y bloquea cambios sin cotización previa', async () => {
@@ -554,6 +569,7 @@ test('J/O: cancelar renovación y reactivar usan estados confirmados', async () 
   await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
   expect(read().subscription?.estado).toBe('cancelada_pendiente');
+  await captureSubscriptionPage('cancelacion-programada');
   await page.getByRole('button', { name: 'Reactivar suscripción', exact: true }).click();
   const reactivationResponse=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan/resume')&&response.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reactivar', exact: true }).click();

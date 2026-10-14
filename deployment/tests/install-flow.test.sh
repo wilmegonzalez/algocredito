@@ -180,6 +180,26 @@ if grep -q 'Define cómo se llama esta instancia' <<< "$SALIDA"; then
 fi
 info "actualización con --answers: CLOUD, dominio y esquema correctos."
 
+[[ "$(campo 'Contrato API W actualizado' "$SALIDA")" == "true" ]] \
+  || fail "el contrato actualizado debe habilitarse por defecto en CLOUD."
+for contract_value in true false; do
+  sed -i.bak '/^ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=/d' "$RAIZ/etc/algocredito/algocredito.env"
+  rm "$RAIZ/etc/algocredito/algocredito.env.bak"
+  printf '\nALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=%s\n' "$contract_value" >> "$RAIZ/etc/algocredito/algocredito.env"
+  SALIDA="$(correr "$RAIZ" --answers "$RESPUESTAS" --non-interactive)"
+  [[ "$(campo 'Contrato API W actualizado' "$SALIDA")" == "$contract_value" ]] \
+    || fail "no conservó el contrato instalado: $contract_value."
+done
+CONTRATO_RESPUESTAS="$TRABAJO/contrato.answers"
+cp "$RESPUESTAS" "$CONTRATO_RESPUESTAS"
+printf '\nALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=true\n' >> "$CONTRATO_RESPUESTAS"
+SALIDA="$(correr "$RAIZ" --answers "$CONTRATO_RESPUESTAS" --non-interactive)"
+[[ "$(campo 'Contrato API W actualizado' "$SALIDA")" == "true" ]] \
+  || fail "la selección explícita no reemplazó el valor instalado."
+sed -i.bak '/^ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=/d' "$RAIZ/etc/algocredito/algocredito.env"
+rm "$RAIZ/etc/algocredito/algocredito.env.bak"
+info "contrato actualizado: default, conservación y override correctos."
+
 # En una instalación nueva AlgoBack usa el origen productivo correcto por
 # defecto; ambos valores siguen aceptando overrides explícitos para sandbox.
 SIN_ORIGENES="$TRABAJO/sin-origenes.answers"

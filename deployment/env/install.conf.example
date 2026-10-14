@@ -8,6 +8,8 @@ FRONTEND_API_BASE_URL=https://api.algocredito.example.com
 # CLOUD usa ALGOBACK. ON_PREMISES usa LOCAL con suscripciones SaaS inactivas.
 # API key y secreto HMAC se solicitan ocultos o se pasan solo por entorno.
 SUBSCRIPTION_BILLING_AUTHORITY=LOCAL
+# CLOUD: contrato actualizado por defecto; conserva la selección al reinstalar.
+ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=true
 ALGOBACK_BILLING_API_BASE_URL=
 ALGOBACK_BILLING_MODAL_BASE_URL=
 NODE_MAJOR=24

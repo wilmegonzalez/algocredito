@@ -9,6 +9,7 @@ app_api_domain: api.algocredito.example.com
 app_subscription_billing_authority: LOCAL
 # Al usar ALGOBACK, configure los orígenes públicos aquí y entregue las dos
 # credenciales solo mediante Ansible Vault o --extra-vars protegido.
+app_algoback_updated_contract_enabled: true
 app_algoback_billing_api_base_url: ""
 app_algoback_billing_modal_base_url: ""
 app_node_major: 24

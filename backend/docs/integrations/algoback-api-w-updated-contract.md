@@ -56,13 +56,18 @@ versiones. Ninguna suscripción/tarjeta/base persistente real fue modificada.
 
 ## Selección inequívoca del contrato operativo
 
-`ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=false` es el valor seguro inicial mientras
-no esté confirmado el despliegue remoto. Conserva el flujo anterior para
-compatibilidad; el código del contrato actualizado está implementado y probado.
-Después de la confirmación oficial, el propietario puede configurar `true` y
-reiniciar mediante su procedimiento normal. En Ansible:
-`app_algoback_updated_contract_enabled: true`. No activar por observar solo un
-HTTP200 o por asumir que la documentación acredita disponibilidad.
+El instalador CLOUD habilita `ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=true` por
+defecto, con el contrato actualizado ya utilizado en la compra mensual real
+confirmada por el propietario. Esto no acredita una renovación automática futura.
+La opción se acepta en `install.answers`, se transmite como booleano a Ansible y
+se guarda al exportar respuestas. Un valor instalado explícito se conserva al
+repetir la instalación, salvo selección explícita por entorno/respuestas.
+Ansible directo utiliza `app_algoback_updated_contract_enabled: true` por defecto.
+Las actualizaciones conservan el entorno existente. No quitar la variable del
+servicio: el fallback del backend sigue siendo `false` para compatibilidad.
+`backend/.env.example` conserva esa selección conservadora para desarrollo local;
+no es la plantilla de instalación productiva. No se modifica el backend ni se
+realizan operaciones financieras al configurar el contrato.
 
 La selección se hace antes del alta. #2 atómico registra la estrategia ATOMIC
 junto a la operación y utiliza su UUID inmutable como clave duradera. El schema

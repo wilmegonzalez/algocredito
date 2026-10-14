@@ -105,3 +105,36 @@ export function paymentMethodSummary(method: string | null | undefined): string 
   }
   return 'Otro método de pago';
 }
+
+export type PaymentStatusTone = 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL';
+
+/** Color de presentación del estado de un pago; no decide acceso ni cobros. */
+export function paymentStatusTone(status: string | null | undefined): PaymentStatusTone {
+  if (status === 'completado') return 'POSITIVE';
+  if (status === 'pendiente') return 'WARNING';
+  if (status === 'fallido') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+
+/**
+ * Fecha legible de un pago del historial, sin alterar el dato recibido.
+ *
+ * Una fecha sin hora se arma con sus partes para no correrse un día por el
+ * huso del navegador. Un instante se presenta en la hora de República
+ * Dominicana, la del proveedor que registra el cobro. Si el valor no se puede
+ * interpretar se devuelve tal cual: nunca se inventa una fecha.
+ */
+export function billingPaymentDateLabel(value: string | null | undefined): string {
+  if (!value) return 'Fecha no informada';
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    const date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    return date.toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const instant = new Date(value);
+  if (Number.isNaN(instant.getTime())) return value;
+  return instant.toLocaleString('es-DO', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'America/Santo_Domingo'
+  });
+}

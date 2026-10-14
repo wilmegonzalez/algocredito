@@ -329,6 +329,7 @@ APP_DISPLAY_NAME=AlgoCredito
 DOMAIN=credito.algoback.com
 FRONTEND_API_BASE_URL=https://credito.algoback.com
 SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK
+ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=true
 ALGOBACK_BILLING_API_BASE_URL=https://api-dgii.algoback.com
 ALGOBACK_BILLING_MODAL_BASE_URL=https://api-dgii.algoback.com
 DATABASE_MODE=local
@@ -338,6 +339,14 @@ DATABASE_MODE=local
 `/api`. Instalador genera `runtime-config.json`, CORS exacto, CSP `connect-src`,
 cookies `Secure` y certificado SAN para ambos FQDN. Cambiar URL del API exige
 editar respuestas y repetir `install.sh`; Angular no se recompila.
+
+El instalador habilita el contrato API W actualizado por defecto en CLOUD y lo
+escribe en el archivo de entorno del servicio. Al repetir la instalación conserva
+un valor instalado explícito (`true` o `false`); una selección por entorno o
+`install.answers` lo reemplaza. Guarda también la opción al exportar respuestas.
+Las actualizaciones de releases conservan el archivo de entorno. En Ansible directo,
+la variable equivalente es `app_algoback_updated_contract_enabled: true` (booleano).
+`false` queda disponible solo para compatibilidad deliberada con proveedores antiguos.
 
 Con autoridad `ALGOBACK`, la API key y el secreto HMAC no se escriben en el
 archivo de respuestas. En una instalación no interactiva se entregan como

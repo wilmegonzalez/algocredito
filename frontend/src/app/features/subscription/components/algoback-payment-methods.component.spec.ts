@@ -390,6 +390,22 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(text).toContain('Eliminar');
   });
 
+  it('oculta eliminar cuando backend bloquea el borrado y conserva consulta y alta', async () => {
+    const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true, isVerified: true };
+    remote.listPaymentMethods.and.resolveTo([method]);
+    const fixture = mount({ ...billing, updatedContractEnabled: true,
+      paymentMethodActions: { canList: true, canAdd: true, canDelete: false, canMakeDefault: true } });
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    expect(buttons.some(button => button.textContent?.includes('Eliminar'))).toBeFalse();
+    expect(buttons.some(button => button.textContent?.includes('Agregar tarjeta') && !button.disabled)).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('La eliminación está protegida');
+    await fixture.componentInstance.deletePaymentMethod(method);
+    expect(confirmation.ask).not.toHaveBeenCalled();
+    expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
+  });
+
   it('pide confirmación, sesión eliminar_tarjeta, borra por id AlgoBack y refresca la lista', async () => {
     const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true };
     remote.listPaymentMethods.and.callFake(async () =>
@@ -769,6 +785,13 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     }));
 
     const fixture = mount();
+    // El detalle secundario se consulta bajo demanda sin saturar la tabla.
+    expect(fixture.nativeElement.textContent).not.toContain('Importe del plan/origen');
+    const detail = fixture.nativeElement.querySelector('.history-row button') as HTMLButtonElement;
+    expect(detail.getAttribute('aria-expanded')).toBe('false');
+    detail.click();
+    fixture.detectChanges();
+    expect(detail.getAttribute('aria-expanded')).toBe('true');
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Importe del plan/origen');
     expect(text).toContain('US$ 20.00');
@@ -795,12 +818,15 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     }));
 
     const fixture = mount();
+    (fixture.nativeElement.querySelector('.history-row button') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('US$ 35.00');
     expect(text).toContain('No informado');
     expect(text).not.toContain('Importe del plan/origen');
     expect(text).not.toContain('Tasa aplicada');
-    expect(text).not.toContain('e-CF');
+    // La columna e-CF existe en la tabla, pero sin comprobante no inventa uno.
+    expect((fixture.nativeElement.querySelector('.history-row .encf') as HTMLElement).textContent?.trim()).toBe('—');
     expect(text).not.toContain('No disponible');
   });
   it('inspects the authorized selected card during blocked cancellation without a session or mutations',async()=>{
