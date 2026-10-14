@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runRecoveryCli } from '../src/operations/billing-cancellation-recovery.cli.js';
 import test from 'node:test';
 import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
 import * as operations from '../src/modules/subscriptions/algoback/algoback.repository.js';
@@ -216,6 +220,9 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       await f.service.syncSubscription(f.tenant);
       const operationId=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_operations WHERE tenant_id=$1',[f.tenant]))).rows[0].id as string;
       const rawFetch=globalThis.fetch,actor=randomUUID(),reviewer=randomUUID();
+      const previousContract=config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED;
+      config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=true;
+      const work=mkdtempSync(join(tmpdir(),'billing-recovery-http-cli-'));
       const secret=Buffer.alloc(32,6).toString('base64url');
       Object.assign(config,{INTERNAL_PLATFORM_API_ENABLED:true,INTERNAL_PLATFORM_CLIENT_ID:'recovery-http-test',
         INTERNAL_PLATFORM_CURRENT_KEY_ID:'test-key',INTERNAL_PLATFORM_CURRENT_SECRET:secret,
@@ -250,26 +257,42 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       try {
         assert.equal((await rawFetch(origin+path,{method:'POST',body:JSON.stringify(proposalData),
           headers:{'Content-Type':'application/json',Authorization:'Bearer synthetic-customer'}})).status,401);
-        const inspected=await request(undefined,actor,`inspect-${randomUUID()}`,'GET');
-        assert.equal(inspected.status,200);
-        const inspection=await inspected.json() as {operation:{id:string;cancellationIntentConfirmed:boolean}};
+        const profile=join(work,'proposer.json'),reviewerProfile=join(work,'reviewer.json');
+        const evidenceFile=join(work,'evidence.txt'),inspectionFile=join(work,'inspection.json');
+        const proposalRequest=join(work,'proposal-request.json'),proposalReceipt=join(work,'proposal-receipt.json');
+        const approvalRequest=join(work,'approval-request.json'),approvalReceipt=join(work,'approval-receipt.json');
+        for(const [file,actorId] of [[profile,actor],[reviewerProfile,reviewer]] as const)
+          writeFileSync(file,JSON.stringify({origin,clientId:'recovery-http-test',keyId:'test-key',secret,actorId}),{mode:0o600});
+        writeFileSync(evidenceFile,'Synthetic official cancellation confirmation.');
+        const cli=(args:string[])=>runRecoveryCli(args,{fetch:rawFetch,print:()=>undefined});
+        await cli(['inspect','--profile',profile,'--tenant',f.tenant,'--output',inspectionFile]);
+        const inspection=JSON.parse(readFileSync(inspectionFile,'utf8')) as {operation:{id:string;cancellationIntentConfirmed:boolean}};
         assert.equal(inspection.operation.id,operationId);assert.equal(inspection.operation.cancellationIntentConfirmed,true);
-        const proposed=await request(proposalData,actor);assert.equal(proposed.status,200);
-        const body=await proposed.json() as {proposalId:string;status:string};assert.equal(body.status,'REVIEW_REQUIRED');
+        await cli(['prepare-proposal','--profile',profile,'--inspection',inspectionFile,'--evidence',evidenceFile,
+          '--reference','synthetic-official-report','--confirmed-at',new Date().toISOString(),'--reason',proposalData.reason,'--output',proposalRequest]);
+        await cli(['submit','--profile',profile,'--request',proposalRequest,'--evidence',evidenceFile,'--output',proposalReceipt,'--execute']);
+        const body=JSON.parse(readFileSync(proposalReceipt,'utf8')).result as {proposalId:string;status:string};assert.equal(body.status,'REVIEW_REQUIRED');
         const approve={stage:'APPROVE',proposalId:body.proposalId,reason:'Revisión independiente confirmada'};
         assert.equal((await request(approve,actor)).status,409);
-        const key=`http-approval-${randomUUID()}`;
-        assert.equal((await request(approve,reviewer,key)).status,200);
+        await cli(['prepare-approval','--profile',reviewerProfile,'--receipt',proposalReceipt,'--evidence',evidenceFile,
+          '--reason',approve.reason,'--output',approvalRequest]);
+        await cli(['submit','--profile',reviewerProfile,'--request',approvalRequest,'--evidence',evidenceFile,'--output',approvalReceipt,'--execute']);
+        assert.equal(JSON.parse(readFileSync(approvalReceipt,'utf8')).result.status,'RESOLVED');
+        const key=JSON.parse(readFileSync(approvalRequest,'utf8')).idempotencyKey as string;
         const replay=await request(approve,reviewer,key);assert.equal(replay.status,200);
         assert.equal(replay.headers.get('Idempotent-Replayed'),'true');
         const inspectedAfter=await request(undefined,reviewer,`inspect-${randomUUID()}`,'GET');
         assert.equal(inspectedAfter.status,200);assert.equal((await inspectedAfter.json() as {operation:unknown}).operation,null);
         const billing=await f.service.billing(f.tenant,undefined,false);
         assert.equal(billing.stateConfirmationPending,false);assert.equal(billing.state,'expirada');assert.equal(billing.canChargeNow,false);
+        assert.equal(billing.canContract,true);assert.equal(billing.contractBlockedReason,null);
+        assert.equal(billing.paymentMethodActions.canList,true);
+        assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
         const evidence=await withTenant(f.tenant,sql=>sql.query("SELECT metadata->>'resolutionSource' AS source FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_STATE_RECONCILED'",[f.tenant]));
         assert.deepEqual(evidence.rows,[{source:'ADMINISTRATIVE_REVIEW'}]);
         assert.equal(f.calls.filter(call=>call.path.endsWith('/estado')).length,1);
-      } finally {globalThis.fetch=rawFetch;await new Promise<void>(resolve=>server.close(()=>resolve()));}
+      } finally {globalThis.fetch=rawFetch;config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED=previousContract;
+        await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(work,{recursive:true,force:true});}
     });
     await t.test('confirmed cancellation withdraws previously paid access even if #8 fails afterwards',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);

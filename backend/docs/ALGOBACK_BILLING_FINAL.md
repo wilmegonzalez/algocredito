@@ -7,6 +7,11 @@ anteriores conservan contexto y evidencia histórica; no deben usarse para negar
 operaciones ahora documentadas. Disponibilidad remota y ambigüedades específicas
 se clasifican por separado.
 
+Herramienta operativa vigente: [recuperación auditada y vuelta a contratar](integrations/billing-cancellation-recovery-operator.md).
+El build backend incluye el cliente firmado para inspección, preparación,
+propuesta y aprobación. Sustituye la limitación anterior de ausencia de cliente
+operativo; conserva las credenciales de plataforma y revisión independiente.
+
 
 ## Autoridad y fronteras
 
@@ -1801,8 +1806,9 @@ La API de cliente no puede invocar la recuperación administrativa.
 Usar exclusivamente una integración administrativa autorizada que implemente
 el protocolo firmado de la plataforma interna, con esta habilitada y sus
 credenciales protegidas. Este cambio no incorpora una consola administrativa
-web ni un cliente operativo de firma; disponer de esa integración es una
-precondición para ejecutar la revisión. La firma cubre
+web. El cliente operativo de firma y sus instrucciones están disponibles en
+`integrations/billing-cancellation-recovery-operator.md`; una autoridad firmante
+legítima y la identidad de dos revisores siguen siendo precondiciones. La firma cubre
 método, ruta, cuerpo, actor, correlación, timestamp, nonce e idempotencia.
 No pegar claves en terminales compartidas ni enviar credenciales en evidencias.
 

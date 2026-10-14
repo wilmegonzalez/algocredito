@@ -141,6 +141,11 @@ es prueba de pago y no se corrigió manualmente un registro.
 
 ## Caso926 y recuperación después del despliegue
 
+Existe ahora un [cliente operativo firmado](billing-cancellation-recovery-operator.md)
+para ejecutar la revisión administrativa existente. No requiere SQL ni agrega
+permisos/endpoints. Mantiene consentimiento de cada envío, claves duraderas,
+revisión de dos actores y validación temporal del documento; no opera926 por sí solo.
+
 No se ejecutó ninguna operación sobre926. El contrato indica que fue cancelada
 como prueba y que no debe reactivarse directamente. No usar #5 activar ni #10
 para renovar esa vida. Una recontratación autorizada se solicita por #2 y puede

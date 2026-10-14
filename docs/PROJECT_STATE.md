@@ -2,6 +2,32 @@
 
 **Última actualización: 2026-10-14**
 
+## Cliente operativo de recuperación auditada SaaS
+
+Entrada limpia main/ce3cdfe, producto1.3.35 y schema/baseline153 detectados.
+Preservado el contrato actualizado y la protección de cobros/acceso/3DS. Se añade
+al build backend un cliente firmado de cancellation-recovery: inspección,
+preparación local, propuesta y aprobación independiente. Reutiliza el contrato
+HTTP y la firma existentes, sin SQL, bypass, endpoints, permisos ni migraciones.
+Cada envío exige --execute; archivos privados, hash de evidencia y clave/cuerpo
+duraderos. No genera identidades ni fechas; no reintenta automáticamente.
+
+La prueba HTTP firmada sobre PostgreSQL desechable demuestra resolución de la
+cancelación incierta, canContract=true y canWrite=false. Mantiene la operación
+original, auditada como ADMINISTRATIVE_REVIEW, y no envía otro #5 ni #7. La
+contratación pagada continúa por el flujo vigente, con autorización explícita.
+
+Backend1010 PASS/196 omisiones condicionales; cliente8 PASS; focal PostgreSQL84
+PASS sin FAIL/SKIP; PostgreSQL completo1022 PASS sin FAIL/SKIP; build y
+arquitectura5 PASS; git diff --check PASS. No se reejecuta frontend/Billing de navegador:
+no hay cambios de UI ni de los flujos de contratación/3DS.
+
+Procedimiento: backend/docs/integrations/billing-cancellation-recovery-operator.md.
+La recuperación926 sigue pendiente de revisión de procedencia/fecha auténticas,
+dos actores legítimos y ejecución manual autorizada. Herramienta implementada y
+validada localmente; producción no operada. Sin cambio de versión/precios/schema,
+Financial Core, bases persistentes, commit/push/tag/deploy.
+
 ## API W actualizada: alta pagada, generaciones y recuperación SaaS
 
 Entrada main/d88b608, producto detectado1.3.34, schema/baseline153. Working tree
@@ -707,7 +733,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.35**.
+- Producto / objetivo estable: **1.3.36**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

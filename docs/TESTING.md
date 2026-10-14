@@ -12,6 +12,30 @@ regresión amplia.
 
 ## Comandos reales
 
+### Cliente de recuperación auditada SaaS
+
+Nueva intervención sobre ce3cdfe, sin cambios de frontend ni contratos HTTP.
+`backend/test/billing-recovery-cli.test.ts`: RED por ausencia del ejecutable;
+GREEN8 PASS. Firma canónica reutilizada, GET, preparación sin HTTP, consentimiento
+explícito, misma clave/cuerpo ante pérdida de respuesta, evidencia/fecha/actor,
+permisos/origen, sobrescritura rechazada y ausencia de secretos en salidas.
+Un simulador inicial devolvía otro proposalId en APPROVE; se corrigió el eco
+contractual sin relajar la comprobación de identidad del cliente.
+
+`postgres-billing-recovery.test.ts` ahora ejecuta el cliente contra HTTP firmado
+real y PostgreSQL desechable: otro actor aprueba, replay idempotente, auditoría
+conservada y canContract=true con canWrite=false. Focal84 PASS sin FAIL/SKIP.
+Backend completo1010 PASS/196 omisiones condicionales; arquitectura5 PASS y build
+PASS. PostgreSQL completo1022 PASS/0 FAIL/0 SKIP. git diff --check PASS. Integridad de migraciones
+está cubierta por la suite backend; no hay archivos database modificados.
+No se reejecutó frontend ni Billing E2E de navegador en esta intervención;
+sus resultados de la fase anterior no se presentan como una ejecución nueva.
+Logs: /tmp/billing-recovery-cli-{red,green,backend-final,build-final,architecture-final,
+postgres-final,postgres-complete}.log. Proveedor simulado, sin operación sobre926.
+Procedimiento: backend/docs/integrations/billing-cancellation-recovery-operator.md.
+
+### Comandos del proyecto
+
 ```bash
 # Backend: unit/contrato sin DB real
 cd backend

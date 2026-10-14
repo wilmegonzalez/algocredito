@@ -1274,4 +1274,11 @@ derechos sin el snapshot correspondiente. Un fallo posterior de lectura no
 revierte una cancelación ya observada. El pago histórico se conserva separado
 del estado vigente de servicio. La recomendación visual usa el catálogo backend.
 
+La recuperación histórica dispone de un cliente operativo para el endpoint
+firmado existente. No genera personas/credenciales ni fechas de confirmación.
+La preparación no contacta al servidor y cada envío se autoriza explícitamente;
+un resultado incierto conserva archivo, cuerpo y clave para revisión/reenvío
+idempotente. La identidad de dos personas reales sigue delegada a la autoridad
+administrativa firmante; dos UUID arbitrarios no constituyen esa revisión.
+
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

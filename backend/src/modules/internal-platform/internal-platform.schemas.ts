@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { reasonText } from '../../shared/http/request-helpers.js';
+import { createCancellationRecoverySchema } from './cancellation-recovery.contract.js';
+export { cancellationRecoveryEvidenceSchema } from './cancellation-recovery.contract.js';
 
 export const tenantIdSchema = z.string().uuid();
 export const operationalComponentSchema = z.enum([
@@ -31,15 +33,5 @@ export const linkAlgoBackSubscriptionSchema = z.object({
   reason
 }).strict();
 
-export const cancellationRecoveryEvidenceSchema=z.object({
-  reference:z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/),
-  sha256:z.string().regex(/^[a-f0-9]{64}$/),
-  confirmedAt:z.string().datetime({offset:true})
-}).strict();
-export const cancellationRecoverySchema=z.discriminatedUnion('stage',[
-  z.object({stage:z.literal('PROPOSE'),operationId:z.string().uuid(),
-    externalSubscriptionId:z.number().int().positive().safe(),
-    evidence:cancellationRecoveryEvidenceSchema,reason}).strict(),
-  z.object({stage:z.literal('APPROVE'),proposalId:z.string().uuid(),reason}).strict()
-]);
+export const cancellationRecoverySchema=createCancellationRecoverySchema(reason);
 export type CancellationRecoveryInput=z.infer<typeof cancellationRecoverySchema>;

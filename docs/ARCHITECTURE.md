@@ -651,4 +651,11 @@ escritura debe coincidir estado/plan/ciclo con el snapshot de entitlement
 confirmado. Una segunda lectura fallida no restaura la proyección anterior. La
 API expone también PAYMENT pendiente y su antigüedad sin ejecutar un nuevo cargo.
 
+El cliente operativo compilado operations/billing-cancellation-recovery.cli.js
+reutiliza firma HMAC y el contrato puro de cancellation-recovery. No carga .env
+ni un pool, no agrega rutas y no llama directamente a AlgoBack. Preparación y
+envío están separados; las mutaciones exigen --execute y una solicitud privada
+duradera, con claves independientes del cobro/alta. Guía:
+backend/docs/integrations/billing-cancellation-recovery-operator.md.
+
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.
