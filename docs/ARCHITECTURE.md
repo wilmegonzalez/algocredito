@@ -594,3 +594,13 @@ STATE_CHANGE incierta ante estado terminal fresco sin prueba queda BLOCKED.
 HTTP200, FRESH y tarjeta apta no equivalen a resolución ni a permiso monetario.
 El DTO no expone la operación interna completa. UI identifica planes históricos
 y separa monto informado de precio del período sin alterar datos financieros.
+
+
+Billing recovery añade `reconciliation.missingEvidence` opcional cuando BLOCKED:
+REQUEST_INTENT, FINAL_CANCELLATION_CONFIRMATION o STATE_CONFIRMATION. Se deriva
+exclusivamente del lector canónico y no cambia qué prueba acepta una resolución.
+No expone IDs/payloads o un nuevo endpoint, ni concede capacidades de tarjetas,
+contratación o acceso. La UI conserva fallback si el campo no viene.
+Guía de validación manual de producción por etapas: informe canónico Billing,
+sección recuperación y preparación; los GET pueden refrescar proyecciones y
+auditar, pero no emiten comandos financieros al proveedor.

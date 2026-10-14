@@ -773,13 +773,13 @@ export class AlgoBackProvisioningService {
     const pendingOperation=pending?{type:pending.command==='CHANGE_SUBSCRIPTION_STATE'?'STATE_CHANGE' as const:'PLAN_CHANGE' as const,status:pending.status}:null;
     // This describes outstanding confirmation, not payment/access or card permission.
     // A terminal state cannot prove an unknown intent or a lost cancellation.
-    const evidenceRequired=Boolean(pending?.command==='CHANGE_SUBSCRIPTION_STATE'
+    const stateProof=pending?.command==='CHANGE_SUBSCRIPTION_STATE'
       && pending.status==='RECONCILIATION_REQUIRED' && freshness==='FRESH'
       && ['cancelada','expirada'].includes(link?.externalStatus??'')
-      && !await persistence.provisioningRepository.withTenant(tenantId,sql=>
-        this.stateCommandConfirmation(sql,tenantId,link!,pending,link!.externalStatus!)));
-    const reconciliation=evidenceRequired
-      ? {status:'BLOCKED' as const,reason:'EVIDENCE_REQUIRED' as const}
+      ? await persistence.provisioningRepository.withTenant(tenantId,sql=>
+        this.stateCommandConfirmation(sql,tenantId,link!,pending,link!.externalStatus!)):null;
+    const reconciliation=stateProof && !stateProof.confirmed
+      ? {status:'BLOCKED' as const,reason:'EVIDENCE_REQUIRED' as const,missingEvidence:stateProof.missingEvidence}
       : stateConfirmationPending || recoverable || link?.provisioningStatus==='RECONCILIATION_REQUIRED'
         ? {status:'PENDING' as const,reason:recoverable?'PAYMENT_CONFIRMATION_PENDING' as const:'REQUEST_CONFIRMATION_PENDING' as const}
         : {status:'COMPLETED' as const,reason:null};
@@ -891,7 +891,7 @@ export class AlgoBackProvisioningService {
         }
       }
     }
-    if(!action) return null;
+    if(!action) return {confirmed:false as const,missingEvidence:'REQUEST_INTENT' as const};
     let priorConfirmation:{id:string}|undefined;
     if(action==='cancelar' && state==='expirada') {
       // Expiry is not cancellation. Reuse a verified #4 observation
@@ -917,8 +917,9 @@ export class AlgoBackProvisioningService {
          ORDER BY confirmed.created_at DESC LIMIT 1`,[tenantId,operation.id,link.externalSubscriptionId]);
       priorConfirmation=evidence.rows[0];
     }
-    if(!this.stateMatchesAction(action,state) && !priorConfirmation) return null;
-    return {action,priorConfirmation};
+    if(!this.stateMatchesAction(action,state) && !priorConfirmation) return {confirmed:false as const,
+      missingEvidence:action==='cancelar' && state==='expirada'?'FINAL_CANCELLATION_CONFIRMATION' as const:'STATE_CONFIRMATION' as const};
+    return {confirmed:true as const,action,priorConfirmation};
   }
 
   /** Resolve only a proved intent against a validated #4, never replay #5. */
@@ -936,7 +937,7 @@ export class AlgoBackProvisioningService {
           let resolved=false;
           for(const operation of pending.rows) {
             const proof=await this.stateCommandConfirmation(sql,tenantId,link,operation,state);
-            if(!proof) continue;
+            if(!proof.confirmed) continue;
             const {action,priorConfirmation}=proof;
             // Migration 106 makes RECONCILIATION_REQUIRED immutable. Preserve
             // it and append authoritative resolution evidence in the canonical audit.

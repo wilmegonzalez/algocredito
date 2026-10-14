@@ -685,3 +685,12 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 - Resolver un comando SaaS no habilita automáticamente acceso, cargos,
   eliminación de tarjetas ni nueva contratación terminal. El monto informado
   por el proveedor no se rotula total anual sin semántica acreditada.
+
+
+- El diagnóstico missingEvidence no fabrica una intención ni confirmación y no
+  autoriza resolución, cargo, tarjetas o derechos. EXPIRADA tampoco demuestra
+  que un cambio activar se confirmó. La evidencia ajena/anterior/programada
+  continúa siendo insuficiente para acreditar cancelación final posterior.
+- Cobros reales para validar una recuperación requieren autorización expresa
+  del propietario después de una transición contractual comprobada. Un PASS
+  local nunca equivale a una validación real de AlgoBack o del banco.

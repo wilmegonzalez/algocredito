@@ -1803,3 +1803,23 @@ El E2E añade diagnóstico de etapa del iframe sin URLs/IDs/secretos y comprueba
 que el simulador conserve el estado terminal solicitado antes de evaluar la UI.
 No se cambia3DS para ocultar un fallo intermitente. Resultados finales separados
 en backend/docs/ALGOBACK_BILLING_FINAL.md, recuperación integral local.
+
+
+## Diagnóstico de recuperación y guía productiva manual
+
+postgres-billing-recovery distingue REQUEST_INTENT, FINAL_CANCELLATION_CONFIRMATION
+y STATE_CONFIRMATION; incluye activar histórico seguido de EXPIRADA sin resolución
+ni acceso. SubscriptionPage prueba cada explicación y pago sin confirmación,
+con fallback compatible. Se mantienen las pruebas previas de #2/#7/#4/#8,
+idempotencia, rechazo/UNKNOWN, pagos anulados, aislamiento y locks.
+
+Ejecutar focal PostgreSQL en cluster desechable, test:build backend con su
+ambiente seguro, verify:full frontend y el harness billing-local-e2e secuencial
+por Chromium y WebKit móvil. PostgreSQL completo y migration-integrity se
+registran sobre el código final. No se cambia3DS para conseguir PASS; una
+capacidad bloqueada por contrato no se marca como probada.
+
+Guía de lectura, revisión histórica y contratación productiva autorizada:
+backend/docs/ALGOBACK_BILLING_FINAL.md, recuperación y preparación. Es una guía
+para el propietario, no instrucciones ejecutadas por el agente ni un gate
+READY FOR PRODUCTION. Resultados nuevos se separan de evidencia histórica.

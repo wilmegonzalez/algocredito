@@ -529,8 +529,16 @@ export class SubscriptionPage implements OnInit {
   }
 
   get reconciliationMessage():string {
-    if(this.algoBackBilling?.reconciliation?.status==='BLOCKED')
+    const reconciliation=this.algoBackBilling?.reconciliation;
+    if(reconciliation?.status==='BLOCKED') {
+      if(reconciliation.missingEvidence==='REQUEST_INTENT')
+        return 'No pudimos verificar cuál fue la solicitud original. Es necesario revisar su registro antes de continuar. No necesitas repetirla.';
+      if(reconciliation.missingEvidence==='FINAL_CANCELLATION_CONFIRMATION')
+        return 'No encontramos una confirmación de cancelación posterior a tu solicitud. El estado «Expirada» no acredita esa cancelación. Solicita la revisión de su confirmación; no necesitas repetirla.';
+      if(reconciliation.missingEvidence==='STATE_CONFIRMATION')
+        return 'No encontramos una confirmación del cambio solicitado. Es necesario revisar su resultado antes de continuar. No necesitas repetirla.';
       return 'No pudimos confirmar el resultado de la solicitud anterior con la información disponible. Se necesita revisar su confirmación. No necesitas repetirla.';
+    }
     return 'Estamos confirmando tu solicitud. No necesitas repetirla.';
   }
 
@@ -559,7 +567,7 @@ export class SubscriptionPage implements OnInit {
     }
     if (billing?.initialPayment) {
       facts.push({label:'Pago inicial',value:billing.initialPayment==='APPROVED'?'Confirmado'
-        :billing.initialPayment==='DECLINED'?'Rechazado':'Confirmación pendiente'});
+        :billing.initialPayment==='DECLINED'?'Rechazado':'Sin pago confirmado'});
     } else if (billing?.subscriptionLinked && !billing.chargeStatus?.lastPaymentStatus) {
       facts.push({label: 'Pago inicial', value: 'No confirmado'});
     }

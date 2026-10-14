@@ -2,6 +2,34 @@
 
 **Última actualización: 2026-10-13**
 
+## Diagnóstico de recuperación y guía posterior al despliegue — parcial
+
+Entrada limpia main/a12b5da; producto detectado1.3.31, schema/baseline153.
+Se preservaron las correcciones previas. El resultado BLOCKED ahora identifica
+qué falta acreditar: intención original, confirmación final de cancelación
+posterior o confirmación de otro cambio. El lector y sus filtros son los mismos;
+no se fuerza READY ni se alteran operaciones históricas. UI muestra Sin pago
+confirmado sin prometer un cobro en curso. Contratos terminales no se habilitan
+por tarjeta apta o HTTP200.
+
+Evidencia nueva final: PostgreSQL focal95 y completo987 PASS sin FAIL/SKIP;
+backend focal113 PASS, completo987 PASS/195 omisiones documentadas; frontend
+focal151/completo1312 PASS, tipos/arquitectura/builds PASS; runtime no propietario35
+PASS y Chromium/WebKit móvil44 PASS por navegador. El fallo intermitente previo
+no se reprodujo en esta ejecución; causa no demostrada, historia FAIL preservada.
+3DS, Financial Core, database/, versiones y permisos intactos.
+
+Guía canónica A–D para el propietario tras su despliegue manual y reporte A–S:
+backend/docs/ALGOBACK_BILLING_FINAL.md, sección recuperación/preparación.
+Lectura y revisión histórica preceden cualquier contratación autorizada. No
+se operó sobre926. Sin prueba histórica válida mantiene BLOCKED; sin contrato
+para nueva alta/renovación terminal, lista completa terminal, sustitución por ID
+u obligaciones de borrado, esas capacidades siguen BLOCKED. No se requiere
+acceso directo al proveedor para el desarrollo local ya realizado.
+PARTIALLY COMPLETED; validación real productiva pendiente. No READY FOR
+PRODUCTION, operaciones reales, migraciones, bases persistentes, precios nuevos,
+commit/push/tag/deploy.
+
 ## Recuperación integral SaaS local — parcial
 
 Entrada limpia main/f191ebf; producto detectado1.3.30/schema153. Preservada la
@@ -567,7 +595,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.31**.
+- Producto / objetivo estable: **1.3.32**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

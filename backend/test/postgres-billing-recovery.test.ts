@@ -112,7 +112,7 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       assert.equal(billing.pendingChange,null);
       assert.ok('reconciliation' in billing);
       assert.deepEqual(billing.reconciliation,observedCancellation?{status:'COMPLETED',reason:null}
-        :{status:'BLOCKED',reason:'EVIDENCE_REQUIRED'});
+        :{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence:'FINAL_CANCELLATION_CONFIRMATION'});
       assert.deepEqual(billing.pendingOperation,observedCancellation?null:{type:'STATE_CHANGE',status:'RECONCILIATION_REQUIRED'});
       assert.equal(billing.initialPayment,'PENDING');assert.equal(billing.canChargeNow,false);
       assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
@@ -146,9 +146,32 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       f.setState('cancelada');await f.service.syncSubscription(f.tenant);
       const result=await f.service.billing(f.tenant);
       assert.equal(result.stateConfirmationPending,!standard);
+      if(!standard) {
+        assert.ok('missingEvidence' in result.reconciliation);
+        assert.equal(result.reconciliation.missingEvidence,'REQUEST_INTENT');
+      }
       const stored=await withTenant(f.tenant,sql=>sql.query('SELECT status FROM algoback_operations WHERE tenant_id=$1 AND id=$2',[f.tenant,operationId]));
       assert.equal(stored.rows[0].status,'RECONCILIATION_REQUIRED');
       assert.ok(f.calls.every(c=>c.method==='GET'),'Reconciliation never replays a command');
+    });
+    await t.test('expiry cannot confirm a historical activation request',async()=>{
+      const f=await fixture(),operationId=randomUUID();
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await withTenant(f.tenant,async sql=>{
+        const op=await operations.prepareOperation(sql,{id:operationId,tenantId:f.tenant,subscriptionLinkId:link,
+          command:'CHANGE_SUBSCRIPTION_STATE',correlationId:randomUUID(),
+          fingerprint:operationFingerprint({tenantId:f.tenant,command:'CHANGE_SUBSCRIPTION_STATE',target:String(f.externalSubscription),
+            serializedBody:JSON.stringify({accion:'activar',motivo:'Reactivación solicitada por el propietario.'})})});
+        await operations.claimOperation(sql,op);await operations.recordAttempt(sql,f.tenant,op.id);
+        await operations.finishOperation(sql,op,'RECONCILIATION_REQUIRED',{},'ALGOBACK_NETWORK');
+        await sql.query("UPDATE algoback_subscription_links SET provisioning_status='RECONCILIATION_REQUIRED',last_stage='STATE_ACTIVAR_PENDING' WHERE tenant_id=$1",[f.tenant]);
+      });
+      f.setState('expirada');await f.service.syncSubscription(f.tenant);
+      const billing=await f.service.billing(f.tenant,undefined,false);
+      assert.deepEqual(billing.reconciliation,{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence:'STATE_CONFIRMATION'});
+      assert.equal(billing.stateConfirmationPending,true);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.ok(f.calls.every(c=>c.method==='GET'));
     });
     await t.test('cancelled: read #21, no card session; historical mask is not a verified method',async()=>{
       const f=await fixture();f.setState('cancelada');await f.service.syncSubscription(f.tenant);

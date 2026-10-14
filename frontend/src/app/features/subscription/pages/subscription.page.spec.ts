@@ -798,6 +798,19 @@ describe('critical billing consent and frozen selection',()=>{
     expect(fixture.nativeElement.textContent).toContain('Confirmación pendiente de revisión');
     expect(fixture.nativeElement.textContent).toContain('no sustituye la confirmación que falta');
   });
+  for(const [missingEvidence,copy] of [
+    ['REQUEST_INTENT','No pudimos verificar cuál fue la solicitud original.'],
+    ['FINAL_CANCELLATION_CONFIRMATION','No encontramos una confirmación de cancelación posterior a tu solicitud.'],
+    ['STATE_CONFIRMATION','No encontramos una confirmación del cambio solicitado.']
+  ] as const) it(`recovery explains the exact missing evidence: ${missingEvidence}`,async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),{
+      ...FACTURACION,state:'expirada',initialPayment:'PENDING',stateConfirmationPending:true,
+      reconciliation:{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence}});
+    await fixture.whenStable();fixture.detectChanges();
+    expect(fixture.componentInstance.reconciliationMessage).toContain(copy);
+    expect(fixture.componentInstance.billingFacts.find(f=>f.label==='Pago inicial')!.value).toBe('Sin pago confirmado');
+    expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
+  });
   it('expired contracts are historical and a remote amount does not establish an annual price',async()=>{
     const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),{
       ...FACTURACION,state:'expirada',cycle:'anual',amount:0.08});

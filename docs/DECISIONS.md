@@ -1222,3 +1222,15 @@ Actualizar estado no promete resolver excepciones históricas. El importe #4 se
 muestra como informado sin inferir periodicidad/precio anual ni modificar precios
 temporales. Una recuperación administrativa externa requiere diseño/autorización
 específicos; no se implementa un bypass del reconciliador.
+
+
+## Diagnóstico de evidencia faltante y validación real de billing
+
+Un bloqueo de reconciliación identifica solicitud no acreditada, cancelación
+final posterior no acreditada u otro estado sin confirmación. El diagnóstico
+comparte la misma prueba del reconciliador y no la relaja para recuperar acceso.
+PENDING de pago significa sin pago confirmado; no prueba un cargo en curso.
+El desarrollo local no exige conectarse al proveedor. La validación real será
+posterior al despliegue manual del propietario, con etapas de lectura y cargos
+solo autorizados expresamente. Los contratos terminales desconocidos permanecen
+bloqueados; pruebas con simulador no se presentan como validación productiva.
