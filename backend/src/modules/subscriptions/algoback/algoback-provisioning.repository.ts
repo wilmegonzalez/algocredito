@@ -160,7 +160,43 @@ export async function requiresInitialPayment(client:PoolClient,tenantId:string):
   return result.rows[0]?.required===true;
 }
 
+/** Local operation ID identifies the current signup even when AlgoBack reuses its ID. */
+export async function currentCreationOperation(client:PoolClient,tenantId:string):Promise<OperationRow|null> {
+  const row=await client.query<OperationRow>(`SELECT * FROM algoback_operations
+    WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION' ORDER BY created_at DESC,id DESC LIMIT 1`,[tenantId]);
+  return row.rows[0]??null;
+}
+
+export async function pendingCreationOperation(client:PoolClient,tenantId:string):Promise<OperationRow|null> {
+  const operation=await currentCreationOperation(client,tenantId);
+  if(!operation||!['PENDING','IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED'].includes(operation.status))return null;
+  const resolved=await client.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_SIGNUP_RECONCILED'
+    AND metadata->>'operationId'=$2 LIMIT 1`,[tenantId,operation.id]);
+  return resolved.rowCount?null:operation;
+}
+
 export async function initialPaymentConfirmed(client:PoolClient,tenantId:string):Promise<boolean> {
+  const generation=await currentCreationOperation(client,tenantId);
+  const proof=await client.query<{paid:boolean|null;generation:string|null}>(`SELECT
+      (metadata->>'altaPagada')::boolean AS paid,metadata->>'creationOperationId' AS generation
+    FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_SUBSCRIPTION_SYNCED'
+      AND metadata->>'externalSubscriptionId'=(SELECT algoback_subscription_id::text FROM algoback_subscription_links WHERE tenant_id=$1)
+    ORDER BY created_at DESC,id DESC LIMIT 1`,[tenantId]);
+  const current=proof.rows[0];
+  if(current?.paid!==null&&current?.paid!==undefined) {
+    return current.paid && current.generation===(generation?.id??null)
+      && (!generation||generation.attempts>0);
+  }
+  if(generation) {
+    // A receipt from this atomic signup is authoritative; past payments are not.
+    const atomic=await client.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
+      AND action='ALGOBACK_SIGNUP_RECEIPT' AND metadata->>'operationId'=$2
+      AND metadata->>'approved'='true' LIMIT 1`,[tenantId,generation.id]);
+    if(atomic.rowCount) return generation.status==='SUCCEEDED';
+    const managed=await client.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
+      AND action='ALGOBACK_SIGNUP_INTENT' AND metadata->>'operationId'=$2 LIMIT 1`,[tenantId,generation.id]);
+    if(managed.rowCount) return false;
+  }
   const result=await client.query<{confirmed:boolean}>(`SELECT EXISTS (
     SELECT 1 FROM algoback_operations charge
     JOIN saas_billing_payment_mirrors payment ON payment.tenant_id=charge.tenant_id
@@ -169,18 +205,8 @@ export async function initialPaymentConfirmed(client:PoolClient,tenantId:string)
     WHERE charge.tenant_id=$1 AND charge.command='CHARGE_SUBSCRIPTION'
       AND charge.status='SUCCEEDED' AND charge.result_outcome='APPROVED'
       AND payment.external_status='completado'
-      AND (NOT EXISTS (
-        SELECT 1 FROM algoback_operations created JOIN algoback_operations initial
-          ON initial.tenant_id=created.tenant_id AND initial.subscription_link_id=created.subscription_link_id
-          AND initial.correlation_id=created.correlation_id AND initial.command='CHARGE_SUBSCRIPTION'
-        WHERE created.tenant_id=charge.tenant_id AND created.subscription_link_id=charge.subscription_link_id
-          AND created.command='CREATE_SUBSCRIPTION'
-      ) OR EXISTS (
-        SELECT 1 FROM algoback_operations created WHERE created.tenant_id=charge.tenant_id
-          AND created.subscription_link_id=charge.subscription_link_id AND created.correlation_id=charge.correlation_id
-          AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
-      ))
-  ) AS confirmed`,[tenantId]);
+      AND ($2::uuid IS NULL OR charge.correlation_id=$2)
+  ) AS confirmed`,[tenantId,generation?.correlation_id??null]);
   return result.rows[0]?.confirmed===true;
 }
 
@@ -191,6 +217,7 @@ export async function initialPaymentState(client:PoolClient,tenantId:string):Pro
     JOIN algoback_operations charge ON charge.tenant_id=created.tenant_id
       AND charge.subscription_link_id=created.subscription_link_id AND charge.correlation_id=created.correlation_id
     WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION'
+      AND created.id=(SELECT id FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION' ORDER BY created_at DESC,id DESC LIMIT 1)
       AND charge.command='CHARGE_SUBSCRIPTION' AND charge.status='SUCCEEDED' AND charge.result_outcome='DECLINED'
     LIMIT 1`,[tenantId]);
   return result.rowCount?'DECLINED':'PENDING';
@@ -202,6 +229,7 @@ export async function initialChargeOperation(client:PoolClient,tenantId:string) 
       ON charge.tenant_id=created.tenant_id AND charge.subscription_link_id=created.subscription_link_id
       AND charge.correlation_id=created.correlation_id AND charge.command='CHARGE_SUBSCRIPTION'
     WHERE created.tenant_id=$1 AND created.command='CREATE_SUBSCRIPTION' AND created.status='SUCCEEDED'
+      AND created.id=(SELECT id FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION' ORDER BY created_at DESC,id DESC LIMIT 1)
     ORDER BY charge.created_at DESC LIMIT 1`,[tenantId]);
   return result.rows[0]??null;
 }
@@ -324,8 +352,11 @@ export async function rejectPlanChange(client:PoolClient,input:{
 }
 
 export async function saveSubscriptionProjection(client:PoolClient,input:{
-  tenantId:string;data:AlgoBackResponse<'GET_SUBSCRIPTION'>['data'];correlationId:string;
+  tenantId:string;data:AlgoBackResponse<'GET_SUBSCRIPTION'>['data'];correlationId:string;expectedGeneration?:string|null;
 }):Promise<SubscriptionLinkRow> {
+  await readSubscriptionLink(client,input.tenantId);
+  if(input.expectedGeneration!==undefined && input.expectedGeneration!==((await currentCreationOperation(client,input.tenantId))?.id??null))
+    throw new AlgoBackError('CONTRACT','ALGOBACK_GENERATION_CHANGED');
   // #5 is also an authoritative final cancellation receipt. #4 may already
   // report expiry after the provider's automatic terminal-state transition.
   // Match the accepted operation, tenant and exact link; expiry alone proves nothing.
@@ -356,6 +387,20 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
        AND (receipt.metadata->>'operationId' IS NULL OR receipt.metadata->>'operationId'=operation.id::text)
        AND (receipt.metadata->>'externalSubscriptionId' IS NULL OR receipt.metadata->>'externalSubscriptionId'=$2::text)
      LIMIT 1`,[input.tenantId,input.data.suscripcion_id]) : null;
+  const inFlight=await client.query(`SELECT 1 FROM algoback_subscription_links link
+    JOIN algoback_operations operation ON operation.tenant_id=link.tenant_id AND operation.subscription_link_id=link.id
+    WHERE link.tenant_id=$1 AND link.pending_plan=$2 AND link.pending_cycle=$3
+      AND operation.command='CHANGE_SUBSCRIPTION_PLAN' AND operation.status IN ('PENDING','IN_FLIGHT','RECONCILIATION_REQUIRED') LIMIT 1`,
+    [input.tenantId,input.data.plan,input.data.ciclo]);
+  if(inFlight.rowCount)throw new AlgoBackError('CONTRACT','ALGOBACK_PLAN_CHANGE_CONFIRMATION_REQUIRED');
+  const planReceipt=await client.query<{metadata:{plan?:string;cycle?:string;apply?:string;effectiveOn?:string;prorationUnconfirmed?:boolean}}>(
+    `SELECT metadata FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_PLAN_CHANGED'
+       AND created_at>=COALESCE((SELECT max(created_at) FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION'),'-infinity'::timestamptz)
+     ORDER BY created_at DESC,id DESC LIMIT 1`,[input.tenantId]);
+  const receipt=planReceipt.rows[0]?.metadata;
+  if(receipt?.plan===input.data.plan&&receipt.cycle===input.data.ciclo
+    &&(receipt.prorationUnconfirmed||receipt.apply==='proximo_ciclo'&&(!receipt.effectiveOn||receipt.effectiveOn>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))))
+    throw new AlgoBackError('CONTRACT',receipt.prorationUnconfirmed?'ALGOBACK_PRORATION_CONFIRMATION_REQUIRED':'ALGOBACK_SCHEDULED_CHANGE_NOT_EFFECTIVE');
   const result=await client.query(
     `UPDATE algoback_subscription_links SET external_status=$2,requested_plan=$3::varchar,
        requested_cycle=$4::varchar,external_amount=$5,external_currency=$6,next_billing_on=$7,
@@ -391,7 +436,9 @@ export async function saveSubscriptionProjection(client:PoolClient,input:{
   // #4 confirma la suscripción; el ledger visible de pagos se proyecta
   // exclusivamente desde #8 para conservar una sola procedencia auditable.
   await auditTransition(client,input.tenantId,input.correlationId,'ALGOBACK_SUBSCRIPTION_SYNCED',
-    String(input.data.suscripcion_id),{state:input.data.estado,plan:input.data.plan,cycle:input.data.ciclo});
+    String(input.data.suscripcion_id),{state:input.data.estado,plan:input.data.plan,cycle:input.data.ciclo,
+      externalSubscriptionId:input.data.suscripcion_id,altaPagada:input.data.alta_pagada??null,montoCiclo:input.data.monto_ciclo??null,
+      creationOperationId:(await currentCreationOperation(client,input.tenantId))?.id??null});
   return (await readSubscriptionLink(client,input.tenantId))!;
 }
 

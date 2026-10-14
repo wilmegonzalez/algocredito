@@ -190,6 +190,7 @@ export async function recordCatalogFailure(owner: string, code: string): Promise
 }
 
 type EntitlementTarget = {
+  creationOperationId?:string|null;
   subscriptionId: string;
   billingAuthority: 'LOCAL_LEGACY' | 'ALGOBACK';
   subscriptionLinkId: string | null;
@@ -285,11 +286,14 @@ export async function entitlementTarget(tenantId: string): Promise<EntitlementTa
       billingAuthority: 'LOCAL_LEGACY' | 'ALGOBACK';
       subscriptionLinkId: string | null;
       externalSubscriptionId: string | null;
+      creationOperationId:string|null;
     }>(
       `SELECT subscription.id AS "subscriptionId",
               subscription.billing_authority AS "billingAuthority",
               link.id AS "subscriptionLinkId",
-              link.algoback_subscription_id AS "externalSubscriptionId"
+              link.algoback_subscription_id AS "externalSubscriptionId",
+              (SELECT id FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION'
+                ORDER BY created_at DESC,id DESC LIMIT 1) AS "creationOperationId"
          FROM subscriptions subscription
          LEFT JOIN algoback_subscription_links link
            ON link.tenant_id=subscription.tenant_id
@@ -303,13 +307,14 @@ export async function entitlementTarget(tenantId: string): Promise<EntitlementTa
 }
 
 export interface SaveEntitlementInput {
+  expectedGeneration?:string|null;
   tenantId: string;
   subscriptionId: string;
   subscriptionLinkId: string;
   externalSubscriptionId: number;
   plan: CatalogPlanProjection;
   billingCycle: 'mensual' | 'anual';
-  externalStatus: EntitlementSnapshot['externalStatus'];
+  externalStatus: EntitlementSnapshot['externalStatus']|'pendiente_pago';
   nextBillingOn: string | null;
   correlationId: string;
 }
@@ -319,6 +324,23 @@ export async function saveEntitlement(input: SaveEntitlementInput): Promise<Enti
 }
 
 export async function saveEntitlementWithClient(client: PoolClient, input: SaveEntitlementInput): Promise<EntitlementSnapshot> {
+  if(input.externalStatus==='pendiente_pago') throw new AlgoBackError('CONTRACT','ALGOBACK_PAYMENT_CONFIRMATION_PENDING');
+  const inFlight=await client.query(`SELECT 1 FROM algoback_subscription_links link
+    JOIN algoback_operations operation ON operation.tenant_id=link.tenant_id AND operation.subscription_link_id=link.id
+    WHERE link.tenant_id=$1 AND link.pending_plan=$2 AND link.pending_cycle=$3
+      AND operation.command='CHANGE_SUBSCRIPTION_PLAN' AND operation.status IN ('PENDING','IN_FLIGHT','RECONCILIATION_REQUIRED') LIMIT 1`,
+    [input.tenantId,input.plan.externalPlanCode,input.billingCycle]);
+  if(inFlight.rowCount)throw new AlgoBackError('CONTRACT','ALGOBACK_PLAN_CHANGE_CONFIRMATION_REQUIRED');
+  const change=await client.query<{blocked:boolean}>(`SELECT
+    (COALESCE((metadata->>'prorationUnconfirmed')::boolean,false)
+      OR metadata->>'apply'='proximo_ciclo' AND (metadata->>'effectiveOn' IS NULL
+        OR (metadata->>'effectiveOn')::date>(clock_timestamp() AT TIME ZONE 'America/Santo_Domingo')::date)) AS blocked
+    FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_PLAN_CHANGED'
+      AND metadata->>'plan'=$2 AND metadata->>'cycle'=$3
+      AND created_at>=COALESCE((SELECT max(created_at) FROM algoback_operations WHERE tenant_id=$1 AND command='CREATE_SUBSCRIPTION'),'-infinity'::timestamptz) ORDER BY created_at DESC,id DESC LIMIT 1`,
+    [input.tenantId,input.plan.externalPlanCode,input.billingCycle]);
+  if(change.rows[0]?.blocked)throw new AlgoBackError('CONTRACT','ALGOBACK_PLAN_CHANGE_CONFIRMATION_REQUIRED');
+
     const identity=await client.query(
       `SELECT 1 FROM subscriptions subscription
        JOIN algoback_subscription_links link
@@ -331,6 +353,12 @@ export async function saveEntitlementWithClient(client: PoolClient, input: SaveE
       [input.tenantId,input.subscriptionId,input.subscriptionLinkId,input.externalSubscriptionId]
     );
     if (!identity.rowCount) throw new AlgoBackError('CONTRACT','ALGOBACK_LINK_CHANGED');
+    if(input.expectedGeneration!==undefined) {
+      const generation=await client.query<{id:string}>(`SELECT id FROM algoback_operations WHERE tenant_id=$1
+        AND command='CREATE_SUBSCRIPTION' ORDER BY created_at DESC,id DESC LIMIT 1`,[input.tenantId]);
+      if((generation.rows[0]?.id??null)!==input.expectedGeneration)throw new AlgoBackError('CONTRACT','ALGOBACK_GENERATION_CHANGED');
+    }
+
     const previous=await currentEntitlement(client,input.tenantId);
     await client.query(
       `UPDATE subscription_entitlement_snapshots SET superseded_at=CURRENT_TIMESTAMP

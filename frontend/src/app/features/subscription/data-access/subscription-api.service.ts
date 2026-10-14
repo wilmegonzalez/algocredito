@@ -28,9 +28,9 @@ export class SubscriptionApiService extends ApiClient {
     return this.http.get<BillingOverview>(`${this.base}/subscription/billing${checkPaymentMethod ? '?checkPaymentMethod=true' : ''}`);
   }
 
-  previewPlan(planId:string,cycle:'MONTHLY'|'YEARLY') {
+  previewPlan(planId:string,cycle:'MONTHLY'|'YEARLY',apply:'inmediato'|'proximo_ciclo'='inmediato') {
     return this.http.get<BillingOverview>(`${this.base}/subscription/billing`,{
-      params:{previewPlanId:planId,previewCycle:cycle}
+      params:{previewPlanId:planId,previewCycle:cycle,previewApply:apply}
     });
   }
 
@@ -58,9 +58,9 @@ export class SubscriptionApiService extends ApiClient {
     );
   }
 
-  changePlan(planId: string, billingCycle: 'MONTHLY' | 'YEARLY',expectedSelection:PlanSelectionExpectation) {
+  changePlan(planId: string, billingCycle: 'MONTHLY' | 'YEARLY',expectedSelection:PlanSelectionExpectation,apply:'inmediato'|'proximo_ciclo'='inmediato') {
     return this.http.post<BillingOverview>(`${this.base}/subscription/billing/plan`, {
-      planId, billingCycle, apply: 'inmediato',expectedSelection
+      planId, billingCycle, apply,expectedSelection
     });
   }
 

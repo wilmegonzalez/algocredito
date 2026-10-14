@@ -32,7 +32,7 @@ export function configuredAlgoBackClient(): AlgoBackClient {
   requireAuthority();
   return new AlgoBackClient({
     baseUrl: config.ALGOBACK_BILLING_API_BASE_URL!, apiKey: config.ALGOBACK_BILLING_API_KEY!,
-    secret: config.ALGOBACK_BILLING_HMAC_SECRET!, timeoutMs: config.ALGOBACK_BILLING_TIMEOUT_MS,
+    secret: config.ALGOBACK_BILLING_HMAC_SECRET!, timeoutMs: Math.max(130_000,config.ALGOBACK_BILLING_TIMEOUT_MS),
     maxRetries: config.ALGOBACK_BILLING_MAX_RETRIES, backoffMs: config.ALGOBACK_BILLING_BACKOFF_MS,
     allowLocalHttp: config.NODE_ENV !== 'production'
   });
@@ -79,6 +79,12 @@ export class AlgoBackBillingService {
       const prepared = await persistence.algobackRepository.withTenant(tenantId, async sql => {
         const row = await persistence.getOperation(sql, tenantId, operationId);
         if (!row) throw new AlgoBackError('CONTRACT', 'ALGOBACK_OPERATION_NOT_FOUND');
+        const generation=await sql.query<{correlation_id:string}>(`SELECT correlation_id FROM algoback_operations
+          WHERE tenant_id=$1 AND subscription_link_id=$2 AND command='CREATE_SUBSCRIPTION'
+          ORDER BY created_at DESC,id DESC LIMIT 1`,[tenantId,row.subscription_link_id]);
+        if(generation.rows[0]&&generation.rows[0].correlation_id!==row.correlation_id)
+          throw new AlgoBackError('CONTRACT','ALGOBACK_OPERATION_GENERATION_MISMATCH');
+
         if (row.status === 'SUCCEEDED') return { row, target: null };
         if (row.command !== 'CHARGE_SUBSCRIPTION' || !row.subscription_link_id) {
           throw new AlgoBackError('CONTRACT', CONTRACT_BLOCKERS[row.command] ?? 'ALGOBACK_OPERATION_BLOCKED');

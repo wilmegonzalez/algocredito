@@ -2,6 +2,41 @@
 
 **Última actualización: 2026-10-14**
 
+## API W actualizada: alta pagada, generaciones y recuperación SaaS
+
+Entrada main/d88b608, producto detectado1.3.34, schema/baseline153. Working tree
+limpio al comenzar; se conservan las implementaciones anteriores. La especificación
+API W13-10-2026 suministrada por el propietario documenta #2 cobrar_ahora/reutilizada,
+#4 alta_pagada/monto_ciclo, #10 y #12/#13/#16/#21/#22. Sustituye los bloqueos
+anteriores por ausencia de esos contratos. No acredita despliegue remoto.
+
+Implementación local: alta atómica con clave estable/consentimiento, recontratación
+con ID reutilizado, aislamiento por operación local, acceso solo con alta vigente
+pagada, rechazo de #7 antiguo, tarjetas separadas por capacidad, cambios de
+plan/ciclo inmediatos/programados y recuperación escalada desde la operación.
+Se conserva la revisión administrativa histórica, 3DS y el flujo split existente.
+Validación final: PostgreSQL1022 PASS sin FAIL/SKIP; focal84 PASS; backend1002
+PASS/196 omisiones condicionales; frontend1319 PASS; Chromium/WebKit móvil44
+regresiones y6 pruebas actualizadas por motor; tipos, arquitectura, builds,
+integridad y contratos de despliegue PASS. Nginx TLS real se validó en loopback.
+Esto no acredita interacción bancaria real.
+
+Una lectura terminal confirmada retira acceso aunque falle una lectura posterior;
+no concede derechos desde la proyección sin snapshot correspondiente. Se conserva
+el pago histórico aprobado. Los cobros pendientes del flujo anterior también se
+exponen como PAYMENT, con consulta acotada y escalamiento sin repetir cargos.
+La recomendación visual de precio utiliza el catálogo recibido del backend.
+
+No se activa automáticamente el contrato actualizado en producción: opción
+ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED requiere confirmar su despliegue remoto.
+
+Los contratos documentados están implementados; quedan ambigüedades concretas de
+pago de prorrateo, borrado secundario con capacidad amplia, sustitución por ID y
+alta cuyo primer ID se perdió. Evidencia y procedimiento: backend/docs/integrations/
+algoback-api-w-updated-contract.md. Estado PARTIALLY COMPLETED y validación real
+pendiente del propietario. Sin cambios de versión/schema/baseline/precios,
+migraciones, Financial Core, DB persistente ni producción; sin commit/push/tag/deploy.
+
 ## Recuperación administrativa SaaS y consulta independiente de tarjeta
 
 Entrada main/784863e, producto detectado 1.3.33, schema/baseline153. Se preservan
@@ -672,7 +707,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.34**.
+- Producto / objetivo estable: **1.3.35**.
 - PostgreSQL schema del repositorio: **152** (ver Audit15.2). Base local:
   **152** (149–151 aplicadas el 2026-10-09 y 152 el 2026-10-10, con
   preflight, verify y checksum sellado).

@@ -1,5 +1,13 @@
 # Billing web final: AlgoCredito y AlgoBack
 
+Estado contractual vigente: [API W actualizada](integrations/algoback-api-w-updated-contract.md).
+El contrato proporcionado13-10-2026 sustituye las conclusiones anteriores de falta
+de contrato para alta reutilizada, #10 y administración de tarjetas. Las secciones
+anteriores conservan contexto y evidencia histórica; no deben usarse para negar
+operaciones ahora documentadas. Disponibilidad remota y ambigüedades específicas
+se clasifican por separado.
+
+
 ## Autoridad y fronteras
 
 En producción `CLOUD`, la única configuración admitida es:

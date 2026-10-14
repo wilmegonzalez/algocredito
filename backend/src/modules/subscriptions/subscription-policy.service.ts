@@ -402,13 +402,23 @@ export async function refreshSubscriptionAccess(
       'La información confirmada de la suscripción no está disponible temporalmente.'
     );
   }
+  // A confirmed billing projection may be newer than the entitlement snapshot
+  // when a later catalog/state read fails. It can withdraw authorization; it
+  // cannot grant different plan rights before that snapshot is confirmed.
+  const projection=(await client.query<{state:string|null;plan:string|null;cycle:string|null}>(
+    `SELECT external_status AS state,requested_plan AS plan,requested_cycle AS cycle
+     FROM algoback_subscription_links WHERE tenant_id=$1`,[tenantId])).rows[0];
+  const effectiveState=projection?.state??entitlement.externalStatus;
+  const projectionMatches=(!projection?.state||projection.state===entitlement.externalStatus)
+    &&(!projection?.plan||projection.plan===entitlement.externalPlanCode)
+    &&(!projection?.cycle||projection.cycle===entitlement.billingCycle);
   // Provider #2/#4 may say activa before any initial charge. Preserve that
   // factual snapshot, but never turn it into paid authorization. This guard
   // also covers automatic refresh, cached snapshots and direct API requests.
   if (await requiresInitialPayment(client,tenantId) && !await initialPaymentConfirmed(client,tenantId)) {
     return {...localAccess,planCode:entitlement.localPlanCode,planName:entitlement.planName,
       priceMonthly:entitlement.priceMonthly,priceYearly:entitlement.priceYearly,currency:entitlement.currency,
-      status:entitlement.externalStatus==='cancelada'?'CANCELLED':entitlement.externalStatus==='expirada'?'EXPIRED':'SUSPENDED',canWrite:false,
+      status:effectiveState==='cancelada'?'CANCELLED':effectiveState==='expirada'?'EXPIRED':'SUSPENDED',canWrite:false,
       readOnlyReason:'ENTITLEMENT_UNAVAILABLE',billingConfirmation:'PENDING',
       entitlements:unavailableEntitlements()};
   }
@@ -419,11 +429,12 @@ export async function refreshSubscriptionAccess(
     const plan = await recommendedExternalPlan(client, { module });
     if (plan) externalModuleUpgrades[module] = plan;
   }
-  const externalStatus: SubscriptionStatus = ({
+  const externalStates:Record<string,SubscriptionStatus>={
     activa: 'ACTIVE', suspendida: 'SUSPENDED', cancelada: 'CANCELLED',
     cancelada_pendiente: 'ACTIVE', expirada: 'EXPIRED', vencida: 'PAST_DUE'
-  } as const)[entitlement.externalStatus];
-  const writes = entitlementAllowsWrites(entitlement);
+  };
+  const externalStatus=externalStates[effectiveState]??'SUSPENDED';
+  const writes = projectionMatches&&entitlementAllowsWrites(entitlement);
   const daysRemaining = entitlement.nextBillingOn
     ? Math.max(0, Math.ceil((new Date(`${entitlement.nextBillingOn}T00:00:00Z`).getTime()
       - Date.now()) / 86_400_000))

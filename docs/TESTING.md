@@ -1890,3 +1890,32 @@ ambos POST y comprueba HTTP200 antes de continuar; assertions y 3DS intactos.
 
 WebKit móvil final44 PASS sin FAIL/omisiones; matriz runtime45 PASS. Los fallos
 anteriores se conservan en el informe. Simulación local, no validación bancaria.
+
+## API W actualizada — validación contractual local
+
+Suite nueva algoback-updated-contract reproduce RED de #2/#4/#10; valida clave
+estable, clasificación de errores, HTTP201 y timeout130s con reloj simulado.
+postgres-billing-updated-contract reutiliza un cluster desechable y comprueba
+recontratación con mismo ID, pago de alta vigente, prorrateo/estado en curso,
+programación, borrado y carrera con token vivo, escalamiento y aislamiento.
+No se modifica ninguna suite financiera P0.
+
+La matriz anterior de navegador sigue ejecutándose con el modo legacy; la nueva
+se ejecuta con BILLING_E2E_UPDATED_CONTRACT=1. Ambas en Chromium y WebKit móvil.
+Los tests no contactan al proveedor real. Mantener trace/screenshot/video apagados
+para no conservar entradas de tarjeta o sesiones. Nginx se verifica con templates
+canónicos y runtime loopback; esto no certifica infraestructura productiva.
+
+Informe, comandos, fallos y resultados finales:
+backend/docs/integrations/algoback-api-w-updated-contract.md.
+
+Resultados finales de esta intervención: PostgreSQL focal84/completo1022 PASS
+sin FAIL/SKIP; backend1002 PASS/196 omisiones condicionales; frontend1319 PASS;
+matrices Chromium y WebKit móvil44 anteriores+6 actualizadas por motor, runtime
+no propietario70 PASS por harness. Tipos/arquitectura/builds/integridad/diff-check
+PASS; deployment-contract y Nginx real en loopback PASS. Proveedor simulado.
+
+RED adicional: #4 confirma cancelada y la lectura posterior falla; la proyección
+previa seguía mostrando activa. GREEN conserva cancelada, conserva la evidencia
+histórica de pago y deniega escritura. Se cubren también operaciones PAYMENT
+pendientes y la recomendación de precio desde el catálogo backend disponible.

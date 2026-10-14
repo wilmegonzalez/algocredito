@@ -190,7 +190,10 @@ const envSchema = z.object({
   ALGOBACK_BILLING_MODAL_BASE_URL: z.string().url().optional(),
   ALGOBACK_BILLING_API_KEY: z.string().min(16).max(256).regex(/^[A-Za-z0-9_-]+$/).optional(),
   ALGOBACK_BILLING_HMAC_SECRET: z.string().min(32).max(512).optional(),
-  ALGOBACK_BILLING_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
+  // Enable only after the owner confirms deployment of the updated API W contract.
+  ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED: booleanValue.default('false'),
+  ALGOBACK_RECOVERY_ESCALATION_DAYS: z.coerce.number().int().min(1).max(90).default(5),
+  ALGOBACK_BILLING_TIMEOUT_MS: z.coerce.number().int().min(100).max(180_000).default(130_000),
   ALGOBACK_BILLING_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   ALGOBACK_BILLING_BACKOFF_MS: z.coerce.number().int().min(10).max(30_000).default(500),
   /**

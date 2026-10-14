@@ -41,8 +41,8 @@
           <div>
             <strong>Tu espacio está en modo de solo consulta</strong>
             <p>{{ internalAccess ? 'El acceso interno no permite cambios. Su administración corresponde a AlgoBack.' : uiState === 'LOCAL_DEV_SIMULATION' ? 'El estado simulado bloquea cambios. Puedes seleccionar Activa o restablecer la simulación.' : 'La suscripción no permite cambios. Puedes revisar la información y gestionar tu plan.' }}</p>
-            @if (!internalAccess && subscription.minimumPaidPlan) {
-              <small>Plan mínimo disponible: {{ subscription.minimumPaidPlan.name }} · {{ money(subscription.minimumPaidPlan.priceMonthly) }}/mes.</small>
+            @if (!internalAccess && minimumPaidPlanRecommendation) {
+              <small>Plan mínimo disponible: {{ minimumPaidPlanRecommendation.name }} · {{ money(minimumPaidPlanRecommendation.priceMonthly) }}/mes.</small>
             }
           </div>
         </section>
@@ -122,9 +122,9 @@
               se conservan; no se registran cambios nuevos hasta contratar un plan.
               No se borra nada y al contratar todo sigue donde lo dejaste.
             </p>
-            @if (subscription.minimumPaidPlan) {
-              <small>El plan más económico es {{ subscription.minimumPaidPlan.name }},
-                desde {{ money(subscription.minimumPaidPlan.priceMonthly) }} al mes.</small>
+            @if (minimumPaidPlanRecommendation) {
+              <small>El plan más económico es {{ minimumPaidPlanRecommendation.name }},
+                desde {{ money(minimumPaidPlanRecommendation.priceMonthly) }} al mes.</small>
             }
           </div>
         </details>
@@ -235,6 +235,13 @@
           }
         </section>
       }
+      @if (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling?.subscriptionLinked) {
+        <label>Aplicar cambio
+          <select [(ngModel)]="planChangeApply" [ngModelOptions]="{standalone:true}" [disabled]="billingBusy">
+            <option value="proximo_ciclo">Próximo ciclo</option><option value="inmediato">Inmediato (puede generar prorrateo)</option>
+          </select>
+        </label>
+      }
       <section class="plans-grid">
         @for (plan of plans; track plan.code) {
           <article class="plan-card" [class.featured]="plan.code === 'PROFESSIONAL'" [class.current]="plan.code === subscription.planCode">
@@ -272,10 +279,10 @@
               <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
             </details>
             @if (algoBackBilling) { <button class="button secondary" type="button"
-              [disabled]="billingBusy || plan.code === subscription.planCode || !canSelectPaidPlan"
+              [disabled]="billingBusy || isCurrentPlanSelection(plan) || !canSelectPaidPlan"
               [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
               (click)="changePlan(plan)">
-              {{ plan.code === subscription.planCode ? (historicalSubscription ? 'Plan anterior' : 'Plan actual') : historicalSubscription ? 'Contratación no disponible' : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
+              {{ isCurrentPlanSelection(plan) ? 'Plan actual' : historicalSubscription ? (canSelectPaidPlan ? 'Elegir plan' : 'Contratación no disponible') : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
             </button> }
           </article>
         }
@@ -286,7 +293,7 @@
           <details #paymentDisclosure class="payment-disclosure">
             <summary>Tarjetas y pagos <small>Tarjetas e historial</small></summary>
             <app-algoback-payment-methods [billing]="billing"
-              [autoCheckPaymentMethods]="canManageSubscription && !billing.subscriptionLinked"
+              [autoCheckPaymentMethods]="canManageSubscription && !billing.subscriptionLinked && !billing.updatedContractEnabled"
               [canManagePaymentMethods]="canManageSubscription"
               [canContinueToPlans]="canSelectPaidPlan && !billing.subscriptionLinked"
               (plansRequested)="scrollToPlans()"

@@ -7,7 +7,7 @@ if (mobile && browser === 'firefox') throw new Error('Use Chromium or WebKit for
 
 /** Separate from real-provider E2E: real app/DB, loopback contract simulator. */
 export default defineConfig({
-  testDir: './e2e/billing', testMatch: /.*\.e2e\.ts/,
+  testDir: './e2e/billing', testMatch: process.env['BILLING_E2E_UPDATED_CONTRACT']==='1' ? 'billing-updated.e2e.ts' : 'billing.e2e.ts',
   workers: 1, fullyParallel: false, timeout: 45_000,
   expect: { timeout: 12_000 }, reporter: [['list']],
   // Do not persist card entry, sp_, DPoP or session material in traces/HAR.

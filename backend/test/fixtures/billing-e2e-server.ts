@@ -18,6 +18,7 @@ assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
 assert.equal(db.hostname, '127.0.0.1');
 assert.equal(db.pathname, '/billing_e2e_test');
 assert.ok(work?.startsWith('/tmp/algocredito-billing-e2e.'));
+const updatedContract=process.env.BILLING_E2E_UPDATED_CONTRACT==='1';
 const statePath = resolve(work, 'state.json');
 type Card = { id: number; marca: string; ultimos_4: string; predeterminado: boolean; verificado?: boolean };
 type State = {
@@ -92,8 +93,9 @@ stub.use(async (req, res, next) => {
 });
 const detail = (state: State) => ({ suscripcion_id: 72001, tenant_id: 71001, cliente: 'Billing E2E',
   ...state.subscription,
+  ...(updatedContract?{alta_pagada:state.initialPaid===true,monto_ciclo:(()=>{const p=algoBackPlansCurrentResponseFixture().data.find(p=>p.codigo===state.subscription?.plan);return state.subscription?.ciclo==='anual'?p?.precios.anual??120:p?.precios.mensual??12;})()}:{}),
   monto: (() => { const plan = algoBackPlansCurrentResponseFixture().data.find(plan => plan.codigo === state.subscription?.plan);
-    return state.subscription?.ciclo === 'anual' ? plan?.precios.anual ?? 120 : plan?.precios.mensual ?? 12; })(), moneda: 'USD',
+    return !updatedContract&&state.subscription?.ciclo === 'anual' ? plan?.precios.anual ?? 120 : plan?.precios.mensual ?? 12; })(), moneda: 'USD',
   tarjeta_recurrente: state.cards.length ? `Visa ****${state.cards.find(card => card.predeterminado)?.ultimos_4 ?? state.cards.at(-1)!.ultimos_4}` : null,
   intentos_cobro_fallidos: state.failedCharge ? 1 : 0,
   ultimo_error_cobro: state.failedCharge ? 'Tarjeta rechazada' : null,
@@ -121,10 +123,13 @@ stub.get('/api/w/clientes/:id/metodo-pago', (_req, res) => {
 stub.post('/api/w/suscripciones', (req, res) => {
   const state = read();
   if (!state.cards.length) { res.status(409).json({ success: false, code: 'PAYMENT_METHOD_REQUIRED' }); return; }
+  const reused=Boolean(state.subscription);
+  if(updatedContract){assert.equal(req.body.cobrar_ahora,true);assert.ok(req.get('Idempotency-Key'));state.initialPaid=true;}
   state.subscription = { estado: 'activa', plan: req.body.plan, ciclo: req.body.ciclo,
     proximo_cobro: '2099-01-01' };
   save(state);
-  res.json({ success: true, data: { ...detail(state), servicio: 'AlgoCredito' } });
+  res.status(updatedContract?201:200).json({ success: true, data: { ...detail(state), servicio: 'AlgoCredito',
+    ...(updatedContract?{reutilizada:reused,cobro:{resultado:'aprobado',pago_id:73001,monto:849.6,moneda:'DOP',codigo_resultado:'00'}}:{})} });
 });
 stub.get('/api/w/suscripciones/:id', (_req, res) => {
   const state = read();
@@ -134,13 +139,13 @@ stub.get('/api/w/suscripciones/:id', (_req, res) => {
 stub.post('/api/w/suscripciones/:id/plan', (req, res) => {
   const state = read();
   assert.ok(state.subscription);
-  state.subscription.plan = req.body.plan; state.subscription.ciclo = req.body.ciclo;
+  if(!updatedContract||req.body.aplicar==='inmediato'){state.subscription.plan = req.body.plan; state.subscription.ciclo = req.body.ciclo;}
   save(state);
   res.json({ success: true, data: { suscripcion_id: 72001, ...req.body, prorrateo: null } });
 });
 stub.post('/api/w/suscripciones/:id/estado', (req, res) => {
   const state = read(); assert.ok(state.subscription);
-  state.subscription.estado = req.body.accion === 'cancelar' ? 'cancelada_pendiente' : 'activa'; save(state);
+  state.subscription.estado = req.body.accion === 'cancelar' ? (updatedContract?'cancelada':'cancelada_pendiente') : 'activa'; save(state);
   res.json({ success: true, data: { suscripcion_id: 72001, estado: state.subscription.estado } });
 });
 stub.get('/api/w/suscripciones/:id/pagos', (_req, res) => {
@@ -219,6 +224,7 @@ await new Promise<void>(done => s2s.listen(0, '127.0.0.1', done));
 await new Promise<void>(done => cards.listen(0, '127.0.0.1', done));
 cardOrigin = `https://127.0.0.1:${(cards.address() as AddressInfo).port}`;
 Object.assign(process.env, { SUBSCRIPTION_BILLING_AUTHORITY: 'ALGOBACK', BILLING_PROVIDER: 'NONE',
+  ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED:String(updatedContract),
   WEB_URL: uiOrigin, PUBLIC_API_URL: `${uiOrigin}/api`, COOKIE_SECURE: 'false',
   ALGOBACK_BILLING_API_BASE_URL: `http://127.0.0.1:${(s2s.address() as AddressInfo).port}`,
   ALGOBACK_BILLING_MODAL_BASE_URL: cardOrigin, ALGOBACK_BILLING_API_KEY: apiKey,
@@ -243,6 +249,10 @@ await withTenant(tenantId, async sql => {
   await sql.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,trial_ends_at,billing_authority)
     SELECT $1,id,'TRIALING',CURRENT_TIMESTAMP+interval '14 days','ALGOBACK' FROM plans WHERE code='TRIAL'`, [tenantId]);
 });
+if(updatedContract){
+  const {AlgoBackProvisioningService}=await import('../../src/modules/subscriptions/algoback/algoback-provisioning.service.js');
+  await new AlgoBackProvisioningService().provisionTenant(tenantId); // Existing registration provisioning, not a card session.
+}
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
 const dist = resolve('../frontend/dist/algocredito-frontend');

@@ -717,3 +717,21 @@ se conserva y no concede acceso pagado sin pago aprobado confirmado. Consultar
 #21 no autoriza modificar tarjetas ni cobrar.
 
 Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.
+
+
+## API W actualizada — 2026-10-14
+
+Un ID remoto reutilizado no representa una única vida contractual: operación y
+correlación actuales delimitan el acceso y los comandos. #4 alta_pagada:false
+impide heredar pagos anteriores; activa sin prueba de pago no concede derechos.
+La proyección tardía de otra generación se rechaza. Un token de eliminación vivo
+impide iniciar un contrato que pueda perder su tarjeta por esa capacidad. No se
+aplican límites de cambio programado antes del corte confirmado, ni derechos
+superiores por un prorrateo cuyo pago permanezca incierto.
+
+La confirmación terminal de #4 retira acceso aunque falle una consulta posterior.
+Una proyección por sí sola no concede derechos: estado, plan y ciclo deben
+coincidir con el snapshot confirmado. Conservar un pago histórico no activa
+una vida finalizada ni resuelve una operación incierta.
+
+Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

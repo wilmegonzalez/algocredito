@@ -19,6 +19,7 @@ const PROVISIONING_LABELS: Record<AlgoBackProvisioningStatus, string> = {
 };
 
 const SUBSCRIPTION_STATE_LABELS: Record<AlgoBackSubscriptionState, string> = {
+  pendiente_pago: 'Pago pendiente',
   activa: 'Activa',
   suspendida: 'Suspendida',
   cancelada: 'Cancelada',

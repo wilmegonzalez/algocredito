@@ -185,11 +185,21 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   /** Consulta una sesión nueva justo antes de contratar; la lectura solo gobierna la UX. */
   precheckActivePaymentMethod(): Promise<PaymentMethodAvailability> {
+    if(this.billing.updatedContractEnabled)return this.checkUpdatedPaymentMethod();
     if(!this.canListCards){this.paymentMethodAvailabilityChange.emit('RESTRICTED');return Promise.resolve('RESTRICTED');}
     if (this.availabilityCheck) return this.availabilityCheck;
     if (this.busy || this.modalOpen || this.destroyed || !this.canManagePaymentMethods) return Promise.resolve('UNKNOWN');
     this.availabilityCheck=this.checkActivePaymentMethod().finally(()=>{this.availabilityCheck=null;});
     return this.availabilityCheck;
+  }
+
+  private async checkUpdatedPaymentMethod():Promise<PaymentMethodAvailability> {
+    try {
+      const billing=await firstValueFrom(this.api.billing(true));
+      const check=billing.authority==='ALGOBACK'?billing.paymentMethodCheck:null;
+      const result:PaymentMethodAvailability=check?.chargeable===true?'AVAILABLE':check?.chargeable===false?'NONE':'ERROR';
+      this.paymentMethodAvailabilityChange.emit(result);return result;
+    } catch {this.paymentMethodAvailabilityChange.emit('ERROR');return 'ERROR';}
   }
 
   private async checkActivePaymentMethod(): Promise<PaymentMethodAvailability> {
@@ -449,6 +459,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private async emitPaymentMethodAvailability(): Promise<PaymentMethodAvailability> {
+    if(this.billing.updatedContractEnabled)return this.checkUpdatedPaymentMethod();
     const methods=[...this.methods];
     const sequence=++this.availabilitySequence;
     this.checkingPaymentMethods=true;

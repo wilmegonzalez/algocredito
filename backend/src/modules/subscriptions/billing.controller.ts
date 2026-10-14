@@ -62,7 +62,7 @@ export const getBilling: RequestHandler = async (req, res, next) => {
     }
     requireAlgoBackBilling();
     const query=z.object({checkPaymentMethod:z.literal('true').optional(),
-      previewPlanId:z.string().uuid().optional(),previewCycle:z.enum(['MONTHLY','YEARLY']).optional()
+      previewPlanId:z.string().uuid().optional(),previewCycle:z.enum(['MONTHLY','YEARLY']).optional(),previewApply:z.enum(['inmediato','proximo_ciclo']).optional()
     }).strict().refine(value=>Boolean(value.previewPlanId)===Boolean(value.previewCycle)).parse(req.query);
     const service=new AlgoBackProvisioningService();
     if(query.previewPlanId && !hasPermission(authOf(req),'subscription.manage')) {
@@ -70,7 +70,7 @@ export const getBilling: RequestHandler = async (req, res, next) => {
     }
     const result=await service.billing(authOf(req).tenantId,undefined,true,query.checkPaymentMethod==='true');
     res.json(query.previewPlanId?{...result,selectionPreview:await service.previewPlanSelection({
-      tenantId:authOf(req).tenantId,localPlanId:query.previewPlanId,cycle:query.previewCycle!})}:result);
+      tenantId:authOf(req).tenantId,localPlanId:query.previewPlanId,cycle:query.previewCycle!,apply:query.previewApply})}:result);
   } catch (error) { next(error); }
 };
 
@@ -82,7 +82,7 @@ export const postPlanSubscription: RequestHandler = async (req, res, next) => {
     res.status(201).json(await new AlgoBackProvisioningService().confirmPlanSelection({
       tenantId: auth.tenantId,
       localPlanId: data.planId,
-      cycle: data.billingCycle,
+      cycle: data.billingCycle,apply:data.apply,
       expectedSelection:data.expectedSelection
     }));
   } catch (error) { next(error); }

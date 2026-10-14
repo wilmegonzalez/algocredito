@@ -42,7 +42,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/ce
   DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 \
     DATABASE_URL="postgresql://billing_e2e_runtime@127.0.0.1:$PORT/billing_e2e_test" \
     JWT_SECRET='billing-e2e-ephemeral-signing-only-never-production-0001' \
-    node --import tsx --test --test-concurrency=1 test/postgres-billing-matrix.test.ts test/postgres-billing-recovery.test.ts
+    node --import tsx --test --test-concurrency=1 test/postgres-billing-matrix.test.ts test/postgres-billing-recovery.test.ts test/postgres-billing-updated-contract.test.ts
 )
 (cd "$ROOT/frontend" && npm run build -- --configuration production > "$WORK/build.log" 2>&1) || { tail -n 30 "$WORK/build.log"; exit 1; }
 (

@@ -213,7 +213,8 @@ function send(
         void dpop.setNonce(event.headers.get('DPoP-Nonce'));
       }
     }),
-    timeout(isReadMethod(request.method) ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS)
+    timeout(isReadMethod(request.method) ? READ_TIMEOUT_MS :
+      /\/api\/subscription\/billing\/(?:plan|charge-first)$/.test(request.url)?150_000:WRITE_TIMEOUT_MS)
   );
 }
 

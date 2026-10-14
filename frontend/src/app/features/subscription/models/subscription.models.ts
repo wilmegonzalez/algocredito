@@ -11,7 +11,7 @@ export type AlgoBackProvisioningStatus =
 
 export type AlgoBackSubscriptionState =
   | 'activa' | 'suspendida' | 'cancelada' | 'cancelada_pendiente'
-  | 'expirada' | 'vencida';
+  | 'expirada' | 'vencida'|'pendiente_pago';
 
 /** UX combines #13 verification and the backend's fresh #21 chargeability check. */
 export type PaymentMethodAvailability =
@@ -125,6 +125,9 @@ export interface SubscriptionPlan extends PlanQuotas {
 
 export interface AlgoBackBillingOverview {
   authority: 'ALGOBACK';
+  updatedContractEnabled?:boolean;
+  canContract?:boolean;
+  contractBlockedReason?:'CARD_MANAGEMENT_IN_PROGRESS'|'RECONCILIATION_REQUIRED'|'EXISTING_SUBSCRIPTION'|null;
   provisioningStatus: AlgoBackProvisioningStatus;
   /** Tenant may be linked while a trial still has no remote subscription. */
   subscriptionLinked: boolean;
@@ -134,14 +137,15 @@ export interface AlgoBackBillingOverview {
   billingMode?: 'COMMERCIAL' | 'INTERNAL';
   cycle?: 'mensual' | 'anual' | null;
   amount?: number | null;
+  cycleAmount?:number|null;
   currency?: string | null;
   nextBillingOn?: string | null;
   billingDateStatus?: 'UNKNOWN' | 'OVERDUE' | 'DUE' | 'UPCOMING';
   selectionPreview?: PlanSelectionPreview;
   stateConfirmationPending?: boolean;
-  reconciliation?: {status:'COMPLETED'|'PENDING'|'BLOCKED';reason:'EVIDENCE_REQUIRED'|'PAYMENT_CONFIRMATION_PENDING'|'REQUEST_CONFIRMATION_PENDING'|null;missingEvidence?:'REQUEST_INTENT'|'FINAL_CANCELLATION_CONFIRMATION'|'STATE_CONFIRMATION'};
-  pendingOperation?: {type:'STATE_CHANGE'|'PLAN_CHANGE';status:string}|null;
-  paymentMethodActions?: {canList:boolean;canAdd:boolean;canDelete:boolean;canMakeDefault:boolean};
+  reconciliation?: {status:'COMPLETED'|'PENDING'|'BLOCKED';recoveryRequired?:boolean;reason:'EVIDENCE_REQUIRED'|'PAYMENT_CONFIRMATION_PENDING'|'REQUEST_CONFIRMATION_PENDING'|null;missingEvidence?:'REQUEST_INTENT'|'FINAL_CANCELLATION_CONFIRMATION'|'STATE_CONFIRMATION'|'EXTERNAL_SUBSCRIPTION_ID'};
+  pendingOperation?: {type:'STATE_CHANGE'|'PLAN_CHANGE'|'SIGNUP'|'PAYMENT';status:string}|null;
+  paymentMethodActions?: {canList:boolean;canAdd:boolean;canDelete:boolean;canMakeDefault:boolean;canReplaceLinked?:boolean};
   selectedPaymentMethod?: {brand:string;last4:string;expiresOn:string|null;chargeable:boolean};
   initialPayment?: 'APPROVED' | 'DECLINED' | 'PENDING';
   cancellationPending?: boolean;
@@ -165,7 +169,7 @@ export interface AlgoBackBillingOverview {
 }
 
 export interface PlanSelectionPreview {
-  mode:'CREATE'|'CHANGE'; planId:string; planName:string; cycle:BillingCycle;
+  mode:'CREATE'|'CHANGE';apply?:'inmediato'|'proximo_ciclo';currentPlan?:string|null;currentCycle?:string|null; planId:string; planName:string; cycle:BillingCycle;
   baseAmount:number; currency:'USD'; taxAmount:null; totalAmount:null;
   firstChargeOn:string|null; renewalOn:string|null; methodId:number|null;
   paymentMethod:string|null; canSubmit:boolean; blockedReason:string|null;

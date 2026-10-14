@@ -2,7 +2,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { money } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { afterNextRender, ChangeDetectorRef, Component, ElementRef, inject, Injector, OnInit, ViewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, ElementRef, inject, Injector, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { finalize, firstValueFrom, forkJoin, of, switchMap } from 'rxjs';
 import {
   LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
@@ -30,7 +30,7 @@ import { paymentStatusLabel, subscriptionStatusLabel } from '../domain/subscript
   templateUrl: './subscription.page.html',
   styleUrl: './subscription.page.scss'
 })
-export class SubscriptionPage implements OnInit {
+export class SubscriptionPage implements OnInit, OnDestroy {
   @ViewChild('plansHeading')
   private plansHeading?: ElementRef<HTMLElement>;
 
@@ -46,6 +46,9 @@ export class SubscriptionPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   readonly icons = { Check, CreditCard, CircleGauge, ShieldCheck, Sparkles, Lock };
+  private recoveryPollTimer:number|null=null;
+  private recoveryPollStartedAt:number|null=null;
+  private destroyed=false;
   loading = true;
   subscription: SubscriptionDetails | null = null;
   plans: SubscriptionPlan[] = [];
@@ -55,10 +58,16 @@ export class SubscriptionPage implements OnInit {
    * y consentimiento explícito, con el ciclo congelado durante la confirmación.
    */
   billingCycle: BillingCycle = 'MONTHLY';
+  planChangeApply:'inmediato'|'proximo_ciclo'='proximo_ciclo';
   billing: BillingOverview | null = null;
   billingBusy = false;
   paymentMethodAvailability: PaymentMethodAvailability = 'UNKNOWN';
   private chargeOperationId: string | null = null;
+  get minimumPaidPlanRecommendation():{name:string;priceMonthly:number;currency?:string}|null {
+    const recommended=this.subscription?.minimumPaidPlan;
+    if(this.algoBackBilling)return this.plans.find(plan=>plan.code===recommended?.code)??null;
+    return recommended??null;
+  }
   get canManageSubscription(): boolean { return this.session.hasPermission('subscription.manage'); }
   uiState: BillingUiState = 'LOADING';
   simulation: DevSimulationInput = { plan: 'ESSENTIAL', cycle: 'MONTHLY', status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } };
@@ -99,14 +108,20 @@ export class SubscriptionPage implements OnInit {
   get canSelectPaidPlan(): boolean {
     const billing = this.algoBackBilling;
     if (!this.canManageSubscription || this.internalAccess || !billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
+    if(billing.updatedContractEnabled&&(!billing.subscriptionLinked||['cancelada','expirada'].includes(billing.state??'')))return billing.canContract===true;
     if (!billing.subscriptionLinked) {
       return billing.provisioningStatus === 'TENANT_CREATED' && billing.freshness === 'ABSENT';
     }
-    return false; // Linked-plan repricing requires a verifiable pre-command summary.
+    return Boolean(billing.updatedContractEnabled&&!billing.stateConfirmationPending&&!billing.pendingChange
+      && ['activa','cancelada','expirada'].includes(billing.state??'')
+      && ['READY','PAYMENT_SETUP_PENDING','FAILED_TERMINAL'].includes(billing.provisioningStatus)
+      && (billing.state!=='activa'||billing.initialPayment==='APPROVED'));
   }
 
   get planSelectionMessage(): string {
     const billing = this.algoBackBilling;
+    if(this.canSelectPaidPlan)return '';
+    if(billing?.contractBlockedReason==='CARD_MANAGEMENT_IN_PROGRESS')return 'La gestión de tarjetas aún está vigente. Espera a que finalice antes de contratar; no necesitas repetirla.';
     if (!this.canManageSubscription) return 'No tienes permisos para administrar la suscripción.';
     if(billing?.state==='cancelada') return 'Tu suscripción fue cancelada. La contratación de otro plan requiere confirmar las condiciones disponibles.';
     if(billing?.state==='expirada') return 'Tu suscripción anterior finalizó. Una nueva contratación requiere confirmar las condiciones disponibles.';
@@ -206,6 +221,28 @@ export class SubscriptionPage implements OnInit {
   ngOnInit(): void {
     this.load();
   }
+  ngOnDestroy():void {
+    this.destroyed=true;
+    if(this.recoveryPollTimer!==null)window.clearTimeout(this.recoveryPollTimer);
+  }
+  private scheduleSignupConfirmation():void {
+    const billing=this.algoBackBilling;
+    if(!billing?.updatedContractEnabled||!['SIGNUP','PAYMENT'].includes(billing.pendingOperation?.type??'')) {
+      if(this.recoveryPollTimer!==null)window.clearTimeout(this.recoveryPollTimer);
+      this.recoveryPollTimer=null;this.recoveryPollStartedAt=null;return;
+    }
+    if(billing.reconciliation?.status==='BLOCKED')return;
+    this.recoveryPollStartedAt??=Date.now();
+    if(this.destroyed||this.recoveryPollTimer!==null||Date.now()-this.recoveryPollStartedAt>=180_000)return;
+    this.recoveryPollTimer=window.setTimeout(async()=>{
+      this.recoveryPollTimer=null;
+      if(this.destroyed||!['SIGNUP','PAYMENT'].includes(this.algoBackBilling?.pendingOperation?.type??''))return;
+      try {await firstValueFrom(this.subscriptionApi.reconcileAlgoBackBilling());}
+      catch { /* An unreadable result remains pending; never submit or charge again. */ }
+      if(!this.destroyed)this.load();
+    },30_000);
+  }
+
   /** `refreshCatalog`: el Reintentar pide el catálogo a AlgoBack de nuevo. */
   load(refreshCatalog = false): void {
     this.loading = true;
@@ -237,6 +274,11 @@ export class SubscriptionPage implements OnInit {
         this.subscription = subscription;
         this.plans = plans;
         this.billing = billing;
+        this.scheduleSignupConfirmation();
+        if(billing.authority==='ALGOBACK'&&billing.updatedContractEnabled) {
+          this.paymentMethodAvailability=billing.paymentMethodCheck?.chargeable===true?'AVAILABLE'
+            :billing.paymentMethodCheck?.chargeable===false?'NONE':'ERROR';
+        }
         const current = this.session.session();
         if (current && subscription) this.session.save({ ...current, subscription });
       },
@@ -365,14 +407,20 @@ export class SubscriptionPage implements OnInit {
     return this.plans.some((plan) => Boolean(plan.priceYearly));
   }
 
+  isCurrentPlanSelection(plan:SubscriptionPlan):boolean {
+    return !this.historicalSubscription&&plan.code===this.subscription?.planCode
+      && (!this.algoBackBilling?.updatedContractEnabled||this.billingCycle===(this.algoBackBilling.cycle==='anual'?'YEARLY':'MONTHLY'));
+  }
+
   async changePlan(plan: SubscriptionPlan): Promise<void> {
-    if (!this.canSelectPaidPlan || this.billingBusy || plan.code === this.subscription?.planCode) return;
+    if (!this.canSelectPaidPlan || this.billingBusy || this.isCurrentPlanSelection(plan)) return;
     const cycle = this.billingCycle;
+    const apply=this.planChangeApply;
     this.billingBusy = true; this.cdr.detectChanges();
     try {
-      const result = await firstValueFrom(this.subscriptionApi.previewPlan(plan.id, cycle));
+      const result = await firstValueFrom(this.algoBackBilling?.updatedContractEnabled?this.subscriptionApi.previewPlan(plan.id,cycle,apply):this.subscriptionApi.previewPlan(plan.id, cycle));
       const preview = result.authority === 'ALGOBACK' ? result.selectionPreview : null;
-      if (!preview || !preview.canSubmit || preview.mode !== 'CREATE'
+      if (!preview || !preview.canSubmit || (preview.mode !== 'CREATE' && !this.algoBackBilling?.updatedContractEnabled)
           || preview.planId !== plan.id || preview.cycle !== cycle
           || preview.firstChargeOn !== null || preview.methodId === null) {
         this.toast.info(preview?.blockedReason === 'ALGOBACK_FIRST_CHARGE_DATE_EXPIRED'
@@ -381,8 +429,8 @@ export class SubscriptionPage implements OnInit {
         return;
       }
       const confirmed = await this.confirmation.ask({
-        title: 'Confirmar contratación',
-        message: `Contratarás ${preview.planName} con modalidad ${cycle === 'YEARLY' ? 'anual' : 'mensual'}.`,
+        title: preview.mode==='CHANGE'?'Confirmar cambio de plan':'Confirmar contratación',
+        message: preview.mode==='CHANGE'?`Cambiarás de ${this.subscription?.planName??''} a ${preview.planName}, modalidad ${cycle==='YEARLY'?'anual':'mensual'}.`:`Contratarás ${preview.planName} con modalidad ${cycle === 'YEARLY' ? 'anual' : 'mensual'}.`,
         summary: [
           {label: 'Plan', value: preview.planName},
           {label: 'Modalidad', value: cycle === 'YEARLY' ? 'Anual' : 'Mensual'},
@@ -390,11 +438,11 @@ export class SubscriptionPage implements OnInit {
           {label: 'Impuestos', value: 'ITBIS 18% aplicado por facturación'},
           {label: 'Total de facturación', value: 'Cobro en DOP al tipo de cambio del proveedor; importe final no cotizado'},
           {label: 'Método de pago', value: preview.paymentMethod ?? 'No confirmado'},
-          {label: 'Primer cobro', value: 'Al confirmar la contratación'},
+          {label: preview.mode==='CHANGE'?'Aplicación':'Primer cobro',value:preview.mode==='CHANGE'?(apply==='inmediato'?'Inmediata; puede existir prorrateo':'Próximo ciclo'):'Al confirmar la contratación'},
           {label: 'Renovación', value: preview.renewalOn ? this.formatDate(preview.renewalOn) : 'No determinada todavía'}
         ],
-        detail: 'Al confirmar autorizas la creación y el cobro inicial del plan. El servicio se habilitará después de confirmar el pago aprobado. La renovación seguirá las fechas de facturación; verificar una tarjeta no paga el plan.',
-        confirmLabel: 'Confirmar contratación'
+        detail: preview.mode==='CHANGE'?(apply==='inmediato'?'El cambio puede generar un prorrateo determinado por facturación; su importe no está cotizado. Los derechos cambiarán tras confirmar la aplicación.':'El cambio se aplicará en la renovación. El precio será el vigente al aplicarse, y los límites actuales se conservan hasta entonces.'):'Al confirmar autorizas la creación y el cobro inicial del plan. El servicio se habilitará después de confirmar el pago aprobado. La renovación seguirá las fechas de facturación; verificar una tarjeta no paga el plan.',
+        confirmLabel: preview.mode==='CHANGE'?'Confirmar cambio':'Confirmar contratación'
       });
       if (!confirmed || !this.canSelectPaidPlan) return;
       const availability = await this.paymentMethodsComponent?.precheckActivePaymentMethod() ?? 'UNKNOWN';
@@ -403,9 +451,10 @@ export class SubscriptionPage implements OnInit {
       }
       const expectedSelection = {baseAmount: preview.baseAmount,
         firstChargeOn: preview.firstChargeOn, methodId: preview.methodId};
-      const billing = await firstValueFrom(this.subscriptionApi.changePlan(plan.id, cycle, expectedSelection));
+      const billing = await firstValueFrom(preview.mode==='CHANGE'?this.subscriptionApi.changePlan(plan.id,cycle,expectedSelection,apply):this.subscriptionApi.changePlan(plan.id, cycle, expectedSelection));
       const payment = billing.authority === 'ALGOBACK' ? billing.initialPayment : undefined;
-      if (payment === 'APPROVED' && billing.authority === 'ALGOBACK' && billing.state === 'activa') this.toast.success('Pago confirmado. Tu suscripción está habilitada.');
+      if(preview.mode==='CHANGE')this.toast.info(apply==='proximo_ciclo'?'Consulta el estado del cambio programado. Tus límites actuales se conservan.':'Consulta el resultado del cambio y su confirmación de facturación.');
+      else if (payment === 'APPROVED' && billing.authority === 'ALGOBACK' && billing.state === 'activa') this.toast.success('Pago confirmado. Tu suscripción está habilitada.');
       else if (payment === 'DECLINED') this.toast.error(billing.authority === 'ALGOBACK' && billing.cancellationPending
         ? 'El cobro fue rechazado. Estamos confirmando la cancelación; no repitas la contratación.'
         : 'El cobro fue rechazado. La cancelación fue confirmada; no se habilitó el servicio.');
@@ -416,6 +465,7 @@ export class SubscriptionPage implements OnInit {
       this.paymentMethodAvailabilityChanged(presentationForMessage(message)?.code === 'ALGOBACK_PAYMENT_METHOD_REQUIRED'
         ? 'INELIGIBLE' : 'ERROR');
       this.toast.error(message);
+      if(this.algoBackBilling?.updatedContractEnabled)this.load();
     } finally {
       this.billingBusy = false; this.cdr.detectChanges();
     }
@@ -539,7 +589,8 @@ export class SubscriptionPage implements OnInit {
         return 'No encontramos una confirmación del cambio solicitado. Es necesario revisar su resultado antes de continuar. No necesitas repetirla.';
       return 'No pudimos confirmar el resultado de la solicitud anterior con la información disponible. Se necesita revisar su confirmación. No necesitas repetirla.';
     }
-    return 'Estamos confirmando tu solicitud. No necesitas repetirla.';
+    if(this.algoBackBilling?.reconciliation?.recoveryRequired)return 'Una operación anterior requiere revisión antes de realizar nuevos cambios.';
+    return 'Estamos comprobando una operación anterior. No necesitas repetirla.';
   }
 
   get billingFacts(): { label: string; value: string; hint?: string }[] {
@@ -571,8 +622,9 @@ export class SubscriptionPage implements OnInit {
     } else if (billing?.subscriptionLinked && !billing.chargeStatus?.lastPaymentStatus) {
       facts.push({label: 'Pago inicial', value: 'No confirmado'});
     }
+    if(billing?.cycleAmount!=null)facts.push({label:'Precio del ciclo contratado',value:money(billing.cycleAmount,billing.currency??'USD'),hint:'Precio autorizado sin impuestos; no acredita un pago ni su liquidación.'});
     if (billing?.amount != null) {
-      facts.push({label: 'Importe informado por facturación', value: money(billing.amount, billing.currency ?? 'USD'),
+      facts.push({label: billing.updatedContractEnabled?'Precio mensual contratado':'Importe informado por facturación', value: money(billing.amount, billing.currency ?? 'USD'),
         hint: 'No acredita un cargo ni su liquidación. Tampoco confirma el total anual.'});
     }
     if (billing?.cycle) {

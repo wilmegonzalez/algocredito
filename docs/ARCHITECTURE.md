@@ -633,3 +633,22 @@ puede consultar el método seleccionado obtenido por #21 sin sesión de registro
 no equivale a lista completa ni capacidad de modificación.
 
 Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.
+
+
+## API W actualizada — 2026-10-14
+
+La API existente de Billing admite selección confirmada de alta o cambio #10,
+con ciclo/aplicación y resumen autorizado. No hay endpoints nuevos. El cliente
+AlgoBack conserva cobrar_ahora/reutilizada/alta_pagada/monto_ciclo y prorrateo
+estructurado. Operación CREATE_SUBSCRIPTION identifica generación local;
+el writer de snapshot comprueba la generación muestreada antes del HTTP.
+#12 es tenant-scoped y usa propósito mínimo. El lifetime de un token de borrado
+se audita sin almacenar el token y serializa nuevas altas. La API y el proxy
+mantienen rutas/cabeceras, con timeout comercial específico.
+
+La proyección aceptada de #4 puede retirar derechos inmediatamente; para conceder
+escritura debe coincidir estado/plan/ciclo con el snapshot de entitlement
+confirmado. Una segunda lectura fallida no restaura la proyección anterior. La
+API expone también PAYMENT pendiente y su antigüedad sin ejecutar un nuevo cargo.
+
+Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

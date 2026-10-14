@@ -824,4 +824,12 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
   });
 
+  it('updated card precheck only reads #21 and never creates a registration session',async()=>{
+    const fixture=mount({...billing,updatedContractEnabled:true,state:'expirada',
+      paymentMethodActions:{canList:true,canAdd:true,canDelete:false,canMakeDefault:true}});
+    api.billing.and.returnValue(of({...billing,updatedContractEnabled:true,paymentMethodCheck:{chargeable:true,methodId:45}}));
+    expect(await fixture.componentInstance.precheckActivePaymentMethod()).toBe('AVAILABLE');
+    expect(api.paymentSession).not.toHaveBeenCalled();expect(remote.listPaymentMethods).not.toHaveBeenCalled();
+  });
+
 });

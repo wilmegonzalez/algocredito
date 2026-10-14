@@ -895,3 +895,38 @@ describe('critical billing consent and frozen selection',()=>{
     expect(facts.find(row=>row.label==='Importe informado por facturación')!.hint).toContain('No acredita un cargo');
   });
 });
+
+
+describe('Updated API W subscription selection',()=>{
+  it('uses the backend catalog offer for the recommendation instead of a stale local price',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED',minimumPaidPlan:{code:'ESSENTIAL',name:'Esencial',priceMonthly:999}}),{...FACTURACION,state:'expirada'});
+    await fixture.whenStable();expect(fixture.componentInstance.minimumPaidPlanRecommendation?.priceMonthly).toBe(PLANES[0]!.priceMonthly);
+    expect(fixture.nativeElement.textContent).not.toContain('999.00');
+  });
+
+  afterEach(()=>TestBed.resetTestingModule());
+  it('permits a fresh ended contract with a chargeable card, including the previous plan',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED'}),{...FACTURACION,updatedContractEnabled:true,canContract:true,state:'expirada',initialPayment:'PENDING',
+      paymentMethodCheck:{chargeable:true,methodId:31},stateConfirmationPending:false});
+    await fixture.whenStable();const page=fixture.componentInstance;
+    expect(page.canSelectPaidPlan).toBeTrue();
+    expect(page.isCurrentPlanSelection(PLANES[0]!)).toBeFalse();
+    expect(TestBed.inject(AlgoBackPaymentApiService).listPaymentMethods).not.toHaveBeenCalled();
+  });
+  it('explains a live deletion capability and respects the backend contracting denial',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED'}),{...FACTURACION,updatedContractEnabled:true,canContract:false,
+      contractBlockedReason:'CARD_MANAGEMENT_IN_PROGRESS',state:'expirada',initialPayment:'PENDING'});
+    await fixture.whenStable();expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
+    expect(fixture.componentInstance.planSelectionMessage).toContain('gestión de tarjetas');
+  });
+  it('keeps an old uncertain command blocked even with an eligible card',async()=>{
+    const fixture=montar(suscripcion({status:'EXPIRED'}),{...FACTURACION,updatedContractEnabled:true,state:'expirada',initialPayment:'PENDING',stateConfirmationPending:true});
+    await fixture.whenStable();expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
+  });
+  it('enables active plan/cycle changes only with current payment and preserves read-only actors',async()=>{
+    const fixture=montar(suscripcion(),{...FACTURACION,updatedContractEnabled:true,initialPayment:'APPROVED',cycle:'mensual'});
+    await fixture.whenStable();const page=fixture.componentInstance;
+    expect(page.canSelectPaidPlan).toBeTrue();page.billingCycle='YEARLY';
+    expect(page.isCurrentPlanSelection(PLANES[0]!)).toBeFalse();
+  });
+});

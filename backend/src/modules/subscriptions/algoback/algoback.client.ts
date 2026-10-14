@@ -80,7 +80,7 @@ export class AlgoBackClient {
   constructor(options: AlgoBackClientOptions, dependencies: Dependencies = {}) {
     const parsed = z.object({
       baseUrl: z.string().url(), apiKey: z.string().min(16).max(256).regex(/^[A-Za-z0-9_-]+$/),
-      secret: z.string().min(32).max(512), timeoutMs: z.number().int().min(1).max(60_000),
+      secret: z.string().min(32).max(512), timeoutMs: z.number().int().min(1).max(180_000),
       maxRetries: z.number().int().min(0).max(5), backoffMs: z.number().int().min(1).max(30_000),
       allowLocalHttp: z.boolean().optional()
     }).safeParse(options);
@@ -108,13 +108,15 @@ export class AlgoBackClient {
     const idempotencyKey = input.idempotencyKey;
     const beforeAttempt = input.beforeAttempt;
     const request = this.prepare(input);
-    const canRetry = request.method === 'GET' || Boolean(idempotencyKey);
+    const canRetry = request.method === 'GET' || Boolean(idempotencyKey)
+      && (operation!=='CREATE_SUBSCRIPTION'||JSON.parse(request.body).cobrar_ahora===true);
     let hadUncertainAttempt = false;
     for (let attempt = 1; ; attempt++) {
       await beforeAttempt?.(attempt);
       const started = this.now();
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), this.options.timeoutMs);
+      const limit=['CREATE_SUBSCRIPTION','CHARGE_SUBSCRIPTION'].includes(operation)?this.options.timeoutMs:Math.min(10_000,this.options.timeoutMs);
+      const timer = setTimeout(() => controller.abort(), limit);
       let status: number | null = null;
       let code = 'OK';
       let failure: AlgoBackError | undefined;
@@ -151,7 +153,8 @@ export class AlgoBackClient {
             && remoteCode === 'YA_SUSCRITO' && externalIdSchema.safeParse(existingCandidate).success
             ? existingCandidate as number : null;
           const transient = response.status === 429 || response.status >= 500;
-          const uncertain = request.method === 'POST' && (response.status >= 500
+          const definiteRejection=['COBRO_DECLINADO','PLATAFORMA','SIN_TARJETA','TARJETA_VENCIDA','PLAN_SOLO_CON_RNC','RNC_EN_USO'].includes(String(remoteCode));
+          const uncertain = request.method === 'POST' && !definiteRejection && (remoteCode==='RESULTADO_DESCONOCIDO'||response.status >= 500
             || (response.status === 409 && existingId === null && remoteCode !== 'RNC_EN_USO' && remoteCode !== 'PLAN_SOLO_CON_RNC'));
           const chargeMessage=operation==='CHARGE_SUBSCRIPTION' && response.status===402
             ? safeUserMessage(rawMessage, [this.options.apiKey, this.options.secret]) : null;
@@ -159,9 +162,11 @@ export class AlgoBackClient {
             ? 'Este plan requiere RNC o cédula. Elige un plan que admita clientes sin RNC.'
             : customerMessage ?? chargeMessage;
           throw new AlgoBackError('HTTP', safeRemoteCode(remoteCode, fallback), response.status,
-            transient && canRetry, uncertain, retryAfterMilliseconds(response.headers.get('retry-after'), this.now()),
+            transient && canRetry && !(request.method==='POST'&&response.status===500&&remoteCode!==undefined), uncertain, retryAfterMilliseconds(response.headers.get('retry-after'), this.now()),
             userMessage, existingId);
         }
+        if(operation==='CREATE_SUBSCRIPTION'&&JSON.parse(request.body).cobrar_ahora===true&&response.status!==201)
+          throw new AlgoBackError('INVALID_RESPONSE','ALGOBACK_RESPONSE_INVALID',response.status,false,true);
         const validated = responseSchemas[operation].safeParse(payload);
         if (!validated.success) {
           responseDiagnostic={reason:'SCHEMA_MISMATCH',contentType:diagnosticContentType(response),
@@ -202,10 +207,11 @@ export class AlgoBackClient {
     const post = ['CREATE_CUSTOMER', 'CREATE_SUBSCRIPTION', 'CREATE_PAYMENT_SESSION', 'CHANGE_SUBSCRIPTION_STATE',
       'CHANGE_SUBSCRIPTION_PLAN', 'CHARGE_SUBSCRIPTION', 'VOID_MANUAL_PAYMENT'].includes(input.operation);
     const money = ['CHARGE_SUBSCRIPTION', 'VOID_MANUAL_PAYMENT'].includes(input.operation);
-    if (money ? !z.string().uuid().safeParse(input.idempotencyKey).success : input.idempotencyKey !== undefined) {
+    const keyedCreate=input.operation==='CREATE_SUBSCRIPTION'&&input.idempotencyKey!==undefined;
+    if (money || keyedCreate ? !z.string().uuid().safeParse(input.idempotencyKey).success : input.idempotencyKey !== undefined) {
       throw new AlgoBackError('CONTRACT', 'ALGOBACK_IDEMPOTENCY_REQUIRED');
     }
-    if (money && typeof input.beforeAttempt !== 'function') {
+    if ((money || keyedCreate) && typeof input.beforeAttempt !== 'function') {
       throw new AlgoBackError('CONTRACT', 'ALGOBACK_DURABLE_OPERATION_REQUIRED');
     }
     const requiresId = !['GET_PLANS', 'CREATE_CUSTOMER', 'CREATE_SUBSCRIPTION',

@@ -16,7 +16,7 @@ export const subscriptionPlanSchema = z.enum(EXTERNAL_SUBSCRIPTION_PLAN_CODES);
 export const commercialModuleSchema = z.enum(OPTIONAL_FEATURE_KEYS as [typeof OPTIONAL_FEATURE_KEYS[number], ...typeof OPTIONAL_FEATURE_KEYS[number][]]);
 export const externalCycleSchema = z.enum(['mensual', 'anual']);
 export const externalStateSchema = z.enum([
-  'activa', 'suspendida', 'cancelada', 'cancelada_pendiente', 'expirada', 'vencida'
+  'activa', 'suspendida', 'cancelada', 'cancelada_pendiente', 'expirada', 'vencida', 'pendiente_pago'
 ]);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const createSubscriptionSchema = z.object({
@@ -24,8 +24,9 @@ export const createSubscriptionSchema = z.object({
   plan: externalPlanSchema,
   ciclo: externalCycleSchema,
   fecha_primer_cobro: date.optional(),
+  cobrar_ahora:z.boolean().optional(),
   referencia_externa: z.string().uuid()
-}).strict();
+}).strict().refine(value=>!value.cobrar_ahora||value.fecha_primer_cobro===undefined,'IMMEDIATE_CHARGE_DATE_FORBIDDEN');
 export const changeSubscriptionStateSchema = z.object({
   accion: z.enum(['activar', 'suspender', 'cancelar']),
   motivo: z.string().trim().min(1).max(500).optional()
@@ -191,7 +192,8 @@ export const responseSchemas = {
     suscripcion_id: externalIdSchema, tenant_id: externalIdSchema.optional(),
     cliente: z.string().trim().min(1).max(200).optional(),
     estado: externalStateSchema, plan: subscriptionPlanSchema, ciclo: externalCycleSchema,
-    monto: decimal, moneda: z.literal('USD'), proximo_cobro: date.nullable(),
+    monto: decimal, monto_ciclo:decimal.optional(), alta_pagada:z.boolean().optional(),
+    moneda: z.literal('USD'), proximo_cobro: date.nullable(),
     tarjeta_recurrente: maskedCard.nullable().optional(),
     intentos_cobro_fallidos: z.number().int().nonnegative().optional(),
     ultimo_error_cobro: z.string().max(500).nullable().optional(),
@@ -210,17 +212,22 @@ export const responseSchemas = {
   }) }),
   CREATE_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, tenant_id: externalIdSchema,
-    servicio: z.string().trim().min(1).max(120), plan: externalPlanSchema,
+    servicio: z.string().trim().min(1).max(120).optional(), plan: externalPlanSchema,
     ciclo: externalCycleSchema, monto: decimal, moneda: z.literal('USD'),
-    estado: externalStateSchema, proximo_cobro: date.nullable()
+    estado: externalStateSchema, proximo_cobro: date.nullable(),
+    monto_ciclo:decimal.optional(),reutilizada:z.boolean().optional(),
+    cobro:z.object({resultado:z.enum(['aprobado','declinado','desconocido']),
+      pago_id:externalIdSchema.optional(),monto:decimal.optional(),moneda:z.enum(['USD','DOP']).optional(),
+      codigo_resultado:z.string().max(40).optional()}).refine(payment=>payment.resultado!=='aprobado'||payment.pago_id!==undefined,'APPROVED_PAYMENT_ID_REQUIRED').optional()
   }) }),
   CHANGE_SUBSCRIPTION_STATE: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, estado: externalStateSchema
   }) }),
   CHANGE_SUBSCRIPTION_PLAN: z.object({ success: z.literal(true), data: z.object({
     suscripcion_id: externalIdSchema, plan: externalPlanSchema,
-    ciclo: externalCycleSchema, aplicar: z.enum(['inmediato', 'proximo_ciclo']),
-    prorrateo: z.null()
+    ciclo: externalCycleSchema, aplicar: z.enum(['inmediato', 'proximo_ciclo']).optional(),
+    monto:decimal.optional(),moneda:z.literal('USD').optional(),
+    prorrateo: z.object({cargo:decimal,detalle:z.string().max(1000)}).nullable()
   }) }),
   CREATE_PAYMENT_SESSION: z.object({ success: z.literal(true), data: z.object({
     token: z.string().min(16).max(2048),

@@ -1257,3 +1257,21 @@ original y registrar ADMINISTRATIVE_REVIEW. No inferir cancelación de EXPIRADA,
 ni habilitar acceso o contratación terminal sin pago/contrato verificable.
 
 Procedimiento y límites: `backend/docs/ALGOBACK_BILLING_FINAL.md`.
+
+
+## API W actualizada — 2026-10-14
+
+El contrato suministrado13-10-2026 reemplaza el supuesto de ID nuevo por alta:
+#2 puede reutilizar el ID. Pago histórico no activa una nueva generación.
+Se selecciona estrategia antes del alta; nunca se hace fallback #7 desde #2
+atómico incierto. El UUID inmutable del #2 es su clave, distinta de #7.
+La disponibilidad del contrato actualizado se habilita solo tras confirmación
+remota. El tiempo de recuperación escala revisión, sin liberar obligaciones.
+Se protegen capacidades de borrado amplias y prorrateos sin confirmación de pago.
+
+La última proyección confirmada puede retirar autorización, pero no ampliar
+derechos sin el snapshot correspondiente. Un fallo posterior de lectura no
+revierte una cancelación ya observada. El pago histórico se conserva separado
+del estado vigente de servicio. La recomendación visual usa el catálogo backend.
+
+Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.

@@ -218,7 +218,7 @@ export class AlgoBackEntitlementService {
         subscriptionLinkId:target.subscriptionLinkId,
         externalSubscriptionId:Number(target.externalSubscriptionId),plan,
         billingCycle:response.data.ciclo,externalStatus:response.data.estado,
-        nextBillingOn:response.data.proximo_cobro,correlationId
+        nextBillingOn:response.data.proximo_cobro,correlationId,expectedGeneration:target.creationOperationId??null
       });
     } catch (error) {
       const current=(await persistence.entitlementTarget(tenantId))?.current;
