@@ -1,0 +1,28 @@
+:host { display: block; margin-top: 20px; }
+.payment-history { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); }
+.billing-heading h2 { margin: 0; font: 700 17px var(--font-display); }
+.billing-heading p, .muted { margin: 4px 0 0; color: var(--text-neutral-muted); font-size: 12.5px; line-height: 1.5; }
+.history-table { min-width: 0; }
+.history-table th { white-space: nowrap; }
+.history-table td { vertical-align: middle; }
+.history-table time { white-space: nowrap; }
+.history-table .encf { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.history-table .row-actions .button { min-height: 30px; }
+.history-row.expanded td { border-bottom-color: transparent; background: var(--bg-accent-surface); }
+.history-detail td { padding-top: 0; background: var(--bg-accent-surface); }
+.history-detail dl { margin: 0; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 16px; border: 1px solid var(--border-neutral-subtle, var(--border)); border-radius: 10px; background: var(--bg-neutral-surface); }
+.history-detail dl > div { display: grid; gap: 2px; min-width: 0; }
+.history-detail dt { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.history-detail dd { margin: 0; font-size: 12.5px; font-weight: 650; overflow-wrap: anywhere; }
+.stale { color: var(--text-neutral-muted); font-size: 11px; }
+
+@media (max-width: 640px) {
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .history-table, .history-table tbody, .history-table tr, .history-table td { display: block; width: 100%; }
+  .history-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .history-row td { padding: 0; border: 0; background: transparent !important; text-align: left !important; }
+  .history-row td[data-label]::before { content: attr(data-label); display: block; color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  .history-row td.row-actions { grid-column: 1 / -1; width: auto; }
+  .history-row td.row-actions .button { width: 100%; }
+  .history-detail td { padding: 0 0 12px; border: 0; background: transparent; }
+}

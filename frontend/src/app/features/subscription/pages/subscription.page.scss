@@ -145,7 +145,13 @@
 .plan-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); }
 .control-group { display: grid; gap: 5px; margin: 0; }
 .control-label { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.apply-change select { min-height: 36px; min-width: 240px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-neutral-surface); color: var(--text-neutral-strong); font-size: 12.5px; }
+.apply-change { flex: 1 1 280px; max-width: 440px; }
+.change-timing { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-subtle); }
+.change-timing button { flex: 1; min-height: 38px; padding: 8px 16px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-neutral-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.change-timing button.on { background: var(--bg-accent-subtle); color: var(--text-accent-strong); border-color: var(--border-accent-soft); }
+.change-timing button:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
+.change-timing button:disabled { opacity: .6; cursor: not-allowed; }
+.change-help { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; min-height: 18px; }
 /*
  * Conmutador mensual/anual: dos botones legibles, no un interruptor cuyo
  * estado «anual» haya que adivinar.
@@ -210,7 +216,7 @@
   .plan-controls { flex-direction: column; align-items: stretch; }
   .cycle-switch { display: flex; }
   .cycle-switch button { flex: 1; }
-  .apply-change select { min-width: 0; width: 100%; }
+  .apply-change { flex: 0 1 auto; max-width: none; width: 100%; }
   .subscription-actions .action-row { width: 100%; justify-content: stretch; }
   .subscription-actions .action-row .button { flex: 1 1 auto; }
   .payment-disclosure > summary small { display: none; }

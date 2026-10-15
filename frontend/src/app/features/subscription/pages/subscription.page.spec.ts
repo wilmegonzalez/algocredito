@@ -898,6 +898,35 @@ describe('critical billing consent and frozen selection',()=>{
 
 
 describe('Updated API W subscription selection',()=>{
+  it('presenta opciones claras de aplicación sin cobrar al cambiar la selección', async () => {
+    const fixture = montar(suscripcion(), { ...FACTURACION, updatedContractEnabled: true, subscriptionLinked: true, state: 'activa' });
+    await fixture.whenStable(); fixture.detectChanges();
+    const group = fixture.nativeElement.querySelector('[aria-labelledby="plan-change-label"]') as HTMLElement;
+    expect(group).not.toBeNull();
+    const buttons = group?.querySelectorAll('button');
+    expect(buttons?.length).toBe(2);
+    buttons?.[1]?.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.planChangeApply).toBe('inmediato');
+    expect(buttons?.[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain('Puede generar un cobro proporcional');
+    await fixture.whenStable();
+    fixture.ngZone!.run(() => { fixture.componentInstance.billingBusy = true; });
+    fixture.componentInstance['cdr'].detectChanges();
+    const busyButtons = fixture.nativeElement.querySelectorAll('.change-timing button') as NodeListOf<HTMLButtonElement>;
+    expect(busyButtons[0]?.disabled).toBeTrue();
+    expect(busyButtons[1]?.disabled).toBeTrue();
+  });
+
+  it('presenta el historial fuera del desplegable de tarjetas', async () => {
+    const fixture = montar(suscripcion(), FACTURACION);
+    await fixture.whenStable(); fixture.detectChanges();
+    const history = fixture.nativeElement.querySelector('app-algoback-payment-history') as HTMLElement;
+    expect(history).not.toBeNull();
+    expect(history.closest('.payment-disclosure')).toBeNull();
+    expect(history.textContent).toContain('Historial de pagos');
+    expect(fixture.nativeElement.querySelector('.payment-disclosure .payment-history')).toBeNull();
+  });
+
   it('uses the backend catalog offer for the recommendation instead of a stale local price',async()=>{
     const fixture=montar(suscripcion({status:'EXPIRED',minimumPaidPlan:{code:'ESSENTIAL',name:'Esencial',priceMonthly:999}}),{...FACTURACION,state:'expirada'});
     await fixture.whenStable();expect(fixture.componentInstance.minimumPaidPlanRecommendation?.priceMonthly).toBe(PLANES[0]!.priceMonthly);

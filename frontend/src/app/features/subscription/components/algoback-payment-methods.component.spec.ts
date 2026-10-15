@@ -390,6 +390,29 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(text).toContain('Eliminar');
   });
 
+  it('conserva el borrado autorizado para contratos terminados', () => {
+    const fixture = mount();
+    for (const state of ['cancelada', 'expirada'] as const) {
+      fixture.componentRef.setInput('billing', { ...billing, state,
+        paymentMethodActions: { canList: true, canAdd: true, canDelete: true, canMakeDefault: true } });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canDeleteCard).toBeTrue();
+    }
+  });
+
+  it('no ofrece borrar con contrato vigente aunque llegue una capacidad contradictoria', async () => {
+    const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true };
+    remote.listPaymentMethods.and.resolveTo([method]);
+    const fixture = mount({ ...billing, state: 'activa',
+      paymentMethodActions: { canList: true, canAdd: true, canDelete: true, canMakeDefault: true } });
+    await fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.method-actions .danger')).toBeNull();
+    await fixture.componentInstance.deletePaymentMethod(method);
+    expect(confirmation.ask).not.toHaveBeenCalled();
+    expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
+  });
+
   it('oculta eliminar cuando backend bloquea el borrado y conserva consulta y alta', async () => {
     const method = { id: 77, brand: 'Visa', last4: '0747', isDefault: true, isVerified: true };
     remote.listPaymentMethods.and.resolveTo([method]);
@@ -773,62 +796,6 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(remote.clear).toHaveBeenCalled();
   });
 
-  it('muestra origen USD, cobro DOP, tasa y e-CF con formato monetario', () => {
-    api.algoBackPayments.and.returnValue(of({
-      items: [{
-        paymentId: 91, date: '2026-09-08T12:00:00Z', amount: 1234.5,
-        currency: 'DOP', sourceAmount: 20, sourceCurrency: 'USD',
-        exchangeRate: 61.725, method: 'tarjeta', status: 'completado',
-        encf: 'E310000000001'
-      }],
-      page: 1, limit: 25, total: 1, stale: false
-    }));
-
-    const fixture = mount();
-    // El detalle secundario se consulta bajo demanda sin saturar la tabla.
-    expect(fixture.nativeElement.textContent).not.toContain('Importe del plan/origen');
-    const detail = fixture.nativeElement.querySelector('.history-row button') as HTMLButtonElement;
-    expect(detail.getAttribute('aria-expanded')).toBe('false');
-    detail.click();
-    fixture.detectChanges();
-    expect(detail.getAttribute('aria-expanded')).toBe('true');
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Importe del plan/origen');
-    expect(text).toContain('US$ 20.00');
-    expect(text).toContain('Tasa aplicada');
-    expect(text).toContain('RD$ 61.73 / US$1');
-    expect(text).toContain('Importe cobrado');
-    expect(text).toContain('RD$ 1,234.50');
-    expect(text).toContain('Método');
-    expect(text).toContain('tarjeta');
-    expect(text).toContain('2026-09-08T12:00:00Z');
-    expect(text).toContain('Completado');
-    expect(text).toContain('e-CF');
-    expect(text).toContain('E310000000001');
-  });
-
-  it('oculta conversión y e-CF cuando datos opcionales no vienen', () => {
-    api.algoBackPayments.and.returnValue(of({
-      items: [{
-        paymentId: 92, date: '2026-09-09T12:00:00Z', amount: 35,
-        currency: 'USD', sourceAmount: null, sourceCurrency: null,
-        exchangeRate: null, method: null, status: 'pendiente', encf: null
-      }],
-      page: 1, limit: 25, total: 1, stale: false
-    }));
-
-    const fixture = mount();
-    (fixture.nativeElement.querySelector('.history-row button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('US$ 35.00');
-    expect(text).toContain('No informado');
-    expect(text).not.toContain('Importe del plan/origen');
-    expect(text).not.toContain('Tasa aplicada');
-    // La columna e-CF existe en la tabla, pero sin comprobante no inventa uno.
-    expect((fixture.nativeElement.querySelector('.history-row .encf') as HTMLElement).textContent?.trim()).toBe('—');
-    expect(text).not.toContain('No disponible');
-  });
   it('inspects the authorized selected card during blocked cancellation without a session or mutations',async()=>{
     const fixture=mount({...billing,state:'expirada',stateConfirmationPending:true,
       reconciliation:{status:'BLOCKED',reason:'EVIDENCE_REQUIRED',missingEvidence:'FINAL_CANCELLATION_CONFIRMATION'},

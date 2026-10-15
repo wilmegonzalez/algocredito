@@ -1,6 +1,6 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-14**
+**Última actualización: 2026-10-15**
 
 ## Modernización visual de Suscripción y Facturación
 
@@ -12,8 +12,23 @@ métodos de pago e historial de pagos en bloques separados. El historial pasa a
 tabla adaptable (fecha legible, importe, moneda, estado, e-CF) con detalle bajo
 demanda que conserva el valor original recibido. Sin cambios de servicios,
 contratos, estados, permisos, cobros, backend, schema ni Financial Core.
-Limitación: el historial sigue cargado por el componente de tarjetas y vive en el
-mismo desplegable; moverlo a otra sección exige cambiar su flujo de datos.
+El historial dispone ahora de un componente y una sección propios, fuera del
+desplegable de tarjetas, y consulta el endpoint de pagos existente sin sesiones
+de tarjeta. Distingue error de consulta e historial vacío; cancela lecturas al
+cambiar el contexto o destruirse. Presentación simplificada: monto, método,
+fecha y comprobante; precio del plan/tipo de cambio bajo detalle. Un método
+desconocido se presenta como No informado, no como otra tarjeta; solo identifica
+marca/últimos dígitos cuando el propio registro del pago los contiene. No se
+atribuye un pago histórico a la tarjeta predeterminada actual.
+La evidencia aportada del pago identifica method:azul; se presenta como Tarjeta
+y se conserva AZUL en el detalle, sin inferir marca ni últimos dígitos.
+Validación local de esta separación: frontend1328 PASS; suscripciones167 PASS;
+Chromium6 y WebKit6 E2E con proveedor simulado; matriz PostgreSQL SaaS95 PASS
+por harness, typechecks/arquitectura/build/diff-check PASS. Revisión visual de
+historial claro/oscuro a390/1280px. El build conserva un aviso de presupuesto
+CSS de subscription.page.scss; no impide compilar. No se modifica producción,
+backend, schema, precios, permisos, operaciones financieras ni Financial Core.
+
 
 
 ## Configuración del contrato API W en instalaciones CLOUD
@@ -793,7 +808,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.38**.
+- Producto / objetivo estable: **1.3.39**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

@@ -18,76 +18,11 @@
   </div>
 
   @if (billing.selectedPaymentMethod; as card) {
-    <p class="muted selected-card">Tarjeta informada para cobro: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
-      {{ card.chargeable ? 'Vigencia confirmada; verificación no consultada.' : 'No disponible para cobro.' }}
+    <p class="muted selected-card">Tarjeta consultada: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
+      {{ card.chargeable ? 'Vigente.' : 'No disponible para cobro.' }}
     </p>
   }
 </section>
-
-@if (history; as paymentHistory) {
-  <section class="payment-history" aria-labelledby="payment-history-heading">
-    <header class="billing-heading">
-      <div>
-        <h2 id="payment-history-heading">Historial de pagos</h2>
-        <p>Cobros informados por AlgoBack para tu suscripción.</p>
-      </div>
-    </header>
-    @if (paymentHistory.items.length) {
-      <div class="table-wrap">
-        <table class="data-table history-table">
-          <caption class="visually-hidden">Historial de pagos de la suscripción</caption>
-          <thead>
-            <tr>
-              <th scope="col">Fecha</th>
-              <th scope="col" class="amount">Importe cobrado</th>
-              <th scope="col">Moneda</th>
-              <th scope="col">Estado</th>
-              <th scope="col">e-CF</th>
-              <th scope="col" class="row-actions"><span class="visually-hidden">Detalle</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (payment of paymentHistory.items; track payment.paymentId) {
-              <tr class="history-row" [class.expanded]="expandedPaymentId === payment.paymentId">
-                <td data-label="Fecha"><time [attr.datetime]="payment.date" [attr.title]="payment.date">{{ paymentDateLabel(payment.date) }}</time></td>
-                <td data-label="Importe cobrado" class="amount"><strong>{{ formatMoney(payment.amount, payment.currency) }}</strong></td>
-                <td data-label="Moneda">{{ payment.currency }}</td>
-                <td data-label="Estado"><app-status-badge [label]="paymentStatusLabel(payment.status)" [tone]="paymentStatusTone(payment.status)" /></td>
-                <td data-label="e-CF" class="encf">{{ payment.encf || '—' }}</td>
-                <td class="row-actions">
-                  <button type="button" class="button ghost small" [attr.aria-expanded]="expandedPaymentId === payment.paymentId"
-                    [attr.aria-controls]="'payment-detail-' + payment.paymentId" (click)="togglePaymentDetail(payment.paymentId)">
-                    {{ expandedPaymentId === payment.paymentId ? 'Ocultar detalle' : 'Ver detalle' }}
-                  </button>
-                </td>
-              </tr>
-              @if (expandedPaymentId === payment.paymentId) {
-                <tr class="history-detail" [id]="'payment-detail-' + payment.paymentId">
-                  <td colspan="6">
-                    <dl>
-                      <div><dt>Método</dt><dd>{{ paymentMethodLabel(payment.method) }}</dd></div>
-                      @if (payment.sourceAmount != null && payment.sourceCurrency) {
-                        <div><dt>Importe del plan/origen</dt><dd>{{ formatMoney(payment.sourceAmount, payment.sourceCurrency) }}</dd></div>
-                      }
-                      @if (payment.exchangeRate != null && payment.sourceCurrency) {
-                        <div><dt>Tasa aplicada</dt><dd>{{ formatExchangeRate(payment.exchangeRate, payment.currency, payment.sourceCurrency) }}</dd></div>
-                      }
-                      <div><dt>Fecha registrada</dt><dd>{{ payment.date }}</dd></div>
-                      <div><dt>Referencia de pago</dt><dd>{{ payment.paymentId }}</dd></div>
-                    </dl>
-                  </td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-    } @else {
-      <p class="muted">Todavía no hay pagos registrados para esta suscripción.</p>
-    }
-    @if (paymentHistory.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
-  </section>
-}
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">

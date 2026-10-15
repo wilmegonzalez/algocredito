@@ -62,7 +62,11 @@ describe('subscription presentation', () => {
     expect(paymentCycleLabel('mensual')).toBe('Mensual');
     expect(paymentCycleLabel('YEARLY')).toBe('Ciclo pendiente');
     expect(paymentMethodSummary('tarjeta')).toBe('Tarjeta');
-    expect(paymentMethodSummary('PROVIDER_INTERNAL_CODE')).toBe('Otro método de pago');
+    expect(paymentMethodSummary('azul')).toBe('Tarjeta');
+    expect(paymentMethodSummary(' AZUL ')).toBe('Tarjeta');
+    expect(paymentMethodSummary('PROVIDER_INTERNAL_CODE')).toBe('No informado');
+    expect(paymentMethodSummary('visa ****0747')).toBe('Visa •••• 0747');
+    expect(paymentMethodSummary('VISA')).toBe('Visa');
   });
 });
 

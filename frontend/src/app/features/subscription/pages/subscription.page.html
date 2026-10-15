@@ -242,12 +242,20 @@
             </div>
           }
           @if (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling?.subscriptionLinked) {
-            <label class="control-group apply-change">
-              <span class="control-label">Aplicar cambio</span>
-              <select [(ngModel)]="planChangeApply" [ngModelOptions]="{standalone:true}" [disabled]="billingBusy">
-                <option value="proximo_ciclo">Próximo ciclo</option><option value="inmediato">Inmediato (puede generar prorrateo)</option>
-              </select>
-            </label>
+            <div class="control-group apply-change">
+              <span class="control-label" id="plan-change-label">Cuándo aplicar el cambio</span>
+              <div class="change-timing" role="group" aria-labelledby="plan-change-label" aria-describedby="plan-change-help">
+                <button type="button" [class.on]="planChangeApply === 'proximo_ciclo'"
+                  [attr.aria-pressed]="planChangeApply === 'proximo_ciclo'" [disabled]="billingBusy"
+                  (click)="planChangeApply = 'proximo_ciclo'">Próximo ciclo</button>
+                <button type="button" [class.on]="planChangeApply === 'inmediato'"
+                  [attr.aria-pressed]="planChangeApply === 'inmediato'" [disabled]="billingBusy"
+                  (click)="planChangeApply = 'inmediato'">Ahora</button>
+              </div>
+              <small id="plan-change-help" class="change-help">{{ planChangeApply === 'inmediato'
+                ? 'Puede generar un cobro proporcional. Revisarás el importe antes de confirmar.'
+                : 'Se aplicará en tu próxima renovación.' }}</small>
+            </div>
           }
         </div>
       }
@@ -315,7 +323,7 @@
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
           <details #paymentDisclosure class="payment-disclosure">
-            <summary><span class="summary-title"><lucide-icon [img]="icons.CreditCard" [size]="16" /> Tarjetas y pagos</span> <small>Métodos de pago · Historial de pagos</small></summary>
+            <summary><span class="summary-title"><lucide-icon [img]="icons.CreditCard" [size]="16" /> Tarjetas</span> <small>Métodos de pago</small></summary>
             <app-algoback-payment-methods [billing]="billing"
               [autoCheckPaymentMethods]="canManageSubscription && !billing.subscriptionLinked && !billing.updatedContractEnabled"
               [canManagePaymentMethods]="canManageSubscription"
@@ -324,6 +332,7 @@
               (billingChanged)="refreshBillingOverview()"
               (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
           </details>
+          <app-algoback-payment-history [billing]="billing" />
         }
       }
     }

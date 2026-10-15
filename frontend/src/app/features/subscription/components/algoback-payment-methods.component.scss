@@ -1,7 +1,6 @@
 :host { display: grid; gap: 14px; }
-/* Dos bloques independientes: administración de tarjetas e historial. */
-.algoback-billing,
-.payment-history { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); }
+/* Administración de tarjetas. */
+.algoback-billing { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); }
 .billing-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .billing-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 14px var(--font-display); color: var(--text-neutral-strong); }
 .billing-heading p { margin: 3px 0 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
@@ -11,19 +10,6 @@
 .billing-summary strong { font-size: 12.5px; line-height: 1.45; text-transform: none; overflow-wrap: anywhere; color: var(--text-neutral-strong); }
 .selected-card { margin: 0; }
 
-.history-table { min-width: 0; }
-.history-table th { white-space: nowrap; }
-.history-table td { vertical-align: middle; }
-.history-table time { white-space: nowrap; }
-.history-table .encf { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.history-table .row-actions .button { min-height: 30px; }
-.history-row.expanded td { border-bottom-color: transparent; background: var(--bg-accent-surface); }
-.history-detail td { padding-top: 0; background: var(--bg-accent-surface); }
-.history-detail dl { margin: 0; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 16px; border: 1px solid var(--border-neutral-subtle, var(--border)); border-radius: 10px; background: var(--bg-neutral-surface); }
-.history-detail dl > div { display: grid; gap: 2px; min-width: 0; }
-.history-detail dt { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.history-detail dd { margin: 0; font-size: 12.5px; font-weight: 650; overflow-wrap: anywhere; }
-.stale { color: var(--text-neutral-muted); font-size: 11px; }
 
 .payment-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(8,14,11,.66); }
 .payment-modal { width: min(620px,100%); max-height: 94vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 17px; box-shadow: 0 24px 70px rgba(0,0,0,.38); transition: width .22s ease; }
@@ -69,15 +55,5 @@ form input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 0 12px
 @media (prefers-reduced-motion: reduce) { .payment-modal,.modal-body { transition: none; }.progress-line::after { animation: none; } }
 @media (max-width: 760px){.billing-heading{flex-direction:column;align-items:flex-start}}
 /* En móvil cada pago es una tarjeta compacta con sus etiquetas visibles. */
-@media (max-width: 640px) {
-  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .history-table, .history-table tbody, .history-table tr, .history-table td { display: block; width: 100%; }
-  .history-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
-  .history-row td { padding: 0; border: 0; background: transparent !important; text-align: left !important; }
-  .history-row td[data-label]::before { content: attr(data-label); display: block; color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-  .history-row td.row-actions { grid-column: 1 / -1; width: auto; }
-  .history-row td.row-actions .button { width: 100%; }
-  .history-detail td { padding: 0 0 12px; border: 0; background: transparent; }
-}
 @media (max-width: 520px){.payment-backdrop{padding:0}.payment-modal{width:100%;height:100%;max-height:none;border-radius:0}.billing-summary,.card-fields{grid-template-columns:1fr}.history-meta{grid-template-columns:1fr 1fr}}
 @media (max-width: 520px){.payment-modal.is-outcome,.payment-modal.is-progress{width:calc(100% - 24px);height:auto;max-height:94vh;border-radius:17px}.method-list li{flex-wrap:wrap}.method-actions{flex-wrap:wrap}}

@@ -1,0 +1,74 @@
+@if (loading && !history) { <section class="payment-history" role="status"><p class="muted">Cargando historial de pagos…</p></section> }
+@if (error) {
+  <section class="payment-history" role="status">
+    <p class="muted">No pudimos consultar tus pagos en este momento.</p>
+    <button class="button secondary small" type="button" [disabled]="loading" (click)="load()">Volver a intentar</button>
+  </section>
+}
+@if (history; as paymentHistory) {
+  <section class="payment-history" aria-labelledby="payment-history-heading">
+    <header class="billing-heading">
+      <div>
+        <h2 id="payment-history-heading">Historial de pagos</h2>
+        <p>Consulta tus pagos y comprobantes.</p>
+      </div>
+    </header>
+    @if (paymentHistory.items.length) {
+      <div class="table-wrap">
+        <table class="data-table history-table">
+          <caption class="visually-hidden">Historial de pagos de la suscripción</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="amount">Monto</th>
+              <th scope="col">Método de pago</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Comprobante fiscal</th>
+              <th scope="col" class="row-actions"><span class="visually-hidden">Detalle</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (payment of paymentHistory.items; track payment.paymentId) {
+              <tr class="history-row" [class.expanded]="expandedPaymentId === payment.paymentId">
+                <td data-label="Fecha"><time [attr.datetime]="payment.date" [attr.title]="payment.date">{{ paymentDateLabel(payment.date) }}</time></td>
+                <td data-label="Monto" class="amount"><strong>{{ formatMoney(payment.amount, payment.currency) }}</strong></td>
+                <td data-label="Método de pago">{{ paymentMethodLabel(payment.method) }}</td>
+                <td data-label="Estado"><app-status-badge [label]="paymentStatusLabel(payment.status)" [tone]="paymentStatusTone(payment.status)" /></td>
+                <td data-label="Comprobante fiscal" class="encf">{{ payment.encf || '—' }}</td>
+                <td class="row-actions">
+                  <button type="button" class="button ghost small" [attr.aria-expanded]="expandedPaymentId === payment.paymentId"
+                    [attr.aria-controls]="'payment-detail-' + payment.paymentId" (click)="togglePaymentDetail(payment.paymentId)">
+                    {{ expandedPaymentId === payment.paymentId ? 'Ocultar detalle' : 'Ver detalle' }}
+                  </button>
+                </td>
+              </tr>
+              @if (expandedPaymentId === payment.paymentId) {
+                <tr class="history-detail" [id]="'payment-detail-' + payment.paymentId">
+                  <td colspan="6">
+                    <dl>
+                      <div><dt>Método de pago</dt><dd>{{ paymentMethodLabel(payment.method) }}</dd></div>
+                      @if (paymentProcessorLabel(payment.method); as processor) {
+                        <div><dt>Procesado por</dt><dd>{{ processor }}</dd></div>
+                      }
+                      @if (payment.sourceAmount != null && payment.sourceCurrency) {
+                        <div><dt>Precio del plan</dt><dd>{{ formatMoney(payment.sourceAmount, payment.sourceCurrency) }}</dd></div>
+                      }
+                      @if (payment.exchangeRate != null && payment.sourceCurrency) {
+                        <div><dt>Tipo de cambio</dt><dd>{{ formatExchangeRate(payment.exchangeRate, payment.currency, payment.sourceCurrency) }}</dd></div>
+                      }
+                      <div><dt>Referencia de pago</dt><dd>{{ payment.paymentId }}</dd></div>
+                    </dl>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="muted">Todavía no hay pagos registrados para esta suscripción.</p>
+    }
+    @if (paymentHistory.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
+  </section>
+}
+

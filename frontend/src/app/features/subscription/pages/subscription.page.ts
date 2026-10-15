@@ -21,12 +21,13 @@ import type {
 import { apiErrorMessage, presentationForMessage } from '../../../shared/utils/ui-error';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { ToastService } from '../../../core/toast.service';
+import { AlgoBackPaymentHistoryComponent } from '../components/algoback-payment-history.component';
 import { AlgoBackPaymentMethodsComponent } from '../components/algoback-payment-methods.component';
 import { paymentStatusLabel, subscriptionStatusLabel } from '../domain/subscription-presentation';
 
 @Component({
   standalone: true,
-  imports: [PageHeaderComponent, CommonModule, FormsModule, IconComponent, StatusBadgeComponent, AlgoBackPaymentMethodsComponent],
+  imports: [PageHeaderComponent, CommonModule, FormsModule, IconComponent, StatusBadgeComponent, AlgoBackPaymentMethodsComponent, AlgoBackPaymentHistoryComponent],
   templateUrl: './subscription.page.html',
   styleUrl: './subscription.page.scss'
 })

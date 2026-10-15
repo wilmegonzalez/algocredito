@@ -11,7 +11,6 @@ import {
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
-import { currencySymbol, money } from '../../../shared/format/number-format';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SubscriptionApiService } from '../data-access/subscription-api.service';
 import {
@@ -19,13 +18,9 @@ import {
   type ThreeDsFlow, type ThreeDsStatus, type ThreeDsStep
 } from '../data-access/algoback-payment-api.service';
 import type {
-  AlgoBackBillingOverview, AlgoBackPaymentHistory, AlgoBackPaymentMethod,
+  AlgoBackBillingOverview, AlgoBackPaymentMethod,
   PaymentMethodAvailability, PaymentSessionPurpose
 } from '../models/subscription.models';
-import {
-  billingPaymentDateLabel, paymentMethodSummary, paymentStatusLabel, paymentStatusTone,
-  type PaymentStatusTone
-} from '../domain/subscription-presentation';
 import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
 
@@ -69,9 +64,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   private availabilityCheck: Promise<PaymentMethodAvailability> | null = null;
   checkingPaymentMethods = false;
   paymentCheckFailed = false;
-  history: AlgoBackPaymentHistory | null = null;
-  /** Fila del historial con su detalle desplegado; solo presentación. */
-  expandedPaymentId: number | null = null;
   modalOpen = false;
   state: ModalState = 'list';
   busy = false;
@@ -104,7 +96,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   cardholderName = '';
 
   ngOnInit(): void {
-    this.loadHistory();
     if (this.autoCheckPaymentMethods && this.canManagePaymentMethods) void this.precheckActivePaymentMethod();
   }
 
@@ -122,7 +113,11 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     return Boolean(this.billing.selectedPaymentMethod && this.billing.paymentMethodCheck?.methodId);
   }
   get canAddCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canAdd??this.canListCards);}
-  get canDeleteCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canDelete??!this.billing.subscriptionLinked);}
+  get canDeleteCard():boolean {
+    const contractEnded = !this.billing.subscriptionLinked || ['cancelada', 'expirada'].includes(this.billing.state ?? '');
+    return !this.managementRestricted && !this.billing.stateConfirmationPending && contractEnded
+      && (this.billing.paymentMethodActions?.canDelete ?? !this.billing.subscriptionLinked);
+  }
   get canSetDefault():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canMakeDefault??this.canListCards);}
   get cardRestrictionMessage():string {
     if(this.billing.reconciliation?.status==='BLOCKED') return 'La gestión de tarjetas requiere revisar la confirmación de tu solicitud anterior. La tarjeta informada para cobro no autoriza cambios.';
@@ -240,21 +235,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     }
   }
 
-  paymentStatusLabel(status: string | null | undefined): string {
-    return paymentStatusLabel(status);
-  }
-  paymentMethodLabel(method: string | null | undefined): string {
-    return paymentMethodSummary(method);
-  }
-  paymentStatusTone(status: string | null | undefined): PaymentStatusTone {
-    return paymentStatusTone(status);
-  }
-  paymentDateLabel(value: string | null | undefined): string {
-    return billingPaymentDateLabel(value);
-  }
-  togglePaymentDetail(paymentId: number): void {
-    this.expandedPaymentId = this.expandedPaymentId === paymentId ? null : paymentId;
-  }
   methodStatusTone(method: AlgoBackPaymentMethod): StatusTone {
     if (method.isActive === false) return 'NEUTRAL';
     if (method.isVerified === false) return 'WARNING';
@@ -431,18 +411,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       && this.cardholderName.trim().length >= 2;
   }
 
-  formatMoney(value: number, currency: string | null | undefined): string {
-    return money(value, currency ?? 'USD');
-  }
-
-  formatExchangeRate(
-    value: number,
-    chargedCurrency: string,
-    sourceCurrency: string
-  ): string {
-    return `${money(value, chargedCurrency)} / ${currencySymbol(sourceCurrency)}1`;
-  }
-
   private async startSession(
     purpose: PaymentSessionPurpose,
     refreshMethods = true
@@ -506,17 +474,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       isDefault: method.isDefault, isActive: method.isActive
     }));
     this.hasListedMethods = true;
-  }
-
-  private loadHistory(): void {
-    // AlgoBack payments belong to a remote subscription. A tenant in trial can
-    // already manage a card, but the history endpoint correctly rejects until
-    // the paid subscription exists.
-    if (!this.billing.subscriptionLinked) return;
-    this.api.algoBackPayments().subscribe({
-      next: history => { this.history = history; this.safeDetectChanges(); },
-      error: () => { /* estado de cuenta secundario: la pantalla principal sigue disponible */ }
-    });
   }
 
   private async handleAddResult(result: AddCardResult): Promise<void> {
@@ -634,7 +591,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
           }
           if (!this.isCurrentFlow(generation)) return;
           this.billingChanged.emit();
-          this.loadHistory();
           return;
         } catch (error) {
           if (!this.isCurrentFlow(generation)) return;

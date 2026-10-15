@@ -44,7 +44,31 @@ test('updated: automatic #21 eligibility, consent and atomic annual signup, no #
   expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(0);expect(read().subscription?.ciclo).toBe('anual');
 });
 test('updated: active linked card cannot obtain a deletion token, administration is available',async()=>{
-  await openCards();await expect(page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true})).toBeDisabled();await closeCards();
+  const directory=process.env['BILLING_E2E_VISUAL_DIR'];
+  if(directory&&!directory.startsWith('/tmp/algocredito-card-ux/'))throw new Error('Use a temporary visual directory');
+  const viewport=page.viewportSize();
+  for(const width of [1280,390]) {
+    await page.setViewportSize({width,height:900});
+    await expect(page.getByRole('group',{name:'Cuándo aplicar el cambio',exact:true})).toBeVisible();
+    if(directory)await page.locator('.plan-controls').screenshot({path:resolve(directory,`controls-${width}.png`)});
+    await openCards();
+    await expect(page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
+    if(directory)await page.getByRole('dialog').screenshot({path:resolve(directory,`cards-${width}.png`)});
+    await closeCards();
+    const history=page.locator('app-algoback-payment-history');
+    await expect(history.getByRole('heading',{name:'Historial de pagos',exact:true})).toBeVisible();
+    await expect(page.locator('.payment-disclosure app-algoback-payment-history')).toHaveCount(0);
+    await expect(history.locator('.history-row')).toHaveCount(1);
+    await expect(history.getByText('No informado',{exact:true})).toBeVisible();
+    if(directory) {
+      for(const theme of ['light','dark']) {
+        await page.evaluate(theme=>document.documentElement.setAttribute('data-theme',theme),theme);
+        await history.screenshot({path:resolve(directory,`history-${theme}-${width}.png`)});
+      }
+      await page.evaluate(()=>document.documentElement.removeAttribute('data-theme'));
+    }
+  }
+  if(viewport)await page.setViewportSize(viewport);
   expect(read().records.filter(r=>r.path==='/api/w/sesiones-pago'&&r.bodyKeys.includes('suscripcion_id'))).toHaveLength(0);
 });
 test('updated: definitive cancellation preserves cards and allows explicit recontract with same ID',async()=>{
@@ -58,7 +82,7 @@ test('updated: definitive cancellation preserves cards and allows explicit recon
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(2);expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(0);
 });
 test('updated: explicit immediate plan/cycle change uses #10 without local amounts',async()=>{
-  await page.getByLabel('Aplicar cambio').selectOption('inmediato');await page.getByRole('button',{name:'Anual',exact:true}).click();
+  await page.getByRole('group',{name:'Cuándo aplicar el cambio',exact:true}).getByRole('button',{name:'Ahora',exact:true}).click();await page.getByRole('button',{name:'Anual',exact:true}).click();
   await plan('Profesional').getByRole('button',{name:'Cambiar de plan',exact:true}).click();
   await expect(page.getByRole('alertdialog').getByText(/prorrateo/).first()).toBeVisible();
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar cambio',exact:true}).click();
@@ -66,7 +90,7 @@ test('updated: explicit immediate plan/cycle change uses #10 without local amoun
   const changes=read().records.filter(r=>r.path.endsWith('/plan'));expect(changes).toHaveLength(1);expect(changes[0]!.bodyKeys.sort()).toEqual(['aplicar','ciclo','plan']);
 });
 test('updated: next-cycle change retains current plan, limits and blocks duplicate changes',async()=>{
-  await page.getByLabel('Aplicar cambio').selectOption('proximo_ciclo');await plan('Avanzado').getByRole('button',{name:'Cambiar de plan',exact:true}).click();
+  await page.getByRole('group',{name:'Cuándo aplicar el cambio',exact:true}).getByRole('button',{name:'Próximo ciclo',exact:true}).click();await plan('Avanzado').getByRole('button',{name:'Cambiar de plan',exact:true}).click();
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar cambio',exact:true}).click();
   await expect(plan('Avanzado').getByRole('button',{name:'Cambiar de plan',exact:true})).toBeDisabled();expect(read().subscription?.plan).toBe('profesional');
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(2);

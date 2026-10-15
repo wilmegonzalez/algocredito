@@ -100,10 +100,19 @@ export function paymentCycleLabel(cycle: string | null | undefined): string {
 
 export function paymentMethodSummary(method: string | null | undefined): string {
   if (!method) return 'No informado';
-  if (['tarjeta', 'card', 'credit_card', 'debit_card'].includes(method.toLowerCase())) {
-    return 'Tarjeta';
+  const value = method.trim().toLowerCase();
+  if (['tarjeta', 'card', 'credit_card', 'debit_card', 'azul'].includes(value)) return 'Tarjeta';
+  // Only identify a historical card from the payment itself, never the current default.
+  const card = /^(visa|mastercard|amex|american express)\s*(?:[*•·]{4}\s*(\d{4}))?$/i.exec(value);
+  if (card) {
+    const brands: Record<string, string> = {visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', 'american express': 'American Express'};
+    return brands[card[1]!] + (card[2] ? ` •••• ${card[2]}` : '');
   }
-  return 'Otro método de pago';
+  return 'No informado';
+}
+
+export function paymentProcessorLabel(method: string | null | undefined): string | null {
+  return method?.trim().toLowerCase() === 'azul' ? 'AZUL' : null;
 }
 
 export type PaymentStatusTone = 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL';
