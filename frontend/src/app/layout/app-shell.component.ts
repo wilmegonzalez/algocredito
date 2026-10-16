@@ -1,3 +1,4 @@
+import { OnboardingBannerComponent } from '../features/onboarding/components/onboarding-banner.component';
 import { OperationalContextService } from '../core/operational-context.service';
 import { RecentItemsService } from '../shared/services/recent-items.service';
 import { WORK_GROUP_LABEL, WORK_NAVIGATION, branchChangeMessage, workItemMatches, type WorkNavItem } from './work-navigation';
@@ -28,7 +29,7 @@ import {
   LucideChartNoAxesCombined as ChartNoAxesCombined,
   LucideMapPinned as MapPinned,
   LucideRocket as Rocket,
-  LucideListChecks as ListChecks,
+  LucideListChecks as ListChecks, LucideHash as Hash,
   LucideActivity as Activity,
   LucideFileCheck2 as FileCheck2,
   LucideLock as Lock,
@@ -58,7 +59,7 @@ import { apiErrorMessage } from '../shared/utils/ui-error';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, IconComponent, ToastOutletComponent, ConfirmationOutletComponent, GlobalSearchComponent, NotificationBellComponent, AccountMenuComponent, QuickAccessMenuComponent, UndoBarComponent],
+  imports: [OnboardingBannerComponent, CommonModule, RouterOutlet, RouterLink, IconComponent, ToastOutletComponent, ConfirmationOutletComponent, GlobalSearchComponent, NotificationBellComponent, AccountMenuComponent, QuickAccessMenuComponent, UndoBarComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss'
 })
@@ -185,6 +186,7 @@ export class AppShellComponent implements OnInit {
       items: [
         { label: 'Usuarios', path: '/usuarios', icon: UsersRound, permission: 'team.view' },
         { label: 'Roles y permisos', path: '/roles', icon: ShieldCheck, permission: 'roles.view' },
+        { label: 'Numeraciones y secuencias', path: '/administracion/numeraciones', icon: Hash, permission: 'organization.manage' },
         { label: 'Horarios de acceso', path: '/horarios-acceso', icon: Clock3, permission: 'team.view' },
         { label: 'Auditoría', path: '/auditoria', icon: History, permission: 'audit.view' },
         { label: 'Centro operativo', path: '/operaciones', icon: Activity, permission: 'dashboard.view' }
@@ -553,6 +555,7 @@ export class AppShellComponent implements OnInit {
      * instalación propia no hay nada que suscribir y el enlace llevaría a
      * una pantalla sin sentido.
      */
+    if (item.path === '/administracion/numeraciones') return this.session.session()?.deployment?.deploymentMode === 'CLOUD';
     if (item.path === '/suscripcion') {
       return this.session.session()?.deployment?.subscriptionsEnabled === true;
     }

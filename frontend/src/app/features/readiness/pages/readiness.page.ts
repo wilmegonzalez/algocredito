@@ -60,6 +60,11 @@ export class ReadinessPage implements OnInit {
   completing = false;
   error = '';
 
+  get canOpenOnboarding(): boolean {
+    return this.session.session()?.deployment?.deploymentMode === 'CLOUD'
+      && this.session.hasPermission('organization.manage');
+  }
+
   get canManage(): boolean {
     return this.session.session()?.role === 'OWNER'
       || this.session.hasPermission('organization.manage');

@@ -69,6 +69,17 @@ test('entitlement stale confirmado sigue operativo; expirado o suspendido no esc
   assert.equal(entitlementFreshness('2026-09-08T11:59:50Z',now,1000,5000),'EXPIRED');
 });
 
+test('gracia remota conserva ACTIVE con fecha vencida; estados terminales o evidencia caducada retiran escritura', () => {
+  const now=Date.parse('2026-10-30T12:00:00Z');
+  const paidState={confirmedAt:new Date(now).toISOString(),externalStatus:'activa',nextBillingOn:'2026-10-25'} as EntitlementSnapshot;
+  assert.equal(entitlementAllowsWrites(paidState,now),true);
+  for(const externalStatus of ['expirada','cancelada','suspendida','vencida'] as const)
+    assert.equal(entitlementAllowsWrites({...paidState,externalStatus},now),false);
+  assert.equal(entitlementAllowsWrites({...paidState,confirmedAt:'2026-10-01T00:00:00Z'},now),false);
+  assert.equal(entitlementAllowsWrites({...paidState,externalStatus:'cancelada_pendiente',nextBillingOn:'2026-11-01'},now),true);
+  assert.equal(entitlementAllowsWrites({...paidState,externalStatus:'cancelada_pendiente'},now),false);
+});
+
 test('los cinco recursos se validan en backend y el frontend no es autoridad', () => {
   const sources = [
     '../src/modules/users/users.service.ts',

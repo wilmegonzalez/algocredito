@@ -155,7 +155,7 @@ function noTechnicalText(text: string) { expect(text).not.toMatch(/TENANT_CREATE
 test('A/H: prueba sin tarjeta ni contrato no ofrece cancelar/elegir', async () => {
   await billing(); await open();
   await expect(page.getByText('No tienes métodos de pago registrados.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar suscripción', exact: true })).toHaveCount(0);
   await close();
   for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
   noTechnicalText(await page.locator('main').innerText());
@@ -505,7 +505,7 @@ test('consentimiento: anual muestra precio del período y cancelar no crea ni co
 
 test('flujo #21→#2→#7→#4/#8: alta y cobro simulado antes de acceso activo', async () => {
   await billing(); await open(); await close(); await selectPlan();
-  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar suscripción', exact: true })).toBeVisible();
   expect(read().subscription?.estado).toBe('activa');
   expect(read().initialPaid).toBe(true);
   expect(read().records.filter(item=>item.path.endsWith('/cobrar'))).toHaveLength(1);
@@ -562,19 +562,19 @@ test('N: pago inicial confirmado no ofrece un segundo cobro manual', async () =>
 });
 
 test('J/O: cancelar renovación y reactivar usan estados confirmados', async () => {
-  await page.getByRole('button', { name: 'Cancelar renovación', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancelar suscripción', exact: true }).click();
   const cancellationResponse=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan/cancel')&&response.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Solicitar cancelación', exact: true }).click();
   expect((await cancellationResponse).status()).toBe(200);
   await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar suscripción', exact: true })).toHaveCount(0);
   expect(read().subscription?.estado).toBe('cancelada_pendiente');
   await captureSubscriptionPage('cancelacion-programada');
   await page.getByRole('button', { name: 'Reactivar suscripción', exact: true }).click();
   const reactivationResponse=page.waitForResponse(response=>response.url().endsWith('/api/subscription/billing/plan/resume')&&response.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reactivar', exact: true }).click();
   expect((await reactivationResponse).status()).toBe(200);
-  await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar suscripción', exact: true })).toBeVisible();
   expect(read().subscription?.estado).toBe('activa');
 });
 
@@ -583,7 +583,7 @@ for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
     const mutationCount=read().records.filter(item=>item.method==='POST').length;
     update({ subscription: { ...read().subscription!, estado } }); await billing();
     expect(read().subscription?.estado,'Simulator must retain the injected authoritative state').toBe(estado);
-    await expect(page.getByRole('button', { name: 'Cancelar renovación', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cancelar suscripción', exact: true })).toHaveCount(0);
     await expect(page.getByText('Tu espacio está en modo de solo consulta')).toBeVisible();
     for (const button of await page.getByRole('button', { name: 'Elegir plan', exact: true }).all()) await expect(button).toBeDisabled();
     if (estado === 'suspendida') await expect(page.getByRole('button', { name: 'Reactivar suscripción', exact: true })).toBeVisible();

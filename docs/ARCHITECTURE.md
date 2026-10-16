@@ -1,5 +1,47 @@
 # Arquitectura — índice operativo
 
+## Numeraciones comerciales Cloud
+
+Schema155 agrega formatos y reservas por tenant/módulo, con RLS/FORCE RLS.
+Schema156 permite ajustar el próximo ordinal libre mediante generaciones de
+reservas en el período actual; conserva la historia y los cerrojos existentes.
+`modules/numbering` centraliza formato seguro, preview y reserva transaccional;
+los helpers comerciales de Loans, Receipts, Employees y Payroll lo reutilizan.
+No sustituye cálculos ni numeración fiscal/contable. `organization.manage`
+autoriza GET `/api/numbering`, POST `/api/numbering/preview` y PUT `/api/numbering`.
+Angular expone Administración → Numeraciones y secuencias. [Contrato, inventario
+y concurrencia](../backend/docs/numbering/design.md).
+
+## Referencia de recibos nuevos
+
+`payments.receiptNumber` conserva su tipo string y autoridad backend.
+Formato predeterminado: `REC-AAAA-NNNNNN`; los futuros recibos pueden utilizar
+el formato comercial configurado por la empresa.
+Consultas, PDF, impresión y auditoría muestran la referencia persistida;
+los identificadores históricos y reintentos no se reformatean. No se añade
+tabla de contadores ni cerrojo consultivo entre cobros: el UNIQUE existente
+arbitra colisiones, con savepoint y reintento exclusivo del INSERT. Detalle en `DECISIONS.md`.
+
+## Presentación compartida
+
+`frontend/src/app/shared/styles/_experience.scss` define la base visual de los
+componentes y patrones existentes, emitida globalmente en styles.scss. Encabezados,
+superficies, controles, tablas y estados heredan los tokens semánticos actuales;
+las variantes de selección/plegables comparten mixins. La presentación no decide
+permisos, tenant, estados ni resultados financieros. [Contrato y validación](../frontend/docs/VISUAL_FOUNDATION.md).
+
+## Asistente inicial Cloud (schema154)
+
+`GET/POST /api/onboarding` exige organization.manage y tenant de la sesión.
+Módulo separado route/controller/service/repository; `organizations.onboarding_state`
+guarda solo progreso v1, revisión, omisiones y finalización. Lock de empresa y
+revisión esperada protegen concurrencia; auditoría transaccional sin duplicados.
+Registro Cloud inicializa el documento; empresas existentes permanecen NULL.
+Angular ofrece guía y aviso no bloqueante, reutilizando pantallas de configuración.
+Las rutas de metadatos se montan después de auth/contexto y antes de escritura por
+suscripción; no abren operaciones del negocio ni cambian Billing o entitlements.
+El sello de readiness es independiente. [Contrato y evidencia](../backend/docs/onboarding/design.md).
+
 ## Corte diario / API de conciliación (149)
 
 `GET /api/operational-day` entrega activity.collectedAmounts como

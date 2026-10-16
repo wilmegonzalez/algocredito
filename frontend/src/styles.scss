@@ -1,3 +1,5 @@
+@use './app/shared/styles/experience';
+
 /*
  * Paleta por rol, en dos temas.
  *
@@ -1079,11 +1081,14 @@ small { font-size: .75rem !important; line-height: 1.4; }
  * ---------- Móvil: reglas transversales ----------
  * Safari en iPhone amplía la página al enfocar un campo con texto menor de
  * 16 px, y no la devuelve a su tamaño: cada formulario obligaba a pellizcar
- * para volver. Solo en pantallas táctiles estrechas; en escritorio se
- * conserva la densidad de 12–13 px.
+ * para volver. En pantallas estrechas se mantiene también con ratón conectado; en
+ * escritorio amplio se conserva la densidad de 12–13 px.
  */
-@media (max-width: 900px) and (pointer: coarse) {
+@media (max-width: 900px) and (pointer: coarse), (max-width: 700px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
   select,
   textarea { font-size: 16px !important; }
 }
+
+// Shared visual foundation; page-specific layouts retain their own structure.
+@include experience.foundation;

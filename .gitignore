@@ -31,6 +31,7 @@ logs/
 # El nuevo baseline canónico de esta implementación debe quedar visible para
 # revisión; los backups locales y archives siguen ignorados.
 !/database/algocredito_baseline_v153.backup
+!/database/algocredito_baseline_v154.backup
 *.dump
 *.sql.gz
 # Los baselines archivados y sus sidecars son respaldos locales, no release.
@@ -53,3 +54,11 @@ __pycache__/
 /deployment/SOURCE_PACKAGE.json
 # Sello local de un baseline regenerado y verificado (regenerate-baseline.sh).
 /database/*.backup.regenerated.sha256
+
+!/database/algocredito_baseline_v155.backup
+!/database/algocredito_baseline_v155.backup.sha256
+!/database/algocredito_baseline_v155.backup.version
+
+!/database/algocredito_baseline_v156.backup
+!/database/algocredito_baseline_v156.backup.sha256
+!/database/algocredito_baseline_v156.backup.version

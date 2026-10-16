@@ -1,5 +1,17 @@
 # AlgoCredito PostgreSQL
 
+## Onboarding Cloud154 (local, 2026-10-15)
+
+Upgrade154 añade únicamente `organizations.onboarding_state jsonb` nullable con
+CHECK; preflight153 y verify de solo lectura. No backfill: empresas anteriores
+conservan NULL. El registro Cloud inicializa progreso sin duplicar el tenant ni
+cambiar el sello operativo. Aplicación atómica mediante el migrador oficial.
+Baseline/manifest/fingerprints154 reconstruidos y probados solo en clústeres
+desechables. Backup154 visible para revisión debe acompañar un futuro paquete junto con
+su manifest, igual que el baseline anterior. No se aplicó en ninguna base persistente.
+[Diseño](../backend/docs/onboarding/design.md) y
+[evidencia de compatibilidad154](../deployment/reports/baseline-compatibility-evidence-v154.json).
+
 Respaldos nativos de PostgreSQL. No se necesita Node.js, Docker ni ninguna
 herramienta adicional: sólo PostgreSQL y sus comandos `createdb`, `pg_restore`
 y `psql`.
@@ -1580,3 +1592,30 @@ upgrade real con datos, rol no propietario y RLS, revisar el catálogo y actuali
 el informe Audit16.3. No modificar SQL histórico ni fingerprints para aprobar.
 La matriz completa y los resultados están en
 `deployment/reports/baseline-compatibility-evidence.json`.
+
+
+## 155 — formatos comerciales por empresa
+
+`algocredito_upgrade_155_commercial_numbering.sql` incorpora exclusivamente
+commercial_numbering_formats y commercial_numbering_issues con RLS/FORCE RLS,
+reservas inmutables y unicidad por tenant/módulo. No modifica tablas ni hechos
+financieros existentes. Incluye preflight/verify y baseline155 reconstruido
+desde la historia, preservando154. Producto1.3.39 sin cambio.
+Se probó localmente en clústeres desechables, sin migrar bases persistentes.
+[Diseño y pruebas](../backend/docs/numbering/design.md).
+
+
+## 156 — próximo consecutivo comercial editable
+
+Extiende únicamente las dos tablas de metadatos de155 con inicio, período y
+generación, restricción de integridad e índice. No modifica tablas financieras
+ni reescribe reservas. Preflight156 exige155; verify comprueba integridad, índice,
+RLS y protección histórica. El borrador se corrigió durante RED/GREEN para ser
+reejecutable antes de considerarse listo;155 y anteriores permanecen inmutables.
+El baseline156 se reconstruye desde historia y preserva los artefactos155.
+La base de desarrollo diagnosticada estaba en153. Se aplicaron154/155/156 con
+la conexión existente, por instrucción explícita del usuario; verify posterior
+PASS. Respaldo parcial del esquema/ledger, sin respaldo completo de datos por
+FORCE RLS. El paso final de privilegios detectó runtime=dueño y quedó detenido;
+no se modificaron roles ni RLS. Esta limitación está registrada en PROJECT_STATE.
+No se altera producción. [Contrato](../backend/docs/numbering/design.md).

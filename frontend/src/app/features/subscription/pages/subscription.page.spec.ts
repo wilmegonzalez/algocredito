@@ -116,7 +116,7 @@ describe('suscripción interna real',()=>{
     const fixture=montar(internalDetails(),internalBilling);
     const html=fixture.nativeElement as HTMLElement;
     expect(html.textContent).toContain('Acceso interno');
-    for (const text of ['Planes disponibles','Elegir plan','Cancelar renovación','Gratis',
+    for (const text of ['Planes disponibles','Elegir plan','Cancelar suscripción','Gratis',
       'Próximo cobro','Pagar ahora','Ciclo']) expect(html.textContent).not.toContain(text);
     expect(html.querySelector('app-algoback-payment-methods')).toBeNull();
     expect(fixture.componentInstance.quotas.every(quota=>quota.limit===null)).toBeTrue();
@@ -340,19 +340,19 @@ describe('SubscriptionPage', () => {
 
   it('muestra cancelar renovación para una suscripción activa, lista y confirmada recientemente', () => {
     const fixture = montar(suscripcion(), FACTURACION);
-    expect(fixture.nativeElement.textContent).toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).toContain('Cancelar suscripción');
   });
 
   it('muestra reactivar y la cancelación programada, no cancelar renovación', () => {
     const fixture = montar(suscripcion(), { ...FACTURACION, state: 'cancelada_pendiente' });
-    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar suscripción');
     expect(fixture.nativeElement.textContent).toContain('Reactivar suscripción');
     expect(fixture.nativeElement.textContent).toContain('Cancelación programada');
   });
 
   it('permite reactivar una suscripción suspendida, no cancelar renovación', () => {
     const fixture = montar(suscripcion(), { ...FACTURACION, state: 'suspendida' });
-    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar suscripción');
     expect(fixture.nativeElement.textContent).toContain('Reactivar suscripción');
   });
 
@@ -361,19 +361,19 @@ describe('SubscriptionPage', () => {
       authority: 'ALGOBACK', provisioningStatus: 'TENANT_CREATED',
       subscriptionLinked: false, freshness: 'ABSENT'
     });
-    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar suscripción');
   });
 
   it('con lectura obsoleta oculta cancelar renovación', () => {
     const fixture = montar(suscripcion(), { ...FACTURACION, freshness: 'STALE' });
-    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar suscripción');
   });
 
   it('suscripción cancelada no muestra acciones de renovación', () => {
     const fixture = montar(suscripcion({ status: 'CANCELED' }), {
       ...FACTURACION, state: 'cancelada'
     });
-    expect(fixture.nativeElement.textContent).not.toContain('Cancelar renovación');
+    expect(fixture.nativeElement.textContent).not.toContain('Cancelar suscripción');
     expect(fixture.nativeElement.textContent).not.toContain('Reactivar suscripción');
   });
 
@@ -925,6 +925,35 @@ describe('Updated API W subscription selection',()=>{
     expect(history.closest('.payment-disclosure')).toBeNull();
     expect(history.textContent).toContain('Historial de pagos');
     expect(fixture.nativeElement.querySelector('.payment-disclosure .payment-history')).toBeNull();
+  });
+
+  it('no confunde los días de gracia con el número de intentos de cobro', async () => {
+    const fixture = montar(suscripcion(), {...FACTURACION, state:'activa',initialPayment:'APPROVED',
+      billingDateStatus:'OVERDUE',canChargeNow:false,chargeStatus:{failedAttempts:7,lastError:'declined',lastPaymentStatus:'fallido'}});
+    await fixture.whenStable();fixture.detectChanges();
+    const text=fixture.nativeElement.textContent as string;
+    expect(text).toContain('Tu suscripción sigue activa');
+    expect(text).toContain('Intentos fallidos: 7.');
+    expect(text).not.toContain('de 5');expect(text).not.toContain('Revisar fecha de facturación');
+    expect(text).not.toContain('Pagar ahora');
+  });
+
+  it('retira el aviso de reintentos cuando el último pago ya está completado', async () => {
+    const fixture=montar(suscripcion(),{...FACTURACION,chargeStatus:{failedAttempts:3,lastError:null,lastPaymentStatus:'completado'}});
+    await fixture.whenStable();fixture.detectChanges();
+    const text=fixture.nativeElement.textContent as string;
+    expect(text).not.toContain('Intentos fallidos');expect(text).not.toContain('El proveedor volverá a intentar');
+    expect(text).toContain('Completado');
+  });
+
+  it('explica la cancelación sin prometer conservar acceso hasta la renovación', async () => {
+    const fixture = montar(suscripcion(), FACTURACION);
+    await fixture.whenStable();
+    const confirmation = TestBed.inject(ConfirmationService);
+    const ask = spyOn(confirmation, 'ask').and.resolveTo(false);
+    await fixture.componentInstance.cancelPlan();
+    expect(ask).toHaveBeenCalledWith(jasmine.objectContaining({title: 'Cancelar suscripción',
+      detail: jasmine.stringMatching('El acceso puede finalizar') }));
   });
 
   it('uses the backend catalog offer for the recommendation instead of a stale local price',async()=>{

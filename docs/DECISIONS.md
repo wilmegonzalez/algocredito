@@ -1,5 +1,25 @@
 # Decisiones arquitectónicas vigentes
 
+## Lenguaje visual compartido desde Suscripciones
+
+Los patrones de presentación comunes viven en shared/styles/experience y se
+emiten desde styles.scss. Las pantallas usan los componentes y clases existentes;
+los tokens visuales no autorizan acciones ni resuelven estados. Se conservan
+layouts propios, tablas compactas y controles nativos. Los mínimos accesibles en
+móvil y alto contraste prevalecen sobre densidad local. Evitar copiar hojas de
+Suscripciones por módulo. [Contrato visual](../frontend/docs/VISUAL_FOUNDATION.md).
+
+## Onboarding Cloud: guía persistente, configuración existente
+
+Decisión: usar un documento nullable versionado en organizations (schema154,
+autorizado localmente) para el progreso, con organización y permisos de la sesión.
+Reutilizar Empresa, Sucursales, Usuarios/Roles y readiness; no replicar formularios,
+provisioning o validaciones. Empresas anteriores no se inscriben automáticamente.
+Motivo: reanudación entre sesiones y dispositivos sin usar auditoría como almacén
+ni confundir un recorrido opcional con certificación operativa. Completar la guía
+no concede privilegios, suscripciones o escritura del negocio.
+[Diseño](../backend/docs/onboarding/design.md).
+
 Formato ligero ADR: decisión, motivo y consecuencia estable.
 
 ## D-001 Monorepo modular
@@ -1292,3 +1312,46 @@ la compra nueva mantiene consentimiento, idempotencia y pago confirmado.
 Condiciones: backend/docs/integrations/billing-terminal-unpaid-recovery.md.
 
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.
+
+## Referencias numéricas de recibos nuevos (2026-10-16)
+
+Los recibos nuevos usan `REC-AAAA-NNNNNN`, consecutivo por empresa y año local
+de emisión, siguiendo el formato de los préstamos. La serie incluye anulados
+y excluye los códigos históricos de diez caracteres (incluso solo dígitos).
+No se renumeran documentos ni snapshots emitidos.
+
+Se consulta MAX con lectura empresarial acotada, conservando RLS de tenant y
+restaurando el alcance de sucursal. No se toma un cerrojo consultivo por empresa:
+el UNIQUE existente `(tenant_id, receipt_number)` arbitra dos INSERT simultáneos.
+Solo ante colisión en esa restricción se revierte el INSERT a un savepoint y se
+reconsulta el siguiente número (hasta32 intentos). Los demás errores conservan
+su comportamiento; la transacción externa sigue siendo atómica. Se adquiere
+la guarda compartida existente del día antes del savepoint para conservarla
+al reintentar: un cierre pendiente no se adelanta a un cobro ya en vuelo.
+Bajo contención
+persistente se devuelve503/RECEIPT_NUMBER_BUSY, sin confirmar un pago parcial.
+
+El reintento idempotente conserva pago y recibo. La unicidad no es global entre
+empresas; no es numeración fiscal ni una credencial. No requiere migración,
+cambio de versión ni cambios de cálculo financiero. Esta decisión sustituye
+la propuesta Base32 rechazada por el usuario y el contador con cerrojo retirado
+por interferir con el caso C19 de cobros simultáneos entre sucursales.
+
+
+## Numeraciones comerciales centralizadas por empresa (2026-10-16)
+
+Se extiende el mecanismo existente de numeración comercial (MAX, UNIQUE y
+savepoint) con dos tablas de metadatos aisladas por tenant en schema155.
+La configuración futura sustituye prefijos fijos exclusivamente en cuatro
+helpers de referencia, sin cambiar identificadores internos, importes ni
+historia. Reservas append-only impiden reutilización al cambiar formatos.
+No se utilizan organizaciones.onboarding_state, auditoría como contador,
+secuencias globales entre empresas ni estado del navegador para numerar.
+
+El formato se valida en backend, con una sola variable SEQ y límite real32.
+Año/mes en el patrón son obligatorios cuando se reinicia. El administrador puede elegir un próximo consecutivo libre (extensión156),
+incluso inferior al máximo, sin reutilizar números emitidos. La intención se
+persiste por generación/período y no crea reservas ficticias ni modifica historia. Se reutiliza organization.manage
+para la configuración y los permisos originales de cada alta para emitir.
+Caja/contabilidad e identidades fiscales conservan sus controles originales;
+Mora no recibe una secuencia artificial. [Contrato e inventario](../backend/docs/numbering/design.md).

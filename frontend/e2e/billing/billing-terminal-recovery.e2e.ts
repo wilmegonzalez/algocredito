@@ -25,12 +25,12 @@ test('expired unpaid legacy contract with old date: recover, confirm purchase on
     await choose.click();await expect(page.getByRole('alertdialog')).toBeVisible();
     expect(state().records.filter(r=>r.method==='POST'&&r.path==='/api/w/suscripciones')).toHaveLength(0);
     await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Cancelar renovación',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
     const signup=state().records.filter(r=>r.method==='POST'&&r.path==='/api/w/suscripciones');expect(signup).toHaveLength(1);
     expect(signup[0]!.bodyKeys).toContain('cobrar_ahora');expect(signup[0]!.bodyKeys).not.toContain('fecha_primer_cobro');
     expect(signup[0]!.bodyKeys).not.toContain('monto');expect(state().subscription.proximo_cobro).toBe('2099-01-01');
     expect(state().records.filter(r=>r.path.endsWith('/estado')||r.path.endsWith('/cobrar'))).toHaveLength(0);
-    await page.reload();await expect(page.getByRole('button',{name:'Cancelar renovación',exact:true})).toBeVisible();
+    await page.reload();await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
     expect(state().records.filter(r=>r.method==='POST'&&r.path==='/api/w/suscripciones')).toHaveLength(1);
   } finally {await context.close();}
 });

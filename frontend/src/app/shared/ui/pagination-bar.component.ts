@@ -124,7 +124,7 @@ import { IconComponent } from './icon.component';
       los botones grises del navegador, que no se parecen a nada del resto.
     */
     .page-step {
-      width: 34px; height: 34px; display: grid; place-items: center;
+      width: var(--ui-hit-target, 36px); height: var(--ui-hit-target, 36px); display: grid; place-items: center;
       border: 1px solid var(--border); border-radius: 9px;
       background: var(--bg-neutral-surface); color: var(--text-neutral-muted);
       cursor: pointer; transition: color .15s ease, border-color .15s ease, background .15s ease;
@@ -134,7 +134,7 @@ import { IconComponent } from './icon.component';
       background: var(--bg-accent-subtle);
       color: var(--text-accent-strong);
     }
-    .page-step:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 1px; }
+    .page-step:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 1px; }
     /*
       Deshabilitado se apaga en vez de quedarse como un bloque relleno: un
       botón que no lleva a ninguna parte no debe pesar más que el número de
@@ -146,14 +146,14 @@ import { IconComponent } from './icon.component';
     }
     .page-numbers { display: inline-flex; align-items: center; gap: 4px; }
     .page-number {
-      min-width: 32px; height: 32px; padding: 0 8px;
+      min-width: var(--ui-hit-target, 36px); height: var(--ui-hit-target, 36px); padding: 0 8px;
       border: 1px solid transparent; border-radius: 8px;
       background: transparent; color: var(--text-neutral-muted);
       font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
       cursor: pointer;
     }
     .page-number:hover { color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
-    .page-number:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 1px; }
+    .page-number:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 1px; }
     .page-number.active {
       border-color: var(--border-accent-border);
       background: var(--bg-accent-subtle);

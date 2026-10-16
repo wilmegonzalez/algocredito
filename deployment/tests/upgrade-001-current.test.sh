@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-DATABASE_DIR="$ROOT/database"
+DATABASE_DIR="${APP_TEST_DATABASE_DIR:-$ROOT/database}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/algocredito-upgrade-001.XXXXXX")"
 PORT="$((58000 + RANDOM % 500))"
 cleanup() { pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$WORK"; }

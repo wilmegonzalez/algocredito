@@ -4,6 +4,10 @@
   description="Qué falta para que la empresa pueda empezar a operar y salir a producción.">
 </app-page-header>
 
+@if (canOpenOnboarding) {
+  <p><a class="button secondary small" routerLink="/configuracion-inicial">Abrir guía de primeros pasos</a></p>
+}
+
 @if (error) {
   <section class="surface">
     <div class="surface-body">
@@ -108,10 +112,12 @@
   <section class="surface">
     <details class="infra-details">
       <summary>
+        <span class="disclosure-copy">
         <strong>Estado técnico de la instalación</strong>
         <small>
           Esquema, seguridad y respaldos. Para quien administra el servidor.
         </small>
+        </span>
       </summary>
     <div class="surface-body">
       <dl class="infra-grid">

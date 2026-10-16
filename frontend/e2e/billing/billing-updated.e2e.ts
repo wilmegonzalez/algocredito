@@ -39,7 +39,7 @@ test('updated: automatic #21 eligibility, consent and atomic annual signup, no #
   await plan('Esencial').getByRole('button',{name:'Elegir plan',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(0);
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Cancelar renovación',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
   const creates=read().records.filter(r=>r.path==='/api/w/suscripciones');expect(creates).toHaveLength(1);expect(creates[0]!.bodyKeys).toContain('cobrar_ahora');
   expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(0);expect(read().subscription?.ciclo).toBe('anual');
 });
@@ -72,13 +72,13 @@ test('updated: active linked card cannot obtain a deletion token, administration
   expect(read().records.filter(r=>r.path==='/api/w/sesiones-pago'&&r.bodyKeys.includes('suscripcion_id'))).toHaveLength(0);
 });
 test('updated: definitive cancellation preserves cards and allows explicit recontract with same ID',async()=>{
-  await page.getByRole('button',{name:'Cancelar renovación',exact:true}).click();
+  await page.getByRole('button',{name:'Cancelar suscripción',exact:true}).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/billing/plan/cancel')&&r.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button',{name:'Solicitar cancelación',exact:true}).click();expect((await response).status()).toBe(200);
   await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();await openCards();await closeCards();
   await plan('Esencial').getByRole('button',{name:'Elegir plan',exact:true}).click();
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Cancelar renovación',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(2);expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(0);
 });
 test('updated: explicit immediate plan/cycle change uses #10 without local amounts',async()=>{

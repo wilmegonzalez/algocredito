@@ -1,0 +1,311 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 155,
+    "schemaSha256": "5c385609f6835ce62311173ec88c5233d382efd1d68c950796fde5695519cef0",
+    "dataSha256": "e89a4cbfe0daaf7a164b19abb33e79e5765cb6318a64418c114ca8b0b75a5580"
+  },
+  "assessedAt": "2026-10-16",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "105": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "106": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "120": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "137": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting local validation for target155."
+    },
+    "140": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "141": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "142": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "143": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "144": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "145": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "146": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "147": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "148": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "149": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "150": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "151": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "152": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "153": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "154": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to155 executed on disposable PostgreSQL with synthetic data preserved, nonowner runtime/RLS and idempotent repeat (2026-10-16)."
+    },
+    "155": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical reconstruction, fresh restore and second no-change migrate.sh executed locally on disposable PostgreSQL."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "155": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v155.json",
+  "migrationInventorySha256": "3dc526f11d4e53461df5235654f5b268c6fe14b08bea18e44b521c6492ff16c5",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh"
+  ]
+}

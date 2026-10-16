@@ -1,3 +1,5 @@
+@use '../shared/styles/experience';
+
     :host { display: block; width: 100%; min-width: 0; min-height: 100vh; }
     .app-frame { width: 100%; min-width: 0; min-height: 100vh; display: grid; grid-template-columns: 242px minmax(0, 1fr); align-items: start; background: var(--canvas); overflow-x: clip; }
     /*
@@ -10,18 +12,14 @@
       alto que la pantalla y siempre tiene algo que desplazar.
     */
     .sidebar { grid-column: 1; width: 242px; min-width: 242px; position: sticky; top: 0; height: 100vh; height: 100dvh; background: var(--nav-surface); color: var(--nav-item); display: flex; flex-direction: column; padding: 25px 16px 18px; z-index: 40; overflow: hidden; }
-    .side-brand { flex: 0 0 auto; display: flex; align-items: center; gap: 11px; padding: 0 8px 25px; font: 700 18px var(--font-display); color: var(--nav-brand); }
-    .brand-mark { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--text-accent-deep); }
+
     /*
       Solo el menú se desplaza. La marca arriba y el plan y el perfil abajo
       quedan fijos: con todos los grupos abiertos el perfil no se va al fondo
       de la lista, y el menú pasa por debajo. `min-height: 0` es lo que deja
       que un hijo flex se encoja y muestre su propia barra de desplazamiento.
     */
-    nav { display: grid; gap: 4px; align-content: start; flex: 1 1 auto; min-height: 0; margin: 0 -16px; padding: 0 16px 12px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--nav-card-border) transparent; }
-    nav a { display: flex; align-items: center; gap: 12px; height: 43px; padding: 0 12px; color: var(--nav-item); text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 600; transition: .15s; }
-    nav a:hover { background: var(--nav-item-hover-bg); color: var(--nav-item-hover); }
-    nav a.active { background: var(--nav-active-bg); color: var(--nav-active); box-shadow: inset 3px 0 var(--nav-active-bar); }
+
     /*
      * Módulo que el plan no incluye: se lee, no se confunde con lo activo.
      *
@@ -41,19 +39,13 @@
     .nav-pinned small { color: var(--nav-item); font-size: 11px; letter-spacing: 0; font-weight: 600; text-transform: none; opacity: .8; }
     /* La estrella solo asoma al pasar o enfocar: el menú no es un editor. */
     .nav-row { position: relative; }
-    .nav-row > a { padding-right: 34px; }
-    .nav-star { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--nav-item); opacity: 0; cursor: pointer; }
+
     .nav-row:hover .nav-star, .nav-row:focus-within .nav-star, .nav-star.pinned { opacity: .85; }
     .nav-star.pinned { color: var(--nav-brand); }
     .nav-star:focus-visible { opacity: 1; outline: 2px solid var(--nav-brand); }
-    .nav-badge {
-      margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center;
-      border-radius: 99px; background: var(--nav-card-bg, rgba(255,255,255,.12)); color: var(--nav-brand);
-      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
-    }
+
     .nav-badge.urgent { background: var(--bg-danger-muted); color: var(--text-neutral-surface); }
     .nav-label { color: var(--nav-label); font-size: 11px; letter-spacing: .14em; font-weight: 800; padding: 10px 12px 8px; }
-    .nav-section { margin-top: 16px; }
 
     /*
      * El encabezado de sección es el mando para plegarla.
@@ -63,25 +55,15 @@
      * completa y la flecha. Como <button> hereda estilos del navegador, se
      * neutralizan aquí.
      */
-    .nav-toggle {
-      display: flex; align-items: center; gap: 8px; width: 100%;
-      background: none; border: 0; text-align: left; cursor: pointer;
-      font: inherit; font-size: 11px; letter-spacing: .14em; font-weight: 800;
-      color: var(--nav-label); border-radius: 8px; transition: color .15s, background .15s;
-    }
-    .nav-toggle:hover { color: var(--nav-item-hover); background: var(--nav-item-hover-bg); }
+
     .nav-toggle:focus-visible { outline: 2px solid var(--nav-active-bar); outline-offset: 2px; }
     .nav-toggle-text { flex: 1 1 auto; }
     /* Cuántos enlaces quedan guardados dentro: evita abrir a ciegas. */
-    .nav-count {
-      flex: 0 0 auto; min-width: 16px; padding: 1px 5px; border-radius: 999px;
-      background: var(--nav-item-hover-bg); color: var(--nav-item);
-      font-size: 11px; letter-spacing: 0; text-align: center;
-    }
+
     /* Sección cerrada que contiene la pantalla abierta: se marca, no se abre. */
-    .nav-toggle.has-active { color: var(--nav-item); }
+
     .nav-here { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--nav-active-bar); }
-    .nav-chevron { flex: 0 0 auto; transition: transform .2s ease; }
+
     .nav-toggle.collapsed .nav-chevron { transform: rotate(-90deg); }
 
     /*
@@ -109,18 +91,18 @@
       una línea. Pegada al último enlace parecía otra opción del menú, y la de
       «Acerca de» quedaba encima sin respirar.
     */
-    .trial-card { flex: 0 0 auto; margin-top: 10px; padding: 15px; border-radius: 12px; background: var(--nav-card-bg); border: 1px solid var(--nav-card-border); }
+
     .trial-card span { color: var(--nav-active); font-size: 11px; letter-spacing: .12em; font-weight: 800; }
     .trial-card strong { display: block; color: var(--nav-card-text); font-size: 13px; margin: 7px 0 4px; }
     .trial-card p { color: var(--nav-card-soft); font-size: 11px; line-height: 1.5; margin: 0 0 10px; }
-    .trial-card a { color: var(--nav-active); font-size: 11px; font-weight: 700; }
+
     /* Quien no puede abrir la suscripción lee a quién pedírselo, sin enlace. */
     .banner-note { color: var(--text-neutral-muted); font-size: 11px; white-space: nowrap; }
-    .user-card { flex: 0 0 auto; border: 0; border-top: 1px solid var(--nav-card-border); background: transparent; color: inherit; margin-top: 14px; padding: 16px 5px 0; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; text-decoration: none; }
+
     .user-card:hover .user-meta strong, .user-card:focus-visible .user-meta strong { color: var(--nav-active); }
-    .avatar { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-accent-strong); color: var(--nav-active); font-weight: 800; font-size: 11px; }
+
     .user-meta { display: grid; min-width: 0; flex: 1; }
-    .user-meta strong { color: var(--nav-card-text); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     .user-meta small { color: var(--nav-card-soft); font-size: 11px; margin-top: 2px; }
     .workspace { grid-column: 2; width: 100%; min-width: 0; }
     .topbar { height: 72px; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 32px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--canvas) 94%, transparent); backdrop-filter: blur(12px); }
@@ -203,3 +185,6 @@
   outline: 2px solid var(--border-accent-muted);
   outline-offset: 2px;
 }
+
+// The navigation belongs to the shared visual system as well.
+@include experience.sidebar;

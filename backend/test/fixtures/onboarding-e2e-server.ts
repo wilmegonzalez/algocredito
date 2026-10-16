@@ -1,0 +1,76 @@
+/** Real app/auth/RLS against the disposable onboarding cluster. No provider calls. */
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { resolve } from 'node:path';
+import express from 'express';
+import bcrypt from 'bcryptjs';
+const work = process.env.ONBOARDING_E2E_WORK!;
+const database = new URL(process.env.DATABASE_URL!);
+assert.equal(process.env.NODE_ENV, 'test');
+assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
+assert.equal(database.hostname, '127.0.0.1');
+assert.equal(database.pathname, '/onboarding_e2e_test');
+assert.ok(work?.startsWith('/tmp/algocredito-onboarding-e2e.'));
+// Fail closed if any backend fetch tries to leave this machine.
+const originalFetch = globalThis.fetch;
+globalThis.fetch = ((input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  assert.equal(url.hostname, '127.0.0.1', 'External requests are forbidden in this fixture');
+  return originalFetch(input, init);
+}) as typeof fetch;
+const ui = createServer();
+await new Promise<void>(done => ui.listen(0, '127.0.0.1', done));
+const uiOrigin = `http://127.0.0.1:${(ui.address() as AddressInfo).port}`;
+Object.assign(process.env, {
+  WEB_URL: uiOrigin, PUBLIC_API_URL: `${uiOrigin}/api`, COOKIE_SECURE: 'false',
+  BILLING_PROVIDER: 'NONE', SUBSCRIPTION_BILLING_AUTHORITY: 'ALGOBACK',
+  ALGOBACK_BILLING_API_BASE_URL: 'https://never-contact.invalid',
+  ALGOBACK_BILLING_MODAL_BASE_URL: 'https://never-contact.invalid',
+  ALGOBACK_BILLING_API_KEY: 'onboarding-synthetic-unused-key',
+  ALGOBACK_BILLING_HMAC_SECRET: 'onboarding-synthetic-unused-hmac-secret-0001',
+  ALGOBACK_BILLING_MAX_RETRIES: '0'
+});
+const { createApp } = await import('../../src/app.js');
+const { pool, withTenant, assertDatabaseMigrations, assertDatabaseSecurity } = await import('../../src/core/database/database.js');
+const { createDefaultTenantRoles } = await import('../../src/core/security/permissions.js');
+const { initializeOnboarding } = await import('../../src/modules/onboarding/onboarding.repository.js');
+await assertDatabaseMigrations();
+await assertDatabaseSecurity();
+const accounts: Record<string, {
+  tenantId: string;
+  username: string;
+  password: string;
+}> = {};
+for(const project of ['desktop', 'tablet', 'mobile']) {
+  const tenantId = randomUUID(), ownerId = randomUUID();
+  const username = `onboarding-${randomUUID().slice(0, 8)}`;
+  const password = `Onboarding-${randomUUID()}`;
+  await withTenant(tenantId, async (sql) => {
+    await sql.query(`INSERT INTO organizations(id,name,slug,legal_name,address,contact_email,contact_phone)
+    VALUES($1,'Empresa de prueba',$2,'Empresa de prueba SRL','Calle de prueba 1',$3,'8095550100')`, [tenantId, username, `${username}@example.test`]);
+    await createDefaultTenantRoles(sql, tenantId);
+    await sql.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Propietario de prueba',$2,$3,$4)`, [ownerId, username, `${username}@example.test`, await bcrypt.hash(password, 10)]);
+    await sql.query(`INSERT INTO memberships(tenant_id,user_id,role,role_id)
+    SELECT $1,$2,'OWNER',id FROM roles WHERE tenant_id=$1 AND code='OWNER'`, [tenantId, ownerId]);
+    // Existing local trial path only, not a simulated paid subscription or provider activation.
+    await sql.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,trial_ends_at,billing_authority)
+    SELECT $1,id,'TRIALING',now()+interval '7 days','LOCAL_LEGACY' FROM plans WHERE code='TRIAL'`, [tenantId]);
+    await initializeOnboarding(sql, tenantId);
+  });
+  accounts[project] = { tenantId, username, password };
+}
+const api = createApp(), web = express();
+web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
+const dist = resolve('../frontend/dist/algocredito-frontend');
+web.use(express.static(dist));
+web.use((_req, res) => res.sendFile(resolve(dist, 'index.html')));
+ui.on('request', web);
+writeFileSync(resolve(work, 'ready.json'), JSON.stringify({ uiOrigin, accounts }), { mode: 0o600 });
+process.on('SIGTERM', () => {
+  ui.closeAllConnections();
+  ui.close();
+  void pool.end().finally(() => process.exit(0));
+});

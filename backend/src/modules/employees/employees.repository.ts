@@ -1,38 +1,20 @@
+import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 
 export const employeesRepository = repository;
 
-/**
- * Código legible, consecutivo por empresa y permanente (EMP-00001).
- * Dentro de la transacción del alta, el lock por empresa serializa procesos y
- * el UNIQUE existente conserva la última defensa. Se incluyen inactivos y
- * bajas; los códigos legacy no secuenciales se conservan sin reinterpretarlos.
- */
+/** Commercial employee reference, in the existing creation transaction. */
 export async function nextEmployeeCode(client: PoolClient, tenantId: string): Promise<string> {
-  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-    [`employee-code:${tenantId}`]);
-  const sequence = await client.query<{ next: string }>(
-    `SELECT (COALESCE(MAX(substring(employee_code FROM $2)::bigint), 0) + 1)::text AS next
-       FROM employees WHERE tenant_id = $1 AND employee_code ~ $3`,
-    [tenantId, '^EMP-([0-9]{5,9})$', '^EMP-[0-9]{5,9}$']
-  );
-  const next = sequence.rows[0]?.next ?? '';
-  if (!/^[1-9][0-9]{0,8}$/.test(next)) {
-    throw Object.assign(new Error('Se agotó la numeración de empleados.'),
-      { status: 409, code: 'EMPLOYEE_CODE_EXHAUSTED' });
+  const org = await client.query<{ date: string }>("SELECT to_char(timezone(timezone, CURRENT_TIMESTAMP), 'YYYY-MM-DD') AS date FROM organizations WHERE id=$1", [tenantId]);
+  if (!org.rows[0]) throw new Error('Empresa no encontrada.');
+  try { return await allocateCommercialNumber(client, tenantId, 'EMPLOYEES', org.rows[0].date); }
+  catch (error) {
+    if ((error as { code?: string }).code === 'NUMBERING_EXHAUSTED') Object.assign(error as Error, { code: 'EMPLOYEE_CODE_EXHAUSTED' });
+    throw error;
   }
-  return `EMP-${next.padStart(5, '0')}`;
 }
 
-/**
- * Columnas de la ficha, en un solo sitio.
- *
- * El listado y el detalle devuelven la misma forma para que la pantalla no
- * tenga que tratarlos distinto, y los campos salariales se recortan después
- * según el permiso —nunca aquí—: si se recortaran en el SQL habría dos
- * consultas que mantener en paralelo y una acabaría olvidándose.
- */
 export const EMPLOYEE_FIELDS = `
   employee.id,
   employee.employee_code AS "employeeCode",

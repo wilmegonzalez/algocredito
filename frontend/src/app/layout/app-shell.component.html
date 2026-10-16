@@ -269,6 +269,7 @@
           </div>
         }
         <main class="page">
+          @if (session.session()?.deployment?.deploymentMode === 'CLOUD' && session.hasPermission('organization.manage')) { <app-onboarding-banner /> }
           @if (routedViewVisible) { <router-outlet /> }
         </main>
       </section>

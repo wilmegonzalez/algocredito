@@ -1,5 +1,15 @@
 # Invariantes — no romper
 
+## Onboarding Cloud
+
+- El avance no otorga permisos, entitlements, cupos ni certificación operativa.
+- El tenant viene de la sesión; progress nunca acepta tenant del cliente.
+- El asistente utiliza la empresa existente y no crea sucursales/roles por avanzar.
+- setup_completed_at/by conserva exclusivamente el significado de readiness.
+- Omitir equipo/preferencias no modifica configuración financiera ni permisos.
+- Empresas existentes con onboarding_state NULL no reciben un nuevo proceso obligatorio.
+[Contrato](../backend/docs/onboarding/design.md).
+
 ## Financial Core protegido
 
 **FINANCIAL CORE PROTECTED** es una regla semántica y documental: comportamiento,
@@ -12,6 +22,30 @@ financieras. Autorización y recertificación en
 [la política canónica](FINANCIAL_CORE_PROTECTED_BASELINE.md); frontera en
 [el inventario](FINANCIAL_CORE_SCOPE.json). No relajar pruebas P0 ni declarar
 recertificado nuevamente el core hasta completar las regresiones exigidas.
+
+## Numeraciones comerciales
+
+- Configuración y reservas pertenecen al tenant de sesión y a un módulo permitido.
+- No reescribir historia, UUIDs, contratos externos ni referencias fiscales/contables.
+- Guardar formato no borra reservas ni autoriza duplicados por reinicio/cambio de patrón.
+- Preview no reserva números. La reserva revierte con la transacción del alta.
+- Ajustar el próximo ordinal solo afecta emisiones futuras del período indicado;
+  un reintento del mismo ajuste no lo retrocede ni duplica auditoría.
+- Los consecutivos de hasta18 dígitos viajan como texto exacto, sin Number.
+- Una revisión antigua no sobrescribe otro formato; emisiones y cambios de formato
+  se coordinan sin un cerrojo exclusivo adicional entre cobros de distintas sucursales.
+- Solo las referencias comerciales de Loans/Receipts/Employees/Payroll se integran;
+  no se añaden secuencias de Mora ni se reconfiguran cálculos financieros.
+
+## Referencia de recibos
+
+- Default de recibos: `REC-AAAA-NNNNNN`; configuración comercial por tenant
+  solo afecta emisiones futuras;
+  documentos históricos y snapshots conservan su identificador.
+- Una colisión de la serie solo reintenta el INSERT y conserva la transacción
+  financiera externa; otros errores no se ocultan ni reintentan como numeración.
+- La guarda compartida del día permanece en la transacción exterior a los
+  savepoints de numeración, sin cerrojo exclusivo adicional por empresa.
 
 ## Multitenancy
 

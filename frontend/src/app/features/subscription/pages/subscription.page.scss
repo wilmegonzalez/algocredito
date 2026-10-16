@@ -1,3 +1,5 @@
+@use '../../../shared/styles/experience';
+
 /*
  * Suscripción y facturación.
  *
@@ -82,36 +84,7 @@
 .trial-notice,
 .locked-modules,
 .payment-disclosure { margin-top: 12px; padding: 0; border: 1px solid var(--border); background: var(--bg-neutral-surface); }
-.usage-disclosure > summary,
-.trial-notice > summary,
-.locked-modules > summary,
-.payment-disclosure > summary,
-.plan-features > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; }
-.usage-disclosure > summary::-webkit-details-marker,
-.trial-notice > summary::-webkit-details-marker,
-.locked-modules > summary::-webkit-details-marker,
-.payment-disclosure > summary::-webkit-details-marker,
-.plan-features > summary::-webkit-details-marker { display: none; }
-.usage-disclosure > summary::after,
-.trial-notice > summary::after,
-.locked-modules > summary::after,
-.payment-disclosure > summary::after,
-.plan-features > summary::after {
-  content: ""; width: 22px; height: 22px; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; opacity: .75;
-  background:
-    linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 2px 10px no-repeat;
-}
-.usage-disclosure[open] > summary::after,
-.trial-notice[open] > summary::after,
-.locked-modules[open] > summary::after,
-.payment-disclosure[open] > summary::after,
-.plan-features[open] > summary::after { background: linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat; }
-.usage-disclosure > summary:focus-visible,
-.trial-notice > summary:focus-visible,
-.locked-modules > summary:focus-visible,
-.payment-disclosure > summary:focus-visible,
-.plan-features > summary:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 3px; border-radius: 6px; }
+/* Summary affordance and keyboard focus come from the global foundation. */
 .usage-disclosure > summary small,
 .locked-modules > summary small,
 .payment-disclosure > summary small { margin-left: auto; color: var(--text-neutral-muted); font-size: 11.5px; font-weight: 500; }
@@ -146,21 +119,14 @@
 .control-group { display: grid; gap: 5px; margin: 0; }
 .control-label { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .apply-change { flex: 1 1 280px; max-width: 440px; }
-.change-timing { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-subtle); }
-.change-timing button { flex: 1; min-height: 38px; padding: 8px 16px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-neutral-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.change-timing button.on { background: var(--bg-accent-subtle); color: var(--text-accent-strong); border-color: var(--border-accent-soft); }
-.change-timing button:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
-.change-timing button:disabled { opacity: .6; cursor: not-allowed; }
+.change-timing { @include experience.segmented; }
+.change-timing button { flex: 1; }
 .change-help { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; min-height: 18px; }
 /*
  * Conmutador mensual/anual: dos botones legibles, no un interruptor cuyo
  * estado «anual» haya que adivinar.
  */
-.cycle-switch { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-neutral-subtle); }
-.cycle-switch button { border: 0; cursor: pointer; min-height: 30px; padding: 0 16px; border-radius: 999px; font-size: 12px; font-weight: 700; background: transparent; color: var(--text-neutral-muted); }
-.cycle-switch button.on { background: var(--bg-accent-strong); color: var(--text-neutral-surface); }
-.cycle-switch button:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
-.cycle-switch button:disabled { cursor: not-allowed; opacity: .6; }
+.cycle-switch { @include experience.segmented($pill: true); }
 .plan-selection-blocked { margin: 0 0 14px; }
 
 .plans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; align-items: stretch; }

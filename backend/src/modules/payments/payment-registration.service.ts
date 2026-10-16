@@ -43,7 +43,8 @@ import {
   minorToMoneyText,
   moneyToMinor
 } from '../../shared/money.js';
-import { audit, referenceNumber } from '../../shared/utils.js';
+import { audit } from '../../shared/utils.js';
+import { withReceiptNumber } from './receipt-number.js';
 import { paymentsRepository as repository } from './payments.repository.js';
 import { paymentSchema } from './payments.schemas.js';
 import { operationalBranchId } from '../branches/branch-access.service.js';
@@ -528,53 +529,55 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         runKey: `payment:${idempotencyKey}:before`,
         operationalDate
       });
-      const receiptNumber = referenceNumber('REC');
-      const result = await client.query(
-        `INSERT INTO payments
-          (tenant_id, loan_id, receipt_number, currency, amount, payment_date, method,
-           payment_type, principal_strategy, reference, notes, received_by,
-           recorded_by, collected_by, responsible_user_id,
-           collector_is_recorder, attribution_source, attribution_reason,
-           idempotency_key, request_fingerprint, device_id, latitude, longitude,
-           evidence_urls, classification, operational_date,
-           balance_before, balance_after, collection_branch_id,
-           collection_branch_source, cash_session_id, cash_register_id,
-           payment_channel, cash_link_status, synchronized_at, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::payment_application,
-                 $9::principal_strategy, $10, $11, $12,
-                 $12, $13, $14, $15, $16,
-                 $17, $18, $19, $20, $21,
-                 $22, $23::text[], $24, $25::date, $26, $27,
-                 $28::uuid, 'EXPLICIT', $29::uuid, $30::uuid,
-                 $31, $32, CURRENT_TIMESTAMP,
-                 GREATEST(clock_timestamp(), (
-                   SELECT MAX(previous.created_at) + interval '1 microsecond'
-                   FROM payments previous WHERE previous.tenant_id=$1 AND previous.loan_id=$2
-                 )))
-         RETURNING id, receipt_number AS "receiptNumber", currency,
-                   amount::float, payment_date AS "paymentDate"`,
-        [
-          auth.tenantId, data.loanId, receiptNumber, loan.currency,
-          data.amount, registeredAt, data.method, data.paymentType,
-          data.principalStrategy ?? null,
-          data.reference, data.notes, auth.userId,
-          collectedByUserId, responsibleUserId, data.collectorIsRecorder,
-          attributionSource, attributionReason,
-          idempotencyKey, requestFingerprint, data.deviceId,
-          data.latitude, data.longitude, data.evidenceIds,
-          classification, operationalDate,
-          minorToMoneyText(outstandingMinor),
-          minorToMoneyText(
-            outstandingMinor > paymentMinor
-              ? outstandingMinor - paymentMinor
-              : 0n
-          ),
-          collectionBranchId,
-          cashContext.cashSessionId,
-          cashContext.cashRegisterId,
-          cashContext.paymentChannel,
-          cashContext.cashLinkStatus
-        ]
+      const { receiptNumber, result } = await withReceiptNumber(
+        client, auth.tenantId, new Date(registeredAt), policy.timezone, operationalDate,
+        receiptNumber => client.query(
+          `INSERT INTO payments
+            (tenant_id, loan_id, receipt_number, currency, amount, payment_date, method,
+             payment_type, principal_strategy, reference, notes, received_by,
+             recorded_by, collected_by, responsible_user_id,
+             collector_is_recorder, attribution_source, attribution_reason,
+             idempotency_key, request_fingerprint, device_id, latitude, longitude,
+             evidence_urls, classification, operational_date,
+             balance_before, balance_after, collection_branch_id,
+             collection_branch_source, cash_session_id, cash_register_id,
+             payment_channel, cash_link_status, synchronized_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::payment_application,
+                   $9::principal_strategy, $10, $11, $12,
+                   $12, $13, $14, $15, $16,
+                   $17, $18, $19, $20, $21,
+                   $22, $23::text[], $24, $25::date, $26, $27,
+                   $28::uuid, 'EXPLICIT', $29::uuid, $30::uuid,
+                   $31, $32, CURRENT_TIMESTAMP,
+                   GREATEST(clock_timestamp(), (
+                     SELECT MAX(previous.created_at) + interval '1 microsecond'
+                     FROM payments previous WHERE previous.tenant_id=$1 AND previous.loan_id=$2
+                   )))
+           RETURNING id, receipt_number AS "receiptNumber", currency,
+                     amount::float, payment_date AS "paymentDate"`,
+          [
+            auth.tenantId, data.loanId, receiptNumber, loan.currency,
+            data.amount, registeredAt, data.method, data.paymentType,
+            data.principalStrategy ?? null,
+            data.reference, data.notes, auth.userId,
+            collectedByUserId, responsibleUserId, data.collectorIsRecorder,
+            attributionSource, attributionReason,
+            idempotencyKey, requestFingerprint, data.deviceId,
+            data.latitude, data.longitude, data.evidenceIds,
+            classification, operationalDate,
+            minorToMoneyText(outstandingMinor),
+            minorToMoneyText(
+              outstandingMinor > paymentMinor
+                ? outstandingMinor - paymentMinor
+                : 0n
+            ),
+            collectionBranchId,
+            cashContext.cashSessionId,
+            cashContext.cashRegisterId,
+            cashContext.paymentChannel,
+            cashContext.cashLinkStatus
+          ]
+        )
       );
       const created = result.rows[0];
       await cashLimitsService.consumeException(client, {

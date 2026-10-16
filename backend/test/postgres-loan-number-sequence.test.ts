@@ -266,11 +266,14 @@ test('PostgreSQL: número comercial consecutivo de préstamos', { skip: !enabled
 
   await t.test('el año es el de la zona horaria de la empresa', async () => {
     await setTenant(setup, a.tenantId);
-    // 23:30 del 31 de diciembre en Santo Domingo ya es 1 de enero en UTC.
-    const lastNight = await nextLoanNumber(setup, a.tenantId, new Date(`${a.year + 1}-01-01T03:30:00Z`));
-    assert.equal(lastNight, numberOf(a, 9));
-    const newYear = await nextLoanNumber(setup, a.tenantId, new Date(`${a.year + 1}-01-01T04:30:00Z`));
-    assert.equal(newYear, numberOf(a, 1, a.year + 1));
+    await setup.query('BEGIN');
+    try {
+      // 23:30 del 31 de diciembre en Santo Domingo ya es 1 de enero en UTC.
+      const lastNight = await nextLoanNumber(setup, a.tenantId, new Date(`${a.year + 1}-01-01T03:30:00Z`));
+      assert.equal(lastNight, numberOf(a, 9));
+      const newYear = await nextLoanNumber(setup, a.tenantId, new Date(`${a.year + 1}-01-01T04:30:00Z`));
+      assert.equal(newYear, numberOf(a, 1, a.year + 1));
+    } finally { await setup.query('ROLLBACK'); }
   });
 
   await t.test('un alta revertida no consume número', async () => {
@@ -415,22 +418,40 @@ test('PostgreSQL: número comercial consecutivo de préstamos', { skip: !enabled
       throw error;
     }
     assert.equal(loanNumber, numberOf(a, 13));
+    const paymentKey = randomUUID();
+    const paymentBody = {
+      loanId, amount: 100, paymentDate: new Date().toISOString(), method: 'TRANSFER',
+      paymentType: 'INSTALLMENT', collectorIsRecorder: true, idempotencyKey: paymentKey,
+      reference: 'NUM-1'
+    };
     const paid = await call(postPayments as never, {
       auth: ownerAuth(a), branch: allBranches(a),
-      body: {
-        loanId, amount: 100, paymentDate: new Date().toISOString(), method: 'TRANSFER',
-        paymentType: 'INSTALLMENT', collectorIsRecorder: true, idempotencyKey: randomUUID(),
-        reference: 'NUM-1'
-      }
+      body: paymentBody
     });
     assert.equal(paid.status, 201, JSON.stringify(paid.body));
+    assert.equal(paid.body.receiptNumber, `REC-${a.year}-000001`);
+    const retried = await call(postPayments as never, {
+      auth: ownerAuth(a), branch: allBranches(a), body: paymentBody
+    });
+    assert.equal(retried.body.id, paid.body.id);
+    assert.equal(retried.body.receiptNumber, paid.body.receiptNumber);
     await setTenant(setup, a.tenantId);
     const receipt = await setup.query(
-      `SELECT snapshot->'loan'->>'number' AS number FROM payment_receipts
+      `SELECT snapshot->'loan'->>'number' AS number, receipt_number,
+              snapshot->>'receiptNumber' AS snapshot_number FROM payment_receipts
         WHERE tenant_id = $1 AND payment_id = $2`,
       [a.tenantId, paid.body.id]
     );
     assert.equal(receipt.rows[0]?.number, loanNumber);
+    assert.equal(receipt.rows[0]?.receipt_number, paid.body.receiptNumber);
+    assert.equal(receipt.rows[0]?.snapshot_number, paid.body.receiptNumber);
+    const second = await call(postPayments as never, {
+      auth: ownerAuth(a), branch: allBranches(a),
+      body: { ...paymentBody, idempotencyKey: randomUUID(), reference: 'NUM-2' }
+    });
+    assert.equal(second.status, 201, JSON.stringify(second.body));
+    assert.equal(second.body.receiptNumber, `REC-${a.year}-000002`);
+
   });
 
   await t.test('un número predecible no abre préstamos de otra empresa, sucursal o cartera', async () => {

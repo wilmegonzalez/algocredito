@@ -163,7 +163,7 @@
             </div>
           </section>
         }
-        @if (billing.billingDateStatus === 'OVERDUE' && !historicalSubscription) {
+        @if (billing.billingDateStatus === 'OVERDUE' && !historicalSubscription && !((billing.chargeStatus?.failedAttempts ?? 0) > 0 && billing.chargeStatus?.lastPaymentStatus !== 'completado')) {
           <section class="notice warning" role="status">
             <div>
               <strong>Revisar fecha de facturación</strong>
@@ -171,12 +171,15 @@
             </div>
           </section>
         }
-        @if (billing.state === 'suspendida' || (billing.chargeStatus?.failedAttempts ?? 0) > 0) {
+        @if (billing.state === 'suspendida' || ((billing.chargeStatus?.failedAttempts ?? 0) > 0 && billing.chargeStatus?.lastPaymentStatus !== 'completado')) {
           <section class="notice warning" role="status">
             <div>
               <strong>{{ billing.state === 'suspendida' ? 'Suscripción suspendida' : 'Cobro pendiente' }}</strong>
+              @if (billing.state === 'activa' && subscription.canWrite) {
+                <p>Tu suscripción sigue activa. El proveedor volverá a intentar el cobro; revisa que tu tarjeta esté disponible.</p>
+              }
               @if (billing.chargeStatus?.failedAttempts) {
-                <p>Intentos fallidos: {{ billing.chargeStatus!.failedAttempts }} de 5.</p>
+                <p>Intentos fallidos: {{ billing.chargeStatus!.failedAttempts }}.</p>
               }
               @if (billing.chargeStatus?.lastError) {
                 <p>El último cobro requiere atención. Revisa el método de pago.</p>
@@ -199,7 +202,7 @@
                   (click)="resumePlan()">Reactivar suscripción</button>
               } @else if (canCancelRenewal) {
                 <button class="button secondary small cancel-renewal" type="button" [disabled]="billingBusy"
-                  (click)="cancelPlan()">Cancelar renovación</button>
+                  (click)="cancelPlan()">Cancelar suscripción</button>
               }
               @if (billing.canChargeNow) {
                 <button class="button primary small" type="button" [disabled]="billingBusy" (click)="chargeNow()">

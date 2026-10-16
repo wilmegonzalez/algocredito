@@ -78,8 +78,6 @@ li[data-status="NOT_APPLICABLE"] { opacity: .6; }
 
 /* Estado técnico: plegado, para quien administra el servidor. */
 .infra-details > summary {
-  display: grid;
-  gap: 3px;
   padding: 20px 24px;
   cursor: pointer;
   list-style: none;

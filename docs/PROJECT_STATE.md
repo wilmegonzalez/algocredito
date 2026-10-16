@@ -1,6 +1,168 @@
 # Estado actual — AlgoCrédito
 
-**Última actualización: 2026-10-15**
+## Próximo consecutivo editable y upgrade local — 2026-10-16
+
+Producto1.3.39 sin cambios. Schema/baseline156: configuración comercial con
+inicio, período y generación; permite elegir el próximo entero libre, mayor o
+menor al máximo, sin renumerar historia ni consumir números en preview. API usa
+texto decimal exacto de hasta18 dígitos; validación backend, revisión, fecha
+local, auditoría, RLS y unicidad existentes. Cambios limitados a numeraciones,
+sin alterar semántica financiera. [Diseño/API](../backend/docs/numbering/design.md).
+
+Error de pantalla reproducible por estructura: base local algocredito en153,
+sin commercial_numbering_formats/issues. Usuario autorizó migrar con la conexión
+existente, sin preparar credenciales nuevas. Migrador oficial aplicó154/155/156;
+preflight/verify PASS, --verify-only PASS en156 y --check-pending sin upgrades
+pendientes. Consulta
+local real del servicio: cuatro módulos con preview, sin advertencias. SQL previo
+hasta155 conserva exactamente su inventario. No producción ni commit/push/deploy.
+
+Límite operativo: el paso posterior de privilegios se detuvo por
+RUNTIME_OWNERSHIP_CONFLICT (runtime y dueño son la misma cuenta local). No se
+cambiaron roles ni se desactivó RLS; no declarar la ejecución integral del migrador
+PASS. Las tres migraciones sí están confirmadas, selladas y verificadas. Respaldo
+**parcial** del esquema y schema_migrations en
+/tmp/algocredito-local-upgrade-L3gyn1; no contiene datos financieros completos,
+porque el respaldo total con la cuenta actual está impedido por FORCE RLS.
+Resumen de aplicación: apply-summary.json, conservado junto a logs sanitizados.
+
+Validación: focal10 PASS, backend1023 PASS/199 PG SKIP, frontend1357 SUCCESS y
+focal6 PASS; tipos/arquitectura/builds PASS. PG completo1074 PASS/2 FAIL/0 SKIP:
+mismo R-02 previo y su suite raíz, por fecha del fixture; no se modifica ni se
+relaja Financial Core. PG numeraciones13 PASS, incluido inicio editable,
+concurrencia, reinicios, rollback y precisión18; C19 PASS en suite completa.
+E2E Chromium escritorio/tablet/móvil3 PASS y WebKit móvil1 PASS. Primera corrida
+WebKit falló al abrir sidebar; repetición completa sin cambios PASS, conservando
+el fallo. Captura móvil revisada visualmente. No recertificación global.
+
+Baseline156 reconstruido/restaurado. Migrador oficial baseline140–155→156,
+historia1/2/153, fresh y no-op PASS. Historia153 se construye desde v1 mediante
+el migrador y se prueba con datos, runtime no dueño, aislamiento y repetición
+SQL156. La fixture inicial duplicaba la principal automática y suponía RLS en el
+registro global organizations; se corrigió la preparación, manteniendo assertions
+de aislamiento sobre las tablas realmente tenant-owned. Evidencia publicada solo
+tras ejecución. [Resultados](../deployment/reports/baseline-compatibility-evidence-v156.json).
+Logs /tmp/numbering156-*. No cambia Billing, precios ni versiones del producto.
+
+## Numeraciones y secuencias Cloud — fase inicial155 (2026-10-16)
+
+Producto1.3.39 sin cambio. Schema/baseline155, dos tablas de metadatos nuevas,
+preflight/verify y runtime con reservas append-only. Administración → Numeraciones
+y secuencias permite configurar préstamos, recibos, empleados y períodos de
+nómina, con variables, relleno, reinicios, límites32 y preview sin consumo.
+organization.manage en UI/backend. No renumera historia ni cambia UUIDs,
+cálculos, allocations, caja, asientos, fiscalidad o contratos externos.
+Mora no tiene secuencia propia; numeraciones internas/fiscales/protegidas
+se inventariaron y conservan gestión original. [Diseño, inventario y API](../backend/docs/numbering/design.md).
+
+Validado: unit8 PASS; backend1021 PASS/199 PG SKIP condicionales; frontend1355
+SUCCESS; tipos, arquitectura y builds PASS. PostgreSQL nuevo10 PASS, dirigido
+anterior42 PASS (incluye C19), completo1071 PASS/2 FAIL/0 SKIP: único caso R-02
+previo de Reporting y su suite raíz, dependiente de fecha real del fixture.
+No se modificó ese reporte ni su prueba; no se declara recertificación global.
+E2E real con runtime no dueño: Chromium escritorio/tablet/móvil3 y WebKit móvil1
+PASS; navegación, preview sin consumo, guardado y persistencia tras recarga.
+
+Baseline155 reconstruido/restaurado desde historia; upgrades oficiales140–154→155,
+rutas1/2, instalación vacía y segunda ejecución sin cambios PASS, con RLS y
+preservación de datos. [Evidencia](../deployment/reports/baseline-compatibility-evidence-v155.json).
+Se conservaron fingerprints, política y artefactos históricos. Solo clústeres
+locales desechables; no se migró ninguna DB persistente ni producción. Sin
+commit/push/tag/deploy. Capturas /tmp/algocredito-numbering; logs /tmp/numbering-*.
+Persisten avisos anteriores de optional chaining y CSS de Suscripciones; no se
+incrementaron presupuestos ni se actualizaron dependencias.
+
+## Referencias de recibos — cambio local (2026-10-16)
+
+Recibos nuevos: `REC-2026-000001`, consecutivo numérico por empresa y año local
+de emisión, como préstamos. Sustituye la propuesta Base32 rechazada. Conserva
+históricos y snapshots; incluye anulados. El UNIQUE existente y reintentos
+acotados del INSERT con savepoint resuelven colisiones, sin un cerrojo adicional
+por empresa. No cambia schema, versión, importes, allocations ni asientos.
+Decisión y alcance en `DECISIONS.md`.
+
+Validación final numérica: focal4 PASS, tipos y build backend PASS;
+backend1017 PASS/198 PG condicionales SKIP; frontend1351 SUCCESS.
+PostgreSQL dirigido34 PASS/0 FAIL/0 SKIP, incluido C19 y recibo000001/000002,
+snapshot e idempotencia. PostgreSQL completo1061 PASS/2 FAIL/0 SKIP:
+único caso R-02 del panel y su raíz. Usa fecha real con fixture del15/oct/2026:
+DOP1540 frente al máximo1100 esperado. No usa el generador ni registro de pagos;
+se conserva visible, sin modificar Reporting ni relajar pruebas. No se declara
+recertificación global. El SQL y los parámetros financieros del INSERT se
+compararon con HEAD normalizando espacios: sin cambios.
+Logs: /tmp/receipt-numeric-{green,types,build-final,backend-final,frontend,
+focused-postgres,postgres-final}.log.
+Sin producción ni DB persistente, migraciones, commit/push/deploy.
+
+## Lenguaje visual global desde Suscripciones — validación local
+
+Se extraen patrones de Suscripciones a la base Sass compartida: encabezados,
+superficies, fichas, tablas, botones, estados, selectores, plegables y foco.
+Menús/paginación y formularios reutilizan tokens; objetivos44px y fuente16px en
+móvil, movimiento reducido y alto contraste. Solo presentación: sin cambios de
+negocio, Financial Core, Billing backend, API, permisos, schema o versión por esta
+intervención. Se conservan los cambios anteriores en el working tree.
+
+Frontend1351 SUCCESS; verify/tipos/arquitectura y build de producción PASS.
+E2E visual Chromium3 y WebKit móvil1 PASS, ocho rutas por recorrido en claro/oscuro;
+regresión Suscripciones actualizada12 E2E PASS con simulador local. Se conservan
+avisos de optional chaining y presupuesto CSS; no se elevaron límites del build.
+Sin DB persistente, producción, commit/push/deploy. [Alcance y evidencia](../frontend/docs/VISUAL_FOUNDATION.md).
+
+Seguimiento: el sidebar que había quedado fuera se integra con el mixin compartido: rótulos discretos sin marcos, selección tenue, contadores simples y perfil con separador. Solo estilos; se conservan navegación, permisos e inert/aria-expanded. Focal31 PASS, Chromium escritorio/tablet/móvil3 PASS y WebKit móvil1 PASS, con capturas del sidebar cerrado/abierto.
+
+## Asistente de configuración Cloud — implementación local (2026-10-15)
+
+Producto1.3.39 sin cambio. Schema/baseline154: migración no financiera autorizada,
+solo probada en clústeres desechables. Nueva guía `/configuracion-inicial` de seis
+pasos, persistencia por empresa, reanudación, omisiones opcionales y finalización.
+Reutiliza configuración, sucursales, usuarios/roles, perfil y readiness. No altera
+Financial Core, Billing, AlgoBack, precios ni el sello operativo existente.
+Empresas anteriores conservan NULL y pueden abrirla voluntariamente; no hay
+redirección forzada. organization.manage requerido en UI y backend.
+
+Validación local: backend1013 PASS/0 FAIL (198 PostgreSQL SKIP ejecutados aparte),
+frontend1345 PASS, PostgreSQL completo1063 PASS/0 FAIL/0 SKIP. Instalación vacía,
+14 upgrades140–153→154 y rutas históricas1/2 probados con migrador oficial, RLS y
+runtime no propietario. Recorrido UI escritorio/tablet/móvil y build de producción
+locales. Detalle y resultados finales: [onboarding](../backend/docs/onboarding/design.md).
+
+No se tocaron bases persistentes ni producción; sin commit/push/deploy. No se
+certifica registro externo contra AlgoBack ni invitaciones por correo (se reutiliza
+el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
+los cambios previos de la tarea de Billing en el working tree.
+
+**Última actualización: 2026-10-16**
+
+## Renovación, gracia y cancelación SaaS — validación local
+
+Producto detectado1.3.39/schema153, sin cambios de versión ni migraciones.
+Se comprueba que ACTIVE con pago inicial confirmado conserva escritura con
+fecha de cobro pasada durante la gracia informada por el propietario. La
+sincronización de EXPIRADA retira acceso; una renovación aprobada actualiza fecha
+y pagos sin generar cargos locales. No se añade contador, scheduler ni reintentos.
+Se preservan aislamiento, prueba de pago, tarjetas, idempotencia y Financial Core.
+
+La acción web se llama Cancelar suscripción: #5 no garantiza cancelar solo la
+renovación ni conservar el período pagado. La confirmación advierte del posible
+fin del acceso. La UI deja de confundir cinco días con cinco intentos, evita
+avisos duplicados y retira el aviso de reintentos tras un pago completado.
+
+PostgreSQL completo1052 PASS/0 FAIL/0 SKIP; focal SaaS101 PASS incluye además la
+prueba de indisponibilidad añadida después de iniciar el completo. Backend1011
+PASS/197 omisiones condicionales; frontend1332 PASS; tipos, builds, arquitectura5
+backend/frontend y diff-check PASS. Billing E2E actualizado6 por Chromium y WebKit
+móvil; regresión anterior44 Chromium PASS. Primer fallo de nuevas fixtures se
+corrigió simulando reloj sin alterar snapshots inmutables; RED/GREEN de textos
+registrado. No se modificó código de acceso del backend ni sus plazos de caché.
+
+PARTIALLY COMPLETED: sigue pendiente la semántica contractual de cancelación
+anticipada y la primera renovación bancaria productiva. El margen existente de
+confirmación (refresco6h/máximo7d por defecto) puede retrasar revocación en una
+caída; no equivale a gracia comercial ni a confirmación en tiempo real.
+Guía de lectura posterior al despliegue, contratos faltantes y límites:
+backend/docs/integrations/billing-renewal-grace-validation.md.
+Sin producción, datos persistentes, cobros, cancelaciones reales, commit/push/tag/deploy.
 
 ## Modernización visual de Suscripción y Facturación
 
@@ -808,7 +970,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.3.39**.
+- Producto / objetivo estable: **1.4.0**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

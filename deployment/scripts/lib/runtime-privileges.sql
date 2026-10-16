@@ -183,3 +183,8 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON fiscal_document_types 
 SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_retention_classes FROM %I', :'app_role')
  WHERE to_regclass('public.accounting_retention_classes') IS NOT NULL
 \gexec
+
+-- Commercial numbering reservations are append-only metadata.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON commercial_numbering_issues FROM %I', :'app_role')
+ WHERE to_regclass('public.commercial_numbering_issues') IS NOT NULL
+\gexec

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Historical ledger153 -> current, official migrator, disposable loopback DB.
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORK="$(mktemp -d /tmp/ac-numbering-history.XXXXXX)"; PORT="$((58000+RANDOM%700))"
+cleanup(){ pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true; rm -rf "$WORK"; }
+trap cleanup EXIT INT TERM
+for tool in initdb pg_ctl createdb psql python3 sha256sum;do command -v "$tool" >/dev/null;done
+mkdir "$WORK/bin" "$WORK/log" "$WORK/source" "$WORK/target"
+export PGGSSENCMODE=disable PGCONNECT_TIMEOUT=5 PGOPTIONS='-c client_min_messages=warning'
+initdb -D "$WORK/pg" -U postgres --auth=trust --no-locale -E UTF8 >/dev/null
+pg_ctl -D "$WORK/pg" -o "-F -p $PORT -h 127.0.0.1 -k $WORK" -l "$WORK/pg.log" -w start >/dev/null
+ADMIN="postgresql://postgres@127.0.0.1:$PORT/postgres"
+psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE numbering_migrator LOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE numbering_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
+createdb -h 127.0.0.1 -p "$PORT" -U postgres -O numbering_migrator numbering_test
+URL="postgresql://numbering_migrator@127.0.0.1:$PORT/numbering_test"
+run(){ psql "$URL" -Xq -v ON_ERROR_STOP=1 "$@"; }
+python3 - "$ROOT" "$WORK" <<'PY'
+import sys,json,re,hashlib,importlib.util
+from pathlib import Path
+root,work=map(Path,sys.argv[1:]);db=root/'database'
+spec=importlib.util.spec_from_file_location('compat',root/'deployment/scripts/lib/baseline-compatibility.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+for name in ['source','target']:
+ folder=work/name
+ for f in db.iterdir():
+  if not f.is_file():continue
+  match=re.match(r'algocredito_(?:upgrade|preflight|verify)_(\d+)',f.name)
+  if name=='source' and match and int(match[1])>153:continue
+  if f.name in ['algocredito_baseline.json','algocredito_baseline_compatibility.json']:continue
+  (folder/f.name).symlink_to(f)
+ manifest=json.loads((db/'algocredito_baseline.json').read_text())
+ if name=='source':
+  artifact='algocredito_baseline_v153.backup';fingerprint=json.loads((db/'algocredito_baseline_fingerprints.json').read_text())['baselines']['153']
+  manifest={'formatVersion':1,'baselineVersion':153,'artifact':artifact,'sha256':hashlib.sha256((db/artifact).read_bytes()).hexdigest(),**fingerprint}
+ policy=json.loads((db/'algocredito_baseline_compatibility.json').read_text())
+ policy['target']={k:manifest[k] for k in ['baselineVersion','schemaSha256','dataSha256']}
+ policy['migrationInventorySha256']=m.migration_inventory_digest(folder)
+ # Synthetic bootstrap only, never authorization for an operator database.
+ policy['historyRoutes']={'1':'PASS','153':'PASS',str(manifest['baselineVersion']):'PASS'}
+ (folder/'algocredito_baseline.json').write_text(json.dumps(manifest))
+ (folder/'algocredito_baseline_compatibility.json').write_text(json.dumps(policy))
+PY
+cat > "$WORK/bin/systemctl" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" != show ]] || { echo loaded;exit 0; }
+[[ "$1" != is-active ]] || exit 3
+exit 1
+SH
+chmod +x "$WORK/bin/systemctl"
+printf 'MIGRATION_DATABASE_URL=%s\n' "$URL" > "$WORK/migration.env"
+printf 'DATABASE_URL=postgresql://numbering_runtime@127.0.0.1:%s/numbering_test\nAPP_DB_ROLE=numbering_runtime\n' "$PORT" > "$WORK/app.env"
+migrate(){
+ env -u DATABASE_URL -u MIGRATION_DATABASE_URL PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" \
+ MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" \
+ bash "$ROOT/deployment/scripts/migrate.sh" --maintenance-window "$WORK/$1" > "$WORK/migrate.log" 2>&1 || { tail -20 "$WORK/migrate.log";return 1; }
+}
+awk '/^COPY .* FROM stdin;$/{skip=1;next} skip && /^\\\.$/{skip=0;next} !skip && !/^\\/' "$ROOT/database/algocredito_full.sql" > "$WORK/v1.sql"
+run -f "$WORK/v1.sql" >/dev/null
+migrate source
+[[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == 153 ]]
+[[ "$(run -Atc 'SELECT count(*) FROM schema_migrations')" == 153 ]]
+TENANT=11111111-1111-4111-8111-111111111156
+run <<SQL
+BEGIN;
+SELECT set_config('app.tenant_id','$TENANT',true);
+INSERT INTO organizations(id,name,slug) VALUES('$TENANT','Synthetic history153','history153');
+-- Organization provisioning already creates the principal branch.
+COMMIT;
+SQL
+before="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5((to_jsonb(o)-'onboarding_state')::text) FROM organizations o WHERE id='$TENANT';COMMIT;"|tail -1)"
+migrate target
+latest="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$ROOT/database/algocredito_baseline.json")"
+[[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == "$latest" ]]
+after="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5((to_jsonb(o)-'onboarding_state')::text) FROM organizations o WHERE id='$TENANT';COMMIT;"|tail -1)"
+[[ "$before" == "$after" ]]
+run <<SQL
+BEGIN;
+SELECT set_config('app.tenant_id','$TENANT',true);
+INSERT INTO users(id,name,email,username,password_hash) VALUES('$TENANT','Synthetic owner','history153@example.test','history153','test-only');
+INSERT INTO commercial_numbering_formats(tenant_id,module,template,reset,revision,updated_by,sequence_start,sequence_period,sequence_generation)
+ VALUES('$TENANT','RECEIPTS','R-{SEQ:6}','NONE',1,'$TENANT',50,'ALL','$TENANT');
+COMMIT;
+SQL
+run -f "$ROOT/database/algocredito_upgrade_156_commercial_sequence_start.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_156_commercial_sequence_start.sql" >/dev/null
+psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
+BEGIN;
+SELECT set_config('app.tenant_id','$TENANT',true);
+DO \$\$ BEGIN
+ IF (SELECT count(*) FROM branches)<>1 OR (SELECT count(*) FROM organizations)<>1 OR
+    (SELECT count(*) FROM commercial_numbering_formats WHERE sequence_start=50)<>1 OR
+    EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls)) OR
+    EXISTS(SELECT 1 FROM pg_class WHERE relname='commercial_numbering_formats' AND relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN
+  RAISE EXCEPTION 'Runtime data/privileges changed'; END IF;
+END \$\$;
+SELECT set_config('app.tenant_id','22222222-2222-4222-8222-222222222156',true);
+-- Organizations is the global registry; tenant-owned branches and formats use RLS.
+DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM commercial_numbering_formats) OR EXISTS(SELECT 1 FROM branches) THEN RAISE EXCEPTION 'Tenant isolation failed';END IF;END \$\$;
+ROLLBACK;
+SQL
+migrate target
+echo "PASS: historical ledger153 -> $latest, data preserved, nonowner runtime/RLS, SQL156 repeat and no-change upgrade."

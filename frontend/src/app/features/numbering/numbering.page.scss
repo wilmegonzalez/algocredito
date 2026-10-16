@@ -1,0 +1,32 @@
+:host { display: block; }
+.notice,.editor,.reference,.numbering-item { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); padding: 1.25rem; }
+.notice { margin-block: 1rem 1.5rem; color: var(--muted); }
+.numbering-layout { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; }
+.numbering-list { display: grid; gap: .75rem; }
+.numbering-item { display: grid; gap: .5rem; width: 100%; text-align: left; color: var(--text); cursor: pointer; }
+.numbering-item strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.numbering-item.selected { border-color: var(--accent); background: var(--surface-alt, var(--surface)); }
+.numbering-item small,.help,.editor > p,.reference > p,.excluded p { color: var(--muted); }
+.editor h2,.reference h2 { margin-top: 0; }
+.editor label { display: block; margin-block: 1.25rem .5rem; font-weight: 600; }
+.editor input,.editor select { width: 100%; box-sizing: border-box; min-height: 44px; font: inherit; }
+.variables { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.variables code { padding: .4rem .65rem; border-radius: 8px; background: var(--surface-alt, var(--surface)); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.preview { margin-top: 1.5rem; border-left: 3px solid var(--accent); padding: .75rem 1rem; display: grid; gap: .5rem; }
+.preview strong { font-size: 1.25rem; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.reference { margin-top: 1.25rem; }
+.excluded { padding-block: .75rem; border-top: 1px solid var(--border); }
+.excluded p { margin-bottom: 0; }
+@media(max-width: 720px) { .numbering-layout { grid-template-columns: 1fr; } .actions > button { flex: 1 1 100%; } }
+
+.editor.numbering-form { display: block; }
+#number-format { font-family: ui-monospace, monospace; }
+.numbering-item:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 3px; }
+
+@media(max-width: 720px) {
+  .numbering-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor input, .editor select { font-size: 16px; }
+  .numbering-item { min-width: 0; padding: 1rem; }
+  .numbering-item strong { font-size: .875rem; }
+}

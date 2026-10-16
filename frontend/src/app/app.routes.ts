@@ -28,6 +28,8 @@ export const routes: Routes = [
     loadComponent: () => import('./layout/app-shell.component').then((m) => m.AppShellComponent),
     children: [
       { path: 'inicio', canActivate: [permissionGuard('dashboard.view')], loadComponent: () => import('./features/dashboard/pages/dashboard.page').then((m) => m.DashboardPage) },
+      { path: 'administracion/numeraciones', canDeactivate: [unsavedChangesGuard], canActivate: [saasOnlyGuard, permissionGuard('organization.manage')], loadComponent: () => import('./features/numbering/numbering.page').then(m => m.NumberingPage) },
+      { path: 'configuracion-inicial', canActivate: [saasOnlyGuard,permissionGuard('organization.manage')], loadComponent: () => import('./features/onboarding/pages/onboarding.page').then(m => m.OnboardingPage) },
       { path: 'puesta-en-marcha', canActivate: [permissionGuard('organization.view')], loadComponent: () => import('./features/readiness/pages/readiness.page').then((m) => m.ReadinessPage) },
       { path: 'clientes', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/clients.page').then((m) => m.ClientsPage) },
       { path: 'clientes/:id', canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/client-detail.page').then((m) => m.ClientDetailPage) },

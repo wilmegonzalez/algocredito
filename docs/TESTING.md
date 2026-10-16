@@ -1,5 +1,49 @@
 # Testing — validación proporcional
 
+## Lenguaje visual global
+
+`bash deployment/tests/ui-foundation-local.test.sh` ejecuta la app real sobre
+PostgreSQL desechable y ocho pantallas, en escritorio/tablet/móvil, claro/oscuro,
+sin escrituras de negocio. `UI_E2E_BROWSER=webkit` selecciona la matriz móvil WebKit.
+Usa navegación SPA y respeta rate limits; nunca cambia configuración de seguridad.
+Frontend completo1351 SUCCESS, tipos/arquitectura/build PASS; visual Chromium3 y
+WebKit1 PASS; Billing actualizado12 E2E PASS. Se verifican expansión/teclado,
+selección nativa, menú, formulario, tamaños táctiles y alto contraste (Chromium).
+Las capturas esperan transiciones finitas y solo contienen datos sintéticos.
+[Comandos, archivos y límites](../frontend/docs/VISUAL_FOUNDATION.md).
+
+## Onboarding Cloud154 — pruebas locales
+
+Desde la raíz:
+
+```bash
+ONBOARDING_TEST_PG_ONLY=1 bash deployment/tests/onboarding-local-e2e.test.sh
+bash deployment/tests/onboarding-local-e2e.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+```
+
+Los harnesses crean su propio PostgreSQL desechable, no leen .env ni apuntan a
+bases persistentes. El E2E compila frontend, usa app/auth/DPoP reales en loopback y
+bloquea fetch externo. Chrome local y PostgreSQL son prerrequisitos. Las capturas
+sintéticas se guardan en `/tmp/algocredito-onboarding-ux`; no hay traces/HAR/tokens.
+`APP_TEST_DATABASE_DIR` en upgrade-001-current también permite validar un paquete
+local, igual que migrate-empty, sin cambiar las guardas de producción.
+
+Backend: `npm run test:build` y `npm run build` desde backend. Frontend: `npm test --
+--watch=false --browsers=ChromeHeadless`, `npx tsc -p tsconfig.app.json --noEmit`,
+`npx tsc -p tsconfig.spec.json --noEmit` y `npm run build -- --configuration production`.
+Resultados: backend1013 PASS/198 SKIP DB/0 FAIL; frontend1345 PASS; PostgreSQL
+completo1063 PASS/0 FAIL/0 SKIP; focal onboarding10 PASS; Angular focal42 PASS;
+E2E escritorio/tablet/móvil3 PASS. Tipos app/spec sin errores. RED inicial de módulo
+inexistente y arquitectura sin controlador corregidos y repetidos en GREEN.
+14 rutas oficiales de baseline140–153→154, historia1/2, instalación vacía y negativos
+de integridad/ruta: ejecutados. La evidencia153 se conserva; la política154 solo
+marca PASS las rutas nuevamente ejecutadas.
+[Diseño, alcance y evidencia](../backend/docs/onboarding/design.md).
+
 Las suites y fixtures financieros P0 son evidencia protegida. Su edición
 requiere autorización humana específica; cambiar conteos, añadir skips o
 relajar assertions no constituye recertificación. Reutilizar estos runners
@@ -1992,3 +2036,118 @@ Chromium 44/44 y WebKit móvil 44/44 PASS, proveedor simulado y PostgreSQL
 efímero. `BILLING_E2E_VISUAL_DIR` captura además la página (`page-*.png`) con
 datos sintéticos y sin campos de tarjeta. No se ejecutaron backend ni
 PostgreSQL global: no hubo cambios fuera del frontend.
+
+
+## Renovación y gracia SaaS — 2026-10-15
+
+Validación sin AlgoBack real y exclusivamente sobre PostgreSQL desechable:
+`bash deployment/tests/postgres-complete.test.sh` dio1052 PASS sin FAIL/SKIP.
+El harness `deployment/tests/billing-local-e2e.test.sh` ejecutó101 pruebas SaaS,
+incluida la prueba de caída añadida tras iniciar el completo, sin FAIL/SKIP.
+Con BILLING_E2E_UPDATED_CONTRACT=1:6 E2E Chromium y6 WebKit móvil (variables
+BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1). Sin esa opción:44 E2E Chromium.
+Backend `npm run test:build`:1011 PASS/197 omisiones condicionales; build y
+arquitectura5 PASS. Frontend:1332 PASS, types app/spec, arquitectura y build PASS.
+Sin cambio de schema/migraciones; integridad incluida en test:build.
+`git diff --check` PASS. Los avisos CSS de presupuesto previos no impiden build.
+
+RED de confirmación de cancelación:1 FAIL/68 PASS; RED de confusión días/intentos:
+1 FAIL/69 PASS. GREEN final frontend completo1332 PASS. La primera nueva fixture
+PostgreSQL intentó envejecer un snapshot y fue rechazada por su inmutabilidad;
+se corrigió la fixture con MockTimers(Date), sin deshabilitar triggers ni cambiar
+snapshots. El caso de contador también necesitó pagos_recientes en la respuesta
+simulada; no fue un fallo demostrado del backend. Las matrices finales pasan.
+
+Archivos de pruebas: backend/test/algoback-catalog.test.ts,
+backend/test/postgres-billing-recovery.test.ts y pruebas SubscriptionPage/Billing E2E.
+No se añaden contadores de gracia, cargos o políticas locales. Para límites,
+lecturas post-deploy y preguntas al proveedor consultar
+backend/docs/integrations/billing-renewal-grace-validation.md.
+
+
+## Referencias de recibo — 2026-10-16 (local)
+
+`backend/test/receipt-number.test.ts`: serie numérica, año local, crecimiento,
+colisión exclusiva del UNIQUE de recibos, propagación de otros errores y
+límites de reintentos/serie. RED inicial: no existía withReceiptNumber;
+GREEN focal4 PASS. `postgres-loan-number-sequence.test.ts` amplía el caso
+existente: recibo/snapshot coinciden, reintento conserva identidad y el pago
+siguiente recibe000002. Se conserva C19 sin modificar sus aserciones.
+
+Validación final: focal4 PASS; tipos y build backend PASS;
+backend1017 PASS/198 SKIP condicionales sin DB; frontend1351 SUCCESS.
+PG dirigido34 PASS/0 FAIL/0 SKIP (C19 conserva los dos escritores en vuelo
+ante cierre, incluida colisión de numeración). PG completo1061 PASS/2 FAIL,
+0 SKIP. Único caso fallido R-02 del panel y su suite raíz: fechas fijas con
+sucesor venciendo15/oct/2026 frente a fecha real (DOP1540 vs máximo1100).
+Ese caso no usa registro de pagos ni el generador. No se altera Reporting ni
+se relajan sus assertions. No se declara recertificación global.
+Logs /tmp/receipt-numeric-{green,types,build-final,backend-final,frontend,
+focused-postgres,postgres-final}.log. Clústeres desechables, sin DB persistente.
+SQL y parámetros financieros del INSERT comparados contra HEAD (ignorando
+espacios): idénticos. Solo asignación de número y reintento de su UNIQUE.
+
+
+## Numeraciones comerciales Cloud — 2026-10-16
+
+- RED: import de withCommercialNumber antes de implementación; matriz de
+  arquitectura, traducción de auditoría, fixture transaccional y validación de
+  la primera migración detectaron faltantes durante desarrollo. Se corrigieron
+  sin quitar casos ni bajar assertions. La primera reconstrucción de155 detectó
+  una política sin initplan; se corrigió en el borrador antes de sellar baseline.
+- GREEN focal8: formatos/tokens/seguridad/límites, orden de reserva respecto
+  al registro, colisiones y propagación de errores ajenos.
+- PG nuevo10 PASS/0 FAIL/0 SKIP: concurrencia, tenant, resets, cambio de formato,
+  idempotencia, preview, rollback, registro inmutable, HTTP/RBAC, agotamiento
+  recuperable e integración de los cuatro helpers comerciales.
+- PG dirigido previo42 PASS con préstamos y cierre C19. La llamada directa de
+  prueba al helper de préstamo ahora usa BEGIN/ROLLBACK, como las altas reales;
+  conserva todas las expectativas y no reserva números fuera de una transacción.
+- PG completo1071 PASS/2 FAIL/0 SKIP: único caso R-02 previo de Reporting y su
+  raíz. Compara fecha real contra fixtures del15/oct y obtiene DOP1540 en lugar
+  del máximo1100 esperado. No se cambia Financial Core ni se relaja el test.
+- Backend1021 PASS/199 omisiones condicionales de PG; frontend1355 SUCCESS;
+  tipos, arquitectura y builds PASS. Un timeout de transporte SaaS aislado de
+  la primera corrida no se reprodujo en la repetición completa, sin editarlo.
+- UI E2E local: Chromium escritorio/tablet/móvil3 PASS y WebKit móvil1 PASS;
+  screenshots claro/oscuro. Preview repetido no consume y reload conserva formato.
+- Migración/baseline155: reconstrucción canónica, restore, verify; migrador oficial
+  desde140–154, rutas históricas1/2, fresh y reejecución idempotente PASS. Política
+  candidata aislada solo durante el bootstrap de prueba; evidencia publicada
+  después de ejecución. Históricos inmutables y runtime no dueño conservados.
+
+Comandos: `npm run test:build`, `npm run build` en backend;
+`npm run verify`, `npm test -- --watch=false --browsers=ChromeHeadless` y build
+production en frontend; `bash deployment/tests/postgres-complete.test.sh`;
+`bash deployment/tests/numbering-local-e2e.test.sh`, con `UI_E2E_BROWSER=webkit`
+para móvil WebKit. Matriz en deployment/reports/baseline-compatibility-evidence-v155.json.
+Logs /tmp/numbering-{unit-verified,final-pg,postgres-verified,backend-final,
+frontend-verified-tests,frontend-verified-build,e2e-verified,e2e-webkit-verified}.log.
+Sin bases persistentes/producción; no se declara PASS global ni release listo.
+
+
+## Consecutivo editable156 y upgrade persistente local — 2026-10-16
+
+RED: comando nextSequence/sequenceDate rechazado por el contrato anterior.
+El primer borrador156 falló las guardas de repetición; se corrigió antes de
+considerarlo listo. Se preservaron SQL, preflight y verify publicados hasta155.
+GREEN focal10; backend1023 PASS/199 PG SKIP; frontend1357 SUCCESS y focal6 PASS;
+tipos, arquitectura y builds PASS. PG numeraciones13 PASS. Completo1074 PASS,
+2 FAIL/0 SKIP: R-02 conocido y suite raíz. C19 y casos de numeración pasan.
+E2E Chromium3 y WebKit1 PASS; WebKit inicial falló en apertura del sidebar y la
+repetición sin cambios pasó. No se modificó el sidebar ni se añadieron retries.
+
+`bash deployment/tests/upgrade-numbering-current.test.sh` crea su propio clúster,
+construye historia153 desde v1 mediante migrate.sh, preserva datos y valida
+runtime no dueño, RLS en branches/formats, repetición del SQL156 con configuración
+existente y segunda actualización sin cambios. La política sintética de bootstrap
+vive únicamente en /tmp; solo se publica history153 PASS después de esta prueba.
+También se ejecutaron baseline140–155, historia1/2, fresh y negativos de
+integridad. Evidencia: deployment/reports/baseline-compatibility-evidence-v156.json.
+
+En la base local persistente se confirmaron154/155/156 y --verify-only posterior;
+lectura del servicio con cuatro previews PASS. **No** confundir con ejecución
+integral PASS del migrador: su paso de privilegios detectó runtime=dueño y se
+detuvo antes de GRANT/REVOKE. Se conserva esta limitación y respaldo parcial en
+PROJECT_STATE. No se tocaron roles, producción ni datos financieros. Logs
+/tmp/numbering156-*, resumen /tmp/algocredito-local-upgrade-L3gyn1/apply-summary.json.

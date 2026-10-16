@@ -14,6 +14,8 @@ import { accountingCloseRouter } from './accounting-close/accounting-close.route
 import { reconciliationRouter } from './reconciliation/reconciliation.routes.js';
 import { operationsRouter } from './operations/operations.routes.js';
 import { exportsRouter } from './exports/exports.routes.js';
+import { numberingRouter } from './numbering/numbering.routes.js';
+import { onboardingRouter } from './onboarding/onboarding.routes.js';
 import { readinessRouter } from './readiness/readiness.routes.js';
 import { emailRouter } from './email/email.routes.js';
 import { companiesRouter } from './companies/companies.routes.js';
@@ -51,6 +53,9 @@ apiRouter.use(platformRouter);
 apiRouter.use(requireAuth);
 apiRouter.use(requirePasswordChangeResolved);
 apiRouter.use(resolveBranchContext);
+// Only progress metadata: business settings still use the normal subscription guard.
+apiRouter.use(onboardingRouter);
+apiRouter.use(numberingRouter);
 apiRouter.use(requireWritableSubscription);
 apiRouter.use(blockModulesOutsidePlan);
 apiRouter.use(branchesRouter);

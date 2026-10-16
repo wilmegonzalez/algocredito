@@ -79,7 +79,7 @@ export interface RowAction {
     .row-menu { position: relative; display: inline-flex; }
     .row-menu-trigger {
       display: grid; place-items: center;
-      width: 32px; height: 32px;
+      width: var(--ui-hit-target, 36px); height: var(--ui-hit-target, 36px);
       border: 1px solid var(--border, var(--border-neutral-border)); border-radius: 9px;
       background: var(--bg-neutral-surface); color: var(--text-neutral-strong); cursor: pointer;
     }
@@ -94,7 +94,7 @@ export interface RowAction {
       position: fixed; z-index: 240;
       min-width: 208px; padding: 5px;
       background: var(--bg-neutral-surface); border: 1px solid var(--border, var(--border-neutral-border));
-      border-radius: 11px; box-shadow: 0 12px 30px rgba(12, 26, 19, .16);
+      border-radius: var(--ui-radius-inset, 14px); box-shadow: 0 12px 30px rgba(12, 26, 19, .16);
       display: grid; gap: 1px;
       /* Última defensa: por mal que salga el cálculo, la lista nunca se sale
          de la pantalla; en el peor caso se desplaza dentro de sí misma. */
@@ -103,7 +103,7 @@ export interface RowAction {
     .row-menu-list[hidden] { display: none; }
     .row-menu-list button {
       display: flex; align-items: center; gap: .55rem;
-      width: 100%; padding: 8px 10px;
+      width: 100%; min-height: var(--ui-hit-target, 36px); padding: 8px 12px;
       border: 0; border-radius: 8px; background: transparent;
       font-size: 12px; color: var(--text-accent-strong); text-align: left; cursor: pointer;
     }

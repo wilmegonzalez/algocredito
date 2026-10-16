@@ -208,6 +208,7 @@ const ENTITY_LABELS: Record<string, string> = {
 };
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
+  COMMERCIAL_NUMBERING_FORMAT_UPDATED: 'Formato de numeración actualizado',
   ORGANIZATION_REGISTERED: 'Empresa registrada',
   ORGANIZATION_SETTINGS_UPDATED: 'Configuración de empresa modificada',
   ORGANIZATION_SWITCHED: 'Empresa activa cambiada',

@@ -513,9 +513,9 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   async cancelPlan(): Promise<void> {
     if (!this.canCancelRenewal || this.billingBusy) return;
     const confirmed = await this.confirmation.ask({
-      title: 'Cancelar renovación',
+      title: 'Cancelar suscripción',
       message: 'Se solicitará a AlgoBack cancelar la suscripción.',
-      detail: 'Si queda cancelada pendiente, conservarás acceso hasta el corte confirmado.',
+      detail: 'El acceso puede finalizar al confirmarse la cancelación. Si se programa para después, conservarás acceso hasta la fecha confirmada.',
       confirmLabel: 'Solicitar cancelación',
       tone: 'danger'
     });

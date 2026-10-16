@@ -1,0 +1,69 @@
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { apiErrorMessage } from '../../shared/utils/ui-error';
+import { UnsavedChangesService } from '../../shared/services/unsaved-changes.service';
+import { NumberingApi, type NumberingCatalog, type NumberingFormat, type NumberingCommand } from './numbering-api.service';
+@Component({ standalone: true, imports: [FormsModule, PageHeaderComponent], templateUrl: './numbering.page.html', styleUrl: './numbering.page.scss' })
+export class NumberingPage implements OnInit {
+  private readonly api = inject(NumberingApi);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroy = inject(DestroyRef);
+  private readonly unsaved = inject(UnsavedChangesService);
+  private readonly token = Symbol('numbering');
+  data: NumberingCatalog | null = null;
+  draft: NumberingFormat | null = null;
+  loading = false; busy = false; error = ''; message = ''; preview = '';
+  previewPending = false;
+  nextSequence = '';
+  private previewGeneration = 0;
+  readonly tokens = ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}'];
+  readonly examples = ['REC-{YYYY}-{SEQ:6}', 'REC-{YYYY}-{SEQ:7}', 'REC-{YYYY}{MM}-{SEQ:6}', 'REC-{SEQ:10}'];
+  get dirty() { const current = this.data?.items.find(i => i.module === this.draft?.module); return !!current && (current.template !== this.draft?.template || current.reset !== this.draft?.reset || this.nextSequence !== ''); }
+  ngOnInit() {
+    this.unsaved.register(this.token, () => this.dirty);
+    this.destroy.onDestroy(() => this.unsaved.unregister(this.token));
+    this.load();
+  }
+  load() {
+    this.loading = true; this.error = '';
+    this.api.list().pipe(finalize(() => { this.loading = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: data => { this.data = data; }, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las numeraciones.') });
+  }
+  async edit(item: NumberingFormat) {
+    if (this.busy || (this.dirty && !await this.unsaved.confirmDiscard())) return;
+    this.previewGeneration++; this.previewPending = false;
+    this.draft = { ...item }; this.nextSequence = ''; this.preview = item.nextNumber; this.error = ''; this.message = ''; this.unsaved.refresh();
+  }
+  changed() { this.previewGeneration++; this.previewPending = false; this.preview = ''; this.message = ''; this.error = ''; this.unsaved.refresh(); }
+  command(): NumberingCommand {
+    if (!this.draft) throw new Error('Selecciona una numeración.');
+    const { module, template, reset, revision } = this.draft;
+    return { module, template, reset, revision,
+      ...(this.nextSequence !== '' ? {nextSequence: this.nextSequence, sequenceDate: this.data!.date} : {}) };
+  }
+  check() {
+    if (!this.draft || this.busy) return;
+    const generation = ++this.previewGeneration;
+    this.previewPending = true; this.error = '';
+    this.api.preview(this.command()).pipe(finalize(() => { if (generation === this.previewGeneration) this.previewPending = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: data => { if (generation === this.previewGeneration) this.preview = data.nextNumber; }, error: e => { if (generation === this.previewGeneration) this.error = apiErrorMessage(e, 'Revisa el formato.'); } });
+  }
+  save() {
+    if (!this.draft || !this.preview || this.busy || !this.dirty) return;
+    this.busy = true; this.error = '';
+    this.api.save(this.command()).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: result => {
+        if (!this.draft || !this.data) return;
+        this.draft.revision = result.revision;
+        this.draft.warning = undefined;
+        this.draft.nextNumber = this.preview;
+        if (this.nextSequence) this.draft.nextSequence = this.nextSequence;
+        this.data.items = this.data.items.map(i => i.module === this.draft!.module ? { ...this.draft! } : i);
+        this.nextSequence = '';
+        this.message = 'Formato guardado. Se aplicará a los nuevos registros.'; this.unsaved.refresh();
+      }, error: e => this.error = apiErrorMessage(e, 'No pudimos guardar. Actualiza la página si otra persona cambió este formato.') });
+  }
+}

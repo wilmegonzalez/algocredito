@@ -16,6 +16,7 @@ import { operationFingerprint } from '../src/modules/subscriptions/algoback/algo
 import { config } from '../src/core/config/environment.js';
 import { pool, withTenant } from '../src/core/database/database.js';
 import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
+import { AlgoBackEntitlementService } from '../src/modules/subscriptions/algoback/algoback-catalog.service.js';
 import { AlgoBackProvisioningService } from '../src/modules/subscriptions/algoback/algoback-provisioning.service.js';
 import { getEffectiveEntitlements } from '../src/modules/subscriptions/effective-entitlements.service.js';
 import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
@@ -35,6 +36,8 @@ test('billing recovery: historical authorization, unknown cancellation and card 
         await sql.query("INSERT INTO algoback_subscription_links(tenant_id,tenant_link_id,subscription_id,external_reference,algoback_subscription_id,requested_plan,requested_cycle,provisioning_status) VALUES($1,$2,$3,$3,$4,'empresarial','anual','READY')",[tenant,link.rows[0].id,sub.rows[0].id,externalSubscription]);
       });
       let state='activa',visible=true,cutoff='2000-10-08',failCancellation=false,failPayments=false,expireAfterCancellation=false,invalidCancellation=false,cancellationState='cancelada';
+      let failedAttempts=0,subscriptionOffline=false;
+      let ledger:{pago_id:number;fecha:string;monto:number;moneda:'USD';estado:'completado'|'fallido'|'pendiente'}[]=[];
       const calls:{path:string;method:string}[]=[];
       const transport:typeof fetch=async(url,init)=>{
         const path=new URL(String(url)).pathname;calls.push({path,method:init?.method??'GET'});
@@ -49,13 +52,15 @@ test('billing recovery: historical authorization, unknown cancellation and card 
           return result;
         }
         if(path.endsWith('/pagos'))return failPayments?Response.json({success:false},{status:503})
-          :Response.json({success:true,data:[],paginacion:{page:1,limit:25,total:0}});
+          :Response.json({success:true,data:ledger,paginacion:{page:1,limit:25,total:ledger.length}});
         if(path==='/api/w/sesiones-pago')return Response.json({success:true,data:{token:'synthetic-session-never-production',expira_en:'2099-01-01T00:00:00Z'}});
-        return Response.json({success:true,data:{suscripcion_id:externalSubscription,tenant_id:externalTenant,estado:visible?state:'activa',plan:'empresarial',ciclo:'anual',monto:1,moneda:'USD',proximo_cobro:cutoff,tarjeta_recurrente:'VISA ****0747'}});
+        if(subscriptionOffline)return Response.json({success:false},{status:503});
+        return Response.json({success:true,data:{suscripcion_id:externalSubscription,tenant_id:externalTenant,estado:visible?state:'activa',plan:'empresarial',ciclo:'anual',monto:1,moneda:'USD',proximo_cobro:cutoff,tarjeta_recurrente:'VISA ****0747',intentos_cobro_fallidos:failedAttempts,ultimo_error_cobro:failedAttempts?'Cobro rechazado':null,pagos_recientes:ledger}});
       };
       const client=new AlgoBackClient({baseUrl:'https://never-contact.invalid',apiKey:'synthetic_recovery_key_0001',secret:'synthetic-recovery-hmac-never-production-0001',timeoutMs:100,maxRetries:0,backoffMs:1},{log:()=>{},fetch:transport});
       const service=new AlgoBackProvisioningService(client);
-      return {tenant,externalSubscription,service,calls,transport,setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;},expireAfterCancellation:()=>{expireAfterCancellation=true;},invalidCancellation:()=>{invalidCancellation=true;},cancellationState:(value:string)=>{cancellationState=value;}};
+      return {tenant,externalSubscription,service,calls,transport,entitlements:new AlgoBackEntitlementService(client),
+        offline:()=>{subscriptionOffline=true;},setLedger:(value:typeof ledger)=>{ledger=value;},setAttempts:(value:number)=>{failedAttempts=value;},setState:(value:string)=>{state=value;},setVisible:(value:boolean)=>{visible=value;},setCutoff:(value:string)=>{cutoff=value;},fail:()=>{failCancellation=true;},failLedger:()=>{failPayments=true;},expireAfterCancellation:()=>{expireAfterCancellation=true;},invalidCancellation:()=>{invalidCancellation=true;},cancellationState:(value:string)=>{cancellationState=value;}};
     }
     await t.test('historical ACTIVE without an approved payment never grants paid features',async()=>{
       const f=await fixture();await f.service.syncSubscription(f.tenant);
@@ -95,6 +100,83 @@ test('billing recovery: historical authorization, unknown cancellation and card 
       assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
       await withTenant(f.tenant,sql=>sql.query("UPDATE saas_billing_payment_mirrors SET external_status='anulado' WHERE tenant_id=$1",[f.tenant]));
       assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+    });
+    await t.test('provider grace keeps previously paid ACTIVE writable through day five, then expires without local charges',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      const initial=++id,declined=++id;
+      await approvedBillingPayment(f.tenant,link,initial,1);
+      f.setLedger([{pago_id:initial,fecha:new Date().toISOString(),monto:1,moneda:'USD',estado:'completado'},
+        {pago_id:declined,fecha:new Date().toISOString(),monto:1,moneda:'USD',estado:'fallido'}]);
+      for(let day=0;day<=5;day++) {
+        f.setCutoff(new Date(Date.now()-day*86400000).toISOString().slice(0,10));f.setAttempts(day+1);
+        await f.service.syncSubscription(f.tenant);
+        const access=await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant));
+        assert.equal(access.canWrite,true,`Provider still ACTIVE at grace day ${day}`);
+        const billing=await f.service.billing(f.tenant);assert.equal(billing.state,'activa');assert.equal(billing.canChargeNow,false);
+        assert.equal(billing.chargeStatus?.failedAttempts,day+1);
+        assert.equal(billing.paymentMethodActions.canDelete,false);
+      }
+      f.setState('expirada');await f.service.syncSubscription(f.tenant);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.ok(f.calls.every(call=>call.method==='GET'),'No duplicate charge, cancellation or signup during grace');
+    });
+    await t.test('successful recurring payment advances the official date and mirrors a new payment without a local charge',async()=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      const initial=++id,renewal=++id;await approvedBillingPayment(f.tenant,link,initial,1);
+      const next=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+      f.setCutoff(next);f.setLedger([{pago_id:initial,fecha:new Date(Date.now()-30*86400000).toISOString(),monto:1,moneda:'USD',estado:'completado'},
+        {pago_id:renewal,fecha:new Date().toISOString(),monto:1,moneda:'USD',estado:'completado'}]);
+      await f.service.syncSubscription(f.tenant);await f.service.syncSubscription(f.tenant);
+      assert.equal((await f.service.billing(f.tenant)).nextBillingOn,next);
+      const history=await f.service.payments(f.tenant,{page:1});assert.equal(history.items.length,2);
+      assert.equal(history.items.filter(payment=>payment.paymentId===renewal).length,1);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
+      assert.ok(f.calls.every(call=>call.method==='GET'));
+      const other=await fixture();await other.service.syncSubscription(other.tenant);
+      assert.equal((await withTenant(other.tenant,sql=>getEffectiveEntitlements(sql,other.tenant))).canWrite,false);
+      assert.equal((await other.service.payments(other.tenant,{page:1})).items.length,0);
+    });
+    await t.test('automatic access refresh observes expiry while paid ACTIVE grace needs no local deadline',async lifecycle=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await approvedBillingPayment(f.tenant,link,++id,1);
+      f.setCutoff(new Date(Date.now()-5*86400000).toISOString().slice(0,10));
+      // Advance only the test clock; persisted snapshots remain immutable.
+      lifecycle.mock.timers.enable({apis:['Date'],now:Date.now()});
+      lifecycle.mock.timers.tick(config.ALGOBACK_PLAN_CATALOG_FRESH_MS+1000);
+      await f.entitlements.refreshIfNeeded(f.tenant);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
+      f.setState('expirada');lifecycle.mock.timers.tick(config.ALGOBACK_PLAN_CATALOG_FRESH_MS+1000);await f.entitlements.refreshIfNeeded(f.tenant);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.ok(f.calls.every(call=>call.method==='GET'));
+    });
+    await t.test('provider outage uses bounded last confirmation and never turns stale evidence into unlimited access',async lifecycle=>{
+      const f=await fixture();await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await approvedBillingPayment(f.tenant,link,++id,1);f.offline();
+      const now=Date.now();lifecycle.mock.timers.enable({apis:['Date'],now});
+      lifecycle.mock.timers.tick(config.ALGOBACK_PLAN_CATALOG_FRESH_MS+1000);
+      await f.entitlements.refreshIfNeeded(f.tenant);
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,true);
+      lifecycle.mock.timers.tick(config.ALGOBACK_ENTITLEMENT_MAX_AGE_MS+1000);
+      await assert.rejects(f.entitlements.refreshIfNeeded(f.tenant),(error:{code?:string})=>error.code==='ALGOBACK_ENTITLEMENT_UNAVAILABLE');
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      assert.ok(f.calls.every(call=>call.method==='GET'));
+    });
+    for(const result of ['cancelada','cancelada_pendiente'] as const)await t.test(`paid cancellation before cutoff respects official ${result}`,async()=>{
+      const f=await fixture();f.setCutoff(new Date(Date.now()+10*86400000).toISOString().slice(0,10));
+      await f.service.syncSubscription(f.tenant);
+      const link=(await withTenant(f.tenant,sql=>sql.query('SELECT id FROM algoback_subscription_links WHERE tenant_id=$1',[f.tenant]))).rows[0].id;
+      await approvedBillingPayment(f.tenant,link,++id,1);f.cancellationState(result);
+      await f.service.changeState({tenantId:f.tenant,action:'cancelar'});
+      assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,result==='cancelada_pendiente');
+      assert.equal(f.calls.filter(call=>call.path.endsWith('/estado')).length,1);
+      if(result==='cancelada_pendiente') {
+        f.setCutoff(new Date(Date.now()-86400000).toISOString().slice(0,10));await f.service.syncSubscription(f.tenant);
+        assert.equal((await withTenant(f.tenant,sql=>getEffectiveEntitlements(sql,f.tenant))).canWrite,false);
+      }
     });
     for(const evidence of ['confirmed','none','scheduled','before-request','other-tenant'] as const) await t.test(`expired after lost cancellation: ${evidence}`,async()=>{
       const observedCancellation=evidence==='confirmed';

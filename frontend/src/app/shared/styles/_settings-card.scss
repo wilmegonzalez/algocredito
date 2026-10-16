@@ -8,7 +8,7 @@
 //
 // Se usa con `@use '.../settings-card' as *;` desde la hoja del componente.
 
-.settings-card { padding: 20px; }
+.settings-card { padding: var(--ui-space-panel, 20px); }
 
 .card-heading {
   display: flex;
@@ -18,7 +18,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.card-heading h2 { margin: 0 0 4px; font: 650 15px var(--font-display); }
+.card-heading h2 { margin: 0 0 4px; font: 700 16px var(--font-display); }
 .card-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; }
 
 .heading-icon {
@@ -50,7 +50,7 @@ label.full { grid-column: 1 / -1; }
 input, select, textarea {
   width: 100%;
   border: 1px solid var(--border-neutral-border);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-control, 10px);
   color: var(--text-accent-deep);
   background: var(--bg-neutral-surface);
   outline: 0;
@@ -61,7 +61,7 @@ textarea { min-height: 78px; resize: vertical; padding: 11px; }
 
 input:focus, select:focus, textarea:focus {
   border-color: var(--border-accent-muted);
-  box-shadow: 0 0 0 3px rgba(63, 180, 109, .1);
+  box-shadow: var(--ui-focus-ring, 0 0 0 3px rgba(63, 180, 109, .1));
 }
 
 input:disabled, select:disabled, textarea:disabled {

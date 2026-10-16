@@ -1,3 +1,4 @@
+import { initializeOnboarding } from '../onboarding/onboarding.repository.js';
 import bcrypt from 'bcryptjs';
 import type { Response, RequestHandler } from 'express';
 import type { PoolClient } from 'pg';
@@ -212,6 +213,7 @@ export const postRegister: RequestHandler = async (req, res, next) => {
       );
       tenantId = organization.rows[0].id;
       await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
+      await initializeOnboarding(client, tenantId);
       await createDefaultTenantRoles(client, tenantId);
 
       const passwordHash = await bcrypt.hash(data.password, 12);

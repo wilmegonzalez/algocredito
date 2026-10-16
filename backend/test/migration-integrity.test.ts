@@ -43,6 +43,9 @@ const REPEATABLE_GUARD_FROM = 107;
  * ni se reejecutan sobre sí mismas. La excepción queda ligada a su checksum.
  */
 const PUBLISHED_UNREPEATABLE: Readonly<Record<string, string>> = {
+  // New atomic migration: ledger and DDL roll back together, as in153.
+  'algocredito_upgrade_154_cloud_onboarding.sql':
+    '061d771322c5d7cc559156b6d859630f5b4ee008acea0fa1a19077b2b29aa167',
   'algocredito_upgrade_141_operational_accounting.sql':
     '88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24',
   'algocredito_upgrade_153_payroll_bonus_tax_bases.sql':
