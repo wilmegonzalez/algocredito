@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { DenominationsApiService } from '../../../shared/data-access/denominations-api.service';
 import { ApiClient } from '../../../core/http/api-client';
-import type { CashCashierAssignment, CashCustodyDetail, CashCustodyPolicy, CashDailySummary, CashDenomination, CashEffectiveLimits, CashFundDelivery, CashFundDeliveryDetail, CashLimitExceptionRequest, CashLimitPolicy, CashOfficerAssignment, CashOfficerCustody, CashOfficerProfile, CashPaymentMethod, CashRegister, CashSessionDetail, CashSessionSubmissionResult, CashAudit, CashAuditDetail, CashSessionsResponse, CashDifference, CashDifferenceDetail, CashDifferenceReport, CashDifferenceTolerancePolicy, CashTransfer, CashTransferDetail, CashTransferReceipt, CashVault, CashVaultDayDetail, CashVaultDayRequest, CashVaultDayResult, CashierProfile, CashierSequenceProfile, EligibleCashSessions } from '../models/cash.models';
+import type { CashCashierAssignment, CashCustodyDetail, CashCustodyPolicy, CashDailySummary, CashDenomination, CashEffectiveLimits, CashFundDelivery, CashFundDeliveryDetail, CashLimitExceptionRequest, CashLimitPolicy, CashOfficerAssignment, CashOfficerCustody, CashOfficerProfile, CashPaymentMethod, CashRegister, CashSessionDetail, CashSessionSubmissionResult, CashAudit, CashAuditDetail, CashSessionsResponse, CashDifference, CashDifferenceDetail, CashDifferenceReport, CashDifferenceTolerancePolicy, CashTransfer, CashTransferDetail, CashTransferReceipt, CashVault, CashVaultDayDetail, CashVaultDayRequest, CashVaultDayResult, CashierCodeChange, CashierProfile, EligibleCashSessions } from '../models/cash.models';
 
 export interface CashFundDeliveryConfirmationResult extends CashFundDelivery {
   matched: boolean;
@@ -381,12 +381,9 @@ export class CashApiService extends ApiClient {
       return this.http.get<CashierProfile>(`${this.base}/cash/cashiers/${cashierUserId}/profile`);
     }
 
-  updateCashierSequence(
-      cashierUserId: string,
-      body: { prefix: string; kind: 'INCOME' | 'EGRESS'; reason: string }
-    ) {
-      return this.http.patch<CashierSequenceProfile>(
-        `${this.base}/cash/cashiers/${cashierUserId}/sequence`,
+  updateCashierCode(cashierUserId: string, body: { code: string; reason: string }) {
+      return this.http.patch<CashierCodeChange>(
+        `${this.base}/cash/cashiers/${cashierUserId}/code`,
         body
       );
     }

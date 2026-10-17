@@ -735,13 +735,11 @@ export async function dispatchTransfer(req: Request) {
 
       let sequenceCode: string | null = null;
       if (transfer.transfer_type === 'CASHIER_TO_OFFICER' && transfer.sender_user_id) {
-        const sequence = await denominationRepository.nextCashierSequence(client, {
+        sequenceCode = await denominationRepository.nextCashOperationCode(client, {
           tenantId: auth.tenantId,
-          cashierUserId: transfer.sender_user_id,
-          actorId: auth.userId,
-          kind: 'EGRESS'
+          kind: 'EGRESS',
+          operationalDate: String(transfer.operational_date).slice(0, 10)
         });
-        sequenceCode = `${sequence.prefix}-${String(sequence.sequenceNumber).padStart(4, '0')}`;
       }
 
       await repository.insertLines(client, {

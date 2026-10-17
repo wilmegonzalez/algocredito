@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { commandSchema, modules, period, render, sequencePattern, validateFormat } from '../src/modules/numbering/numbering.rules.js';
+import { commandSchema, moduleSchema, modules, period, render, sequencePattern, validateFormat } from '../src/modules/numbering/numbering.rules.js';
 test('formatos, variables, prefijos, sufijos y longitud', () => {
   for (const m of Object.values(modules)) validateFormat(m, m.maxLength);
   assert.equal(render('NOM-{YYYY}{MM}-{SEQ:8}', '2026-10-16', 42n), 'NOM-202610-00000042');
@@ -30,4 +30,13 @@ test('consecutivo editable conserva precisión y exige fecha, entero positivo y 
     assert.equal(commandSchema.safeParse({...base,nextSequence,sequenceDate:'2026-10-16'}).success,false);
   assert.equal(commandSchema.safeParse({...base,nextSequence:'10'}).success,false);
   assert.equal(commandSchema.safeParse({...base,nextSequence:'10',sequenceDate:'2026-02-30'}).success,false);
+});
+test('contratos admiten formato propio y respetan los 50 caracteres del campo existente', () => {
+  assert.equal(moduleSchema.parse('CONTRACTS'),'CONTRACTS');
+  const spec=(modules as Record<string,{maxLength:number}>).CONTRACTS!;
+  assert.equal(spec.maxLength,50);
+  const template='CONTRATO-'+'X'.repeat(23)+'{SEQ:18}';
+  assert.equal(render(template,'2026-10-16',1n).length,50);
+  validateFormat({template,reset:'NONE'},spec.maxLength);
+  assert.throws(()=>validateFormat({template:'X'+template,reset:'NONE'},spec.maxLength));
 });

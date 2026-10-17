@@ -1,44 +1,55 @@
-<app-page-header eyebrow="Administración" title="Numeraciones y secuencias" description="Personaliza las referencias de los nuevos documentos de tu empresa." />
-<p class="notice">Los documentos ya emitidos conservan su número. Los identificadores internos y los cálculos no cambian.</p>
+<app-page-header eyebrow="Administración" title="Numeraciones y secuencias" description="Define cómo se identifican los nuevos documentos de tu empresa." />
+<div class="history-note"><lucide-icon [img]="icons.ShieldCheck" [size]="17" aria-hidden="true" /><span>Los documentos anteriores conservan su número. Tus cambios se aplican a las nuevas emisiones.</span></div>
 @if (error) { <p class="notice warning" role="alert">{{ error }}</p> }
 @if (message) { <p class="notice success" role="status">{{ message }}</p> }
-@if (loading) { <p role="status">Consultando numeraciones…</p> }
+@if (loading) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando numeraciones…</div> }
 @if (!data && !loading && error) { <button type="button" class="button secondary" (click)="load()">Volver a intentar</button> }
 @if (data) {
   <div class="numbering-layout">
-    <section class="numbering-list" aria-label="Numeraciones disponibles">
-      @for (item of data.items; track item.module) {
-        <button type="button" class="numbering-item" [class.selected]="draft?.module === item.module" [attr.aria-pressed]="draft?.module === item.module" (click)="edit(item)" [disabled]="busy">
-          <span>{{ item.label }}</span><strong>{{ item.nextNumber || 'Revisa este formato' }}</strong><small>{{ item.revision ? 'Personalizada' : 'Formato original' }}</small>
-        </button>
+    <section class="surface module-panel" aria-label="Numeraciones disponibles">
+      <div class="module-heading"><h2>Documentos</h2><span>{{ data.items.length }} numeraciones</span></div>
+      <div class="numbering-list">
+        @for (item of data.items; track item.module) {
+          <button type="button" class="numbering-item" [class.selected]="draft?.module === item.module" [attr.aria-pressed]="draft?.module === item.module" (click)="edit(item)" [disabled]="busy">
+            <span class="module-icon"><lucide-icon [img]="moduleIcons[item.module]" [size]="19" aria-hidden="true" /></span>
+            <span class="module-copy"><strong>{{ item.label }}</strong><span class="number-sample">{{ item.nextNumber || 'Revisa este formato' }}</span><small>{{ item.revision ? 'Personalizada' : 'Formato original' }}</small></span>
+            @if (draft?.module === item.module) { <lucide-icon class="selected-mark" [img]="icons.Check" [size]="16" aria-hidden="true" /> }
+          </button>
+        }
+      </div>
+      <p class="module-help">Elige el documento que quieres configurar.</p>
+    </section>
+    <section class="surface settings-card editor" aria-label="Editar formato">
+      @if (draft) {
+        <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="moduleIcons[draft.module]" [size]="20" aria-hidden="true" /></span><div><h2>{{ draft.label }}</h2><p>Personaliza su formato y la continuación de la serie.</p></div></div>
+        @if (draft.warning) { <p class="notice warning">{{ draft.warning }}</p> }
+        <div class="form-grid numbering-form">
+          <div class="field full">
+            <label for="number-format">Formato</label>
+            <input id="number-format" [ngModel]="draft.template" (ngModelChange)="draft.template=$event; changed()" [disabled]="busy" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="format-help" />
+            <small class="field-hint" id="format-help">Usa un consecutivo y, si quieres, añade un prefijo o la fecha. Máximo {{ draft.maxLength }} caracteres en el número final.</small>
+          </div>
+          <div class="field">
+            <label for="number-reset">Cuándo reiniciar el consecutivo</label>
+            <select id="number-reset" [(ngModel)]="draft.reset" (ngModelChange)="changed()" [disabled]="busy" aria-describedby="reset-help">
+              <option value="NONE">No reiniciar</option><option value="YEARLY">Cada año</option><option value="MONTHLY">Cada mes</option>
+            </select>
+            <small class="field-hint" id="reset-help">Si reinicia, el formato debe incluir el año; para cada mes, también el mes.</small>
+          </div>
+          <div class="field">
+            <label for="next-sequence">Próximo consecutivo</label>
+            <input id="next-sequence" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,17}" maxlength="18" autocomplete="off" [(ngModel)]="nextSequence" (ngModelChange)="changed()" [placeholder]="draft.nextSequence || 'Continuar automáticamente'" [disabled]="busy" aria-describedby="sequence-help" />
+            <small class="field-hint" id="sequence-help">Opcional. Déjalo vacío para continuar la serie. Admite de 1 a 18 dígitos, sin ceros iniciales.</small>
+          </div>
+        </div>
+        <details class="format-guide"><summary>Variables y ejemplos</summary><div class="guide-body"><p>Copia las variables en el formato. El consecutivo añade los ceros de relleno.</p><div class="variables" aria-label="Variables disponibles">@for (token of tokens; track token) { <code>{{ token }}</code> }</div><p>Año completo o corto, mes, día y consecutivo. Por ejemplo, {{ '{SEQ:6}' }} muestra seis dígitos.</p><div class="variables examples">@for (example of examples; track example) { <code>{{ example }}</code> }</div></div></details>
+        <div class="preview" aria-live="polite"><span class="preview-eyebrow">Próximo número estimado</span><strong>{{ preview || 'Comprueba el formato para ver el resultado' }}</strong><span>Se confirma al crear el documento; esta vista previa no consume números.</span></div>
+        <p class="period-note"><lucide-icon [img]="icons.Info" [size]="16" aria-hidden="true" /><span>El ajuste del consecutivo corresponde al período actual. Los números utilizados no se repiten. Nómina usa el inicio de su período; los demás documentos, la fecha de emisión de la empresa.</span></p>
+        <div class="actions"><span class="save-state">{{ dirty ? 'Cambios sin guardar' : 'Configuración actual' }}</span><div class="action-buttons"><button type="button" class="button secondary" (click)="check()" [disabled]="busy || previewPending">{{ previewPending ? 'Comprobando…' : 'Comprobar formato' }}</button><button type="button" class="button primary" (click)="save()" [disabled]="busy || !preview || !dirty">{{ busy ? 'Guardando…' : 'Guardar formato' }}</button></div></div>
+      } @else {
+        <div class="empty-editor"><span class="heading-icon"><lucide-icon [img]="icons.Hash" [size]="24" aria-hidden="true" /></span><h2>Elige una numeración</h2><p>Selecciona un documento para revisar su formato, ver el próximo número y personalizarlo.</p></div>
       }
     </section>
-    <section class="editor form-grid numbering-form" aria-label="Editar formato">
-      @if (draft) {
-        <h2>{{ draft.label }}</h2>
-        <p>Define cómo se verán sus próximos números.</p>
-        @if (draft.warning) { <p class="notice warning">{{ draft.warning }}</p> }
-        <label for="number-format">Formato</label>
-        <input id="number-format" [ngModel]="draft.template" (ngModelChange)="draft.template=$event; changed()" [disabled]="busy" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="format-help" />
-        <small id="format-help">Máximo {{ draft.maxLength }} caracteres en el número final. Usa exactamente un consecutivo.</small>
-        <div class="variables" aria-label="Variables disponibles">@for (token of tokens; track token) { <code>{{ token }}</code> }</div>
-        <p class="help">Año completo o corto, mes, día y consecutivo. El número de SEQ indica el mínimo de dígitos; se completa con ceros.</p>
-        <label for="number-reset">Cuándo reiniciar el consecutivo</label>
-        <select id="number-reset" [(ngModel)]="draft.reset" (ngModelChange)="changed()" [disabled]="busy">
-          <option value="NONE">No reiniciar</option><option value="YEARLY">Cada año</option><option value="MONTHLY">Cada mes</option>
-        </select>
-        <p class="help">Incluye el año para reinicios anuales y también el mes para reinicios mensuales.</p>
-        <label for="next-sequence">Próximo consecutivo</label>
-        <input id="next-sequence" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,17}" maxlength="18" autocomplete="off"
-          [(ngModel)]="nextSequence" (ngModelChange)="changed()" [placeholder]="draft.nextSequence || 'Continuar automáticamente'" [disabled]="busy" aria-describedby="sequence-help" />
-        <small id="sequence-help">Opcional. Elige un número de 1 a 18 dígitos, sin ceros iniciales. Si lo dejas vacío, continúa la secuencia actual. El formato añade los ceros de relleno.</small>
-        <p class="help">El ajuste corresponde al período actual de la empresa. En el siguiente mes o año se aplica el reinicio elegido. Los números utilizados no se pueden repetir. Para nómina, comprueba que el período que crearás sea el actual.</p>
-        <div class="preview" aria-live="polite"><span>Próximo número estimado</span><strong>{{ preview || 'Comprueba el formato para ver el resultado' }}</strong></div>
-        <p class="help">La vista previa no reserva un número. Se confirma al crear el registro. Nómina usa la fecha de inicio de su período; los demás módulos, la fecha de emisión de la empresa.</p>
-        <div class="actions"><button type="button" class="button secondary" (click)="check()" [disabled]="busy || previewPending">{{ previewPending ? 'Comprobando…' : 'Comprobar formato' }}</button><button type="button" class="button primary" (click)="save()" [disabled]="busy || !preview || !dirty">{{ busy ? 'Guardando…' : 'Guardar formato' }}</button></div>
-      } @else { <h2>Elige una numeración</h2><p>Selecciona un módulo para consultar su formato y personalizarlo.</p> }
-    </section>
   </div>
-  <section class="reference"><h2>Ejemplos de formatos</h2><div class="variables">@for (example of examples; track example) { <code>{{ example }}</code> }</div></section>
-  <section class="reference"><h2>Otras numeraciones del sistema</h2><p>Estas referencias conservan su funcionamiento actual.</p>@for (item of data.excluded; track item.label) { <div class="excluded"><strong>{{ item.label }}</strong><p>{{ item.reason }}</p></div> }</section>
+  <section class="surface reference"><details><summary><h2>Otras numeraciones del sistema</h2><small>Conservan su gestión actual</small></summary><div class="excluded-grid">@for (item of data.excluded; track item.label) { <div class="excluded"><strong>{{ item.label }}</strong><p>{{ item.reason }}</p></div> }</div></details></section>
 }

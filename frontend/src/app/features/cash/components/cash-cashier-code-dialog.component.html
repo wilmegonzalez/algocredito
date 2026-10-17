@@ -1,0 +1,46 @@
+<div class="modal-backdrop top-layer">
+  <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="cashier-code-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="cashier-code-title">Código de cajero</h2>
+        <p>{{ cashierName }} · identifica a la persona en recibos y reportes.</p>
+      </div>
+      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar código de cajero"><lucide-icon [img]="icons.X" [size]="18" /></button>
+    </div>
+    <form #codeForm="ngForm" (ngSubmit)="submitted.emit(codeForm)">
+      <div class="modal-body form-grid">
+        <div class="full form-note sequence-summary">
+          <div>Código actual: <strong>{{ currentCode ?? 'Consultando…' }}</strong></div>
+          <div>
+            Los números de ingreso (CJ) y egreso (EG) son de la empresa y se configuran en
+            Administración → Numeraciones y secuencias. Los recibos ya emitidos conservan
+            el código con el que se emitieron.
+          </div>
+        </div>
+        <label class="full">Nuevo código *
+          <input
+            type="text"
+            name="code"
+            [(ngModel)]="draft.code"
+            required
+            minlength="2"
+            maxlength="20"
+            pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,18}[A-Za-z0-9]"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="CAJ0001"
+          >
+          <small>De 2 a 20 letras, números, guiones o subrayados.</small>
+        </label>
+        <label class="full">Motivo *
+          <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Explica por qué se cambia el código"></textarea>
+        </label>
+        @if (error) { <div class="form-error full" role="alert">{{ error }}</div> }
+      </div>
+      <footer class="modal-footer">
+        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving || currentCode === null || unchanged">{{ saving ? 'Guardando…' : 'Guardar código' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>

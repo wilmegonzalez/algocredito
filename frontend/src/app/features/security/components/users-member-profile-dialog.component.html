@@ -43,9 +43,8 @@
                 <small>VIGENCIA</small>
                 <strong>Desde {{ activeCashierAssignment.effectiveFrom }}@if (activeCashierAssignment.effectiveUntil) { hasta {{ activeCashierAssignment.effectiveUntil }} }</strong>
               </article>
-              @if (cashierProfile?.sequence; as sequence) {
-                <article><small>SECUENCIA DE INGRESOS</small><strong>{{ sequence.prefixIncome }}-{{ sequence.nextIncomeValue.toString().padStart(4, '0') }}</strong></article>
-                <article><small>SECUENCIA DE EGRESOS</small><strong>{{ sequence.prefixEgress }}-{{ sequence.nextEgressValue.toString().padStart(4, '0') }}</strong></article>
+              @if (cashierProfile?.cashierCode; as cashierCode) {
+                <article><small>CÓDIGO DE CAJERO</small><strong>{{ cashierCode }}</strong></article>
               }
             } @else if (member.operationalType === 'CASH_OFFICER' && activeOfficerAssignment) {
               <article><small>SUCURSAL</small><strong>{{ activeOfficerAssignment.branchName }}</strong></article>

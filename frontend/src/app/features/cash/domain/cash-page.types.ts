@@ -48,10 +48,10 @@ export interface CashCashierAssignForm {
   effectiveUntil: string;
 }
 
-export interface CashCashierSequenceForm {
+/** Cambio del código administrativo del cajero (identifica a la persona). */
+export interface CashCashierCodeForm {
   cashierUserId: string;
-  kind: 'INCOME' | 'EGRESS';
-  prefix: string;
+  code: string;
   reason: string;
 }
 

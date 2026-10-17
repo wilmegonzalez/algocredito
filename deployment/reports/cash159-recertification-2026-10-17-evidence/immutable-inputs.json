@@ -1,0 +1,1880 @@
+[
+  {
+    "path": "database/algocredito_upgrade_064_dominican_production_readiness.sql",
+    "entrySha256": "07072c81a033e701eb61f7090feab38d2663b333b792b9616aed33bb8d48f9b2",
+    "finalSha256": "07072c81a033e701eb61f7090feab38d2663b333b792b9616aed33bb8d48f9b2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_070_business_officer_and_portfolio_transfer.sql",
+    "entrySha256": "3a21fd7c88cf45f5932f017249742de6a57e6691d2e3084add41bb4471f24b3b",
+    "finalSha256": "3a21fd7c88cf45f5932f017249742de6a57e6691d2e3084add41bb4471f24b3b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_068_work_queue_and_jobs.sql",
+    "entrySha256": "5aca028a10f4e6dd2bb7843f435be8ece80afd02c213e6de52bf4b28dced620a",
+    "finalSha256": "5aca028a10f4e6dd2bb7843f435be8ece80afd02c213e6de52bf4b28dced620a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_104_audit_section_permissions.sql",
+    "entrySha256": "b67822397831e2f43904e22ac911fdac385744c4a6a77103ea47a7b67d1d4425",
+    "finalSha256": "b67822397831e2f43904e22ac911fdac385744c4a6a77103ea47a7b67d1d4425",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_087_interest_rate_range_and_changes.sql",
+    "entrySha256": "05802a7c83b1cabfa10d45481371cbe75e803430a191c9b2492275ef3ef4dea9",
+    "finalSha256": "05802a7c83b1cabfa10d45481371cbe75e803430a191c9b2492275ef3ef4dea9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_110_definitive_plans.sql",
+    "entrySha256": "0375e40eb5ee661319f185c73e32ac416cd3b752830ab73508deef8e56e00eb4",
+    "finalSha256": "0375e40eb5ee661319f185c73e32ac416cd3b752830ab73508deef8e56e00eb4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_101_billing_payment_methods.sql",
+    "entrySha256": "6584d42305d1457e91fa4c9e562ae0f45dc156e0f72f7b79487594148473cc56",
+    "finalSha256": "6584d42305d1457e91fa4c9e562ae0f45dc156e0f72f7b79487594148473cc56",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_046_branch_audit_rls.sql",
+    "entrySha256": "770f01704dcc4454f80fea39d9d2664e8422e4b50713923c53af883ddb6f0db9",
+    "finalSha256": "770f01704dcc4454f80fea39d9d2664e8422e4b50713923c53af883ddb6f0db9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_074_internal_platform_tenant_catalog.sql",
+    "entrySha256": "a09fe4acf18c38ac271d9df350ece7c94d8d68c7c5a8454f88d501d7f542edfb",
+    "finalSha256": "a09fe4acf18c38ac271d9df350ece7c94d8d68c7c5a8454f88d501d7f542edfb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_098_clients_approval_constraint_name.sql",
+    "entrySha256": "2f8e161e3dc88af335129815589df86b7302a7f3462c90abbfd72b768c4750eb",
+    "finalSha256": "2f8e161e3dc88af335129815589df86b7302a7f3462c90abbfd72b768c4750eb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_120_accounting_core.sql",
+    "entrySha256": "e3bb3627f90bceb31a6510e1d1a527365fbd2cefc8d6a0c7af755611064bdd45",
+    "finalSha256": "e3bb3627f90bceb31a6510e1d1a527365fbd2cefc8d6a0c7af755611064bdd45",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_059_branch_currency.sql",
+    "entrySha256": "49d8600dab209a5f21b8ab7978c129fa5063a9bf69526d7248bfec43c838fc93",
+    "finalSha256": "49d8600dab209a5f21b8ab7978c129fa5063a9bf69526d7248bfec43c838fc93",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_049_cash_reconciliation.sql",
+    "entrySha256": "860cf6f78c67c2f99b78290b3d2662138645f69110ea291935260146fc583ad0",
+    "finalSha256": "860cf6f78c67c2f99b78290b3d2662138645f69110ea291935260146fc583ad0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_065_collection_branch_scope_fix.sql",
+    "entrySha256": "1d5d41aa03f2e00bc6cb8663372e7db41899b295522e56f8b323472cd71eebd9",
+    "finalSha256": "1d5d41aa03f2e00bc6cb8663372e7db41899b295522e56f8b323472cd71eebd9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_131_physical_provenance_and_leg_integrity.sql",
+    "entrySha256": "6cd13581870ebfa4c817f11253a6480c9009b14202242f0bf30fe183a05a520a",
+    "finalSha256": "6cd13581870ebfa4c817f11253a6480c9009b14202242f0bf30fe183a05a520a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_103_card_verification_and_plan_lock.sql",
+    "entrySha256": "997ed712d9d68681f6d0abef385b49301b77267c554851f9e3e3ce0e217791f3",
+    "finalSha256": "997ed712d9d68681f6d0abef385b49301b77267c554851f9e3e3ce0e217791f3",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_144_accounting_close_adoption.sql",
+    "entrySha256": "6f2d3f980276ee5f8ae2b13c699bdbec2d1e23ed7d0c78d77f5a959bf9d333e5",
+    "finalSha256": "6f2d3f980276ee5f8ae2b13c699bdbec2d1e23ed7d0c78d77f5a959bf9d333e5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_128_cash_transit_and_legacy.sql",
+    "entrySha256": "c3651964deafbbe19a58c6247048f646bdc0b35a5f01b92b1066f9a816901d65",
+    "finalSha256": "c3651964deafbbe19a58c6247048f646bdc0b35a5f01b92b1066f9a816901d65",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_065_collection_branch_scope_fix.sql",
+    "entrySha256": "6ef46df9d82cef6a19715507e8c4da3dbdceebaebed9aa6b144f0cc551067809",
+    "finalSha256": "6ef46df9d82cef6a19715507e8c4da3dbdceebaebed9aa6b144f0cc551067809",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_baseline_v158.backup.version",
+    "entrySha256": "d02a3f2daec501e6412cdc42d097fbc5872af291de64b22f59b9116abe7f5047",
+    "finalSha256": "d02a3f2daec501e6412cdc42d097fbc5872af291de64b22f59b9116abe7f5047",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_035_monthly_collection_goals.sql",
+    "entrySha256": "2ff1fb7d71040e1a2a77fd53f2cf4b0ed86a912eb0f755e4d877078eafd786b8",
+    "finalSha256": "2ff1fb7d71040e1a2a77fd53f2cf4b0ed86a912eb0f755e4d877078eafd786b8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_129_legacy_and_leg_guards.sql",
+    "entrySha256": "701f87778b2a4722e9a78980d1826f6a659eec077a3d2ba2d77a821c02a5b29a",
+    "finalSha256": "701f87778b2a4722e9a78980d1826f6a659eec077a3d2ba2d77a821c02a5b29a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_107_algoback_catalog_entitlements.sql",
+    "entrySha256": "9e1f4c389713060631ce2f32705d2046639a90e602485ec42e370e787449b5b5",
+    "finalSha256": "9e1f4c389713060631ce2f32705d2046639a90e602485ec42e370e787449b5b5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_041_branches.sql",
+    "entrySha256": "fba02ad084c63f72eb82c4a82511ea0c6b4c109df2aa9426c9c9c5d34df30fa5",
+    "finalSha256": "fba02ad084c63f72eb82c4a82511ea0c6b4c109df2aa9426c9c9c5d34df30fa5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_100_trial_plan.sql",
+    "entrySha256": "6cacaf86a66190f297a42d30af5ccc7e96d68eecf13f8a3806e07592fc3380bc",
+    "finalSha256": "6cacaf86a66190f297a42d30af5ccc7e96d68eecf13f8a3806e07592fc3380bc",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_132_operational_function.sql",
+    "entrySha256": "d07734b4da545c9f72718370f2c331702bb0e6f3faebdac75df318054f839f41",
+    "finalSha256": "d07734b4da545c9f72718370f2c331702bb0e6f3faebdac75df318054f839f41",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_061_cash_surprise_audits.sql",
+    "entrySha256": "7a5c8ec43799c9069150db2c3a3b92db1d3b53cf559e98e1b1ab7072f8cb3f6e",
+    "finalSha256": "7a5c8ec43799c9069150db2c3a3b92db1d3b53cf559e98e1b1ab7072f8cb3f6e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_064_dominican_production_readiness.sql",
+    "entrySha256": "9bf2ede2ce2062041883d5d97e933dcd93d20b5ec6e48646a8162b460f7ff749",
+    "finalSha256": "9bf2ede2ce2062041883d5d97e933dcd93d20b5ec6e48646a8162b460f7ff749",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_148_sod_controls.sql",
+    "entrySha256": "7c0d78bd761574d4a949754d6165375a0198cf06eb5a12a413a04036e73f611c",
+    "finalSha256": "7c0d78bd761574d4a949754d6165375a0198cf06eb5a12a413a04036e73f611c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_132_operational_function.sql",
+    "entrySha256": "1281afaf1b6e0077911fd897c63421e48b3e4e391849e30e91f7d31712d3b658",
+    "finalSha256": "1281afaf1b6e0077911fd897c63421e48b3e4e391849e30e91f7d31712d3b658",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_149_operational_day_serialization.sql",
+    "entrySha256": "85c35a498ac8661599eb06fb12e38236290ed640e7e16b38201adb89f1e47bb5",
+    "finalSha256": "85c35a498ac8661599eb06fb12e38236290ed640e7e16b38201adb89f1e47bb5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_052_cash_cashier_assignments.sql",
+    "entrySha256": "38db2175f2949617d69dce52fc137f9dd1f70eac384c95ffe175741a62ccf7e5",
+    "finalSha256": "38db2175f2949617d69dce52fc137f9dd1f70eac384c95ffe175741a62ccf7e5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_047_default_assignment_branch_audit.sql",
+    "entrySha256": "24f34d72e2d39bc4f5f733a661be048d24baf2207d87b6823d19efdb751182d1",
+    "finalSha256": "24f34d72e2d39bc4f5f733a661be048d24baf2207d87b6823d19efdb751182d1",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_052_cash_cashier_assignments.sql",
+    "entrySha256": "344928023770f33394924859252bcfab0886a5446e53eaca2067bbfb9f2cbfb8",
+    "finalSha256": "344928023770f33394924859252bcfab0886a5446e53eaca2067bbfb9f2cbfb8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_079_mobile_push.sql",
+    "entrySha256": "dfc6210c4cd2576d086f5beafd9a2ecbbdd1cdf1e4cc484bce7bcdda7ada0663",
+    "finalSha256": "dfc6210c4cd2576d086f5beafd9a2ecbbdd1cdf1e4cc484bce7bcdda7ada0663",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_086_dashboard_covering_indexes.sql",
+    "entrySha256": "a7ce9040d7029f87c25f117e1b045759841b878287cffda063a573c963b0f211",
+    "finalSha256": "a7ce9040d7029f87c25f117e1b045759841b878287cffda063a573c963b0f211",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_045_branch_audit_scope.sql",
+    "entrySha256": "d591970f75b4cdb772cb4c008302336010ee661bffa0c8e00312cd860210b34b",
+    "finalSha256": "d591970f75b4cdb772cb4c008302336010ee661bffa0c8e00312cd860210b34b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_027_notifications_reports.sql",
+    "entrySha256": "de98fbcd350d636417448d39ddb0da63a2a117ea2ea9145041cd3a46ef4c3ff0",
+    "finalSha256": "de98fbcd350d636417448d39ddb0da63a2a117ea2ea9145041cd3a46ef4c3ff0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_115_vault_business_day.sql",
+    "entrySha256": "b0405a2b8b8bf3bfd6e7a59cbfb7a6a12a9fc3c6203615e47fb6da0b63cc3f3f",
+    "finalSha256": "b0405a2b8b8bf3bfd6e7a59cbfb7a6a12a9fc3c6203615e47fb6da0b63cc3f3f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_036_weighted_portfolio_interest_rate.sql",
+    "entrySha256": "8ad17621fa7906d2ca20be323d999d7d70838fed6e5588ff017059b10a4c884e",
+    "finalSha256": "8ad17621fa7906d2ca20be323d999d7d70838fed6e5588ff017059b10a4c884e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_115_vault_business_day.sql",
+    "entrySha256": "a8cac19d9f1eef883fe06d1ff3c7a71b03cd7b29588c3c4347e451b87dcd421f",
+    "finalSha256": "a8cac19d9f1eef883fe06d1ff3c7a71b03cd7b29588c3c4347e451b87dcd421f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_088_payroll_progressive_scales.sql",
+    "entrySha256": "4a3911d20726735f69b15314756b00c3d4d5a98deccf0123c9d3a4439cdeafcb",
+    "finalSha256": "4a3911d20726735f69b15314756b00c3d4d5a98deccf0123c9d3a4439cdeafcb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_045_branch_audit_scope.sql",
+    "entrySha256": "17de703f945b00d6ffcac39fd7bfa767d87f78cd89ac68493b5d8f4897ce33e1",
+    "finalSha256": "17de703f945b00d6ffcac39fd7bfa767d87f78cd89ac68493b5d8f4897ce33e1",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_047_default_assignment_branch_audit.sql",
+    "entrySha256": "7798ff4c8d3ef1c3ef85d6c95f042378c01a098c80f9c75d3d4b49a21d3a9c92",
+    "finalSha256": "7798ff4c8d3ef1c3ef85d6c95f042378c01a098c80f9c75d3d4b49a21d3a9c92",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_137_algoback_annual_price_rounding.sql",
+    "entrySha256": "9fcc97c2ccd50a508192ec891828f3de66f5429c2dd3abb9cdccfdd2941f84f9",
+    "finalSha256": "9fcc97c2ccd50a508192ec891828f3de66f5429c2dd3abb9cdccfdd2941f84f9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_035_monthly_collection_goals.sql",
+    "entrySha256": "0b2eea544acae42b6ca66d1402be2d8bf6d80edd20686a6b6e37c784accbfc1b",
+    "finalSha256": "0b2eea544acae42b6ca66d1402be2d8bf6d80edd20686a6b6e37c784accbfc1b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_083_client_code.sql",
+    "entrySha256": "9dcb43e519e97fdb7ca514cf9b715be8fa5248d70db144136fa03aeaa8e361a2",
+    "finalSha256": "9dcb43e519e97fdb7ca514cf9b715be8fa5248d70db144136fa03aeaa8e361a2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_112_remove_legacy_plans.sql",
+    "entrySha256": "fe41fe1c748a297ff2127f7332e3b11e85de68f056bd82b41eb9cb0025bfd709",
+    "finalSha256": "fe41fe1c748a297ff2127f7332e3b11e85de68f056bd82b41eb9cb0025bfd709",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_087_interest_rate_range_and_changes.sql",
+    "entrySha256": "f385cd6268524034046d3eeebc43e0b20f9cde3a2aa3b522752994935f696225",
+    "finalSha256": "f385cd6268524034046d3eeebc43e0b20f9cde3a2aa3b522752994935f696225",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_076_reason_minimum_length.sql",
+    "entrySha256": "eaad3bf033572bc85ef74f43607298de7b2168c697bfb6e776532fdd451510f7",
+    "finalSha256": "eaad3bf033572bc85ef74f43607298de7b2168c697bfb6e776532fdd451510f7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_078_performance_indexes.sql",
+    "entrySha256": "fdc7b8c9421fed442a25c1794e4268b4a3bd3311952951939726160374e44a7f",
+    "finalSha256": "fdc7b8c9421fed442a25c1794e4268b4a3bd3311952951939726160374e44a7f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_157_contract_numbering.sql",
+    "entrySha256": "6db2128d1593d3243a5c6e2b3744f767a7c27f7fd977abce37e1391d6c6b7beb",
+    "finalSha256": "6db2128d1593d3243a5c6e2b3744f767a7c27f7fd977abce37e1391d6c6b7beb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_147_audit_append_only.sql",
+    "entrySha256": "c3f689471d813ba53d7a7965852385b1fef11792889188f7bf171cb710ed5411",
+    "finalSha256": "c3f689471d813ba53d7a7965852385b1fef11792889188f7bf171cb710ed5411",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_152_operational_closing_rounds.sql",
+    "entrySha256": "ccf0359ac9efc1d607cf4782342f07689957d8fdc9734d4d2a8cefb6ce68327a",
+    "finalSha256": "ccf0359ac9efc1d607cf4782342f07689957d8fdc9734d4d2a8cefb6ce68327a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_110_definitive_plans.sql",
+    "entrySha256": "e6e4af37a749c1d29ee1a0f3a2c634140d409f56d46c48187a02e43b15f9f0ff",
+    "finalSha256": "e6e4af37a749c1d29ee1a0f3a2c634140d409f56d46c48187a02e43b15f9f0ff",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_117_schema_lineage_convergence.sql",
+    "entrySha256": "f35d82700b15aa3830b63b7c370d63b40894c021ccf6b3d6bf7063fe7078cdeb",
+    "finalSha256": "f35d82700b15aa3830b63b7c370d63b40894c021ccf6b3d6bf7063fe7078cdeb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_145_internal_full_plan.sql",
+    "entrySha256": "b29d11a37576b0b7da644685e45d2a33005f9d96551b269408f44ec2f8ac499a",
+    "finalSha256": "b29d11a37576b0b7da644685e45d2a33005f9d96551b269408f44ec2f8ac499a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_004_roles_permissions.sql",
+    "entrySha256": "a379791d1fa17033600c4b74bdeb0442b901e258c023ec04816418fa4b74f6a1",
+    "finalSha256": "a379791d1fa17033600c4b74bdeb0442b901e258c023ec04816418fa4b74f6a1",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_149_operational_day_serialization.sql",
+    "entrySha256": "21700096dcc112a9013001681b88c40a192a153c8f08742a8be3d663f81a02f4",
+    "finalSha256": "21700096dcc112a9013001681b88c40a192a153c8f08742a8be3d663f81a02f4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_102_card_registration_sessions.sql",
+    "entrySha256": "05827e0d5c07fe3bc0ec9ed4816b041be689e7d1ee5d1f30a32ef6228be45a87",
+    "finalSha256": "05827e0d5c07fe3bc0ec9ed4816b041be689e7d1ee5d1f30a32ef6228be45a87",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_137_algoback_annual_price_rounding.sql",
+    "entrySha256": "edc6c43478b694d40175ccab438c0ad9ee1504dd8a3a800b9912802ac21a4244",
+    "finalSha256": "edc6c43478b694d40175ccab438c0ad9ee1504dd8a3a800b9912802ac21a4244",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_060_cash_transfers.sql",
+    "entrySha256": "9b4c389304fc7b2202aa97614708d61930ea7a449d678d6a32e41574fcb1ddf2",
+    "finalSha256": "9b4c389304fc7b2202aa97614708d61930ea7a449d678d6a32e41574fcb1ddf2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_103_card_verification_and_plan_lock.sql",
+    "entrySha256": "aefd2b42d3984668011bffff51147c70576570ece3d41ba47dc0640018f11e10",
+    "finalSha256": "aefd2b42d3984668011bffff51147c70576570ece3d41ba47dc0640018f11e10",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_024_deployment_usernames.sql",
+    "entrySha256": "c3ddfe9a169aa4376000316f9a17d0ec1ff2ce11854aa12c55f13da4088667a3",
+    "finalSha256": "c3ddfe9a169aa4376000316f9a17d0ec1ff2ce11854aa12c55f13da4088667a3",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_005_password_controls.sql",
+    "entrySha256": "f8d2f3d4e1724af8897b883d746f7f0569532e0bc62bf65fa1e8cc7ba92b4008",
+    "finalSha256": "f8d2f3d4e1724af8897b883d746f7f0569532e0bc62bf65fa1e8cc7ba92b4008",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_038_strict_monthly_goals.sql",
+    "entrySha256": "590e1ee26877ecdd82ec5e18f0e090b685320a0ec9d187ed598ce7e8f2857ba6",
+    "finalSha256": "590e1ee26877ecdd82ec5e18f0e090b685320a0ec9d187ed598ce7e8f2857ba6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_145_internal_full_plan.sql",
+    "entrySha256": "9e3e0965af678b9e5164067f403f4c8bd44b157b78edc1b58075a1c5ed29c785",
+    "finalSha256": "9e3e0965af678b9e5164067f403f4c8bd44b157b78edc1b58075a1c5ed29c785",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_150_notification_outbox_detach.sql",
+    "entrySha256": "3d9c379bb71b4747e6f6aa5e2f0029a08b06ae420fec549caf1895f4f1a062bf",
+    "finalSha256": "3d9c379bb71b4747e6f6aa5e2f0029a08b06ae420fec549caf1895f4f1a062bf",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_085_mobile_saas_subscriptions.sql",
+    "entrySha256": "758a98a165eb0a2bcc9d7caffd184a75da44534c32389ee480374443ae145d19",
+    "finalSha256": "758a98a165eb0a2bcc9d7caffd184a75da44534c32389ee480374443ae145d19",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_082_migration_checksums.sql",
+    "entrySha256": "78f331fc8bcca17b28143ff1d2e4e59cf1ea197609bf0a21a39d081441fed84e",
+    "finalSha256": "78f331fc8bcca17b28143ff1d2e4e59cf1ea197609bf0a21a39d081441fed84e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_107_algoback_catalog_entitlements.sql",
+    "entrySha256": "be1d88b4f8e452c9749e629f97578a2357e7ff98187ab746d81d2371f4e0aa2e",
+    "finalSha256": "be1d88b4f8e452c9749e629f97578a2357e7ff98187ab746d81d2371f4e0aa2e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_142_dominican_tax_layer.sql",
+    "entrySha256": "acd4208011e80bb639989013fe5b090e1e2094631ac4766d0cb263183f1d820e",
+    "finalSha256": "acd4208011e80bb639989013fe5b090e1e2094631ac4766d0cb263183f1d820e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_075_notification_retention.sql",
+    "entrySha256": "7a46e541094dba6f43c851cda402555055443574a02553697e012fd793104953",
+    "finalSha256": "7a46e541094dba6f43c851cda402555055443574a02553697e012fd793104953",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_023_documents_contracts_disbursement.sql",
+    "entrySha256": "d1eb1e0b0211ab4d4458e09e4bd143b2478a78c5fb0826e44efab2c54cc75615",
+    "finalSha256": "d1eb1e0b0211ab4d4458e09e4bd143b2478a78c5fb0826e44efab2c54cc75615",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_121_accounting_business_events.sql",
+    "entrySha256": "11b126d89a372b6c1f7f1ea688a7eb28c6614beca88e442d3703855328d5e197",
+    "finalSha256": "11b126d89a372b6c1f7f1ea688a7eb28c6614beca88e442d3703855328d5e197",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_156_commercial_sequence_start.sql",
+    "entrySha256": "40b738771b6b66e55756ade1a061c659048a6d2d56a88203542e03e7e18863ec",
+    "finalSha256": "40b738771b6b66e55756ade1a061c659048a6d2d56a88203542e03e7e18863ec",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_022_identity_clients_trial.sql",
+    "entrySha256": "8c76c799be8661b2d57e4d8ba1c23408253d6a44b2f52a56964ba99b91e29011",
+    "finalSha256": "8c76c799be8661b2d57e4d8ba1c23408253d6a44b2f52a56964ba99b91e29011",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_158_cashier_identity_global_cash_sequences.sql",
+    "entrySha256": "74521a6ef9bb3ea8bfc59aac610c026bdd065ab3983c2c2fdb609375137a9dce",
+    "finalSha256": "74521a6ef9bb3ea8bfc59aac610c026bdd065ab3983c2c2fdb609375137a9dce",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_019_role_tenant_isolation.sql",
+    "entrySha256": "bf81603d4ff13b9ace80950d21baeb0fcbd8a160fb8bd0e0972581e9a3a7f041",
+    "finalSha256": "bf81603d4ff13b9ace80950d21baeb0fcbd8a160fb8bd0e0972581e9a3a7f041",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_029_rejected_client_lifecycle.sql",
+    "entrySha256": "d1bb19d74635ebfa3ae13ecea0b3d609985e7d5c7e17104e254c6b21b7c7cc8e",
+    "finalSha256": "d1bb19d74635ebfa3ae13ecea0b3d609985e7d5c7e17104e254c6b21b7c7cc8e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_020_admin_payment_void_permission.sql",
+    "entrySha256": "5bc1eed302868a9255acc563944f75b79f591948d845060b3efb21ba93b51eb8",
+    "finalSha256": "5bc1eed302868a9255acc563944f75b79f591948d845060b3efb21ba93b51eb8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_156_commercial_sequence_start.sql",
+    "entrySha256": "a735bf968f8b19dd39d2b1f39f0db327ecad2c3d0245c38e6de3694583fab5b7",
+    "finalSha256": "a735bf968f8b19dd39d2b1f39f0db327ecad2c3d0245c38e6de3694583fab5b7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_153_payroll_bonus_tax_bases.sql",
+    "entrySha256": "8088dedee7ad8e94c716e6a2701c63919bf3d58e291e0fdb814d30bc5a81320a",
+    "finalSha256": "8088dedee7ad8e94c716e6a2701c63919bf3d58e291e0fdb814d30bc5a81320a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_032_amortization_voided_backfill.sql",
+    "entrySha256": "f25f258eff60e790b61c9cce2f269f21c37c407e58e5178786bc1d4fd9cb577f",
+    "finalSha256": "f25f258eff60e790b61c9cce2f269f21c37c407e58e5178786bc1d4fd9cb577f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_119_cash_custody_closed_terminal.sql",
+    "entrySha256": "1af9bd2b5f410a7295f782a0fc4cb11ec453308b85aff4aae3d493000e97da08",
+    "finalSha256": "1af9bd2b5f410a7295f782a0fc4cb11ec453308b85aff4aae3d493000e97da08",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_106_algoback_billing_bridge.sql",
+    "entrySha256": "4359439646e855b366817a69c5a9ea866134ae0b1d46b4c3a9bc68a95fdb4029",
+    "finalSha256": "4359439646e855b366817a69c5a9ea866134ae0b1d46b4c3a9bc68a95fdb4029",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_109_remove_legacy_web_billing.sql",
+    "entrySha256": "83d31d86be939a1a27fb9b48b7434846724d8868006ed95ea7c0d0861ee54e44",
+    "finalSha256": "83d31d86be939a1a27fb9b48b7434846724d8868006ed95ea7c0d0861ee54e44",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_130_transfer_evidence_and_coverage.sql",
+    "entrySha256": "bca2ed44e5e40ecaa360dfd098944eeb164757f22a012d4bfcb7386a50e676ae",
+    "finalSha256": "bca2ed44e5e40ecaa360dfd098944eeb164757f22a012d4bfcb7386a50e676ae",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_108_algoback_subscription_lifecycle.sql",
+    "entrySha256": "87df8360be8d814984d43415dd88dcc7eaa62640ba7f3d4fee342cd05399cbc8",
+    "finalSha256": "87df8360be8d814984d43415dd88dcc7eaa62640ba7f3d4fee342cd05399cbc8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_baseline_v158.backup.sha256",
+    "entrySha256": "5bf268da9bdd4aedc43d7e69a371d7814550f5e9ab643c88f6f7288661b7fb87",
+    "finalSha256": "5bf268da9bdd4aedc43d7e69a371d7814550f5e9ab643c88f6f7288661b7fb87",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_058_membership_multiple_roles.sql",
+    "entrySha256": "a1428d20b6f6b251eebd230325216ee8f7a9cd9562811fa03d812f80af856b54",
+    "finalSha256": "a1428d20b6f6b251eebd230325216ee8f7a9cd9562811fa03d812f80af856b54",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_051_owner_direct_cash_closure.sql",
+    "entrySha256": "2861cd01442831ea3845f5482a263bb0f4df03b499d108a3ef1deb4ab041a152",
+    "finalSha256": "2861cd01442831ea3845f5482a263bb0f4df03b499d108a3ef1deb4ab041a152",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_139_accounting_journal_periods.sql",
+    "entrySha256": "9d6aff57aaac1baabc7bc4154631ea83b1ee0f07658dc2646d87a080f24fb5d2",
+    "finalSha256": "9d6aff57aaac1baabc7bc4154631ea83b1ee0f07658dc2646d87a080f24fb5d2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_071_internal_platform_api.sql",
+    "entrySha256": "e54b9637f2e46ad0e8da69ea6bd5043daa29578b2b5c6e03afbffe34b86a7a16",
+    "finalSha256": "e54b9637f2e46ad0e8da69ea6bd5043daa29578b2b5c6e03afbffe34b86a7a16",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_036_weighted_portfolio_interest_rate.sql",
+    "entrySha256": "3fea8813772093a28d6dddb97782351fb5e65d84fbc55ba4654f6c884c2319d3",
+    "finalSha256": "3fea8813772093a28d6dddb97782351fb5e65d84fbc55ba4654f6c884c2319d3",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_049_cash_reconciliation.sql",
+    "entrySha256": "e3f1bc434f5a21e4a70afb9a077f45818ec92139f86ff1bc21d23ed7663cf1ac",
+    "finalSha256": "e3f1bc434f5a21e4a70afb9a077f45818ec92139f86ff1bc21d23ed7663cf1ac",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_095_reserved_username_algocredito.sql",
+    "entrySha256": "d7cbde03bb0ca8601672cfde72148f408ef6d6082837d5010fd86e7f0454c41f",
+    "finalSha256": "d7cbde03bb0ca8601672cfde72148f408ef6d6082837d5010fd86e7f0454c41f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_130_transfer_evidence_and_coverage.sql",
+    "entrySha256": "8ebe40eea4295164b910475e215570edc5a8a6518af8d85fc8b51c6e93ef1052",
+    "finalSha256": "8ebe40eea4295164b910475e215570edc5a8a6518af8d85fc8b51c6e93ef1052",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_105_subscription_owner_only.sql",
+    "entrySha256": "b981eb310235901a3794b43637f01e0e0bd802dc9a066eccc5cfbf5542afc6b5",
+    "finalSha256": "b981eb310235901a3794b43637f01e0e0bd802dc9a066eccc5cfbf5542afc6b5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_154_cloud_onboarding.sql",
+    "entrySha256": "01ff9dd430d263e7b33b6ecc8682d73d924afe3fb874c8508df115f942ed76ac",
+    "finalSha256": "01ff9dd430d263e7b33b6ecc8682d73d924afe3fb874c8508df115f942ed76ac",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_148_sod_controls.sql",
+    "entrySha256": "d8c5f72df2e9e867ea722b3241b001b7645473cd5f18c9ac394d798919524cd7",
+    "finalSha256": "d8c5f72df2e9e867ea722b3241b001b7645473cd5f18c9ac394d798919524cd7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_013_client_approval_mobile_collections.sql",
+    "entrySha256": "5d02d79a4aaf90c924aa85ffecb34375cffe38de471e5b66921985a729516696",
+    "finalSha256": "5d02d79a4aaf90c924aa85ffecb34375cffe38de471e5b66921985a729516696",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_097_plan_pricing_and_quotas.sql",
+    "entrySha256": "4aa6e30d1f202d5aa95657e05817e5172346fbd1eb737478ecf313843ee8909e",
+    "finalSha256": "4aa6e30d1f202d5aa95657e05817e5172346fbd1eb737478ecf313843ee8909e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_068_work_queue_and_jobs.sql",
+    "entrySha256": "5a5a1981ea925990606eaecf94a018d0acb74c16f933d01a03efd81ee65061e1",
+    "finalSha256": "5a5a1981ea925990606eaecf94a018d0acb74c16f933d01a03efd81ee65061e1",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_111_algoback_annual_price.sql",
+    "entrySha256": "247b74a1fb9f0b9a3f9007b8409528b2f8234f2cd898a004109da92f0a33b4e7",
+    "finalSha256": "247b74a1fb9f0b9a3f9007b8409528b2f8234f2cd898a004109da92f0a33b4e7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_111_algoback_annual_price.sql",
+    "entrySha256": "148beefa51343f9918816445d8b87c7d10d71808a6eca8401bfb4ef7f9400c64",
+    "finalSha256": "148beefa51343f9918816445d8b87c7d10d71808a6eca8401bfb4ef7f9400c64",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_140_loan_ledger_integration.sql",
+    "entrySha256": "ebf3de02191c57d10a12dae6d064459383104fa875a3247a35cf85c2c097d98d",
+    "finalSha256": "ebf3de02191c57d10a12dae6d064459383104fa875a3247a35cf85c2c097d98d",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_055_cashier_operational_profile.sql",
+    "entrySha256": "092d3fc27d6de72cd115987c2d6a37ca000b07ac1a180b9ff0aae1be1fa75bbb",
+    "finalSha256": "092d3fc27d6de72cd115987c2d6a37ca000b07ac1a180b9ff0aae1be1fa75bbb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_067_financial_reconciliation.sql",
+    "entrySha256": "c3f1fd2f044206ae920266a4603df92cbb6925b44462f8104c7699dad6d993a0",
+    "finalSha256": "c3f1fd2f044206ae920266a4603df92cbb6925b44462f8104c7699dad6d993a0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_061_cash_surprise_audits.sql",
+    "entrySha256": "cb86260b38ce8afdf4a9536cf61d5dfd45648d2c0f74cfd675a8b5ad5f7b2773",
+    "finalSha256": "cb86260b38ce8afdf4a9536cf61d5dfd45648d2c0f74cfd675a8b5ad5f7b2773",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_009_audit_retention.sql",
+    "entrySha256": "01e3d133373fc1209a9fcc5fe5445b3b9273b81e6a2653f75443c7bace5e146e",
+    "finalSha256": "01e3d133373fc1209a9fcc5fe5445b3b9273b81e6a2653f75443c7bace5e146e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_132_operational_function.sql",
+    "entrySha256": "9f0881cd6f0756a1e799dec0f55720f8cebcc3029882c03ae24cf5637b20fdc6",
+    "finalSha256": "9f0881cd6f0756a1e799dec0f55720f8cebcc3029882c03ae24cf5637b20fdc6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_122_accounting_period_close.sql",
+    "entrySha256": "70a5b2b3d4a2b70cf29f8cab4e01a3a5ed5108072d4f9cfeb3be3a08bb332cce",
+    "finalSha256": "70a5b2b3d4a2b70cf29f8cab4e01a3a5ed5108072d4f9cfeb3be3a08bb332cce",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_042_branch_scope_defaults.sql",
+    "entrySha256": "3f6fdaf6e1fe369f73fdf935ed4eebcfb66f6af1536a9ca596658eb321d379fe",
+    "finalSha256": "3f6fdaf6e1fe369f73fdf935ed4eebcfb66f6af1536a9ca596658eb321d379fe",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_055_cashier_operational_profile.sql",
+    "entrySha256": "49e4cfaa2af036d1dcd1672f3a33cd6e3aba37fad90315b6b1273e8148abaa0a",
+    "finalSha256": "49e4cfaa2af036d1dcd1672f3a33cd6e3aba37fad90315b6b1273e8148abaa0a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_074_internal_platform_tenant_catalog.sql",
+    "entrySha256": "d68f455e74132c431e07e5898e87096c9c89021a692e2cb96493994c26af9f41",
+    "finalSha256": "d68f455e74132c431e07e5898e87096c9c89021a692e2cb96493994c26af9f41",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_067_financial_reconciliation.sql",
+    "entrySha256": "5bbe7a108722067a90901040aab03e7b4214ebaba28d0511138de615fd7d1cb2",
+    "finalSha256": "5bbe7a108722067a90901040aab03e7b4214ebaba28d0511138de615fd7d1cb2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_057_cash_operational_limits.sql",
+    "entrySha256": "e8e296346d66a8f6e8c5f68c197e7de707674dc6f11e47a17acfbd1e861f41e9",
+    "finalSha256": "e8e296346d66a8f6e8c5f68c197e7de707674dc6f11e47a17acfbd1e861f41e9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_148_sod_controls.sql",
+    "entrySha256": "469d527990c2669df4fd2be9588ca367fc8a596c89d42cd930dcbfa96f477b59",
+    "finalSha256": "469d527990c2669df4fd2be9588ca367fc8a596c89d42cd930dcbfa96f477b59",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_048_payment_methods.sql",
+    "entrySha256": "beaec2aff6a446dba6e174edce92c29a0c8221f4a097255094b4c518a6f52470",
+    "finalSha256": "beaec2aff6a446dba6e174edce92c29a0c8221f4a097255094b4c518a6f52470",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_082_migration_checksums.sql",
+    "entrySha256": "876c91d56587a7ea30df5ab93ea25bf7cb58917666ddc4af358665eac58c996e",
+    "finalSha256": "876c91d56587a7ea30df5ab93ea25bf7cb58917666ddc4af358665eac58c996e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_120_accounting_core.sql",
+    "entrySha256": "03f7bdc5cdbf364122164b2914186e9c487f2cff886e87acb164a2062c9db1db",
+    "finalSha256": "03f7bdc5cdbf364122164b2914186e9c487f2cff886e87acb164a2062c9db1db",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_059_branch_currency.sql",
+    "entrySha256": "791df1d1982efbeee9f3fb9390db9679ba3fa51b075d002cefc4108a8c2c8630",
+    "finalSha256": "791df1d1982efbeee9f3fb9390db9679ba3fa51b075d002cefc4108a8c2c8630",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_094_starter_plan_matches_trial.sql",
+    "entrySha256": "8f4d7e5cfd2dcb6b4152c47faa5660a5f5befd978a5ff3b03632102515ac15de",
+    "finalSha256": "8f4d7e5cfd2dcb6b4152c47faa5660a5f5befd978a5ff3b03632102515ac15de",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_142_dominican_tax_layer.sql",
+    "entrySha256": "a34793302156edf88c76341c478101257de6e53a18743271fc75828092971892",
+    "finalSha256": "a34793302156edf88c76341c478101257de6e53a18743271fc75828092971892",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_014_reusable_access_schedules.sql",
+    "entrySha256": "d98a038388db7e34dfcbd28a8e6fe5bdc0116e306d588c64e586951385f256fc",
+    "finalSha256": "d98a038388db7e34dfcbd28a8e6fe5bdc0116e306d588c64e586951385f256fc",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_015_payment_dates_and_receipts.sql",
+    "entrySha256": "962234cd40d330182a6fb6f69dc83b04789127ff5543d7692b1a79cdf95df225",
+    "finalSha256": "962234cd40d330182a6fb6f69dc83b04789127ff5543d7692b1a79cdf95df225",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_119_cash_custody_closed_terminal.sql",
+    "entrySha256": "c4b50873a07470ccaf1e93ccb47dae6f3a90c9af6735e9f856536c384c304d10",
+    "finalSha256": "c4b50873a07470ccaf1e93ccb47dae6f3a90c9af6735e9f856536c384c304d10",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_037_collection_goal_attribution.sql",
+    "entrySha256": "1aedc3fe16f23b7cabbe70487f17ace5c34680cc190bec7e993a62c97847c44f",
+    "finalSha256": "1aedc3fe16f23b7cabbe70487f17ace5c34680cc190bec7e993a62c97847c44f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_098_clients_approval_constraint_name.sql",
+    "entrySha256": "192953f0320689c5cd6b5697ad5220f81a72c7a8c6c757f20cc288d897851ba8",
+    "finalSha256": "192953f0320689c5cd6b5697ad5220f81a72c7a8c6c757f20cc288d897851ba8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_157_contract_numbering.sql",
+    "entrySha256": "0b1c881ce475c01ab8460cb3cc82c8dd5402cde167dbd5edfca921d57efdb390",
+    "finalSha256": "0b1c881ce475c01ab8460cb3cc82c8dd5402cde167dbd5edfca921d57efdb390",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_041_branches.sql",
+    "entrySha256": "c6d502b78c34a326169c5868686c646049615ec25e990f4b0bdce87a01b24a1a",
+    "finalSha256": "c6d502b78c34a326169c5868686c646049615ec25e990f4b0bdce87a01b24a1a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_038_strict_monthly_goals.sql",
+    "entrySha256": "62f64a2d025e535fa63845c27ff7a66e4eecdce727701887f966a7fe81825a62",
+    "finalSha256": "62f64a2d025e535fa63845c27ff7a66e4eecdce727701887f966a7fe81825a62",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_024_deployment_usernames.sql",
+    "entrySha256": "2936cd77f8e8e41f10b66a37f0e1edf95d85a0b4afe564a7ab55abd95224588a",
+    "finalSha256": "2936cd77f8e8e41f10b66a37f0e1edf95d85a0b4afe564a7ab55abd95224588a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_133_tenant_identity_declaration.sql",
+    "entrySha256": "e79f260ef5afb2415f11f82f75750995f620c218e1a990169d3052a41cb379ea",
+    "finalSha256": "e79f260ef5afb2415f11f82f75750995f620c218e1a990169d3052a41cb379ea",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_147_audit_append_only.sql",
+    "entrySha256": "858c7bd26e034da3738953d7c1f4183d3789b7962ac0c2be3884e8a280da2bed",
+    "finalSha256": "858c7bd26e034da3738953d7c1f4183d3789b7962ac0c2be3884e8a280da2bed",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_145_internal_full_plan.sql",
+    "entrySha256": "10af5b5e96f038e4fa54fd873d3f6af24ad10ab3e84988f98afa4ce0841bd239",
+    "finalSha256": "10af5b5e96f038e4fa54fd873d3f6af24ad10ab3e84988f98afa4ce0841bd239",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_016_dpop_bound_sessions.sql",
+    "entrySha256": "372cbd12ac63600949d6e4b03430eb4b15fe76f385f1699d6eb663c7de4fae50",
+    "finalSha256": "372cbd12ac63600949d6e4b03430eb4b15fe76f385f1699d6eb663c7de4fae50",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_133_tenant_identity_declaration.sql",
+    "entrySha256": "d883716ff431a40b13341f6c1a555141ff102655945378fe362856480b7202e6",
+    "finalSha256": "d883716ff431a40b13341f6c1a555141ff102655945378fe362856480b7202e6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_041_branches.sql",
+    "entrySha256": "d13df86eea9030c00a1aa893620de2fa30ea888e4bcb7d04a6f51c66c3337810",
+    "finalSha256": "d13df86eea9030c00a1aa893620de2fa30ea888e4bcb7d04a6f51c66c3337810",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_044_default_branch_for_new_tenants_and_users.sql",
+    "entrySha256": "e610703f7ae124f2a892172a6a011998e4708527d85a67d8c67ad49c9e110e19",
+    "finalSha256": "e610703f7ae124f2a892172a6a011998e4708527d85a67d8c67ad49c9e110e19",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_095_reserved_username_algocredito.sql",
+    "entrySha256": "14b643da27d19998f20d009b860733c490642aba67f0b2e316ef0da693c276de",
+    "finalSha256": "14b643da27d19998f20d009b860733c490642aba67f0b2e316ef0da693c276de",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_131_physical_provenance_and_leg_integrity.sql",
+    "entrySha256": "62e2b1112a7f0175902ec60bbb80fc81fb5b9bd5e9a78745b20cff818a041793",
+    "finalSha256": "62e2b1112a7f0175902ec60bbb80fc81fb5b9bd5e9a78745b20cff818a041793",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_075_notification_retention.sql",
+    "entrySha256": "aa09391d7ffcf3f68251854e14eeec6398803e84832f136deb487573522534fb",
+    "finalSha256": "aa09391d7ffcf3f68251854e14eeec6398803e84832f136deb487573522534fb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_008_profile_company_policies.sql",
+    "entrySha256": "753433e717fcbf2e6097cdaab44deedecc028d1d8e51077e7ac50140724a79c7",
+    "finalSha256": "753433e717fcbf2e6097cdaab44deedecc028d1d8e51077e7ac50140724a79c7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_002.sql",
+    "entrySha256": "f2e8cc48f8ccdd2dfb3217e9d7fdf026483fe653d87a50edda14b23c26388d6f",
+    "finalSha256": "f2e8cc48f8ccdd2dfb3217e9d7fdf026483fe653d87a50edda14b23c26388d6f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_040_named_geolocation_records.sql",
+    "entrySha256": "b2238ac8da4e1ada8c9706b83efa2e72006f517fa18408ea33ea1d224b591879",
+    "finalSha256": "b2238ac8da4e1ada8c9706b83efa2e72006f517fa18408ea33ea1d224b591879",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_108_algoback_subscription_lifecycle.sql",
+    "entrySha256": "2934568a5de2660e30f9117fea89e1b77deb0eaf64b12bc00a2979d919b83fe9",
+    "finalSha256": "2934568a5de2660e30f9117fea89e1b77deb0eaf64b12bc00a2979d919b83fe9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_031_amortization_schedule_views.sql",
+    "entrySha256": "d7b6f51ab8539d192648ea88919dfa65b8ca64bb4953ff64cb5b9ef4ffac81b6",
+    "finalSha256": "d7b6f51ab8539d192648ea88919dfa65b8ca64bb4953ff64cb5b9ef4ffac81b6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_157_contract_numbering.sql",
+    "entrySha256": "9193c5bf298dc09c9f9537b142ee61b09d694cb77e32b5a03ca3a250f398b117",
+    "finalSha256": "9193c5bf298dc09c9f9537b142ee61b09d694cb77e32b5a03ca3a250f398b117",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_126_cashier_assignment_terminal.sql",
+    "entrySha256": "610eac14000691fb91735424e58474681898d32ce843b63b387492f27373b5a0",
+    "finalSha256": "610eac14000691fb91735424e58474681898d32ce843b63b387492f27373b5a0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_038_strict_monthly_goals.sql",
+    "entrySha256": "85fdbefe43195645f6c248061b053f8a5f35d3738279a911b90edf2bbd6b9979",
+    "finalSha256": "85fdbefe43195645f6c248061b053f8a5f35d3738279a911b90edf2bbd6b9979",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_092_geolocation_session_retention.sql",
+    "entrySha256": "bd82235860df18590278f2072e8f5afcc64a4d110106502c85b541d25617526b",
+    "finalSha256": "bd82235860df18590278f2072e8f5afcc64a4d110106502c85b541d25617526b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_128_cash_transit_and_legacy.sql",
+    "entrySha256": "f76e3e8b7101bd7973f9afa59ed0c0e7ad057eb81a4b856998e55f32661390ba",
+    "finalSha256": "f76e3e8b7101bd7973f9afa59ed0c0e7ad057eb81a4b856998e55f32661390ba",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_151_notification_prune_push_safe.sql",
+    "entrySha256": "52ac72208b1ec22e1fbe21286dfb515188f32b78d17aa587cd8613ec3104e3db",
+    "finalSha256": "52ac72208b1ec22e1fbe21286dfb515188f32b78d17aa587cd8613ec3104e3db",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_006_principal_prepayments.sql",
+    "entrySha256": "4933337103439f6005d79329872991f1f01b5c0aa5e4c6e460858b61b3d20a5d",
+    "finalSha256": "4933337103439f6005d79329872991f1f01b5c0aa5e4c6e460858b61b3d20a5d",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_135_rls_initplan_and_index_hygiene.sql",
+    "entrySha256": "9a90eb3b5ec8d42a2f0b46e3e466faee270fa69a209863de2383075ce3822c06",
+    "finalSha256": "9a90eb3b5ec8d42a2f0b46e3e466faee270fa69a209863de2383075ce3822c06",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_037_collection_goal_attribution.sql",
+    "entrySha256": "fc7a03702e72f7c0f3edf8995d4158b3199ba2b06655f469ac82c4697d40325f",
+    "finalSha256": "fc7a03702e72f7c0f3edf8995d4158b3199ba2b06655f469ac82c4697d40325f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_113_cash_ledger_immutability.sql",
+    "entrySha256": "573bd031e95829039eaf0fce73a65c99af943d15625e8023996fef5215c218d9",
+    "finalSha256": "573bd031e95829039eaf0fce73a65c99af943d15625e8023996fef5215c218d9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_037_collection_goal_attribution.sql",
+    "entrySha256": "4a12d004b3d126cd0cdfbccd1e14bc0c7c7d088728de4de1931410c490ee4a7c",
+    "finalSha256": "4a12d004b3d126cd0cdfbccd1e14bc0c7c7d088728de4de1931410c490ee4a7c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_089_late_fee_collection.sql",
+    "entrySha256": "96fad2c066ff48e4ed67f07a52b0ca8619f56f160aeb4f636b4bb0e4014c2d5b",
+    "finalSha256": "96fad2c066ff48e4ed67f07a52b0ca8619f56f160aeb4f636b4bb0e4014c2d5b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_101_billing_payment_methods.sql",
+    "entrySha256": "11e0b6d0386ebfe9afcd66a2b0d6c19a28c97f46568c6c8ee57c99574c0b20a0",
+    "finalSha256": "11e0b6d0386ebfe9afcd66a2b0d6c19a28c97f46568c6c8ee57c99574c0b20a0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_138_accounting_chart_profile.sql",
+    "entrySha256": "ba1b83d02964c512e3eee9f4b473680f5b5b8ac085320a88b71c2b0c6d6b7301",
+    "finalSha256": "ba1b83d02964c512e3eee9f4b473680f5b5b8ac085320a88b71c2b0c6d6b7301",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_093_trial_plan_limits.sql",
+    "entrySha256": "003572bd72628fec12d2e60124aa503529722630a6f92a4314ca1e0fe041f238",
+    "finalSha256": "003572bd72628fec12d2e60124aa503529722630a6f92a4314ca1e0fe041f238",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_060_cash_transfers.sql",
+    "entrySha256": "88e70aaff9fd43c5faf98aa3e2dc00bd252ed3425f66fd1aa3cba1bda8807e92",
+    "finalSha256": "88e70aaff9fd43c5faf98aa3e2dc00bd252ed3425f66fd1aa3cba1bda8807e92",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_149_operational_day_serialization.sql",
+    "entrySha256": "2a4f37e29db9847a47f0eb7342f180ab474b3fdd56f6c166650e7ebdcf2ddd58",
+    "finalSha256": "2a4f37e29db9847a47f0eb7342f180ab474b3fdd56f6c166650e7ebdcf2ddd58",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_091_document_signature_lifecycle.sql",
+    "entrySha256": "0273545c1bc282e02066f1bb3add98b914ae2ab46488364c5ad968afa4e9b04b",
+    "finalSha256": "0273545c1bc282e02066f1bb3add98b914ae2ab46488364c5ad968afa4e9b04b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_011_session_policies.sql",
+    "entrySha256": "85dad5f335796f18f216b9a1bd7c5381e0f669d13b6bd65daa5a76642600155f",
+    "finalSha256": "85dad5f335796f18f216b9a1bd7c5381e0f669d13b6bd65daa5a76642600155f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_033_portfolio_aging.sql",
+    "entrySha256": "e4ffba9204e73b9c67204bbe8cd4df212cae87cc08864ddf8b2e95504c511f74",
+    "finalSha256": "e4ffba9204e73b9c67204bbe8cd4df212cae87cc08864ddf8b2e95504c511f74",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_141_operational_accounting.sql",
+    "entrySha256": "e672c4359aee3169ab19e431eefbdf75e826969e5759a0468b212d0dfa6ba39d",
+    "finalSha256": "e672c4359aee3169ab19e431eefbdf75e826969e5759a0468b212d0dfa6ba39d",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_126_cashier_assignment_terminal.sql",
+    "entrySha256": "7eb596aac327a21978ace4e841c305ac59fb89edda38950bbd0c4098c006db08",
+    "finalSha256": "7eb596aac327a21978ace4e841c305ac59fb89edda38950bbd0c4098c006db08",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_028_central_tenant_policies.sql",
+    "entrySha256": "5ef5d042606bbcfbda6cb5f3695f73028f6c4ea18c7cf27c3771d9188e4cd97e",
+    "finalSha256": "5ef5d042606bbcfbda6cb5f3695f73028f6c4ea18c7cf27c3771d9188e4cd97e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_126_cashier_assignment_terminal.sql",
+    "entrySha256": "8068709be210d25bdfbab654e53b5807c4d307aca4113ecc4c5fc5edc5d86485",
+    "finalSha256": "8068709be210d25bdfbab654e53b5807c4d307aca4113ecc4c5fc5edc5d86485",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_084_employees_payroll.sql",
+    "entrySha256": "5ae545e9ee0e3472c8397814d77d73066c19c19d55b62f2fc76d15ced2bdc6f5",
+    "finalSha256": "5ae545e9ee0e3472c8397814d77d73066c19c19d55b62f2fc76d15ced2bdc6f5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_154_cloud_onboarding.sql",
+    "entrySha256": "d85783880ebc60cbedf7a55bc4f677c3b6d8b50a2a36d5e71aa7eeaeb2dd9bf7",
+    "finalSha256": "d85783880ebc60cbedf7a55bc4f677c3b6d8b50a2a36d5e71aa7eeaeb2dd9bf7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_125_cashier_assignment_lifecycle.sql",
+    "entrySha256": "d9442dd4106aba4afce7c1292bf2fe3b41d5ab7bb43752825ead9adf488107af",
+    "finalSha256": "d9442dd4106aba4afce7c1292bf2fe3b41d5ab7bb43752825ead9adf488107af",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_124_accounting_audit_fixes.sql",
+    "entrySha256": "cf04d909af4be8f5f3dac1e5ab9a2e45c4d82ac5576fad4a0dafd7576f27962f",
+    "finalSha256": "cf04d909af4be8f5f3dac1e5ab9a2e45c4d82ac5576fad4a0dafd7576f27962f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_135_rls_initplan_and_index_hygiene.sql",
+    "entrySha256": "d4be59509ab5f6bce692ed64c5fdd4c610c8faa42705501dca390e06a7f61dd5",
+    "finalSha256": "d4be59509ab5f6bce692ed64c5fdd4c610c8faa42705501dca390e06a7f61dd5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_003_security.sql",
+    "entrySha256": "5183f0dce509275582bbe66f17dc53193162f4a67df1114b397251dd278a5c98",
+    "finalSha256": "5183f0dce509275582bbe66f17dc53193162f4a67df1114b397251dd278a5c98",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_063_accounting_integration.sql",
+    "entrySha256": "3808fee718390593c42534a6de26f13e441fcf45ab74e97f206cfb2a8af85638",
+    "finalSha256": "3808fee718390593c42534a6de26f13e441fcf45ab74e97f206cfb2a8af85638",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_baseline_v158.backup",
+    "entrySha256": "ee804acbce2c64df46362de01cfb544356f69064bd959f559d78447098862990",
+    "finalSha256": "ee804acbce2c64df46362de01cfb544356f69064bd959f559d78447098862990",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_147_audit_append_only.sql",
+    "entrySha256": "d8b5686f133b856e0eb4fee36889b14b6bbef8b109820ff05c17d7a5d46331b5",
+    "finalSha256": "d8b5686f133b856e0eb4fee36889b14b6bbef8b109820ff05c17d7a5d46331b5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_040_named_geolocation_records.sql",
+    "entrySha256": "aa0d3417fef79e97e5619dc0a4af7612f3d64ea41b904cba23804e2cea6986fc",
+    "finalSha256": "aa0d3417fef79e97e5619dc0a4af7612f3d64ea41b904cba23804e2cea6986fc",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_096_plan_modules.sql",
+    "entrySha256": "4301c82a34b349b12f2b058dfc61da5896091896bfdab313e5cc9b7341dd44d0",
+    "finalSha256": "4301c82a34b349b12f2b058dfc61da5896091896bfdab313e5cc9b7341dd44d0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_125_cashier_assignment_lifecycle.sql",
+    "entrySha256": "ff9bdc56019520d71758d2ad3824a32b0ae4af8eb61bbcaf23d682c7f4bda7d2",
+    "finalSha256": "ff9bdc56019520d71758d2ad3824a32b0ae4af8eb61bbcaf23d682c7f4bda7d2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_112_remove_legacy_plans.sql",
+    "entrySha256": "fcd8751622f3c578f93f44228708636739f953eab1fec72531e03466276841a4",
+    "finalSha256": "fcd8751622f3c578f93f44228708636739f953eab1fec72531e03466276841a4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_081_reason_minimum_cash.sql",
+    "entrySha256": "5988d91fe8f3817093327924d14d70e16e1e315ffd8ee5f17a57107332b94898",
+    "finalSha256": "5988d91fe8f3817093327924d14d70e16e1e315ffd8ee5f17a57107332b94898",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_021_totp_mfa.sql",
+    "entrySha256": "926a09dfc608c1258b4673d4a6497e2bad852138c8c68c727999aad57468d799",
+    "finalSha256": "926a09dfc608c1258b4673d4a6497e2bad852138c8c68c727999aad57468d799",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_102_card_registration_sessions.sql",
+    "entrySha256": "8a3eaca180a8f07a38808470975c34ca67771ac7f688f8eaf075658e313359ba",
+    "finalSha256": "8a3eaca180a8f07a38808470975c34ca67771ac7f688f8eaf075658e313359ba",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_042_branch_scope_defaults.sql",
+    "entrySha256": "2127fc685deb07994795c910571de2f7a3a64aa86338fc8bc176e0360ada9142",
+    "finalSha256": "2127fc685deb07994795c910571de2f7a3a64aa86338fc8bc176e0360ada9142",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_151_notification_prune_push_safe.sql",
+    "entrySha256": "8fcde29168d8243feae6cbecb59dd3090509bfd0473fbf52ab25060ee751ff47",
+    "finalSha256": "8fcde29168d8243feae6cbecb59dd3090509bfd0473fbf52ab25060ee751ff47",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_146_passkeys.sql",
+    "entrySha256": "37b27e215c1425cf9827a8494d136dfe321606ec6c1b74bccbc292612b2ba5ac",
+    "finalSha256": "37b27e215c1425cf9827a8494d136dfe321606ec6c1b74bccbc292612b2ba5ac",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_155_commercial_numbering.sql",
+    "entrySha256": "1b8d12316d7b7794c571fd4fa07fbbff10974b3df2fc3dbd6a9ea32b86ff8074",
+    "finalSha256": "1b8d12316d7b7794c571fd4fa07fbbff10974b3df2fc3dbd6a9ea32b86ff8074",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_063_accounting_integration.sql",
+    "entrySha256": "ecbf9ed0027d70aa0eba4026230ef3f5131a57611a4089dfbee5a80372cc45f5",
+    "finalSha256": "ecbf9ed0027d70aa0eba4026230ef3f5131a57611a4089dfbee5a80372cc45f5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_043_branch_request_rls.sql",
+    "entrySha256": "1055ef1c775f419f0c4cbbee5e12eecbca4924e571d62276136bc869cb839c0f",
+    "finalSha256": "1055ef1c775f419f0c4cbbee5e12eecbca4924e571d62276136bc869cb839c0f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_124_accounting_audit_fixes.sql",
+    "entrySha256": "8207f5031781121089840971738b0e0d575f18b151de980bc2a17212f7fc40c1",
+    "finalSha256": "8207f5031781121089840971738b0e0d575f18b151de980bc2a17212f7fc40c1",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_025_workflows_documents_search.sql",
+    "entrySha256": "6a96746af67400b853262f9652acba441ed1394acf962de25da6dae6af952f18",
+    "finalSha256": "6a96746af67400b853262f9652acba441ed1394acf962de25da6dae6af952f18",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_117_schema_lineage_convergence.sql",
+    "entrySha256": "21e87545fc7000eb53b52af227b7a25b2465779677eb0a04f4d1793926f44968",
+    "finalSha256": "21e87545fc7000eb53b52af227b7a25b2465779677eb0a04f4d1793926f44968",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_152_operational_closing_rounds.sql",
+    "entrySha256": "e7365a0cea37915ba5498b1d8956f81e30a97970ed822da45146ccac018ad248",
+    "finalSha256": "e7365a0cea37915ba5498b1d8956f81e30a97970ed822da45146ccac018ad248",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_091_document_signature_lifecycle.sql",
+    "entrySha256": "bb12dbd3c996184a820cfc369e1e8f4ae0b7d317fc601f17ce267a55bea20b07",
+    "finalSha256": "bb12dbd3c996184a820cfc369e1e8f4ae0b7d317fc601f17ce267a55bea20b07",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_039_secure_geolocation_foundation.sql",
+    "entrySha256": "fe3199424deaaf159e20e7bb1f1c0b2b4df33af257f7ad4a444a102070101783",
+    "finalSha256": "fe3199424deaaf159e20e7bb1f1c0b2b4df33af257f7ad4a444a102070101783",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_111_algoback_annual_price.sql",
+    "entrySha256": "aea8572ef4fe2f74491508662d3c307e334ce1b4910ebfe3e7ded197331be0de",
+    "finalSha256": "aea8572ef4fe2f74491508662d3c307e334ce1b4910ebfe3e7ded197331be0de",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_029_rejected_client_lifecycle.sql",
+    "entrySha256": "a8c1d6854c220f0f840e338c7a73058ec54257d706aac940abc97632ed9300be",
+    "finalSha256": "a8c1d6854c220f0f840e338c7a73058ec54257d706aac940abc97632ed9300be",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_156_commercial_sequence_start.sql",
+    "entrySha256": "17a1cc5998d32be96d59fbe163afd42faa891e2e313677ea1df47e588d10d90f",
+    "finalSha256": "17a1cc5998d32be96d59fbe163afd42faa891e2e313677ea1df47e588d10d90f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_154_cloud_onboarding.sql",
+    "entrySha256": "061d771322c5d7cc559156b6d859630f5b4ee008acea0fa1a19077b2b29aa167",
+    "finalSha256": "061d771322c5d7cc559156b6d859630f5b4ee008acea0fa1a19077b2b29aa167",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_143_financial_reporting.sql",
+    "entrySha256": "e44bd9ed8dbd1ffdb0e835f2e727207f03b6f4e2a1e49bb7d44f8b230cff470f",
+    "finalSha256": "e44bd9ed8dbd1ffdb0e835f2e727207f03b6f4e2a1e49bb7d44f8b230cff470f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_134_cash_sod.sql",
+    "entrySha256": "fb22194f67278d3fad517a7d4c2157cb5903baa72d2db75736af178387cdf843",
+    "finalSha256": "fb22194f67278d3fad517a7d4c2157cb5903baa72d2db75736af178387cdf843",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_109_remove_legacy_web_billing.sql",
+    "entrySha256": "423445794702cc92163544c488cd2cd8d86a169e12058c63bffa52f1ab2bdb03",
+    "finalSha256": "423445794702cc92163544c488cd2cd8d86a169e12058c63bffa52f1ab2bdb03",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_072_mobile_client_sessions.sql",
+    "entrySha256": "7021e77551bd6bc41092c6a689169cff88df8e2393c9c92c940e9ea39581f4d0",
+    "finalSha256": "7021e77551bd6bc41092c6a689169cff88df8e2393c9c92c940e9ea39581f4d0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_141_operational_accounting.sql",
+    "entrySha256": "88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24",
+    "finalSha256": "88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_007_audit_center.sql",
+    "entrySha256": "ee840e930deaf13b43afd58d1951809467d0a43cdb037eab27b64d34f558b532",
+    "finalSha256": "ee840e930deaf13b43afd58d1951809467d0a43cdb037eab27b64d34f558b532",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_151_notification_prune_push_safe.sql",
+    "entrySha256": "04d80259af61bd79914a1e74df64126144cebf91129426e491ef1eacafcd1d42",
+    "finalSha256": "04d80259af61bd79914a1e74df64126144cebf91129426e491ef1eacafcd1d42",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_150_notification_outbox_detach.sql",
+    "entrySha256": "473dffb94e5bc80b802f23bc8012500894b4b75bf19bf36efee27e4338d37b6b",
+    "finalSha256": "473dffb94e5bc80b802f23bc8012500894b4b75bf19bf36efee27e4338d37b6b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_092_geolocation_session_retention.sql",
+    "entrySha256": "c75c48764f37db6f2de93f3a96eb81dd9ae5e835972f8ebd71fe85c13ae965c3",
+    "finalSha256": "c75c48764f37db6f2de93f3a96eb81dd9ae5e835972f8ebd71fe85c13ae965c3",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_096_plan_modules.sql",
+    "entrySha256": "ea172056ac9e132990adcf996e462c74e7c3a43c81673c801a2cf2ce4e36da6e",
+    "finalSha256": "ea172056ac9e132990adcf996e462c74e7c3a43c81673c801a2cf2ce4e36da6e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_043_branch_request_rls.sql",
+    "entrySha256": "eaaaf6c4059f21ee85d49df0345d33f29e3a356f5b9136a934c8429a054bae82",
+    "finalSha256": "eaaaf6c4059f21ee85d49df0345d33f29e3a356f5b9136a934c8429a054bae82",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_051_owner_direct_cash_closure.sql",
+    "entrySha256": "82f5b552484e7415161cee5f7578892041b52d79928b8de147186fc248d19235",
+    "finalSha256": "82f5b552484e7415161cee5f7578892041b52d79928b8de147186fc248d19235",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_058_membership_multiple_roles.sql",
+    "entrySha256": "1791a92c55a134bacb083781d109da00c20f42a1a512118107e7d10d317ca88a",
+    "finalSha256": "1791a92c55a134bacb083781d109da00c20f42a1a512118107e7d10d317ca88a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_134_cash_sod.sql",
+    "entrySha256": "f94d9fb1c19d5c235198c0915944dc743bd4b96c474815575e10aeeabd054abf",
+    "finalSha256": "f94d9fb1c19d5c235198c0915944dc743bd4b96c474815575e10aeeabd054abf",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_034_portfolio_segmentation_assignments.sql",
+    "entrySha256": "7465bf9955c77adeaecc90e74f5a84066bbe677d76337c874414245ea9090001",
+    "finalSha256": "7465bf9955c77adeaecc90e74f5a84066bbe677d76337c874414245ea9090001",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_070_business_officer_and_portfolio_transfer.sql",
+    "entrySha256": "70e21e7499621d24bb6a9ff9b32de36a1bb9d313b6210c12a04509f1218a6697",
+    "finalSha256": "70e21e7499621d24bb6a9ff9b32de36a1bb9d313b6210c12a04509f1218a6697",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_071_internal_platform_api.sql",
+    "entrySha256": "a35db0d3c8e12fee7cf8f9d2c321b97967599eba701929e7cdf4915d7ea9d1f4",
+    "finalSha256": "a35db0d3c8e12fee7cf8f9d2c321b97967599eba701929e7cdf4915d7ea9d1f4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_138_accounting_chart_profile.sql",
+    "entrySha256": "8cf16082f5dd53482d528e7365f2843b99dbd2a1c63d75769bc0b5bddca0cc4f",
+    "finalSha256": "8cf16082f5dd53482d528e7365f2843b99dbd2a1c63d75769bc0b5bddca0cc4f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_080_listing_indexes.sql",
+    "entrySha256": "a404b09dc0718e5220c724f35d7d968d53df0f166d2add589531034fa25bbc11",
+    "finalSha256": "a404b09dc0718e5220c724f35d7d968d53df0f166d2add589531034fa25bbc11",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_125_cashier_assignment_lifecycle.sql",
+    "entrySha256": "901e11d07c2b3dd585b87d96f3b685d5f423e516263825e430057da5f29ac152",
+    "finalSha256": "901e11d07c2b3dd585b87d96f3b685d5f423e516263825e430057da5f29ac152",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_086_dashboard_covering_indexes.sql",
+    "entrySha256": "905c1296e8b6f91ce11d980e5e7a32864ff2186e4fe9b9c4676b2a4130d9cc9f",
+    "finalSha256": "905c1296e8b6f91ce11d980e5e7a32864ff2186e4fe9b9c4676b2a4130d9cc9f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_099_plan_branch_limit.sql",
+    "entrySha256": "4b641c015582479289f749d014fe2c97c3ed000463749545ad7b66f0065f0980",
+    "finalSha256": "4b641c015582479289f749d014fe2c97c3ed000463749545ad7b66f0065f0980",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_069_performance_indexes.sql",
+    "entrySha256": "c631ec22c14cc454bc6b4a96dc19db3f4e0544d1aeeba2d977e077e25a767c21",
+    "finalSha256": "c631ec22c14cc454bc6b4a96dc19db3f4e0544d1aeeba2d977e077e25a767c21",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_050_cash_evidence_files.sql",
+    "entrySha256": "d6e839c218d31428c87e502f243e866e4f24373f0ad3d053c0f4252654fe2e13",
+    "finalSha256": "d6e839c218d31428c87e502f243e866e4f24373f0ad3d053c0f4252654fe2e13",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_088_payroll_progressive_scales.sql",
+    "entrySha256": "0ebf97672e80f539a152a34fcf2ed0f7934158d8d07d78eb5b096dce05f8aca5",
+    "finalSha256": "0ebf97672e80f539a152a34fcf2ed0f7934158d8d07d78eb5b096dce05f8aca5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_113_cash_ledger_immutability.sql",
+    "entrySha256": "549c9945fac6ebeb8cbae81ac7274ef56a59411e717f55c6a1be40fa2a4b03c0",
+    "finalSha256": "549c9945fac6ebeb8cbae81ac7274ef56a59411e717f55c6a1be40fa2a4b03c0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_077_tenant_entity_type.sql",
+    "entrySha256": "2b1367602f4cd871576e183274c611c5a55585a9cb5caffc0f36c46a89216d60",
+    "finalSha256": "2b1367602f4cd871576e183274c611c5a55585a9cb5caffc0f36c46a89216d60",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_110_definitive_plans.sql",
+    "entrySha256": "3f15d0a08f8409f0f4c510eed1cbadd2e43ffe55c62538fa1234dc2b99390016",
+    "finalSha256": "3f15d0a08f8409f0f4c510eed1cbadd2e43ffe55c62538fa1234dc2b99390016",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_146_passkeys.sql",
+    "entrySha256": "732b03bf99dbb3c628a179b94efb5cf0983558a99068d18f94b03537cd5bb71d",
+    "finalSha256": "732b03bf99dbb3c628a179b94efb5cf0983558a99068d18f94b03537cd5bb71d",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_146_passkeys.sql",
+    "entrySha256": "8e4711c7abcc843e25ac2e2ccb46a051dce382f2e98f825dcb0abdf6faf5b7e0",
+    "finalSha256": "8e4711c7abcc843e25ac2e2ccb46a051dce382f2e98f825dcb0abdf6faf5b7e0",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_106_algoback_billing_bridge.sql",
+    "entrySha256": "de54abd19c88c340a8948f5dd2725cc369faba80767596ba2f33ebb2ac4fc846",
+    "finalSha256": "de54abd19c88c340a8948f5dd2725cc369faba80767596ba2f33ebb2ac4fc846",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_081_reason_minimum_cash.sql",
+    "entrySha256": "aff4517d2bd5f3ebf074933bc8f72a2390c22fdc8c9420190adc8ee242d78f64",
+    "finalSha256": "aff4517d2bd5f3ebf074933bc8f72a2390c22fdc8c9420190adc8ee242d78f64",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_112_remove_legacy_plans.sql",
+    "entrySha256": "203acd4ca86312f8472133c983afff13669ccd52d2dc0a14221c7ca7c16262f9",
+    "finalSha256": "203acd4ca86312f8472133c983afff13669ccd52d2dc0a14221c7ca7c16262f9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_056_operational_type_separation.sql",
+    "entrySha256": "c3b624538c6283afbd8650f8bc897bf98090d19c1f1d729487ae889f213df5c8",
+    "finalSha256": "c3b624538c6283afbd8650f8bc897bf98090d19c1f1d729487ae889f213df5c8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_010_trial_currency_history.sql",
+    "entrySha256": "9517e937648cdf2eed49b29d16798040ce62980009b92bc659a6c45d407b8869",
+    "finalSha256": "9517e937648cdf2eed49b29d16798040ce62980009b92bc659a6c45d407b8869",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_066_implicit_cash_position.sql",
+    "entrySha256": "46578e551b92fa14f45440bbf42526b2875b8b68520efb25fba64f69f8aec886",
+    "finalSha256": "46578e551b92fa14f45440bbf42526b2875b8b68520efb25fba64f69f8aec886",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_127_accounting_source_integrity.sql",
+    "entrySha256": "915a2a2f90e47ab7c51f74d1b474fb3fd52c168deb7bb775b436446dea039503",
+    "finalSha256": "915a2a2f90e47ab7c51f74d1b474fb3fd52c168deb7bb775b436446dea039503",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_026_credit_operations.sql",
+    "entrySha256": "b81608dcea22c3949cce80237005db9b9db23a9a3800b727568e582b14c30def",
+    "finalSha256": "b81608dcea22c3949cce80237005db9b9db23a9a3800b727568e582b14c30def",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_114_vault_denomination_inventory.sql",
+    "entrySha256": "d5d079cc364a5e53ac28047c608a0805a73eaba76f0f1bc18c2f8ce4270c503b",
+    "finalSha256": "d5d079cc364a5e53ac28047c608a0805a73eaba76f0f1bc18c2f8ce4270c503b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_100_trial_plan.sql",
+    "entrySha256": "b0b77072e24953948d380e0d843ef8a2607b8e52811732fa1e10ff1b81858118",
+    "finalSha256": "b0b77072e24953948d380e0d843ef8a2607b8e52811732fa1e10ff1b81858118",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_093_trial_plan_limits.sql",
+    "entrySha256": "7ea5d8367e35f7ef3d7af21487e6a2635e2032b74a5c19fd3ebc0acc1d43e910",
+    "finalSha256": "7ea5d8367e35f7ef3d7af21487e6a2635e2032b74a5c19fd3ebc0acc1d43e910",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_134_cash_sod.sql",
+    "entrySha256": "2ee0718c02d15307546b1ec82a7a50b71f7a171fa5264778d7271de9d8275f18",
+    "finalSha256": "2ee0718c02d15307546b1ec82a7a50b71f7a171fa5264778d7271de9d8275f18",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_153_payroll_bonus_tax_bases.sql",
+    "entrySha256": "45a56b5b2a17ad4573451ab96a247fd90c56ce5e2819772f56b3ec67dc227edb",
+    "finalSha256": "45a56b5b2a17ad4573451ab96a247fd90c56ce5e2819772f56b3ec67dc227edb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_056_operational_type_separation.sql",
+    "entrySha256": "3c5ad8b76fd96f4c358b6719a752226cf33c2fdbbe08ae0fcb8e109b803f4766",
+    "finalSha256": "3c5ad8b76fd96f4c358b6719a752226cf33c2fdbbe08ae0fcb8e109b803f4766",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_062_cash_difference_workflow.sql",
+    "entrySha256": "918052899aaeb0c6fc9b0a894c51f73cab89a226cbbfee814388308d76f7cd22",
+    "finalSha256": "918052899aaeb0c6fc9b0a894c51f73cab89a226cbbfee814388308d76f7cd22",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_136_accounting_period_shared_lock.sql",
+    "entrySha256": "1b0a42797a7a740c598aee7e0c64d9744f62319a2ba92df37ff872c5d0719079",
+    "finalSha256": "1b0a42797a7a740c598aee7e0c64d9744f62319a2ba92df37ff872c5d0719079",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_053_branch_vault_and_custody.sql",
+    "entrySha256": "731763bc851076833cb156595e095b88e5c2c61f262c76db9779d97735460fec",
+    "finalSha256": "731763bc851076833cb156595e095b88e5c2c61f262c76db9779d97735460fec",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_127_accounting_source_integrity.sql",
+    "entrySha256": "298d9430977a867092209b27ff682434a3729473c6f7148ed5ea1d795135596e",
+    "finalSha256": "298d9430977a867092209b27ff682434a3729473c6f7148ed5ea1d795135596e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_030_notification_preferences.sql",
+    "entrySha256": "5c47dc165e46f178b65bdc2fc2c5e1b089a5b955aad7fd8e54e1e233f9e386a8",
+    "finalSha256": "5c47dc165e46f178b65bdc2fc2c5e1b089a5b955aad7fd8e54e1e233f9e386a8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql",
+    "entrySha256": "d9cb6aa018ee499e7c47defdb551e558dfa196c302e6710a506b6ef9abbe75f8",
+    "finalSha256": "d9cb6aa018ee499e7c47defdb551e558dfa196c302e6710a506b6ef9abbe75f8",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_018_financial_integrity_and_payment_voids.sql",
+    "entrySha256": "c815fd44ed0c6a249c492b5c089ef1e6009237f0df1931a3e452d457978178a7",
+    "finalSha256": "c815fd44ed0c6a249c492b5c089ef1e6009237f0df1931a3e452d457978178a7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_089_late_fee_collection.sql",
+    "entrySha256": "40671cfdac75c56b5e77f28f0ec28bf706bf515d9a30d2ab3cced81312dd430c",
+    "finalSha256": "40671cfdac75c56b5e77f28f0ec28bf706bf515d9a30d2ab3cced81312dd430c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_039_geolocation.sql",
+    "entrySha256": "15875f4bf8f0ed2280d288428b0b9708d02218fb633fe53e040e46f0b8d80a94",
+    "finalSha256": "15875f4bf8f0ed2280d288428b0b9708d02218fb633fe53e040e46f0b8d80a94",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_118_cash_custody_chain.sql",
+    "entrySha256": "97abdfe47aeedc807f1deff80c9f23ecb3a00f387525861b71c5f40997455ff2",
+    "finalSha256": "97abdfe47aeedc807f1deff80c9f23ecb3a00f387525861b71c5f40997455ff2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_084_employees_payroll.sql",
+    "entrySha256": "2f31936a5915d163f737f2577fe74bac4148873e675a04b71dc469b6a6f0bcfd",
+    "finalSha256": "2f31936a5915d163f737f2577fe74bac4148873e675a04b71dc469b6a6f0bcfd",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_122_accounting_period_close.sql",
+    "entrySha256": "cfe9a28b9e8096330ad9f0686b3d551b3903f69f88eadd710ae8b89e9765d901",
+    "finalSha256": "cfe9a28b9e8096330ad9f0686b3d551b3903f69f88eadd710ae8b89e9765d901",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_116_cash_loan_disbursement.sql",
+    "entrySha256": "f8cc68a5b0314553e8d6c9b036af01594e02e6e031a201b49aad2ded6f2d975d",
+    "finalSha256": "f8cc68a5b0314553e8d6c9b036af01594e02e6e031a201b49aad2ded6f2d975d",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_073_receipt_paper_size.sql",
+    "entrySha256": "9bc3ef63270307a89c39a75b895e68cb204b2802f46fae9ce6e63301b33c9b71",
+    "finalSha256": "9bc3ef63270307a89c39a75b895e68cb204b2802f46fae9ce6e63301b33c9b71",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_121_accounting_business_events.sql",
+    "entrySha256": "17444d5057694e364e7dcb1bdd0fc61446cadee39b554a4de54fcebd3de2612c",
+    "finalSha256": "17444d5057694e364e7dcb1bdd0fc61446cadee39b554a4de54fcebd3de2612c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_140_loan_ledger_integration.sql",
+    "entrySha256": "91200fef8838b0b18f921c3aad9c0630b21ee6cd76f18d62f57fb0f349924d1f",
+    "finalSha256": "91200fef8838b0b18f921c3aad9c0630b21ee6cd76f18d62f57fb0f349924d1f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_080_listing_indexes.sql",
+    "entrySha256": "a960781bc5bf5f4b4e949cc1b3315c369a847aaf4ea0748324437246911282b3",
+    "finalSha256": "a960781bc5bf5f4b4e949cc1b3315c369a847aaf4ea0748324437246911282b3",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_139_accounting_journal_periods.sql",
+    "entrySha256": "f3b9a1642eb48a87795a26d87516fda53daedc4b48248240161f0e84f52fcbcd",
+    "finalSha256": "f3b9a1642eb48a87795a26d87516fda53daedc4b48248240161f0e84f52fcbcd",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_073_receipt_paper_size.sql",
+    "entrySha256": "1f893596e4db23449e7e84024d5def2b0c2c2e1085b08830d028f8ac4cd7f89f",
+    "finalSha256": "1f893596e4db23449e7e84024d5def2b0c2c2e1085b08830d028f8ac4cd7f89f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_097_plan_pricing_and_quotas.sql",
+    "entrySha256": "4c28aa86782bb33ca2d3dbaf58b92c3c0c1fcbecffe537e273afca897cef2e36",
+    "finalSha256": "4c28aa86782bb33ca2d3dbaf58b92c3c0c1fcbecffe537e273afca897cef2e36",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_027_notifications_reports.sql",
+    "entrySha256": "9e83688cc82d3502ed98327e00deaa2dfd9fcab9c2fe7c31b7b9bd8c01f288d4",
+    "finalSha256": "9e83688cc82d3502ed98327e00deaa2dfd9fcab9c2fe7c31b7b9bd8c01f288d4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_118_cash_custody_chain.sql",
+    "entrySha256": "ece1729f1da87012a65a5092b75c0f2c070042f5927d13eefc87e681c969fe06",
+    "finalSha256": "ece1729f1da87012a65a5092b75c0f2c070042f5927d13eefc87e681c969fe06",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_085_mobile_saas_subscriptions.sql",
+    "entrySha256": "46e968490a2ac0d239b8ee0159b5d3d302f5b1cb6ae5e75b70545a3049456060",
+    "finalSha256": "46e968490a2ac0d239b8ee0159b5d3d302f5b1cb6ae5e75b70545a3049456060",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_105_subscription_owner_only.sql",
+    "entrySha256": "f64ea7d18c4ecd15817cf571287ac50651d6f1684c55d97f4b8247b1c9773574",
+    "finalSha256": "f64ea7d18c4ecd15817cf571287ac50651d6f1684c55d97f4b8247b1c9773574",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_050_cash_evidence_files.sql",
+    "entrySha256": "f6d80e87bd6e919547cacf7b725aafa4085dbc1f9dd8a30f67d6430bc1fa5826",
+    "finalSha256": "f6d80e87bd6e919547cacf7b725aafa4085dbc1f9dd8a30f67d6430bc1fa5826",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_049_cash_reconciliation.sql",
+    "entrySha256": "b353bf83d0c0456168da9bd1be14bf389c4375ba4ffe11455aa6f16a8f7a8d92",
+    "finalSha256": "b353bf83d0c0456168da9bd1be14bf389c4375ba4ffe11455aa6f16a8f7a8d92",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_022_identity_clients_trial_limits.sql",
+    "entrySha256": "26a2d16ce4253806f9744347b031fdeb1f3f0f75b960df5fb9a06383b0d9ef4c",
+    "finalSha256": "26a2d16ce4253806f9744347b031fdeb1f3f0f75b960df5fb9a06383b0d9ef4c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_069_performance_indexes.sql",
+    "entrySha256": "d32b4ead7c7ab5c4603f2a2749ba8737d4ebc0ee763e5f56e088b213fee32c38",
+    "finalSha256": "d32b4ead7c7ab5c4603f2a2749ba8737d4ebc0ee763e5f56e088b213fee32c38",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_079_mobile_push.sql",
+    "entrySha256": "36d1977954397e9b17c0805baac580ae5d53866f56ac3f12d9cfd744941c4a2e",
+    "finalSha256": "36d1977954397e9b17c0805baac580ae5d53866f56ac3f12d9cfd744941c4a2e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_104_audit_section_permissions.sql",
+    "entrySha256": "0466bbd846e9a9b2fd814e38404c8ca5718f9f35e4539d5ec41742d411bc5d66",
+    "finalSha256": "0466bbd846e9a9b2fd814e38404c8ca5718f9f35e4539d5ec41742d411bc5d66",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_114_vault_denomination_inventory.sql",
+    "entrySha256": "cfcd1d05f33f8fd7b09a75e7ad40257805d4e262d54f7823efe64da7cc1b7ba6",
+    "finalSha256": "cfcd1d05f33f8fd7b09a75e7ad40257805d4e262d54f7823efe64da7cc1b7ba6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_155_commercial_numbering.sql",
+    "entrySha256": "2f572f39f27180c9d0484470e26a1b1c026cc70500d822d52f1a01b992dea1be",
+    "finalSha256": "2f572f39f27180c9d0484470e26a1b1c026cc70500d822d52f1a01b992dea1be",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_054_fund_deliveries_and_denominations.sql",
+    "entrySha256": "4c5cade6bb6e906a7cca845b26da5cd21469a2c06fbb6c036f87e223428ab27f",
+    "finalSha256": "4c5cade6bb6e906a7cca845b26da5cd21469a2c06fbb6c036f87e223428ab27f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_123_tenant_password_session_policy.sql",
+    "entrySha256": "40f802b37ab82ce491b231934eb75c3205631da18919e519d705c7e427260513",
+    "finalSha256": "40f802b37ab82ce491b231934eb75c3205631da18919e519d705c7e427260513",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_136_accounting_period_shared_lock.sql",
+    "entrySha256": "17b45a3bb324a2e0db0b56ee8357746532625a108d1a939c5098e2c3e3babd5f",
+    "finalSha256": "17b45a3bb324a2e0db0b56ee8357746532625a108d1a939c5098e2c3e3babd5f",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_144_accounting_close_adoption.sql",
+    "entrySha256": "a17733c8163d2c8296dab4e85097f42d61787fb75f1a138d17fc4a77df7b0a3c",
+    "finalSha256": "a17733c8163d2c8296dab4e85097f42d61787fb75f1a138d17fc4a77df7b0a3c",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_155_commercial_numbering.sql",
+    "entrySha256": "89180d51f442709f0c93346e59e4b3cd25f2a5eab0e109bb1420e0fdbe0b8c51",
+    "finalSha256": "89180d51f442709f0c93346e59e4b3cd25f2a5eab0e109bb1420e0fdbe0b8c51",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_057_cash_operational_limits.sql",
+    "entrySha256": "5d9fa51cc4ed9d48bb54aafbcac54842c24ae45314809730a757f16cf3662ceb",
+    "finalSha256": "5d9fa51cc4ed9d48bb54aafbcac54842c24ae45314809730a757f16cf3662ceb",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_083_client_code.sql",
+    "entrySha256": "4743b1e79264aad081949296b606c49b8419ea169fce7a356d8e3475edc34f98",
+    "finalSha256": "4743b1e79264aad081949296b606c49b8419ea169fce7a356d8e3475edc34f98",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_129_legacy_and_leg_guards.sql",
+    "entrySha256": "38bc84638b694eeb7ccc2df50cc89c9a571f1e32244dd6fb2f2f9897c56e46d2",
+    "finalSha256": "38bc84638b694eeb7ccc2df50cc89c9a571f1e32244dd6fb2f2f9897c56e46d2",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_116_cash_loan_disbursement.sql",
+    "entrySha256": "3be33baa818d1aca906de61940e51cea42808c4e77723206840114924a6cf3b9",
+    "finalSha256": "3be33baa818d1aca906de61940e51cea42808c4e77723206840114924a6cf3b9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_023_documents_contracts_disbursement.sql",
+    "entrySha256": "b271226bb354c1e790c39bab34911c5294b0060c10ccdd9387f0302d53695295",
+    "finalSha256": "b271226bb354c1e790c39bab34911c5294b0060c10ccdd9387f0302d53695295",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_150_notification_outbox_detach.sql",
+    "entrySha256": "982d676071718c80e26d4bd143f78f79cc1e24b54942fc917aa7ee8363030511",
+    "finalSha256": "982d676071718c80e26d4bd143f78f79cc1e24b54942fc917aa7ee8363030511",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_017_legacy_payment_receipts.sql",
+    "entrySha256": "40beeb12e3ebdfd549b305fb8ed76afa53037db5e15844fe5da5f398a5241e27",
+    "finalSha256": "40beeb12e3ebdfd549b305fb8ed76afa53037db5e15844fe5da5f398a5241e27",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_053_branch_vault_and_custody.sql",
+    "entrySha256": "0d1b5215c0fcfc31695b4be62c6682ed03b1890bc866f7962862db96159e2585",
+    "finalSha256": "0d1b5215c0fcfc31695b4be62c6682ed03b1890bc866f7962862db96159e2585",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_046_branch_audit_rls.sql",
+    "entrySha256": "2deed3985cf7226ebdca372961d8735fcf92444cce155fda723dde6fe8444dd5",
+    "finalSha256": "2deed3985cf7226ebdca372961d8735fcf92444cce155fda723dde6fe8444dd5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_062_cash_difference_workflow.sql",
+    "entrySha256": "8b5000d61219aed549923195869c30a3a80d991fdec6f41716cd6d5ba65da345",
+    "finalSha256": "8b5000d61219aed549923195869c30a3a80d991fdec6f41716cd6d5ba65da345",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_143_financial_reporting.sql",
+    "entrySha256": "7252cbfca54fbbb8c037354fbeb998dfff84c676b291e3f0fc3c37121013c161",
+    "finalSha256": "7252cbfca54fbbb8c037354fbeb998dfff84c676b291e3f0fc3c37121013c161",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql",
+    "entrySha256": "23a8b01f0066ab79b25dcc548f164b80199e93bf84ebee0cf5eec523616be9d7",
+    "finalSha256": "23a8b01f0066ab79b25dcc548f164b80199e93bf84ebee0cf5eec523616be9d7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_094_starter_plan_matches_trial.sql",
+    "entrySha256": "b43845642f4996b307043cc24d29bf59af0526c146e13bba4e582d5496aeb2ad",
+    "finalSha256": "b43845642f4996b307043cc24d29bf59af0526c146e13bba4e582d5496aeb2ad",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_066_implicit_cash_position.sql",
+    "entrySha256": "7b05e4bb71d2290fbe9237654d2fbb789496e58df3dfc8c8455640ec0f9aa629",
+    "finalSha256": "7b05e4bb71d2290fbe9237654d2fbb789496e58df3dfc8c8455640ec0f9aa629",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_030_notification_preferences.sql",
+    "entrySha256": "13fbbc469f709fcbbc0edbcdb9f2afa04c4e9777f4d6458583ba35b4e84e3a8b",
+    "finalSha256": "13fbbc469f709fcbbc0edbcdb9f2afa04c4e9777f4d6458583ba35b4e84e3a8b",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_012_revocable_jwt_sessions.sql",
+    "entrySha256": "6f7e8e345195775cdd231bdd2a015e9cc3589bf7f426bcf9f33217c2bbf603a4",
+    "finalSha256": "6f7e8e345195775cdd231bdd2a015e9cc3589bf7f426bcf9f33217c2bbf603a4",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_090_operational_agenda.sql",
+    "entrySha256": "1c78804b0b0ab7046f271f6287eaa766bcb29bd3e7f2bc1ea0c37f185a2400c6",
+    "finalSha256": "1c78804b0b0ab7046f271f6287eaa766bcb29bd3e7f2bc1ea0c37f185a2400c6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_034_portfolio_segmentation_assignments.sql",
+    "entrySha256": "e5ffeadea8d5203688424e502565c7f7246f241dae6c070268af7df5a28b78e7",
+    "finalSha256": "e5ffeadea8d5203688424e502565c7f7246f241dae6c070268af7df5a28b78e7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_153_payroll_bonus_tax_bases.sql",
+    "entrySha256": "00cd86601342a8645ae44aa5215b048841c8d348f7f5c3d98d145d15dd6c4c4e",
+    "finalSha256": "00cd86601342a8645ae44aa5215b048841c8d348f7f5c3d98d145d15dd6c4c4e",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_044_default_branch_for_new_tenants_and_users.sql",
+    "entrySha256": "c17030c0ffcf49b985b2094ee73bb64558c99516b8b462fb6afed2709a3a34a6",
+    "finalSha256": "c17030c0ffcf49b985b2094ee73bb64558c99516b8b462fb6afed2709a3a34a6",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_090_operational_agenda.sql",
+    "entrySha256": "cdedc82e49f8ff3edcedba1ead2cf68937d98aae2786772250a9337a95843fa9",
+    "finalSha256": "cdedc82e49f8ff3edcedba1ead2cf68937d98aae2786772250a9337a95843fa9",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_026_loan_products_guarantees_collections_workouts.sql",
+    "entrySha256": "de32f8518f33d77c0007aecba255d207023fcace31542ac2773624e03b2303cd",
+    "finalSha256": "de32f8518f33d77c0007aecba255d207023fcace31542ac2773624e03b2303cd",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_123_tenant_password_session_policy.sql",
+    "entrySha256": "c2ee5569b67f702629cfbcaab115d0a40872f22864d0c4b1e4337360d6dee5e5",
+    "finalSha256": "c2ee5569b67f702629cfbcaab115d0a40872f22864d0c4b1e4337360d6dee5e5",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_upgrade_054_fund_deliveries_and_denominations.sql",
+    "entrySha256": "86811cc30199959a4553c0e5cb5aff62357cc09530d3b76a936cc8a9ec4c00a7",
+    "finalSha256": "86811cc30199959a4553c0e5cb5aff62357cc09530d3b76a936cc8a9ec4c00a7",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_033_portfolio_aging.sql",
+    "entrySha256": "fc10135cf58349ac96620d4b6ff6642b655b0c5fb2f4d5806115ff61984e6958",
+    "finalSha256": "fc10135cf58349ac96620d4b6ff6642b655b0c5fb2f4d5806115ff61984e6958",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_verify_099_plan_branch_limit.sql",
+    "entrySha256": "063ae727c3591ce8bde5f5b0341affd8639575a53eb9597d28665220d256d93a",
+    "finalSha256": "063ae727c3591ce8bde5f5b0341affd8639575a53eb9597d28665220d256d93a",
+    "unchanged": true
+  },
+  {
+    "path": "database/algocredito_preflight_152_operational_closing_rounds.sql",
+    "entrySha256": "6c1cf7590d5a6b0a5cdb744bca50e0da95002668f757b9f692844bc2981fffce",
+    "finalSha256": "6c1cf7590d5a6b0a5cdb744bca50e0da95002668f757b9f692844bc2981fffce",
+    "unchanged": true
+  }
+]

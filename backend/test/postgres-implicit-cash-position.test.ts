@@ -5,6 +5,7 @@ import pg, { type PoolClient } from 'pg';
 import * as cash from '../src/modules/cash/cash.repository.js';
 import * as denomination from '../src/modules/cash/cash-denomination.repository.js';
 import { assertSchemaIncludes } from './helpers/schema-version.js';
+import { purgeTenant } from './helpers/purge-tenant.js';
 
 const enabled = process.env.RUN_POSTGRES_TESTS === '1';
 const connectionString = process.env.APP_TEST_DATABASE_URL
@@ -147,7 +148,7 @@ test('PostgreSQL: la caja de una sucursal es implícita, nunca se crea a mano', 
   }
 });
 
-test('PostgreSQL: las dos secuencias del cajero avanzan solas y nunca retroceden', {
+test('PostgreSQL: las series CJ/EG son de la empresa y los contadores por cajero quedan como historia', {
   skip: !enabled
 }, async () => {
   const pool = new Pool({ ...poolOptions, max: 4 });
@@ -175,67 +176,47 @@ test('PostgreSQL: las dos secuencias del cajero avanzan solas y nunca retroceden
       [tenantId, cashierId, roleId.rows[0]!.id]
     );
 
-    // --- 1. Configurar una secuencia no toca la otra ----------------------
-    const configured = await denomination.setCashierSequence(client, {
-      tenantId,
-      cashierUserId: cashierId,
-      kind: 'INCOME',
-      prefix: 'ING',
-      nextValue: 500,
-      actorId: ownerId
+    const date = '2026-08-01';
+    const next = (kind: 'INCOME' | 'EGRESS') => denomination.nextCashOperationCode(client, {
+      tenantId, kind, operationalDate: date
     });
-    assert.equal(configured.prefixIncome, 'ING');
-    assert.equal(Number(configured.nextIncomeValue), 500);
-    assert.equal(configured.prefixEgress, 'EG', 'Egresos conserva su prefijo.');
-    assert.equal(Number(configured.nextEgressValue), 1);
-    assert.equal(configured.egressStatus, 'ACTIVE');
 
-    // --- 2. Cada consumo entrega un número y no lo repite -----------------
-    const issued: number[] = [];
-    for (let index = 0; index < 3; index += 1) {
-      const next = await denomination.nextCashierSequence(client, {
-        tenantId, cashierUserId: cashierId, actorId: ownerId, kind: 'INCOME'
-      });
-      assert.equal(next.prefix, 'ING');
-      issued.push(next.sequenceNumber);
-    }
-    assert.deepEqual(issued, [500, 501, 502]);
+    // --- 1. Cada consumo entrega un número de la serie de la empresa ------
+    const issued: string[] = [];
+    for (let index = 0; index < 3; index += 1) issued.push(await next('INCOME'));
+    assert.deepEqual(issued, ['CJ-000001', 'CJ-000002', 'CJ-000003']);
 
-    // Consumir ingresos no mueve egresos.
-    const afterIncome = await denomination.cashierSequenceProfile(
-      client, tenantId, cashierId
+    // --- 2. Consumir ingresos no mueve egresos ----------------------------
+    assert.equal(await next('EGRESS'), 'EG-000001');
+    assert.equal(await next('INCOME'), 'CJ-000004');
+
+    // --- 3. El contador antiguo del cajero ya no se escribe ---------------
+    const counters = await client.query(
+      'SELECT count(*)::int AS n FROM cash_cashier_sequences WHERE tenant_id = $1 AND cashier_user_id = $2',
+      [tenantId, cashierId]
     );
-    assert.equal(Number(afterIncome!.nextEgressValue), 1);
+    assert.equal(counters.rows[0]!.n, 0, 'La serie global no crea contadores individuales.');
 
-    // --- 3. Retroceder está prohibido en la propia base -------------------
+    // --- 4. La evidencia histórica conserva su guarda de no retroceso -----
+    await client.query(
+      `INSERT INTO cash_cashier_sequences (tenant_id, cashier_user_id, prefix_income,
+         next_income_value, prefix_egress, next_egress_value, updated_by)
+       VALUES ($1, $2, 'ING', 500, 'EG', 1, $3)`,
+      [tenantId, cashierId, ownerId]
+    );
     await client.query('SAVEPOINT retroceso');
     await assert.rejects(
-      denomination.setCashierSequence(client, {
-        tenantId,
-        cashierUserId: cashierId,
-        kind: 'INCOME',
-        nextValue: 10,
-        actorId: ownerId
-      }),
+      client.query(
+        `UPDATE cash_cashier_sequences SET next_income_value = 10
+          WHERE tenant_id = $1 AND cashier_user_id = $2`,
+        [tenantId, cashierId]
+      ),
       (error: any) => error.code === 'P0001'
         && /no puede retroceder/i.test(String(error.message))
     );
     await client.query('ROLLBACK TO SAVEPOINT retroceso');
-
-    // --- 4. Suspender una secuencia deja la otra activa -------------------
-    const suspended = await denomination.setCashierSequence(client, {
-      tenantId,
-      cashierUserId: cashierId,
-      kind: 'EGRESS',
-      status: 'SUSPENDED',
-      actorId: ownerId
-    });
-    assert.equal(suspended.egressStatus, 'SUSPENDED');
-    assert.equal(suspended.incomeStatus, 'ACTIVE');
-    assert.equal(
-      Number(suspended.nextIncomeValue), 503,
-      'Suspender egresos no mueve el próximo número de ingresos.'
-    );
+    // Un contador histórico no altera la serie global vigente.
+    assert.equal(await next('INCOME'), 'CJ-000005');
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
     client.release();
@@ -243,7 +224,7 @@ test('PostgreSQL: las dos secuencias del cajero avanzan solas y nunca retroceden
   }
 });
 
-test('PostgreSQL: números concurrentes del mismo cajero nunca se duplican', {
+test('PostgreSQL: números concurrentes de la serie de la empresa nunca se duplican', {
   skip: !enabled
 }, async () => {
   const pool = new Pool({ ...poolOptions, max: 6 });
@@ -275,8 +256,9 @@ test('PostgreSQL: números concurrentes del mismo cajero nunca se duplican', {
       [tenantId, cashierId, roleId.rows[0]!.id]
     );
 
-    // Cinco conexiones distintas piden número a la vez. El UPSERT bloquea la
-    // fila, así que la concurrencia se serializa sin repetir ni saltar.
+    // Cinco conexiones distintas piden número a la vez, cada una en su
+    // transacción. La reserva única por empresa y tipo serializa la colisión:
+    // quien pierde reintenta en su savepoint, sin repetir ni saltar.
     const workers = await Promise.all(
       Array.from({ length: 5 }, () => pool.connect())
     );
@@ -284,14 +266,22 @@ test('PostgreSQL: números concurrentes del mismo cajero nunca se duplican', {
       const results = await Promise.all(
         workers.map(async (worker) => {
           await context(worker, tenantId);
-          return denomination.nextCashierSequence(worker, {
-            tenantId, cashierUserId: cashierId, actorId: ownerId, kind: 'EGRESS'
-          });
+          await worker.query('BEGIN');
+          try {
+            const code = await denomination.nextCashOperationCode(worker, {
+              tenantId, kind: 'EGRESS', operationalDate: '2026-08-01'
+            });
+            await worker.query('COMMIT');
+            return code;
+          } catch (error) {
+            await worker.query('ROLLBACK');
+            throw error;
+          }
         })
       );
-      const numbers = results.map((row) => row.sequenceNumber).sort((a, b) => a - b);
+      const numbers = [...results].sort();
       assert.deepEqual(
-        numbers, [1, 2, 3, 4, 5],
+        numbers, ['EG-000001', 'EG-000002', 'EG-000003', 'EG-000004', 'EG-000005'],
         'Cinco peticiones simultáneas producen cinco números consecutivos.'
       );
       assert.equal(new Set(numbers).size, 5, 'Ningún número se repite.');
@@ -301,9 +291,9 @@ test('PostgreSQL: números concurrentes del mismo cajero nunca se duplican', {
   } finally {
     // Esta prueba no puede envolverse en una transacción: la concurrencia
     // necesita conexiones que se vean entre sí, así que limpia lo que creó.
-    await setup.query(
-      'DELETE FROM cash_cashier_sequences WHERE tenant_id = $1', [tenantId]
-    ).catch(() => undefined);
+    // Las reservas de numeración son de solo añadir: purgeTenant las retira
+    // en el clúster desechable junto al resto de la empresa.
+    if (tenantId) await purgeTenant(setup, tenantId).catch(() => undefined);
     await setup.query(
       'DELETE FROM memberships WHERE tenant_id = $1', [tenantId]
     ).catch(() => undefined);

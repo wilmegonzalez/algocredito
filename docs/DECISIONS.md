@@ -1355,3 +1355,48 @@ persiste por generación/período y no crea reservas ficticias ni modifica histo
 para la configuración y los permisos originales de cada alta para emitir.
 Caja/contabilidad e identidades fiscales conservan sus controles originales;
 Mora no recibe una secuencia artificial. [Contrato e inventario](../backend/docs/numbering/design.md).
+
+
+## Contratos en numeraciones comerciales (2026-10-16)
+
+A petición explícita del usuario, contratos utiliza el mismo motor por tenant y
+sus permisos de configuración existentes. La referencia por defecto es
+CON-{YYYY}-{SEQ:6}; no se convierten ni renumeran los identificadores aleatorios
+históricos. Se reserva antes de generar el snapshot/PDF dentro de la transacción
+original. La versión documental por préstamo y las reglas financieras/de firma
+no cambian. Schema157 amplía únicamente metadatos para CONTRACTS y su límite real50;
+otros módulos conservan32. No se altera la tabla loan_contracts.
+La página usa el lenguaje compartido de Suscripciones, settings-card e IconComponent,
+con controles existentes, selector discreto y ayuda plegable, sin dependencias nuevas.
+
+
+## Identidad de cajeros y series CJ/EG de la empresa (2026-10-17)
+
+Autorización explícita del usuario sobre el Financial Core, limitada a identidad
+de cajeros, generación CJ/EG, integración con Numeraciones y presentación en
+recibos. Las secuencias por cajero producían números repetidos entre cajeros y
+mezclaban identidad con consecutivo. Se adopta una serie global CJ y otra EG por
+empresa mediante el motor comercial existente (reserva append-only, barrera de
+formato, savepoint y UNIQUE), sin tabla fuente: la autoridad es la reserva. La
+historia se congela en un registro inmutable que actúa como piso y colisión; no se
+renombran ni corrigen códigos ni se confía en ampliar dígitos. La apertura de
+jornada sigue consumiendo CJ. El código de cajero pasa a ser identidad
+administrativa (CAJ0001… para nuevos, existentes intactos, editable con motivo y
+auditoría). Los recibos nuevos separan cajero, código, sucursal, caja y operación
+de ingreso; los anteriores se reimprimen idénticos. Se reutilizan
+`cash.cashiers.manage` y `organization.manage`; no se crean roles ni cuentas de
+ingresos/egresos futuras. [Contrato](../backend/docs/numbering/design.md).
+
+## Sellar identificadores en sus tablas originales (2026-10-17)
+
+Tras demostrar que las reservas inmutables no impedían renombrar los originales,
+el usuario autorizó un upgrade posterior159. Se conservan155/158 y todas las
+migraciones listas. Guardas BEFORE INSERT/UPDATE invoker, con search_path fijo y
+RLS, protegen únicamente códigos y su procedencia técnica. xid8 generado en la
+base distingue la asignación inicial de reescrituras posteriores y funciona con
+savepoints; una marca sellada distingue el provisional de jornada. No se confía en
+xmin, GUC elegidos por cliente ni timestamps editables. Sin defaults/backfill,
+los registros históricos conservan sus campos de negocio. Las transiciones y
+cálculos existentes permanecen en sus servicios/guardas originales. No se crea
+otro motor ni ledger de numeración.159 requiere ventana de mantenimiento; su
+baseline procede de historia canónica y se admite solo mediante rutas ejecutadas.

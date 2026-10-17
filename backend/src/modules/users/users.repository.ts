@@ -135,13 +135,6 @@ const TEAM_MEMBER_QUERY = `
          business_officer.effective_until::text AS "businessOfficerUntil",
          portfolio.clients AS "assignedClients",
          portfolio.active_loans AS "assignedActiveLoans",
-         -- Secuencias del cajero: se muestran junto al resto del estado.
-         sequences.prefix_income AS "incomeSequencePrefix",
-         sequences.next_income_value AS "incomeSequenceNext",
-         sequences.prefix_egress AS "egressSequencePrefix",
-         sequences.next_egress_value AS "egressSequenceNext",
-         sequences.income_status AS "incomeSequenceStatus",
-         sequences.egress_status AS "egressSequenceStatus",
          cash_session.id AS "cashSessionId",
          cash_session.status AS "cashSessionStatus",
          u.must_change_password AS "mustChangePassword",
@@ -238,9 +231,6 @@ const TEAM_MEMBER_QUERY = `
           WHERE tenant_id = m.tenant_id AND assigned_to = m.user_id
             AND status::text NOT IN ('PAID', 'REJECTED', 'CANCELED')) AS active_loans
     ) AS portfolio ON true
-    LEFT JOIN cash_cashier_sequences AS sequences
-      ON sequences.tenant_id = m.tenant_id
-     AND sequences.cashier_user_id = m.user_id
     LEFT JOIN LATERAL (
       SELECT session.id, session.status
       FROM cash_sessions AS session

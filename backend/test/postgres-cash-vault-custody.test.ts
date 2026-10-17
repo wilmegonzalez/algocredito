@@ -239,13 +239,14 @@ test('PostgreSQL: bóveda, custodia del oficial, entregas y denominaciones', {
       await cashiers.pendingDeliveriesForCashier(client, tenantA, cashierA), 0,
       'Confirmada la entrega, deja de bloquear al cajero.'
     );
-    const sequence = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME'
+    // Serie global de ingresos de la empresa (158), no un contador del cajero.
+    const sessionCode = await denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind: 'INCOME', operationalDate: '2026-08-01'
     });
-    assert.equal(sequence.sequenceNumber, 1);
+    assert.equal(sessionCode, 'CJ-000001');
     await delivery.activateSession(client, {
       tenantId: tenantA, sessionId: openingSession.id, openingAmount: '800000.00',
-      sessionCode: `${sequence.prefix}-0001`
+      sessionCode
     });
     await denomination.recordDenominationMovements(client, {
       tenantId: tenantA, branchId: mainA, cashRegisterId: registerMain,
@@ -257,7 +258,7 @@ test('PostgreSQL: bóveda, custodia del oficial, entregas y denominaciones', {
 
     const activated = await cash.sessionById(client, tenantA, openingSession.id);
     assert.equal(activated.status, 'OPEN');
-    assert.equal(activated.session_code, `${sequence.prefix}-0001`);
+    assert.equal(activated.session_code, sessionCode);
 
     const inventory = await denomination.expectedInventoryBySession(client, tenantA, openingSession.id);
     assert.equal(inventory.length, 1);
@@ -337,11 +338,11 @@ test('PostgreSQL: bóveda, custodia del oficial, entregas y denominaciones', {
     assert.equal(closureCheck.rows[0].declared_quantity, 400);
     assert.equal(closureCheck.rows[0].expected_quantity, 400);
 
-    // --- Secuencia del cajero no se duplica bajo llamadas concurrentes -----
-    const nextSequence = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME'
+    // --- La serie de ingresos de la empresa no repite número -------------
+    const nextSequence = await denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind: 'INCOME', operationalDate: '2026-08-01'
     });
-    assert.equal(nextSequence.sequenceNumber, 2);
+    assert.equal(nextSequence, 'CJ-000002');
 
     // --- Movimiento de caja con denominaciones y reverso compensatorio -----
     const withdrawal = await cash.createMovement(client, {

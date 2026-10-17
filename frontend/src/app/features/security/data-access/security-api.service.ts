@@ -219,19 +219,16 @@ export class SecurityApiService extends ApiClient {
     }
 
   /**
-   * Configura una de las dos secuencias del cajero. Cada llamada toca una
-   * sola: ingresos y egresos son independientes.
+   * Cambia el código administrativo del cajero. No numera operaciones: los
+   * ingresos (CJ) y egresos (EG) son series de la empresa en Numeraciones.
    */
-  updateCashierSequence(cashierUserId: string, body: {
-      kind: 'INCOME' | 'EGRESS';
-      prefix?: string;
-      nextValue?: number;
-      status?: 'ACTIVE' | 'SUSPENDED';
-      reason: string;
-    }) {
-      return this.http.patch(
-        `${this.base}/cash/cashiers/${cashierUserId}/sequence`, body
-      );
+  updateCashierCode(cashierUserId: string, body: { code: string; reason: string }) {
+      return this.http.patch<{
+        cashierUserId: string;
+        cashierCode: string;
+        previousCode: string;
+        changed: boolean;
+      }>(`${this.base}/cash/cashiers/${cashierUserId}/code`, body);
     }
 
   changeCashierProfileStatus(

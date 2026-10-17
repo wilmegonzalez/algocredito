@@ -1,0 +1,14 @@
+✔ 158: CJ y EG son módulos de numeración de la empresa, sin tabla fuente ni reinicio (0.877333ms)
+✔ 158: el código de cajero se normaliza y admite solo identificadores seguros (0.3845ms)
+✔ 158: el formato CJ respeta también las restricciones reales del código de jornada (0.338625ms)
+✔ 158: un recibo nuevo separa quién, dónde y qué operación de ingreso (0.709ms)
+✔ 158: un recibo anterior se reimprime exactamente como antes (0.154459ms)
+✔ 158: la migración solo añade, congela la historia y no se puede repetir sobre datos nuevos (1.010416ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 286.829541

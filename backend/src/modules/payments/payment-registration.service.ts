@@ -608,6 +608,9 @@ export const postPayments: RequestHandler = async (req, res, next) => {
           message: 'Una evidencia no existe, ya fue utilizada o pertenece a otra jornada.'
         };
       }
+      // Operación de ingreso de caja (CJ) del cobro, si la hubo. El recibo la
+      // guarda en su comprobante; un pago sin ingreso de caja no inventa una.
+      let cashOperationCode: string | null = null;
       if (cashContext.cashSessionId) {
         // Toda gaveta registra lo recibido y el cambio para su responsable
         // persistido; OWNER no sustituye evidencia física ni crea un cajero.
@@ -666,20 +669,19 @@ export const postPayments: RequestHandler = async (req, res, next) => {
               message: 'Lo recibido menos el cambio entregado no coincide con el monto del pago.'
             };
           }
-          // Un cobro en efectivo es una recepción de fondo: usa la secuencia
-          // de ingresos del cajero, sellada aquí y nunca calculada en Angular.
+          // Un cobro en efectivo es una recepción de fondo: consume la serie
+          // global de ingresos (CJ) de la empresa, sellada aquí y nunca
+          // calculada en Angular.
           if (assignedCashierId === cashContext.custodianUserId) {
-            const paymentSequence = await denominationRepository.nextCashierSequence(client, {
+            const paymentSequenceCode = await denominationRepository.nextCashOperationCode(client, {
               tenantId: auth.tenantId,
-              cashierUserId: assignedCashierId,
-              actorId: auth.userId,
-              kind: 'INCOME'
-          });
-          const paymentSequenceCode =
-            `${paymentSequence.prefix}-${String(paymentSequence.sequenceNumber).padStart(4, '0')}`;
-          await cashRepository.setPaymentCashSequenceCode(client, {
-            tenantId: auth.tenantId, paymentId: created.id, sequenceCode: paymentSequenceCode
-          });
+              kind: 'INCOME',
+              operationalDate
+            });
+            await cashRepository.setPaymentCashSequenceCode(client, {
+              tenantId: auth.tenantId, paymentId: created.id, sequenceCode: paymentSequenceCode
+            });
+            cashOperationCode = paymentSequenceCode;
           }
         }
         await cashRepository.touchSession(
@@ -1142,6 +1144,10 @@ export const postPayments: RequestHandler = async (req, res, next) => {
         reference: data.reference,
         receivedBy: loan.received_by_name,
         notes: data.notes,
+        // 158: un cobro que pasó por una jornada de caja separa quién, dónde y
+        // qué operación; el CJ solo si generó ingreso de caja. Sin jornada se
+        // conserva la presentación clásica («Atendido por»).
+        ...(cashContext.cashSessionId ? { cashInfo: { incomeOperationCode: cashOperationCode } } : {}),
         legacyReconstructed: false
       };
       await client.query(

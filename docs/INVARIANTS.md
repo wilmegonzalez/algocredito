@@ -32,10 +32,48 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - Ajustar el próximo ordinal solo afecta emisiones futuras del período indicado;
   un reintento del mismo ajuste no lo retrocede ni duplica auditoría.
 - Los consecutivos de hasta18 dígitos viajan como texto exacto, sin Number.
+- Contratos: hasta50 caracteres, mismo número en texto/snapshot/PDF/auditoría.
+  No modifica numeración, PDF ni firmas anteriores ni la versión por préstamo.
 - Una revisión antigua no sobrescribe otro formato; emisiones y cambios de formato
   se coordinan sin un cerrojo exclusivo adicional entre cobros de distintas sucursales.
-- Solo las referencias comerciales de Loans/Receipts/Employees/Payroll se integran;
-  no se añaden secuencias de Mora ni se reconfiguran cálculos financieros.
+- Solo las referencias comerciales de Loans/Contracts/Receipts/Employees/Payroll y las
+  operaciones de caja CJ/EG (158) se integran; no se añaden secuencias de Mora ni se
+  reconfiguran cálculos financieros.
+
+## Identidad de cajeros y operaciones CJ/EG (158)
+
+- Código de cajero (quién), código de caja física (dónde), operación CJ/EG (qué) y
+  recibo REC son identificadores distintos; ninguno sustituye a otro.
+- CJ y EG son dos series independientes por empresa, sin reinicio por cajero,
+  sucursal, caja ni jornada. Se reservan con el motor común dentro de la
+  transacción de la operación; un rollback no consume número y el replay
+  idempotente no reserva otro.
+- Los códigos históricos no se renombran, borran ni corrigen; los duplicados por
+  cajero se conservan. `cash_sequence_legacy_codes` es append-only y fija el piso y
+  la colisión de la serie; nunca se repuebla con números emitidos después de158.
+- No existen dos fuentes de verdad: los contadores por cajero son evidencia y no
+  numeran; la ruta antigua de secuencias responde410.
+- El código de cajero es único por empresa (sin distinguir mayúsculas), editable
+  solo con `cash.cashiers.manage`, motivo y auditoría; un recibo emitido conserva
+  el código con el que se emitió y nunca se reconstruye desde valores actuales.
+- La numeración CJ/EG no cambia importes, saldos, allocations, asientos, reversos,
+  cierres ni reglas de desembolso.
+- El formato CJ también debe cumplir el contrato existente del código de jornada:
+  mayúsculas/números/guiones y mínimo4 caracteres. Se valida antes de guardar y al
+  emitir; no se relaja el constraint SQL para acomodar un formato incompatible.
+- El fallo demostrado en158 se corrige únicamente con159, sin editar158:
+  las cinco columnas originales quedan selladas tras su asignación inicial.
+  Pagos/movimientos solo se completan en su transacción de alta; entregas en la
+  de confirmación; traspasos al despachar; la jornada cambia del provisional al
+  definitivo al activar su fondo. Toda asignación requiere reserva fresca del
+  tenant/tipo en esa transacción; mismo valor no consume ni cambia código.
+- Los metadatos159 no se eligen desde el cliente. La guarda los sella; los NULL
+  históricos no se rellenan. Una jornada abierta no recupera permiso de renumerar
+  pasando por PENDING_FUNDING. No hay backfill ni renumeración de historia.
+- Las guardas159 son invoker y conservan FORCE RLS. Protegen DML bajo runtime no
+  dueño; no se afirma protección absoluta ante DDL del dueño/superusuario.
+- El upgrade159 requiere maintenance y código/configuración/schema coherentes.
+  No asumir rollback solo de código ni volver a habilitar contadores retirados.
 
 ## Referencia de recibos
 

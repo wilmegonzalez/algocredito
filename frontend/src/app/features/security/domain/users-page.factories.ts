@@ -1,6 +1,5 @@
 import type { RoleDefinition, TeamMember } from '../models/security.models';
 import type {
-  TeamSequenceEditor,
   TeamMemberEditForm,
   TeamMemberForm,
   TeamMfaResetForm,
@@ -90,50 +89,4 @@ export function createTeamOfficerAssignmentForm(): TeamOfficerAssignmentForm {
 
 export function createTeamOperationalWithdrawalForm(): TeamOperationalWithdrawalForm {
   return { reason: '' };
-}
-
-/**
- * Construye los dos editores a partir del perfil que devolvió el backend.
- * Un cajero sin movimientos todavía arranca en 1, igual que el backend.
- */
-export function sequenceEditorsFrom(sequence: {
-  prefixIncome: string;
-  nextIncomeValue: number;
-  incomeStatus?: string;
-  prefixEgress: string;
-  nextEgressValue: number;
-  egressStatus?: string;
-} | null | undefined): TeamSequenceEditor[] {
-  const income = sequence?.prefixIncome ?? 'CJ';
-  const egress = sequence?.prefixEgress ?? 'EG';
-  const nextIncome = Number(sequence?.nextIncomeValue ?? 1);
-  const nextEgress = Number(sequence?.nextEgressValue ?? 1);
-  const incomeStatus = (sequence?.incomeStatus === 'SUSPENDED'
-    ? 'SUSPENDED' : 'ACTIVE') as 'ACTIVE' | 'SUSPENDED';
-  const egressStatus = (sequence?.egressStatus === 'SUSPENDED'
-    ? 'SUSPENDED' : 'ACTIVE') as 'ACTIVE' | 'SUSPENDED';
-  return [
-    {
-      kind: 'INCOME',
-      title: 'Ingresos',
-      prefix: income,
-      nextValue: nextIncome,
-      status: incomeStatus,
-      savedPrefix: income,
-      savedNextValue: nextIncome,
-      savedStatus: incomeStatus,
-      minimumValue: nextIncome
-    },
-    {
-      kind: 'EGRESS',
-      title: 'Egresos',
-      prefix: egress,
-      nextValue: nextEgress,
-      status: egressStatus,
-      savedPrefix: egress,
-      savedNextValue: nextEgress,
-      savedStatus: egressStatus,
-      minimumValue: nextEgress
-    }
-  ];
 }

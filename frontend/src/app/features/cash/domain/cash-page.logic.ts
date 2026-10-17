@@ -19,7 +19,7 @@ import type {
 import type {
   CashActionKind,
   CashCashierAssignForm,
-  CashCashierSequenceForm,
+  CashCashierCodeForm,
   CashDeclarationLineForm,
   CashLimitExceptionDecisionForm,
   CashLimitExceptionRequestForm,
@@ -121,12 +121,11 @@ export function createCashCashierAssignForm(
   };
 }
 
-export function createCashCashierSequenceForm(
+export function createCashCashierCodeForm(
   cashierUserId = '',
-  kind: 'INCOME' | 'EGRESS' = 'INCOME',
-  prefix = ''
-): CashCashierSequenceForm {
-  return { cashierUserId, kind, prefix, reason: '' };
+  code = ''
+): CashCashierCodeForm {
+  return { cashierUserId, code, reason: '' };
 }
 
 export function createCashOfficerAssignForm(

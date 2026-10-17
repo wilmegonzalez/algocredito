@@ -107,7 +107,7 @@ test('PostgreSQL: Inicio orientado a la función operativa', {
       permissions: ['dashboard.view', 'cash.view', 'cash.sessions.operate', 'payments.create', 'payments.view']
     });
     assert.equal(result.functionCode, 'CASHIER');
-    assert.match(result.identity.cashierCode, /^CJ-\d{6}$/, 'el código de cajero viene de la identidad permanente');
+    assert.match(result.identity.cashierCode, /^CAJ\d{4}$/, 'el código de cajero viene de la identidad permanente');
     assert.equal(result.cashier.assignment.registerCode, 'PRINCIPAL');
     assert.equal(result.cashier.session, null);
     assert.equal(result.cashOfficer, undefined);
@@ -606,7 +606,7 @@ test('PostgreSQL: Inicio orientado a la función operativa', {
     const request = fakeRequest(a, a.cashierId, { permissions: ['dashboard.view'] }) as any;
     const context = await withBranch(a, () => homeService.getOperationalContext(request as Request)) as any;
     assert.equal(context.functionCode, 'CASHIER');
-    assert.match(context.cashierCode, /^CJ-\d{6}$/);
+    assert.match(context.cashierCode, /^CAJ\d{4}$/);
     assert.equal(context.register.code, 'PRINCIPAL');
     assert.equal(context.session.status, 'OPEN');
     assert.equal(context.viewingAllBranches, true, 'el contexto de prueba mira todas');

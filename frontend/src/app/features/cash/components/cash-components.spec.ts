@@ -329,7 +329,7 @@ describe('componentes presentacionales de caja', () => {
     expect(fixture.nativeElement.textContent).toContain('Rotación de ventanilla');
     expect(fixture.nativeElement.querySelectorAll('app-row-actions-menu').length).toBe(1);
     expect(fixture.componentInstance.cashierActions(cashierAssignment()).map((item) => item.id))
-      .toEqual(['transfer', 'sequence', 'disable']);
+      .toEqual(['transfer', 'code', 'disable']);
   });
 
   it('no ofrece ni asigna una caja ocupada', async () => {

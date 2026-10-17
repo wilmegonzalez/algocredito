@@ -1,0 +1,34 @@
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (24.32675ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (12.614542ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (13.823792ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (8.475ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (17.684958ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.108334ms)
+  ✔ existing branch creation still enforces the current trial limit (34.669083ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (2.727917ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (38.716375ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (158.936792ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 563.607042
+
+Running 3 tests using 1 worker
+
+(node:65205) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (2.8s)
+(node:65243) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 [tablet] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (2.8s)
+(node:65264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [mobile] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (2.7s)
+
+  3 passed (11.4s)
+Onboarding local E2E: PASS; only disposable data and loopback.

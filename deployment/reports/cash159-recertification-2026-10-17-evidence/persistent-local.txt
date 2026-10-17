@@ -1,0 +1,2 @@
+BEGIN READ ONLY; SELECT max(version) AS schema FROM schema_migrations; COMMIT;
+Observed schema:157. No write or migration.

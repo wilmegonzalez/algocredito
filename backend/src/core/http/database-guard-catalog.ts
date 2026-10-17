@@ -24,6 +24,7 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   ACCOUNTING_REVERSAL_REQUEST_INVALID: 'La solicitud de reversión no corresponde al asiento indicado.',
   OPERATIONAL_DAY_TENANT_CONTEXT_REQUIRED: 'La operación requiere el contexto de la empresa de la sesión.',
   // --- Jornadas, cierres y movimientos ------------------------------------
+  CASH_OPERATION_CODE_IMMUTABLE: 'El número de una operación de caja emitida no se modifica.',
   CASH_SESSION_IMMUTABLE: 'La jornada de caja ya no admite cambios.',
   CASH_SESSION_OPENING_IMMUTABLE: 'El fondo inicial de una jornada abierta no se modifica.',
   CASH_SESSION_CANNOT_BE_DELETED: 'Una jornada de caja no se borra: se cierra o se cancela.',
@@ -107,6 +108,7 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   OPERATIONAL_FUNCTION_OVERLAP_132: 'Esta persona ya tiene otra función operativa vigente en esas fechas. Finaliza la actual antes de asignar una nueva.',
   OPERATIONAL_FUNCTION_CONFLICT_132: 'Esta persona tiene funciones operativas en conflicto. Revisa sus asignaciones.',
   CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_132: 'Se agotó la numeración de códigos de cajero de la empresa.',
+  CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_158: 'Se agotó la numeración de códigos de cajero de la empresa.',
   // --- Capa fiscal (142) -------------------------------------------------------
   FISCAL_CONFIGURATION_IMMUTABLE: 'Una configuración fiscal publicada no se edita: se publica la siguiente versión.',
   FISCAL_CONFIGURATION_VERSION_INVALID: 'Otra persona publicó una versión al mismo tiempo: vuelve a intentarlo.',

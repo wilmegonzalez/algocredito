@@ -1,0 +1,319 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 156,
+    "schemaSha256": "441584f7c857b32e67257170fcb578f39aac58488428d24a706bfa3ee96a08a4",
+    "dataSha256": "651fbd95c23745d7d703032186cc6078bcaaacbe7660ceccb9321fc875ec2bb9"
+  },
+  "assessedAt": "2026-10-16",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "105": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "106": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "120": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "137": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Awaiting executed upgrade evidence for target156."
+    },
+    "140": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "141": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "142": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "143": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "144": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "145": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "146": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "147": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "148": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "149": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "150": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "151": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "152": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "153": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "154": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "155": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    },
+    "156": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Official migrate.sh to156 executed locally: synthetic data preserved, nonowner runtime, RLS and repeat without changes (2026-10-16)."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "156": "PASS",
+    "153": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v156.json",
+  "migrationInventorySha256": "b470ee77d2db5de0d4b9935cb5418ee8e87036aeff3afe6c5e7ef035be0eb63f",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/upgrade-numbering-current.test.sh"
+  ]
+}

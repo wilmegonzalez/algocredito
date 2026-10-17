@@ -13,7 +13,8 @@ import {
   storeSecureFile,
   validateSecureUpload
 } from '../../shared/secure-file-storage.js';
-import { audit, referenceNumber } from '../../shared/utils.js';
+import { audit } from '../../shared/utils.js';
+import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import {
   refreshLoanReadiness
 } from '../loans/loan-readiness.service.js';
@@ -247,7 +248,7 @@ export const postLoanContract: RequestHandler = async (req, res, next) => {
         [auth.tenantId, loanId]
       );
       const contractVersion = Number(versionResult.rows[0].version);
-      const contractNumber = referenceNumber('CON');
+      const contractNumber = await allocateCommercialNumber(client, auth.tenantId, 'CONTRACTS', loan.operationalDate);
       const schedule = generateSchedule({
         principal: Number(loan.principal),
         annualRate: Number(loan.annualInterestRate),

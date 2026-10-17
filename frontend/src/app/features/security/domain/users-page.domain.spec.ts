@@ -13,7 +13,6 @@ import {
   createTeamCashierAssignmentForm,
   createTeamPasswordResetForm,
   createTemporaryPassword,
-  sequenceEditorsFrom
 } from './users-page.factories';
 import {
   newTeamMemberAccessDetail,
@@ -43,7 +42,8 @@ import {
   canSaveTeamMemberBranches,
   isTeamOwner,
   teamTransferCandidates,
-  sequenceEditorError
+  cashierCodeError,
+  normalizeCashierCode
 } from './users-page.validators';
 
 describe('team page factories', () => {
@@ -525,72 +525,19 @@ describe('perfil operativo y roles múltiples', () => {
   });
 });
 
-describe('secuencias del cajero desde Seguridad → Usuarios', () => {
-  const profile = {
-    prefixIncome: 'ING',
-    nextIncomeValue: 42,
-    incomeStatus: 'ACTIVE',
-    prefixEgress: 'EGR',
-    nextEgressValue: 7,
-    egressStatus: 'SUSPENDED'
-  };
-
-  it('construye dos editores independientes a partir del perfil', () => {
-    const [income, egress] = sequenceEditorsFrom(profile);
-
-    expect(income.kind).toBe('INCOME');
-    expect(income.prefix).toBe('ING');
-    expect(income.nextValue).toBe(42);
-    expect(income.status).toBe('ACTIVE');
-    expect(egress.kind).toBe('EGRESS');
-    expect(egress.prefix).toBe('EGR');
-    expect(egress.nextValue).toBe(7);
-    expect(egress.status).toBe('SUSPENDED');
+describe('código de cajero desde Seguridad → Usuarios', () => {
+  it('normaliza como el backend y acepta los códigos existentes', () => {
+    expect(normalizeCashierCode('  caj-maria ')).toBe('CAJ-MARIA');
+    expect(cashierCodeError('caj0001', 'Motivo suficiente')).toBe('');
+    expect(cashierCodeError('CAJEPRUEBA', 'Motivo suficiente')).toBe('');
+    expect(cashierCodeError('CJ-000027', 'Motivo suficiente')).toBe('');
   });
 
-  it('un cajero sin movimientos arranca en 1 con los prefijos por defecto', () => {
-    const [income, egress] = sequenceEditorsFrom(null);
-
-    expect(income.prefix).toBe('CJ');
-    expect(income.nextValue).toBe(1);
-    expect(egress.prefix).toBe('EG');
-    expect(egress.nextValue).toBe(1);
-    expect(income.status).toBe('ACTIVE');
-  });
-
-  it('detecta cambios sin volver a consultar el backend', () => {
-    const [income] = sequenceEditorsFrom(profile);
-
-    expect(sequenceEditorError(income, 'Motivo suficiente')).toBe('');
-    income.prefix = 'ing';
-    // El prefijo se normaliza a mayúsculas antes de compararse.
-    expect(sequenceEditorError(income, 'Motivo suficiente')).toBe('');
-  });
-
-  it('el próximo número nunca puede retroceder', () => {
-    const [income] = sequenceEditorsFrom(profile);
-    income.nextValue = 41;
-
-    expect(sequenceEditorError(income, 'Motivo suficiente'))
-      .toContain('no puede bajar de 42');
-  });
-
-  it('rechaza prefijos inválidos y motivos cortos', () => {
-    const [income] = sequenceEditorsFrom(profile);
-    income.prefix = 'con espacio';
-    expect(sequenceEditorError(income, 'Motivo suficiente'))
-      .toContain('entre 1 y 12 letras');
-
-    const [egress] = sequenceEditorsFrom(profile).slice(1);
-    expect(sequenceEditorError(egress, 'no')).toContain('al menos 3 caracteres');
-  });
-
-  it('adelantar una secuencia no arrastra la otra', () => {
-    const editors = sequenceEditorsFrom(profile);
-    editors[0].nextValue = 100;
-
-    expect(editors[1].nextValue).toBe(7);
-    expect(editors[1].savedNextValue).toBe(7);
+  it('rechaza formatos inseguros y motivos cortos', () => {
+    for (const bad of ['A', '-CAJ', 'CAJ-', 'CAJ 01', 'CÁJ01', 'X'.repeat(21)]) {
+      expect(cashierCodeError(bad, 'Motivo suficiente')).toContain('de 2 a 20');
+    }
+    expect(cashierCodeError('CAJ0001', 'no')).toContain('al menos 3 caracteres');
   });
 });
 

@@ -6,7 +6,22 @@ Schema155 agrega formatos y reservas por tenant/módulo, con RLS/FORCE RLS.
 Schema156 permite ajustar el próximo ordinal libre mediante generaciones de
 reservas en el período actual; conserva la historia y los cerrojos existentes.
 `modules/numbering` centraliza formato seguro, preview y reserva transaccional;
-los helpers comerciales de Loans, Receipts, Employees y Payroll lo reutilizan.
+los helpers comerciales de Loans, Contracts, Receipts, Employees y Payroll lo reutilizan.
+Schema157 incluye contratos y reserva de hasta50 caracteres (otros módulos32),
+sin alterar loan_contracts. El número se resuelve antes del snapshot/PDF y revierte
+con su transacción. La pantalla reutiliza settings-card, IconComponent y experience.
+Schema158 añade CASH_INCOME/CASH_EGRESS: `nextCashOperationCode` reserva CJ/EG de
+la empresa dentro de la transacción existente de cada operación de caja; los
+códigos históricos quedan congelados como piso en `cash_sequence_legacy_codes`.
+El código de cajero es identidad (CAJ0001…), no un consecutivo: PATCH
+`/api/cash/cashiers/:id/code` (`cash.cashiers.manage`, motivo, auditoría); PATCH
+`/api/cash/cashiers/:id/sequence` responde410. Recibos nuevos con jornada añaden
+`cashInfo.incomeOperationCode`; los anteriores se reimprimen sin cambios.
+Schema159 sella los códigos en las cinco tablas originales mediante guardas
+invoker/RLS y procedencia transaccional de la reserva existente. Los campos
+xid8/boolean son internos, sin defaults/backfill ni contrato HTTP nuevo. Permite
+la asignación inicial en alta/confirmación/despacho/activación y rechaza cambios
+posteriores, conservando las guardas y transiciones financieras anteriores.
 No sustituye cálculos ni numeración fiscal/contable. `organization.manage`
 autoriza GET `/api/numbering`, POST `/api/numbering/preview` y PUT `/api/numbering`.
 Angular expone Administración → Numeraciones y secuencias. [Contrato, inventario

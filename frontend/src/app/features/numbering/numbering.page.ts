@@ -2,11 +2,13 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angul
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LucideArrowDownLeft as ArrowDownLeft, LucideArrowUpRight as ArrowUpRight, LucideCalendarDays as CalendarDays, LucideCheck as Check, LucideFileText as FileText, LucideHash as Hash, LucideInfo as Info, LucideLandmark as Landmark, LucideReceipt as Receipt, LucideShieldCheck as ShieldCheck, LucideUsers as Users } from '@lucide/angular';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 import { apiErrorMessage } from '../../shared/utils/ui-error';
 import { UnsavedChangesService } from '../../shared/services/unsaved-changes.service';
 import { NumberingApi, type NumberingCatalog, type NumberingFormat, type NumberingCommand } from './numbering-api.service';
-@Component({ standalone: true, imports: [FormsModule, PageHeaderComponent], templateUrl: './numbering.page.html', styleUrl: './numbering.page.scss' })
+@Component({ standalone: true, imports: [FormsModule, PageHeaderComponent, IconComponent], templateUrl: './numbering.page.html', styleUrl: './numbering.page.scss' })
 export class NumberingPage implements OnInit {
   private readonly api = inject(NumberingApi);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -20,7 +22,12 @@ export class NumberingPage implements OnInit {
   nextSequence = '';
   private previewGeneration = 0;
   readonly tokens = ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}'];
-  readonly examples = ['REC-{YYYY}-{SEQ:6}', 'REC-{YYYY}-{SEQ:7}', 'REC-{YYYY}{MM}-{SEQ:6}', 'REC-{SEQ:10}'];
+  readonly icons = { Check, Hash, Info, ShieldCheck };
+  readonly moduleIcons = { LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight };
+  get examples() {
+    const prefix = this.draft ? { LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG' }[this.draft.module] : 'DOC';
+    return [`${prefix}-{YYYY}-{SEQ:6}`, `${prefix}-{YYYY}-{SEQ:7}`, `${prefix}-{YYYY}{MM}-{SEQ:6}`, `${prefix}-{SEQ:10}`];
+  }
   get dirty() { const current = this.data?.items.find(i => i.module === this.draft?.module); return !!current && (current.template !== this.draft?.template || current.reset !== this.draft?.reset || this.nextSequence !== ''); }
   ngOnInit() {
     this.unsaved.register(this.token, () => this.dirty);
@@ -35,7 +42,7 @@ export class NumberingPage implements OnInit {
   async edit(item: NumberingFormat) {
     if (this.busy || (this.dirty && !await this.unsaved.confirmDiscard())) return;
     this.previewGeneration++; this.previewPending = false;
-    this.draft = { ...item }; this.nextSequence = ''; this.preview = item.nextNumber; this.error = ''; this.message = ''; this.unsaved.refresh();
+    this.draft = { ...item }; this.nextSequence = ''; this.preview = item.nextNumber; this.error = ''; this.message = ''; this.unsaved.refresh(); this.cdr.markForCheck();
   }
   changed() { this.previewGeneration++; this.previewPending = false; this.preview = ''; this.message = ''; this.error = ''; this.unsaved.refresh(); }
   command(): NumberingCommand {

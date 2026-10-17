@@ -116,11 +116,17 @@ cleanup() {
   local status=$?
   trap - EXIT INT TERM
   set +e
-  if [[ "$status" -ne 0 && "$API_STOPPED_FOR_MAINTENANCE" == "true" ]]; then
-    systemctl start "$APP_API_UNIT" >/dev/null 2>&1
-  fi
   if [[ -n "$SCHEMA_VERSION_BEFORE" && -z "$SCHEMA_VERSION_AFTER" && -n "${DATABASE_URL:-}" ]]; then
     SCHEMA_VERSION_AFTER="$(platform_postgresql_schema_version 2>/dev/null)"
+  fi
+  if [[ "$status" -ne 0 && "$API_STOPPED_FOR_MAINTENANCE" == "true" && "$ACTIVATED" != "true" ]]; then
+    if [[ "$SCHEMA_VERSION_BEFORE" =~ ^[0-9]+$ && "$SCHEMA_VERSION_AFTER" == "$SCHEMA_VERSION_BEFORE" ]]; then
+      systemctl start "$APP_API_UNIT" >/dev/null 2>&1
+    else
+      # A migration may have committed before a later verify/grant failed.
+      # Never restart the old release on an advanced or unknown schema.
+      ROLLBACK_RESULT="not_safe"
+    fi
   fi
   [[ "$STAGE" == "inicio" || "$STAGE" == "paquete" ]] || record_update
   unset DATABASE_URL MIGRATION_DATABASE_URL
@@ -128,7 +134,11 @@ cleanup() {
     echo
     echo "Actualización detenida en: $STAGE"
     if [[ "$ACTIVATED" != "true" ]]; then
-      echo "  Aplicación : sin cambios, sigue en servicio ${PREVIOUS_RELEASE##*/}."
+      if [[ "$ROLLBACK_RESULT" == "not_safe" && "$API_STOPPED_FOR_MAINTENANCE" == "true" ]]; then
+        echo "  Aplicación : ${PREVIOUS_RELEASE##*/} permanece detenido; esquema avanzado o desconocido."
+      else
+        echo "  Aplicación : sin cambios, sigue en servicio ${PREVIOUS_RELEASE##*/}."
+      fi
     else
       case "$ROLLBACK_RESULT" in
         restored) echo "  Aplicación : se volvió a ${PREVIOUS_RELEASE##*/}, que responde sano." ;;

@@ -1,0 +1,8 @@
+PASS: official migrate.sh 157 -> 158; historical codes, duplicates and identities intact
+PASS: legacy registry is the floor (next CJ-000041 / EG-000005 for A; B starts at 1)
+PASS: runtime non owner/RLS, CAJ0001 default, frozen registry and retired counters not writable
+PASS: frozen registry rejects UPDATE/DELETE/TRUNCATE even for the owner
+PASS: current runtime nonowner allocates CJ through the common engine
+PASS: previous HEAD runtime on158 fails 42501 writing the retired counter; code-only rollback unsafe
+PASS: runtime cannot UPDATE/DELETE/TRUNCATE numbering reservations
+PASS: SQL158/verify repeat and no-change upgrade keep the frozen floor; new series not registered as legacy

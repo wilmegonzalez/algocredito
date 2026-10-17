@@ -285,93 +285,30 @@ test('PostgreSQL: tipo operativo separado de rol/permisos, oficial de caja, secu
     );
     await client.query('ROLLBACK TO SAVEPOINT dual_profile_override_denied');
 
-    // --- 8. Secuencias de ingreso y egreso son independientes, nunca se mezclan ---
-    const income1 = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME'
+    // --- 8. Ingresos (CJ) y egresos (EG) son series de la empresa, independientes (158) ---
+    // Desde la 158 no hay contadores por cajero: todos los cajeros comparten
+    // una serie CJ y una EG por empresa, emitidas por el motor de numeraciones.
+    const next = (kind: 'INCOME' | 'EGRESS') => denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind, operationalDate: TEST_OPERATIONAL_DATE
     });
-    assert.equal(income1.sequenceNumber, 1);
-    const egress1 = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'EGRESS'
-    });
-    assert.equal(egress1.sequenceNumber, 1, 'La secuencia de egresos arranca en 1, independiente de la de ingresos.');
-    const income2 = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME'
-    });
-    assert.equal(income2.sequenceNumber, 2, 'La secuencia de ingresos avanza independiente de la de egresos.');
-    const egress2 = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'EGRESS'
-    });
-    assert.equal(egress2.sequenceNumber, 2);
-    assert.notEqual(income1.prefix, undefined);
-    assert.notEqual(egress1.prefix, undefined);
+    assert.equal(await next('INCOME'), 'CJ-000001');
+    assert.equal(await next('EGRESS'), 'EG-000001', 'La serie de egresos arranca en 1, independiente de la de ingresos.');
+    assert.equal(await next('INCOME'), 'CJ-000002', 'La serie de ingresos avanza independiente de la de egresos.');
+    assert.equal(await next('EGRESS'), 'EG-000002');
 
-    // --- 9. Concurrencia: llamadas simultáneas no duplican número, cada kind avanza correctamente ---
-    const concurrentIncome = await Promise.all([
-      denomination.nextCashierSequence(client, { tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME' }),
-      denomination.nextCashierSequence(client, { tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME' }),
-      denomination.nextCashierSequence(client, { tenantId: tenantA, cashierUserId: cashierA, actorId: officerA, kind: 'INCOME' })
-    ]);
-    const incomeNumbers = concurrentIncome.map((row) => row.sequenceNumber).sort((a, b) => a - b);
-    assert.deepEqual(incomeNumbers, [3, 4, 5], 'Tres llamadas concurrentes de ingreso producen tres números consecutivos sin duplicar.');
-
-    // Configurar el prefijo de una secuencia no altera la otra.
-    const previousEgressProfile = await denomination.cashierSequenceProfile(client, tenantA, cashierA);
-    const updatedIncomePrefix = await denomination.setCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, prefix: 'ING', kind: 'INCOME', actorId: officerA
-    });
-    assert.equal(updatedIncomePrefix.prefixIncome, 'ING');
-    assert.equal(
-      updatedIncomePrefix.prefixEgress, previousEgressProfile!.prefixEgress,
-      'Cambiar el prefijo de ingresos no debe alterar el prefijo de egresos.'
+    // --- 9. Llamadas sucesivas no duplican número; cada tipo avanza correctamente ---
+    // Misma conexión: una a la vez; la concurrencia real con conexiones
+    // separadas está en postgres-cash-global-sequences.
+    const successiveIncome = [await next('INCOME'), await next('INCOME'), await next('INCOME')];
+    assert.deepEqual(
+      successiveIncome, ['CJ-000003', 'CJ-000004', 'CJ-000005'],
+      'Tres llamadas de ingreso producen tres números consecutivos sin duplicar.'
     );
-    assert.equal(
-      Number(updatedIncomePrefix.nextIncomeValue),
-      Number(previousEgressProfile!.nextIncomeValue),
-      'Cambiar el prefijo no mueve el próximo número.'
+    // Los contadores por cajero ya no se escriben: quedan como evidencia histórica.
+    const legacyCounters = await client.query(
+      'SELECT count(*)::int AS n FROM cash_cashier_sequences WHERE tenant_id = $1', [tenantA]
     );
-
-    // El próximo número puede adelantarse desde Seguridad → Usuarios, sin
-    // tocar la otra secuencia ni su estado.
-    const advanced = await denomination.setCashierSequence(client, {
-      tenantId: tenantA,
-      cashierUserId: cashierA,
-      kind: 'EGRESS',
-      nextValue: Number(previousEgressProfile!.nextEgressValue) + 50,
-      actorId: officerA
-    });
-    assert.equal(
-      Number(advanced.nextEgressValue),
-      Number(previousEgressProfile!.nextEgressValue) + 50
-    );
-    assert.equal(advanced.prefixIncome, 'ING', 'Adelantar egresos no toca ingresos.');
-    assert.equal(advanced.incomeStatus, 'ACTIVE');
-
-    // Retroceder reutilizaría recibos ya emitidos: la base lo impide aunque
-    // la aplicación se equivoque.
-    await client.query('SAVEPOINT retroceso');
-    await assert.rejects(
-      denomination.setCashierSequence(client, {
-        tenantId: tenantA,
-        cashierUserId: cashierA,
-        kind: 'EGRESS',
-        nextValue: 1,
-        actorId: officerA
-      }),
-      (error: any) => error.code === 'P0001'
-        && /no puede retroceder/i.test(String(error.message))
-    );
-    await client.query('ROLLBACK TO SAVEPOINT retroceso');
-
-    // Una secuencia puede suspenderse sin afectar a la otra.
-    const suspended = await denomination.setCashierSequence(client, {
-      tenantId: tenantA,
-      cashierUserId: cashierA,
-      kind: 'INCOME',
-      status: 'SUSPENDED',
-      actorId: officerA
-    });
-    assert.equal(suspended.incomeStatus, 'SUSPENDED');
-    assert.equal(suspended.egressStatus, 'ACTIVE');
+    assert.equal(legacyCounters.rows[0].n, 0, 'Emitir CJ/EG no crea contadores individuales.');
 
     // --- 10. Retiro de un oficial: sin custodia/entregas/diferencias pendientes, se permite y conserva historial ---
     assert.equal(await officers.pendingCustodyForOfficer(client, tenantA, officerA), 0);

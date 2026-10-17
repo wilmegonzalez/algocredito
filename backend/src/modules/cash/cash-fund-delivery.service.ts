@@ -530,32 +530,29 @@ export async function confirmDelivery(req: Request) {
       }))
     });
 
-    // Ingreso (oficial entrega, cajero recibe) usa secuencia de ingresos;
-    // egreso (devolución del cajero al oficial) usa secuencia de egresos.
+    // Ingreso (oficial entrega, cajero recibe) usa la serie global de
+    // ingresos (CJ); egreso (devolución del cajero al oficial), la de egresos (EG).
     const sequenceKind = delivery.direction === 'OFFICER_TO_CASHIER' ? 'INCOME' : 'EGRESS';
-    const deliverySequence = await denominationRepository.nextCashierSequence(client, {
+    const deliveryOperationalDate = String(delivery.operational_date).slice(0, 10);
+    const deliverySequenceCode = await denominationRepository.nextCashOperationCode(client, {
       tenantId: auth.tenantId,
-      cashierUserId: delivery.cashier_user_id,
-      actorId: auth.userId,
-      kind: sequenceKind
+      kind: sequenceKind,
+      operationalDate: deliveryOperationalDate
     });
-    const deliverySequenceCode =
-      `${deliverySequence.prefix}-${String(deliverySequence.sequenceNumber).padStart(4, '0')}`;
     await repository.setDeliverySequenceCode(client, {
       tenantId: auth.tenantId, deliveryId, sequenceCode: deliverySequenceCode
     });
 
     if (delivery.delivery_type === 'OPENING') {
-      // Secuencia propia del cajero: incremental, bloqueada por fila para
-      // evitar duplicados aunque dos entregas se confirmen a la vez. Abrir
-      // jornada es recepción de fondo, así que usa la secuencia de ingresos.
-      const sequence = await denominationRepository.nextCashierSequence(client, {
+      // Abrir jornada es recepción de fondo: consume otro número de la serie
+      // global de ingresos, distinto del de la entrega, como hasta ahora. La
+      // reserva única del motor evita duplicados aunque dos entregas se
+      // confirmen a la vez.
+      const sessionCode = await denominationRepository.nextCashOperationCode(client, {
         tenantId: auth.tenantId,
-        cashierUserId: delivery.cashier_user_id,
-        actorId: auth.userId,
-        kind: 'INCOME'
+        kind: 'INCOME',
+        operationalDate: deliveryOperationalDate
       });
-      const sessionCode = `${sequence.prefix}-${String(sequence.sequenceNumber).padStart(4, '0')}`;
       await repository.activateSession(client, {
         tenantId: auth.tenantId,
         sessionId: delivery.cash_session_id,

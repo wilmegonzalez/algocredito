@@ -1,0 +1,36 @@
+▶ PostgreSQL: reportes sin mezclar monedas ni contar deuda sustituida
+  ✔ R-01: el total se informa por moneda; nunca 100 DOP + 100 USD = 200 (10.753083ms)
+  ✔ R-01: los totales por moneda cubren todo el resultado, no solo la página (3.344ms)
+  ✔ R-05: una página fuera de rango conserva el conteo del resultado (2.922166ms)
+  ✔ R-02: el préstamo cancelado por reestructuración no aparece vencido (8.841084ms)
+  ✔ R-02/R-03: resumen de operaciones con vencido vivo y por moneda (1.613375ms)
+  ✔ R-02: el resumen general no duplica vencido ni capital pendiente (6.249333ms)
+  ✖ R-02: el panel no cuenta como vencida ni por vencer la deuda sustituida (13.315792ms)
+✖ PostgreSQL: reportes sin mezclar monedas ni contar deuda sustituida (343.762292ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 423.302792
+
+✖ failing tests:
+
+test at test/postgres-reporting-integrity.test.ts:19:5160
+✖ R-02: el panel no cuenta como vencida ni por vencer la deuda sustituida (13.315792ms)
+  AssertionError [ERR_ASSERTION]: [{"currency":"DOP","amount":1540},{"currency":"USD","amount":550}]
+      at TestContext.<anonymous> (/private/tmp/algocredito-recert158.BjmT2h/reference-head/backend/test/postgres-reporting-integrity.test.ts:252:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/private/tmp/algocredito-recert158.BjmT2h/reference-head/backend/test/postgres-reporting-integrity.test.ts:235:3)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

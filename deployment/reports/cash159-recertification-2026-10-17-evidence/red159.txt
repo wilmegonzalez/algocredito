@@ -1,0 +1,114 @@
+(node:67652) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+▶ PostgreSQL159: source cash identifiers are sealed
+  ✖ payments: nonowner rejects historical replacement/removal; same value is safe (3.963917ms)
+  ✖ cash_movements: nonowner rejects historical replacement/removal; same value is safe (2.887333ms)
+  ✖ cash_fund_deliveries: nonowner rejects historical replacement/removal; same value is safe (1.679375ms)
+  ✖ cash_transfers: nonowner rejects historical replacement/removal; same value is safe (1.63625ms)
+  ✖ cash_sessions: nonowner rejects historical replacement/removal; same value is safe (1.371292ms)
+✖ PostgreSQL159: source cash identifiers are sealed (171.374666ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 417.132166
+
+✖ failing tests:
+
+test at test/postgres-cash-identifier-guards.test.ts:24:1641
+✖ payments: nonowner rejects historical replacement/removal; same value is safe (3.963917ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async denied (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:99:11)
+      at async <anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:104:50)
+      at async transaction (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:96:87)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:103:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'P0001', message: 'CASH_OPERATION_CODE_IMMUTABLE' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at test/postgres-cash-identifier-guards.test.ts:24:1641
+✖ cash_movements: nonowner rejects historical replacement/removal; same value is safe (2.887333ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async denied (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:99:11)
+      at async <anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:104:50)
+      at async transaction (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:96:87)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:103:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'P0001', message: 'CASH_OPERATION_CODE_IMMUTABLE' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at test/postgres-cash-identifier-guards.test.ts:24:1641
+✖ cash_fund_deliveries: nonowner rejects historical replacement/removal; same value is safe (1.679375ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async denied (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:99:11)
+      at async <anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:104:50)
+      at async transaction (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:96:87)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:103:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'P0001', message: 'CASH_OPERATION_CODE_IMMUTABLE' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at test/postgres-cash-identifier-guards.test.ts:24:1641
+✖ cash_transfers: nonowner rejects historical replacement/removal; same value is safe (1.63625ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async denied (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:99:11)
+      at async <anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:104:50)
+      at async transaction (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:96:87)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:103:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'P0001', message: 'CASH_OPERATION_CODE_IMMUTABLE' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at test/postgres-cash-identifier-guards.test.ts:24:1641
+✖ cash_sessions: nonowner rejects historical replacement/removal; same value is safe (1.371292ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async denied (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:99:11)
+      at async <anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:104:50)
+      at async transaction (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:96:87)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/postgres-cash-identifier-guards.test.ts:103:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'P0001', message: 'CASH_OPERATION_CODE_IMMUTABLE' },
+    operator: 'rejects',
+    diff: 'simple'
+  }

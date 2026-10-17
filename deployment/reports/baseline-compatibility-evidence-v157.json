@@ -1,0 +1,195 @@
+{
+  "assessedAt": "2026-10-16",
+  "scope": "Disposable PostgreSQL; synthetic bootstrap policy isolated under /tmp; actual local upgrade recorded separately. No production access.",
+  "productVersion": "1.4.0",
+  "target": {
+    "baselineVersion": 157,
+    "schemaSha256": "e62b87ba0fae86fcfaa682d583d2d288a018193ae11ade0d641d115fcc6b9841",
+    "dataSha256": "65329a3309a4eac3abba133375a69ff94b3754eee62371d889c35d7e67e54cb5"
+  },
+  "migrationInventorySha256": "3b0889b91c2323820e19b90e754a25781bccc4a3135b541da06c12e18abc9fd1",
+  "baselineUpgrades": [
+    {
+      "source": 140,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 141,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 142,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 143,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 144,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 145,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 146,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 147,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 148,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 149,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 150,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 151,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 152,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 153,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 154,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 155,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 156,
+      "target": 157,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS"
+  },
+  "freshInstall": "PASS",
+  "negativeGuards": "PASS",
+  "historyNumbering": {
+    "sources": [
+      153,
+      156
+    ],
+    "realHistoryFromV1": true,
+    "dataPreserved": true,
+    "runtimeNonOwner": true,
+    "rls": true,
+    "sql156And157Repeat": "PASS",
+    "idempotentRepeat": "PASS"
+  },
+  "logs": [
+    "/tmp/numbering157-baseline.log",
+    "/tmp/numbering157-compat.log",
+    "/tmp/numbering157-history.log",
+    "/tmp/numbering157-history153.log",
+    "/tmp/numbering157-history156.log",
+    "/tmp/numbering157-fresh.log"
+  ]
+}

@@ -1,5 +1,63 @@
 # Testing — validación proporcional
 
+## Guardas de códigos originales159 — 2026-10-17
+
+```bash
+bash deployment/tests/upgrade-158-159-cash-identifiers.test.sh
+bash deployment/tests/postgres-complete.test.sh
+NUMBERING_HISTORY_SOURCE=158 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+```
+
+Todos usan bases desechables, nunca `.env` ni la DB persistente. El primer runner
+restaura158, prueba rechazo del migrador sin maintenance y ejecuta la suite159
+con runtime separado no dueño/superusuario/BYPASSRLS.14 PASS: códigos originales,
+NULL históricos, asignación inicial, reservas frescas/tipo, savepoints, reintentos,
+rollback, entregas y jornadas pendientes, despacho, sello no reabrible, RLS,
+privilegios y repetición159. Conservación exacta de campos de negocio antes/después.
+RED de las cinco tablas bajo158 conservado; no se debilitan pruebas para159.
+
+El runner completo ejecutado sobre el baseline candidato159 (mismo artefacto SHA256
+publicado localmente) obtuvo1097 PASS/0 FAIL/0 SKIP. P0 financieros y R-02 PASS.
+Backend1030 PASS/201 SKIP condicionales; frontend1357 SUCCESS. Pruebas del
+actualizador conservan un SKIP de concurrencia real sin flock nativo en macOS;
+no confundir exit0 del harness con ejecución de ese caso. [Resultados y comandos
+reales](../deployment/reports/cash159-recertification-2026-10-17.md).
+
+## Recertificación CJ/EG158 — 2026-10-17
+
+Resultado histórico de schema158 **NO-GO**: regresiones financieras PASS, pero dos controles de
+código histórico bajo runtime real no dueño siguen FAIL. Reproducción dirigida:
+
+```bash
+CASH158_CHECK_HISTORY=1 bash deployment/tests/upgrade-157-158-cash-sequences.test.sh
+bash deployment/tests/cash158-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/cash158-ui-local.test.sh
+bash deployment/tests/numbering-local-e2e.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/numbering-local-e2e.test.sh
+bash deployment/tests/update-rollback.test.sh
+```
+
+El primer comando fija su destino en158 y falla deliberadamente allí: demuestra que el
+runtime puede cambiar códigos de movimientos/jornadas, siempre con rollback y
+fixtures desechables. No modificar158 ni omitir esa evidencia para declarar GO.
+Los demás comandos pasan. El harness Caja/Usuarios es opt-in, usa app/auth/DPoP
+reales, actores/plan LOCAL_LEGACY sintéticos y ninguna operación de dinero.
+Conserva permisos/rate limits y usa navegación SPA para no saturarlos.
+
+R-02: RED en HEAD aislado con schema156 y158 (6 PASS/2 FAIL cada uno); usuario
+autorizó corregir únicamente la expectativa temporal protegida. GREEN: PostgreSQL
+completo1083/1083,0 SKIP, P0-4 incluido31/31. Backend1030 PASS/200 SKIP (199 PG
+condicionales ejecutados en runner;1 Dart ausente); frontend1357 SUCCESS.
+Numeraciones3+1 y Caja/Usuarios3+1 por Chromium/WebKit; Billing51 por motor.
+Nginx render y dos configuraciones Nginx reales PASS; Jinja2 solo en venv temporal.
+Contratos, tipos/arquitectura/builds, baselines140–157, historias1/2/153/156/157,
+fresh/empty/repetición/integridad PASS. Un caso de carrera operacional con flock
+nativo SKIP; producción, migración persistente y recuperación real NOT RUN.
+Actualizador RED/GREEN adicional: no instala directorios de caché ni reinicia
+release anterior después de avance de schema durante mantenimiento.
+[Informe, manifest de evidencia y comandos](../deployment/reports/cash158-recertification-2026-10-17.md).
+
 ## Lenguaje visual global
 
 `bash deployment/tests/ui-foundation-local.test.sh` ejecuta la app real sobre
@@ -2151,3 +2209,58 @@ integral PASS del migrador: su paso de privilegios detectó runtime=dueño y se
 detuvo antes de GRANT/REVOKE. Se conserva esta limitación y respaldo parcial en
 PROJECT_STATE. No se tocaron roles, producción ni datos financieros. Logs
 /tmp/numbering156-*, resumen /tmp/algocredito-local-upgrade-L3gyn1/apply-summary.json.
+
+
+## Contratos y presentación de numeraciones157 — 2026-10-16
+
+- RED: CONTRACTS no admitido en el contrato anterior; GREEN focal11 PASS.
+- Backend1024 PASS/199 SKIP PG, frontend1358 SUCCESS; tipos, arquitectura y builds
+  PASS. Se corrigió markForCheck tras selección async detectado por el test nuevo.
+- PG focal15 PASS; contratos con handler real, formato/snapshot/PDF/hash iguales,
+  cifras y cronograma conservados, historial anterior, versiones, concurrencia,
+  otro tenant, padding y50 caracteres. Completo1076 PASS/2 FAIL/0 SKIP: R-02
+  previo y suite raíz; C19 PASS. No se modifica ni relaja Reporting/P0.
+- E2E Chromium3 y WebKit1 PASS; edición independiente de contratos/recibos,
+  preview, persistencia y móvil. Revisión visual claro/oscuro; screenshots con
+  animations disabled para capturar estado final del tema, sin hover de botones.
+- Baseline140–156, historia1/2/153/156, fresh, SQL156/157 repetido y negativos
+  PASS. `NUMBERING_HISTORY_SOURCE=156 bash deployment/tests/upgrade-numbering-current.test.sh`
+  prueba la ruta histórica local relevante; sin variable conserva153.
+- Local157 confirmado, checksums, verify y check-pending sin pendientes; lectura
+  de cinco módulos y metadatos preservados. Paso de privilegios detenido por la
+  cuenta local dueña/runtime, sin cambiar roles ni RLS; no afirmar migrador entero
+  PASS. Backups parciales y resultado en PROJECT_STATE. No producción.
+
+Comandos UI/backend/PG/E2E existentes de numeraciones siguen vigentes. Evidencia
+157 en deployment/reports/baseline-compatibility-evidence-v157.json, logs
+/tmp/numbering157-*. La primera prueba focal temporal de PG usó por error el
+puerto sentinela1; se corrigió solo su entorno desechable, sin tocar DB persistente.
+
+
+## Identidad de cajeros y series CJ/EG158 — 2026-10-17
+
+- Unitario `backend/test/cash-global-sequences.test.ts`: módulos CASH_INCOME/EGRESS,
+  formatos, código de cajero, recibo nuevo frente a anterior y estática de158.
+  RED en copia de entrada: export ausente; sin ese import 3 FAIL/1 PASS (el PASS es
+  la reimpresión idéntica). GREEN4.
+- PG `backend/test/postgres-cash-global-sequences.test.ts`: flujo real con dos
+  cajeros intercalados (entregas, aperturas, desembolso, cobro, replay, depósito),
+  identidad CAJ0001/edición/409/403/404/auditoría/410, 12 CJ y 6 EG concurrentes,
+  rollback, inmutabilidad/RLS, piso histórico, colisión y formatos. RED0/5, GREEN6.
+  Suites de caja/usuarios previas adaptadas a la serie global sin bajar aserciones;
+  la concurrencia real usa conexiones separadas (no Promise.all sobre un cliente).
+- `bash deployment/tests/upgrade-157-158-cash-sequences.test.sh`: baseline157 con
+  historia de caja y duplicados, migrate.sh oficial, códigos/identidades intactos,
+  piso por tenant, runtime no dueño sin escritura de legacy ni contadores retirados,
+  dueño rechazado en UPDATE/DELETE/TRUNCATE, CAJ0001 y delegación132, repetición
+  SQL158 y upgrade sin cambios. PASS.
+- `NUMBERING_HISTORY_SOURCE=157` admitido en upgrade-numbering-current, que ahora
+  repite también SQL158. Historias153/156/157 PASS.
+- Catálogo candidato158 solo en directorio temporal de sesión hasta ejecutar
+  baseline-compatibility (140–157), upgrade-001-current, migrate-empty, fresh-install
+  y migration-matrix; después se publicó catálogo y evidencia158 y se archivó la
+  política157. deployment-contract PASS (render Nginx OMITIDA por Jinja2).
+- Resultados: backend1029 PASS/200 SKIP; frontend focal194, verify:full1355 y
+  completo final1357 SUCCESS (diálogo de código +2); PG completo1081 PASS/2 FAIL/0
+  SKIP (R-02 previo); E2E Numeraciones3 PASS;
+  git diff --check PASS. Logs /tmp/cash158-*. No se migró la base persistente.

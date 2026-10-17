@@ -1,0 +1,28 @@
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (24.185375ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (13.090166ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (14.1005ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (8.816667ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (16.521ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.924125ms)
+  ✔ existing branch creation still enforces the current trial limit (21.012042ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (3.112459ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (36.502125ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (143.843542ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 470.482625
+
+Running 1 test using 1 worker
+
+(node:65744) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [mobile] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (3.7s)
+
+  1 passed (4.8s)
+Onboarding local E2E: PASS; only disposable data and loopback.

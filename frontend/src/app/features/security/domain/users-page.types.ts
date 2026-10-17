@@ -103,22 +103,3 @@ export type TeamBranchSaveState = {
   reason: string;
   saving: boolean;
 };
-
-/**
- * Editor de una de las dos secuencias del cajero.
- *
- * Guarda el valor mostrado y el último confirmado por el backend, para
- * distinguir "sin cambios" de "cambiado" sin volver a pedir el perfil.
- */
-export type TeamSequenceEditor = {
-  kind: 'INCOME' | 'EGRESS';
-  title: string;
-  prefix: string;
-  nextValue: number;
-  status: 'ACTIVE' | 'SUSPENDED';
-  savedPrefix: string;
-  savedNextValue: number;
-  savedStatus: 'ACTIVE' | 'SUSPENDED';
-  /** El próximo número nunca puede bajar del ya emitido. */
-  minimumValue: number;
-};

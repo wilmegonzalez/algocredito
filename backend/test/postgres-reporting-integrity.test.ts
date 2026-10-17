@@ -247,9 +247,21 @@ test('PostgreSQL: reportes sin mezclar monedas ni contar deuda sustituida', {
     } as unknown as Response, (error?: unknown) => { failure = error; });
     if (failure) throw failure;
     const dop = body.metrics.overdueByCurrency.find((row: { currency: string }) => row.currency === 'DOP');
-    // A la fecha real ambas cuotas del vivo DOP ya vencieron (1100); las del
-    // origen cancelado (880) no deben sumarse.
-    assert.ok(dop && dop.amount <= 1100, JSON.stringify(body.metrics.overdueByCurrency));
+    // El panel usa la fecha operativa real del tenant, no el corte fijo de
+    // los reportes anteriores. También vence la deuda viva del sustituto:
+    // desde el 16/oct suma 440 y desde el 16/nov, otros 440. El origen
+    // cancelado nunca entra. La expectativa sigue los importes del fixture,
+    // con igualdad exacta: no se relaja el límite ni se copia el cálculo SQL.
+    const today = body.operationalDate as string;
+    assert.match(today, /^\d{4}-\d{2}-\d{2}$/);
+    const liveDopInstallments: Array<[string, number]> = [
+      ['2026-09-01', 550], ['2026-10-01', 550],
+      ['2026-10-15', 440], ['2026-11-15', 440]
+    ];
+    const expectedDop = liveDopInstallments
+      .filter(([dueOn]) => dueOn < today)
+      .reduce((total, [, amount]) => total + amount, 0);
+    assert.equal(dop?.amount ?? 0, expectedDop, JSON.stringify(body.metrics.overdueByCurrency));
     assert.equal(body.dueToday.some((row: { loanId: string }) => row.loanId === loans.canceledSource), false);
   });
 });

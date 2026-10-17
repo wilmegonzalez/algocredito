@@ -17,8 +17,8 @@
   ],
   "counts": {
     "FINANCIAL_CORE_DOCS": 35,
-    "FINANCIAL_CORE_PROTECTED": 530,
-    "FINANCIAL_CORE_TEST_PROTECTED": 142,
+    "FINANCIAL_CORE_PROTECTED": 536,
+    "FINANCIAL_CORE_TEST_PROTECTED": 147,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
     "SHARED_DEPENDENCY_REVIEW": 37
@@ -1933,6 +1933,14 @@
       ]
     },
     {
+      "path": "backend/test/cash-global-sequences.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
       "path": "backend/test/cash-module.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "certified-evidence",
@@ -2348,6 +2356,22 @@
         "Archivo incluido por el runner focalizado certificado P0-1/P0-2/P0-3/P0-4.",
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-cash-global-sequences.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-cash-identifier-guards.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
       ]
     },
     {
@@ -2781,6 +2805,22 @@
       "domain": "reconciliation",
       "reasons": [
         "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_158_cashier_identity_global_cash_sequences.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_159_cash_operation_identifier_guards.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
       ]
     },
     {
@@ -3528,6 +3568,22 @@
       ]
     },
     {
+      "path": "database/algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_159_cash_operation_identifier_guards.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
+      ]
+    },
+    {
       "path": "database/algocredito_verify_026_credit_operations.sql",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "database-financial-contract",
@@ -4032,6 +4088,22 @@
       ]
     },
     {
+      "path": "database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_159_cash_operation_identifier_guards.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
+      ]
+    },
+    {
       "path": "database/test_branches.sql",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "database-financial-contract",
@@ -4095,6 +4167,22 @@
       "domain": "reconciliation",
       "reasons": [
         "Audit15.2 authorization: H15-02 closing round persistence, immutable original snapshots and linked reopenings; no other financial semantics authorized."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-157-158-cash-sequences.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización 2026-10-17: identidad de cajeros y series globales CJ/EG (158); sin cambios de importes, saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "cash",
+      "reasons": [
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
       ]
     },
     {
@@ -4647,6 +4735,22 @@
       ]
     },
     {
+      "path": "frontend/src/app/features/cash/components/cash-cashier-code-dialog.component.html",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash-ux",
+      "reasons": [
+        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
+      ]
+    },
+    {
+      "path": "frontend/src/app/features/cash/components/cash-cashier-code-dialog.component.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "cash-ux",
+      "reasons": [
+        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
+      ]
+    },
+    {
       "path": "frontend/src/app/features/cash/components/cash-cashier-dialog.component.html",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "cash-ux",
@@ -4656,22 +4760,6 @@
     },
     {
       "path": "frontend/src/app/features/cash/components/cash-cashier-dialog.component.ts",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "cash-ux",
-      "reasons": [
-        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
-      ]
-    },
-    {
-      "path": "frontend/src/app/features/cash/components/cash-cashier-sequence-dialog.component.html",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "cash-ux",
-      "reasons": [
-        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
-      ]
-    },
-    {
-      "path": "frontend/src/app/features/cash/components/cash-cashier-sequence-dialog.component.ts",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "cash-ux",
       "reasons": [
@@ -6203,6 +6291,30 @@
       "releaseCommit": null,
       "evidence": "backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation",
       "state": "RECERTIFIED / FINANCIAL CORE PROTECTED"
+    },
+    {
+      "recordedOn": "2026-10-17",
+      "reason": "Cashier administrative identity and company-wide CJ/EG cash operation series (schema 158), explicitly authorized by the user and limited to identity, code generation, numbering integration, receipts presentation/snapshots, uniqueness/concurrency and the strictly necessary payment operation number.",
+      "productVersion": "1.4.0",
+      "repositorySchema": 158,
+      "releaseCommit": null,
+      "evidence": "backend/docs/numbering/design.md#caja-desde158-código-de-cajero-y-series-cjeg-de-la-empresa",
+      "state": "NO-GO / HISTORICAL_OPERATION_CODES_MUTABLE",
+      "recertificationEvidence": "deployment/reports/cash158-recertification-2026-10-17.md",
+      "validation": "PostgreSQL1083 PASS/0 FAIL/0 SKIP; P0-1 to P0-4 regressions pass. Two additional runtime-nonowner probes FAIL: original cash_movements.sequence_code and cash_sessions.session_code are mutable. Frozen registry and reservations are protected; they do not protect the source columns. No claim against privileged DDL/superusers.",
+      "testCorrectionAuthorization": "Human explicitly authorized only the temporal R-02 assertion in backend/test/postgres-reporting-integrity.test.ts during recertification; Reporting production code and financial calculations unchanged.",
+      "remainingScope": "Source-identifier hardening needs a later immutable upgrade and specific authorization requested separately; not implemented. Schema158 artifacts unchanged; persistent local DB157 not migrated."
+    },
+    {
+      "recordedOn": "2026-10-17",
+      "reason": "Explicit human authorization for a later upgrade sealing historical source cash identifiers, limited to metadata/guards and preservation of existing initial assignment/financial transitions.",
+      "productVersion": "1.4.0",
+      "repositorySchema": 159,
+      "releaseCommit": null,
+      "evidence": "deployment/reports/cash159-recertification-2026-10-17.md",
+      "state": "RECERTIFIED LOCAL FINANCIAL REGRESSIONS / RELEASE NO-GO",
+      "validation": "PostgreSQL1097 PASS/0 FAIL/0 SKIP; actual nonowner159 guard suite14 PASS; no financial calculation/transition changes. Native concurrent updater race SKIP on macOS without flock; production/operational restore NOT RUN.",
+      "supersedesBlocker": "Source identifier DML rewriting demonstrated in158; original158 artifacts/report retained. No guarantee against owner/superuser DDL."
     }
   ]
 }

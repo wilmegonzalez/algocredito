@@ -867,17 +867,6 @@ export const getTeamMemberProfile: RequestHandler = async (req, res, next) => {
          ORDER BY assignment.status = 'ACTIVE' DESC, assignment.assigned_at DESC`,
         [auth.tenantId, member.userId]
       );
-      // Las secuencias las genera y confirma el backend; aquí solo se leen
-      // para mostrarlas. Angular nunca calcula el siguiente número.
-      const sequence = await client.query(
-        `SELECT prefix_income AS "prefixIncome",
-                next_income_value AS "nextIncomeValue",
-                prefix_egress AS "prefixEgress",
-                next_egress_value AS "nextEgressValue"
-         FROM cash_cashier_sequences
-         WHERE tenant_id = $1 AND cashier_user_id = $2`,
-        [auth.tenantId, member.userId]
-      );
       return {
         membershipId: member.id,
         userId: member.userId,
@@ -888,8 +877,8 @@ export const getTeamMemberProfile: RequestHandler = async (req, res, next) => {
         roles,
         effectivePermissions: permissions,
         cashierAssignments: cashierAssignments.rows,
-        officerAssignments: officerAssignments.rows,
-        sequence: sequence.rows[0] ?? null
+        // CJ/EG ya no son del cajero: series de la empresa desde la 158.
+        officerAssignments: officerAssignments.rows
       };
     });
     if (!profile) {

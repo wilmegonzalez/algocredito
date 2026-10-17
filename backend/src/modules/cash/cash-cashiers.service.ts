@@ -9,7 +9,7 @@ import { audit } from '../../shared/utils.js';
 import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import * as cashRepository from './cash.repository.js';
 import * as repository from './cash-cashiers.repository.js';
-import * as denominationRepository from './cash-denomination.repository.js';
+import { currentRequestContext } from '../../core/http/request-context.js';
 import * as vaultRepository from './cash-vault.repository.js';
 import * as operationalFunctions from '../users/operational-functions.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
@@ -18,7 +18,7 @@ import {
   transferCashierSchema,
   cashierAssignmentListSchema,
   cashierAssignmentStatusSchema,
-  cashierSequenceSchema
+  cashierCodeSchema
 } from './cash.schemas.js';
 
 function controlled(
@@ -598,9 +598,7 @@ export async function cashierProfile(req: Request) {
       branchId: null,
       cashierUserId
     });
-    const sequence = await denominationRepository.cashierSequenceProfile(
-      client, auth.tenantId, cashierUserId
-    );
+    const cashierCode = await operationalFunctions.identityCode(client, auth.tenantId, cashierUserId);
     const operationalDate = await cashRepository.operationalDate(client, auth.tenantId);
     return {
       isCashier: assignments.some((row: any) =>
@@ -608,67 +606,100 @@ export async function cashierProfile(req: Request) {
         && row.effectiveFrom <= operationalDate
         && (!row.effectiveUntil || row.effectiveUntil >= operationalDate)),
       assignments: assignments.map(publicAssignment),
-      sequence: sequence ?? {
-        prefixIncome: 'CJ', nextIncomeValue: 1, incomeStatus: 'ACTIVE',
-        prefixEgress: 'EG', nextEgressValue: 1, egressStatus: 'ACTIVE',
-        updatedAt: null, updatedBy: null
-      }
+      // Quién es: código humano permanente del cajero. Las secuencias CJ/EG
+      // ya no pertenecen al cajero sino a la empresa (158).
+      cashierCode
     };
   });
 }
 
-export async function updateCashierSequencePrefix(req: Request) {
+/**
+ * Las secuencias de ingresos y egresos por cajero se retiraron en la 158.
+ *
+ * La ruta se conserva para responder con claridad a un cliente antiguo, pero
+ * no configura ni genera números: CJ y EG son series globales de la empresa
+ * y se administran en Administración → Numeraciones y secuencias.
+ */
+export async function retiredCashierSequence(_req: Request): Promise<never> {
+  throw controlled(
+    410,
+    'CASH_CASHIER_SEQUENCE_RETIRED',
+    'Las secuencias de ingresos y egresos son de la empresa. Configúralas en Administración → Numeraciones y secuencias.'
+  );
+}
+
+/**
+ * Cambia el código humano de un cajero (CAJ0001, CAJEPRUEBA, CAJ-MARIA).
+ *
+ * Identifica a la persona: no depende de sucursal, caja, jornada ni series
+ * CJ/EG, y no consume números. El UUID del usuario sigue siendo la identidad
+ * de autenticación, permisos y auditoría, así que cambiar el código no altera
+ * la autoría de operaciones anteriores; los recibos ya emitidos conservan el
+ * código que tenían en su comprobante. Único por empresa sin distinguir
+ * mayúsculas (se normaliza; la base exige la forma en mayúsculas).
+ */
+export async function updateCashierCode(req: Request) {
   const auth = authOf(req);
   const cashierUserId = uuid.parse(req.params.cashierUserId);
-  const data = cashierSequenceSchema.parse(req.body);
-  if (!isOwner(req) && !can(req, 'cash.cashiers.manage')) {
-    throw controlled(403, 'CASH_CASHIER_SEQUENCE_DENIED', 'No tienes permiso para configurar la secuencia de este cajero.');
+  const data = cashierCodeSchema.parse(req.body);
+  if (!can(req, 'cash.cashiers.manage')) {
+    throw controlled(403, 'CASH_CASHIER_CODE_DENIED', 'No tienes permiso para cambiar el código de este cajero.');
   }
   return repository.cashCashiersRepository.withTenant(auth.tenantId, async (client) => {
-    const activeCashier = await cashRepository.activeMember(client, auth.tenantId, cashierUserId);
-    if (!activeCashier) {
-      throw controlled(422, 'CASH_CASHIER_INVALID', 'El cajero seleccionado no está activo.');
+    // Un administrador de sucursal solo gestiona cajeros que hayan trabajado
+    // en una sucursal que ve; fuera de su alcance el cajero no existe para él.
+    const context = branchContextOf(req);
+    if (!context.canViewAll) {
+      const assignments = await repository.assignments(client, {
+        tenantId: auth.tenantId,
+        branchId: null,
+        cashierUserId
+      });
+      if (!assignments.some((row: any) => context.allowedBranchIds.includes(row.branchId))) {
+        throw controlled(404, 'CASH_CASHIER_IDENTITY_NOT_FOUND', 'El cajero no existe o no está en tu alcance.');
+      }
     }
-    const cashierAssignments = await repository.assignments(client, {
-      tenantId: auth.tenantId,
-      branchId: null,
-      cashierUserId
-    });
-    for (const assignment of cashierAssignments) {
-      if (assignment.status !== 'ACTIVE') continue;
-      await assertNoPendingOperationalState(
-        client, auth.tenantId, assignment.cashRegisterId, cashierUserId
-      );
-    }
-    const previous = await denominationRepository.cashierSequenceProfile(client, auth.tenantId, cashierUserId);
-    if (
-      data.nextValue !== undefined
-      && previous
-      && data.nextValue < (
-        data.kind === 'INCOME' ? previous.nextIncomeValue : previous.nextEgressValue
-      )
-    ) {
-      throw controlled(
-        422,
-        'CASH_SEQUENCE_CANNOT_REWIND',
-        'El próximo número no puede retroceder: reutilizaría recibos ya emitidos.'
-      );
-    }
-    const current = await denominationRepository.setCashierSequence(client, {
-      tenantId: auth.tenantId,
-      cashierUserId,
-      kind: data.kind,
-      prefix: data.prefix,
-      nextValue: data.nextValue,
-      status: data.status,
-      actorId: auth.userId
-    });
-    await audit(
-      client, auth.tenantId, auth.userId, 'CASH_CASHIER_SEQUENCE_UPDATED',
-      'cash-cashier-sequence', cashierUserId,
-      { previous, current, reason: data.reason }
+    const current = await client.query<{ cashierCode: string }>(
+      `SELECT cashier_code AS "cashierCode"
+         FROM cashier_identities_132
+        WHERE tenant_id = $1 AND user_id = $2
+        FOR UPDATE`,
+      [auth.tenantId, cashierUserId]
     );
-    return current;
+    const previousCode = current.rows[0]?.cashierCode;
+    if (!previousCode) {
+      throw controlled(404, 'CASH_CASHIER_IDENTITY_NOT_FOUND', 'El usuario no tiene identidad de cajero.');
+    }
+    if (previousCode === data.code) {
+      return { cashierUserId, cashierCode: previousCode, previousCode, changed: false };
+    }
+    try {
+      await client.query(
+        `UPDATE cashier_identities_132 SET cashier_code = $3
+          WHERE tenant_id = $1 AND user_id = $2`,
+        [auth.tenantId, cashierUserId, data.code]
+      );
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        throw controlled(409, 'CASH_CASHIER_CODE_TAKEN', 'Otro cajero de la empresa ya usa ese código.');
+      }
+      if (error?.code === '23514') {
+        throw controlled(422, 'CASH_CASHIER_CODE_INVALID', 'El código no cumple el formato permitido.');
+      }
+      throw error;
+    }
+    await audit(
+      client, auth.tenantId, auth.userId, 'CASH_CASHIER_CODE_UPDATED',
+      'cash-cashier-identity', cashierUserId,
+      {
+        cashierUserId,
+        previousCode,
+        newCode: data.code,
+        reason: data.reason,
+        correlationId: currentRequestContext()?.requestId ?? null
+      }
+    );
+    return { cashierUserId, cashierCode: data.code, previousCode, changed: true };
   });
 }
 

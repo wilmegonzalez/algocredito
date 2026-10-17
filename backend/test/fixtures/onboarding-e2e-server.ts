@@ -43,11 +43,13 @@ const accounts: Record<string, {
   tenantId: string;
   username: string;
   password: string;
+  cash158?: Awaited<ReturnType<typeof import('./cash158-e2e-seed.js').seedCash158Ui>>;
 }> = {};
 for(const project of ['desktop', 'tablet', 'mobile']) {
   const tenantId = randomUUID(), ownerId = randomUUID();
   const username = `onboarding-${randomUUID().slice(0, 8)}`;
   const password = `Onboarding-${randomUUID()}`;
+  let cash158: (typeof accounts)[string]['cash158'];
   await withTenant(tenantId, async (sql) => {
     await sql.query(`INSERT INTO organizations(id,name,slug,legal_name,address,contact_email,contact_phone)
     VALUES($1,'Empresa de prueba',$2,'Empresa de prueba SRL','Calle de prueba 1',$3,'8095550100')`, [tenantId, username, `${username}@example.test`]);
@@ -59,8 +61,12 @@ for(const project of ['desktop', 'tablet', 'mobile']) {
     await sql.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,trial_ends_at,billing_authority)
     SELECT $1,id,'TRIALING',now()+interval '7 days','LOCAL_LEGACY' FROM plans WHERE code='TRIAL'`, [tenantId]);
     await initializeOnboarding(sql, tenantId);
+    if (process.env.CASH158_UI_E2E === '1') {
+      const { seedCash158Ui } = await import('./cash158-e2e-seed.js');
+      cash158 = await seedCash158Ui(sql, tenantId, ownerId);
+    }
   });
-  accounts[project] = { tenantId, username, password };
+  accounts[project] = { tenantId, username, password, ...(cash158 ? { cash158 } : {}) };
 }
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());

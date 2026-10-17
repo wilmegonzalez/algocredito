@@ -7,7 +7,7 @@ import { OnboardingApiService } from '../data-access/onboarding-api.service';
 import type { OnboardingStatus } from '../models/onboarding.models';
 @Component({
   selector: 'app-onboarding-banner', standalone: true, imports: [RouterLink],
-  template: `@if (status?.progress && !status?.progress?.completedAt && !inWizard) {
+  template: `@if (status?.progress && !status.progress.completedAt && !inWizard) {
   <aside class="onboarding-banner" aria-label="Configuración inicial pendiente">
    <div><strong>Prepara tu empresa a tu ritmo</strong><p>Tus avances están guardados. Continúa cuando quieras.</p></div>
    <a class="button secondary small" routerLink="/configuracion-inicial">Continuar configuración</a>

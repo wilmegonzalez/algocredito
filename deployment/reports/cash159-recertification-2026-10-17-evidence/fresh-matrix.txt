@@ -1,0 +1,20 @@
+[migrate-empty] base vacía: la lectura antigua falla con relation does not exist.
+[migrate-empty] --check-pending: esquema limpio pendiente.
+[migrate-empty] primera ejecución: baseline v159 restaurado y vinculado a su checksum, sin fingir ejecución de la migración; acceso runtime verificado.
+[migrate-empty] segunda ejecución: sin restaurar, ledger intacto.
+[migrate-empty] sin servidor: database_connection_failed.
+OK: base vacía restaura baseline v159 una sola vez y no se confunde con fallo de conexión.
+[migration-matrix] base vacía: baseline directo
+[migration-matrix] v55: rolling bloquea 056; maintenance la aplica
+[migration-matrix] v56, v81, v91 y v92: 109 exige maintenance
+[migration-matrix] una base al día no recibe migraciones
+[migration-matrix] equivalencia estructural baseline/historia
+[migration-matrix] linaje real: v1 y cada upgrade convergen al mismo esquema
+[migration-matrix] generador rechaza MAX aislado y publica desde ledger sellado
+[clean-install] Generando esquema v159 sin datos operativos.
+[clean-install] Probando restauración real en PostgreSQL temporal.
+[clean-install] Baseline v159 listo: /var/folders/dy/6_0xdtyd03l8_qzxynwdm16m0000gn/T//algocredito-migrations.i7LQta/generated/algocredito_baseline_v159.backup
+[clean-install] Esquema v159; planes 6; tenants 0; usuarios 0; clientes 0; préstamos 0; pagos 0.
+[migration-matrix] hueco y checksum modificado
+[migration-matrix] fallo SQL atómico
+OK: fresh, v55, v56, v81, v91, v92, al día, rolling, maintenance, huecos, checksums, equivalencia, linaje v1 y rollback SQL.

@@ -72,15 +72,13 @@ import type {
   TeamOperationalType,
   TeamCashierAssignmentForm,
   TeamOfficerAssignmentForm,
-  TeamOperationalWithdrawalForm,
-  TeamSequenceEditor
+  TeamOperationalWithdrawalForm
 } from '../domain/users-page.types';
 import {
   createEmptyTeamMemberEditForm,
   createTeamMemberEditForm,
   createTeamMemberForm,
   createTeamCashierAssignmentForm,
-  sequenceEditorsFrom,
   createTeamOfficerAssignmentForm,
   createTeamOperationalWithdrawalForm,
   createTemporaryPassword,
@@ -111,7 +109,8 @@ import {
   canResetTeamMemberPassword,
   isTeamOwner,
   teamTransferCandidates,
-  sequenceEditorError
+  cashierCodeError,
+  normalizeCashierCode
 } from '../domain/users-page.validators';
 import {
   businessOfficerWithdrawalBlockers,
@@ -217,11 +216,6 @@ export class UsersPage implements OnInit {
   operationalProfile: TeamMemberOperationalProfile | null = null;
   operationalTypeDraft: TeamOperationalType = 'GENERAL';
   cashierAssignmentDraft: TeamCashierAssignmentForm = createTeamCashierAssignmentForm();
-  /**
-   * Editores de las dos secuencias del cajero. Son independientes: guardar
-   * una nunca envía la otra.
-   */
-  sequenceEditors: TeamSequenceEditor[] = [];
   /** Asignaciones de sucursal ya retiradas, en orden de retiro. */
   memberBranchHistory: Array<{
     branchName: string;
@@ -229,9 +223,15 @@ export class UsersPage implements OnInit {
     isPrimary: boolean;
     revokedAt?: string;
   }> = [];
-  sequenceReason = '';
-  sequenceError = '';
-  savingSequenceKind: 'INCOME' | 'EGRESS' | null = null;
+  /**
+   * Código administrativo del cajero. Identifica a la persona; los números
+   * de ingreso (CJ) y egreso (EG) son series de la empresa y se configuran
+   * en Numeraciones y secuencias.
+   */
+  cashierCodeDraft = '';
+  cashierCodeReason = '';
+  cashierCodeError = '';
+  savingCashierCode = false;
   officerAssignmentDraft: TeamOfficerAssignmentForm = createTeamOfficerAssignmentForm();
   operationalWithdrawalDraft: TeamOperationalWithdrawalForm =
     createTeamOperationalWithdrawalForm();
@@ -813,7 +813,7 @@ export class UsersPage implements OnInit {
         if (cashier) {
           this.cashierAssignmentDraft.branchId = cashier.branchId;
         }
-        this.sequenceEditors = sequenceEditorsFrom(profile.sequence);
+        this.resetCashierCodeDraft();
         const officer = this.activeOfficerAssignment;
         if (officer) {
           this.officerAssignmentDraft.branchId = officer.branchId;
@@ -850,57 +850,52 @@ export class UsersPage implements OnInit {
     ) ?? null;
   }
 
-  sequenceChanged(editor: TeamSequenceEditor): boolean {
-    return editor.prefix.trim().toUpperCase() !== editor.savedPrefix
-      || Number(editor.nextValue) !== editor.savedNextValue
-      || editor.status !== editor.savedStatus;
+  get canEditCashierCode(): boolean {
+    return this.cashModuleEnabled && !!this.operationalProfile?.cashierCode
+      && (this.session.hasPermission('cash.cashiers.manage')
+        || this.session.session()?.role === 'OWNER');
+  }
+
+  get cashierCodeChanged(): boolean {
+    const current = this.operationalProfile?.cashierCode ?? '';
+    return normalizeCashierCode(this.cashierCodeDraft) !== current;
+  }
+
+  private resetCashierCodeDraft(): void {
+    this.cashierCodeDraft = this.operationalProfile?.cashierCode ?? '';
+    this.cashierCodeReason = '';
+    this.cashierCodeError = '';
   }
 
   /**
-   * Guarda una sola secuencia. El backend es la autoridad: aquí no se calcula
-   * ningún número, solo se envía la configuración y se reconsulta el perfil.
+   * Cambia el código del cajero. El backend valida formato, unicidad en la
+   * empresa y permiso; los recibos ya emitidos conservan el código anterior.
    */
-  saveSequence(editor: TeamSequenceEditor): void {
+  saveCashierCode(): void {
     const member = this.editingMember;
-    if (!member) return;
-    this.sequenceError = sequenceEditorError(editor, this.sequenceReason);
-    if (this.sequenceError) return;
-    this.savingSequenceKind = editor.kind;
-    this.securityApi.updateCashierSequence(member.userId, {
-      kind: editor.kind,
-      prefix: editor.prefix.trim().toUpperCase(),
-      nextValue: Number(editor.nextValue),
-      status: editor.status,
-      reason: this.sequenceReason.trim()
-    }).subscribe({
-      next: () => {
-        this.savingSequenceKind = null;
-        this.sequenceReason = '';
-        this.toast.success(`Secuencia de ${editor.title.toLowerCase()} actualizada.`);
+    if (!member || !this.cashierCodeChanged) return;
+    this.cashierCodeError = cashierCodeError(this.cashierCodeDraft, this.cashierCodeReason);
+    if (this.cashierCodeError) return;
+    this.savingCashierCode = true;
+    this.securityApi.updateCashierCode(member.userId, {
+      code: normalizeCashierCode(this.cashierCodeDraft),
+      reason: this.cashierCodeReason.trim()
+    }).pipe(
+      finalize(() => {
+        this.savingCashierCode = false;
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (result) => {
+        this.toast.success(`Código de cajero actualizado a ${result.cashierCode}.`);
         this.loadOperationalProfile(member);
       },
       error: (error) => {
-        this.savingSequenceKind = null;
-        this.sequenceError = apiErrorMessage(
-          error, 'No fue posible actualizar la secuencia.'
+        this.cashierCodeError = apiErrorMessage(
+          error, 'No fue posible actualizar el código de cajero.'
         );
-        this.cdr.detectChanges();
       }
     });
-  }
-
-  get incomeSequenceLabel(): string {
-    const sequence = this.operationalProfile?.sequence;
-    return sequence
-      ? `${sequence.prefixIncome} · próximo ${sequence.nextIncomeValue}`
-      : 'Sin movimientos de ingreso todavía';
-  }
-
-  get egressSequenceLabel(): string {
-    const sequence = this.operationalProfile?.sequence;
-    return sequence
-      ? `${sequence.prefixEgress} · próximo ${sequence.nextEgressValue}`
-      : 'Sin movimientos de egreso todavía';
   }
 
   assignmentValidityLabel(assignment: {
@@ -1493,7 +1488,7 @@ export class UsersPage implements OnInit {
       tap((profile) => {
         if (!profile) return;
         this.operationalProfile = profile;
-        this.sequenceEditors = sequenceEditorsFrom(profile.sequence);
+        this.resetCashierCodeDraft();
         this.syncOperationalBranchWithPrimary();
       }),
       switchMap(() => this.securityApi.updateMember(membershipId, this.editModel)),

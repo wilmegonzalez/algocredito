@@ -92,6 +92,12 @@ export interface PaymentReceipt {
   register?: { name?: string | null; code?: string | null } | null;
   /** Quien atendió, con su código humano, tal como eran al cobrar. */
   cashier?: { name: string; code?: string | null } | null;
+  /**
+   * Solo recibos emitidos desde la 158 con jornada de caja: operación de
+   * ingreso (CJ) de la empresa, o null si el cobro no entró como efectivo.
+   * Los recibos anteriores no lo tienen y se presentan como antes.
+   */
+  cashInfo?: { incomeOperationCode: string | null } | null;
 }
 
 /**

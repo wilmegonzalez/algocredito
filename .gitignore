@@ -62,3 +62,15 @@ __pycache__/
 !/database/algocredito_baseline_v156.backup
 !/database/algocredito_baseline_v156.backup.sha256
 !/database/algocredito_baseline_v156.backup.version
+
+!/database/algocredito_baseline_v157.backup
+!/database/algocredito_baseline_v157.backup.sha256
+!/database/algocredito_baseline_v157.backup.version
+!/database/algocredito_baseline_v158.backup
+!/database/algocredito_baseline_v158.backup.sha256
+!/database/algocredito_baseline_v158.backup.version
+
+# Canonical schema159 baseline (operational backups remain ignored).
+!/database/algocredito_baseline_v159.backup
+!/database/algocredito_baseline_v159.backup.sha256
+!/database/algocredito_baseline_v159.backup.version

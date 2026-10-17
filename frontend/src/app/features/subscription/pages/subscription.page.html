@@ -223,7 +223,7 @@
         </div>
         @if (algoBackBilling) { <span class="heading-note"><lucide-icon [img]="icons.ShieldCheck" [size]="15" /> Cancela cuando quieras</span> }
       </div>
-      @if (anyPlanHasYearly || (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling?.subscriptionLinked)) {
+      @if (anyPlanHasYearly || (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling.subscriptionLinked)) {
         <div class="plan-controls">
           @if (anyPlanHasYearly) {
             <!--
@@ -244,7 +244,7 @@
               </div>
             </div>
           }
-          @if (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling?.subscriptionLinked) {
+          @if (algoBackBilling?.updatedContractEnabled && !historicalSubscription && algoBackBilling.subscriptionLinked) {
             <div class="control-group apply-change">
               <span class="control-label" id="plan-change-label">Cuándo aplicar el cambio</span>
               <div class="change-timing" role="group" aria-labelledby="plan-change-label" aria-describedby="plan-change-help">
@@ -303,7 +303,7 @@
                 Pagando el año: {{ money(plan.priceYearly, plan.currency) }}
               </p>
             }
-            @if (isCurrentPlanSelection(plan) && algoBackBilling?.subscriptionLinked && (algoBackBilling?.cycleAmount != null || algoBackBilling?.amount != null)) {
+            @if (isCurrentPlanSelection(plan) && algoBackBilling?.subscriptionLinked && (algoBackBilling.cycleAmount != null || algoBackBilling.amount != null)) {
               <p class="contracted-note">Tu precio contratado figura en el resumen de tu plan y puede diferir del catálogo.</p>
             }
             <p class="plan-summary">{{ planSummary(plan) }}</p>

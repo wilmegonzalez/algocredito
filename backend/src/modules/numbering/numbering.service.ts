@@ -52,7 +52,7 @@ export async function list(req: Request) {
 }
 export async function preview(req: Request) {
   const auth = authorize(req), command = commandSchema.parse(req.body);
-  validateFormat(command, modules[command.module].maxLength);
+  validateFormat(command, modules[command.module].maxLength, command.module);
   return repository.withTenant(auth.tenantId, async client => {
     const date = await today(client, auth.tenantId);
     const before = await configuration(client, auth.tenantId, command.module);
@@ -62,7 +62,7 @@ export async function preview(req: Request) {
 }
 export async function update(req: Request) {
   const auth = authorize(req), command = commandSchema.parse(req.body);
-  validateFormat(command, modules[command.module].maxLength);
+  validateFormat(command, modules[command.module].maxLength, command.module);
   return repository.withTenant(auth.tenantId, async client => {
     await formatBarrier(client, auth.tenantId, command.module, true);
     const before = await configuration(client, auth.tenantId, command.module);

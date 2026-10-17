@@ -67,7 +67,7 @@ export async function assign(
   );
   if (input.functionCode === 'CASHIER') {
     await client.query(
-      `SELECT ensure_cashier_identity_132($1::uuid, $2::uuid)`,
+      `SELECT ensure_cashier_identity_158($1::uuid, $2::uuid)`,
       [input.tenantId, input.userId]
     );
   }
@@ -92,7 +92,7 @@ export async function transition(client: PoolClient, input: AssignmentInput) {
     && current.effectiveUntil === (input.effectiveUntil ?? null)
   ) {
     if (input.functionCode === 'CASHIER') {
-      await client.query(`SELECT ensure_cashier_identity_132($1::uuid, $2::uuid)`, [input.tenantId, input.userId]);
+      await client.query(`SELECT ensure_cashier_identity_158($1::uuid, $2::uuid)`, [input.tenantId, input.userId]);
     }
     return { assignment: current, previousFunction: current.functionCode, idempotent: true };
   }

@@ -151,10 +151,7 @@ describe('estado visual inmediatamente después de guardar', () => {
     cashierStatus: 'ACTIVE',
     assignedClients: 5,
     assignedActiveLoans: 8,
-    incomeSequencePrefix: 'CJ',
-    incomeSequenceNext: 42,
-    egressSequencePrefix: 'EG',
-    egressSequenceNext: 7,
+    cashierCode: 'CAJ0001',
     cashSessionStatus: 'OPEN',
     roles: [
       { roleId: 'r1', roleCode: 'AUDITOR', roleName: 'Auditor', isPrimary: true }
@@ -174,10 +171,7 @@ describe('estado visual inmediatamente después de guardar', () => {
     expect(memberOperationalFunctions(row)).toEqual(['CASHIER']);
     expect(row.cashierStatus).toBe('ACTIVE');
     expect(row.cashSessionStatus).toBe('OPEN');
-    expect(row.incomeSequencePrefix).toBe('CJ');
-    expect(row.incomeSequenceNext).toBe(42);
-    expect(row.egressSequencePrefix).toBe('EG');
-    expect(row.egressSequenceNext).toBe(7);
+    expect(row.cashierCode).toBe('CAJ0001');
     expect(row.roles?.length).toBe(1);
     expect(row.isActive).toBeTrue();
   });
@@ -197,7 +191,7 @@ describe('estado visual inmediatamente después de guardar', () => {
     expect(row.operationalType).toBe('CASHIER');
     expect(row.assignedClients).toBe(5);
     expect(row.assignedActiveLoans).toBe(8);
-    expect(row.incomeSequenceNext).toBe(42);
+    expect(row.cashierCode).toBe('CAJ0001');
   });
 
   it('la fusión respeta los valores nulos explícitos del backend', () => {

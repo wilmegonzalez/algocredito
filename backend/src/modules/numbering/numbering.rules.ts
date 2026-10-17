@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const moduleSchema = z.enum(['LOANS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL']);
+export const moduleSchema = z.enum(['LOANS', 'CONTRACTS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL', 'CASH_INCOME', 'CASH_EGRESS']);
 export type NumberingModule = z.infer<typeof moduleSchema>;
 export const resetSchema = z.enum(['NONE', 'YEARLY', 'MONTHLY']);
 export type Reset = z.infer<typeof resetSchema>;
@@ -9,30 +9,56 @@ export interface SequenceSettings {
   sequence_period?: string | null;
   sequence_generation?: string | null;
 }
-export const modules = {
+/**
+ * Closed registry of configurable references.
+ *
+ * `table`/`column` name the document that stores the reference (its UNIQUE is
+ * the last defense). Cash operations are spread over several financial tables
+ * without a shared UNIQUE, so CASH_INCOME/CASH_EGRESS have no source table:
+ * their authority is the append-only reservation table, plus the frozen codes
+ * of the retired per-cashier counters (`legacyCodes`, schema158).
+ */
+export interface ModuleSpec {
+  label: string;
+  table: string | null;
+  column: string | null;
+  template: string;
+  reset: Reset;
+  maxLength: number;
+  legacyWidth: number;
+  legacyCodes?: 'cash_sequence_legacy_codes';
+}
+export const modules: Record<NumberingModule, ModuleSpec> = {
   LOANS: { label: 'Préstamos', table: 'loans', column: 'loan_number', template: 'PRE-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
+  CONTRACTS: { label: 'Contratos de préstamo', table: 'loan_contracts', column: 'contract_number', template: 'CON-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 50, legacyWidth: 6 },
   RECEIPTS: { label: 'Recibos de pago', table: 'payments', column: 'receipt_number', template: 'REC-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
   EMPLOYEES: { label: 'Empleados', table: 'employees', column: 'employee_code', template: 'EMP-{SEQ:5}', reset: 'NONE', maxLength: 32, legacyWidth: 5 },
-  PAYROLL: { label: 'Períodos de nómina', table: 'payroll_periods', column: 'code', template: 'NOM-{YYYY}{MM}-{SEQ:2}', reset: 'MONTHLY', maxLength: 32, legacyWidth: 2 }
-} as const;
+  PAYROLL: { label: 'Períodos de nómina', table: 'payroll_periods', column: 'code', template: 'NOM-{YYYY}{MM}-{SEQ:2}', reset: 'MONTHLY', maxLength: 32, legacyWidth: 2 },
+  CASH_INCOME: { label: 'Ingresos de caja', table: null, column: null, template: 'CJ-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6, legacyCodes: 'cash_sequence_legacy_codes' },
+  CASH_EGRESS: { label: 'Egresos de caja', table: null, column: null, template: 'EG-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6, legacyCodes: 'cash_sequence_legacy_codes' }
+};
 export const excluded = [
   { label: 'Mora', reason: 'No tiene una numeración consecutiva independiente.' },
-  { label: 'Caja y efectivo', reason: 'Secuencias por caja, cajero y tipo de movimiento. Conservan su gestión y controles actuales.' },
+  { label: 'Códigos de cajero y de caja física', reason: 'Identifican a la persona y a la ubicación; no son consecutivos. Se administran desde Caja.' },
   { label: 'Asientos contables', reason: 'Numeración del libro contable; protegida, no es una referencia comercial configurable.' },
   { label: 'Comprobantes fiscales', reason: 'NCF y e-CF regulados. Se administran desde Configuración fiscal.' },
-  { label: 'Clientes, contratos, reversos y documentos operativos', reason: 'Referencias aleatorias o identificadores internos; no usan estos consecutivos.' }
+  { label: 'Clientes, reversos y documentos operativos', reason: 'Referencias aleatorias o identificadores internos; conservan su funcionamiento actual.' }
 ];
 export function invalid(message: string, status = 422, code = 'NUMBERING_FORMAT_INVALID'): never {
   throw Object.assign(new Error(message), { status, code });
 }
 const token = /\{YYYY\}|\{YY\}|\{MM\}|\{DD\}|\{SEQ:([1-9]|1[0-8])\}/g;
-export function validateFormat(format: Format, maxLength: number): Format {
+export function validateFormat(format: Format, maxLength: number, module?: NumberingModule): Format {
   const tokens = [...format.template.matchAll(token)];
   if (tokens.filter(t => t[1]).length !== 1) invalid('Incluye exactamente un consecutivo {SEQ:N}, de 1 a 18 dígitos.');
   if (!/^[A-Za-z0-9 ._\/-]*$/.test(format.template.replace(token, ''))) invalid('Usa las variables disponibles y letras, números, espacios, puntos, guiones o barras.');
   if (format.reset !== 'NONE' && !/\{YYYY\}|\{YY\}/.test(format.template)) invalid('El reinicio requiere incluir el año en el formato.');
   if (format.reset === 'MONTHLY' && !format.template.includes('{MM}')) invalid('El reinicio mensual requiere incluir el mes.');
   if (render(format.template, '2026-12-31', 1n).length > maxLength) invalid(`El número no puede superar ${maxLength} caracteres.`);
+  // CJ also identifies an opening cash session. Keep the existing PostgreSQL
+  // session-code contract: do not save a format that will fail during funding.
+  if (module === 'CASH_INCOME' && !/^[A-Z0-9][A-Z0-9-]{3,39}$/.test(render(format.template, '2026-12-31', 1n)))
+    invalid('Para ingresos de caja, usa mayúsculas, números y guiones; el resultado debe tener al menos 4 caracteres.');
   return format;
 }
 export function render(template: string, date: string, seq: bigint): string {

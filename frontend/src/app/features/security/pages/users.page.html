@@ -641,50 +641,40 @@
                         <div><dt>Vigencia</dt><dd>{{ assignmentValidityLabel(activeCashierAssignment) }}</dd></div>
                       </dl>
 
-                      <div class="sequence-block">
-                        <strong>Secuencias del cajero</strong>
-                        <small>
-                          Ingresos y egresos son dos secuencias independientes. Las numera el
-                          servidor; aquí solo se define el prefijo, el próximo número y si están
-                          activas. El próximo número solo puede adelantarse: retroceder
-                          reemitiría recibos ya entregados.
-                        </small>
-                        @for (sequence of sequenceEditors; track sequence.kind) {
-                          <div class="sequence-row">
-                            <span class="sequence-name">{{ sequence.title }}</span>
-                            <label>Prefijo
-                              <input type="text" [name]="'sequencePrefix' + sequence.kind"
-                                [(ngModel)]="sequence.prefix" maxlength="12"
-                                [attr.aria-label]="'Prefijo de ' + sequence.title">
-                            </label>
-                            <label>Próximo número
-                              <input type="number" [name]="'sequenceNext' + sequence.kind"
-                                [(ngModel)]="sequence.nextValue" [min]="sequence.minimumValue"
-                                [attr.aria-label]="'Próximo número de ' + sequence.title">
-                            </label>
-                            <label>Estado
-                              <select [name]="'sequenceStatus' + sequence.kind"
-                                [(ngModel)]="sequence.status">
-                                <option value="ACTIVE">Activa</option>
-                                <option value="SUSPENDED">Suspendida</option>
-                              </select>
-                            </label>
+                      @if (canEditCashierCode) {
+                        <div class="form-grid nested cashier-code-settings">
+                          <p class="assignment-destination full">
+                            <span>Código de cajero</span>
+                            <small>
+                              Identifica a la persona en recibos y reportes. Los números de
+                              ingreso (CJ) y egreso (EG) son de la empresa y se configuran en
+                              Administración → Numeraciones y secuencias. Los recibos ya
+                              emitidos conservan el código con el que se emitieron.
+                            </small>
+                          </p>
+                          <label>Nuevo código
+                            <input type="text" name="cashierCode" [(ngModel)]="cashierCodeDraft"
+                              maxlength="20" autocomplete="off" spellcheck="false"
+                              aria-describedby="cashier-code-help">
+                            <small id="cashier-code-help">De 2 a 20 letras, números, guiones o subrayados.</small>
+                          </label>
+                          <label class="full">Motivo del cambio *
+                            <textarea name="cashierCodeReason" [(ngModel)]="cashierCodeReason"
+                              minlength="3" maxlength="1000" rows="2"
+                              placeholder="Explica por qué cambias el código"></textarea>
+                          </label>
+                          @if (cashierCodeError) {
+                            <p class="form-error full" role="alert">{{ cashierCodeError }}</p>
+                          }
+                          <div class="full">
                             <button type="button" class="button secondary"
-                              [disabled]="!sequenceChanged(sequence) || savingSequenceKind"
-                              (click)="saveSequence(sequence)">
-                              {{ savingSequenceKind === sequence.kind ? 'Guardando…' : 'Guardar' }}
+                              [disabled]="!cashierCodeChanged || savingCashierCode"
+                              (click)="saveCashierCode()">
+                              {{ savingCashierCode ? 'Guardando…' : 'Guardar código' }}
                             </button>
                           </div>
-                        }
-                        <label class="full">Motivo del cambio de secuencia *
-                          <textarea name="sequenceReason" [(ngModel)]="sequenceReason"
-                            minlength="3" maxlength="1000" rows="2"
-                            placeholder="Explica por qué cambias la secuencia"></textarea>
-                        </label>
-                        @if (sequenceError) {
-                          <p class="form-error">{{ sequenceError }}</p>
-                        }
-                      </div>
+                        </div>
+                      }
                     }
                     <div class="form-grid nested assignment-settings">
                         <p class="assignment-destination full">

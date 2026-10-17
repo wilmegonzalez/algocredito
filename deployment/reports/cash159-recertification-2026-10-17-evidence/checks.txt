@@ -1,0 +1,93 @@
+
+> algocredito-backend@1.4.0 test:architecture
+> node --import tsx --test test/architecture.test.ts
+
+✔ every HTTP domain exposes route, controller, service and repository layers (1.244084ms)
+✔ routes and controllers remain free of SQL and business implementations (3.382583ms)
+✔ services use repository gateways instead of the PostgreSQL pool directly (4.378458ms)
+✔ the modular router preserves the existing HTTP operations (2.034334ms)
+✔ legacy monolithic routers have been removed (0.078584ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 93.702625
+
+> algocredito-backend@1.4.0 build
+> npm run clean && tsc -p tsconfig.json
+
+
+> algocredito-backend@1.4.0 clean
+> node -e "require('node:fs').rmSync('dist', { recursive: true, force: true })"
+
+
+> algocredito-frontend@1.4.0 verify
+> npm run typecheck && npm run typecheck:spec && npm run check:entitlements && npm run check:architecture
+
+
+> algocredito-frontend@1.4.0 typecheck
+> tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters
+
+
+> algocredito-frontend@1.4.0 typecheck:spec
+> tsc --noEmit -p tsconfig.spec.json --noUnusedLocals --noUnusedParameters
+
+
+> algocredito-frontend@1.4.0 check:entitlements
+> node scripts/sync-entitlements-contract.mjs --check
+
+
+> algocredito-frontend@1.4.0 check:architecture
+> node scripts/check-architecture.mjs
+
+Architecture check passed (571 TypeScript files checked).
+
+> algocredito-frontend@1.4.0 prebuild
+> npm run check:entitlements && node scripts/write-build-info.mjs
+
+
+> algocredito-frontend@1.4.0 check:entitlements
+> node scripts/sync-entitlements-contract.mjs --check
+
+
+> algocredito-frontend@1.4.0 build
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files   | Names                 |  Raw size | Estimated transfer size
+chunk-B0U2umlC.js     | -                     | 296.81 kB |                81.96 kB
+main-PYG2ADAF.js      | main                  |  50.23 kB |                14.86 kB
+styles-7DNA65KK.css   | styles                |  44.87 kB |                 7.82 kB
+polyfills-RV3JTMEC.js | polyfills             |  35.78 kB |                11.63 kB
+
+                      | Initial total         | 427.69 kB |               116.27 kB
+
+Lazy chunk files      | Names                 |  Raw size | Estimated transfer size
+chunk-BOdKiEwV.js     | cash-page             | 505.37 kB |                59.03 kB
+chunk-VZ5Dc4wF.js     | accounting-page       | 411.68 kB |                60.61 kB
+chunk-B7SZcMXT.js     | -                     | 347.80 kB |                13.12 kB
+chunk-DaI8s-JZ.js     | users-page            | 149.72 kB |                27.65 kB
+chunk-C4on-vkU.js     | subscription-page     | 129.28 kB |                27.58 kB
+chunk-Dp1Whm2F.js     | loan-detail-page      | 127.72 kB |                26.35 kB
+chunk-DfMNBB4N.js     | payments-page         | 122.98 kB |                26.43 kB
+chunk-Bxwq72_p.js     | collection-goals-page | 108.28 kB |                20.46 kB
+chunk-DNVm_7Z3.js     | profile-page          | 102.12 kB |                17.74 kB
+chunk-BEDxq4YZ.js     | app-shell-component   |  81.86 kB |                17.49 kB
+chunk-DWAIOjam.js     | company-settings-page |  75.72 kB |                15.63 kB
+chunk-D5WhV8jP.js     | dashboard-page        |  73.07 kB |                15.94 kB
+chunk-BfZs3bug.js     | clients-page          |  62.72 kB |                13.95 kB
+chunk-C8XcS9Gx.js     | loans-page            |  52.65 kB |                12.61 kB
+chunk-Bljt-SkG.js     | roles-page            |  51.53 kB |                10.74 kB
+...and 98 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [13.047 seconds] - 2026-10-17T18:50:55.520Z
+
+▲ [WARNING] src/app/features/subscription/pages/subscription.page.scss exceeded maximum budget. Budget 12.00 kB was not met by 1.67 kB with a total of 13.67 kB.
+
+
+Output location: /Users/wilmegonzalez/Documents/GitHub/algocredito/frontend/dist/algocredito-frontend
+

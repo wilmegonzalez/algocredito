@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 
 export const cashDenominationRepository = repository;
 
@@ -163,120 +164,32 @@ export async function recordPaymentDenominationLines(
 export type CashSequenceKind = 'INCOME' | 'EGRESS';
 
 /**
- * Ingresos y egresos son secuencias independientes por cajero (nunca
- * reutilizan números, protegidas contra duplicidad concurrente por el mismo
- * UPSERT+lock de fila que ya usaba la secuencia única). Persisten en
- * cash_cashier_sequences, ligada al cajero (no a Angular ni a la sesión), y
- * conservan historial aunque el usuario deje de ser cajero.
- */
-export async function nextCashierSequence(
-  client: PoolClient,
-  input: { tenantId: string; cashierUserId: string; actorId: string; kind: CashSequenceKind }
-) {
-  const column = input.kind === 'INCOME' ? 'next_income_value' : 'next_egress_value';
-  const prefixColumn = input.kind === 'INCOME' ? 'prefix_income' : 'prefix_egress';
-  const result = await client.query(
-    `INSERT INTO cash_cashier_sequences (
-       tenant_id, cashier_user_id, prefix_income, next_income_value,
-       prefix_egress, next_egress_value, updated_by
-     ) VALUES (
-       $1, $2,
-       ${input.kind === 'INCOME' ? "'CJ', 2" : "'CJ', 1"},
-       ${input.kind === 'EGRESS' ? "'EG', 2" : "'EG', 1"},
-       $3
-     )
-     ON CONFLICT (tenant_id, cashier_user_id) DO UPDATE
-       SET ${column} = cash_cashier_sequences.${column} + 1,
-           updated_by = $3
-     RETURNING ${prefixColumn} AS prefix, ${column} - 1 AS "assignedValue"`,
-    [input.tenantId, input.cashierUserId, input.actorId]
-  );
-  const row = result.rows[0];
-  return { prefix: row.prefix as string, sequenceNumber: Number(row.assignedValue) };
-}
-
-export async function cashierSequenceProfile(
-  client: PoolClient,
-  tenantId: string,
-  cashierUserId: string
-) {
-  const result = await client.query(
-    `SELECT prefix_income AS "prefixIncome", next_income_value AS "nextIncomeValue",
-            income_status AS "incomeStatus",
-            prefix_egress AS "prefixEgress", next_egress_value AS "nextEgressValue",
-            egress_status AS "egressStatus",
-            updated_at AS "updatedAt", updated_by AS "updatedBy"
-     FROM cash_cashier_sequences
-     WHERE tenant_id = $1 AND cashier_user_id = $2`,
-    [tenantId, cashierUserId]
-  );
-  return result.rows[0] as {
-    prefixIncome: string; nextIncomeValue: number; incomeStatus: string;
-    prefixEgress: string; nextEgressValue: number; egressStatus: string;
-    updatedAt: string; updatedBy: string | null;
-  } | undefined;
-}
-
-/**
- * Configura una de las dos secuencias del cajero.
+ * Consecutivo de una operación de caja: CJ para ingresos, EG para egresos.
  *
- * Toca solo la que se indica: la otra conserva prefijo, próximo número y
- * estado. `nextValue` nunca puede retroceder —reemitiría recibos ya
- * entregados—; el disparador `cash_cashier_sequence_monotonic_066` lo
- * garantiza también fuera de la aplicación.
+ * Desde la 158 hay una sola serie de ingresos y una sola de egresos por
+ * empresa, compartidas por todos los cajeros, sucursales, cajas y jornadas.
+ * El número lo emite el motor de numeraciones (módulos CASH_INCOME y
+ * CASH_EGRESS): reserva de solo añadir con UNIQUE por empresa y tipo, en la
+ * misma transacción de la operación y bajo su propio savepoint, de modo que
+ * dos cajeros simultáneos nunca reciben el mismo número y un rollback no deja
+ * reserva. El formato se administra en Numeraciones y secuencias y solo afecta
+ * a números futuros. Los contadores por cajero (`cash_cashier_sequences`) se
+ * conservan como evidencia histórica y ya no generan números.
+ *
+ * Quien llama asigna el número después de insertar la operación, así un
+ * reintento idempotente no consume otro.
  */
-export async function setCashierSequence(
+export async function nextCashOperationCode(
   client: PoolClient,
-  input: {
-    tenantId: string;
-    cashierUserId: string;
-    kind: CashSequenceKind;
-    prefix?: string;
-    nextValue?: number;
-    status?: 'ACTIVE' | 'SUSPENDED';
-    actorId: string;
+  input: { tenantId: string; kind: CashSequenceKind; operationalDate: string }
+): Promise<string> {
+  const date = String(input.operationalDate).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('CASH_SEQUENCE_DATE_INVALID');
   }
-) {
-  const income = input.kind === 'INCOME';
-  const prefixColumn = income ? 'prefix_income' : 'prefix_egress';
-  const valueColumn = income ? 'next_income_value' : 'next_egress_value';
-  const statusColumn = income ? 'income_status' : 'egress_status';
-  const result = await client.query(
-    `INSERT INTO cash_cashier_sequences (
-       tenant_id, cashier_user_id, prefix_income, next_income_value,
-       prefix_egress, next_egress_value, income_status, egress_status,
-       updated_by
-     ) VALUES (
-       $1, $2,
-       COALESCE(${income ? '$3' : 'NULL'}, 'CJ'),
-       COALESCE(${income ? '$4' : 'NULL'}, 1),
-       COALESCE(${income ? 'NULL' : '$3'}, 'EG'),
-       COALESCE(${income ? 'NULL' : '$4'}, 1),
-       COALESCE(${income ? '$5' : 'NULL'}, 'ACTIVE'),
-       COALESCE(${income ? 'NULL' : '$5'}, 'ACTIVE'),
-       $6
-     )
-     ON CONFLICT (tenant_id, cashier_user_id) DO UPDATE
-       SET ${prefixColumn} = COALESCE($3, cash_cashier_sequences.${prefixColumn}),
-           ${valueColumn} = COALESCE($4, cash_cashier_sequences.${valueColumn}),
-           ${statusColumn} = COALESCE($5, cash_cashier_sequences.${statusColumn}),
-           updated_by = $6
-     RETURNING prefix_income AS "prefixIncome",
-               next_income_value AS "nextIncomeValue",
-               income_status AS "incomeStatus",
-               prefix_egress AS "prefixEgress",
-               next_egress_value AS "nextEgressValue",
-               egress_status AS "egressStatus"`,
-    [
-      input.tenantId,
-      input.cashierUserId,
-      input.prefix ?? null,
-      input.nextValue ?? null,
-      input.status ?? null,
-      input.actorId
-    ]
+  return allocateCommercialNumber(
+    client, input.tenantId, input.kind === 'INCOME' ? 'CASH_INCOME' : 'CASH_EGRESS', date
   );
-  return result.rows[0];
 }
 
 

@@ -1,0 +1,14 @@
+[update-rollback] paquete: alteraciones, archivos de más e identidad falsa rechazados.
+[update-rollback] lanzador ./update.sh: primera vez desde 1.3.5 y negativa con clave de firma sin update.sh instalado.
+[update-rollback] adopción sin tocar la versión anterior; actualización sin migraciones sin respaldo.
+[update-rollback] migraciones con respaldo previo, esquema registrado y paquete .tar.gz relanzado.
+[update-rollback] API retrasada: reintentos hasta readiness y actualización exitosa.
+[update-rollback] API sin arranque: timeout acotado y rollback automático.
+[update-rollback] systemd failed: aborto temprano y rollback.
+[update-rollback] HTTP no exitoso: espera acotada, salida silenciosa y rollback.
+[update-rollback] status.sh distingue HTTP 200 inválido, release recuperado e historial fallido.
+[update-rollback] rollback solo antes del avance de esquema; tras migrar se falla hacia delante.
+[update-rollback] rollback, deshacer el rollback y negativa ante un esquema más nuevo.
+[update-rollback] retención: current, previous y los más recientes.
+[update-rollback] mantenimiento: sin avance se reanuda; después de avanzar no se reinicia el código anterior.
+update.sh y rollback.sh OK

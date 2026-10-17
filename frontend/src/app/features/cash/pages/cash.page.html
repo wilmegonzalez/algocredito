@@ -142,7 +142,7 @@
     (fundRequested)="fundCashier($event)"
     (statusChangeRequested)="changeCashierStatus($event)"
     (transferRequested)="overview.openCashierTransfer($event)"
-    (sequenceRequested)="overview.openCashierSequence($event)"
+    (codeRequested)="overview.openCashierCode($event)"
   />
   }
 
@@ -264,18 +264,15 @@
   />
 }
 
-@if (overview.showCashierSequence) {
-  <app-cash-cashier-sequence-dialog
-    [draft]="overview.sequenceDraft"
-    [cashierName]="overview.sequenceCashierName"
-    [incomePrefix]="overview.sequenceIncomePrefix"
-    [incomeNextValue]="overview.sequenceIncomeNextValue"
-    [egressPrefix]="overview.sequenceEgressPrefix"
-    [egressNextValue]="overview.sequenceEgressNextValue"
+@if (overview.showCashierCode) {
+  <app-cash-cashier-code-dialog
+    [draft]="overview.cashierCodeDraft"
+    [cashierName]="overview.cashierCodeName"
+    [currentCode]="overview.cashierCodeCurrent"
     [saving]="overview.saving"
     [error]="overview.modalError"
-    (closed)="overview.showCashierSequence = false"
-    (submitted)="saveCashierSequence($event)"
+    (closed)="overview.showCashierCode = false"
+    (submitted)="saveCashierCode($event)"
   />
 }
 

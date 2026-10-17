@@ -1,0 +1,3 @@
+OK: v1 original a v158, ledger completo, huellas y verify-only.
+OK: v2 sin checksum a v158.
+OK: futura 159 descubre preflight, bloquea antes de SQL y verifica al aplicar.

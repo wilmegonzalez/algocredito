@@ -1619,3 +1619,44 @@ PASS. Respaldo parcial del esquema/ledger, sin respaldo completo de datos por
 FORCE RLS. El paso final de privilegios detectó runtime=dueño y quedó detenido;
 no se modificaron roles ni RLS. Esta limitación está registrada en PROJECT_STATE.
 No se altera producción. [Contrato](../backend/docs/numbering/design.md).
+
+
+## 157 — numeración comercial de contratos
+
+Extiende las restricciones de módulo de commercial_numbering_formats/issues con
+CONTRACTS y permite reservas de hasta50 caracteres, como el campo existente de
+loan_contracts. Un CHECK mantiene32 para los otros módulos. No altera tablas
+financieras ni contratos existentes; incluye preflight, verify y baseline157
+reconstruido desde historia. Artefactos y SQL hasta156 conservados. Producto1.4.0
+sin cambios. [Contrato y alcance](../backend/docs/numbering/design.md).
+
+
+## 158 — identidad de cajeros y series CJ/EG de la empresa
+
+Autorización específica del Financial Core limitada a identidad de cajeros y
+numeración de operaciones de caja. `cashier_identities_132.cashier_code` pasa a
+varchar20 con un CHECK nuevo (`A-Z0-9_-`, 2–20, sin separador extremo); los
+códigos existentes se conservan. `ensure_cashier_identity_158` asigna CAJ0001…
+y la función132 delega. Los módulos CASH_INCOME/CASH_EGRESS se añaden a
+commercial_numbering_formats/issues. `cash_sequence_legacy_codes` congela, una
+sola vez y por tenant, los códigos CJ/EG históricos de payments, cash_movements,
+cash_fund_deliveries, cash_transfers, cash_sessions y el último número de cada
+contador por cajero: piso y colisión de la serie nueva, append-only, FORCE RLS
+y UPDATE/DELETE/TRUNCATE rechazados también al dueño. No reescribe ningún código
+ni importe; cash_cashier_sequences queda como evidencia y el runtime ya no la
+escribe. Incluye preflight, verify, baseline158 reconstruido desde historia y
+evidencia de compatibilidad158. SQL hasta157 intacto; producto1.4.0 sin cambios.
+[Contrato y alcance](../backend/docs/numbering/design.md).
+
+## 159 — protección de códigos originales de operaciones de Caja
+
+Upgrade posterior autorizado: no modifica158 ni renumera filas existentes.
+`cash_operation_identifier_guard_159` protege pagos/movimientos/entregas/
+traspasos/jornadas. Procedencia xid8 y marca de provisional sin default ni backfill;
+solo reserva fresca del mismo tenant/tipo/transacción autoriza primera asignación.
+Transiciones, importes, FKs, cálculos y RLS financieros previos intactos.
+Preflight/verify read-only; repetición conserva datos y procedencia. La migración
+requiere maintenance; runtime no dueño no puede desactivar triggers. Un dueño con
+DDL/superusuario queda fuera de esta garantía. Baseline159 reconstruido desde
+historia, no desde DB de trabajo. [Informe](../deployment/reports/cash159-recertification-2026-10-17.md).
+No se aplicó a la base local persistente ni a producción.

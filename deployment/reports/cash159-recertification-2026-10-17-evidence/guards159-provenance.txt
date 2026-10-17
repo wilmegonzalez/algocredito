@@ -1,0 +1,24 @@
+PASS: official migrator rejects 159 without maintenance; schema158 unchanged
+▶ PostgreSQL159: source cash identifiers are sealed
+  ✔ payments: nonowner rejects historical replacement/removal; same value is safe (4.817666ms)
+  ✔ cash_movements: nonowner rejects historical replacement/removal; same value is safe (2.539792ms)
+  ✔ cash_fund_deliveries: nonowner rejects historical replacement/removal; same value is safe (2.358709ms)
+  ✔ cash_transfers: nonowner rejects historical replacement/removal; same value is safe (2.363042ms)
+  ✔ cash_sessions: nonowner rejects historical replacement/removal; same value is safe (2.255625ms)
+  ✔ historical NULL payments/movements cannot be backfilled even with fresh reservation (4.8875ms)
+  ✔ initial assignment requires fresh matching reservation; savepoints, retries and rollback (20.80775ms)
+  ✔ pending delivery can confirm, then assign once in that transaction (5.694208ms)
+  ✔ pending transfer only assigns during dispatch, not before or afterward (4.684667ms)
+  ✔ session provisional code assigns on activation once; cannot reopen the identifier seal (6.227667ms)
+  ✔ committed reservation cannot authorize a later initial assignment (2.608ms)
+  ✔ RLS and minimum privileges remain effective (3.188208ms)
+  ✔ repeat159 preserves all business data and original provenance (10.695833ms)
+✔ PostgreSQL159: source cash identifiers are sealed (568.709458ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 808.045209

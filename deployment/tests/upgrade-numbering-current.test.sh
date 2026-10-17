@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Historical ledger153 -> current, official migrator, disposable loopback DB.
+# Historical ledger -> current, official migrator, disposable loopback DB.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SOURCE_VERSION="${NUMBERING_HISTORY_SOURCE:-153}"
+[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=158)) || exit 64
 WORK="$(mktemp -d /tmp/ac-numbering-history.XXXXXX)"; PORT="$((58000+RANDOM%700))"
 cleanup(){ pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
@@ -15,28 +17,28 @@ psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE numbering_migrator LOGIN NO
 createdb -h 127.0.0.1 -p "$PORT" -U postgres -O numbering_migrator numbering_test
 URL="postgresql://numbering_migrator@127.0.0.1:$PORT/numbering_test"
 run(){ psql "$URL" -Xq -v ON_ERROR_STOP=1 "$@"; }
-python3 - "$ROOT" "$WORK" <<'PY'
+python3 - "$ROOT" "$WORK" "$SOURCE_VERSION" <<'PY'
 import sys,json,re,hashlib,importlib.util
 from pathlib import Path
-root,work=map(Path,sys.argv[1:]);db=root/'database'
+root,work=map(Path,sys.argv[1:3]);source=int(sys.argv[3]);db=root/'database'
 spec=importlib.util.spec_from_file_location('compat',root/'deployment/scripts/lib/baseline-compatibility.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 for name in ['source','target']:
  folder=work/name
  for f in db.iterdir():
   if not f.is_file():continue
   match=re.match(r'algocredito_(?:upgrade|preflight|verify)_(\d+)',f.name)
-  if name=='source' and match and int(match[1])>153:continue
+  if name=='source' and match and int(match[1])>source:continue
   if f.name in ['algocredito_baseline.json','algocredito_baseline_compatibility.json']:continue
   (folder/f.name).symlink_to(f)
  manifest=json.loads((db/'algocredito_baseline.json').read_text())
  if name=='source':
-  artifact='algocredito_baseline_v153.backup';fingerprint=json.loads((db/'algocredito_baseline_fingerprints.json').read_text())['baselines']['153']
-  manifest={'formatVersion':1,'baselineVersion':153,'artifact':artifact,'sha256':hashlib.sha256((db/artifact).read_bytes()).hexdigest(),**fingerprint}
+  artifact=f'algocredito_baseline_v{source}.backup';fingerprint=json.loads((db/'algocredito_baseline_fingerprints.json').read_text())['baselines'][str(source)]
+  manifest={'formatVersion':1,'baselineVersion':source,'artifact':artifact,'sha256':hashlib.sha256((db/artifact).read_bytes()).hexdigest(),**fingerprint}
  policy=json.loads((db/'algocredito_baseline_compatibility.json').read_text())
  policy['target']={k:manifest[k] for k in ['baselineVersion','schemaSha256','dataSha256']}
  policy['migrationInventorySha256']=m.migration_inventory_digest(folder)
  # Synthetic bootstrap only, never authorization for an operator database.
- policy['historyRoutes']={'1':'PASS','153':'PASS',str(manifest['baselineVersion']):'PASS'}
+ policy['historyRoutes']={'1':'PASS',str(source):'PASS',str(manifest['baselineVersion']):'PASS'}
  (folder/'algocredito_baseline.json').write_text(json.dumps(manifest))
  (folder/'algocredito_baseline_compatibility.json').write_text(json.dumps(policy))
 PY
@@ -57,8 +59,8 @@ migrate(){
 awk '/^COPY .* FROM stdin;$/{skip=1;next} skip && /^\\\.$/{skip=0;next} !skip && !/^\\/' "$ROOT/database/algocredito_full.sql" > "$WORK/v1.sql"
 run -f "$WORK/v1.sql" >/dev/null
 migrate source
-[[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == 153 ]]
-[[ "$(run -Atc 'SELECT count(*) FROM schema_migrations')" == 153 ]]
+[[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == "$SOURCE_VERSION" ]]
+[[ "$(run -Atc 'SELECT count(*) FROM schema_migrations')" == "$SOURCE_VERSION" ]]
 TENANT=11111111-1111-4111-8111-111111111156
 run <<SQL
 BEGIN;
@@ -83,6 +85,12 @@ COMMIT;
 SQL
 run -f "$ROOT/database/algocredito_upgrade_156_commercial_sequence_start.sql" >/dev/null
 run -f "$ROOT/database/algocredito_verify_156_commercial_sequence_start.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_157_contract_numbering.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_157_contract_numbering.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_159_cash_operation_identifier_guards.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_159_cash_operation_identifier_guards.sql" >/dev/null
 psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);
@@ -99,4 +107,4 @@ DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM commercial_numbering_formats) OR EXISTS(SE
 ROLLBACK;
 SQL
 migrate target
-echo "PASS: historical ledger153 -> $latest, data preserved, nonowner runtime/RLS, SQL156 repeat and no-change upgrade."
+echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade."

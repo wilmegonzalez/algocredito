@@ -32,7 +32,7 @@ import {
   CashCashierTransferDialogComponent
 } from '../components/cash-cashier-transfer-dialog.component';
 import { CashCashierDialogComponent } from '../components/cash-cashier-dialog.component';
-import { CashCashierSequenceDialogComponent } from '../components/cash-cashier-sequence-dialog.component';
+import { CashCashierCodeDialogComponent } from '../components/cash-cashier-code-dialog.component';
 import { CashCashiersComponent } from '../components/cash-cashiers.component';
 import { CashCustodyActionDialogComponent } from '../components/cash-custody-action-dialog.component';
 import { CashCustodyOpenDialogComponent } from '../components/cash-custody-open-dialog.component';
@@ -92,7 +92,7 @@ import type {
     CashOpeningDialogComponent,
     CashCashierDialogComponent,
     CashCashierTransferDialogComponent,
-    CashCashierSequenceDialogComponent,
+    CashCashierCodeDialogComponent,
     CashOfficerDialogComponent,
     CashLimitPolicyDialogComponent,
     CashLimitExceptionDialogComponent,
@@ -511,13 +511,13 @@ export class CashPage implements OnInit {
     this.overview.openDifferenceDetail({ id: differenceId } as CashDifference);
   }
 
-  saveCashierSequence(form: NgForm): void {
+  saveCashierCode(form: NgForm): void {
     if (form.invalid || this.overview.saving) {
       form.control.markAllAsTouched();
-      this.overview.modalError = 'Indica un prefijo válido y el motivo del cambio.';
+      this.overview.modalError = 'Indica un código válido y el motivo del cambio.';
       return;
     }
-    this.overview.saveCashierSequence();
+    this.overview.saveCashierCode();
   }
 
   saveOfficerAssign(form: NgForm): void {

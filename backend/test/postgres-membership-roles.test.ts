@@ -279,20 +279,20 @@ test('PostgreSQL: varios roles por usuario, separados del perfil operativo de Ca
       'El rol anterior queda como adicional, no se pierde.'
     );
 
-    // --- 6. Secuencias de ingresos y egresos independientes --------------
-    const income = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: ownerA, kind: 'INCOME'
+    // --- 6. Series de ingresos y egresos independientes (158: de la empresa)
+    const date = new Date().toISOString().slice(0, 10);
+    const income = await denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind: 'INCOME', operationalDate: date
     });
-    const egress = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: ownerA, kind: 'EGRESS'
+    const egress = await denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind: 'EGRESS', operationalDate: date
     });
-    assert.equal(income.sequenceNumber, 1);
-    assert.equal(egress.sequenceNumber, 1, 'Cada secuencia lleva su propio contador.');
-    const secondIncome = await denomination.nextCashierSequence(client, {
-      tenantId: tenantA, cashierUserId: cashierA, actorId: ownerA, kind: 'INCOME'
+    assert.equal(income, 'CJ-000001');
+    assert.equal(egress, 'EG-000001', 'Cada serie lleva su propio consecutivo.');
+    const secondIncome = await denomination.nextCashOperationCode(client, {
+      tenantId: tenantA, kind: 'INCOME', operationalDate: date
     });
-    assert.equal(secondIncome.sequenceNumber, 2);
-    assert.notEqual(income.prefix, egress.prefix);
+    assert.equal(secondIncome, 'CJ-000002');
 
     // --- 7. Retiro bloqueado por jornada abierta -------------------------
     await context(client, tenantA, { all: true });
@@ -340,15 +340,16 @@ test('PostgreSQL: varios roles por usuario, separados del perfil operativo de Ca
       history.disabled_reason,
       'Retiro del perfil operativo desde la edición del usuario'
     );
-    const keptSequence = await denomination.cashierSequenceProfile(
-      client, tenantA, cashierA
+    // La serie de la empresa continúa: retirar a un cajero no reinicia ni
+    // libera números (158).
+    assert.equal(
+      await denomination.nextCashOperationCode(client, { tenantId: tenantA, kind: 'INCOME', operationalDate: date }),
+      'CJ-000003'
     );
-    assert.ok(
-      keptSequence,
-      'Las secuencias sobreviven al retiro: el historial sigue siendo trazable.'
+    assert.equal(
+      await denomination.nextCashOperationCode(client, { tenantId: tenantA, kind: 'EGRESS', operationalDate: date }),
+      'EG-000002'
     );
-    assert.equal(keptSequence!.nextIncomeValue, 3);
-    assert.equal(keptSequence!.nextEgressValue, 2);
 
     // Retirado el perfil, deja de ser elegible para recibir fondos.
     const eligible = await cashiers.assignedCashierForRegister(

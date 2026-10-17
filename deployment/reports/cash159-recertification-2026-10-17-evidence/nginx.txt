@@ -1,0 +1,3 @@
+OK: CSP renderizada para ALGOBACK/LOCAL, hosts únicos, runtime-config y Permissions-Policy estricta.
+PASS Nginx real: split=False, nginx -t, SPA/API/headers/cache/gzip/redirect/TLS1.2/1.3
+PASS Nginx real: split=True, nginx -t, SPA/API/headers/cache/gzip/redirect/TLS1.2/1.3

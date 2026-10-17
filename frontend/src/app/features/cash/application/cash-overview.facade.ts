@@ -19,7 +19,7 @@ import {
   cashLimitPolicyFormError,
   cashLimitPolicyPayload,
   createCashCashierAssignForm,
-  createCashCashierSequenceForm,
+  createCashCashierCodeForm,
   createCashLimitExceptionDecisionForm,
   createCashLimitExceptionRequestForm,
   createCashLimitPolicyForm,
@@ -39,7 +39,7 @@ import {
 import { denominationEntries } from '../domain/cash-page.types';
 import type {
   CashCashierAssignForm,
-  CashCashierSequenceForm,
+  CashCashierCodeForm,
   CashLimitExceptionDecisionForm,
   CashLimitExceptionRequestForm,
   CashLimitPolicyForm,
@@ -128,7 +128,7 @@ export class CashOverviewFacade {
   showRegisterForm = false;
   showSettings = false;
   showCashierAssign = false;
-  showCashierSequence = false;
+  showCashierCode = false;
   showOfficerAssign = false;
   opening: CashOpeningForm = createCashOpeningForm();
   fundingForCashierName = '';
@@ -136,12 +136,10 @@ export class CashOverviewFacade {
   settingsDraft: CashSettingsForm = createCashSettingsForm();
   settingsReason = '';
   cashierAssignDraft: CashCashierAssignForm = createCashCashierAssignForm();
-  sequenceDraft: CashCashierSequenceForm = createCashCashierSequenceForm();
-  sequenceCashierName = '';
-  sequenceIncomePrefix = '';
-  sequenceIncomeNextValue: number | null = null;
-  sequenceEgressPrefix = '';
-  sequenceEgressNextValue: number | null = null;
+  cashierCodeDraft: CashCashierCodeForm = createCashCashierCodeForm();
+  cashierCodeName = '';
+  /** Código vigente según el backend; null mientras se consulta. */
+  cashierCodeCurrent: string | null = null;
   officerAssignDraft: CashOfficerAssignForm = createCashOfficerAssignForm();
 
   // --- Límites operativos y excepciones autorizadas ---------------------
@@ -1573,54 +1571,50 @@ export class CashOverviewFacade {
     });
   }
 
-  openCashierSequence(assignment: CashCashierAssignment): void {
-    this.sequenceDraft = createCashCashierSequenceForm(assignment.cashierUserId);
-    this.sequenceCashierName = assignment.cashierName;
-    this.sequenceIncomePrefix = '';
-    this.sequenceIncomeNextValue = null;
-    this.sequenceEgressPrefix = '';
-    this.sequenceEgressNextValue = null;
+  /**
+   * Código administrativo del cajero. Identifica a la persona; los números de
+   * ingreso (CJ) y egreso (EG) son series de la empresa en Numeraciones.
+   */
+  openCashierCode(assignment: CashCashierAssignment): void {
+    this.cashierCodeDraft = createCashCashierCodeForm(assignment.cashierUserId);
+    this.cashierCodeName = assignment.cashierName;
+    this.cashierCodeCurrent = null;
     this.modalError = '';
-    this.showCashierSequence = true;
+    this.showCashierCode = true;
     this.cashApi.cashierProfile(assignment.cashierUserId).subscribe({
       next: (profile) => {
-        this.sequenceIncomePrefix = profile.sequence.prefixIncome;
-        this.sequenceIncomeNextValue = profile.sequence.nextIncomeValue;
-        this.sequenceEgressPrefix = profile.sequence.prefixEgress;
-        this.sequenceEgressNextValue = profile.sequence.nextEgressValue;
-        this.sequenceDraft.prefix = this.sequenceDraft.kind === 'EGRESS'
-          ? profile.sequence.prefixEgress
-          : profile.sequence.prefixIncome;
+        this.cashierCodeCurrent = profile.cashierCode;
+        this.cashierCodeDraft.code = profile.cashierCode ?? '';
         this.notifyViewChange();
       },
       error: (error) => {
-        this.modalError = apiErrorMessage(error, 'No pudimos cargar la secuencia actual del cajero.');
+        this.modalError = apiErrorMessage(error, 'No pudimos cargar el código actual del cajero.');
+        this.notifyViewChange();
       }
     });
   }
 
-  saveCashierSequence(): void {
+  saveCashierCode(): void {
     if (this.saving) return;
     this.saving = true;
     this.modalError = '';
-    this.cashApi.updateCashierSequence(this.sequenceDraft.cashierUserId, {
-      prefix: this.sequenceDraft.prefix,
-      kind: this.sequenceDraft.kind,
-      reason: this.sequenceDraft.reason
+    this.cashApi.updateCashierCode(this.cashierCodeDraft.cashierUserId, {
+      code: this.cashierCodeDraft.code.trim().toUpperCase(),
+      reason: this.cashierCodeDraft.reason.trim()
     }).pipe(finalize(() => {
       this.saving = false;
       this.notifyViewChange();
     })).subscribe({
-      next: (current) => {
-        this.showCashierSequence = false;
-        this.sequenceIncomePrefix = current.prefixIncome;
-        this.sequenceIncomeNextValue = current.nextIncomeValue;
-        this.sequenceEgressPrefix = current.prefixEgress;
-        this.sequenceEgressNextValue = current.nextEgressValue;
-        this.toast.success('Secuencia del cajero actualizada.');
+      next: (result) => {
+        this.showCashierCode = false;
+        this.cashierCodeCurrent = result.cashierCode;
+        this.toast.success(result.changed
+          ? `Código de cajero actualizado a ${result.cashierCode}.`
+          : 'El código de cajero no cambió.');
+        this.loadCashiers(true);
       },
       error: (error) => {
-        this.modalError = apiErrorMessage(error, 'No fue posible actualizar la secuencia.');
+        this.modalError = apiErrorMessage(error, 'No fue posible actualizar el código de cajero.');
       }
     });
   }

@@ -1,0 +1,34 @@
+✔ 158: CJ y EG son módulos de numeración de la empresa, sin tabla fuente ni reinicio (1.277833ms)
+✔ 158: el código de cajero se normaliza y admite solo identificadores seguros (0.897666ms)
+✖ 158: el formato CJ respeta también las restricciones reales del código de jornada (2.939541ms)
+✔ 158: un recibo nuevo separa quién, dónde y qué operación de ingreso (1.28175ms)
+✔ 158: un recibo anterior se reimprime exactamente como antes (0.175959ms)
+✔ 158: la migración solo añade, congela la historia y no se puede repetir sobre datos nuevos (1.084792ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 316.402875
+
+✖ failing tests:
+
+test at test/cash-global-sequences.test.ts:1:2740
+✖ 158: el formato CJ respeta también las restricciones reales del código de jornada (2.939541ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: ing/{SEQ:6}
+      at TestContext.<anonymous> (/Users/wilmegonzalez/Documents/GitHub/algocredito/backend/test/cash-global-sequences.test.ts:54:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'NUMBERING_FORMAT_INVALID' },
+    operator: 'throws',
+    diff: 'simple'
+  }

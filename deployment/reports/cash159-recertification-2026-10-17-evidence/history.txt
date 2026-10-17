@@ -1,0 +1,90 @@
+OK: v1 original a v159, ledger completo, huellas y verify-only.
+OK: v2 sin checksum a v159.
+OK: futura 160 descubre preflight, bloquea antes de SQL y verifica al aplicar.
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222156
+(1 row)
+
+PASS: historical ledger153 -> 159, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade.
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222156
+(1 row)
+
+PASS: historical ledger156 -> 159, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade.
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222156
+(1 row)
+
+PASS: historical ledger157 -> 159, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade.
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111156
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222156
+(1 row)
+
+PASS: historical ledger158 -> 159, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade.
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '//database/algocredito_baseline.json'

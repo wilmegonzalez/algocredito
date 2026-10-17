@@ -6,8 +6,7 @@ import type {
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import type {
   TeamBranchSaveState,
-  TeamPermissionCheck,
-  TeamSequenceEditor
+  TeamPermissionCheck
 } from './users-page.types';
 
 export function isTeamOwner(roleCode: string | null | undefined): boolean {
@@ -84,25 +83,22 @@ export function canSaveTeamMemberBranches(
     && !state.saving;
 }
 
+/** Mismo formato que valida el backend; la unicidad la decide el servidor. */
+export const CASHIER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,18}[A-Z0-9]$/;
+
+/** Normaliza como el backend: sin espacios exteriores y en mayúsculas. */
+export function normalizeCashierCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
 /**
- * Valida un editor de secuencia antes de enviarlo. El próximo número solo
- * puede adelantarse: retroceder reemitiría recibos ya entregados, y el
- * backend lo rechazaría igual.
+ * Valida el código administrativo del cajero antes de enviarlo. Identifica a
+ * la persona; no es un consecutivo ni numera operaciones de caja.
  */
-export function sequenceEditorError(
-  editor: TeamSequenceEditor,
-  reason: string
-): string {
-  const prefix = editor.prefix.trim().toUpperCase();
-  if (!/^[A-Z0-9]{1,12}$/.test(prefix)) {
-    return 'El prefijo admite entre 1 y 12 letras o números, sin espacios.';
-  }
-  if (!Number.isInteger(Number(editor.nextValue)) || Number(editor.nextValue) < 1) {
-    return 'El próximo número debe ser un entero mayor o igual a 1.';
-  }
-  if (Number(editor.nextValue) < editor.minimumValue) {
-    return `El próximo número no puede bajar de ${editor.minimumValue}: `
-      + 'reutilizaría recibos ya emitidos.';
+export function cashierCodeError(code: string, reason: string): string {
+  if (!CASHIER_CODE_PATTERN.test(normalizeCashierCode(code))) {
+    return 'Usa de 2 a 20 letras, números, guiones o subrayados, '
+      + 'sin empezar ni terminar en separador.';
   }
   if (reason.trim().length < REASON_MIN_LENGTH) {
     return `Explica el motivo del cambio con al menos ${REASON_MIN_LENGTH} caracteres.`;

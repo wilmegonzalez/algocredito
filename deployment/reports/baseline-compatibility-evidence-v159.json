@@ -1,0 +1,230 @@
+{
+  "assessedOn": "2026-10-17",
+  "target": {
+    "formatVersion": 1,
+    "baselineVersion": 159,
+    "artifact": "algocredito_baseline_v159.backup",
+    "sha256": "a4c9309513c4bf7ed151b18652ed073070bfca821ca8d356594d54fb5f05331c",
+    "schemaSha256": "8eacbf80c3c59aa8a74c39791f5a08bd7e266342419172debfb31368b92d9a27",
+    "dataSha256": "1e6cb32183862b8383c82fe3d3f26f04b85f17dcfd8d96bfbaff16e04344203f"
+  },
+  "baselineRoutes": [
+    {
+      "source": 140,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 141,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 142,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 143,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 144,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 145,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 146,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 147,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 148,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 149,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 150,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 151,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 152,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 153,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 154,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 155,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 156,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 157,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 158,
+      "target": 159,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "historyRoutes": [
+    {
+      "source": 1,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    },
+    {
+      "source": 2,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    },
+    {
+      "source": 153,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    },
+    {
+      "source": 156,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    },
+    {
+      "source": 157,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    },
+    {
+      "source": 158,
+      "target": 159,
+      "status": "PASS",
+      "evidence": "cash159-recertification-2026-10-17-evidence/history.txt"
+    }
+  ],
+  "freshInstall": "PASS",
+  "canonicalHistoryEquivalence": "PASS",
+  "repeat": "PASS",
+  "runtimeNonOwnerRls": "PASS",
+  "readOnlyPreflightVerify": "PASS",
+  "negativeAdmissionCases": "PASS",
+  "evidenceManifest": "cash159-recertification-2026-10-17.json",
+  "privateCandidatePolicy": "Used only in disposable route tests to test admission before publishing executed evidence; not production evidence or permission to bypass compatibility."
+}

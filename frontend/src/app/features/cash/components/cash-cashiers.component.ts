@@ -50,7 +50,7 @@ export class CashCashiersComponent {
     action: 'DISABLE';
     reason: string;
   }>();
-  @Output() readonly sequenceRequested = new EventEmitter<CashCashierAssignment>();
+  @Output() readonly codeRequested = new EventEmitter<CashCashierAssignment>();
   @Output() readonly transferRequested = new EventEmitter<CashCashierAssignment>();
 
   /**
@@ -64,7 +64,7 @@ export class CashCashiersComponent {
   cashierActions(_item: CashCashierAssignment): RowAction[] {
     return [
       { id: 'transfer', label: 'Cambiar de caja' },
-      { id: 'sequence', label: 'Secuencia de comprobantes' },
+      { id: 'code', label: 'Código de cajero' },
       { id: 'disable', label: 'Finalizar asignación', danger: true }
     ];
   }
@@ -72,7 +72,7 @@ export class CashCashiersComponent {
   runCashierAction(action: string, item: CashCashierAssignment): void {
     switch (action) {
       case 'transfer': this.transferRequested.emit(item); return;
-      case 'sequence': this.sequenceRequested.emit(item); return;
+      case 'code': this.codeRequested.emit(item); return;
       case 'disable': this.requestStatusChange(item, 'DISABLE'); return;
     }
   }

@@ -8,6 +8,9 @@ import { withCommercialNumber, allocateCommercialNumber, nextCandidate } from '.
 import * as service from '../src/modules/numbering/numbering.service.js';
 import { numberingRouter } from '../src/modules/numbering/numbering.routes.js';
 import type { AuthenticatedRequest, SessionUser } from '../src/shared/types.js';
+import { postLoanContract } from '../src/modules/contracts/contracts.service.js';
+import { createLoanContractPdf } from '../src/modules/contracts/contract-pdf.service.js';
+import { createHash } from 'node:crypto';
 test('PostgreSQL: numeraciones comerciales por empresa', { skip: process.env.RUN_POSTGRES_TESTS !== '1' }, async t => {
   assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
   t.after(() => pool.end());
@@ -178,5 +181,68 @@ test('PostgreSQL: numeraciones comerciales por empresa', { skip: process.env.RUN
     const issue=()=>withTenant(a.tenant,sql=>allocateCommercialNumber(sql,a.tenant,'EMPLOYEES',date));
     assert.equal(await issue(),'999999999999999998');assert.equal(await issue(),'999999999999999999');
     await assert.rejects(issue(),{code:'NUMBERING_EXHAUSTED'});
+  });
+  async function contractFixture() {
+    const a=await fixture(), customer=randomUUID(), policy=randomUUID();
+    await withTenant(a.tenant,async sql=>{
+      await sql.query(`INSERT INTO tenant_policy_versions(id,tenant_id,version,config,config_hash,change_reason,created_by)
+        VALUES($1,$2,1,'{}',repeat('a',64),'Synthetic contract numbering',$3)`,[policy,a.tenant,a.user]);
+      await sql.query(`INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,policy_version_id,policy_snapshot)
+        VALUES($1,$2,'Synthetic','Numbering','8090000000',$3,$4,'{}')`,[customer,a.tenant,a.user,policy]);
+      await sql.query(`INSERT INTO loan_contract_templates(tenant_id,name,version,template_body,created_by)
+        VALUES($1,'Synthetic',1,'Contrato {{contractNumber}} para {{loanNumber}}',$2)`,[a.tenant,a.user]);
+    });
+    async function loan() {
+      const id=randomUUID();
+      await withTenant(a.tenant,sql=>sql.query(`INSERT INTO loans(id,tenant_id,client_id,loan_number,currency,principal,annual_interest_rate,
+        installment_count,frequency,disbursement_date,first_payment_date,planned_first_payment_date,total_interest,total_payable,status,
+        created_by,policy_version_id,policy_snapshot)
+        VALUES($1,$2,$3,$4,'DOP',1000,12,3,'MONTHLY',CURRENT_DATE,CURRENT_DATE+30,CURRENT_DATE+30,30,1030,
+          'APPROVED_PENDING_DOCUMENTS',$5,$6,'{}')`,[id,a.tenant,customer,'SRC-'+id.slice(0,8),a.user,policy]));
+      return id;
+    }
+    async function generate(id:string) {
+      let status=200,body: any,failure:unknown;
+      const req={...a.req(),params:{loanId:id}} as unknown as Request;
+      const res={status(value:number){status=value;return this;},json(value:unknown){body=value;return this;}};
+      await postLoanContract(req,res as never,error=>{failure=error;});if(failure)throw failure;
+      assert.equal(status,201,JSON.stringify(body));return body;
+    }
+    return {...a,loan,generate};
+  }
+  await t.test('contrato real usa el formato en respuesta, snapshot y PDF, conservando documentos y cifras anteriores',async()=>{
+    const a=await contractFixture(),id=await a.loan(),date=(await service.list(a.req())).date;
+    const first=await a.generate(id);
+    assert.equal(first.contractNumber,`CON-${date.slice(0,4)}-000001`);
+    const before=await withTenant(a.tenant,sql=>sql.query('SELECT contract_number,terms_snapshot,pdf_sha256 FROM loan_contracts WHERE tenant_id=$1 AND id=$2',[a.tenant,first.id]));
+    const command={module:'CONTRACTS',template:'AC-{YYYY}{MM}-{SEQ:7}',reset:'MONTHLY',revision:0,nextSequence:'42',sequenceDate:date};
+    await service.update(a.req(command));const second=await a.generate(id);
+    assert.equal(second.contractNumber,`AC-${date.slice(0,7).replace('-','')}-0000042`);
+    assert.equal(second.contractVersion,first.contractVersion+1);
+    const after=await withTenant(a.tenant,sql=>sql.query('SELECT contract_number,terms_snapshot,pdf_sha256 FROM loan_contracts WHERE tenant_id=$1 AND id=$2',[a.tenant,first.id]));
+    assert.deepEqual(after.rows,before.rows);
+    const row=await withTenant(a.tenant,sql=>sql.query('SELECT terms_snapshot,pdf_sha256 FROM loan_contracts WHERE tenant_id=$1 AND id=$2',[a.tenant,second.id]));
+    assert.equal(row.rows[0].terms_snapshot.contractNumber,second.contractNumber);
+    assert.ok(row.rows[0].terms_snapshot.renderedText.includes(second.contractNumber));
+    assert.equal(createHash('sha256').update(createLoanContractPdf(row.rows[0].terms_snapshot)).digest('hex'),row.rows[0].pdf_sha256);
+    assert.deepEqual(row.rows[0].terms_snapshot.loan,before.rows[0].terms_snapshot.loan);
+    assert.deepEqual(row.rows[0].terms_snapshot.schedule,before.rows[0].terms_snapshot.schedule);
+    await assert.rejects(service.update(a.req({...command,revision:1,nextSequence:'42'})),{code:'NUMBERING_SEQUENCE_USED'});
+  });
+  await t.test('contratos concurrentes y de otra empresa no colisionan; límite50 y cambios de relleno mantienen la serie',async()=>{
+    const a=await contractFixture(),b=await contractFixture(),date=(await service.list(a.req())).date;
+    const ids=await Promise.all(Array.from({length:4},()=>a.loan()));
+    const created=await Promise.all(ids.map(a.generate));
+    assert.deepEqual(created.map(c=>c.contractNumber).sort(),[1,2,3,4].map(n=>`CON-${date.slice(0,4)}-${String(n).padStart(6,'0')}`));
+    assert.equal((await b.generate(await b.loan())).contractNumber,`CON-${date.slice(0,4)}-000001`);
+    await service.update(a.req({module:'CONTRACTS',template:'CON-{YYYY}-{SEQ:7}',reset:'YEARLY',revision:0}));
+    assert.equal((await a.generate(await a.loan())).contractNumber,`CON-${date.slice(0,4)}-0000005`);
+    await service.update(a.req({module:'CONTRACTS',template:'CON-{YYYY}-{SEQ:6}',reset:'YEARLY',revision:1}));
+    assert.equal((await a.generate(await a.loan())).contractNumber,`CON-${date.slice(0,4)}-000006`);
+    const template='CONTRATO-'+'X'.repeat(23)+'{SEQ:18}';
+    await service.update(a.req({module:'CONTRACTS',template,reset:'NONE',revision:2}));
+    assert.equal((await a.generate(await a.loan())).contractNumber.length,50);
+    const hidden=await withTenant(b.tenant,sql=>sql.query("SELECT 1 FROM commercial_numbering_issues WHERE tenant_id=$1 AND module='CONTRACTS'",[a.tenant]));
+    assert.equal(hidden.rowCount,0);
   });
 });

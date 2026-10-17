@@ -48,6 +48,8 @@ LIB="$PREFIX/usr/local/lib/algocredito"
 # --- Scripts reales, con dobles para lo que hace trabajo externo. ------------
 SCRIPTS="$WORK/scripts"
 cp -R "$REPO_ROOT/deployment/scripts" "$SCRIPTS"
+mkdir -p "$SCRIPTS/lib/__pycache__"
+printf 'synthetic cache, not a deployment library\n' > "$SCRIPTS/lib/__pycache__/fixture.pyc"
 double() { cat > "$SCRIPTS/$1"; chmod +x "$SCRIPTS/$1"; }
 double migrate.sh <<'EOF'
 #!/usr/bin/env bash
@@ -57,7 +59,9 @@ latest="$(ls "$database"/algocredito_upgrade_*.sql | sed -nE 's/.*_upgrade_0*([0
 if [[ " $* " == *" --check-pending "* ]]; then
   [[ "$(cat "$DB_VERSION_FILE")" -lt "$latest" ]] && exit 0 || exit 3
 fi
+[[ "${MIGRATE_FAIL_BEFORE_SCHEMA:-0}" != 1 ]] || exit 1
 echo "$latest" > "$DB_VERSION_FILE"
+[[ "${MIGRATE_FAIL_AFTER_SCHEMA:-0}" != 1 ]] || exit 1
 EOF
 double verify-backup-access.sh <<'EOF'
 #!/usr/bin/env bash
@@ -74,6 +78,13 @@ shim() { cat > "$BIN/$1"; chmod +x "$BIN/$1"; }
 shim systemctl <<'EOF'
 #!/usr/bin/env bash
 echo "systemctl $*" >> "$CALLS"
+if [[ " $* " == *" algocredito-api.service "* ]]; then
+  case "$1" in
+    stop) touch "$HEALTH_COUNTS/api-stopped"; exit 0 ;;
+    start|restart) rm -f "$HEALTH_COUNTS/api-stopped" ;;
+    is-active) [[ ! -f "$HEALTH_COUNTS/api-stopped" ]] || exit 3 ;;
+  esac
+fi
 if [[ "$1" == "show" && " $* " == *"ActiveState"* ]]; then
   release="$(basename "$(readlink -f "$FAKE_ROOT/opt/algocredito/current")")"
   release_dir="$FAKE_ROOT/opt/algocredito/releases/$release"
@@ -380,6 +391,7 @@ must "$PU/update.sh"
 grep -q 'Primera actualización con update.sh' "$WORK/out.log" || fail "el lanzador no usó el update.sh del paquete."
 [[ "$(current)" == "$idU" ]] || fail "la primera actualización desde 1.3.5 no activó el release."
 [[ -x "$LIB/update.sh" ]] || fail "la primera actualización no instaló update.sh."
+[[ ! -e "$LIB/lib/__pycache__" ]] || fail "se instaló un directorio de caché como librería."
 must "$PU/update.sh"
 grep -q 'Nada que actualizar' "$WORK/out.log" || fail "la segunda vez no pasó por el update.sh instalado."
 ! grep -q 'Primera actualización con update.sh' "$WORK/out.log" || fail "con update.sh instalado el lanzador no debe usar el del paquete."
@@ -581,4 +593,25 @@ releases="$(find "$APP/releases" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d
 [[ "$releases" -le 5 ]] || fail "la retención dejó $releases releases."
 [[ -d "$APP/releases/$(current)" && -d "$APP/releases/$(previous)" ]] || fail "la retención borró current o previous."
 info "retención: current, previous y los más recientes."
+
+# --- 9. Failure while stopped, before activation: never restart old code on
+# a schema which has already advanced (or whose version is unknown).
+installation
+component_layout old134
+MIGRATE_FAIL_AFTER_SCHEMA=1 must_fail "$P141/deployment/scripts/update.sh" --maintenance-window
+[[ "$(cat "$DB_VERSION_FILE")" == 139 && "$(current)" == old134 ]] \
+  || fail "la fixture no quedó después de migrar y antes de activar."
+! called '^systemctl start algocredito-api.service' \
+  || fail "cleanup reinició el release anterior sobre el esquema avanzado."
+[[ -f "$HEALTH_COUNTS/api-stopped" ]] || fail "el API antiguo no quedó detenido."
+grep -q '"rollback":"not_safe"' "$PREFIX/var/log/algocredito/updates.jsonl" \
+  || fail "el fallo posterior a migrar no registró rollback inseguro."
+
+installation
+component_layout old134
+MIGRATE_FAIL_BEFORE_SCHEMA=1 must_fail "$P141/deployment/scripts/update.sh" --maintenance-window
+[[ "$(cat "$DB_VERSION_FILE")" == 137 ]] || fail "la fixture previa modificó el esquema."
+called '^systemctl start algocredito-api.service' || fail "no reanudó el API con el esquema intacto."
+[[ ! -f "$HEALTH_COUNTS/api-stopped" ]] || fail "dejó detenido el API compatible."
+info "mantenimiento: sin avance se reanuda; después de avanzar no se reinicia el código anterior."
 echo "update.sh y rollback.sh OK"

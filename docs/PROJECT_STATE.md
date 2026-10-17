@@ -1,6 +1,152 @@
 # Estado actual — AlgoCrédito
 
-## Próximo consecutivo editable y upgrade local — 2026-10-16
+## Endurecimiento de identificadores de Caja159 — validación local (2026-10-17)
+
+Autorización explícita posterior para corregir las columnas originales, sin
+ampliar reglas financieras. HEAD1c27c27 y producto1.4.0 conservados. Código/schema
+esperado/baseline159; base persistente157 confirmada solo con BEGIN READ ONLY,
+sin migración. SQL/preflight/verify históricos hasta158 y artefactos158 intactos.
+
+159 añade guardas invoker/RLS a pagos, movimientos, entregas, traspasos y jornadas.
+Sella códigos emitidos; permite únicamente la asignación inicial existente con
+reserva del mismo tenant/tipo/transacción. Metadatos técnicos sin default ni
+backfill preservan historia y filas pendientes; no se añaden secuencias paralelas.
+La ventana maintenance es obligatoria en el migrador. Ningún cambio de importes,
+allocations, saldos, asientos, reversos, cierres ni Billing/AlgoBack.
+
+RED158: cinco tablas aceptan reescritura por runtime no dueño. GREEN159:14 PASS,
+0 FAIL; migrador rechaza ejecución sin ventana conservando158. PostgreSQL completo
+1097 PASS/0 FAIL/0 SKIP, incluyendo P0-1/P0-2/P0-3/P0-4 y R-02. Backend1030 PASS/
+201 SKIP (200 raíces PG ejecutadas aparte;1 Dart ausente), frontend1357 SUCCESS.
+Tipos/arquitectura/builds PASS. Numeraciones y Caja/Usuarios: Chromium3+3,
+WebKit1+1 PASS; Nginx render y dos configuraciones reales PASS. Baselines140–158,
+historias1/2/153/156/157/158→159, fresh/matriz/repeticiones/negativos PASS.
+
+El bloqueo de códigos históricos queda corregido en159. El informe158 sigue
+siendo NO-GO histórico. Despliegue del conjunto aún NO-GO: carrera real de dos
+actualizadores omitida por falta de flock/entorno Debian; no se certifica el
+paquete publicado ni producción. Rollback solo de código no certificado/seguro;
+procedimiento de forward-fix o restauración coherente separado y documentado.
+[Informe y evidencia](../deployment/reports/cash159-recertification-2026-10-17.md).
+Sin producción, migraciones persistentes, commit/push/tag/deploy.
+
+
+## Recertificación de cajeros/CJ/EG158 — NO-GO local (2026-10-17)
+
+HEAD1c27c27/producto1.4.0 conservados; código/baseline158, DB persistente157
+consultada solo en lectura, sin migrar. R-02 reproducido en HEAD aislado tanto
+con156 como con158: mismo1540 frente al máximo fijo1100. La cuota440 del préstamo
+sustituto venció el15/oct; Reporting estaba correcto. Usuario autorizó corregir
+solo esa expectativa temporal, ahora exacta según fecha operativa y deuda viva.
+Sin cambios de Reporting, cálculos, pagos, importes, saldos, asientos ni Billing.
+
+PG final1083 PASS/0 FAIL/0 SKIP; backend1030 PASS/200 SKIP condicionales (199 PG
+ejecutados aparte y1 Dart ausente); frontend1357 SUCCESS. P0-1/regresiones financieras,
+P0-2 propio18, P0-3 propio15 y P0-4 E2E31 PASS en runner completo. Numeraciones
+Chromium3/WebKit1 y Caja/Usuarios/permisos Chromium3/WebKit1 PASS. Billing simulado
+Chromium51/WebKit51 PASS. Tipos/arquitectura/builds, Nginx real/render, integridad de
+migraciones, baselines140–157 e historias1/2/153/156/157→158, instalación limpia,
+repetición y contratos deployment PASS. Una carrera de actualización se omite por
+falta de flock nativo; producción y restauración de recuperación NOT RUN.
+
+Correcciones RED/GREEN mínimas: formato CJ compatible con código de jornada
+(sin cambiar constraints); sincronización de scripts ignora directorios de caché;
+cleanup del actualizador no reinicia código anterior si el schema avanzó o es
+desconocido. Migraciones/preflight/verify/baselines de entrada intactos.
+
+**Bloqueo vigente:** el runtime real no dueño puede reescribir los códigos originales
+de cash_movements y cash_sessions por SQL; ambas pruebas FAIL y rollback completo
+en DB desechable. Las reservas/registro congelado sí están protegidos, pero no
+sustituyen esa guarda. No se afirma una vía HTTP ni protección absoluta ante DDL
+de dueño/superusuario. Se pidió autorización para un upgrade posterior; no se
+modificó158. Código anterior sobre158 falla42501 al escribir contadores retirados:
+rollback solo de código inseguro, mantenimiento explícito obligatorio.
+
+**NO-GO**, no READY FOR PRODUCTION. Evidencia, archivos, comandos y procedimientos
+manuales de despliegue/recuperación:
+[informe](../deployment/reports/cash158-recertification-2026-10-17.md).
+Sin producción, base persistente, cambios de versión ni commit/push/tag/deploy.
+
+## Identidad de cajeros y series CJ/EG de la empresa — local (2026-10-17)
+
+HEAD1c27c27, producto1.4.0 sin modificar. Schema/baseline158 con preflight/verify,
+baseline reconstruido desde historia y evidencia de compatibilidad158. Autorización
+explícita del Financial Core limitada a identidad de cajeros, generación CJ/EG,
+Numeraciones, recibos y número de operación del cobro; sin cambios de importes,
+saldos, allocations, contabilidad, reversos, cierres, desembolso ni Billing.
+
+CJ (ingresos) y EG (egresos) son dos series globales por empresa en Administración
+→ Numeraciones y secuencias (CJ-{SEQ:6}/EG-{SEQ:6} editables, preview sin consumo).
+Cobro CASH con jornada, movimientos, entregas, apertura de jornada (CJ), traspasos y
+desembolsos en efectivo reservan en su transacción existente. Historia congelada en
+cash_sequence_legacy_codes como piso/colisión; códigos y duplicados históricos
+intactos. Contadores por cajero retirados (evidencia, runtime sin escritura, ruta
+antigua410). Código de cajero: CAJ0001… para nuevos, existentes intactos, edición
+con cash.cashiers.manage, motivo y auditoría. Recibos nuevos con bloque «Información
+de caja» y cashInfo; los anteriores se reimprimen idénticos. Sin roles ni cuentas
+futuras. [Contrato](../backend/docs/numbering/design.md).
+
+Validación: RED en estado de entrada: unitario3 FAIL/1 PASS (el PASS es la
+reimpresión idéntica de un recibo anterior) y PG nuevo0/5. GREEN: unitario4,
+PG nuevo6 (cajeros intercalados, identidad, concurrencia, rollback, aislamiento,
+historia). Backend1029 PASS/200 SKIP PG condicionales; frontend1357 SUCCESS;
+tipos, arquitectura y builds PASS. PG completo1083: 1081 PASS/2 FAIL/0 SKIP, mismo
+R-02 previo y su raíz; C19 y P0-4 Financial E2E PASS. Migrador oficial: baselines
+140–157→158, historias1/2/153/156/157, fresh, matriz, vacía y negativos PASS;
+157→158 con historia de caja, duplicados, piso, runtime no dueño, RLS e inmutabilidad
+PASS. E2E Numeraciones Chromium3 PASS. Evidencia
+[v158](../deployment/reports/baseline-compatibility-evidence-v158.json).
+
+La base local persistente sigue en157: no se aplicó158 (no solicitado en esta
+intervención). Pendiente de despliegue y validación productiva. Sin producción,
+commit/push/tag/deploy. Estado del core: PENDING RECERTIFICATION en el inventario
+hasta resolver la recertificación global (R-02 previo). Logs /tmp/cash158-*.
+
+## Contratos configurables y diseño de numeraciones — local (2026-10-16)
+
+HEAD detectado1c27c27, producto1.4.0 sin modificar. Schema/baseline157, con
+preflight/verify y upgrade aplicado a la base local desde156. Cinco numeraciones:
+préstamos, contratos, recibos, empleados y nómina. Contratos usa CON-{YYYY}-{SEQ:6}
+por defecto, formato/reinicio/próximo consecutivo editables, límite real50
+caracteres. Otros módulos conservan32. Solo metadatos157: no ALTER de loan_contracts.
+
+postLoanContract reserva la referencia en la transacción existente antes del
+snapshot/PDF. Conserva UUID, versión por préstamo, importes, cronograma, reglas
+de sustitución/firma y documentos anteriores. UI reutiliza PageHeader,
+IconComponent, settings-card y experience: selector discreto, ayuda plegable,
+formulario adaptable y preview coherente con Suscripciones. Sin dependencias.
+[Diseño/API](../backend/docs/numbering/design.md).
+
+RED enum CONTRACTS ausente; GREEN focal11. Backend1024 PASS/199 PG SKIP,
+frontend1358 SUCCESS, tipos/arquitectura/builds PASS. Una prueba nueva de edición
+programática detectó falta de markForCheck tras selección async; corregida sin
+relajar expectativas. PG focal15 PASS, incluyendo handlers reales de contrato,
+snapshot/PDF/hash, versiones, preservación anterior, concurrencia/tenant, cambios
+de relleno y límite50. Completo1076 PASS/2 FAIL/0 SKIP: mismo R-02 conocido y su
+suite raíz; C19 PASS. No se cambia Reporting ni se declara recertificación global.
+E2E Chromium escritorio/tablet/móvil3 y WebKit móvil1 PASS; formatos de contratos
+independientes de recibos, persistencia, sin overflow, capturas claro/oscuro
+revisadas. Capturas finales desactivan transiciones finitas y quitan hover.
+
+Baseline157 reconstruido/restaurado desde historia; SQL hasta156 intacto.
+Migrador oficial: baseline140–156→157, historia1/2/153/156, fresh y repetición
+idempotente PASS con datos, runtime no dueño y RLS. Las rutas153/156 se construyen
+realmente desde v1 mediante el migrador, no renombrando ledgers de un baseline.
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v157.json).
+
+Local persistente:157 confirmado/sellado, verify y --verify-only PASS;
+--check-pending indica cero upgrades pendientes. Servicio local devuelve cinco
+módulos, preview de contrato y límite50; metadatos previos conservados. Respaldo
+parcial de esquema, ledger y metadatos por tenant en
+/tmp/algocredito-contract-numbering-HFDDda (sin respaldo financiero completo por
+la limitación FORCE RLS existente). Se retiraron los archivos temporales de
+conexión tras verificar. El paso final de privilegios conserva el bloqueo
+RUNTIME_OWNERSHIP_CONFLICT de la configuración local; no se alteran roles ni RLS
+ni se marca la ejecución integral como PASS. apply-summary.json conserva ese
+resultado. No producción, commit/push/tag/deploy ni cambios a Billing/precios.
+Logs /tmp/numbering157-*, capturas /tmp/algocredito-numbering.
+
+## Próximo consecutivo editable y upgrade local — fase156 (2026-10-16)
 
 Producto1.3.39 sin cambios. Schema/baseline156: configuración comercial con
 inicio, período y generación; permite elegir el próximo entero libre, mayor o
@@ -132,7 +278,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-16**
+**Última actualización: 2026-10-17**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -970,7 +1116,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.0**.
+- Producto / objetivo estable: **1.4.1**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

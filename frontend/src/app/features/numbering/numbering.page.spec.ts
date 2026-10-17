@@ -42,4 +42,25 @@ describe('Numeraciones y secuencias',()=>{
     const f=mount();expect(f.nativeElement.textContent).toContain('Actualiza la base');
     f.nativeElement.querySelector('button').click();f.detectChanges();expect(f.componentInstance.error).toBe('');expect(f.nativeElement.textContent).toContain('REC-2026-000001');
   });
+  it('configura contratos con su límite50 y ejemplos propios, sin alterar recibos',async()=>{
+    const data=catalog();data.items.push({module:'CONTRACTS',label:'Contratos de préstamo',template:'CON-{YYYY}-{SEQ:6}',reset:'YEARLY',revision:0,maxLength:50,nextNumber:'CON-2026-000001'});
+    api.list.and.returnValue(of(data));const f=mount(),p=f.componentInstance;
+    await p.edit(p.data!.items[1]);f.detectChanges();
+    expect(f.nativeElement.querySelector('#format-help').textContent).toContain('50');expect(p.examples.every(s=>s.startsWith('CON-'))).toBeTrue();
+    p.draft!.template='CON-{YYYY}-{SEQ:7}';p.changed();api.preview.and.returnValue(of({nextNumber:'CON-2026-0000001',date:'2026-10-16'}));p.check();api.save.and.returnValue(of({revision:1}));p.save();
+    expect(api.save).toHaveBeenCalledWith({module:'CONTRACTS',template:'CON-{YYYY}-{SEQ:7}',reset:'YEARLY',revision:0});
+    expect(p.data!.items[0].template).toBe('REC-{YYYY}-{SEQ:6}');expect(p.dirty).toBeFalse();
+  });
+  it('ingresos y egresos de caja se configuran como series independientes de la empresa',async()=>{
+    const data=catalog();
+    data.items.push({module:'CASH_INCOME',label:'Ingresos de caja',template:'CJ-{SEQ:6}',reset:'NONE',revision:0,maxLength:32,nextNumber:'CJ-000086'});
+    data.items.push({module:'CASH_EGRESS',label:'Egresos de caja',template:'EG-{SEQ:6}',reset:'NONE',revision:0,maxLength:32,nextNumber:'EG-000006'});
+    api.list.and.returnValue(of(data));const f=mount(),p=f.componentInstance;
+    const text=f.nativeElement.textContent;expect(text).toContain('Ingresos de caja');expect(text).toContain('CJ-000086');expect(text).toContain('EG-000006');
+    await p.edit(p.data!.items[1]);f.detectChanges();expect(p.examples.every(s=>s.startsWith('CJ-'))).toBeTrue();
+    p.draft!.template='ING-{YYYY}-{SEQ:6}';p.draft!.reset='YEARLY';p.changed();api.preview.and.returnValue(of({nextNumber:'ING-2026-000001',date:'2026-10-16'}));p.check();
+    api.save.and.returnValue(of({revision:1}));p.save();
+    expect(api.save).toHaveBeenCalledWith({module:'CASH_INCOME',template:'ING-{YYYY}-{SEQ:6}',reset:'YEARLY',revision:0});
+    expect(p.data!.items[2].template).toBe('EG-{SEQ:6}');
+  });
 });

@@ -64,13 +64,7 @@ export interface TeamMember {
   primaryBranchId?: string | null;
   primaryBranchName?: string | null;
   branches?: TeamMemberBranch[];
-  /** Secuencias del cajero y jornada de caja abierta, si las hay. */
-  incomeSequencePrefix?: string | null;
-  incomeSequenceNext?: number | null;
-  incomeSequenceStatus?: 'ACTIVE' | 'SUSPENDED' | null;
-  egressSequencePrefix?: string | null;
-  egressSequenceNext?: number | null;
-  egressSequenceStatus?: 'ACTIVE' | 'SUSPENDED' | null;
+  /** Jornada de caja abierta, si la hay. */
   cashSessionId?: string | null;
   cashSessionStatus?: string | null;
 }
@@ -222,12 +216,6 @@ export interface TeamMemberOperationalProfile {
   effectivePermissions: string[];
   cashierAssignments: TeamMemberCashierAssignment[];
   officerAssignments: TeamMemberOfficerAssignment[];
-  sequence: {
-    prefixIncome: string;
-    nextIncomeValue: number;
-    prefixEgress: string;
-    nextEgressValue: number;
-  } | null;
 }
 
 /**
@@ -252,12 +240,8 @@ export interface TeamMemberCashierAssignment {
 export interface TeamMemberCashierProfile {
   isCashier: boolean;
   assignments: TeamMemberCashierAssignment[];
-  sequence: {
-    prefixIncome: string;
-    nextIncomeValue: number;
-    prefixEgress: string;
-    nextEgressValue: number;
-  };
+  /** Código administrativo del cajero; null si aún no tiene identidad. */
+  cashierCode: string | null;
 }
 
 export interface TeamMemberOfficerAssignment {

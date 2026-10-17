@@ -108,7 +108,7 @@ test('PostgreSQL: la fila canónica del equipo se ejecuta y trae todo el estado'
       'primaryBranchId', 'primaryBranchName', 'branches',
       'cashierStatus', 'officerStatus', 'businessOfficerStatus',
       'assignedClients', 'assignedActiveLoans',
-      'incomeSequencePrefix', 'egressSequencePrefix',
+      'cashierCode',
       'cashSessionId', 'cashSessionStatus',
       'mustChangePassword', 'mfaEnabled', 'createdAt'
     ]) {

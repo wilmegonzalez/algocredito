@@ -236,14 +236,11 @@ export async function disburseCash(
 
   let sequenceCode: string | null = null;
   if (assignedCashierId) {
-    const sequence = await denominationRepository.nextCashierSequence(client, {
+    sequenceCode = await denominationRepository.nextCashOperationCode(client, {
       tenantId: input.tenantId,
-      cashierUserId: assignedCashierId,
-      actorId: input.actorId,
-      kind: 'EGRESS'
+      kind: 'EGRESS',
+      operationalDate: String(input.operationalDate).slice(0, 10)
     });
-    sequenceCode =
-      `${sequence.prefix}-${String(sequence.sequenceNumber).padStart(4, '0')}`;
   }
 
   const movement = await cashRepository.createMovement(client, {

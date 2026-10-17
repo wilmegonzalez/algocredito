@@ -367,24 +367,26 @@ test('cash denominations validate the exact sum, currency and available inventor
   assert.match(migration, /CREATE TABLE IF NOT EXISTS cash_session_closure_denomination_lines/);
 });
 
-test('the cashier condition is an explicit assignment, independent from any role, with its own sequence', () => {
+test('the cashier condition is an explicit assignment, independent from any role; CJ/EG are company-wide series', () => {
   const cashiersService = source('src/modules/cash/cash-cashiers.service.ts');
   const deliveryService = source('src/modules/cash/cash-fund-delivery.service.ts');
   const denominationRepository = source('src/modules/cash/cash-denomination.repository.ts');
   const migration = database('algocredito_upgrade_053_branch_vault_and_custody.sql');
+  const globalSequences = database('algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql');
   assert.match(cashiersService, /isCashier: assignments\.some/);
-  assert.match(cashiersService, /cashierSequenceProfile/);
-  assert.match(cashiersService, /setCashierSequence/);
-  // Las dos secuencias se configuran por separado y el próximo número solo
-  // puede adelantarse: retroceder reemitiría recibos ya entregados.
-  assert.match(cashiersService, /CASH_SEQUENCE_CANNOT_REWIND/);
-  assert.match(denominationRepository, /input\.kind === 'INCOME'/);
-  assert.match(deliveryService, /nextCashierSequence/);
+  // 158: el cajero tiene un código propio y ya no configura secuencias.
+  assert.match(cashiersService, /updateCashierCode/);
+  assert.match(cashiersService, /CASH_CASHIER_SEQUENCE_RETIRED/);
+  assert.doesNotMatch(cashiersService, /setCashierSequence|cashierSequenceProfile/);
+  // Ingresos y egresos salen del motor de numeraciones, una serie por empresa.
+  assert.match(denominationRepository, /allocateCommercialNumber/);
+  assert.match(denominationRepository, /input\.kind === 'INCOME' \? 'CASH_INCOME' : 'CASH_EGRESS'/);
+  assert.doesNotMatch(denominationRepository, /cash_cashier_sequences\.\$\{column\} \+ 1/);
+  assert.match(deliveryService, /nextCashOperationCode/);
+  assert.doesNotMatch(deliveryService, /nextCashierSequence/);
+  // La tabla por cajero se conserva como evidencia y sus códigos se congelan.
   assert.match(migration, /CREATE TABLE IF NOT EXISTS cash_cashier_sequences/);
-  assert.match(
-    denominationRepository,
-    /\$\{column\} = cash_cashier_sequences\.\$\{column\} \+ 1/
-  );
+  assert.match(globalSequences, /CREATE TABLE IF NOT EXISTS cash_sequence_legacy_codes/);
 });
 
 test('the cashier operational profile is separate from role/permissions, scoped to its branch vault and its own validity window', () => {
@@ -410,7 +412,7 @@ test('the cashier operational profile is separate from role/permissions, scoped 
   assert.match(migration, /ADD COLUMN IF NOT EXISTS effective_until date/);
   assert.match(migration, /cash_register_assignments_vault_fk_055/);
 
-  // Desactivar, trasladar o cambiar secuencia exige cierre operativo previo.
+  // Desactivar o trasladar exige cierre operativo previo.
   assert.match(cashiersService, /async function assertNoPendingOperationalState/);
   assert.match(cashiersService, /CASH_CASHIER_ASSIGNMENT_HAS_PENDING_DELIVERY/);
   assert.match(cashiersService, /CASH_CASHIER_ASSIGNMENT_HAS_UNRESOLVED_DIFFERENCE/);
@@ -418,10 +420,8 @@ test('the cashier operational profile is separate from role/permissions, scoped 
     cashiersService,
     /export async function changeAssignmentStatus[\s\S]*assertNoPendingOperationalState/
   );
-  assert.match(
-    cashiersService,
-    /export async function updateCashierSequencePrefix[\s\S]*assertNoPendingOperationalState/
-  );
+  // 158: ya no existe cambio de secuencia por cajero; la ruta responde 410.
+  assert.doesNotMatch(cashiersService, /updateCashierSequencePrefix/);
 
   // La asignación queda ligada a la bóveda de su propia sucursal+moneda, con
   // el mismo patrón de creación perezosa que fondeo y custodia.
@@ -574,20 +574,19 @@ test('a user can hold several roles at once, always separate from the operationa
   assert.match(teamPage, /columns\.cashStatus/);
   assert.match(teamPage, /1\. Lugar de trabajo y funciones/);
   assert.match(teamPage, /2\. Roles y permisos/);
-  // Las secuencias se configuran desde el propio formulario del usuario, no
-  // desde el módulo de Caja: prefijo, próximo número y estado de cada una.
-  assert.match(teamPage, /Secuencias del cajero/);
-  assert.match(teamPage, /sequenceEditors/);
-  assert.match(teamPage, /Próximo número/);
-  assert.match(teamPage, /sequenceStatus/);
+  // Desde la 158 el usuario solo cambia el código del cajero; los números de
+  // ingreso (CJ) y egreso (EG) son series de la empresa en Numeraciones.
+  assert.match(teamPage, /cashierCodeDraft/);
+  assert.match(teamPage, /Guardar código/);
+  assert.match(teamPage, /Numeraciones y secuencias/);
+  assert.doesNotMatch(teamPage, /sequenceEditors|sequenceStatus|Secuencias del cajero/);
   // La sucursal principal es el único selector de lugar de trabajo. Caja y
   // bóveda la heredan; no mantienen selectores duplicados por perfil.
   assert.equal((teamPage.match(/name="primaryMemberBranch"/g) ?? []).length, 1);
   assert.doesNotMatch(teamPage, /name="(?:cashier|officer)BranchId"/);
   assert.doesNotMatch(teamPage, /Selecciona una caja/);
-  // Angular muestra las secuencias pero nunca calcula el siguiente número.
-  assert.match(teamPage, /Las numera el\s+servidor/);
-  assert.doesNotMatch(teamPage, /nextIncomeValue \+ 1|nextEgressValue \+ 1/);
+  // Angular nunca calcula ni muestra un consecutivo por cajero.
+  assert.doesNotMatch(teamPage, /nextIncomeValue|nextEgressValue/);
 });
 
 test('cash transfers use end-to-end double control and never release money before confirmation', () => {

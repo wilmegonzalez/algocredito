@@ -797,20 +797,17 @@ export async function addMovement(req: Request) {
     if (!current.inserted) {
       return { ...current, amount: money(current.amount), idempotentReplay: true };
     }
-    // Entrada de efectivo usa secuencia de ingresos, salida usa egresos;
-    // solo cajas con cajero habilitado tienen secuencia propia que sellar.
+    // Entrada de efectivo usa la serie global de ingresos (CJ), salida la de
+    // egresos (EG); solo cajas con cajero habilitado sellan número.
     // Se toma después del insert para que un reintento no consuma número.
     if (assignedCashierId) {
-      const movementSequence = await denominationRepository.nextCashierSequence(
+      current.sequenceCode = await denominationRepository.nextCashOperationCode(
         client, {
           tenantId: auth.tenantId,
-          cashierUserId: assignedCashierId,
-          actorId: auth.userId,
-          kind: data.direction === 'INFLOW' ? 'INCOME' : 'EGRESS'
+          kind: data.direction === 'INFLOW' ? 'INCOME' : 'EGRESS',
+          operationalDate: String(session.operational_date).slice(0, 10)
         }
       );
-      current.sequenceCode =
-        `${movementSequence.prefix}-${String(movementSequence.sequenceNumber).padStart(4, '0')}`;
       await repository.setMovementSequenceCode(client, {
         tenantId: auth.tenantId, movementId: current.id, sequenceCode: current.sequenceCode
       });

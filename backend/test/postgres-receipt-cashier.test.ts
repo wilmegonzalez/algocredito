@@ -247,7 +247,7 @@ test('PostgreSQL: el recibo conserva al cajero original', async (t) => {
     assert.equal(plain.branch?.name, fixture.branch.name);
     assert.equal(attendedBy(plain), 'Owner Recibo');
 
-    // --- 2. Con identidad de cajero: nombre · CJ-000000 en el comprobante. --------
+    // --- 2. Con identidad de cajero: nombre · CAJ0000 en el comprobante (158). --
     await setTenant(client, fixture.tenantId);
     await functions.assign(client, {
       tenantId: fixture.tenantId, userId: fixture.userId, functionCode: 'CASHIER', branchId: fixture.branch.id,
@@ -257,7 +257,7 @@ test('PostgreSQL: el recibo conserva al cajero original', async (t) => {
       'SELECT cashier_code AS code FROM cashier_identities_132 WHERE tenant_id = $1 AND user_id = $2',
       [fixture.tenantId, fixture.userId]
     )).rows[0].code;
-    assert.match(code, /^CJ-\d{6}$/);
+    assert.match(code, /^CAJ\d{4}$/, 'código predeterminado distinto de las operaciones CJ');
     const second = await invoke(authRequest(fixture, paymentBody(fixture, 30)));
     assert.equal(second.status, 201, JSON.stringify(second.body));
     const withCode = (await receiptForAuthorizedPayment(authRequest(fixture, {}), second.body.id))!;

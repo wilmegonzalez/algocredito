@@ -65,8 +65,8 @@ test('el guardado del equipo devuelve la misma fila que el listado', () => {
   assert.equal(usages.length, 2, 'listado y guardado deben usar la misma consulta');
   for (const field of [
     'primaryBranchName', 'branches', 'operationalType', 'cashierStatus',
-    'officerStatus', 'businessOfficerStatus', 'incomeSequencePrefix',
-    'egressSequencePrefix', 'cashSessionStatus', 'roles', 'isActive'
+    'officerStatus', 'businessOfficerStatus', 'cashierCode',
+    'cashSessionStatus', 'roles', 'isActive'
   ]) {
     assert.match(userRepository, new RegExp(`"${field}"`), `falta ${field}`);
   }

@@ -1,0 +1,532 @@
+{
+  "assessedOn": "2026-10-17",
+  "timezone": "America/Santo_Domingo",
+  "verdict": "NO-GO",
+  "sourceHead": "1c27c272b6529b779c5346bbe6f9ea849ed45f65",
+  "productVersion": "1.4.0",
+  "repositorySchema": 158,
+  "persistentLocalSchemaBefore": 157,
+  "persistentLocalSchemaAfter": 157,
+  "persistentAccess": "BEGIN READ ONLY; SELECT max(version); COMMIT only; no migration",
+  "entryDirtyPaths": 98,
+  "sessionEvidence": "/tmp/algocredito-recert158.BjmT2h",
+  "finalGates": [
+    {
+      "gate": "postgres-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/postgres-final.log",
+      "sha256": "dcc54f0faefabf5bdea4f1e5ac4893e8f7dc13284a343827a417ed5da983b4ab",
+      "lastNodeTestSummary": {
+        "tests": 1083,
+        "pass": 1083,
+        "fail": 0,
+        "skipped": 0
+      },
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/postgres-final.txt"
+    },
+    {
+      "gate": "backend-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/backend-final.log",
+      "sha256": "66ec3d5bcec47721a190e14253ce11967ebae0b5eaf66cb134a131687b100463",
+      "lastNodeTestSummary": {
+        "tests": 1230,
+        "pass": 1030,
+        "fail": 0,
+        "skipped": 200
+      },
+      "skipExplanation": {
+        "postgresConditional": 199,
+        "dartAbsent": 1
+      }
+    },
+    {
+      "gate": "frontend-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/frontend-final.log",
+      "sha256": "910cf35ae84673b3b8535e5933124da49209d0459937c878bfaad574dc67ec93"
+    },
+    {
+      "gate": "backend-types-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/backend-types-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "gate": "backend-architecture-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/backend-architecture-final.log",
+      "sha256": "c9475501c688219ece2c44d05825267249f17afcf4dbc468e06707ffb5bdf04c",
+      "lastNodeTestSummary": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "backend-build-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/backend-build-final.log",
+      "sha256": "5da13dfff126bd3f328e51275214e7b55424c55bd8e75ecd70295627b341e0c5"
+    },
+    {
+      "gate": "frontend-verify-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/frontend-verify-final.log",
+      "sha256": "a327cb200e77ef33faea4d987fe51a04633c69302af524a04edd3f5cf0171b55"
+    },
+    {
+      "gate": "frontend-build",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/frontend-build.log",
+      "sha256": "669e7b8868a29677f2f28aa505fcd1725df73e91a9555da05b572bf9d893c8ac"
+    },
+    {
+      "gate": "cash158-ui-chromium-spa",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/cash158-ui-chromium-spa.log",
+      "sha256": "1462695793ea7945786756e2c86f1da7d28e6eeb638ca67dfee33634b1d26776",
+      "lastNodeTestSummary": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0
+      },
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/cash158-ui-chromium-spa.txt"
+    },
+    {
+      "gate": "cash158-ui-webkit-spa",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/cash158-ui-webkit-spa.log",
+      "sha256": "ea58f50104049fc707b8776692d347a7c7580a0921bdf7b3912ad6a68e72509d",
+      "lastNodeTestSummary": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0
+      },
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/cash158-ui-webkit-spa.txt"
+    },
+    {
+      "gate": "numbering-chromium-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/numbering-chromium-final.log",
+      "sha256": "f8e8d23662cd302aad7a900dd25e322e16431ca060ce5a941d48f56b5a82fc9b",
+      "lastNodeTestSummary": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0
+      },
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/numbering-chromium-final.txt"
+    },
+    {
+      "gate": "numbering-webkit-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/numbering-webkit-final.log",
+      "sha256": "ff7624af8c2557a7749f402a080c18dea66f09ca75d92baf95d107d6946f8eba",
+      "lastNodeTestSummary": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0
+      },
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/numbering-webkit-final.txt"
+    },
+    {
+      "gate": "billing-legacy-chromium",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-legacy-chromium.log",
+      "sha256": "7b7d47ace2cbbcf30c9cca88d8e12b730350202e990874317e9b9f90179581e9",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-legacy-webkit",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-legacy-webkit.log",
+      "sha256": "48815b1d6b31c4d93875af13306f3a64a35ff5737eb1c81d67c8787339ba9bbe",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-updated-chromium",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-updated-chromium.log",
+      "sha256": "2d6f639f60c048bdf0b437194ca5239b3dd2f3455a2cef753d8d73de3200bc14",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-updated-webkit",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-updated-webkit.log",
+      "sha256": "5855fdf7ffc68fb378c8447a73f40240cae1f82035deb908e1a9bdfc76ffc00d",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-terminal-chromium",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-terminal-chromium.log",
+      "sha256": "06b152e579aca08bcf5e84d09ddb8abd9166d187581ad6d2955133498e3f1cf4",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-terminal-webkit",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/billing-terminal-webkit.log",
+      "sha256": "ed40b5f9b707a858471fb89a5f4b7ec9773e66cb06d8d2971f072c8689c08b31",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "baseline-compatibility",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/baseline-compatibility.log",
+      "sha256": "5c4f2dd822bf522aa1dd3b684fcff9e955a0b8f4289b68d474307165a601f46a",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/baseline-compatibility.txt"
+    },
+    {
+      "gate": "migration-matrix",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/migration-matrix.log",
+      "sha256": "1ed7d8e5eddc69128a83ac8ce98dfa0c88f7275f2d6ab271e62972982efb387b"
+    },
+    {
+      "gate": "history-001",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/history-001.log",
+      "sha256": "5df336a7a746cd9443d71bfd284ca5443446b57572545abe199f1ba215500ee3",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/history-001.txt"
+    },
+    {
+      "gate": "history-153",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/history-153.log",
+      "sha256": "6a9099373e5b0e3a104b242280ae05e6b66faecee9f2a7d6b5be751b1adeeb63",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/history-153.txt"
+    },
+    {
+      "gate": "history-156",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/history-156.log",
+      "sha256": "c5a5079a7750f4b1c40a440698a126fd80e09612ee29f10fc8b7e394c6815076",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/history-156.txt"
+    },
+    {
+      "gate": "history-157",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/history-157.log",
+      "sha256": "9d311700357b45371db0cdafa577fff111c438f351a49ec0c1691a874ae81712",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/history-157.txt"
+    },
+    {
+      "gate": "upgrade157-158",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/upgrade157-158.log",
+      "sha256": "fc487e197894991f6be2855e608efe5187dda72031cfe7fe03263875d653f31e",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/upgrade157-158.txt"
+    },
+    {
+      "gate": "fresh-install",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/fresh-install.log",
+      "sha256": "4d307f8992585ac9e5d576ef033a17b6c8099be12c8c50297899ce4e4dda2f96"
+    },
+    {
+      "gate": "migrate-empty-database",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/migrate-empty-database.log",
+      "sha256": "5eb066121b95285c55dea0838a0a6abf50b32c66d59bf6abfeb77b424953ad43"
+    },
+    {
+      "gate": "nginx-render",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/nginx-render.log",
+      "sha256": "50402ef95f2efec248f00f3f7a3203280b46fa46943abda0c1bd844feeecbba1",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/nginx-render.txt"
+    },
+    {
+      "gate": "nginx-operational",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/nginx-operational.log",
+      "sha256": "3874dfa3ecec459a834a83109be4b2a117c74c13d8bf5e74dddcbaf7308ec1a2",
+      "preservedLog": "deployment/reports/cash158-recertification-2026-10-17-evidence/nginx-operational.txt"
+    },
+    {
+      "gate": "deployment-contract-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/deployment-contract-final.log",
+      "sha256": "7ec328f7a6de8225c68f9d8c0b299e4f2d418fb4bbf52f8e873f277d60cdc5b0"
+    },
+    {
+      "gate": "update-rollback-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/update-rollback-final.log",
+      "sha256": "1084f47917f583593d3f48f88c9984fda1b7fae3643310f749dc97a0af69c41a"
+    },
+    {
+      "gate": "health-contract-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/health-contract-final.log",
+      "sha256": "71189d2752d75ff74de4cb17116739325eaa4da95fef5512721d80b7ff719d1c"
+    },
+    {
+      "gate": "install-flow-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/install-flow-final.log",
+      "sha256": "0b7865b60ecd2edf81115a9e6cbf37dfd0880e2c258fffe2a734ee72c694f106"
+    },
+    {
+      "gate": "production-readiness-contract-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/production-readiness-contract-final.log",
+      "sha256": "c6cdc5ceeaa20753a5048fafd35b6eed16a4013e690de6025ac9fe6aed140d0f"
+    },
+    {
+      "gate": "failure-paths-final",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/failure-paths-final.log",
+      "sha256": "70c8bdd41c61cfc37791a95f6a81f2516107378c4d8272c7717c9252febb1c5c",
+      "skip": {
+        "count": 1,
+        "reason": "native flock unavailable; real simultaneous updater race omitted"
+      }
+    },
+    {
+      "gate": "shell-syntax",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/shell-syntax.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "gate": "diff-check",
+      "exitCode": 0,
+      "status": "PASS",
+      "sessionLog": "/tmp/algocredito-recert158.BjmT2h/diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "blockingControl": {
+    "gate": "history-protection-red",
+    "status": "FAIL",
+    "failedControls": 2,
+    "role": "nonowner runtime, NOSUPERUSER/NOBYPASSRLS",
+    "affected": [
+      "cash_movements.sequence_code",
+      "cash_sessions.session_code"
+    ],
+    "allProbeWritesRolledBack": true,
+    "log": "deployment/reports/cash158-recertification-2026-10-17-evidence/history-protection-red.txt",
+    "authorizationForCorrection": "requested, pending; 158 not edited"
+  },
+  "r02": {
+    "headSchema156": {
+      "pass": 6,
+      "fail": 2,
+      "skip": 0
+    },
+    "headSchema158": {
+      "pass": 6,
+      "fail": 2,
+      "skip": 0
+    },
+    "currentInitialFull": {
+      "pass": 1081,
+      "fail": 2,
+      "skip": 0
+    },
+    "currentFinalFull": {
+      "pass": 1083,
+      "fail": 0,
+      "skip": 0
+    },
+    "cause": "fixed assertion1100 excludes a live successor installment440 that became overdue after2026-10-15; real dashboard1540 is correct",
+    "authorization": "human explicitly authorized temporal test correction only",
+    "referenceFiles": {
+      "backend/test/postgres-reporting-integrity.test.ts": {
+        "headSha256": "8934c39c63af31dd44e63e654fc5a000828c1d3e6a8512c04bf202145bc1e2c0",
+        "currentSha256": "745f7905c1caadf2bf9eeb299fea8c4fa162addc3817616654449b61145aa535",
+        "entryIdenticalToHead": true
+      },
+      "backend/src/modules/dashboard/dashboard.service.ts": {
+        "headSha256": "f1b5f99d6acf0dd69891169f77ec094b28052822290dbd01c6193c04920aff65",
+        "currentSha256": "f1b5f99d6acf0dd69891169f77ec094b28052822290dbd01c6193c04920aff65",
+        "entryIdenticalToHead": true
+      },
+      "backend/src/modules/reports/reports.repository.ts": {
+        "headSha256": "e2f5436e191a580d4009e29f7f38d67fb20e614939233f0af5a2e517ea53c096",
+        "currentSha256": "e2f5436e191a580d4009e29f7f38d67fb20e614939233f0af5a2e517ea53c096",
+        "entryIdenticalToHead": true
+      }
+    }
+  },
+  "redGreen": {
+    "cjFormat": [
+      "cj-format-red",
+      "cj-format-green"
+    ],
+    "updateMaintenance": [
+      "update-maintenance-red",
+      "update-maintenance-green"
+    ],
+    "scriptsCache": [
+      "update-rollback",
+      "update-rollback-green"
+    ],
+    "r02": [
+      "postgres-full",
+      "postgres-green",
+      "postgres-final"
+    ]
+  },
+  "migrationArtifactsAtEntry": {
+    "database/algocredito_baseline_v157.backup": {
+      "before": "baa9df612269c716be51eb9bbce321086efa6d78ab9ef4474c250f7364d7b23c",
+      "after": "baa9df612269c716be51eb9bbce321086efa6d78ab9ef4474c250f7364d7b23c",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_v157.backup.sha256": {
+      "before": "52b8992e933f39b38d680d675a5c4502c2a53abbdab03f0b30d0925157e4dfd0",
+      "after": "52b8992e933f39b38d680d675a5c4502c2a53abbdab03f0b30d0925157e4dfd0",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_v157.backup.version": {
+      "before": "20b4c93ea83a73f3033a1fc46b01ff03f90b860b542561d71a043849fe622399",
+      "after": "20b4c93ea83a73f3033a1fc46b01ff03f90b860b542561d71a043849fe622399",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_v158.backup.sha256": {
+      "before": "5bf268da9bdd4aedc43d7e69a371d7814550f5e9ab643c88f6f7288661b7fb87",
+      "after": "5bf268da9bdd4aedc43d7e69a371d7814550f5e9ab643c88f6f7288661b7fb87",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_v158.backup.version": {
+      "before": "d02a3f2daec501e6412cdc42d097fbc5872af291de64b22f59b9116abe7f5047",
+      "after": "d02a3f2daec501e6412cdc42d097fbc5872af291de64b22f59b9116abe7f5047",
+      "unchanged": true
+    },
+    "database/algocredito_preflight_157_contract_numbering.sql": {
+      "before": "6db2128d1593d3243a5c6e2b3744f767a7c27f7fd977abce37e1391d6c6b7beb",
+      "after": "6db2128d1593d3243a5c6e2b3744f767a7c27f7fd977abce37e1391d6c6b7beb",
+      "unchanged": true
+    },
+    "database/algocredito_preflight_158_cashier_identity_global_cash_sequences.sql": {
+      "before": "74521a6ef9bb3ea8bfc59aac610c026bdd065ab3983c2c2fdb609375137a9dce",
+      "after": "74521a6ef9bb3ea8bfc59aac610c026bdd065ab3983c2c2fdb609375137a9dce",
+      "unchanged": true
+    },
+    "database/algocredito_upgrade_157_contract_numbering.sql": {
+      "before": "0b1c881ce475c01ab8460cb3cc82c8dd5402cde167dbd5edfca921d57efdb390",
+      "after": "0b1c881ce475c01ab8460cb3cc82c8dd5402cde167dbd5edfca921d57efdb390",
+      "unchanged": true
+    },
+    "database/algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql": {
+      "before": "d9cb6aa018ee499e7c47defdb551e558dfa196c302e6710a506b6ef9abbe75f8",
+      "after": "d9cb6aa018ee499e7c47defdb551e558dfa196c302e6710a506b6ef9abbe75f8",
+      "unchanged": true
+    },
+    "database/algocredito_verify_157_contract_numbering.sql": {
+      "before": "9193c5bf298dc09c9f9537b142ee61b09d694cb77e32b5a03ca3a250f398b117",
+      "after": "9193c5bf298dc09c9f9537b142ee61b09d694cb77e32b5a03ca3a250f398b117",
+      "unchanged": true
+    },
+    "database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql": {
+      "before": "23a8b01f0066ab79b25dcc548f164b80199e93bf84ebee0cf5eec523616be9d7",
+      "after": "23a8b01f0066ab79b25dcc548f164b80199e93bf84ebee0cf5eec523616be9d7",
+      "unchanged": true
+    },
+    "database/algocredito_baseline.json": {
+      "before": "e14bcaad5176212d35253937c1c0326eb9e76aa182034d3eb60c2a70d2a3e39c",
+      "after": "e14bcaad5176212d35253937c1c0326eb9e76aa182034d3eb60c2a70d2a3e39c",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_compatibility.json": {
+      "before": "96ef268268309281ef7812ec66fd46551fb15ab0437672952cb9802344cb42a1",
+      "after": "96ef268268309281ef7812ec66fd46551fb15ab0437672952cb9802344cb42a1",
+      "unchanged": true
+    },
+    "database/algocredito_baseline_fingerprints.json": {
+      "before": "27b0b391a588844c3c1a3398899c3b0be481460a8cca3efd07248c3f6d41c27c",
+      "after": "27b0b391a588844c3c1a3398899c3b0be481460a8cca3efd07248c3f6d41c27c",
+      "unchanged": true
+    }
+  },
+  "notRun": [
+    "Production access/deploy/smoke",
+    "Persistent local migration",
+    "Actual recovery restore",
+    "Physical Safari/device",
+    "Real provider/bank renewal",
+    "Future source-identifier hardening upgrade; authorization pending"
+  ],
+  "baselineArtifactPackaging": {
+    "artifact": "database/algocredito_baseline_v158.backup",
+    "bytesUnchanged": true,
+    "gitIgnoreExceptionVerified": true,
+    "releaseNotCreated": true
+  }
+}

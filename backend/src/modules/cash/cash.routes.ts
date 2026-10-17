@@ -41,10 +41,17 @@ cashRouter.get(
   allowAnyPermission('cash.cashiers.manage', 'cash.sessions.operate'),
   controller.getCashierProfile
 );
+// Retirada en la 158: CJ/EG son series de la empresa (Numeraciones y
+// secuencias). Responde 410 sin configurar ni generar números.
 cashRouter.patch(
   '/cash/cashiers/:cashierUserId/sequence',
   allowPermission('cash.cashiers.manage'),
   controller.patchCashierSequence
+);
+cashRouter.patch(
+  '/cash/cashiers/:cashierUserId/code',
+  allowPermission('cash.cashiers.manage'),
+  controller.patchCashierCode
 );
 cashRouter.get('/cash/officers', allowPermission('cash.view'), controller.getOfficers);
 cashRouter.post('/cash/officers', allowPermission('cash.officers.manage'), controller.postOfficer);

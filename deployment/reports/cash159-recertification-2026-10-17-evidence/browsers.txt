@@ -1,0 +1,124 @@
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (22.524958ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (13.522083ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (14.41125ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (8.751167ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (17.220458ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.896333ms)
+  ✔ existing branch creation still enforces the current trial limit (21.275375ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (3.183875ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (34.453042ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (141.781916ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 403.897292
+
+Running 3 tests using 1 worker
+
+(node:42440) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (3.2s)
+(node:42470) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 [tablet] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (2.8s)
+(node:42489) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [mobile] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (2.8s)
+
+  3 passed (16.9s)
+Onboarding local E2E: PASS; only disposable data and loopback.
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (24.149166ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (12.824209ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (14.352792ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (8.30275ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (16.138208ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.685375ms)
+  ✔ existing branch creation still enforces the current trial limit (20.602542ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (2.83175ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (33.773ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (139.211375ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 468.136791
+
+Running 1 test using 1 worker
+
+(node:42734) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [mobile] › e2e/numbering/numbering.e2e.ts:8:5 › numeraciones: navegación, edición, preview sin consumo y persistencia adaptable (4.0s)
+
+  1 passed (5.4s)
+Onboarding local E2E: PASS; only disposable data and loopback.
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (24.2355ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (12.816084ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (14.262ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (7.748833ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (15.536875ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.595459ms)
+  ✔ existing branch creation still enforces the current trial limit (20.711125ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (3.042875ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (34.015459ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (138.538ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 404.783125
+
+Running 3 tests using 1 worker
+
+(node:42994) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop] › e2e/cash158/cashier-code.e2e.ts:13:5 › 158: código desde Caja y Usuarios, validaciones, permisos y navegación adaptable (4.2s)
+(node:43025) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 [tablet] › e2e/cash158/cashier-code.e2e.ts:13:5 › 158: código desde Caja y Usuarios, validaciones, permisos y navegación adaptable (5.0s)
+(node:43045) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [mobile] › e2e/cash158/cashier-code.e2e.ts:13:5 › 158: código desde Caja y Usuarios, validaciones, permisos y navegación adaptable (5.4s)
+
+  3 passed (18.2s)
+Onboarding local E2E: PASS; only disposable data and loopback.
+▶ Cloud onboarding persists tenant progress without rebuilding settings
+  ✔ first entry recognizes existing principal, owner and roles without duplication (24.168041ms)
+  ✔ a new request/session resumes the same persisted step and rejects another tenant in body (13.4315ms)
+  ✔ duplicate advances are idempotent and concurrent different edits cannot overwrite one another (14.615084ms)
+  ✔ missing company data cannot be skipped or completed; existing readiness seal remains unchanged (8.549791ms)
+  ✔ optional steps may be deferred, completion stays durable and repeating does not duplicate audit (15.849916ms)
+  ✔ existing organizations do not start automatically, and ON_PREMISES rejects the wizard (4.72825ms)
+  ✔ existing branch creation still enforces the current trial limit (21.00875ms)
+  ✔ backend checks permissions for reads and writes even without router middleware (2.969291ms)
+  ✔ HTTP routes enforce permission and strict body with tenant resolved only from auth (36.633083ms)
+✔ Cloud onboarding persists tenant progress without rebuilding settings (143.538542ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 474.231833
+
+Running 1 test using 1 worker
+
+(node:43294) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [mobile] › e2e/cash158/cashier-code.e2e.ts:13:5 › 158: código desde Caja y Usuarios, validaciones, permisos y navegación adaptable (6.5s)
+
+  1 passed (7.7s)
+Onboarding local E2E: PASS; only disposable data and loopback.

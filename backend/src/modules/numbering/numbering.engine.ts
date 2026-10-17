@@ -11,17 +11,24 @@ export async function formatBarrier(client: PoolClient, tenant: string, module: 
 }
 export async function nextCandidate(client: PoolClient, tenant: string, module: NumberingModule, date: string, format: Format & SequenceSettings, exact = false) {
   const spec = modules[module];
-  validateFormat(format, spec.maxLength);
+  validateFormat(format, spec.maxLength, module);
   const bucket = period(format.reset, date);
   const defaultFormat = format.template === spec.template;
   const pattern = sequencePattern(format.template, date, defaultFormat);
-  const legacyExclusion = module === 'LOANS' || module === 'RECEIPTS'
-    ? ` AND ${spec.column} !~ '^(PRE|REC)-[0-9]{4}-[0-9A-F]{10}$'` : '';
+  const legacyExclusion = module === 'LOANS' || module === 'RECEIPTS' || module === 'CONTRACTS'
+    ? ` AND ${spec.column} !~ '^(PRE|REC|CON)-[0-9]{4}-[0-9A-F]{10}$'` : '';
   // Identifiers come exclusively from the closed module registry, never the request.
   const seeded = !!format.sequence_start && format.sequence_period === bucket;
-  const source = seeded ? {rows: [{max: '0'}]} : await companyWideRead(client, () => client.query<{ max: string | null }>(
-    `SELECT MAX(substring(${spec.column} FROM $2)::numeric)::text AS max
-       FROM ${spec.table} WHERE tenant_id=$1 AND ${spec.column} ~ $2${legacyExclusion}`, [tenant, pattern]));
+  // Table modules continue after the highest reference already stored. Cash
+  // sequences have no single source table: without reset they continue after
+  // the highest ordinal frozen from the retired per-cashier counters (158).
+  const source = seeded ? {rows: [{max: '0'}]}
+    : spec.table && spec.column ? await companyWideRead(client, () => client.query<{ max: string | null }>(
+      `SELECT MAX(substring(${spec.column} FROM $2)::numeric)::text AS max
+         FROM ${spec.table} WHERE tenant_id=$1 AND ${spec.column} ~ $2${legacyExclusion}`, [tenant, pattern]))
+    : spec.legacyCodes && format.reset === 'NONE' ? await client.query<{ max: string | null }>(
+      `SELECT MAX(ordinal)::text AS max FROM ${spec.legacyCodes} WHERE tenant_id=$1 AND module=$2`, [tenant, module])
+    : {rows: [{max: '0'}]};
   const issued = seeded ? await client.query<{max: string | null}>(`SELECT MAX(sequence_number)::text AS max
     FROM commercial_numbering_issues WHERE tenant_id=$1 AND module=$2 AND period=$3 AND generation=$4::uuid`,
     [tenant, module, bucket, format.sequence_generation ?? null]) : await client.query<{ max: string | null }>(`SELECT MAX(sequence_number)::text AS max
@@ -50,9 +57,14 @@ export async function nextCandidate(client: PoolClient, tenant: string, module: 
     const maximum = defaultFormat && format.reset === spec.reset && 'revision' in format && format.revision === 0 ? 999999999n : 999999999999999999n;
     if (seq > maximum || number.length > spec.maxLength)
       invalid('La numeración alcanzó el límite de caracteres. Amplía o ajusta el formato.', 409, 'NUMBERING_EXHAUSTED');
-    const used = await companyWideRead(client, () => client.query(`SELECT 1 FROM commercial_numbering_issues
-      WHERE tenant_id=$1 AND module=$2 AND (number=$3 OR (period=$4 AND sequence_number=$5::bigint))
-      UNION ALL SELECT 1 FROM ${spec.table} WHERE tenant_id=$1 AND ${spec.column}=$3 LIMIT 1`, [tenant, module, number, bucket, seq.toString()]));
+    // Historical cash codes are checked across both kinds: a format change can
+    // never reissue a code printed by the former per-cashier counters.
+    const sources = [`SELECT 1 FROM commercial_numbering_issues
+      WHERE tenant_id=$1 AND module=$2 AND (number=$3 OR (period=$4 AND sequence_number=$5::bigint))`];
+    if (spec.table && spec.column) sources.push(`SELECT 1 FROM ${spec.table} WHERE tenant_id=$1 AND ${spec.column}=$3`);
+    if (spec.legacyCodes) sources.push(`SELECT 1 FROM ${spec.legacyCodes} WHERE tenant_id=$1 AND code=$3`);
+    const used = await companyWideRead(client, () => client.query(`${sources.join(' UNION ALL ')} LIMIT 1`,
+      [tenant, module, number, bucket, seq.toString()]));
     if (!used.rowCount) return { number, seq, bucket };
     if (exact) invalid('Ese consecutivo ya está utilizado. Elige otro número disponible.',409,'NUMBERING_SEQUENCE_USED');
   }
@@ -79,7 +91,7 @@ export async function withCommercialNumber<T>(client: PoolClient, tenant: string
       await client.query('ROLLBACK TO SAVEPOINT commercial_number_insert');
       await client.query('RELEASE SAVEPOINT commercial_number_insert');
       const e = error as { code?: string; constraint?: string } | null;
-      const own = [`${spec.table}_tenant_id_${spec.column}_key`, 'commercial_numbering_issues_pkey',
+      const own = [...(spec.table ? [`${spec.table}_tenant_id_${spec.column}_key`] : []), 'commercial_numbering_issues_pkey',
         'commercial_numbering_issues_tenant_id_module_period_sequenc_key'];
       // PostgreSQL truncates long automatic constraint identifiers to63 bytes.
       if (e?.code !== '23505' || !own.includes(e.constraint ?? '')) throw error;

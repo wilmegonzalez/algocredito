@@ -1,0 +1,235 @@
+{
+  "assessedAt": "2026-10-17",
+  "scope": "Disposable PostgreSQL; candidate policy isolated in a session scratch directory until every route below was executed; the local persistent database was not migrated. No production access.",
+  "productVersion": "1.4.0",
+  "target": {
+    "baselineVersion": 158,
+    "schemaSha256": "156eb65858c91f07cbdf822b22126de0542e042f1f04d0d0db93aaa07bf475b8",
+    "dataSha256": "94a72b1e335e9998a2fc6db1a3a7e736f6f733eab68506a3cabdb046d40ba0e3"
+  },
+  "migrationInventorySha256": "c0908a60ee4045817bb5b6b50a625497610ce655764ae3d63718f83117ecb858",
+  "baselineUpgrades": [
+    {
+      "source": 140,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 141,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 142,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 143,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 144,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 145,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 146,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 147,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 148,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 149,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 150,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 151,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 152,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 153,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 154,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 155,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 156,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 157,
+      "target": 158,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS"
+  },
+  "freshInstall": "PASS",
+  "negativeGuards": "PASS",
+  "historyNumbering": {
+    "sources": [
+      153,
+      156,
+      157
+    ],
+    "realHistoryFromV1": true,
+    "dataPreserved": true,
+    "runtimeNonOwner": true,
+    "rls": true,
+    "sql156To158Repeat": "PASS",
+    "idempotentRepeat": "PASS"
+  },
+  "cashSequences158": {
+    "source": 157,
+    "officialMigrator": true,
+    "historicalCodesUnchanged": true,
+    "duplicatesPreserved": true,
+    "cashierIdentitiesUnchanged": true,
+    "legacyFloor": {
+      "income": {
+        "distinctCodes": 5,
+        "maxOrdinal": 40
+      },
+      "egress": {
+        "distinctCodes": 2,
+        "maxOrdinal": 4
+      },
+      "tenantWithoutHistory": 0
+    },
+    "runtimeNonOwner": true,
+    "rls": true,
+    "runtimeCannotWriteLegacyOrRetiredCounters": true,
+    "ownerCannotUpdateDeleteTruncateLegacy": true,
+    "defaultCashierCode": "CAJ0001",
+    "ensure132Delegates": true,
+    "sql158Repeat": "PASS",
+    "noChangeUpgrade": "PASS"
+  },
+  "logs": [
+    "/tmp/cash158-compat.log",
+    "/tmp/cash158-upgrade-001.log",
+    "/tmp/cash158-migrate-empty-database.log",
+    "/tmp/cash158-fresh-install.log",
+    "/tmp/cash158-migration-matrix.log",
+    "/tmp/cash158-numbering-history-153.log",
+    "/tmp/cash158-numbering-history-156.log",
+    "/tmp/cash158-numbering-history-157.log",
+    "/tmp/cash158-upgrade-157-158.log"
+  ]
+}

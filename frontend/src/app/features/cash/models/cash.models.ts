@@ -375,17 +375,21 @@ export interface CashFundDeliveryDetail extends CashFundDelivery {
   }>;
 }
 
-export interface CashierSequenceProfile {
-  prefixIncome: string;
-  nextIncomeValue: number;
-  prefixEgress: string;
-  nextEgressValue: number;
-}
-
 export interface CashierProfile {
   isCashier: boolean;
   assignments: CashCashierAssignment[];
-  sequence: CashierSequenceProfile;
+  /**
+   * Código administrativo del cajero; null si todavía no tiene identidad.
+   * Los ingresos (CJ) y egresos (EG) son series de la empresa, no del cajero.
+   */
+  cashierCode: string | null;
+}
+
+export interface CashierCodeChange {
+  cashierUserId: string;
+  cashierCode: string;
+  previousCode: string;
+  changed: boolean;
 }
 
 // --- Oficial de caja (asignación operativa, independiente de RBAC) --------

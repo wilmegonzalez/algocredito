@@ -1,0 +1,258 @@
+{
+  "assessedOn": "2026-10-17",
+  "sourceHead": "1c27c272b6529b779c5346bbe6f9ea849ed45f65",
+  "productVersion": {
+    "backend": "1.4.0",
+    "frontend": "1.4.0"
+  },
+  "repositorySchema": 159,
+  "baseline": {
+    "formatVersion": 1,
+    "baselineVersion": 159,
+    "artifact": "algocredito_baseline_v159.backup",
+    "sha256": "a4c9309513c4bf7ed151b18652ed073070bfca821ca8d356594d54fb5f05331c",
+    "schemaSha256": "8eacbf80c3c59aa8a74c39791f5a08bd7e266342419172debfb31368b92d9a27",
+    "dataSha256": "1e6cb32183862b8383c82fe3d3f26f04b85f17dcfd8d96bfbaff16e04344203f"
+  },
+  "persistentLocalSchema": 157,
+  "persistentAccess": "BEGIN READ ONLY; SELECT max(version); COMMIT; no migration or write",
+  "historicalSqlModified": [],
+  "verdict": "NO-GO FOR PRODUCTION",
+  "guardFix": "VERIFIED LOCAL",
+  "blockingUnrunGate": "Native simultaneous updater race on Debian with flock; macOS harness explicitly SKIP",
+  "notRun": [
+    "Production deployment and functional smoke",
+    "Operational database recovery/restore",
+    "Real bank/AlgoBack renewal",
+    "Debian systemd/ClamAV VM destructive fault suite",
+    "Dart contract test (Dart unavailable)"
+  ],
+  "finalGates": [
+    {
+      "gate": "red158",
+      "status": "EXPECTED RED",
+      "exitCode": 1,
+      "sha256": "ecf4c620b0a55e7211d1fa6d04aeacdce502ee654446a14caeef5133f0b52912",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/red158.txt"
+    },
+    {
+      "gate": "red159",
+      "status": "EXPECTED RED",
+      "exitCode": 1,
+      "sha256": "11e769d074f8f51b9248eb0bf1fcb0fdcbaf73e7231095490ad05256921ff8e9",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/red159.txt",
+      "lastNodeTestSummary": {
+        "tests": 6,
+        "pass": 0,
+        "fail": 6,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "guards159-provenance",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "4f07acf3c83630ba35f1dce422fc654053e274c91125ebeaf34f615366962918",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/guards159-provenance.txt",
+      "lastNodeTestSummary": {
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "postgres-final",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "5ec0b120cc242334d9fe43b4077297120e1b16c12fcbe535ca377e9d4984f29b",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/postgres-final.txt",
+      "lastNodeTestSummary": {
+        "tests": 1097,
+        "pass": 1097,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "backend",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "9629f33927e38be6bcca1d2a755db3934745cfe978a2366868934b32006422c3",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/backend.txt",
+      "lastNodeTestSummary": {
+        "tests": 1231,
+        "pass": 1030,
+        "fail": 0,
+        "skipped": 201
+      }
+    },
+    {
+      "gate": "frontend",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "6841428ef39dee3b80ba50cca05fc68c3652e7c1347c2cbba351710935ad6356",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/frontend.txt"
+    },
+    {
+      "gate": "checks",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "0a4900dbab17227b2bd63c3afb9f299f7a1ee0ff8db3b1b6b8b0e24efd3ef90c",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/checks.txt",
+      "lastNodeTestSummary": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "compatibility",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "9e5e425bc03c4b99ed7d4cdae0c40204d047e8bc21f668cfeabe46ec2944e442",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/compatibility.txt"
+    },
+    {
+      "gate": "history",
+      "status": "PARTIAL / SEE REPORT",
+      "exitCode": 1,
+      "sha256": "675c19f078ec18a4b01352f7371b51a3c414f803f59ded5c6125ca2a34fbda39",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/history.txt",
+      "note": "History1/2/153/156/157/158 all PASS; initial wrapper then failed resolving the next fresh-test path. Fresh/matrix were rerun successfully in their own final gate."
+    },
+    {
+      "gate": "fresh-matrix",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "3bd4a319b7e7e1ba3d7e6c9baacdad4629ffc56031d69037bd313c7f750b8ab8",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/fresh-matrix.txt"
+    },
+    {
+      "gate": "deployment",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "98b96df10052b09dd3c3d6ccb03220bc1b295d036777a498a8b64fc7df5a7725",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/deployment.txt",
+      "skipped": [
+        "Native simultaneous updater race: flock unavailable on macOS. Exit0 does not certify this case."
+      ]
+    },
+    {
+      "gate": "nginx",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "b57e8f9a627f41567e130894114a5d6e78f1544ecd82081562896f27bf4be479",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/nginx.txt"
+    },
+    {
+      "gate": "browsers",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "4013d8bc99bbec3232b731cd238767321c7041c92f025512988ff9108d299ab6",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/browsers.txt",
+      "lastNodeTestSummary": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "billing-partial-and-terminal-env-error",
+      "status": "PARTIAL / SEE REPORT",
+      "exitCode": null,
+      "sha256": "0e82b07ecaffcec8989c215c18ae139a8546f7723700fb759354698b96b0cffc",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/billing-partial-and-terminal-env-error.txt",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      },
+      "note": "Chromium44 legacy +6 updated PASS; terminal fixture required BOTH updated and terminal flags. Invocation corrected; remaining Chromium1/WebKit51 PASS in billing gate, no Billing code changed."
+    },
+    {
+      "gate": "billing",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "c59502458b857ad93b2039d9633c572e0bacf09c05cd17df7744527b5aad1e2c",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/billing.txt",
+      "lastNodeTestSummary": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "gate": "baseline-final",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "0edee5559789ea1afb5462c85bbf47e364e00a15c2d9ab47e5221c22676f6344",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/baseline-final.txt"
+    },
+    {
+      "gate": "history158-pinned",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "fc487e197894991f6be2855e608efe5187dda72031cfe7fe03263875d653f31e",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/history158-pinned.txt"
+    },
+    {
+      "gate": "final-metadata-checks",
+      "status": "PASS",
+      "exitCode": 0,
+      "sha256": "e4e7ec4ba6f8fdb78bae1deff413dd3583a09531d77192cda2e36bd49503ad35",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/final-metadata-checks.txt",
+      "lastNodeTestSummary": {
+        "tests": 1231,
+        "pass": 1030,
+        "fail": 0,
+        "skipped": 201
+      }
+    },
+    {
+      "gate": "persistent-local",
+      "status": "OBSERVED",
+      "exitCode": null,
+      "sha256": "e83e46ce7ff32285ac0f2ab775f3fe9a726cb9e2f5f5d0e02749f060d41a81d6",
+      "preservedLog": "deployment/reports/cash159-recertification-2026-10-17-evidence/persistent-local.txt"
+    }
+  ],
+  "filesChangedThisTurn": [
+    ".gitignore",
+    "backend/.env.example",
+    "backend/docs/numbering/design.md",
+    "backend/src/core/config/environment.ts",
+    "backend/src/core/http/database-guard-catalog.ts",
+    "backend/test/postgres-cash-identifier-guards.test.ts",
+    "database/README.md",
+    "database/algocredito_baseline.json",
+    "database/algocredito_baseline_compatibility.json",
+    "database/algocredito_baseline_fingerprints.json",
+    "database/algocredito_baseline_v159.backup",
+    "database/algocredito_baseline_v159.backup.sha256",
+    "database/algocredito_baseline_v159.backup.version",
+    "database/algocredito_preflight_159_cash_operation_identifier_guards.sql",
+    "database/algocredito_upgrade_159_cash_operation_identifier_guards.sql",
+    "database/algocredito_verify_159_cash_operation_identifier_guards.sql",
+    "deployment/reports/baseline-compatibility-evidence-v159.json",
+    "deployment/reports/baseline-compatibility-policy-v158.json",
+    "deployment/reports/cash159-recertification-2026-10-17-evidence/",
+    "deployment/reports/cash159-recertification-2026-10-17.json",
+    "deployment/reports/cash159-recertification-2026-10-17.md",
+    "deployment/tests/upgrade-157-158-cash-sequences.test.sh",
+    "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
+    "deployment/tests/upgrade-numbering-current.test.sh",
+    "docs/ARCHITECTURE.md",
+    "docs/DECISIONS.md",
+    "docs/FINANCIAL_CORE_SCOPE.json",
+    "docs/INVARIANTS.md",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md"
+  ],
+  "sessionEvidence": "/tmp/algocredito-recert159",
+  "constraints": "No product version change, persistent migration, production access, commit, push, tag or deploy. Historical158 remains immutable and its NO-GO report retained."
+}

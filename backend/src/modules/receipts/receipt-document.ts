@@ -55,6 +55,14 @@ export interface ReceiptSnapshot {
    * de función o una baja posterior no alteran quién firmó este recibo.
    */
   cashier?: { name: string; code?: string | null; } | null;
+  /**
+   * Desde la 158 todo recibo nuevo separa la información de caja: quién
+   * (código de cajero), dónde (sucursal y caja física) y qué operación de
+   * ingreso (consecutivo CJ, si el cobro la generó). `incomeOperationCode` es
+   * nulo cuando el pago no tuvo ingreso de caja: nunca se inventa. Los recibos
+   * anteriores no tienen este campo y se imprimen exactamente como antes.
+   */
+  cashInfo?: { incomeOperationCode: string | null } | null;
   currency: string;
   amount: number;
   allocation: { capital: number; interest: number; lateFee: number; charges: number; other: number; };
@@ -270,6 +278,29 @@ export type ReceiptDocument = {
 
 const UNAVAILABLE = 'No disponible';
 
+/**
+ * Filas del bloque «Información de caja» de un recibo 158: cada una solo si
+ * el comprobante guardó el dato al emitirse. Nunca se reconstruye un código
+ * con el valor administrativo actual del cajero o de la caja.
+ */
+export function cashInformationRows(snapshot: Pick<ReceiptSnapshot, 'cashier' | 'branch' | 'register' | 'cashInfo'>): ReceiptRow[] {
+  const rows: ReceiptRow[] = [];
+  if (snapshot.cashier?.name) rows.push({ label: 'Cajero', value: snapshot.cashier.name });
+  if (snapshot.cashier?.code) rows.push({ label: 'Código de cajero', value: snapshot.cashier.code });
+  if (snapshot.branch?.name) rows.push({ label: 'Sucursal', value: snapshot.branch.name });
+  const register = snapshot.register;
+  if (register?.code || register?.name) {
+    const value = register.code && register.name && register.name !== register.code
+      ? `${register.code} · ${register.name}`
+      : (register.code || register.name)!;
+    rows.push({ label: 'Caja', value });
+  }
+  if (snapshot.cashInfo?.incomeOperationCode) {
+    rows.push({ label: 'Operación de ingreso', value: snapshot.cashInfo.incomeOperationCode });
+  }
+  return rows;
+}
+
 /** «María Pérez · CJ-000027», o quien recibió el pago si el recibo no guardó cajero. */
 export function attendedBy(snapshot: Pick<ReceiptSnapshot, 'cashier' | 'receivedBy'>): string {
   const cashier = snapshot.cashier;
@@ -363,21 +394,27 @@ export function buildReceiptDocument(snapshot: ReceiptSnapshot): ReceiptDocument
   sections.push({ title: 'Información financiera', rows: financialRows });
 
   // --- Transacción ---------------------------------------------------------
+  // Un recibo con `cashInfo` (158 en adelante) lleva quién, dónde y qué
+  // operación en su propio bloque; uno anterior conserva su presentación
+  // original, fila por fila, para que reimprimirlo dé el mismo documento.
+  const cashLayout = snapshot.cashInfo != null;
   const transactionRows: ReceiptRow[] = [
     { label: 'Forma de pago', value: methodLabel(snapshot.method) },
     { label: 'Referencia', value: snapshot.reference || 'Sin referencia' },
-    { label: 'Concepto', value: classificationLabel(snapshot.classification) },
-    { label: 'Atendido por', value: attendedBy(snapshot) },
-    { label: 'Fecha operativa', value: formatDate(snapshot.operationalDate) }
+    { label: 'Concepto', value: classificationLabel(snapshot.classification) }
   ];
+  if (!cashLayout || !snapshot.cashier?.name) {
+    transactionRows.push({ label: 'Atendido por', value: attendedBy(snapshot) });
+  }
+  transactionRows.push({ label: 'Fecha operativa', value: formatDate(snapshot.operationalDate) });
   // Si quien recibió el dinero no es quien atendió la caja, se dicen los dos.
   if (snapshot.cashier?.name && snapshot.receivedBy && snapshot.receivedBy !== snapshot.cashier.name) {
     transactionRows.push({ label: 'Recibido por', value: snapshot.receivedBy });
   }
-  if (snapshot.branch?.name) {
+  if (!cashLayout && snapshot.branch?.name) {
     transactionRows.push({ label: 'Sucursal', value: snapshot.branch.name });
   }
-  if (snapshot.register?.name) {
+  if (!cashLayout && snapshot.register?.name) {
     transactionRows.push({ label: 'Caja', value: snapshot.register.name });
   }
   if (snapshot.notes) {
@@ -386,6 +423,14 @@ export function buildReceiptDocument(snapshot: ReceiptSnapshot): ReceiptDocument
     });
   }
   sections.push({ title: 'Transacción', rows: transactionRows });
+
+  // --- Información de caja (158) --------------------------------------------
+  // Cuatro identificadores independientes: el recibo (encabezado), la persona
+  // (código de cajero), la caja física y la operación de ingreso (CJ).
+  if (cashLayout) {
+    const cashRows = cashInformationRows(snapshot);
+    if (cashRows.length) sections.push({ title: 'Información de caja', rows: cashRows });
+  }
 
   // --- Avisos --------------------------------------------------------------
   if (isVoided) {

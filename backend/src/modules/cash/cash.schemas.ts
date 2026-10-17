@@ -595,36 +595,18 @@ export const cancelDeliverySchema = z.object({
 }).strict();
 
 /**
- * Configuración de una de las dos secuencias del cajero desde
- * Seguridad → Usuarios. Ingresos y egresos son independientes: cada llamada
- * toca una sola.
+ * Código humano del cajero (quién atendió): CAJ0001, CAJEPRUEBA, CAJ-MARIA.
  *
- * `nextValue` solo puede adelantarse. Retroceder reemitiría números ya
- * entregados en recibos, así que la base lo rechaza además de la aplicación
- * (`cash_cashier_sequence_monotonic_066`).
+ * Se normaliza a mayúsculas, así la unicidad por empresa no distingue
+ * mayúsculas de minúsculas (la base exige la misma forma, 158). Letras,
+ * números, guion y subrayado; de 2 a 20 caracteres, sin empezar ni terminar
+ * en separador. No es un consecutivo ni depende de sucursal, caja o jornada.
  */
-export const cashierSequenceSchema = z.object({
-  kind: z.enum(['INCOME', 'EGRESS']),
-  prefix: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,12}$/).optional()
-  ),
-  nextValue: z.coerce.number().int().min(1).max(999_999_999).optional(),
-  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+export const cashierCodeSchema = z.object({
+  code: z.string().trim().toUpperCase()
+    .regex(/^[A-Z0-9][A-Z0-9_-]{0,18}[A-Z0-9]$/, 'Usa de 2 a 20 letras, números, guiones o subrayados, sin empezar ni terminar en separador.'),
   reason
-}).strict().superRefine((data, context) => {
-  if (
-    data.prefix === undefined
-    && data.nextValue === undefined
-    && data.status === undefined
-  ) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['prefix'],
-      message: 'Indica qué quieres cambiar de la secuencia.'
-    });
-  }
-});
+}).strict();
 
 export const deliveryListSchema = z.object({
   status: z.preprocess(

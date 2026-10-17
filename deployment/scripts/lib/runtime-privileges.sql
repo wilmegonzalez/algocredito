@@ -188,3 +188,13 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON accounting_retention_c
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON commercial_numbering_issues FROM %I', :'app_role')
  WHERE to_regclass('public.commercial_numbering_issues') IS NOT NULL
 \gexec
+-- 158: CJ/EG son series de la empresa emitidas por el motor de numeraciones.
+-- Los códigos de los contadores por cajero quedan congelados (solo lectura)
+-- y los propios contadores, como evidencia histórica que ya no se escribe:
+-- ninguna ruta antigua puede volver a generar números por cajero.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON cash_sequence_legacy_codes FROM %I', :'app_role')
+ WHERE to_regclass('public.cash_sequence_legacy_codes') IS NOT NULL
+\gexec
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON cash_cashier_sequences FROM %I', :'app_role')
+ WHERE to_regclass('public.cash_sequence_legacy_codes') IS NOT NULL
+\gexec

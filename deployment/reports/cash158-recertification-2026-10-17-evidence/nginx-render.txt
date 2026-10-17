@@ -1,0 +1,1 @@
+OK: CSP renderizada para ALGOBACK/LOCAL, hosts únicos, runtime-config y Permissions-Policy estricta.

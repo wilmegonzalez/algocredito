@@ -1,0 +1,296 @@
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 140 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 141 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 142 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 143 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 144 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 145 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 146 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 147 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 148 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 149 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 150 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 151 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 152 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 153 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 154 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 155 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 156 -> 158; data unchanged, runtime/RLS, idempotent
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 22222222-2222-4222-8222-222222222163
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111163
+(1 row)
+
+PASS: original baseline 157 -> 158; data unchanged, runtime/RLS, idempotent
+PASS: original without canonical ledger identity rejected before writes
+PASS: unverified route and wrong source fingerprint rejected before SQL
+PASS: Falta el artefacto rejected; complete data/schema snapshot unchanged
+PASS: Checksum inválido rejected; complete data/schema snapshot unchanged
+PASS: BASELINE COMPATIBILITY: BLOCKED rejected; complete data/schema snapshot unchanged
+PASS: target dataSha256 rejected; complete data/schema snapshot unchanged
+PASS: incompatible source/target rejected; complete data/schema snapshot unchanged
+PASS: compatibility negatives, verified original routes, RLS/runtime and idempotency

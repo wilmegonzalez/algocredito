@@ -19,7 +19,12 @@ app_scripts_sync() {
   install -d -o root -g root -m 0755 "$destination" "$destination/lib"
   staging="$(mktemp -d "$destination/.sync.XXXXXX")"
   install -d -m 0755 "$staging/lib"
-  install -o root -g root -m 0644 "$scripts"/lib/* "$staging/lib/"
+  for script in "$scripts"/lib/*; do
+    # Python checks may leave cache directories in a source checkout. Only
+    # library files are installed; directories are not executable artifacts.
+    [[ -f "$script" ]] || continue
+    install -o root -g root -m 0644 "$script" "$staging/lib/"
+  done
   while IFS= read -r script; do
     [[ -n "$script" && "$script" != \#* ]] || continue
     install -o root -g "$APP_GROUP" -m 0750 "$scripts/$script" "$staging/$script"
