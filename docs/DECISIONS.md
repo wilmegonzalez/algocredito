@@ -1400,3 +1400,40 @@ los registros históricos conservan sus campos de negocio. Las transiciones y
 cálculos existentes permanecen en sus servicios/guardas originales. No se crea
 otro motor ni ledger de numeración.159 requiere ventana de mantenimiento; su
 baseline procede de historia canónica y se admite solo mediante rutas ejecutadas.
+
+## Cuentas de Clientes fase1 sin dinero (2026-10-18)
+
+Autorización expresa del propietario (arquitectura rev.3, sección12). Módulo
+general con tres llaves obligatorias: técnica (tipo disponible en catálogo
+inmutable), comercial y legal. La llave comercial solo se abre en ON_PREMISES o
+en el simulador de desarrollo: el contrato AlgoBack no publica un módulo
+`accounts` y añadirlo a `plans`/catálogo cambiaría Billing; no se inventan
+respuestas ni licencias. La autorización legal por clase la registra solo la
+plataforma mediante una función SECURITY DEFINER acotada al tenant de la sesión
+y llamada por el canal interno firmado; el tenant nunca se autoriza. Las cuentas
+no tienen columnas de saldo: la API declara 0.00 y `NOT_IMPLEMENTED`. El número
+se asigna al activar con el motor de numeraciones (series AHO/SAF/CTE/DPF/INT
+independientes de CJ/EG/PRE/REC), sin consumo en rechazo ni rollback. Quien
+solicita no decide, tampoco OWNER, cuando el producto exige aprobación (siempre
+en captación). Los permisos nuevos son solo del propietario.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_ARCHITECTURE.md#13-implementación-local-de-la-fase-1-2026-10-18).
+
+## Seguridad de Cuentas de Clientes fase1.5 (2026-10-18)
+
+Autorización expresa del propietario limitada a identidad, conflictos, separación
+de funciones, consulta propia, autorizaciones firmadas, gestión ON_PREMISES,
+privilegios, auditoría y la migración161. Se eligió firma asimétrica Ed25519 sobre
+JSON canónico porque un secreto compartido (como el HMAC del plano interno)
+instalado en el servidor del cliente permitiría autoautorizarse. PostgreSQL no
+verifica Ed25519 sin extensiones: la base valida forma, tenant, instalación,
+identidad legal, clase, cadena de secuencia y vigencia, y el backend verifica la
+firma en cada decisión; ninguna fila por sí sola es autoridad. El almacén de claves
+públicas viaja en el código del release (cubierto por SHA256SUMS y su firma) y está
+vacío hasta que la plataforma publique su clave: el resultado seguro es que nada
+regulado se habilita. CLOUD y ON_PREMISES importan el mismo documento con un rol de
+base dedicado; no se inventan integraciones externas. Los conflictos reutilizan
+`employees.user_id` y el documento normalizado de `clients`; no se crea otra
+identidad de persona. La separación aplica también a OWNER. Las filas sin firma de
+160 se conservan como evidencia y no se convierten. No cambia Billing, precios,
+contratos de AlgoBack ni el Financial Core.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PHASE_1_5_SECURITY.md#11-implementación-migración-161--2026-10-18).

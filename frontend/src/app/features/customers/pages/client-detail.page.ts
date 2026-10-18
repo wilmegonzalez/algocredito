@@ -79,6 +79,7 @@ import { allowedActions, clientQuickActions } from '../../../shared/utils/quick-
 import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.component';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
+import { ClientAccountsPanelComponent } from '../../accounts/components/client-accounts-panel.component';
 
 @Component({
   standalone: true,
@@ -93,6 +94,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
     EntityTimelineComponent,
     FavoriteToggleComponent,
     EmptyStateComponent,
+    ClientAccountsPanelComponent,
     StatusBadgeComponent],
   templateUrl: './client-detail.page.html',
   styleUrl: './client-detail.page.scss'
@@ -189,6 +191,9 @@ export class ClientDetailPage implements OnInit {
   get canCreateLoan(): boolean { return this.session.hasPermission('loans.create'); }
   get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewDocuments(): boolean { return this.session.hasPermission('clients.documents.view'); }
+  get canViewAccounts(): boolean {
+    return this.session.hasPermission('accounts.view') || this.session.hasPermission('clients.compliance.view');
+  }
   get canUploadDocuments(): boolean { return this.session.hasPermission('clients.documents.upload'); }
   get canViewGeolocation(): boolean { return this.session.hasPermission('geolocation.view'); }
   get canCaptureGeolocation(): boolean { return this.session.hasPermission('geolocation.capture'); }

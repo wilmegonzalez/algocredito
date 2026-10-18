@@ -1,0 +1,723 @@
+import type { Request } from 'express';
+import type { PoolClient } from 'pg';
+import { accountsRepository as repository } from './accounts.repository.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { authOf } from '../../shared/http/request-helpers.js';
+import { dateInTimeZone } from '../../shared/date-time.js';
+import { audit } from '../../shared/utils.js';
+import { withCommercialNumber } from '../numbering/numbering.engine.js';
+import { companyWideRead } from '../../core/database/company-wide-read.js';
+import {
+  assertCommercialAccess, assertTypeOpenable, classAuthorizationStatus, classAuthorized, fail, productType,
+  resolveCommercialAccess
+} from './account-gates.js';
+import {
+  DEFAULT_TERMS, NO_MONETARY_OPERATIONS, PRODUCT_TYPE_NUMBERING, TERM_KEYS, accountDecisionSchema,
+  accountListSchema, accountRequestSchema, accountRestrictionSchema, affiliationEndSchema, affiliationSchema,
+  diligenceSatisfies, productCreateSchema, productStatusSchema, productVersionSchema, requestFingerprint,
+  terminologySchema, type DueDiligenceLevel, type ProductType
+} from './accounts.rules.js';
+
+type VersionInput = ReturnType<typeof productVersionSchema.parse>;
+
+async function tenantToday(client: PoolClient, tenantId: string) {
+  const org = await client.query<{ timezone: string }>('SELECT timezone FROM organizations WHERE id=$1', [tenantId]);
+  if (!org.rows[0]) fail(404, 'TENANT_NOT_FOUND', 'Empresa no encontrada.');
+  return dateInTimeZone(new Date(), org.rows[0].timezone);
+}
+
+const productColumns = `p.id, p.code, p.product_type AS "productType", p.status,
+  p.current_version AS "currentVersion", p.created_at AS "createdAt", p.updated_at AS "updatedAt",
+  t.label AS "productTypeLabel", t.regulatory_class AS "regulatoryClass", t.family,
+  v.id AS "versionId", v.name, v.description, v.currency,
+  v.requires_affiliation AS "requiresAffiliation", v.affiliation_type AS "affiliationType",
+  v.min_due_diligence_level AS "minDueDiligenceLevel",
+  v.requires_identity_document AS "requiresIdentityDocument",
+  v.requires_opening_approval AS "requiresOpeningApproval",
+  v.max_accounts_per_client AS "maxAccountsPerClient",
+  v.min_opening_amount::text AS "minOpeningAmount", v.min_balance::text AS "minBalance",
+  v.max_withdrawal_per_operation::text AS "maxWithdrawalPerOperation",
+  v.max_withdrawal_per_day::text AS "maxWithdrawalPerDay",
+  v.dual_control_threshold::text AS "dualControlThreshold", v.dormancy_days AS "dormancyDays"`;
+
+async function insertVersion(client: PoolClient, tenantId: string, productId: string, version: number,
+  input: VersionInput, actorId: string) {
+  await client.query(`INSERT INTO account_product_versions(tenant_id,product_id,version,name,description,currency,
+      requires_affiliation,affiliation_type,min_due_diligence_level,requires_identity_document,requires_opening_approval,
+      max_accounts_per_client,min_opening_amount,min_balance,max_withdrawal_per_operation,max_withdrawal_per_day,
+      dual_control_threshold,dormancy_days,change_reason,created_by)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+  [tenantId, productId, version, input.name, input.description, input.currency, input.requiresAffiliation,
+    input.affiliationType, input.minDueDiligenceLevel, input.requiresIdentityDocument, input.requiresOpeningApproval,
+    input.maxAccountsPerClient, input.minOpeningAmount, input.minBalance, input.maxWithdrawalPerOperation,
+    input.maxWithdrawalPerDay, input.dualControlThreshold, input.dormancyDays, input.changeReason, actorId]);
+  await client.query('UPDATE account_products SET current_version=$3, updated_at=now() WHERE tenant_id=$1 AND id=$2',
+    [tenantId, productId, version]);
+}
+
+async function readProduct(client: PoolClient, tenantId: string, productId: string) {
+  const result = await client.query(`SELECT ${productColumns}
+      FROM account_products p
+      JOIN account_product_types t ON t.code = p.product_type
+      LEFT JOIN account_product_versions v ON v.tenant_id = p.tenant_id AND v.product_id = p.id AND v.version = p.current_version
+     WHERE p.tenant_id=$1 AND p.id=$2`, [tenantId, productId]);
+  return result.rows[0];
+}
+
+// --- Disponibilidad y catálogo -------------------------------------------------
+
+export async function availability(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const commercial = await resolveCommercialAccess(client, auth.tenantId);
+    const catalog = await client.query<{ code: string; label: string; requiresAuthorization: boolean }>(
+      `SELECT code, label, requires_authorization AS "requiresAuthorization" FROM account_regulatory_classes ORDER BY code`);
+    const classes = [];
+    const authorizedByClass = new Map<string, boolean>();
+    for (const item of catalog.rows) {
+      const status = await classAuthorizationStatus(client, auth.tenantId, item.code);
+      authorizedByClass.set(item.code, status.authorized);
+      classes.push({
+        ...item,
+        authorized: status.authorized,
+        signatureVerified: status.signatureVerified,
+        legacyUnsignedRecords: status.legacyUnsignedRecords,
+        lastAction: status.latest?.action ?? null,
+        authority: status.latest?.authority ?? null,
+        licenseReference: status.latest?.licenseReference ?? null,
+        validFrom: status.latest?.validFrom ?? null,
+        validUntil: status.latest?.validUntil ?? null,
+        legalValidUntil: status.latest?.legalValidUntil ?? null,
+        keyId: status.latest?.keyId ?? null,
+        importedVia: status.latest?.importedVia ?? null,
+        recordedAt: status.latest?.importedAt ?? null
+      });
+    }
+    const types = await client.query<{ code: string; regulatoryClass: string; isAvailable: boolean }>(
+      `SELECT t.code, t.label, t.regulatory_class AS "regulatoryClass", t.family,
+        t.numbering_module AS "numberingModule", t.is_available AS "isAvailable"
+      FROM account_product_types t ORDER BY t.is_available DESC, t.code`);
+    return {
+      commercial,
+      classes,
+      types: types.rows.map(type => {
+        const authorized = authorizedByClass.get(type.regulatoryClass) === true;
+        return { ...type, authorized, canConfigure: commercial.available && type.isAvailable && authorized };
+      }),
+      monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations
+    };
+  });
+}
+
+// --- Nomenclatura --------------------------------------------------------------
+
+export async function terminology(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const rows = await client.query<{ term_key: string; label: string }>(
+      'SELECT term_key, label FROM tenant_terminology WHERE tenant_id=$1', [auth.tenantId]);
+    const labels: Record<string, string> = { ...DEFAULT_TERMS };
+    for (const row of rows.rows) labels[row.term_key] = row.label;
+    return { labels, defaults: DEFAULT_TERMS };
+  });
+}
+
+export async function updateTerminology(req: Request) {
+  const auth = authOf(req), data = terminologySchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    const changed: string[] = [];
+    for (const key of TERM_KEYS) {
+      const label = data.labels[key];
+      if (label === undefined) continue;
+      if (label === DEFAULT_TERMS[key]) {
+        const removed = await client.query('DELETE FROM tenant_terminology WHERE tenant_id=$1 AND term_key=$2', [auth.tenantId, key]);
+        if (removed.rowCount) changed.push(key);
+        continue;
+      }
+      const upsert = await client.query(`INSERT INTO tenant_terminology(tenant_id,term_key,label,updated_by)
+          VALUES($1,$2,$3,$4)
+          ON CONFLICT (tenant_id, term_key) DO UPDATE SET label=EXCLUDED.label, version=tenant_terminology.version+1,
+            updated_by=EXCLUDED.updated_by, updated_at=now()
+          WHERE tenant_terminology.label <> EXCLUDED.label`,
+      [auth.tenantId, key, label, auth.userId]);
+      if (upsert.rowCount) changed.push(key);
+    }
+    if (changed.length) {
+      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_TERMINOLOGY_UPDATED', 'account-terminology',
+        auth.tenantId, { keys: changed });
+    }
+    return { changed };
+  }).then(async result => ({ ...result, ...(await terminology(req)) }));
+}
+
+// --- Productos -----------------------------------------------------------------
+
+export async function listProducts(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const result = await client.query(`SELECT ${productColumns}
+        FROM account_products p
+        JOIN account_product_types t ON t.code = p.product_type
+        LEFT JOIN account_product_versions v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.version=p.current_version
+       WHERE p.tenant_id=$1 ORDER BY p.status, p.code`, [auth.tenantId]);
+    return { items: result.rows };
+  });
+}
+
+export async function productDetail(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const product = await readProduct(client, auth.tenantId, String(req.params.productId));
+    if (!product) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
+    const versions = await client.query(`SELECT version, name, change_reason AS "changeReason", created_by AS "createdBy",
+        created_at AS "createdAt" FROM account_product_versions WHERE tenant_id=$1 AND product_id=$2 ORDER BY version DESC`,
+    [auth.tenantId, product.id]);
+    return { ...product, versions: versions.rows };
+  });
+}
+
+export async function createProduct(req: Request) {
+  const auth = authOf(req), data = productCreateSchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const type = await assertTypeOpenable(client, auth.tenantId, data.productType);
+    if (type.regulatoryClass === 'DEPOSIT_TAKING' && !data.version.requiresOpeningApproval) {
+      fail(422, 'ACCOUNT_PRODUCT_APPROVAL_REQUIRED', 'Un producto de captación exige aprobación independiente de la apertura.');
+    }
+    await client.query('SAVEPOINT account_product_code');
+    let productId: string;
+    try {
+      const inserted = await client.query<{ id: string }>(
+        'INSERT INTO account_products(tenant_id,code,product_type,created_by) VALUES($1,$2,$3,$4) RETURNING id',
+        [auth.tenantId, data.code, data.productType, auth.userId]);
+      productId = inserted.rows[0]!.id;
+    } catch (error) {
+      await client.query('ROLLBACK TO SAVEPOINT account_product_code');
+      if ((error as { code?: string }).code === '23505') fail(409, 'ACCOUNT_PRODUCT_CODE_TAKEN', 'Ya existe un producto con ese código.');
+      throw error;
+    }
+    await client.query('RELEASE SAVEPOINT account_product_code');
+    await insertVersion(client, auth.tenantId, productId, 1, data.version, auth.userId);
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_PRODUCT_CREATED', 'account-product', productId,
+      { code: data.code, productType: data.productType, version: 1, reason: data.version.changeReason });
+    return readProduct(client, auth.tenantId, productId);
+  });
+}
+
+export async function publishProductVersion(req: Request) {
+  const auth = authOf(req), data = productVersionSchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const locked = await client.query<{ id: string; product_type: ProductType; current_version: number }>(
+      'SELECT id, product_type, current_version FROM account_products WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
+      [auth.tenantId, String(req.params.productId)]);
+    const product = locked.rows[0];
+    if (!product) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
+    const type = await assertTypeOpenable(client, auth.tenantId, product.product_type);
+    if (type.regulatoryClass === 'DEPOSIT_TAKING' && !data.requiresOpeningApproval) {
+      fail(422, 'ACCOUNT_PRODUCT_APPROVAL_REQUIRED', 'Un producto de captación exige aprobación independiente de la apertura.');
+    }
+    const version = product.current_version + 1;
+    await insertVersion(client, auth.tenantId, product.id, version, data, auth.userId);
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_PRODUCT_VERSION_PUBLISHED', 'account-product', product.id,
+      { version, reason: data.changeReason });
+    return readProduct(client, auth.tenantId, product.id);
+  });
+}
+
+export async function changeProductStatus(req: Request) {
+  const auth = authOf(req), data = productStatusSchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const updated = await client.query<{ id: string; previous: string }>(
+      `UPDATE account_products p SET status=$3, updated_at=now()
+         FROM (SELECT id, status AS previous FROM account_products WHERE tenant_id=$1 AND id=$2 FOR UPDATE) old
+        WHERE p.tenant_id=$1 AND p.id=old.id RETURNING p.id, old.previous`,
+      [auth.tenantId, String(req.params.productId), data.status]);
+    const row = updated.rows[0];
+    if (!row) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
+    if (row.previous !== data.status) {
+      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_PRODUCT_STATUS_CHANGED', 'account-product', row.id,
+        { previousStatus: row.previous, newStatus: data.status, reason: data.reason });
+    }
+    return readProduct(client, auth.tenantId, row.id);
+  });
+}
+
+// --- Cuentas -------------------------------------------------------------------
+
+const accountColumns = `a.id, a.account_number AS "accountNumber", a.status, a.restriction, a.currency,
+  a.product_id AS "productId", a.product_version_id AS "productVersionId", a.product_type AS "productType",
+  a.branch_id AS "branchId", b.name AS "branchName", a.requested_by AS "requestedBy", a.requested_at AS "requestedAt",
+  a.request_reason AS "requestReason", a.decided_by AS "decidedBy", a.decided_at AS "decidedAt",
+  a.decision_reason AS "decisionReason", a.activated_at AS "activatedAt", a.closed_by AS "closedBy",
+  a.closed_at AS "closedAt", a.close_reason AS "closeReason", a.version, a.updated_at AS "updatedAt",
+  p.code AS "productCode", v.name AS "productName", v.version AS "productVersion",
+  v.requires_opening_approval AS "requiresOpeningApproval", t.family,
+  holder.client_id AS "holderClientId", c.first_name AS "holderFirstName", c.last_name AS "holderLastName"`;
+const accountJoins = `FROM customer_accounts a
+  JOIN account_products p ON p.tenant_id=a.tenant_id AND p.id=a.product_id
+  JOIN account_product_versions v ON v.tenant_id=a.tenant_id AND v.id=a.product_version_id
+  JOIN account_product_types t ON t.code=a.product_type
+  JOIN branches b ON b.tenant_id=a.tenant_id AND b.id=a.branch_id
+  LEFT JOIN customer_account_parties holder ON holder.tenant_id=a.tenant_id AND holder.account_id=a.id
+    AND holder.role='PRIMARY_HOLDER' AND holder.valid_until IS NULL
+  LEFT JOIN clients c ON c.tenant_id=holder.tenant_id AND c.id=holder.client_id`;
+
+interface DecisionContext { conflicted: Set<string>; declarationCurrent: boolean }
+
+/**
+ * Conflictos de interés (161): la base decide si el actor tiene relación con
+ * alguna parte de cada cuenta y si su declaración está vigente. La pantalla
+ * solo refleja esas capacidades; la guarda de la base vuelve a comprobarlo.
+ */
+async function decisionContext(client: PoolClient, tenantId: string, accountIds: string[], actorId: string): Promise<DecisionContext> {
+  const declaration = await client.query<{ current: boolean }>(
+    'SELECT user_conflict_declaration_current_161($1,$2) AS current', [tenantId, actorId]);
+  const conflicted = accountIds.length ? await client.query<{ id: string }>(
+    `SELECT id FROM unnest($2::uuid[]) AS account(id) WHERE account_actor_conflicted_161($1, account.id, $3)`,
+    [tenantId, accountIds, actorId]) : { rows: [] };
+  return { conflicted: new Set(conflicted.rows.map(row => row.id)), declarationCurrent: declaration.rows[0]?.current === true };
+}
+
+function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof authOf>, context?: DecisionContext) {
+  const pending = row.status === 'PENDING_APPROVAL';
+  const open = row.status === 'ACTIVE' || row.status === 'SUSPENDED';
+  const conflictBlocked = context?.conflicted.has(String(row.id)) ?? false;
+  const sensitive = auth ? (hasPermission(auth, 'accounts.approve') || hasPermission(auth, 'accounts.manage')) : false;
+  const declarationRequired = sensitive && context ? !context.declarationCurrent : false;
+  const free = !conflictBlocked && !declarationRequired;
+  return {
+    ...row,
+    ...NO_MONETARY_OPERATIONS,
+    capabilities: auth ? {
+      canApprove: free && pending && hasPermission(auth, 'accounts.approve')
+        && !(row.requiresOpeningApproval && row.requestedBy === auth.userId),
+      canReject: free && pending && hasPermission(auth, 'accounts.approve')
+        && !(row.requiresOpeningApproval && row.requestedBy === auth.userId),
+      canSuspend: free && row.status === 'ACTIVE' && hasPermission(auth, 'accounts.manage'),
+      canReactivate: free && row.status === 'SUSPENDED' && hasPermission(auth, 'accounts.manage'),
+      canRestrict: free && open && hasPermission(auth, 'accounts.manage'),
+      canClose: free && open && hasPermission(auth, 'accounts.manage'),
+      selfApprovalBlocked: pending && Boolean(row.requiresOpeningApproval) && row.requestedBy === auth.userId,
+      conflictBlocked,
+      declarationRequired
+    } : undefined
+  };
+}
+
+async function readAccount(client: PoolClient, tenantId: string, accountId: string) {
+  const result = await client.query(`SELECT ${accountColumns} ${accountJoins} WHERE a.tenant_id=$1 AND a.id=$2`,
+    [tenantId, accountId]);
+  return result.rows[0];
+}
+
+export async function listAccounts(req: Request) {
+  const auth = authOf(req), filters = accountListSchema.parse(req.query ?? {});
+  return repository.withTenant(auth.tenantId, async client => {
+    const where = ['a.tenant_id=$1'];
+    const values: unknown[] = [auth.tenantId];
+    const add = (clause: string, value: unknown) => { values.push(value); where.push(clause.replace('?', `$${values.length}`)); };
+    if (filters.status) add('a.status=?', filters.status);
+    if (filters.productId) add('a.product_id=?', filters.productId);
+    if (filters.clientId) add('holder.client_id=?', filters.clientId);
+    if (filters.search) {
+      values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
+      where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length})`);
+    }
+    const condition = where.join(' AND ');
+    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${accountJoins} WHERE ${condition}`, values);
+    values.push(filters.pageSize, (filters.page - 1) * filters.pageSize);
+    const rows = await client.query(`SELECT ${accountColumns} ${accountJoins} WHERE ${condition}
+        ORDER BY a.requested_at DESC, a.id LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
+    const context = await decisionContext(client, auth.tenantId, rows.rows.map(row => row.id), auth.userId);
+    return { items: rows.rows.map(row => presentAccount(row, auth, context)), total: total.rows[0]!.total,
+      page: filters.page, pageSize: filters.pageSize, monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+  });
+}
+
+export async function accountDetail(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const account = await readAccount(client, auth.tenantId, String(req.params.accountId));
+    if (!account) fail(404, 'ACCOUNT_NOT_FOUND', 'Cuenta no encontrada.');
+    const parties = await client.query(`SELECT party.id, party.client_id AS "clientId", party.role,
+        party.valid_from AS "validFrom", party.valid_until AS "validUntil",
+        c.first_name AS "firstName", c.last_name AS "lastName"
+      FROM customer_account_parties party
+      JOIN clients c ON c.tenant_id=party.tenant_id AND c.id=party.client_id
+      WHERE party.tenant_id=$1 AND party.account_id=$2 ORDER BY party.valid_from`, [auth.tenantId, account.id]);
+    const events = await client.query(`SELECT e.id, e.event_type AS "eventType", e.previous_status AS "previousStatus",
+        e.new_status AS "newStatus", e.previous_restriction AS "previousRestriction", e.new_restriction AS "newRestriction",
+        e.reason, e.created_at AS "createdAt", e.actor_id AS "actorId", u.name AS "actorName"
+      FROM customer_account_status_events e
+      LEFT JOIN users u ON u.id=e.actor_id
+      WHERE e.tenant_id=$1 AND e.account_id=$2 ORDER BY e.created_at, e.id`, [auth.tenantId, account.id]);
+    const context = await decisionContext(client, auth.tenantId, [account.id], auth.userId);
+    return { ...presentAccount(account, auth, context), parties: parties.rows, events: events.rows };
+  });
+}
+
+export async function clientAccounts(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const owner = await client.query('SELECT id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
+    if (!owner.rowCount) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    const rows = await client.query(`SELECT ${accountColumns} ${accountJoins}
+        WHERE a.tenant_id=$1 AND holder.client_id=$2 ORDER BY a.requested_at DESC`, [auth.tenantId, owner.rows[0].id]);
+    const context = await decisionContext(client, auth.tenantId, rows.rows.map(row => row.id), auth.userId);
+    return { items: rows.rows.map(row => presentAccount(row, auth, context)), monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+  });
+}
+
+/**
+ * Cuentas propias (161): solo las de clientes vinculados al usuario con un
+ * vínculo CONFIRMED por otra persona. Solo lectura, sin accounts.view, sin
+ * capacidades ni parámetros del navegador que definan la titularidad.
+ */
+export async function myAccounts(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, client => companyWideRead(client, async () => {
+    const rows = await client.query(`SELECT a.id, a.account_number AS "accountNumber", a.status, a.restriction, a.currency,
+        a.activated_at AS "activatedAt", a.requested_at AS "requestedAt", v.name AS "productName", t.family,
+        b.name AS "branchName"
+      FROM customer_accounts a
+      JOIN account_product_versions v ON v.tenant_id=a.tenant_id AND v.id=a.product_version_id
+      JOIN account_product_types t ON t.code=a.product_type
+      JOIN branches b ON b.tenant_id=a.tenant_id AND b.id=a.branch_id
+     WHERE a.tenant_id=$1 AND EXISTS (
+       SELECT 1 FROM customer_account_parties party
+         JOIN user_client_links link ON link.tenant_id=party.tenant_id AND link.client_id=party.client_id
+        WHERE party.tenant_id=a.tenant_id AND party.account_id=a.id AND party.valid_until IS NULL
+          AND link.user_id=$2 AND link.status='CONFIRMED')
+     ORDER BY a.requested_at DESC, a.id LIMIT 100`, [auth.tenantId, auth.userId]);
+    return { items: rows.rows.map(row => ({ ...row, ...NO_MONETARY_OPERATIONS })),
+      monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+  }));
+}
+
+/**
+ * Antes de una decisión sensible: declaración vigente y ausencia de conflicto.
+ * El bloqueo se audita en su propia transacción (la decisión no ocurre) y la
+ * guarda de la base lo vuelve a aplicar dentro de la transacción de la decisión.
+ * Sin excepción de OWNER.
+ */
+async function assertDecisionAllowed(req: Request, accountId: string, decision: string) {
+  const auth = authOf(req);
+  const outcome = await repository.withTenant(auth.tenantId, async client => {
+    const context = await decisionContext(client, auth.tenantId, [accountId], auth.userId);
+    if (!context.declarationCurrent) return 'DECLARATION' as const;
+    if (context.conflicted.has(accountId)) {
+      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_CONFLICT_BLOCKED', 'customer-account', accountId, { decision });
+      return 'CONFLICT' as const;
+    }
+    return null;
+  });
+  if (outcome === 'DECLARATION') {
+    fail(409, 'CONFLICT_DECLARATION_REQUIRED', 'Registra o actualiza tu declaración de conflictos de interés antes de decidir sobre cuentas.');
+  }
+  if (outcome === 'CONFLICT') {
+    fail(403, 'ACCOUNT_CONFLICT_OF_INTEREST', 'Tienes una relación con el titular de esta cuenta: la decisión corresponde a otra persona.');
+  }
+}
+
+async function event(client: PoolClient, tenantId: string, accountId: string, type: string, previous: { status: string | null; restriction: string | null },
+  next: { status: string; restriction: string }, actorId: string, reason: string | null) {
+  await client.query(`INSERT INTO customer_account_status_events(tenant_id,account_id,event_type,previous_status,new_status,
+      previous_restriction,new_restriction,actor_id,reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+  [tenantId, accountId, type, previous.status, next.status, previous.restriction, next.restriction, actorId, reason]);
+}
+
+interface HolderVersion {
+  requires_affiliation: boolean;
+  affiliation_type: string | null;
+  min_due_diligence_level: DueDiligenceLevel | null;
+  requires_identity_document: boolean;
+}
+
+/** Requisitos del titular según la versión del producto; mismos al solicitar y al aprobar. */
+async function assertHolderRequirements(client: PoolClient, tenantId: string, clientId: string, version: HolderVersion, today: string) {
+  const holder = await client.query<{ approval_status: string; is_archived: boolean; is_anonymized: boolean }>(
+    'SELECT approval_status::text, is_archived, is_anonymized FROM clients WHERE tenant_id=$1 AND id=$2', [tenantId, clientId]);
+  const row = holder.rows[0];
+  if (!row) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+  if (row.approval_status !== 'APPROVED' || row.is_archived || row.is_anonymized) {
+    fail(422, 'ACCOUNT_HOLDER_NOT_ELIGIBLE', 'El titular debe ser un cliente aprobado y vigente.');
+  }
+  if (version.requires_affiliation) {
+    const affiliation = await client.query(`SELECT 1 FROM party_affiliations WHERE tenant_id=$1 AND client_id=$2
+        AND affiliation_type=$3 AND status='ACTIVE'`, [tenantId, clientId, version.affiliation_type]);
+    if (!affiliation.rowCount) fail(422, 'ACCOUNT_AFFILIATION_REQUIRED', 'El producto exige una afiliación vigente del cliente.');
+  }
+  if (version.requires_identity_document) {
+    const document = await client.query(`SELECT 1 FROM client_identity_documents WHERE tenant_id=$1 AND client_id=$2
+        AND is_active AND (expires_on IS NULL OR expires_on >= $3::date)`, [tenantId, clientId, today]);
+    if (!document.rowCount) fail(422, 'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED', 'El producto exige un documento de identidad vigente del cliente.');
+  }
+  if (version.min_due_diligence_level) {
+    const profile = await client.query<{ level: DueDiligenceLevel; decision: string | null; next_review_on: string }>(
+      `SELECT p.due_diligence_level AS level, r.decision, p.next_review_on::text AS next_review_on
+         FROM client_compliance_profiles p
+         LEFT JOIN client_compliance_reviews r ON r.tenant_id=p.tenant_id AND r.profile_id=p.id
+        WHERE p.tenant_id=$1 AND p.client_id=$2 ORDER BY p.version DESC LIMIT 1`, [tenantId, clientId]);
+    const current = profile.rows[0];
+    if (!current || current.decision !== 'APPROVED' || current.next_review_on < today
+        || !diligenceSatisfies(current.level, version.min_due_diligence_level)) {
+      fail(422, 'ACCOUNT_COMPLIANCE_REQUIRED',
+        'El cliente necesita un perfil de cumplimiento revisado, vigente y con el nivel de debida diligencia que exige el producto.');
+    }
+  }
+}
+
+export async function requestAccount(req: Request) {
+  const auth = authOf(req), data = accountRequestSchema.parse(req.body);
+  const fingerprint = requestFingerprint({ productId: data.productId, clientId: data.clientId, reason: data.reason, actorId: auth.userId });
+  const outcome = await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))',
+      [`customer-account-request:${auth.tenantId}:${data.idempotencyKey}`]);
+    const previous = await client.query<{ id: string; request_fingerprint: string }>(
+      'SELECT id, request_fingerprint FROM customer_accounts WHERE tenant_id=$1 AND idempotency_key=$2',
+      [auth.tenantId, data.idempotencyKey]);
+    if (previous.rows[0]) {
+      if (previous.rows[0].request_fingerprint !== fingerprint) {
+        fail(409, 'IDEMPOTENCY_CONFLICT', 'Esta clave ya se usó para otra solicitud de apertura.');
+      }
+      return { id: previous.rows[0].id, replayed: true };
+    }
+    const productResult = await client.query<HolderVersion & { status: string; product_type: ProductType;
+      version_id: string; requires_opening_approval: boolean; max_accounts_per_client: number | null; currency: string }>(
+      `SELECT p.status, p.product_type, v.id AS version_id, v.currency, v.requires_affiliation, v.affiliation_type,
+              v.min_due_diligence_level, v.requires_identity_document, v.requires_opening_approval, v.max_accounts_per_client
+         FROM account_products p
+         JOIN account_product_versions v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.version=p.current_version
+        WHERE p.tenant_id=$1 AND p.id=$2 FOR SHARE OF p`, [auth.tenantId, data.productId]);
+    const product = productResult.rows[0];
+    if (!product) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
+    if (product.status !== 'ACTIVE') fail(409, 'ACCOUNT_PRODUCT_INACTIVE', 'El producto no admite nuevas aperturas.');
+    await assertTypeOpenable(client, auth.tenantId, product.product_type);
+    const today = await tenantToday(client, auth.tenantId);
+    const holder = await client.query<{ servicing_branch_id: string }>(
+      'SELECT servicing_branch_id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, data.clientId]);
+    if (!holder.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    await assertHolderRequirements(client, auth.tenantId, data.clientId, product, today);
+    if (product.max_accounts_per_client !== null) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))',
+        [`customer-account-holder:${auth.tenantId}:${data.clientId}:${data.productId}`]);
+      const count = await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_accounts a
+          JOIN customer_account_parties holder ON holder.tenant_id=a.tenant_id AND holder.account_id=a.id
+           AND holder.role='PRIMARY_HOLDER' AND holder.valid_until IS NULL
+         WHERE a.tenant_id=$1 AND a.product_id=$2 AND holder.client_id=$3 AND a.status NOT IN ('REJECTED','CLOSED')`,
+      [auth.tenantId, data.productId, data.clientId]);
+      if (count.rows[0]!.total >= product.max_accounts_per_client) {
+        fail(409, 'ACCOUNT_LIMIT_PER_CLIENT', 'El cliente alcanzó el número máximo de cuentas de este producto.');
+      }
+    }
+    const inserted = await client.query<{ id: string }>(`INSERT INTO customer_accounts(tenant_id,product_id,product_version_id,
+        product_type,currency,branch_id,requested_by,request_reason,idempotency_key,request_fingerprint)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+    [auth.tenantId, data.productId, product.version_id, product.product_type, product.currency,
+      holder.rows[0].servicing_branch_id, auth.userId, data.reason, data.idempotencyKey, fingerprint]);
+    const accountId = inserted.rows[0]!.id;
+    await client.query(`INSERT INTO customer_account_parties(tenant_id,account_id,client_id,role,created_by)
+      VALUES($1,$2,$3,'PRIMARY_HOLDER',$4)`, [auth.tenantId, accountId, data.clientId, auth.userId]);
+    await event(client, auth.tenantId, accountId, 'REQUESTED', { status: null, restriction: null },
+      { status: 'PENDING_APPROVAL', restriction: 'NONE' }, auth.userId, data.reason);
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_OPENING_REQUESTED', 'customer-account', accountId,
+      { productId: data.productId, clientId: data.clientId, servicingBranchId: holder.rows[0].servicing_branch_id });
+    if (!product.requires_opening_approval) {
+      await activate(client, auth.tenantId, accountId, auth.userId, 'Apertura sin aprobación independiente según el producto.', today);
+    }
+    return { id: accountId, replayed: false };
+  });
+  const detail = await accountDetail(Object.assign(Object.create(req), { params: { accountId: outcome.id } }) as Request);
+  return { status: outcome.replayed ? 200 : 201, body: { ...detail, idempotentReplay: outcome.replayed } };
+}
+
+interface LockedAccount {
+  id: string; status: string; restriction: string; version: number; requested_by: string;
+  product_type: ProductType; product_version_id: string; requires_opening_approval: boolean;
+}
+
+async function lockAccount(client: PoolClient, tenantId: string, accountId: string, version?: number) {
+  const result = await client.query<LockedAccount>(`SELECT a.id, a.status, a.restriction, a.version, a.requested_by,
+      a.product_type, a.product_version_id, v.requires_opening_approval
+    FROM customer_accounts a JOIN account_product_versions v ON v.tenant_id=a.tenant_id AND v.id=a.product_version_id
+    WHERE a.tenant_id=$1 AND a.id=$2 FOR UPDATE OF a`, [tenantId, accountId]);
+  const account = result.rows[0];
+  if (!account) fail(404, 'ACCOUNT_NOT_FOUND', 'Cuenta no encontrada.');
+  if (version !== undefined && account.version !== version) {
+    fail(409, 'ACCOUNT_VERSION_CONFLICT', 'La cuenta cambió mientras la revisabas. Actualiza y vuelve a intentarlo.');
+  }
+  return account;
+}
+
+async function activate(client: PoolClient, tenantId: string, accountId: string, actorId: string, reason: string, today: string) {
+  const account = await lockAccount(client, tenantId, accountId);
+  const module = PRODUCT_TYPE_NUMBERING[account.product_type];
+  const allocated = await withCommercialNumber(client, tenantId, module, today, async number => {
+    await client.query(`UPDATE customer_accounts SET status='ACTIVE', account_number=$3, decided_by=$4, decided_at=now(),
+        decision_reason=$5, activated_at=now(), version=version+1, updated_at=now()
+      WHERE tenant_id=$1 AND id=$2`, [tenantId, accountId, number, actorId, reason]);
+    return number;
+  });
+  await event(client, tenantId, accountId, 'APPROVED', { status: 'PENDING_APPROVAL', restriction: 'NONE' },
+    { status: 'ACTIVE', restriction: 'NONE' }, actorId, reason);
+  await audit(client, tenantId, actorId, 'ACCOUNT_OPENING_APPROVED', 'customer-account', accountId,
+    { accountNumber: allocated.number, numberingModule: module });
+  return allocated.number;
+}
+
+async function decide(req: Request, approve: boolean) {
+  const auth = authOf(req), data = accountDecisionSchema.parse(req.body);
+  const accountId = String(req.params.accountId);
+  await assertDecisionAllowed(req, accountId, approve ? 'APPROVE' : 'REJECT');
+  await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const account = await lockAccount(client, auth.tenantId, accountId, data.version);
+    if (account.status !== 'PENDING_APPROVAL') fail(409, 'ACCOUNT_NOT_PENDING', 'La solicitud ya fue decidida.');
+    // Nadie decide su propia solicitud cuando el producto exige aprobación
+    // independiente, tampoco el propietario.
+    if (account.requires_opening_approval && account.requested_by === auth.userId) {
+      fail(403, 'ACCOUNT_SELF_APPROVAL_FORBIDDEN', 'No puedes decidir una apertura que solicitaste tú.');
+    }
+    if (approve) {
+      const type = await productType(client, account.product_type);
+      if (!type?.isAvailable || !await classAuthorized(client, auth.tenantId, type.regulatoryClass)) {
+        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La autorización legal de esta clase de producto no está vigente.');
+      }
+      const version = await client.query<HolderVersion>(`SELECT requires_affiliation, affiliation_type, min_due_diligence_level,
+          requires_identity_document FROM account_product_versions WHERE tenant_id=$1 AND id=$2`,
+      [auth.tenantId, account.product_version_id]);
+      const holder = await client.query<{ client_id: string }>(`SELECT client_id FROM customer_account_parties
+          WHERE tenant_id=$1 AND account_id=$2 AND role='PRIMARY_HOLDER' AND valid_until IS NULL`, [auth.tenantId, accountId]);
+      const today = await tenantToday(client, auth.tenantId);
+      await assertHolderRequirements(client, auth.tenantId, holder.rows[0]!.client_id, version.rows[0]!, today);
+      await activate(client, auth.tenantId, accountId, auth.userId, data.reason, today);
+    } else {
+      await client.query(`UPDATE customer_accounts SET status='REJECTED', decided_by=$3, decided_at=now(), decision_reason=$4,
+          version=version+1, updated_at=now() WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, accountId, auth.userId, data.reason]);
+      await event(client, auth.tenantId, accountId, 'REJECTED', { status: 'PENDING_APPROVAL', restriction: 'NONE' },
+        { status: 'REJECTED', restriction: 'NONE' }, auth.userId, data.reason);
+      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_OPENING_REJECTED', 'customer-account', accountId, { reason: data.reason });
+    }
+  });
+  return accountDetail(req);
+}
+
+export const approveAccount = (req: Request) => decide(req, true);
+export const rejectAccount = (req: Request) => decide(req, false);
+
+type Transition = 'SUSPEND' | 'REACTIVATE' | 'CLOSE';
+const TRANSITIONS: Record<Transition, { from: string[]; to: string; event: string; action: string }> = {
+  SUSPEND: { from: ['ACTIVE'], to: 'SUSPENDED', event: 'SUSPENDED', action: 'ACCOUNT_SUSPENDED' },
+  REACTIVATE: { from: ['SUSPENDED'], to: 'ACTIVE', event: 'REACTIVATED', action: 'ACCOUNT_REACTIVATED' },
+  CLOSE: { from: ['ACTIVE', 'SUSPENDED'], to: 'CLOSED', event: 'CLOSED', action: 'ACCOUNT_CLOSED' }
+};
+
+async function transition(req: Request, kind: Transition) {
+  const auth = authOf(req), data = accountDecisionSchema.parse(req.body), spec = TRANSITIONS[kind];
+  const accountId = String(req.params.accountId);
+  await assertDecisionAllowed(req, accountId, kind);
+  await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const account = await lockAccount(client, auth.tenantId, accountId, data.version);
+    if (!spec.from.includes(account.status)) {
+      fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'La cuenta no admite ese cambio de estado.');
+    }
+    // Fase 1: sin motor de movimientos el saldo es cero por construcción, así
+    // que el cierre no necesita liquidar fondos.
+    await client.query(`UPDATE customer_accounts SET status=$3::varchar, version=version+1, updated_at=now(),
+        closed_by=CASE WHEN $3::varchar='CLOSED' THEN $4::uuid ELSE closed_by END,
+        closed_at=CASE WHEN $3::varchar='CLOSED' THEN now() ELSE closed_at END,
+        close_reason=CASE WHEN $3::varchar='CLOSED' THEN $5 ELSE close_reason END
+      WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, accountId, spec.to, auth.userId, data.reason]);
+    await event(client, auth.tenantId, accountId, spec.event, { status: account.status, restriction: account.restriction },
+      { status: spec.to, restriction: account.restriction }, auth.userId, data.reason);
+    await audit(client, auth.tenantId, auth.userId, spec.action, 'customer-account', accountId,
+      { previousStatus: account.status, newStatus: spec.to, reason: data.reason });
+  });
+  return accountDetail(req);
+}
+
+export const suspendAccount = (req: Request) => transition(req, 'SUSPEND');
+export const reactivateAccount = (req: Request) => transition(req, 'REACTIVATE');
+export const closeAccount = (req: Request) => transition(req, 'CLOSE');
+
+export async function restrictAccount(req: Request) {
+  const auth = authOf(req), data = accountRestrictionSchema.parse(req.body);
+  const accountId = String(req.params.accountId);
+  await assertDecisionAllowed(req, accountId, 'RESTRICT');
+  await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const account = await lockAccount(client, auth.tenantId, accountId, data.version);
+    if (!['ACTIVE', 'SUSPENDED'].includes(account.status)) {
+      fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'Solo una cuenta activa o suspendida admite restricciones.');
+    }
+    if (account.restriction === data.restriction) fail(409, 'ACCOUNT_RESTRICTION_UNCHANGED', 'La cuenta ya tiene esa restricción.');
+    await client.query('UPDATE customer_accounts SET restriction=$3, version=version+1, updated_at=now() WHERE tenant_id=$1 AND id=$2',
+      [auth.tenantId, accountId, data.restriction]);
+    await event(client, auth.tenantId, accountId, 'RESTRICTED', { status: account.status, restriction: account.restriction },
+      { status: account.status, restriction: data.restriction }, auth.userId, data.reason);
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_RESTRICTION_CHANGED', 'customer-account', accountId,
+      { previousRestriction: account.restriction, newRestriction: data.restriction, reason: data.reason });
+  });
+  return accountDetail(req);
+}
+
+// --- Afiliaciones opcionales ------------------------------------------------------
+
+const affiliationColumns = `id, client_id AS "clientId", affiliation_type AS "affiliationType",
+  member_reference AS "memberReference", status, started_on::text AS "startedOn", ended_on::text AS "endedOn",
+  ended_reason AS "endedReason", created_at AS "createdAt", ended_at AS "endedAt"`;
+
+export async function clientAffiliations(req: Request) {
+  const auth = authOf(req);
+  return repository.withTenant(auth.tenantId, async client => {
+    const owner = await client.query('SELECT id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
+    if (!owner.rowCount) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    const rows = await client.query(`SELECT ${affiliationColumns} FROM party_affiliations
+        WHERE tenant_id=$1 AND client_id=$2 ORDER BY started_on DESC, created_at DESC`, [auth.tenantId, owner.rows[0].id]);
+    return { items: rows.rows };
+  });
+}
+
+export async function createAffiliation(req: Request) {
+  const auth = authOf(req), data = affiliationSchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const owner = await client.query<{ id: string; is_anonymized: boolean }>(
+      'SELECT id, is_anonymized FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
+    if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    if (owner.rows[0].is_anonymized) fail(422, 'ACCOUNT_HOLDER_NOT_ELIGIBLE', 'Un cliente anonimizado no puede afiliarse.');
+    await client.query('SAVEPOINT party_affiliation');
+    try {
+      const inserted = await client.query(`INSERT INTO party_affiliations(tenant_id,client_id,affiliation_type,member_reference,
+          started_on,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING ${affiliationColumns}`,
+      [auth.tenantId, owner.rows[0].id, data.affiliationType, data.memberReference, data.startedOn, auth.userId]);
+      await client.query('RELEASE SAVEPOINT party_affiliation');
+      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_AFFILIATION_CREATED', 'party-affiliation', inserted.rows[0].id,
+        { clientId: owner.rows[0].id, affiliationType: data.affiliationType });
+      return inserted.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK TO SAVEPOINT party_affiliation');
+      if ((error as { code?: string }).code === '23505') fail(409, 'ACCOUNT_AFFILIATION_ACTIVE', 'El cliente ya tiene una afiliación vigente de ese tipo.');
+      throw error;
+    }
+  });
+}
+
+export async function endAffiliation(req: Request) {
+  const auth = authOf(req), data = affiliationEndSchema.parse(req.body);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const updated = await client.query(`UPDATE party_affiliations SET status='ENDED', ended_on=$4, ended_reason=$5,
+        ended_by=$6, ended_at=now()
+      WHERE tenant_id=$1 AND client_id=$2 AND id=$3 AND status='ACTIVE' RETURNING ${affiliationColumns}`,
+    [auth.tenantId, String(req.params.clientId), String(req.params.affiliationId), data.endedOn, data.reason, auth.userId]);
+    if (!updated.rows[0]) fail(404, 'ACCOUNT_AFFILIATION_NOT_FOUND', 'Afiliación vigente no encontrada.');
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_AFFILIATION_ENDED', 'party-affiliation', updated.rows[0].id,
+      { clientId: req.params.clientId, reason: data.reason });
+    return updated.rows[0];
+  });
+}

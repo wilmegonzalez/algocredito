@@ -63,4 +63,14 @@ describe('Numeraciones y secuencias',()=>{
     expect(api.save).toHaveBeenCalledWith({module:'CASH_INCOME',template:'ING-{YYYY}-{SEQ:6}',reset:'YEARLY',revision:0});
     expect(p.data!.items[2].template).toBe('EG-{SEQ:6}');
   });
+  it('cuentas de clientes: cada familia tiene su serie y sus ejemplos propios',async()=>{
+    const data=catalog();
+    data.items.push({module:'ACCOUNT_SAVINGS',label:'Cuentas de ahorro (AHO)',template:'AHO-{YYYY}-{SEQ:6}',reset:'YEARLY',revision:0,maxLength:32,nextNumber:'AHO-2026-000001'});
+    data.items.push({module:'ACCOUNT_CURRENT',label:'Cuentas corrientes (CTE)',template:'CTE-{SEQ:8}',reset:'NONE',revision:0,maxLength:32,nextNumber:'CTE-00000001'});
+    api.list.and.returnValue(of(data));const f=mount(),p=f.componentInstance;
+    expect(f.nativeElement.textContent).toContain('AHO-2026-000001');expect(f.nativeElement.textContent).toContain('CTE-00000001');
+    await p.edit(p.data!.items[1]);expect(p.examples.every(s=>s.startsWith('AHO-'))).toBeTrue();
+    await p.edit(p.data!.items[2]);expect(p.examples.every(s=>s.startsWith('CTE-'))).toBeTrue();
+    expect(p.moduleIcons.ACCOUNT_SAVINGS).toBeDefined();
+  });
 });

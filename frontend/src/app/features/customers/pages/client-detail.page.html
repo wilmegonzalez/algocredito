@@ -103,6 +103,13 @@
             <strong>Ubicaciones</strong><small>Direcciones y evidencias GPS</small>
           </button>
         }
+        @if (canViewAccounts) {
+          <button type="button" role="tab" id="client-tab-accounts" aria-controls="client-panel-accounts"
+            data-workspace-section="accounts" [attr.aria-selected]="tab === 'accounts'"
+            [class.active]="tab === 'accounts'" (click)="tab = 'accounts'">
+            <strong>Cuentas y cumplimiento</strong><small>Cuentas, afiliaciones y debida diligencia</small>
+          </button>
+        }
         <button type="button" role="tab" id="client-tab-approval" aria-controls="client-panel-approval"
           data-workspace-section="approval" [attr.aria-selected]="tab === 'approval'"
           [class.active]="tab === 'approval'" (click)="tab = 'approval'">
@@ -152,6 +159,11 @@
         </section>
       }
 
+      @if (canViewAccounts && tab === 'accounts') {
+        <div role="tabpanel" id="client-panel-accounts" aria-labelledby="client-tab-accounts">
+          <app-client-accounts-panel [clientId]="client.id" [clientApproved]="client.approvalStatus === 'APPROVED' && !client.isArchived" />
+        </div>
+      }
       @if (canViewLoans && tab === 'loans') {
         <section class="surface" role="tabpanel" id="client-panel-loans" aria-labelledby="client-tab-loans">
           <div class="surface-header">

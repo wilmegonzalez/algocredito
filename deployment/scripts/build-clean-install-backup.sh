@@ -41,9 +41,13 @@ SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL:-}"
 # emite ningún comprobante fiscal. `accounting_retention_classes` (144) es el
 # catálogo de conservación contable (mínimo 10 años por clase de registro): sin
 # él las guardas de borrado no sabrían qué fecha ni qué plazo aplicar.
+# `account_regulatory_classes` y `account_product_types` (160) son los
+# catálogos de plataforma de Cuentas de Clientes (clases regulatorias y tipos
+# técnicos): sin ellos ninguna empresa podría configurar un producto.
 KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings
   accounting_chart_templates accounting_chart_template_accounts
-  accounting_chart_template_roles fiscal_document_types accounting_retention_classes)
+  accounting_chart_template_roles fiscal_document_types accounting_retention_classes
+  account_regulatory_classes account_product_types)
 
 log() { printf '[clean-install] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -345,8 +349,12 @@ CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq \
      (SELECT CASE WHEN to_regclass('public.fiscal_document_types') IS NULL THEN -1
              ELSE pg_temp.optional_count('fiscal_document_types') END),
      (SELECT CASE WHEN to_regclass('public.accounting_retention_classes') IS NULL THEN -1
-             ELSE pg_temp.optional_count('accounting_retention_classes') END)")"
-IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes <<< "$CATALOGS"
+             ELSE pg_temp.optional_count('accounting_retention_classes') END),
+     (SELECT CASE WHEN to_regclass('public.account_product_types') IS NULL THEN -1
+             ELSE pg_temp.optional_count('account_product_types') END),
+     (SELECT CASE WHEN to_regclass('public.account_regulatory_classes') IS NULL THEN -1
+             ELSE pg_temp.optional_count('account_regulatory_classes') END)")"
+IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes account_types account_classes <<< "$CATALOGS"
 [[ "$denominations" -gt 0 ]] \
   || fail "El baseline no trae denominaciones: el módulo de caja nacería inoperable."
 # -1: esquema anterior a la 138, sin plantillas que conservar.
@@ -361,6 +369,11 @@ IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templ
 # -1: esquema anterior a la 144, sin catálogo de conservación que conservar.
 [[ "$retention_classes" == -1 || "$retention_classes" -gt 0 ]] \
   || fail "El baseline no trae el catálogo de conservación contable: las guardas de borrado quedarían sin plazo."
+# -1: esquema anterior a la 160, sin catálogos de Cuentas de Clientes.
+[[ "$account_types" == -1 || "$account_types" -gt 0 ]] \
+  || fail "El baseline no trae los tipos de producto de Cuentas de Clientes."
+[[ "$account_classes" == -1 || "$account_classes" -gt 0 ]] \
+  || fail "El baseline no trae las clases regulatorias de Cuentas de Clientes."
 [[ "$mappings" -gt 0 ]] \
   || fail "El baseline no trae mapeos de planes: el catálogo comercial saldría vacío."
 # Y lo contrario: nada que finja una sincronización que nunca ocurrió.

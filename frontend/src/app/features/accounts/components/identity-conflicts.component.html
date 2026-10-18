@@ -1,0 +1,80 @@
+@if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+<section class="surface" aria-labelledby="links-title" data-testid="identity-links">
+  <div class="surface-header">
+    <div><h2 id="links-title">Vínculos entre usuarios y clientes</h2>
+      <p>Coincidencias de documento, relaciones declaradas y vínculos registrados. Una coincidencia pendiente bloquea las decisiones sensibles de esa persona sobre el cliente.</p></div>
+    <select [(ngModel)]="status" (ngModelChange)="load()" aria-label="Estado del vínculo" data-testid="links-status">
+      <option value="PENDING">Pendientes</option>
+      <option value="CONFIRMED">Confirmados</option>
+      <option value="DISMISSED">Descartados</option>
+      <option value="ENDED">Terminados</option>
+      <option value="">Todos</option>
+    </select>
+  </div>
+  @if (links.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Usuario</th><th>Cliente</th><th>Origen</th><th>Estado</th><th class="row-actions">Resolución</th></tr></thead>
+        <tbody>
+          @for (link of links; track link.id) {
+            <tr data-testid="identity-link-row">
+              <td>{{ link.userName }}</td>
+              <td>{{ link.clientFirstName }} {{ link.clientLastName }}
+                <small>{{ link.documentType }} {{ link.documentNumber }}@if (link.accountsAsParty) { · {{ link.accountsAsParty }} cuenta(s) }</small></td>
+              <td>{{ basisLabels[link.basis] }}<small>{{ link.detectedAt | date:'dd/MM/yyyy' }}</small></td>
+              <td><app-status-badge [label]="statusLabels[link.status]" [tone]="tone(link.status)" />
+                @if (link.resolvedByName) { <small>{{ link.resolvedByName }} · {{ link.resolutionReason }}</small> }</td>
+              <td class="row-actions">
+                @if (link.canResolve) {
+                  @if (link.status === 'PENDING') {
+                    <button type="button" class="button primary small" [disabled]="busy" (click)="resolve(link, 'CONFIRMED')" data-testid="link-confirm">Confirmar</button>
+                    @if (canDismiss(link)) { <button type="button" class="button secondary small" [disabled]="busy" (click)="resolve(link, 'DISMISSED')" data-testid="link-dismiss">Descartar</button> }
+                  }
+                  @if (link.status === 'CONFIRMED') {
+                    <button type="button" class="button danger ghost small" [disabled]="busy" (click)="resolve(link, 'ENDED')">Terminar</button>
+                  }
+                } @else if (link.status === 'PENDING' || link.status === 'CONFIRMED') {
+                  <small class="muted">Debe resolverlo otra persona</small>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { <p class="empty">No hay vínculos en este estado.</p> }
+</section>
+
+<section class="surface" aria-labelledby="declarations-title" data-testid="declarations-review">
+  <div class="surface-header"><div><h2 id="declarations-title">Declaraciones de conflictos</h2>
+    <p>Última declaración de cada persona. Nadie revisa la suya.</p></div></div>
+  @if (declarations.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Persona</th><th>Declaración</th><th>Vigencia</th><th>Revisión</th><th class="row-actions">Acción</th></tr></thead>
+        <tbody>
+          @for (item of declarations; track item.id) {
+            <tr>
+              <td>{{ item.userName }}<small>Versión {{ item.version }}</small></td>
+              <td>{{ item.statement === 'NO_RELEVANT_RELATIONSHIPS' ? 'Sin relaciones relevantes' : 'Con relaciones' }}
+                @if (item.relations?.length) {
+                  <small>@for (relation of item.relations; track $index) { {{ relationshipLabels[relation.relationship] }}@if (!$last) {, } }</small>
+                }</td>
+              <td><app-status-badge [label]="item.isCurrent ? 'Vigente' : 'Vencida'" [tone]="item.isCurrent ? 'POSITIVE' : 'WARNING'" />
+                <small>Hasta {{ item.validUntil }}</small></td>
+              <td>{{ item.reviewDecision ? (item.reviewDecision === 'ACCEPTED' ? 'Aceptada' : 'Devuelta') : 'Pendiente' }}
+                @if (item.reviewedByName) { <small>{{ item.reviewedByName }}</small> }</td>
+              <td class="row-actions">
+                @if (item.canReview) {
+                  <button type="button" class="button primary small" [disabled]="busy" (click)="review(item, 'ACCEPTED')">Aceptar</button>
+                  <button type="button" class="button danger ghost small" [disabled]="busy" (click)="review(item, 'RETURNED')">Devolver</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { <p class="empty">Todavía no hay declaraciones.</p> }
+</section>

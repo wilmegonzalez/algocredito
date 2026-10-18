@@ -1,5 +1,80 @@
 # Testing — validación proporcional
 
+## Seguridad de Cuentas de Clientes161 — 2026-10-18
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-160-161-customer-accounts-security.test.sh
+bash deployment/tests/upgrade-159-160-customer-accounts.test.sh
+NUMBERING_HISTORY_SOURCE=160 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`regulatory-authorization.test.ts` (9): JSON canónico, firma Ed25519 válida,
+alterada, clave desconocida/fuera de ventana/revocada, documento revocado, vigencia
+>13 meses y caché por todos los campos. `postgres-customer-accounts-security.test.ts`
+(13): registro160 retirado, fila forjada sin firma válida, rechazos de importación
+(instalación, tenant, identidad legal, secuencia, reimportación, vencido), rotación y
+revocación, declaración obligatoria, coincidencia documental, descarte por otra
+persona, relación declarada, OWNER sin excepción, `/me/accounts`, perfil de
+cumplimiento y aislamiento. La suite160 se adaptó a autorizaciones firmadas con un
+firmador solo de pruebas (`test/helpers/regulatory-signing.ts`); ninguna clave
+privada se guarda. El harness160→161 conserva 2 RED con los privilegios de HEAD
+(runtime con EXECUTE/INSERT) y 6 PASS: migrador, runtime sin escritores, rol
+regulatorio mínimo, CLI oficial de extremo a extremo, aislamiento y repetición.
+El E2E crea `onboarding_regulatory`, firma con una clave efímera y declara en la UI;
+espera la ventana del límite de API cuando queda poco presupuesto.
+
+Resultados 2026-10-18: PostgreSQL completo1129/1129, 0 FAIL/0 SKIP (P0 y P0-4
+incluidos); backend1047 PASS/0 FAIL/203 SKIP condicionales; frontend tipos,
+arquitectura, entitlements y build PASS, pruebas1381/1382: único FAIL
+`employee-form-dialog` por trabajo paralelo previo de Empleados (validación de
+salario), ajeno a esta fase y no modificado. Specs nuevas de cuentas10 PASS.
+E2E Cuentas Chromium3/WebKit1 y Numeraciones Chromium3/WebKit1 PASS. Primeras
+corridas E2E móviles FAIL por 429 del límite de API (sin elevarlo); se corrigió el
+spec con navegación SPA y espera de ventana. Primera batería de migraciones:
+backup-restore-runtime FAIL (verify161 comprobaba EXECUTE de PUBLIC antes de que
+restore reaplique privilegios); corregido con autorización expresa y repetida toda
+la batería. deployment-contract dentro del directorio candidato falló solo porque
+sus archivos eran enlaces simbólicos; se ejecutó en el repositorio real.
+
+## Cuentas de Clientes fase1 (160) — 2026-10-18
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-159-160-customer-accounts.test.sh
+NUMBERING_HISTORY_SOURCE=159 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts.test.ts` (18): catálogos, llave comercial, autorización
+legal y transiciones, tipos reservados, versiones, idempotencia, titular, afiliación,
+cumplimiento con revisión independiente, aprobación propia rechazada (incluido
+OWNER y en la base), 20 aprobaciones concurrentes sin duplicados, rollback sin
+consumo, número sellado, formato configurable, independencia de CJ/EG/PRE/REC,
+estados, límite por cliente, RLS/sucursal, ciclo de vida y retención. Usa el
+simulador de desarrollo solo para la llave comercial. `customer-accounts.test.ts`
+(8): permisos solo del propietario, llave comercial, numeración, esquemas, ausencia
+estática de rutas y escrituras monetarias, 403 en las 24 rutas. El E2E reutiliza
+el harness canónico con `ACCOUNTS_UI_E2E=1` y un aprobador sintético; afirma que no
+hay peticiones ni botones monetarios y que no hay desbordamiento horizontal.
+
+Resultados 2026-10-18: backend1038 PASS/0 FAIL/202 SKIP; frontend verify:full1372
+SUCCESS; E2E Cuentas Chromium3 y WebKit1, Numeraciones Chromium3 y WebKit1;
+upgrade159→160, historias153–159, baselines140–159→160, upgrade-001-current,
+migrate-empty, fresh-install, migration-matrix, deployment-contract (Jinja2 en venv
+temporal) y accounting-role-access (rg de VS Code en PATH temporal) PASS.
+Primera corrida: PostgreSQL completo1113 PASS/2 FAIL (repeat159 protegido asumía
+ledger159 en el baseline vigente) y backup-restore-runtime FAIL (verify160 no aceptaba
+`baseline_v160`). Corregidos con autorización expresa y repetida toda la batería:
+PostgreSQL completo1115/1115 0 FAIL/0 SKIP, backup-restore-runtime PASS,
+upgrade-158-159 14/14 con ledger real. Las corridas FAIL se conservan como evidencia.
+
 ## Concurrencia nativa del actualizador en Debian temporal — 2026-10-17
 
 `deployment/tests/native-updater-concurrency.test.sh` requiere Debian, usuario

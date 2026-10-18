@@ -205,7 +205,15 @@ const ENTITY_LABELS: Record<string, string> = {
   subscription: 'Suscripción',
   subscription_purchase_event: 'Evento de compra',
   subscription_purchase_intent: 'Intento de compra',
-  'tenant-email-settings': 'Configuración de correo'
+  'tenant-email-settings': 'Configuración de correo',
+  'customer-account': 'Cuenta de cliente',
+  'account-product': 'Producto de cuentas',
+  'account-terminology': 'Nomenclatura de cuentas',
+  'party-affiliation': 'Afiliación',
+  'client-compliance': 'Perfil de cumplimiento',
+  'identity-link': 'Vínculo usuario-cliente',
+  'conflict-declaration': 'Declaración de conflictos',
+  'account-authorization': 'Autorización regulatoria'
 };
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -581,7 +589,28 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   TENANT_SETUP_COMPLETED: 'Configuración inicial completada',
   USER_BRANCH_ASSIGNMENTS_CHANGED: 'Sucursales del usuario modificadas',
   USER_BRANCH_AUTO_ASSIGNED: 'Sucursal asignada automáticamente',
-  USER_SESSION_REVOKED_BY_OWNER: 'Sesión cerrada por el propietario'
+  USER_SESSION_REVOKED_BY_OWNER: 'Sesión cerrada por el propietario',
+  ACCOUNT_PRODUCT_CREATED: 'Producto de cuentas creado',
+  ACCOUNT_PRODUCT_VERSION_PUBLISHED: 'Versión de producto de cuentas publicada',
+  ACCOUNT_PRODUCT_STATUS_CHANGED: 'Estado de producto de cuentas modificado',
+  ACCOUNT_TERMINOLOGY_UPDATED: 'Nomenclatura de cuentas actualizada',
+  ACCOUNT_OPENING_REQUESTED: 'Apertura de cuenta solicitada',
+  ACCOUNT_OPENING_APPROVED: 'Apertura de cuenta aprobada',
+  ACCOUNT_OPENING_REJECTED: 'Apertura de cuenta rechazada',
+  ACCOUNT_SUSPENDED: 'Cuenta suspendida',
+  ACCOUNT_REACTIVATED: 'Cuenta reactivada',
+  ACCOUNT_CLOSED: 'Cuenta cerrada',
+  ACCOUNT_RESTRICTION_CHANGED: 'Restricción de cuenta modificada',
+  ACCOUNT_AFFILIATION_CREATED: 'Afiliación registrada',
+  ACCOUNT_AFFILIATION_ENDED: 'Afiliación finalizada',
+  CLIENT_COMPLIANCE_PROFILE_PREPARED: 'Perfil de cumplimiento preparado',
+  CLIENT_COMPLIANCE_PROFILE_REVIEWED: 'Perfil de cumplimiento revisado',
+  ACCOUNT_CONFLICT_BLOCKED: 'Decisión bloqueada por conflicto de interés',
+  CONFLICT_DECLARATION_SUBMITTED: 'Declaración de conflictos registrada',
+  CONFLICT_DECLARATION_REVIEWED: 'Declaración de conflictos revisada',
+  IDENTITY_LINK_CREATED: 'Vínculo usuario-cliente registrado',
+  IDENTITY_LINK_RESOLVED: 'Vínculo usuario-cliente resuelto',
+  PLATFORM_ACCOUNT_AUTHORIZATION_IMPORTED: 'Autorización regulatoria firmada importada'
 };
 
 const FIELD_LABELS: Record<string, string> = {

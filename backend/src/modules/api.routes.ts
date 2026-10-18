@@ -46,6 +46,8 @@ import { blockModulesOutsidePlan } from './subscriptions/plan-modules.middleware
 import { timelineRouter } from './timeline/timeline.routes.js';
 import { usersRouter } from './users/users.routes.js';
 import { workoutsRouter } from './workouts/workouts.routes.js';
+import { accountsRouter } from './accounts/accounts.routes.js';
+import { identityRouter } from './identity/identity.routes.js';
 import { resolveBranchContext } from './branches/branch-access.service.js';
 
 export const apiRouter = Router();
@@ -78,6 +80,8 @@ apiRouter.use(collectionGoalsRouter);
 apiRouter.use(contractsRouter);
 apiRouter.use(collectionsRouter);
 apiRouter.use(dashboardRouter);
+apiRouter.use(accountsRouter);
+apiRouter.use(identityRouter);
 apiRouter.use(customersRouter);
 apiRouter.use(documentsRouter);
 apiRouter.use(financialOperationsRouter);

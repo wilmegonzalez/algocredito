@@ -15,7 +15,10 @@ export const CLIENT_DEPENDENCY_LABELS = {
   paymentPromises: 'Tiene promesas de pago.',
   paymentAgreements: 'Tiene acuerdos de pago.',
   guarantors: 'Tiene garantes asociados.',
-  collateralAssets: 'Tiene bienes o garantías asociados.'
+  collateralAssets: 'Tiene bienes o garantías asociados.',
+  customerAccounts: 'Tiene cuentas de clientes o solicitudes de apertura.',
+  affiliations: 'Tiene afiliaciones registradas.',
+  complianceProfiles: 'Tiene perfiles de cumplimiento.'
 } as const;
 
 export type ClientDependencyKey = keyof typeof CLIENT_DEPENDENCY_LABELS;

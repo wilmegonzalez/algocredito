@@ -223,7 +223,18 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(159),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(161),
+  /**
+   * 161: conexión del rol de importación de autorizaciones regulatorias
+   * firmadas. Opcional: sin ella la ruta interna responde 503. Nunca el runtime.
+   */
+  REGULATORY_DATABASE_URL: z.string().url().optional(),
+  /**
+   * Almacén de claves públicas de prueba. Solo development/test: en producción
+   * las claves de confianza viajan dentro del release firmado y no se pueden
+   * reemplazar por configuración.
+   */
+  REGULATORY_TRUST_FILE: z.string().min(1).optional(),
 
   /*
    * Quién desarrolla el producto, dónde se pide ayuda y dónde están los
@@ -277,6 +288,12 @@ if (parsed.DEV_SUBSCRIPTION_SIMULATOR && (parsed.NODE_ENV === 'production'
     || parsed.SUBSCRIPTION_BILLING_AUTHORITY !== 'LOCAL'
     || deployment.deploymentMode !== 'CLOUD')) {
   throw new Error('DEV_SUBSCRIPTION_SIMULATOR solo está permitido en development/test CLOUD con authority LOCAL.');
+}
+if (parsed.REGULATORY_TRUST_FILE && !['development', 'test'].includes(parsed.NODE_ENV)) {
+  throw new Error('REGULATORY_TRUST_FILE solo está permitido en development/test.');
+}
+if (parsed.REGULATORY_DATABASE_URL && parsed.REGULATORY_DATABASE_URL === parsed.DATABASE_URL) {
+  throw new Error('REGULATORY_DATABASE_URL debe usar un rol distinto del runtime.');
 }
 if (parsed.SUBSCRIPTION_BILLING_AUTHORITY === 'ALGOBACK') {
   if (!parsed.ALGOBACK_BILLING_API_BASE_URL || !parsed.ALGOBACK_BILLING_API_KEY

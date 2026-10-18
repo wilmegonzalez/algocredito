@@ -40,6 +40,53 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   operaciones de caja CJ/EG (158) se integran; no se añaden secuencias de Mora ni se
   reconfiguran cálculos financieros.
 
+## Cuentas de Clientes (160)
+
+- Ninguna tabla de cuentas guarda saldo; la API declara 0.00 y `NOT_IMPLEMENTED`
+  hasta que exista un motor de movimientos con su propia autorización.
+- Catálogos de clases y tipos solo cambian por migración; un producto nunca
+  amplía su tipo; captación exige aprobación independiente de la apertura.
+- La autorización legal la escribía `account_authorization_record_160`; desde161
+  esa función queda retirada (lanza `ACCOUNT_AUTHORIZATION_UNSIGNED_RETIRED`) y sus
+  filas sin firma son solo evidencia: nunca habilitan una clase.
+- Quien solicita una apertura no la decide (incluido OWNER); quien prepara un
+  perfil de cumplimiento no lo revisa. Ambas reglas también en la base.
+- El número se asigna al activar, queda sellado y no se reutiliza; rechazo y
+  rollback no consumen número. Cuentas, eventos, versiones, perfiles y
+  autorizaciones no admiten DELETE/TRUNCATE.
+- La purga de auditoría conserva eventos de cuentas y cumplimiento.
+
+## Seguridad de Cuentas de Clientes (161)
+
+- Una clase regulada solo se habilita con un documento Ed25519 de la plataforma,
+  verificado por el backend en cada decisión con el almacén de claves públicas del
+  release. Una fila sin firma válida, alterada, revocada, de otra instalación,
+  tenant o identidad legal, con secuencia no continua o vencida no habilita.
+- La clave privada nunca está en el repositorio, frontend, paquetes, instalaciones
+  ON_PREMISES, bases de clientes ni configuración distribuida. No hay secreto
+  compartido para firmar. `REGULATORY_TRUST_FILE` solo en development/test.
+- Solo el rol regulatorio dedicado importa autorizaciones
+  (`account_authorization_import_161`); el runtime no tiene EXECUTE ni escritura
+  sobre `account_signed_authorizations` ni la identidad de instalación. El rol
+  regulatorio no es el runtime, no es superusuario ni BYPASSRLS y no comparte
+  membresía con él.
+- Vigencia máxima 13 meses; `legalValidUntil` anterior prevalece. Vencido,
+  revocado o inválido no habilita operaciones nuevas; la historia se conserva.
+- Coincidencia documental (empleado vinculado al usuario ↔ cliente, documento
+  normalizado) o vínculo PENDING/CONFIRMED bloquea al usuario aprobar, rechazar,
+  suspender, reactivar, restringir o cerrar cuentas de ese cliente y preparar o
+  revisar su perfil de cumplimiento, en PostgreSQL y en el servicio. Sin excepción
+  OWNER. Una declaración negativa no anula una coincidencia objetiva; solo otra
+  persona descarta una coincidencia documental (DISMISSED) con motivo y auditoría.
+- Quien aprueba o gestiona operaciones sensibles necesita una declaración de
+  conflictos vigente; declaraciones, relaciones, revisiones y eventos de vínculo
+  son append-only. Nadie resuelve un vínculo propio ni revisa su declaración.
+- `GET /me/accounts` deriva la titularidad de vínculos CONFIRMED del usuario de
+  sesión; nunca de parámetros del navegador. Sin capacidades administrativas ni
+  operaciones monetarias.
+- Límite: el administrador total del sistema operativo o de PostgreSQL en
+  ON_PREMISES puede alterar código o datos; la firma lo hace evidente.
+
 ## Identidad de cajeros y operaciones CJ/EG (158)
 
 - Código de cajero (quién), código de caja física (dónde), operación CJ/EG (qué) y

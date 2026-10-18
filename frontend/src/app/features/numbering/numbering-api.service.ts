@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/http/api-client';
 export interface NumberingFormat {
-  module: 'LOANS' | 'CONTRACTS' | 'RECEIPTS' | 'EMPLOYEES' | 'PAYROLL' | 'CASH_INCOME' | 'CASH_EGRESS'; label: string;
+  module: 'LOANS' | 'CONTRACTS' | 'RECEIPTS' | 'EMPLOYEES' | 'PAYROLL' | 'CASH_INCOME' | 'CASH_EGRESS'
+    | 'ACCOUNT_SAVINGS' | 'ACCOUNT_BALANCE' | 'ACCOUNT_CURRENT' | 'ACCOUNT_TERM' | 'ACCOUNT_INTERNAL'; label: string;
   template: string; reset: 'NONE' | 'YEARLY' | 'MONTHLY'; revision: number;
   maxLength: number; nextNumber: string; nextSequence?: string; nextPeriod?: string; warning?: string;
 }

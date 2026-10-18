@@ -91,7 +91,7 @@
     .revoke-session:disabled { opacity: .55; cursor: wait; }
     .empty-sessions { padding: 24px; text-align: center; color: var(--text-neutral-muted); font-size: 11px; }
     .compact-error { margin: 15px 0 0; }
-    .profile-navigation { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .profile-navigation { grid-template-columns:repeat(5,minmax(0,1fr)); }
     .profile-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .profile-summary .workspace-summary-card { min-height:102px; }
     .profile-summary .workspace-summary-card strong { font-size:19px; }

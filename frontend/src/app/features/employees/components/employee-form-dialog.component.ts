@@ -60,6 +60,7 @@ export class EmployeeFormDialogComponent implements OnInit {
 
   form: EmployeeForm = createEmptyEmployeeForm();
   saving = false;
+  submitted = false;
   error = '';
 
   get editing(): boolean { return this.employee !== null; }
@@ -69,6 +70,17 @@ export class EmployeeFormDialogComponent implements OnInit {
   /** El sueldo solo se pide al dar de alta, y solo si puede verlo. */
   get showSalary(): boolean {
     return !this.editing && this.session.hasPermission('employees.salary.view');
+  }
+  get baseSalaryInvalid(): boolean {
+    return this.form.baseSalary === null
+      || !Number.isFinite(this.form.baseSalary)
+      || this.form.baseSalary <= 0;
+  }
+
+  onBaseSalaryChange(): void {
+    if (!this.baseSalaryInvalid && this.error === 'Ingresa un salario base mayor que cero.') {
+      this.error = '';
+    }
   }
 
   private readonly unsaved = inject(UnsavedChangesService);
@@ -101,8 +113,13 @@ export class EmployeeFormDialogComponent implements OnInit {
 
   save(): void {
     if (!this.session.canWriteModule('employees')) return;
+    this.submitted = true;
     this.error = employeeFormError(this.form);
     if (this.error) return;
+    if (this.showSalary && this.baseSalaryInvalid) {
+      this.error = 'Ingresa un salario base mayor que cero.';
+      return;
+    }
     this.saving = true;
     const payload = employeePayload(this.form, this.editing ? 'edit' : 'create');
     // Formatear para mostrar no debe reescribir un documento histórico sin cambios.

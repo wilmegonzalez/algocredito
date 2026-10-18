@@ -1,0 +1,91 @@
+@if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+<section class="surface" aria-labelledby="declaration-title" data-testid="my-declaration">
+  <div class="surface-header">
+    <div><h2 id="declaration-title">Declaración de conflictos de interés</h2>
+      <p>Indica tus relaciones con clientes de la empresa. Se revisa por otra persona y vence en un máximo de {{ declaration?.maxMonths ?? 13 }} meses.</p></div>
+    <app-status-badge [label]="stateLabel.label" [tone]="stateLabel.tone" data-testid="declaration-state" />
+  </div>
+  @if (declaration?.required && !declaration?.isCurrent) {
+    <p class="notice warning inner" role="status" data-testid="declaration-required">Tu rol puede aprobar o gestionar operaciones sensibles: necesitas una declaración vigente para decidir.</p>
+  }
+  <p class="hint inner">Aunque declares no tener relaciones, el sistema sigue comparando documentos de empleados y clientes: una coincidencia bloquea tus decisiones sobre ese cliente hasta que otra persona la resuelva.</p>
+  @if (declaration?.current; as current) {
+    <div class="surface-body record-fields">
+      <div><small>Versión</small><strong>{{ current.version }}</strong></div>
+      <div><small>Declaración</small><strong>{{ current.statement === 'NO_RELEVANT_RELATIONSHIPS' ? 'Sin relaciones relevantes' : 'Con relaciones' }}</strong></div>
+      <div><small>Vigente hasta</small><strong>{{ current.validUntil }}</strong></div>
+      <div><small>Revisión</small><strong>{{ current.reviewDecision ? (current.reviewDecision === 'ACCEPTED' ? 'Aceptada' : 'Devuelta') + ' · ' + (current.reviewedByName || '') : 'Pendiente' }}</strong></div>
+    </div>
+    @if (current.relations?.length) {
+      <ul class="row-list">
+        @for (relation of current.relations; track $index) {
+          <li><strong>{{ relationshipLabels[relation.relationship] }}</strong>
+            <span class="muted">{{ relation.clientId ? relation.clientFirstName + ' ' + relation.clientLastName : relation.description }}</span></li>
+        }
+      </ul>
+    }
+  }
+  @if (!editing) {
+    <div class="action-row inner"><button type="button" class="button primary small" (click)="startEdit()" data-testid="declaration-start">{{ declaration?.current ? 'Actualizar declaración' : 'Registrar declaración' }}</button></div>
+  } @else {
+    <form class="form-grid" (ngSubmit)="submit()">
+      <fieldset class="full statement">
+        <legend>¿Tienes relaciones relevantes con clientes de la empresa?</legend>
+        <label class="option"><input type="radio" name="statement" value="NO_RELEVANT_RELATIONSHIPS" [(ngModel)]="draft.statement" (ngModelChange)="draft.relations = []" /> No tengo relaciones relevantes</label>
+        <label class="option"><input type="radio" name="statement" value="HAS_RELATIONSHIPS" [(ngModel)]="draft.statement" (ngModelChange)="draft.relations.length || addRelation()" /> Sí, las indico a continuación</label>
+      </fieldset>
+      @for (relation of draft.relations; track $index; let i = $index) {
+        <div class="full relation">
+          <label>Relación
+            <select [name]="'relationship' + i" [(ngModel)]="relation.relationship">
+              @for (item of relationships; track item) { <option [value]="item">{{ relationshipLabels[item] }}</option> }
+            </select>
+          </label>
+          @if (canSearchClients) {
+            <label>Cliente {{ relation.clientLabel ? '· ' + relation.clientLabel : '' }}
+              <span class="search-row"><input [name]="'search' + i" [(ngModel)]="relation.search" placeholder="Nombre o documento" (keydown.enter)="$event.preventDefault(); searchClient(relation)" />
+                <button type="button" class="button secondary small" (click)="searchClient(relation)">Buscar</button></span>
+              @if (relation.options.length) {
+                <span class="options">@for (option of relation.options; track option.id) {
+                  <button type="button" class="button ghost small" (click)="pick(relation, option)">{{ option.firstName }} {{ option.lastName }}</button> }</span>
+              }
+            </label>
+          }
+          <label>Descripción {{ relation.clientId ? '(opcional)' : '*' }}
+            <input [name]="'description' + i" [(ngModel)]="relation.description" maxlength="200" placeholder="Por ejemplo: cónyuge, sin cuenta en la empresa" />
+          </label>
+          <button type="button" class="button danger ghost small" (click)="removeRelation(i)">Quitar</button>
+        </div>
+      }
+      @if (draft.statement === 'HAS_RELATIONSHIPS') {
+        <div class="full"><button type="button" class="button secondary small" (click)="addRelation()">Añadir relación</button></div>
+      }
+      <label>Vigente hasta (opcional)
+        <input type="date" name="validUntil" [(ngModel)]="draft.validUntil" />
+        <small class="hint">Por defecto, 12 meses. Máximo 13.</small>
+      </label>
+      <label>Notas
+        <input name="notes" [(ngModel)]="draft.notes" maxlength="1000" />
+      </label>
+      <div class="full action-row">
+        <button type="button" class="button secondary small" (click)="editing = false">Cancelar</button>
+        <button type="submit" class="button primary small" [disabled]="busy || !draftValid" data-testid="declaration-submit">Registrar declaración</button>
+      </div>
+    </form>
+  }
+</section>
+
+<section class="surface" aria-labelledby="my-accounts-title" data-testid="my-accounts">
+  <div class="surface-header"><div><h2 id="my-accounts-title">Mis cuentas</h2>
+    <p>Cuentas de las que eres titular según un vínculo confirmado. Solo consulta; saldo 0.00 sin operaciones monetarias.</p></div></div>
+  @if (accounts.length) {
+    <ul class="row-list">
+      @for (account of accounts; track account.id) {
+        <li><strong>{{ account.accountNumber || 'Número pendiente' }}</strong>
+          <span class="muted">{{ account.productName }} · {{ restrictionLabels[account.restriction] }} · {{ account.ledgerBalance }} {{ account.currency }}</span>
+          <app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" /></li>
+      }
+    </ul>
+  } @else { <p class="empty">No tienes cuentas vinculadas.</p> }
+</section>

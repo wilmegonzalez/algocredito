@@ -9,7 +9,8 @@ export type ClientDetailTab =
   | 'loans'
   | 'documents'
   | 'locations'
-  | 'approval';
+  | 'approval'
+  | 'accounts';
 
 export type ClientDocumentSide = 'FRONT' | 'BACK';
 

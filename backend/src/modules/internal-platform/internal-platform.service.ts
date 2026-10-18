@@ -2,6 +2,8 @@ import type { PoolClient } from 'pg';
 import { refreshSubscriptionAccess } from '../subscriptions/subscription-policy.service.js';
 import { AlgoBackEntitlementError } from '../subscriptions/algoback/algoback-catalog.service.js';
 import { InternalPlatformError } from './internal-platform.errors.js';
+import { AuthorizationError, verifyEnvelope } from '../accounts/regulatory-authorization.js';
+import { importVerifiedAuthorization } from '../accounts/regulatory-import.repository.js';
 import { internalPlatformRepository as repository } from './internal-platform.repository.js';
 import type {
   InternalMachinePrincipal,
@@ -561,4 +563,58 @@ export async function recoverAlgoBackCancellation(
       return {status:'RESOLVED' as const,proposalId:data.proposalId,operationId:operation.id,
         externalSubscriptionId:proposed.externalSubscriptionId};
     }));
+}
+
+/**
+ * 161: importa una autorización regulatoria firmada por la plataforma. El
+ * backend verifica la firma Ed25519, la clave de confianza y la revocación; la
+ * escritura la hace el rol regulatorio dedicado (nunca el runtime) y la base
+ * valida tenant, instalación, identidad legal, clase, orden y vigencia. El
+ * documento ya importado es idempotente; otro documento con el mismo
+ * identificador se rechaza.
+ */
+export function recordAccountAuthorization(input: MutationInput & { data: import('./internal-platform.schemas.js').AccountAuthorizationInput }) {
+  return mutateTenant(input, 'ACCOUNT_AUTHORIZATION_IMPORT', 'PLATFORM_ACCOUNT_AUTHORIZATION_IMPORTED',
+    async (client, context) => {
+      if (!context.actorId) {
+        throw new InternalPlatformError(400, 'INTERNAL_ACTOR_REQUIRED', 'La autorización exige identificar a la persona de la plataforma.');
+      }
+      let verified;
+      try {
+        verified = verifyEnvelope(input.data.envelope);
+      } catch (error) {
+        if (error instanceof AuthorizationError) throw new InternalPlatformError(error.status, error.code, 'Documento de autorización rechazado.');
+        throw error;
+      }
+      if (verified.document.tenantId !== input.tenantId) {
+        throw new InternalPlatformError(422, 'ACCOUNT_AUTHORIZATION_TENANT_MISMATCH', 'El documento corresponde a otra empresa.');
+      }
+      try {
+        await importVerifiedAuthorization({ tenantId: input.tenantId, verified, via: 'PLATFORM_API',
+          importedBy: `platform:${context.clientId}:${context.actorId}` });
+      } catch (error) {
+        if (error instanceof AuthorizationError) throw new InternalPlatformError(error.status, error.code, 'Documento de autorización rechazado.');
+        throw error;
+      }
+      return accountAuthorizations(client, input.tenantId);
+    });
+}
+
+async function accountAuthorizations(client: PoolClient, tenantId: string) {
+  const signed = await client.query(`SELECT regulatory_class AS "regulatoryClass", sequence, action, authorization_id AS "authorizationId",
+      authority, license_reference AS "licenseReference", valid_from::text AS "validFrom", valid_until::text AS "validUntil",
+      legal_valid_until::text AS "legalValidUntil", key_id AS "keyId", document_sha256 AS "documentSha256",
+      imported_via AS "importedVia", imported_at AS "importedAt",
+      account_class_authorized_161(tenant_id, regulatory_class) AS "currentInDatabase"
+    FROM account_signed_authorizations WHERE tenant_id=$1 ORDER BY regulatory_class, sequence`, [tenantId]);
+  // Las autorizaciones sin firma de la 160 se conservan como evidencia y no habilitan.
+  const legacy = await client.query(`SELECT regulatory_class AS "regulatoryClass", sequence, action, authority,
+      license_reference AS "licenseReference", valid_from::text AS "validFrom", valid_until::text AS "validUntil",
+      created_at AS "createdAt"
+    FROM account_regulatory_authorizations WHERE tenant_id=$1 ORDER BY regulatory_class, sequence`, [tenantId]);
+  return { tenantId, items: signed.rows, legacyUnsigned: legacy.rows.map(row => ({ ...row, trusted: false })) };
+}
+
+export async function getAccountAuthorizations(tenantId: string) {
+  return repository.withTenant(tenantId, client => accountAuthorizations(client, tenantId));
 }

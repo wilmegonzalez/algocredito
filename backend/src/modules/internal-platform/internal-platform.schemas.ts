@@ -35,3 +35,21 @@ export const linkAlgoBackSubscriptionSchema = z.object({
 
 export const cancellationRecoverySchema=createCancellationRecoverySchema(reason);
 export type CancellationRecoveryInput=z.infer<typeof cancellationRecoverySchema>;
+
+/**
+ * 160: autorización legal de una clase regulatoria de Cuentas de Clientes.
+ * Solo la plataforma la registra; un tenant nunca se autoriza a sí mismo.
+ */
+/**
+ * 161: la plataforma entrega un documento firmado con Ed25519. El backend lo
+ * verifica antes de importarlo; no acepta campos sueltos sin firma.
+ */
+export const accountAuthorizationSchema = z.object({
+  envelope: z.object({
+    document: z.record(z.string(), z.unknown()),
+    keyId: z.string().max(64),
+    signature: z.string().max(128)
+  }).strict(),
+  reason
+}).strict();
+export type AccountAuthorizationInput = z.infer<typeof accountAuthorizationSchema>;

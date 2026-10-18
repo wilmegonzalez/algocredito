@@ -1,0 +1,312 @@
+<app-page-header eyebrow="CARTERA" [title]="term('account.plural') + ' de ' + term('client.plural').toLowerCase()"
+  description="Productos, aperturas y estados administrativos. Sin operaciones monetarias en esta fase.">
+  @if (canOpen && commercialAvailable && openableProducts.length) {
+    <button type="button" class="button primary" (click)="startOpening()" data-testid="accounts-open">
+      <lucide-icon [img]="icons.Plus" [size]="17" aria-hidden="true" /> Solicitar apertura
+    </button>
+  }
+</app-page-header>
+
+<p class="notice info money-notice" role="note" data-testid="accounts-no-money">
+  <lucide-icon [img]="icons.Info" [size]="17" aria-hidden="true" />
+  <span><strong>Operaciones monetarias no implementadas.</strong>
+    No se registran depósitos, retiros, transferencias, pagos ni intereses. Toda cuenta tiene saldo 0.00 y no admite ajustes manuales.</span>
+</p>
+
+@if (error) { <p class="notice error" role="alert">{{ error }} <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
+@if (availability && !commercialAvailable) {
+  <p class="notice warning" role="status" data-testid="accounts-commercial-unavailable">
+    {{ commercialLabels[availability.commercial.reason ?? 'PROVIDER_CONTRACT_PENDING'] }}
+  </p>
+}
+
+<nav class="workspace-navigation accounts-tabs" role="tablist" aria-label="Secciones de cuentas">
+  <button type="button" role="tab" id="accounts-tab-accounts" [attr.aria-selected]="tab === 'accounts'" [class.active]="tab === 'accounts'" (click)="select('accounts')">
+    <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
+  </button>
+  <button type="button" role="tab" id="accounts-tab-requests" [attr.aria-selected]="tab === 'requests'" [class.active]="tab === 'requests'" (click)="select('requests')">
+    <strong>Solicitudes @if (requests.length) { <span class="count">{{ requests.length }}</span> }</strong><small>Aperturas pendientes de aprobación</small>
+  </button>
+  <button type="button" role="tab" id="accounts-tab-products" [attr.aria-selected]="tab === 'products'" [class.active]="tab === 'products'" (click)="select('products')">
+    <strong>Productos</strong><small>Reglas versionadas por empresa</small>
+  </button>
+  <button type="button" role="tab" id="accounts-tab-configuration" [attr.aria-selected]="tab === 'configuration'" [class.active]="tab === 'configuration'" (click)="select('configuration')">
+    <strong>Configuración autorizada</strong><small>Habilitación y nomenclatura</small>
+  </button>
+  @if (canManageConflicts) {
+    <button type="button" role="tab" id="accounts-tab-conflicts" [attr.aria-selected]="tab === 'conflicts'" [class.active]="tab === 'conflicts'" (click)="select('conflicts')" data-testid="accounts-tab-conflicts">
+      <strong>Conflictos de interés</strong><small>Vínculos y declaraciones</small>
+    </button>
+  }
+</nav>
+
+@if (loading && !availability) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando cuentas…</div> }
+
+@if (tab === 'accounts' && availability) {
+  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-accounts">
+    <div class="surface-header">
+      <div><h2>{{ term('account.plural') }}</h2><p>{{ accounts?.total ?? 0 }} en total</p></div>
+      <form class="accounts-filters" (ngSubmit)="applyFilters()">
+        <label class="visually-hidden" for="accounts-search">Buscar</label>
+        <input id="accounts-search" name="search" [(ngModel)]="filters.search" placeholder="Número o titular" maxlength="60" />
+        <label class="visually-hidden" for="accounts-status">Estado</label>
+        <select id="accounts-status" name="status" [(ngModel)]="filters.status" (ngModelChange)="applyFilters()">
+          <option value="">Todos los estados</option>
+          @for (status of statuses; track status) { <option [value]="status">{{ statusLabels[status] }}</option> }
+        </select>
+        <button type="submit" class="button secondary small">Buscar</button>
+      </form>
+    </div>
+    @if (accounts?.items?.length) {
+      <div class="table-wrap">
+        <table class="data-table" data-testid="accounts-table">
+          <thead><tr><th>Número</th><th>{{ term('holder.singular') }}</th><th>Producto</th><th>Sucursal</th><th>Estado</th><th>Restricción</th><th class="numeric">Saldo</th></tr></thead>
+          <tbody>
+            @for (account of accounts!.items; track account.id) {
+              <tr>
+                <td><a class="collection-title" [routerLink]="['/cuentas', account.id]">{{ account.accountNumber || 'Sin número' }}</a></td>
+                <td>{{ holder(account) }}</td>
+                <td>{{ account.productName }}<small>{{ account.productCode }} · v{{ account.productVersion }}</small></td>
+                <td>{{ account.branchName }}</td>
+                <td><app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" /></td>
+                <td>{{ restrictionLabels[account.restriction] }}</td>
+                <td class="numeric money">{{ account.ledgerBalance }} {{ account.currency }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (lastPage > 1) {
+        <div class="pager"><button type="button" class="button secondary small" [disabled]="filters.page <= 1" (click)="page(-1)">Anterior</button>
+          <span>Página {{ filters.page }} de {{ lastPage }}</span>
+          <button type="button" class="button secondary small" [disabled]="filters.page >= lastPage" (click)="page(1)">Siguiente</button></div>
+      }
+    } @else {
+      <app-empty-state [icon]="icons.Wallet" [title]="'Sin ' + term('account.plural').toLowerCase()" compact
+        message="Las cuentas aparecen aquí al solicitar una apertura." />
+    }
+  </section>
+}
+
+@if (tab === 'requests' && availability) {
+  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-requests">
+    <div class="surface-header"><div><h2>Solicitudes de apertura</h2><p>Quien solicita no puede aprobar su propia apertura, tampoco el propietario. Tampoco decide quien está vinculado al titular.</p></div></div>
+    @if (declarationMissing) {
+      <p class="notice warning inner-notice" role="status" data-testid="requests-declaration-required">Necesitas una declaración de conflictos de interés vigente para decidir. Regístrala en <a routerLink="/perfil">Mi perfil → Integridad y mis cuentas</a>.</p>
+    }
+    @if (requests.length) {
+      <div class="table-wrap">
+        <table class="data-table" data-testid="requests-table">
+          <thead><tr><th>{{ term('holder.singular') }}</th><th>Producto</th><th>Solicitada</th><th>Motivo</th><th class="row-actions">Decisión</th></tr></thead>
+          <tbody>
+            @for (account of requests; track account.id) {
+              <tr>
+                <td><a class="collection-title" [routerLink]="['/cuentas', account.id]">{{ holder(account) }}</a></td>
+                <td>{{ account.productName }}<small>{{ account.productCode }}</small></td>
+                <td>{{ account.requestedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ account.requestReason || '—' }}</td>
+                <td class="row-actions">
+                  @if (account.capabilities?.selfApprovalBlocked) {
+                    <small class="self-blocked">Tu solicitud: debe aprobarla otra persona</small>
+                  } @else if (account.capabilities?.conflictBlocked) {
+                    <small class="self-blocked" data-testid="request-conflict-blocked">Conflicto de interés: debe decidir otra persona</small>
+                  } @else if (account.capabilities?.declarationRequired) {
+                    <small class="self-blocked">Requiere tu declaración vigente</small>
+                  } @else {
+                    @if (account.capabilities?.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decide(account, true)">Aprobar</button> }
+                    @if (account.capabilities?.canReject) { <button type="button" class="button danger ghost small" [disabled]="busy" (click)="decide(account, false)">Rechazar</button> }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <app-empty-state [icon]="icons.BadgeCheck" title="Sin solicitudes pendientes" tone="POSITIVE" compact />
+    }
+  </section>
+}
+
+@if (tab === 'products' && availability) {
+  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-products">
+    <div class="surface-header">
+      <div><h2>Productos de cuentas</h2><p>Cada cambio publica una versión nueva; las cuentas conservan la versión con la que se abrieron.</p></div>
+      @if (canManageProducts && configurableTypes.length) {
+        <button type="button" class="button secondary small" (click)="newProduct()" data-testid="product-new"><lucide-icon [img]="icons.Plus" [size]="15" aria-hidden="true" /> Nuevo producto</button>
+      }
+    </div>
+    @if (products.length) {
+      <div class="collection-grid surface-body">
+        @for (product of products; track product.id) {
+          <article class="collection-card" [class.inactive]="product.status !== 'ACTIVE'">
+            <div class="collection-card-header">
+              <div><strong>{{ product.name }}</strong><small class="muted">{{ product.code }} · {{ product.productTypeLabel }} · v{{ product.currentVersion }}</small></div>
+              <app-status-badge [value]="product.status" />
+            </div>
+            <ul class="product-rules">
+              <li>Moneda {{ product.currency }}</li>
+              <li>{{ product.requiresOpeningApproval ? 'Aprobación independiente obligatoria' : 'Activación directa' }}</li>
+              <li>{{ product.requiresIdentityDocument ? 'Exige documento de identidad vigente' : 'Sin documento obligatorio' }}</li>
+              @if (product.requiresAffiliation) { <li>Exige afiliación vigente</li> }
+              @if (product.minDueDiligenceLevel) { <li>Debida diligencia mínima: {{ diligenceLabels[product.minDueDiligenceLevel] }}</li> }
+              @if (product.maxAccountsPerClient) { <li>Máximo {{ product.maxAccountsPerClient }} por {{ term('client.singular').toLowerCase() }}</li> }
+            </ul>
+            @if (canManageProducts && commercialAvailable) {
+              <div class="collection-actions"><button type="button" class="button secondary small" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button></div>
+            }
+          </article>
+        }
+      </div>
+    } @else {
+      <app-empty-state [icon]="icons.Wallet" title="Sin productos configurados" compact
+        [message]="configurableTypes.length ? 'Configura un producto para empezar a abrir cuentas.' : 'Ningún tipo de producto está habilitado para esta empresa.'" />
+    }
+  </section>
+}
+
+@if (tab === 'configuration' && availability) {
+  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-configuration">
+    <div class="surface-header"><div><h2>Habilitación</h2><p>Se exigen las tres llaves: capacidad técnica, plan contratado y autorización legal registrada por la plataforma.</p></div></div>
+    <div class="surface-body config-grid">
+      <div>
+        <h3>Tipos de producto</h3>
+        <ul class="type-list" data-testid="account-types">
+          @for (type of availability.types; track type.code) {
+            <li>
+              <span><strong>{{ type.label }}</strong><small>{{ type.family }} · {{ type.regulatoryClass }}</small></span>
+              @if (!type.isAvailable) { <app-status-badge label="Reservado" tone="NEUTRAL" /> }
+              @else if (type.canConfigure) { <app-status-badge label="Habilitado" tone="POSITIVE" /> }
+              @else if (!type.authorized) { <app-status-badge label="Sin autorización legal" tone="WARNING" /> }
+              @else { <app-status-badge label="Plan sin el módulo" tone="WARNING" /> }
+            </li>
+          }
+        </ul>
+      </div>
+      <div>
+        <h3>Autorización legal por clase</h3>
+        <ul class="type-list">
+          @for (item of availability.classes; track item.code) {
+            <li>
+              <span><strong>{{ item.label }}</strong>
+                <small>@if (!item.requiresAuthorization) { No requiere autorización } @else if (item.lastAction) {
+                  {{ authorizationLabels[item.lastAction] }} · {{ item.authority }} · {{ item.licenseReference }}
+                  @if (item.validUntil) { · hasta {{ item.validUntil }} } } @else { Sin registro }</small>
+              @if (item.requiresAuthorization && item.lastAction) {
+                <small class="signature" [class.invalid]="!item.signatureVerified" data-testid="class-signature">{{ item.signatureVerified ? 'Firma verificada · clave ' + item.keyId : 'Firma no verificada' }}</small>
+              }
+              @if (item.legacyUnsignedRecords) {
+                <small class="signature invalid">{{ item.legacyUnsignedRecords }} registro(s) anterior(es) sin firma: solo evidencia histórica</small>
+              }</span>
+              <app-status-badge [label]="item.authorized ? 'Vigente' : 'No vigente'" [tone]="item.authorized ? 'POSITIVE' : 'WARNING'" />
+            </li>
+          }
+        </ul>
+        <p class="hint"><lucide-icon [img]="icons.ShieldCheck" [size]="15" aria-hidden="true" /> La empresa no puede autorizarse a sí misma: la autorización la emite la plataforma firmada digitalmente, se verifica en cada decisión y queda auditada. En instalaciones propias se importa con la herramienta de administración.</p>
+      </div>
+    </div>
+    <div class="surface-header terms-header"><div><h2>Nomenclatura</h2><p>Solo cambia cómo se nombran las cosas en pantalla; códigos, auditoría y documentos técnicos no cambian.</p></div></div>
+    <form class="form-grid terms-grid" (ngSubmit)="saveTerms()" data-testid="terminology-form">
+      @for (key of termKeys; track key) {
+        <label>{{ termDefaults[key] }}
+          <input [name]="key" [(ngModel)]="termDraft[key]" maxlength="40" [disabled]="!canManageTerms || busy" [placeholder]="termDefaults[key]" />
+        </label>
+      }
+      @if (canManageTerms) {
+        <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !termsDirty">Guardar nomenclatura</button></div>
+      }
+    </form>
+  </section>
+}
+
+@if (opening.open) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event, closeOpening.bind(this))">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="opening-title">
+      <div class="modal-header">
+        <div><h2 id="opening-title">Solicitar apertura</h2><p>El número se asigna al activar la cuenta. La cuenta nace con saldo 0.00.</p></div>
+        <button class="close-button" type="button" (click)="closeOpening()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <form (ngSubmit)="submitOpening()">
+        <div class="form-grid panel-body">
+          <label class="full">Producto *
+            <select name="productId" [(ngModel)]="opening.productId" required data-testid="opening-product">
+              <option value="" disabled>Selecciona un producto</option>
+              @for (product of openableProducts; track product.id) { <option [value]="product.id">{{ product.name }} ({{ product.code }})</option> }
+            </select>
+          </label>
+          <label class="full">{{ term('holder.singular') }} *
+            <span class="search-row"><input name="clientSearch" [(ngModel)]="opening.clientSearch" placeholder="Nombre o documento" (keydown.enter)="$event.preventDefault(); searchClients()" data-testid="opening-client-search" />
+              <button type="button" class="button secondary small" (click)="searchClients()">Buscar</button></span>
+          </label>
+          @if (opening.clients.length) {
+            <fieldset class="full client-options"><legend>Clientes aprobados</legend>
+              @for (client of opening.clients; track client.id) {
+                <label class="option"><input type="radio" name="clientId" [value]="client.id" [(ngModel)]="opening.clientId" />
+                  {{ client.firstName }} {{ client.lastName }} <small>{{ client.documentNumber }}</small></label>
+              }
+            </fieldset>
+          }
+          <label class="full">Motivo u observación
+            <textarea name="reason" [(ngModel)]="opening.reason" maxlength="1000"></textarea>
+          </label>
+          @if (opening.error) { <div class="form-error full" role="alert">{{ opening.error }}</div> }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="button secondary" (click)="closeOpening()">Cancelar</button>
+          <button type="submit" class="button primary" [disabled]="busy || !opening.productId || !opening.clientId" data-testid="opening-submit">{{ busy ? 'Enviando…' : 'Solicitar apertura' }}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (productForm) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event, closeProduct.bind(this))">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="product-title">
+      <div class="modal-header">
+        <div><h2 id="product-title">Nuevo producto</h2><p>El tipo limita lo que el producto puede hacer; el producto solo restringe.</p></div>
+        <button class="close-button" type="button" (click)="closeProduct()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <form #form="ngForm" (ngSubmit)="saveProduct()">
+        <div class="form-grid panel-body">
+          <label>Tipo *
+            <select name="productType" [(ngModel)]="productForm.productType" required>
+              @for (type of configurableTypes; track type.code) { <option [value]="type.code">{{ type.label }}</option> }
+            </select>
+          </label>
+          <label>Código *
+            <input name="code" [(ngModel)]="productForm.code" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,22}[A-Za-z0-9]" maxlength="24" data-testid="product-code" />
+            <small class="hint">De 2 a 24 letras, números, guiones o subrayados.</small>
+          </label>
+          <label class="full">Nombre *
+            <input name="name" [(ngModel)]="productForm.name" required minlength="2" maxlength="120" data-testid="product-name" />
+          </label>
+          <label class="full">Descripción
+            <textarea name="description" [(ngModel)]="productForm.description" maxlength="1000"></textarea>
+          </label>
+          <label>Debida diligencia mínima
+            <select name="minDueDiligenceLevel" [(ngModel)]="productForm.minDueDiligenceLevel">
+              <option value="">No exigir perfil</option>
+              <option value="SIMPLIFIED">Simplificada</option><option value="STANDARD">Estándar</option><option value="ENHANCED">Reforzada</option>
+            </select>
+          </label>
+          <label>Máximo por {{ term('client.singular').toLowerCase() }}
+            <input name="maxAccountsPerClient" type="number" min="1" max="99" [(ngModel)]="productForm.maxAccountsPerClient" placeholder="Sin límite" />
+          </label>
+          <label class="option full"><input type="checkbox" name="requiresIdentityDocument" [(ngModel)]="productForm.requiresIdentityDocument" /> Exigir documento de identidad vigente</label>
+          <label class="option full"><input type="checkbox" name="requiresAffiliation" [(ngModel)]="productForm.requiresAffiliation" /> Exigir afiliación vigente (socio)</label>
+          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. Montos, retiros e intereses se guardan para fases futuras y no tienen efecto.</p>
+          @if (productError) { <div class="form-error full" role="alert">{{ productError }}</div> }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="button secondary" (click)="closeProduct()">Cancelar</button>
+          <button type="submit" class="button primary" [disabled]="busy || form.invalid" data-testid="product-save">{{ busy ? 'Guardando…' : 'Crear producto' }}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (tab === 'conflicts' && canManageConflicts) {
+  <div role="tabpanel" aria-labelledby="accounts-tab-conflicts"><app-identity-conflicts /></div>
+}

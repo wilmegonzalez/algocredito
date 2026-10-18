@@ -1,5 +1,46 @@
 # Estado actual — AlgoCrédito
 
+## Cuentas de Clientes fase1.5 — diseño de seguridad y habilitación (2026-10-18)
+
+Solo diseño; sin código, schema, Billing ni Financial Core. Estado de entrada igual:
+HEAD53acbeb, producto1.4.2, schema160 local. Riesgos P1 antes de dinero: runtime con
+EXECUTE sobre la función de autorización160, autorizaciones sin firma, ON_PREMISES sin
+vía legítima (el HMAC del plano interno es simétrico) y ausencia de vínculo
+usuario↔cliente. Propuesto: 161 (vínculos usuario-cliente, guardas de conflicto sin
+excepción OWNER, vista propia de solo lectura, documento Ed25519 firmado por la
+plataforma, identidad de instalación, rol regulatorio dedicado), 162 comercial
+(Billing, coordinado con AlgoBack por el catálogo estricto) y 163+ ledger (Financial
+Core). Tres autorizaciones separadas. **BLOCKED**: fase2 espera esas autorizaciones.
+[Diseño](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PHASE_1_5_SECURITY.md).
+
+## Cuentas de Clientes fase1 — implementación local (2026-10-18)
+
+HEAD53acbeb, producto1.4.2 sin cambio. Schema/baseline/`EXPECTED_SCHEMA_VERSION`
+**160** (`customer_accounts_foundation`); DB persistente no migrada. Autorización
+expresa del propietario limitada a la sección12 de la arquitectura: infraestructura
+sin dinero. Sin cambios de préstamos, pagos, allocations, mora, caja, contabilidad,
+reversos, cierres, recibos, Billing ni precios.
+
+Implementado: catálogos inmutables de clases/tipos (solo SAVINGS_DEMAND disponible),
+autorización legal por clase solo vía función acotada del plano interno firmado,
+productos versionados, solicitud idempotente, aprobación independiente (también
+OWNER), número AHO al activar con el motor de numeraciones, estados/restricción/
+historial append-only, titular principal, afiliaciones, perfil de cumplimiento con
+revisión por otra persona, nomenclatura, retención de auditoría ampliada. UI
+`/cuentas`, `/cuentas/:id` y pestaña «Cuentas y cumplimiento» del cliente. Saldo
+0.00 declarado; ninguna operación monetaria. Llave comercial: solo ON_PREMISES o
+simulador de desarrollo; el contrato AlgoBack no publica `accounts`.
+
+Validación: PG Cuentas18, unit/HTTP8, backend1038 PASS/202 SKIP, frontend
+verify:full1372 SUCCESS, E2E Cuentas Chromium3/WebKit1, Numeraciones3/1, upgrade
+159→160, historias, baselines140–159→160, fresh/empty/matriz/contrato/role-access
+y backup-restore PASS; PostgreSQL completo **1115/1115, 0 FAIL/0 SKIP** (P0 y
+Financial E2E incluidos). Con autorización expresa: verify160 acepta `baseline_v160`
+y repeat159 (prueba protegida) simula la fila histórica 159 en baselines posteriores.
+**GO técnico local de fase1**; no READY FOR PRODUCTION (dependencias comercial,
+regulatoria, usuario-cliente y ON_PREMISES documentadas).
+[Arquitectura, resultados y riesgos](../backend/docs/accounts/CUSTOMER_ACCOUNTS_ARCHITECTURE.md#13-implementación-local-de-la-fase-1-2026-10-18).
+
 ## Cierre operativo nativo159 y candidato reproducible — 2026-10-17
 
 Estado de entrada actualizado: HEAD333dd89, producto1.4.1 y schema/baseline159,
@@ -309,7 +350,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-17**
+**Última actualización: 2026-10-18**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -1147,7 +1188,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.2**.
+- Producto / objetivo estable: **1.4.3**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

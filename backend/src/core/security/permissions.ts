@@ -21,6 +21,10 @@ export const PERMISSION_CATALOG = [
       { key: 'clients.assign', label: 'Asignar cartera a un Oficial de negocios' },
       { key: 'clients.documents.view', label: 'Consultar documentos de identidad' },
       { key: 'clients.documents.upload', label: 'Cargar y reemplazar documentos de identidad' },
+      // 160: el perfil de cumplimiento se prepara y lo revisa otra persona.
+      { key: 'clients.compliance.view', label: 'Consultar perfiles de cumplimiento' },
+      { key: 'clients.compliance.edit', label: 'Preparar perfiles de cumplimiento' },
+      { key: 'clients.compliance.review', label: 'Revisar perfiles de cumplimiento' },
       { key: 'portfolio.assigned', label: 'Limitar acceso a la cartera asignada' },
       // Poder asignar cartera y ser elegible para recibirla son cosas
       // distintas: estos permisos gobiernan lo primero. La elegibilidad la
@@ -200,6 +204,22 @@ export const PERMISSION_CATALOG = [
       { key: 'reconciliation.review', label: 'Revisar y resolver inconsistencias financieras' },
       { key: 'operational-day.close', label: 'Cerrar la fecha operativa' },
       { key: 'operational-day.reopen', label: 'Reabrir una fecha operativa cerrada' }
+    ]
+  },
+  {
+    /*
+     * 160: Cuentas de Clientes, fase 1. Sin operaciones monetarias. Abrir y
+     * aprobar son permisos distintos y nadie decide su propia solicitud
+     * cuando el producto exige aprobación independiente.
+     */
+    group: 'Cuentas de clientes',
+    permissions: [
+      { key: 'accounts.view', label: 'Consultar cuentas y productos de cuentas' },
+      { key: 'accounts.open', label: 'Solicitar aperturas de cuentas' },
+      { key: 'accounts.approve', label: 'Aprobar o rechazar aperturas de cuentas' },
+      { key: 'accounts.manage', label: 'Suspender, restringir y cerrar cuentas; gestionar afiliaciones' },
+      { key: 'accounts.products.manage', label: 'Configurar productos de cuentas' },
+      { key: 'identity.conflicts.manage', label: 'Investigar y resolver conflictos de interés y declaraciones' }
     ]
   },
   {
@@ -451,7 +471,15 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKe
   'roles.manage': ['roles.view'],
   'organization.manage': ['organization.view'],
   'organization.mfa.policy': ['organization.view'],
-  'subscription.manage': ['subscription.view']
+  'subscription.manage': ['subscription.view'],
+  'accounts.open': ['accounts.view', 'clients.view'],
+  'accounts.approve': ['accounts.view'],
+  'accounts.manage': ['accounts.view'],
+  'accounts.products.manage': ['accounts.view'],
+  'identity.conflicts.manage': ['clients.view'],
+  'clients.compliance.view': ['clients.view'],
+  'clients.compliance.edit': ['clients.compliance.view', 'clients.view'],
+  'clients.compliance.review': ['clients.compliance.view', 'clients.view']
 };
 
 export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
@@ -535,7 +563,21 @@ export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
   'cash.vault.manage',
   'cash.custody.review',
   'cash.custody.approve',
-  'cash.custody.reopen'
+  'cash.custody.reopen',
+  /*
+   * Cuentas de Clientes (160) es un módulo regulado: ningún rol del sistema
+   * recibe sus permisos ni los de cumplimiento por defecto. Los concede el
+   * propietario cuando la empresa decide operarlo.
+   */
+  'accounts.view',
+  'accounts.open',
+  'accounts.approve',
+  'accounts.manage',
+  'accounts.products.manage',
+  'clients.compliance.view',
+  'clients.compliance.edit',
+  'clients.compliance.review',
+  'identity.conflicts.manage'
 ];
 
 const EXPLICIT_ADMIN_PERMISSIONS: PermissionKey[] = [

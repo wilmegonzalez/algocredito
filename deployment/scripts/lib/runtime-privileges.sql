@@ -26,7 +26,8 @@ SELECT current_user = :'app_role'
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
        WHERE n.nspname='public' AND p.prosecdef
          AND p.proname IN ('accounting_period_for_date_124',
-           'accounting_period_transition_124','audit_purge_expired_147','audit_erase_client_147')
+           'accounting_period_transition_124','audit_purge_expired_147','audit_erase_client_147',
+           'account_authorization_record_160','account_authorization_import_161','platform_installation_id_161')
          AND pg_has_role(:'app_role', p.proowner, 'MEMBER')
     ) AS runtime_ownership_conflict
 \gset
@@ -85,6 +86,15 @@ SELECT 'REVOKE ALL ON FUNCTION operational_round_capture_152() FROM PUBLIC'
 \gexec
 SELECT 'REVOKE ALL ON FUNCTION operational_round_immutable_152() FROM PUBLIC'
  WHERE to_regprocedure('operational_round_immutable_152()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION account_authorization_record_160(uuid, varchar, varchar, varchar, varchar, varchar, date, date, char, varchar, varchar, varchar, varchar, varchar) FROM PUBLIC'
+ WHERE to_regprocedure('account_authorization_record_160(uuid, varchar, varchar, varchar, varchar, varchar, date, date, char, varchar, varchar, varchar, varchar, varchar)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION account_authorization_import_161(uuid, text, varchar, char, varchar, varchar) FROM PUBLIC'
+ WHERE to_regprocedure('account_authorization_import_161(uuid, text, varchar, char, varchar, varchar)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_installation_id_161() FROM PUBLIC'
+ WHERE to_regprocedure('platform_installation_id_161()') IS NOT NULL
 \gexec
 -- Tablas y funciones de la aplicación, no las de extensiones. `ON ALL ... IN
 -- SCHEMA public` también recorre los objetos de pg_stat_statements, que crea
@@ -198,3 +208,75 @@ SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON cash_sequence_legacy_c
 SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON cash_cashier_sequences FROM %I', :'app_role')
  WHERE to_regclass('public.cash_sequence_legacy_codes') IS NOT NULL
 \gexec
+-- 160: Cuentas de Clientes. Los catálogos de plataforma son de solo lectura;
+-- las autorizaciones legales solo las escribe su función acotada (ruta interna
+-- firmada); la historia de cuentas, partes, productos y cumplimiento es de
+-- solo añadir y ninguna cuenta se borra.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON account_regulatory_classes, account_product_types, account_regulatory_authorizations FROM %I', :'app_role')
+ WHERE to_regclass('public.account_regulatory_authorizations') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_product_versions, customer_account_parties, customer_account_status_events, client_compliance_profiles, client_compliance_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_status_events') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON account_products, customer_accounts, party_affiliations FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_accounts') IS NOT NULL
+\gexec
+SELECT format('REVOKE TRUNCATE ON tenant_terminology FROM %I', :'app_role')
+ WHERE to_regclass('public.tenant_terminology') IS NOT NULL
+\gexec
+-- 161: el runtime nunca escribe autorizaciones regulatorias. El registro sin
+-- firma de la 160 queda sin EXECUTE (y retirado en la base) y la importación
+-- firmada es exclusiva del rol regulatorio dedicado. La identidad de la
+-- instalación y las autorizaciones son de solo lectura; vínculos y
+-- declaraciones, de solo añadir (los vínculos solo cambian de estado).
+SELECT format('REVOKE EXECUTE ON FUNCTION account_authorization_record_160(uuid, varchar, varchar, varchar, varchar, varchar, date, date, char, varchar, varchar, varchar, varchar, varchar) FROM %I', :'app_role')
+ WHERE to_regprocedure('account_authorization_record_160(uuid, varchar, varchar, varchar, varchar, varchar, date, date, char, varchar, varchar, varchar, varchar, varchar)') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION account_authorization_import_161(uuid, text, varchar, char, varchar, varchar) FROM %I', :'app_role')
+ WHERE to_regprocedure('account_authorization_import_161(uuid, text, varchar, char, varchar, varchar)') IS NOT NULL
+\gexec
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON account_signed_authorizations, platform_installation_identity FROM %I', :'app_role')
+ WHERE to_regclass('public.account_signed_authorizations') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON user_client_link_events, conflict_declarations, conflict_declaration_relations, conflict_declaration_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.conflict_declarations') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON user_client_links FROM %I', :'app_role')
+ WHERE to_regclass('public.user_client_links') IS NOT NULL
+\gexec
+-- Rol regulatorio opcional (-v regulatory_role=...): solo CONNECT, USAGE y
+-- EXECUTE de la importación firmada y de la identidad de instalación. Nunca
+-- el runtime ni el dueño, y el runtime no puede ser miembro suyo.
+\if :{?regulatory_role}
+\else
+\set regulatory_role ''
+\endif
+SELECT :'regulatory_role' <> '' AS regulatory_role_set,
+       CASE WHEN :'regulatory_role' = '' THEN false
+            WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'regulatory_role') THEN true
+            ELSE :'regulatory_role' = :'app_role' OR :'regulatory_role' = current_user
+              OR pg_has_role(:'app_role', :'regulatory_role', 'MEMBER')
+              OR pg_has_role(:'regulatory_role', current_user, 'MEMBER')
+              OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'regulatory_role' AND (rolsuper OR rolbypassrls))
+       END AS regulatory_role_invalid
+\gset
+\if :regulatory_role_invalid
+  DO $$ BEGIN
+    RAISE EXCEPTION 'REGULATORY_ROLE_INVALID: el rol regulatorio debe existir, ser distinto del runtime y del dueño, sin superusuario, BYPASSRLS ni membresía del runtime.'
+      USING ERRCODE = '22023';
+  END $$;
+\endif
+\if :regulatory_role_set
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'regulatory_role')
+\gexec
+GRANT USAGE ON SCHEMA public TO :"regulatory_role";
+SELECT format('GRANT EXECUTE ON FUNCTION account_authorization_import_161(uuid, text, varchar, char, varchar, varchar) TO %I', :'regulatory_role')
+ WHERE to_regprocedure('account_authorization_import_161(uuid, text, varchar, char, varchar, varchar)') IS NOT NULL
+\gexec
+SELECT format('GRANT EXECUTE ON FUNCTION platform_installation_id_161() TO %I', :'regulatory_role')
+ WHERE to_regprocedure('platform_installation_id_161()') IS NOT NULL
+\gexec
+SELECT format('GRANT SELECT ON account_signed_authorizations, organizations TO %I', :'regulatory_role')
+ WHERE to_regclass('public.account_signed_authorizations') IS NOT NULL
+\gexec
+\endif

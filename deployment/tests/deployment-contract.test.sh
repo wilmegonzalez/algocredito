@@ -513,7 +513,19 @@ contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('fiscal_docume
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON fiscal_document_types FROM"
 # 144: el catálogo de conservación contable viaja en el baseline, se comprueba
 # al restaurar y el runtime no lo escribe.
-contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes"
+# 160: los catálogos de plataforma de Cuentas de Clientes viajan en el baseline.
+contains "$SCRIPTS/build-clean-install-backup.sh" "account_regulatory_classes account_product_types)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('account_product_types')"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "account_regulatory_authorizations FROM"
+# 161: el runtime no registra ni importa autorizaciones; solo el rol regulatorio
+# dedicado importa documentos firmados, y migrate/restore lo transmiten.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE EXECUTE ON FUNCTION account_authorization_record_160("
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE EXECUTE ON FUNCTION account_authorization_import_161("
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON account_signed_authorizations, platform_installation_identity FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REGULATORY_ROLE_INVALID"
+contains "$MIGRATE" "regulatory_role="
+contains "$RESTORE" "APP_DB_REGULATORY_ROLE"
 contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('accounting_retention_classes')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "ON accounting_retention_classes FROM"
 contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('accounting_chart_template_accounts')"

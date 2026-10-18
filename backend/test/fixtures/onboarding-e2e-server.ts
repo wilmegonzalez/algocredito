@@ -33,6 +33,19 @@ Object.assign(process.env, {
   ALGOBACK_BILLING_HMAC_SECRET: 'onboarding-synthetic-unused-hmac-secret-0001',
   ALGOBACK_BILLING_MAX_RETRIES: '0'
 });
+// Cuentas de Clientes (160): la llave comercial solo existe en el simulador de
+// desarrollo, que exige autoridad LOCAL. Nunca se usa fuera de este harness.
+// La autorización regulatoria (161) se firma con una clave efímera cuyo
+// almacén público solo se acepta en development/test.
+let accountsSigner: import('../helpers/regulatory-signing.js').TestSigner | null = null;
+if (process.env.ACCOUNTS_UI_E2E === '1') {
+  Object.assign(process.env, { SUBSCRIPTION_BILLING_AUTHORITY: 'LOCAL', DEV_SUBSCRIPTION_SIMULATOR: 'true' });
+  const { testSigner, trustFor } = await import('../helpers/regulatory-signing.js');
+  accountsSigner = testSigner('e2e-harness');
+  const trustFile = resolve(work, 'regulatory-trust.json');
+  writeFileSync(trustFile, JSON.stringify(trustFor([{ signer: accountsSigner }])), { mode: 0o600 });
+  process.env.REGULATORY_TRUST_FILE = trustFile;
+}
 const { createApp } = await import('../../src/app.js');
 const { pool, withTenant, assertDatabaseMigrations, assertDatabaseSecurity } = await import('../../src/core/database/database.js');
 const { createDefaultTenantRoles } = await import('../../src/core/security/permissions.js');
@@ -44,12 +57,14 @@ const accounts: Record<string, {
   username: string;
   password: string;
   cash158?: Awaited<ReturnType<typeof import('./cash158-e2e-seed.js').seedCash158Ui>>;
+  accounts160?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUi>>;
 }> = {};
 for(const project of ['desktop', 'tablet', 'mobile']) {
   const tenantId = randomUUID(), ownerId = randomUUID();
   const username = `onboarding-${randomUUID().slice(0, 8)}`;
   const password = `Onboarding-${randomUUID()}`;
   let cash158: (typeof accounts)[string]['cash158'];
+  let accounts160: (typeof accounts)[string]['accounts160'];
   await withTenant(tenantId, async (sql) => {
     await sql.query(`INSERT INTO organizations(id,name,slug,legal_name,address,contact_email,contact_phone)
     VALUES($1,'Empresa de prueba',$2,'Empresa de prueba SRL','Calle de prueba 1',$3,'8095550100')`, [tenantId, username, `${username}@example.test`]);
@@ -65,8 +80,16 @@ for(const project of ['desktop', 'tablet', 'mobile']) {
       const { seedCash158Ui } = await import('./cash158-e2e-seed.js');
       cash158 = await seedCash158Ui(sql, tenantId, ownerId);
     }
+    if (process.env.ACCOUNTS_UI_E2E === '1') {
+      const { seedAccountsUi } = await import('./accounts-e2e-seed.js');
+      accounts160 = await seedAccountsUi(sql, tenantId, ownerId);
+    }
   });
-  accounts[project] = { tenantId, username, password, ...(cash158 ? { cash158 } : {}) };
+  if (accountsSigner) {
+    const { authorizeAccountsUi } = await import('./accounts-e2e-seed.js');
+    await authorizeAccountsUi(tenantId, accountsSigner);
+  }
+  accounts[project] = { tenantId, username, password, ...(cash158 ? { cash158 } : {}), ...(accounts160 ? { accounts160 } : {}) };
 }
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
@@ -78,5 +101,7 @@ writeFileSync(resolve(work, 'ready.json'), JSON.stringify({ uiOrigin, accounts }
 process.on('SIGTERM', () => {
   ui.closeAllConnections();
   ui.close();
-  void pool.end().finally(() => process.exit(0));
+  void import('../../src/modules/accounts/regulatory-import.repository.js')
+    .then(({ closeRegulatoryPool }) => closeRegulatoryPool())
+    .finally(() => pool.end()).finally(() => process.exit(0));
 });

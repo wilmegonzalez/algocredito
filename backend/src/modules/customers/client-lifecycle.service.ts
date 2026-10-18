@@ -32,6 +32,9 @@ type LifecycleRow = {
   paymentAgreements: number;
   guarantors: number;
   collateralAssets: number;
+  customerAccounts: number;
+  affiliations: number;
+  complianceProfiles: number;
 };
 
 const dependencyKeys = [
@@ -43,7 +46,10 @@ const dependencyKeys = [
   'paymentPromises',
   'paymentAgreements',
   'guarantors',
-  'collateralAssets'
+  'collateralAssets',
+  'customerAccounts',
+  'affiliations',
+  'complianceProfiles'
 ] as const;
 
 async function loadLifecycle(
@@ -93,7 +99,18 @@ async function loadLifecycle(
               WHERE item.tenant_id=$1 AND item.client_id=$2) AS guarantors,
             (SELECT COUNT(*)::int FROM collateral_assets item
               WHERE item.tenant_id=$1 AND item.client_id=$2)
-              AS "collateralAssets"
+              AS "collateralAssets",
+            -- 160: cuentas (en cualquier estado), afiliaciones y perfiles de
+            -- cumplimiento se conservan; impiden anonimizar o eliminar.
+            (SELECT COUNT(*)::int FROM customer_account_parties item
+              WHERE item.tenant_id=$1 AND item.client_id=$2)
+              AS "customerAccounts",
+            (SELECT COUNT(*)::int FROM party_affiliations item
+              WHERE item.tenant_id=$1 AND item.client_id=$2)
+              AS affiliations,
+            (SELECT COUNT(*)::int FROM client_compliance_profiles item
+              WHERE item.tenant_id=$1 AND item.client_id=$2)
+              AS "complianceProfiles"
      FROM clients customer
      JOIN organizations organization ON organization.id=customer.tenant_id
      WHERE customer.tenant_id=$1 AND customer.id=$2

@@ -1,0 +1,184 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { NumberingModule } from '../numbering/numbering.rules.js';
+
+/**
+ * Cuentas de Clientes, fase 1 (schema 160).
+ *
+ * Infraestructura de productos y cuentas sin operaciones monetarias. Los
+ * catálogos de clases y tipos viven en la base y solo cambian por migración;
+ * aquí se repiten como contrato cerrado para validar entradas y respuestas.
+ */
+export const REGULATORY_CLASSES = ['DEPOSIT_TAKING', 'CUSTOMER_BALANCE', 'INTERNAL_ONLY'] as const;
+export type RegulatoryClass = typeof REGULATORY_CLASSES[number];
+
+export const PRODUCT_TYPES = [
+  'SAVINGS_DEMAND', 'CUSTOMER_BALANCE', 'CURRENT_ACCOUNT', 'TERM_DEPOSIT', 'INTERNAL_ACCOUNT'
+] as const;
+export type ProductType = typeof PRODUCT_TYPES[number];
+
+/** Familia y secuencia independiente de cada tipo (varchar(16) en numeraciones). */
+export const PRODUCT_TYPE_NUMBERING: Record<ProductType, NumberingModule> = {
+  SAVINGS_DEMAND: 'ACCOUNT_SAVINGS',
+  CUSTOMER_BALANCE: 'ACCOUNT_BALANCE',
+  CURRENT_ACCOUNT: 'ACCOUNT_CURRENT',
+  TERM_DEPOSIT: 'ACCOUNT_TERM',
+  INTERNAL_ACCOUNT: 'ACCOUNT_INTERNAL'
+};
+
+export const ACCOUNT_STATUSES = ['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'CLOSED'] as const;
+export type AccountStatus = typeof ACCOUNT_STATUSES[number];
+export const RESTRICTIONS = ['NONE', 'NO_DEBITS', 'NO_CREDITS', 'TOTAL'] as const;
+export const DUE_DILIGENCE_LEVELS = ['SIMPLIFIED', 'STANDARD', 'ENHANCED'] as const;
+export type DueDiligenceLevel = typeof DUE_DILIGENCE_LEVELS[number];
+
+/** Orden de exigencia: un perfil ENHANCED cumple un mínimo STANDARD. */
+export function diligenceSatisfies(actual: DueDiligenceLevel, minimum: DueDiligenceLevel | null): boolean {
+  if (!minimum) return true;
+  return DUE_DILIGENCE_LEVELS.indexOf(actual) >= DUE_DILIGENCE_LEVELS.indexOf(minimum);
+}
+
+/** Los movimientos monetarios no existen todavía: la API lo declara siempre. */
+export const NO_MONETARY_OPERATIONS = {
+  ledgerBalance: '0.00',
+  availableBalance: '0.00',
+  balanceSource: 'NO_MOVEMENTS',
+  monetaryOperations: 'NOT_IMPLEMENTED'
+} as const;
+
+export const TERM_KEYS = [
+  'client.singular', 'client.plural', 'account.singular', 'account.plural',
+  'holder.singular', 'holder.plural', 'authorized.singular', 'authorized.plural'
+] as const;
+export type TermKey = typeof TERM_KEYS[number];
+export const DEFAULT_TERMS: Record<TermKey, string> = {
+  'client.singular': 'Cliente',
+  'client.plural': 'Clientes',
+  'account.singular': 'Cuenta',
+  'account.plural': 'Cuentas',
+  'holder.singular': 'Titular',
+  'holder.plural': 'Titulares',
+  'authorized.singular': 'Autorizado',
+  'authorized.plural': 'Autorizados'
+};
+
+const reason = z.string().trim().min(3, 'Indica un motivo de al menos 3 caracteres.').max(1000);
+const optionalText = (max: number) => z.string().trim().max(max).optional().nullable()
+  .transform(value => value ? value : null);
+const optionalAmount = z.union([z.string().regex(/^\d{1,16}(\.\d{1,2})?$/, 'Importe inválido.'), z.null()])
+  .optional().transform(value => value ?? null);
+
+export const productVersionSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: optionalText(1000),
+  currency: z.literal('DOP').default('DOP'),
+  requiresAffiliation: z.boolean().default(false),
+  affiliationType: z.enum(['MEMBER']).optional().nullable().transform(value => value ?? null),
+  minDueDiligenceLevel: z.enum(DUE_DILIGENCE_LEVELS).optional().nullable().transform(value => value ?? null),
+  requiresIdentityDocument: z.boolean().default(true),
+  requiresOpeningApproval: z.boolean().default(true),
+  maxAccountsPerClient: z.number().int().min(1).max(99).optional().nullable().transform(value => value ?? null),
+  minOpeningAmount: optionalAmount,
+  minBalance: optionalAmount,
+  maxWithdrawalPerOperation: optionalAmount,
+  maxWithdrawalPerDay: optionalAmount,
+  dualControlThreshold: optionalAmount,
+  dormancyDays: z.number().int().min(30).max(3650).optional().nullable().transform(value => value ?? null),
+  changeReason: reason
+}).strict().superRefine((data, context) => {
+  if (data.requiresAffiliation !== (data.affiliationType !== null)) {
+    context.addIssue({ code: 'custom', path: ['affiliationType'],
+      message: 'Indica el tipo de afiliación solo cuando el producto la exige.' });
+  }
+});
+
+export const productCreateSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,22}[A-Z0-9]$/,
+    'Usa de 2 a 24 letras, números, guiones o subrayados.'),
+  productType: z.enum(PRODUCT_TYPES),
+  version: productVersionSchema
+}).strict();
+
+export const productStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'INACTIVE']),
+  reason
+}).strict();
+
+export const accountRequestSchema = z.object({
+  productId: z.string().uuid(),
+  clientId: z.string().uuid(),
+  reason: optionalText(1000),
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export const accountDecisionSchema = z.object({
+  version: z.number().int().min(1),
+  reason
+}).strict();
+
+export const accountRestrictionSchema = z.object({
+  version: z.number().int().min(1),
+  restriction: z.enum(RESTRICTIONS),
+  reason
+}).strict();
+
+export const accountListSchema = z.object({
+  status: z.enum(ACCOUNT_STATUSES).optional(),
+  productId: z.string().uuid().optional(),
+  clientId: z.string().uuid().optional(),
+  search: z.string().trim().max(60).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+}).strict();
+
+export const terminologySchema = z.object({
+  labels: z.record(z.enum(TERM_KEYS), z.string().trim().min(1).max(40)
+    .refine(value => !/[<>{}]/.test(value), 'La etiqueta no admite marcado.'))
+}).strict();
+
+export const affiliationSchema = z.object({
+  affiliationType: z.literal('MEMBER').default('MEMBER'),
+  memberReference: optionalText(60),
+  startedOn: z.string().date()
+}).strict();
+
+export const affiliationEndSchema = z.object({
+  endedOn: z.string().date(),
+  reason
+}).strict();
+
+export const complianceProfileSchema = z.object({
+  nationality: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Usa el código ISO de dos letras.'),
+  residenceCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Usa el código ISO de dos letras.'),
+  pepStatus: z.enum(['NOT_PEP', 'PEP', 'PEP_RELATED', 'UNKNOWN']),
+  economicActivity: z.string().trim().min(2).max(160),
+  sourceOfFunds: z.enum(['SALARY', 'BUSINESS', 'REMITTANCES', 'PENSION', 'SAVINGS', 'OTHER']),
+  sourceOfFundsDetail: optionalText(500),
+  expectedMonthlyBand: z.enum(['UP_TO_25K', 'UP_TO_100K', 'UP_TO_500K', 'OVER_500K']),
+  riskRating: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  dueDiligenceLevel: z.enum(DUE_DILIGENCE_LEVELS),
+  identityDocumentId: z.string().uuid().optional().nullable().transform(value => value ?? null),
+  notes: optionalText(1000),
+  nextReviewOn: z.string().date()
+}).strict().superRefine((data, context) => {
+  if (data.sourceOfFunds === 'OTHER' && (data.sourceOfFundsDetail ?? '').length < 3) {
+    context.addIssue({ code: 'custom', path: ['sourceOfFundsDetail'], message: 'Describe el origen de los fondos.' });
+  }
+  if ((data.pepStatus === 'PEP' || data.pepStatus === 'PEP_RELATED' || data.riskRating === 'HIGH')
+      && data.dueDiligenceLevel !== 'ENHANCED') {
+    context.addIssue({ code: 'custom', path: ['dueDiligenceLevel'],
+      message: 'Una persona expuesta políticamente o de riesgo alto exige debida diligencia reforzada.' });
+  }
+});
+
+export const complianceReviewSchema = z.object({
+  decision: z.enum(['APPROVED', 'RETURNED']),
+  reason
+}).strict();
+
+/** Huella estable de una solicitud de apertura para el replay idempotente. */
+export function requestFingerprint(input: { productId: string; clientId: string; reason: string | null; actorId: string }) {
+  return createHash('sha256')
+    .update(JSON.stringify([input.productId, input.clientId, input.reason ?? null, input.actorId]))
+    .digest('hex');
+}

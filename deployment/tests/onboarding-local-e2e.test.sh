@@ -17,12 +17,19 @@ createdb -h "$WORK/socket" -p "$PORT" onboarding_e2e_test
 ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/onboarding_e2e_test"
 pg_restore --exit-on-error --dbname="$ADMIN" "$ROOT/database/$ARTIFACT"
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE onboarding_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
-psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -v app_role=onboarding_runtime -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
+REGULATORY_ARGS=();REGULATORY_URL=''
+# Cuentas de Clientes (161): importación firmada solo por un rol regulatorio separado del runtime.
+if [[ "${ACCOUNTS_UI_E2E:-0}" == 1 ]];then
+  psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE onboarding_regulatory LOGIN NOSUPERUSER NOBYPASSRLS'
+  REGULATORY_ARGS=(-v regulatory_role=onboarding_regulatory)
+  REGULATORY_URL="postgresql://onboarding_regulatory@127.0.0.1:$PORT/onboarding_e2e_test"
+fi
+psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -v app_role=onboarding_runtime ${REGULATORY_ARGS[@]+"${REGULATORY_ARGS[@]}"} -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
 URL="postgresql://onboarding_runtime@127.0.0.1:$PORT/onboarding_e2e_test"
 (cd "$ROOT/backend"; DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 DATABASE_URL="$URL" JWT_SECRET=onboarding-local-tests-only-never-production-0001 node --import tsx --test test/postgres-onboarding.test.ts)
 if [[ "${ONBOARDING_TEST_PG_ONLY:-0}" == 1 ]];then exit 0;fi
 (cd "$ROOT/frontend";npm run build -- --configuration production > "$WORK/build.log" 2>&1)||{ tail -25 "$WORK/build.log";exit 1; }
-(cd "$ROOT/backend";exec env DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 DATABASE_URL="$URL" ONBOARDING_E2E_WORK="$WORK" JWT_SECRET=onboarding-local-e2e-signing-only-never-production-0001 node --import tsx test/fixtures/onboarding-e2e-server.ts > "$WORK/server.log" 2>&1)&
+(cd "$ROOT/backend";exec env DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 DATABASE_URL="$URL" ${REGULATORY_URL:+REGULATORY_DATABASE_URL="$REGULATORY_URL"} ONBOARDING_E2E_WORK="$WORK" JWT_SECRET=onboarding-local-e2e-signing-only-never-production-0001 node --import tsx test/fixtures/onboarding-e2e-server.ts > "$WORK/server.log" 2>&1)&
 SERVER_PID=$!
 for ((i=0;i<100;i++));do [[ -f "$WORK/ready.json" ]]&&break;kill -0 "$SERVER_PID" 2>/dev/null||{ tail -25 "$WORK/server.log";exit 1; };sleep .2;done
 [[ -f "$WORK/ready.json" ]]||{ tail -25 "$WORK/server.log";exit 1; }

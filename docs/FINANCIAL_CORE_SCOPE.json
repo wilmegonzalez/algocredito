@@ -2371,7 +2371,8 @@
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "cash",
       "reasons": [
-        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
+        "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras.",
+        "Autorización explícita 2026-10-18: adaptación mínima de repeat159 para baselines posteriores (fila histórica 159 simulada y retirada); aserciones de datos y procedencia sin cambios."
       ]
     },
     {

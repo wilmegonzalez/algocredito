@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angul
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LucideArrowDownLeft as ArrowDownLeft, LucideArrowUpRight as ArrowUpRight, LucideCalendarDays as CalendarDays, LucideCheck as Check, LucideFileText as FileText, LucideHash as Hash, LucideInfo as Info, LucideLandmark as Landmark, LucideReceipt as Receipt, LucideShieldCheck as ShieldCheck, LucideUsers as Users } from '@lucide/angular';
+import { LucideArrowDownLeft as ArrowDownLeft, LucideArrowUpRight as ArrowUpRight, LucideCalendarDays as CalendarDays, LucideCheck as Check, LucideFileText as FileText, LucideHash as Hash, LucideInfo as Info, LucideLandmark as Landmark, LucideReceipt as Receipt, LucideShieldCheck as ShieldCheck, LucideUsers as Users, LucideWallet as Wallet } from '@lucide/angular';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 import { apiErrorMessage } from '../../shared/utils/ui-error';
@@ -23,9 +23,11 @@ export class NumberingPage implements OnInit {
   private previewGeneration = 0;
   readonly tokens = ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}'];
   readonly icons = { Check, Hash, Info, ShieldCheck };
-  readonly moduleIcons = { LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight };
+  readonly moduleIcons = { LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight,
+    ACCOUNT_SAVINGS: Wallet, ACCOUNT_BALANCE: Wallet, ACCOUNT_CURRENT: Wallet, ACCOUNT_TERM: Wallet, ACCOUNT_INTERNAL: Wallet };
   get examples() {
-    const prefix = this.draft ? { LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG' }[this.draft.module] : 'DOC';
+    const prefix = this.draft ? { LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG',
+      ACCOUNT_SAVINGS: 'AHO', ACCOUNT_BALANCE: 'SAF', ACCOUNT_CURRENT: 'CTE', ACCOUNT_TERM: 'DPF', ACCOUNT_INTERNAL: 'INT' }[this.draft.module] : 'DOC';
     return [`${prefix}-{YYYY}-{SEQ:6}`, `${prefix}-{YYYY}-{SEQ:7}`, `${prefix}-{YYYY}{MM}-{SEQ:6}`, `${prefix}-{SEQ:10}`];
   }
   get dirty() { const current = this.data?.items.find(i => i.module === this.draft?.module); return !!current && (current.template !== this.draft?.template || current.reset !== this.draft?.reset || this.nextSequence !== ''); }

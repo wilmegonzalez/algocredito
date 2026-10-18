@@ -572,8 +572,17 @@ restaurar_en_destino() {
     # permisos que una migración, ni siquiera hasta el siguiente despliegue.
     [[ -r "$RUNTIME_PRIVILEGES_SQL" ]] \
       || fail "Falta $RUNTIME_PRIVILEGES_SQL; la base quedó sin privilegios runtime."
+    REGULATORY_ROLE="${APP_DB_REGULATORY_ROLE:-}"
+    for archivo in "${ENV_FILE:-}" "$APP_MIGRATION_ENV_FILE"; do
+      [[ -n "$REGULATORY_ROLE" ]] && break
+      [[ -n "$archivo" && -r "$archivo" ]] || continue
+      REGULATORY_ROLE="$(
+        sed -nE "s/^APP_DB_REGULATORY_ROLE=['\"]?([a-z_][a-z0-9_]*)['\"]?[[:space:]]*$/\1/p" \
+          "$archivo" | head -1
+      )"
+    done
     psql "$TARGET_SIN_CLAVE" -X -v ON_ERROR_STOP=1 -q -v app_role="$RUNTIME_ROLE" \
-      -f "$RUNTIME_PRIVILEGES_SQL" \
+      -v regulatory_role="$REGULATORY_ROLE" -f "$RUNTIME_PRIVILEGES_SQL" \
       || fail "No se pudieron reponer los privilegios de $RUNTIME_ROLE."
     log "Privilegios repuestos."
   fi

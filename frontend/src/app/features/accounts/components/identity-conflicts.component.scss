@@ -1,0 +1,9 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.surface-header select { min-width: 150px; }
+.data-table td > small { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 11px; }
+.muted { color: var(--text-neutral-muted); font-size: 11px; white-space: normal; }
+.empty { margin: 0; padding: 16px 20px; color: var(--text-neutral-muted); font-size: 12px; }
+@media (max-width: 760px) {
+  .surface-header { flex-wrap: wrap; }
+  .surface-header select { width: 100%; }
+}

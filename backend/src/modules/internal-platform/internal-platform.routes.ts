@@ -61,3 +61,5 @@ internalPlatformRouter.get(
   '/tenants/:tenantId/subscription/cancellation-recovery',
   controller.getCancellationRecovery
 );
+internalPlatformRouter.get('/tenants/:tenantId/account-authorizations', controller.getAccountAuthorizations);
+internalPlatformRouter.post('/tenants/:tenantId/account-authorizations', controller.postAccountAuthorization);

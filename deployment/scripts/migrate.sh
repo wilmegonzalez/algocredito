@@ -132,6 +132,12 @@ set +a
   echo "APP_DB_ROLE no es un identificador PostgreSQL válido." >&2
   exit 65
 }
+# 161: rol opcional de importación de autorizaciones regulatorias firmadas.
+APP_DB_REGULATORY_ROLE="${APP_DB_REGULATORY_ROLE:-}"
+[[ -z "$APP_DB_REGULATORY_ROLE" || "$APP_DB_REGULATORY_ROLE" =~ ^[a-z_][a-z0-9_]*$ ]] || {
+  echo "APP_DB_REGULATORY_ROLE no es un identificador PostgreSQL válido." >&2
+  exit 65
+}
 
 if [[ "$MAINTENANCE_WINDOW" == "true" ]]; then
   command -v systemctl >/dev/null || {
@@ -1117,7 +1123,7 @@ PRIVILEGES_SQL_FILE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/run
   exit 70
 }
 if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
-  "${PSQL[@]}" -v app_role="$APP_DB_ROLE" -f "$PRIVILEGES_SQL_FILE"; then
+  "${PSQL[@]}" -v app_role="$APP_DB_ROLE" -v regulatory_role="$APP_DB_REGULATORY_ROLE" -f "$PRIVILEGES_SQL_FILE"; then
   MIGRATION_OUTCOME="privileges_failed"
   echo "Falló aplicación de privilegios runtime. Release no activado." >&2
   exit 70

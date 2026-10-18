@@ -13,7 +13,7 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 import {
-  LucideLayoutDashboard as LayoutDashboard, LucideUsers as Users, LucideLandmark as Landmark,
+  LucideLayoutDashboard as LayoutDashboard, LucideUsers as Users, LucideLandmark as Landmark, LucideWallet as Wallet,
   LucideHandCoins as HandCoins, LucideUserRoundCog as UserRoundCog,
   LucideReceiptText as ReceiptText, LucideUsersRound as UsersRound,
   LucideLayers as Layers, LucideTarget as Target,
@@ -136,6 +136,7 @@ export class AppShellComponent implements OnInit {
       items: [
         { label: 'Clientes', path: '/clientes', icon: Users, permission: 'clients.view' },
         { label: 'Préstamos', path: '/prestamos', icon: Landmark, permission: 'loans.view' },
+        { label: 'Cuentas de clientes', path: '/cuentas', icon: Wallet, permission: 'accounts.view' },
         { label: 'Pagos', path: '/pagos', icon: HandCoins, permission: 'payments.view' },
         { label: 'Mora y cobranza', path: '/cobranza', icon: PhoneCall, permission: 'collections.view' },
         { label: 'Condonación de mora', path: '/condonaciones', icon: BadgePercent, permission: 'collections.view' }

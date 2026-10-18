@@ -33,6 +33,8 @@ export const routes: Routes = [
       { path: 'puesta-en-marcha', canActivate: [permissionGuard('organization.view')], loadComponent: () => import('./features/readiness/pages/readiness.page').then((m) => m.ReadinessPage) },
       { path: 'clientes', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/clients.page').then((m) => m.ClientsPage) },
       { path: 'clientes/:id', canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/client-detail.page').then((m) => m.ClientDetailPage) },
+      { path: 'cuentas', canActivate: [permissionGuard('accounts.view')], loadComponent: () => import('./features/accounts/pages/accounts.page').then((m) => m.AccountsPage) },
+      { path: 'cuentas/:id', canActivate: [permissionGuard('accounts.view')], loadComponent: () => import('./features/accounts/pages/account-detail.page').then((m) => m.AccountDetailPage) },
       { path: 'prestamos', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loans.page').then((m) => m.LoansPage) },
       { path: 'prestamos/:id/operaciones', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loan-operations.page').then((m) => m.LoanOperationsPage) },
       { path: 'prestamos/:id', canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loan-detail.page').then((m) => m.LoanDetailPage) },

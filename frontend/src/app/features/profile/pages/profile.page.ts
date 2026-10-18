@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import {
   LucideKeyRound as KeyRound,
   LucideMonitorSmartphone as MonitorSmartphone,
+  LucideScale as Scale,
   LucideShieldCheck as ShieldCheck,
   LucideUserRound as UserRound
 } from '@lucide/angular';
@@ -56,6 +57,7 @@ import { ProfilePasskeysCardComponent } from '../components/profile-passkeys-car
 import { ProfileMfaCardComponent } from '../components/profile-mfa-card.component';
 import { ProfileSessionPreferenceComponent } from '../components/profile-session-preference.component';
 import { ProfileActiveSessionsComponent } from '../components/profile-active-sessions.component';
+import { MyIntegrityComponent } from '../../accounts/components/my-integrity.component';
 
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import {
@@ -73,7 +75,8 @@ import { IconComponent } from '../../../shared/ui/icon.component';
     ProfileMfaCardComponent,
     ProfilePasskeysCardComponent,
     ProfileSessionPreferenceComponent,
-    ProfileActiveSessionsComponent
+    ProfileActiveSessionsComponent,
+    MyIntegrityComponent
   ],
   templateUrl: './profile.page.html',
   styleUrl: './profile.page.scss'
@@ -112,7 +115,7 @@ export class ProfilePage implements OnInit {
   mfaError = '';
   mfaLoading = false;
   activeSection: ProfileSection = 'PROFILE';
-  readonly icons = { KeyRound, MonitorSmartphone, ShieldCheck, UserRound };
+  readonly icons = { KeyRound, MonitorSmartphone, Scale, ShieldCheck, UserRound };
 
   ngOnInit(): void { this.load(); }
 
@@ -501,4 +504,4 @@ export class ProfilePage implements OnInit {
 
 }
 
-type ProfileSection = 'PROFILE' | 'PASSWORD' | 'MFA' | 'SESSIONS';
+type ProfileSection = 'PROFILE' | 'PASSWORD' | 'MFA' | 'SESSIONS' | 'INTEGRITY';

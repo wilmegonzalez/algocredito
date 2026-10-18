@@ -29,6 +29,12 @@
     <strong><lucide-icon [img]="icons.MonitorSmartphone" [size]="16" /> Sesiones</strong>
     <small>Duración y dispositivos activos</small>
   </button>
+  <button type="button" [class.active]="activeSection === 'INTEGRITY'"
+    [attr.aria-current]="activeSection === 'INTEGRITY' ? 'page' : null"
+    (click)="setSection('INTEGRITY')" data-testid="profile-integrity-tab">
+    <strong><lucide-icon [img]="icons.Scale" [size]="16" /> Integridad y mis cuentas</strong>
+    <small>Conflictos de interés y cuentas propias</small>
+  </button>
 </nav>
 
 @if (loadError) {
@@ -118,6 +124,12 @@
         (closeSessionRequested)="closeSession($event)"
         (closeOthersRequested)="closeOtherSessions()"
         (closeAllRequested)="closeAllSessions()" />
+    </div>
+  }
+
+  @if (activeSection === 'INTEGRITY') {
+    <div class="profile-section">
+      <app-my-integrity />
     </div>
   }
 }

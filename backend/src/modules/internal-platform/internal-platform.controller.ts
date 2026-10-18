@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import {
+  accountAuthorizationSchema,
   changePlanSchema,
   cancellationRecoverySchema,
   linkAlgoBackSubscriptionSchema,
@@ -227,4 +228,20 @@ export const postCancellationRecovery:RequestHandler=async(request,res,next)=>{
 export const getCancellationRecovery:RequestHandler=async(request,res,next)=>{
   try {res.json(await service.inspectAlgoBackCancellationRecovery(tenantId(request as InternalPlatformRequest)));}
   catch(error) {next(error);}
+};
+
+export const postAccountAuthorization: RequestHandler = async (request, res, next) => {
+  try {
+    const req = request as InternalPlatformRequest;
+    const data = accountAuthorizationSchema.parse(req.body);
+    sendMutation(res, await service.recordAccountAuthorization({
+      ...mutationInput(req, String(res.locals.requestId), data.reason), data,
+      metadata: { documentKeyId: data.envelope.keyId }
+    }));
+  } catch (error) { next(error); }
+};
+
+export const getAccountAuthorizations: RequestHandler = async (request, res, next) => {
+  try { res.json(await service.getAccountAuthorizations(tenantId(request as InternalPlatformRequest))); }
+  catch (error) { next(error); }
 };

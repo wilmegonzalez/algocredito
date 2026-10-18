@@ -1,0 +1,82 @@
+<a class="back-link" routerLink="/cuentas"><lucide-icon [img]="icons.ArrowLeft" [size]="15" aria-hidden="true" /> Cuentas</a>
+@if (loading && !account) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando cuenta…</div> }
+@if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+@if (account) {
+  <header class="page-heading">
+    <div class="page-heading-copy">
+      <span class="eyebrow">{{ account.productName }} · {{ account.productCode }} v{{ account.productVersion }}</span>
+      <h1 data-testid="account-number">{{ account.accountNumber || 'Número pendiente de activación' }}</h1>
+      <p>{{ holder(account) }} · {{ account.branchName }}</p>
+    </div>
+    <div class="heading-actions">
+      <app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" data-testid="account-status" />
+      @if (account.capabilities?.canApprove) { <button type="button" class="button primary" [disabled]="busy" (click)="run('approve')" data-testid="account-approve">Aprobar y activar</button> }
+      @if (account.capabilities?.canReject) { <button type="button" class="button danger ghost" [disabled]="busy" (click)="run('reject')">Rechazar</button> }
+      @if (account.capabilities?.canSuspend) { <button type="button" class="button secondary" [disabled]="busy" (click)="run('suspend')">Suspender</button> }
+      @if (account.capabilities?.canReactivate) { <button type="button" class="button secondary" [disabled]="busy" (click)="run('reactivate')">Reactivar</button> }
+      @if (account.capabilities?.canClose) { <button type="button" class="button danger ghost" [disabled]="busy" (click)="run('close')">Cerrar cuenta</button> }
+    </div>
+  </header>
+
+  @if (account.capabilities?.selfApprovalBlocked) {
+    <p class="notice warning" role="status" data-testid="self-approval-blocked">Solicitaste esta apertura: debe aprobarla o rechazarla otra persona autorizada.</p>
+  }
+  @if (account.capabilities?.conflictBlocked) {
+    <p class="notice warning" role="status" data-testid="conflict-blocked">Tienes un vínculo o una coincidencia de identidad con el titular: las decisiones sobre esta cuenta las toma otra persona.</p>
+  } @else if (account.capabilities?.declarationRequired) {
+    <p class="notice warning" role="status" data-testid="declaration-required">Necesitas una declaración de conflictos de interés vigente para decidir. Regístrala en <a routerLink="/perfil">Mi perfil</a>.</p>
+  }
+
+  <section class="detail-grid">
+    <article class="surface balance-card">
+      <div class="surface-body">
+        <span class="eyebrow">SALDO</span>
+        <strong class="balance" data-testid="account-balance">{{ account.ledgerBalance }} {{ account.currency }}</strong>
+        <p class="hint"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> Operaciones monetarias no implementadas: sin depósitos, retiros ni intereses. El saldo no se edita.</p>
+      </div>
+    </article>
+    <article class="surface">
+      <div class="surface-body record-fields">
+        <div><small>Estado</small><strong>{{ statusLabels[account.status] }}</strong></div>
+        <div><small>Restricción</small><strong data-testid="account-restriction">{{ restrictionLabels[account.restriction] }}</strong></div>
+        <div><small>Solicitada</small><strong>{{ account.requestedAt | date:'dd/MM/yyyy HH:mm' }}</strong></div>
+        <div><small>Activada</small><strong>{{ account.activatedAt ? (account.activatedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</strong></div>
+        @if (account.closedAt) { <div><small>Cerrada</small><strong>{{ account.closedAt | date:'dd/MM/yyyy HH:mm' }}</strong></div> }
+        @if (account.decisionReason) { <div class="wide"><small>Motivo de la decisión</small><strong>{{ account.decisionReason }}</strong></div> }
+      </div>
+      @if (account.capabilities?.canRestrict) {
+        <form class="restriction-form" (ngSubmit)="applyRestriction()">
+          <label for="restriction">Restricción administrativa</label>
+          <select id="restriction" name="restriction" [(ngModel)]="restriction" [disabled]="busy">
+            @for (item of restrictions; track item) { <option [value]="item">{{ restrictionLabels[item] }}</option> }
+          </select>
+          <button type="submit" class="button secondary small" [disabled]="busy || restriction === account.restriction">Aplicar</button>
+        </form>
+      }
+    </article>
+  </section>
+
+  <section class="surface">
+    <div class="surface-header"><div><h2>Titulares</h2><p>Fase 1: un titular principal por cuenta.</p></div></div>
+    <ul class="party-list">
+      @for (party of account.parties; track party.id) {
+        <li><a class="collection-title" [routerLink]="['/clientes', party.clientId]">{{ party.firstName }} {{ party.lastName }}</a>
+          <small>Titular principal desde {{ party.validFrom | date:'dd/MM/yyyy' }}</small></li>
+      }
+    </ul>
+  </section>
+
+  <section class="surface">
+    <div class="surface-header"><div><h2>Historial</h2><p>Registro inmutable de solicitudes, decisiones y estados.</p></div></div>
+    <ol class="timeline" data-testid="account-events">
+      @for (event of account.events; track event.id) {
+        <li>
+          <strong>{{ eventLabels[event.eventType] || event.eventType }}</strong>
+          <small>{{ event.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ event.actorName || 'Sistema' }}
+            @if (event.newRestriction !== event.previousRestriction && event.previousRestriction) { · {{ restrictionLabel(event.newRestriction) }} }</small>
+          @if (event.reason) { <p>{{ event.reason }}</p> }
+        </li>
+      }
+    </ol>
+  </section>
+}

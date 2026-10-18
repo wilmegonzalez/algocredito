@@ -184,9 +184,18 @@ test('PostgreSQL159: source cash identifiers are sealed', {
     await context(owner);
     const provenance = async()=> { const result=[]; for(const [table] of targets) result.push((await owner.query(`SELECT to_jsonb(x) AS row FROM ${table} x WHERE tenant_id=$1 ORDER BY id`,[f.tenantId])).rows); return result; };
     const original=await provenance();
-    for(let i=0;i<2;i++) for(const kind of ['preflight','upgrade','verify']) {
-      const sql=readFileSync(new URL(`../../database/algocredito_${kind}_159_cash_operation_identifier_guards.sql`,import.meta.url),'utf8').replace(/^\\set.*$/mg,'');
-      await owner.query(sql);
+    // A baseline newer than 159 carries only its baseline_vNNN ledger row. Simulate
+    // the historical 159 row so SQL159 repeats as on a history-upgraded database,
+    // and remove it afterwards; data and provenance assertions are unchanged.
+    const simulatedLedger=!(await owner.query('SELECT 1 FROM schema_migrations WHERE version IN (158,159)')).rowCount;
+    if(simulatedLedger) await owner.query(`INSERT INTO schema_migrations(version,name) VALUES(159,'cash_operation_identifier_guards')`);
+    try {
+      for(let i=0;i<2;i++) for(const kind of ['preflight','upgrade','verify']) {
+        const sql=readFileSync(new URL(`../../database/algocredito_${kind}_159_cash_operation_identifier_guards.sql`,import.meta.url),'utf8').replace(/^\\set.*$/mg,'');
+        await owner.query(sql);
+      }
+    } finally {
+      if(simulatedLedger) await owner.query(`DELETE FROM schema_migrations WHERE version=159 AND name='cash_operation_identifier_guards'`);
     }
     assert.deepEqual(await snapshot(),before);
     assert.deepEqual(await provenance(),original,'repeat preserves every field, including sealed transaction provenance');

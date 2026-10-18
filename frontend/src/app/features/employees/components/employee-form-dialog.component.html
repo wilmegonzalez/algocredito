@@ -19,6 +19,7 @@
       <div class="form-grid">
               <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
         <app-draft-banner [age]="recoveredDraftAge" (discard)="discardDraft()" />
+        <p class="full muted">Los campos marcados con * son obligatorios.</p>
         <p class="full form-section-title">
           <span>1 · Identidad</span>
           <small>Quién es y cómo localizarle.</small>
@@ -84,7 +85,8 @@
         <label>
           Fin del contrato
           @if (form.contractType === 'FIXED_TERM') { <span>*</span> }
-          <input name="contractEndsOn" type="date" [(ngModel)]="form.contractEndsOn">
+          <input name="contractEndsOn" type="date" [(ngModel)]="form.contractEndsOn"
+            [required]="form.contractType === 'FIXED_TERM'">
         </label>
 
         @if (showSalary) {
@@ -92,8 +94,17 @@
             <span>3 · Remuneración</span>
             <small>El sueldo con el que entra. Después se cambia desde su ficha, con motivo.</small>
           </p>
-          <label>Salario base
-            <input name="baseSalary" type="text" appAmountInput min="0" [(ngModel)]="form.baseSalary">
+          <label>Salario base *
+            <input id="employee-base-salary" name="baseSalary" type="text" appAmountInput min="0"
+              [(ngModel)]="form.baseSalary" (ngModelChange)="onBaseSalaryChange()"
+              #baseSalaryControl="ngModel" required
+              [attr.aria-invalid]="(submitted || baseSalaryControl.touched) && baseSalaryInvalid ? 'true' : null"
+              [attr.aria-describedby]="(submitted || baseSalaryControl.touched) && baseSalaryInvalid ? 'employee-base-salary-error' : null">
+            @if ((submitted || baseSalaryControl.touched) && baseSalaryInvalid) {
+              <small id="employee-base-salary-error" class="field-error" role="alert">
+                Ingresa un salario base mayor que cero.
+              </small>
+            }
             <small class="muted">Importe correspondiente a la frecuencia de pago seleccionada.</small>
           </label>
           <label>Frecuencia de pago

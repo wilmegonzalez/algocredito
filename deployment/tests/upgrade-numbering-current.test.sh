@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SOURCE_VERSION="${NUMBERING_HISTORY_SOURCE:-153}"
-[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=158)) || exit 64
+[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=160)) || exit 64
 WORK="$(mktemp -d /tmp/ac-numbering-history.XXXXXX)"; PORT="$((58000+RANDOM%700))"
 cleanup(){ pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
@@ -91,6 +91,10 @@ run -f "$ROOT/database/algocredito_upgrade_158_cashier_identity_global_cash_sequ
 run -f "$ROOT/database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_159_cash_operation_identifier_guards.sql" >/dev/null
 run -f "$ROOT/database/algocredito_verify_159_cash_operation_identifier_guards.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_160_customer_accounts_foundation.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_160_customer_accounts_foundation.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_161_customer_accounts_security.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_161_customer_accounts_security.sql" >/dev/null
 psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);
@@ -107,4 +111,4 @@ DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM commercial_numbering_formats) OR EXISTS(SE
 ROLLBACK;
 SQL
 migrate target
-echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159 repeat and no-change upgrade."
+echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159/160/161 repeat and no-change upgrade."

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-export const moduleSchema = z.enum(['LOANS', 'CONTRACTS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL', 'CASH_INCOME', 'CASH_EGRESS']);
+export const moduleSchema = z.enum(['LOANS', 'CONTRACTS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL', 'CASH_INCOME', 'CASH_EGRESS',
+  'ACCOUNT_SAVINGS', 'ACCOUNT_BALANCE', 'ACCOUNT_CURRENT', 'ACCOUNT_TERM', 'ACCOUNT_INTERNAL']);
 export type NumberingModule = z.infer<typeof moduleSchema>;
 export const resetSchema = z.enum(['NONE', 'YEARLY', 'MONTHLY']);
 export type Reset = z.infer<typeof resetSchema>;
@@ -35,7 +36,14 @@ export const modules: Record<NumberingModule, ModuleSpec> = {
   EMPLOYEES: { label: 'Empleados', table: 'employees', column: 'employee_code', template: 'EMP-{SEQ:5}', reset: 'NONE', maxLength: 32, legacyWidth: 5 },
   PAYROLL: { label: 'Períodos de nómina', table: 'payroll_periods', column: 'code', template: 'NOM-{YYYY}{MM}-{SEQ:2}', reset: 'MONTHLY', maxLength: 32, legacyWidth: 2 },
   CASH_INCOME: { label: 'Ingresos de caja', table: null, column: null, template: 'CJ-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6, legacyCodes: 'cash_sequence_legacy_codes' },
-  CASH_EGRESS: { label: 'Egresos de caja', table: null, column: null, template: 'EG-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6, legacyCodes: 'cash_sequence_legacy_codes' }
+  CASH_EGRESS: { label: 'Egresos de caja', table: null, column: null, template: 'EG-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6, legacyCodes: 'cash_sequence_legacy_codes' },
+  // Cuentas de Clientes (160): una secuencia independiente por familia. Todas
+  // las familias comparten customer_accounts y su UNIQUE (tenant, número).
+  ACCOUNT_SAVINGS: { label: 'Cuentas de ahorro (AHO)', table: 'customer_accounts', column: 'account_number', template: 'AHO-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
+  ACCOUNT_BALANCE: { label: 'Cuentas de saldo a favor (SAF)', table: 'customer_accounts', column: 'account_number', template: 'SAF-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
+  ACCOUNT_CURRENT: { label: 'Cuentas corrientes (CTE)', table: 'customer_accounts', column: 'account_number', template: 'CTE-{SEQ:8}', reset: 'NONE', maxLength: 32, legacyWidth: 8 },
+  ACCOUNT_TERM: { label: 'Depósitos a plazo (DPF)', table: 'customer_accounts', column: 'account_number', template: 'DPF-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
+  ACCOUNT_INTERNAL: { label: 'Cuentas internas (INT)', table: 'customer_accounts', column: 'account_number', template: 'INT-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6 }
 };
 export const excluded = [
   { label: 'Mora', reason: 'No tiene una numeración consecutiva independiente.' },
