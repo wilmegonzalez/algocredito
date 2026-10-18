@@ -1,0 +1,6 @@
+FALLO integridad del release: dist/ no quedó endurecido: modo   File: "/tmp/tmp.oeTj0jATQS/backend/dist/app.js"
+    ID: a5fdc9bd28fb070c Namelen: 255     Type: tmpfs
+Block size: 4096       Fundamental block size: 4096
+Blocks: Total: 251793     Free: 251770     Available: 251770
+Inodes: Total: 1048576    Free: 1048561
+640.

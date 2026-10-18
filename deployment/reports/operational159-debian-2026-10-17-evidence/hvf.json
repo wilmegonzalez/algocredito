@@ -1,0 +1,23 @@
+{
+  "hvfProcessStarted": true,
+  "command": [
+    "/opt/homebrew/bin/qemu-system-aarch64",
+    "-machine",
+    "virt,accel=hvf",
+    "-cpu",
+    "host",
+    "-smp",
+    "2",
+    "-m",
+    "2048",
+    "-S",
+    "-nodefaults",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "none"
+  ],
+  "stderr": "qemu-system-aarch64: terminating on signal 15 from pid 70395 (<unknown process>)\n"
+}

@@ -1,0 +1,41 @@
+{
+  "manifest": {
+    "format": 1,
+    "name": "algocredito-1.4.1",
+    "version": "1.4.1",
+    "releaseId": "1.4.1-bbf8fc023bae",
+    "contentSha256": "bbf8fc023bae570e16a9599115ec0e2cb39b735b53e346dab4b67dbe0a4e04fc",
+    "packageFiles": 5586,
+    "runtimeFiles": 5431,
+    "deploymentFiles": 151,
+    "otherFiles": 4,
+    "schemaVersion": 159,
+    "baselineVersion": 159,
+    "minimumSchemaVersion": 159,
+    "maximumSchemaVersion": 159,
+    "nodeMajor": 24,
+    "gitCommit": "333dd89e4568ca07b85608f5746da15d0f08f6f8",
+    "gitDirty": false,
+    "signatureRequired": false,
+    "builtAt": "2026-10-17T23:02:51+00:00"
+  },
+  "filesVerified": 5586,
+  "unsafePaths": [],
+  "symlinks": [],
+  "normalizedPermissions": true,
+  "productionDependenciesPortable": true,
+  "migration158and159ByteIdentical": true,
+  "baseline159Sha256Verified": true,
+  "requiredMaintenance159": true,
+  "hostSourceUnmodified": true,
+  "archiveSha256": "e6861b7983a1b87eb9c731f7c34ff77632fdd4f325030c1dd4e6b4db1052b947",
+  "repeatedBuildByteIdentical": true,
+  "version": "1.4.1",
+  "embeddedAuthorizationTokensDetected": false,
+  "vendorPublicTestKeyExamples": [
+    "backend/node_modules/jsrsasign/test/t_sig_rsasha1.js",
+    "backend/node_modules/jsrsasign/test/t_rsasign.js",
+    "backend/node_modules/jsrsasign/test/t_keyutil_getpem.js"
+  ],
+  "vendorKeyClassification": "Public jsrsasign npm test vectors, installed by npm ci from the pinned SRI-verified package; not operator/tenant secrets, not used as application credentials."
+}

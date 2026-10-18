@@ -35,6 +35,21 @@ otro directorio privado de root; ambos temporales se eliminan al finalizar.
 Configuración pública queda en
 `/etc/algocredito/production-gate.conf`, root-only. No contiene credenciales.
 
+## Pruebas operativas desde macOS sin servidor de staging
+
+QEMU/HVF existente permite un Debian arm64 temporal sin instalar herramientas
+host ni usar producción. El cierre159 ejecutó Debian13.7 real: flock/kernel,
+concurrencia de update.sh y unidades systemd reales, además de PostgreSQL17
+157→159 aislado. Nuevo harness `tests/native-updater-concurrency.test.sh`, solo
+en guest explícitamente marcado desechable; sus dobles DB/API/Nginx quedan
+declarados. Candidato1.4.1 reproducible preparado sin instalarlo.
+
+[Procedimiento, resultados y limpieza](reports/operational159-debian-2026-10-17.md).
+Esto cierra la omisión nativa de flock; no sustituye el E2E del **paquete instalado**
+Debian12/13 de la sección siguiente. La restricción del propietario impidió esa
+instalación en esta tarea. No se declara una VM12/amd64 ejecutada ni un PASS de
+producción por haber pasado el harness.
+
 ## E2E real descartable
 
 Requisitos host Linux: QEMU/KVM, `cloud-localds`, `gpgv`, llave Debian Cloud y

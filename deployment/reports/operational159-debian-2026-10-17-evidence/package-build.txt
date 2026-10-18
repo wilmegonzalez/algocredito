@@ -1,0 +1,15 @@
+== algocredito-1.4.1: pruebas y build (una sola vez, en este equipo)
+-- database
+-- deployment
+-- backend
+-- frontend
+== Dependencias de producción del backend
+npm warn deprecated jsrsasign@11.1.5: This package is no longer maintained.
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+== Guía y lanzadores
+== Huella del contenido
+
+Paquete listo: /tmp/algocredito-ops-final/candidate/algocredito-1.4.1.tar.gz
+  versión 1.4.1 · release 1.4.1-bbf8fc023bae · esquema 159 · commit 333dd89e4568ca07b85608f5746da15d0f08f6f8 (gitDirty: false)
+  Copia al servidor el .tar.gz y su .sha256, y sigue INSTALAR.md.
+/tmp/algocredito-ops-final/candidate/algocredito-1.4.1.tar.gz

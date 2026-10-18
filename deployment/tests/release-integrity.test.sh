@@ -166,8 +166,10 @@ find "$TRABAJO/backend" -name node_modules -prune -o -type f -exec chmod 0640 {}
 
 [[ -x "$TRABAJO/backend/node_modules/.bin/herramienta" ]] \
   || fail "el endurecimiento quitó el bit de ejecución dentro de node_modules."
-MODO_DIST="$(stat -f '%Lp' "$TRABAJO/backend/dist/app.js" 2>/dev/null \
-  || stat -c '%a' "$TRABAJO/backend/dist/app.js")"
+# GNU stat -f prints filesystem data for the valid path even when the other
+# operand fails. Try GNU's explicit format first, as in install-state-machine.
+MODO_DIST="$(stat -c '%a' "$TRABAJO/backend/dist/app.js" 2>/dev/null \
+  || stat -f '%Lp' "$TRABAJO/backend/dist/app.js")"
 [[ "$MODO_DIST" == "640" ]] \
   || fail "dist/ no quedó endurecido: modo $MODO_DIST."
 
@@ -513,7 +515,7 @@ chmod 0755 "$NM/node_modules/.bin/herramienta"
 chmod 0750 "$NM/node_modules"
 chmod -R g+rX,o-rwx "$NM/node_modules"
 
-modo() { stat -f '%Lp' "$1" 2>/dev/null || stat -c '%a' "$1"; }
+modo() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
 
 [[ "$(modo "$NM/node_modules/dotenv")" == "750" ]] \
   || fail "el grupo no puede entrar en un paquete: modo $(modo "$NM/node_modules/dotenv")."

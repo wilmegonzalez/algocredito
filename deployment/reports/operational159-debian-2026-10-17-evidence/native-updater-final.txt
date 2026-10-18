@@ -1,0 +1,5 @@
+PASS NATIVE: two real update.sh processes, second rejected at lock, exactly one activation
+PASS NATIVE: updater failure releases lock; next update completes
+PASS NATIVE: real systemd start/stop, updater excludes active lockholder, lock released on stop
+PASS NATIVE: real systemd failure23 preserves status and releases lock; next updater succeeds
+LIMIT: canonical DB/API/Nginx doubles retained; real migration integrity is a separate PostgreSQL harness; no product candidate installed

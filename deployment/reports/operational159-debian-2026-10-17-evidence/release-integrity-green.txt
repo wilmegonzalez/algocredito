@@ -1,0 +1,10 @@
+[release] versión del producto: 1.4.1
+[release] backend 1.4.1 y frontend 2.5.0 conviven sin bloquear.
+[release] un lock desincronizado consigo mismo sí se detiene.
+[release] backend coherente en 1.4.1.
+[release] frontend coherente en 1.4.1.
+[release] catálogo de permisos: 161 permisos, extracción determinista, cuatro casos cubiertos.
+[release] --answers funciona sin install.conf; sin ninguno de los dos, se detiene.
+[release] el archivo de respuestas aporta valores y tiene prioridad sobre install.conf.
+[release] node_modules: el grupo lee, los binarios conservan ejecución, los datos no la ganan.
+OK: preflight alineado, sin compilar en el servidor, node_modules intacto y versión coherente.

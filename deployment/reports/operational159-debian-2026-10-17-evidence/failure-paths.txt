@@ -1,0 +1,36 @@
+  un fallo de 'npm ci' no produce paquete        ok
+  un fallo de 'npm test' no produce paquete      ok
+  un fallo de 'npm run build' no produce paquete ok
+  un release se marca .ready lo último          ok
+  activate-release exige un release completo     ok
+  un paquete alterado no se instala              ok
+  el respaldo se valida antes de migrar          ok
+  una migración a medias se anuncia como tal    ok
+  no hay restauración automática de PostgreSQL ok
+  tras fallar la migración 3, la 1 y la 2 siguen aplicadas ok (la base NO vuelve atrás sola)
+  una migración destructiva no se aplica en despliegue normal ok
+  una configuración de Nginx inválida se detecta antes de activar ok
+  un fallo tras activar vuelve a la versión anterior ok
+  una vuelta atrás fallida se anuncia y no se da por buena ok
+  no se vuelve a código viejo si la base avanzó ok
+  con la ventana de mantenimiento, el API vuelve si algo falla ok
+  dos actualizaciones a la vez: la segunda se rechaza ok
+  update.sh exige flock entre sus dependencias   ok
+  update y rollback comparten el mismo cerrojo   ok
+  la vuelta atrás de update no se bloquea a sí misma ok
+  el espacio en disco se comprueba antes de empezar ok
+  una base que no responde detiene la actualización ok
+  ClamAV caído se detecta antes de migrar       ok
+  el backend se prueba con el src del frontend y las migraciones ok
+  el servidor no compila ni ejecuta npm          ok
+  con APP_SLUG alternativo el cerrojo también cambia ok
+[caos] 26 escenarios comprobados.
+[caos] Necesitan un Debian con systemd, Nginx y ClamAV, y NO se probaron aquí:
+[caos]   - disco lleno de verdad (M)
+  un release con node_modules vacío se detecta  ok
+  faltando una sola dependencia, también        ok (nombra la que falta: dotenv)
+  con todas presentes, se deja pasar             ok
+  un release completo exige dist/server.js y node_modules ok
+  un paquete sin dependencias completas no se genera ni se instala ok
+[caos] un release incompleto se detiene al empaquetar, al instalar y al activar.
+OK: 31 caminos de fallo comprobados.

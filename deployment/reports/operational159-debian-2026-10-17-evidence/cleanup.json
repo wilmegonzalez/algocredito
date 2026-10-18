@@ -1,0 +1,12 @@
+{
+  "qemuStopped": true,
+  "sshForwardClosed": true,
+  "temporaryDiskRemoved": true,
+  "privateSshKeyRemoved": true,
+  "isolatedGpgKeyringRemoved": true,
+  "isoRemoved": true,
+  "hostSoftwareInstalled": false,
+  "hostConfigurationChanged": false,
+  "productionContacted": false,
+  "persistentDatabaseAccessed": false
+}

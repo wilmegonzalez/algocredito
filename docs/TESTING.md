@@ -1,5 +1,38 @@
 # Testing — validación proporcional
 
+## Concurrencia nativa del actualizador en Debian temporal — 2026-10-17
+
+`deployment/tests/native-updater-concurrency.test.sh` requiere Debian, usuario
+no root con sudo y marcador `/etc/algocredito-disposable-ops` creado solo en guest
+desechable. Reutiliza el fixture canónico update-rollback, pero retira el doble
+de flock: kernel Linux real y dos procesos reales de update.sh. Mantiene DB/API/
+Nginx controlados y lo declara. Unidades systemd reales aparte sostienen/liberan
+el mismo lock; exit23 y parada verifican liberación y reintento. No instala el
+candidato. Nunca ejecutarlo sobre un servidor operativo.
+
+```bash
+# Solo dentro del guest Debian marcado desechable, usuario de pruebas no root.
+bash deployment/tests/failure-paths.test.sh
+bash deployment/tests/update-rollback.test.sh
+bash deployment/tests/release-integrity.test.sh
+bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/native-updater-concurrency.test.sh
+NUMBERING_HISTORY_SOURCE=157 bash deployment/tests/upgrade-numbering-current.test.sh
+```
+
+Ejecutado Debian13.7 arm64/QEMU-HVF: failure-paths31 PASS, sin SKIP flock; native
+update exclusión/una activación/liberación fallo/systemd PASS; PostgreSQL17.11
+157→159/RLS/runtime/repeat PASS. El nuevo harness final también se ejecutó tras
+ajustar cleanup/default de ROOT. stat BSD-primer-en-GNU dio RED en release-integrity;
+GNU -c primero y fallback BSD dio GREEN en ambos SO, sin relajar640/750.
+
+Candidato1.4.1 del commit333dd89 limpio construido dos veces, idéntico y verificado;
+no se instaló. E2E instalado12/13/amd64 y producción NOT RUN. Esta evidencia no
+reemplaza Financial E2E ni el gate real del release instalado; no se modificó el
+Financial Core ni se repitió su auditoría. VM/medio/disco/claves eliminados.
+[Informe](../deployment/reports/operational159-debian-2026-10-17.md).
+
+
 ## Guardas de códigos originales159 — 2026-10-17
 
 ```bash

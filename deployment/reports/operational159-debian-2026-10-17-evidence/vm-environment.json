@@ -1,0 +1,48 @@
+{
+  "sshPort": 53309,
+  "httpPort": 53308,
+  "common": [
+    "qemu-system-aarch64",
+    "-name",
+    "ac-ops-disposable",
+    "-machine",
+    "virt,accel=hvf",
+    "-cpu",
+    "host",
+    "-smp",
+    "2",
+    "-m",
+    "2048",
+    "-drive",
+    "if=pflash,format=raw,readonly=on,file=/opt/homebrew/share/qemu/edk2-aarch64-code.fd",
+    "-drive",
+    "if=pflash,format=raw,file=/tmp/algocredito-ops-final/vm/vars.fd",
+    "-drive",
+    "file=/tmp/algocredito-ops-final/vm/disk.qcow2,if=virtio,format=qcow2",
+    "-device",
+    "virtio-net-pci,netdev=net0",
+    "-netdev",
+    "user,id=net0,hostfwd=tcp:127.0.0.1:53309-:22",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "file:/tmp/algocredito-ops-final/vm/serial.log",
+    "-no-reboot"
+  ],
+  "host": {
+    "architecture": "arm64",
+    "macOS": "27.0.1",
+    "ramBytes": 8589934592,
+    "logicalCpus": 8,
+    "hvfStartVerified": true
+  },
+  "guestResources": {
+    "ramMiB": 2048,
+    "cpus": 2,
+    "diskVirtualGiB": 16,
+    "mountsShared": false,
+    "forwardedSsh": "loopback only"
+  }
+}

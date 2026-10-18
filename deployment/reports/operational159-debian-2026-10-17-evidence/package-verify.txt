@@ -1,0 +1,5 @@
+Paquete 1.4.1-bbf8fc023bae íntegro:
+  total:       5586 archivos
+  runtime:     5431 archivos
+  deployment/plataforma: 151 archivos
+  otros:       4 archivos

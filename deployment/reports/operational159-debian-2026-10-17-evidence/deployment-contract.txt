@@ -1,0 +1,50 @@
+OK: Sintaxis Bash válida
+OK: Actualización correcta, exclusión mutua y repetición idempotente
+OK: Paquete: una compilación, dependencias sin scripts, SHA-256 por archivo y extracción segura
+OK: Nginx comprime lo estático sin comprimir la API ni perder cabeceras de seguridad
+OK: migrate.sh verifica lo aplicado, detecta huecos y no envuelve en transacción
+OK: Migraciones correlativas y EXPECTED_SCHEMA_VERSION alineado (159)
+OK: El respaldo nocturno se instala, apunta a una ruta real y puede escribir
+OK: instalación separa preflight, bootstrap mínimo, swap y provisioning
+OK: preflight.sh comprueba el anfitrión antes de compilar y distingue aviso de bloqueo
+OK: restore.sh repone los privilegios que --no-privileges elimina
+OK: El nombre de la instancia se deriva de un único sitio
+OMITIDA: render Nginx requiere Jinja2 (incluido con Ansible).
+OK: Nginx valida el candidato, restaura ante error y recarga solo tras validar
+OK: install.sh pregunta con validación y nunca guarda secretos
+OK: Fallo de dependencias, pruebas o build detiene antes de activar
+OK: ClamAV usa streaming y el contrato prohíbe fdpass
+OK: Health operacional M2M sanitizado
+OK: Release incremental inmutable, reutilizable, sin migraciones vacías y activación atómica
+OK: El baseline canónico viaja al release; los backups operativos no
+OK: Backup validado antes de migrar; restauración automática destructiva ausente
+OK: Migración fallida conserva release estable y exige intervención DB
+OK: Versión que no inicia vuelve automáticamente a la anterior
+OK: Nginx inválido o ClamAV no disponible detienen la actualización
+OK: Rollback atómico, verificado y sin reversión DB implícita
+OK: Reinicio Debian y estado operacional cubiertos
+OK: Version de esquema derivada del paquete y alineada con el backend (159)
+OK: El nombre visible solo vive en BrandService; el resto lo lee en ejecucion
+OK: El bloque bash -c de deploy.sh no se rompe por comillas
+OK: El area de compilacion reproduce el repositorio y da configuracion a las pruebas
+OK: El respaldo tiene rol propio con BYPASSRLS y su propio entorno
+OK: Grants, RLS y dump se verifican despues de migrar y antes de activar
+OK: CONNECT revocado de PUBLIC y concedido solo a los roles de la aplicacion
+OK: El respaldo previo a migrar usa un rol capaz de leer la base completa
+OK: El respaldo acepta ambas comillas y distingue fallo de conexion de fallo de rol
+OK: Los scripts derivan el nombre de la instancia, no lo escriben
+OK: El temporizador de respaldo se verifica y su estado se lee por valor
+OK: Retencion local de siete dias y limpieza que avisa si falla
+OK: 24 fragmentos incrustados analizados por su intérprete.
+OK: locale consistente y éxito determinado por exit code.
+OK: Ningún script cierra una tubería con grep -q bajo pipefail
+OK: Toda librería usada está cargada por quien la usa
+OK: Scripts, Ansible y pruebas usan el layout canónico backend/frontend/database/deployment
+OK: snapshot clean-install latest v159, íntegro y sin datos operativos.
+[backup-role] OMITIDA: falta initdb.
+[pg-preload] rol: precarga, reinicio, comprobación y track en ese orden; sin extensión antes de migrar.
+[pg-preload] OMITIDA la parte PostgreSQL: falta initdb en esta máquina.
+OK: contrato de orden de pg_stat_statements (sin PostgreSQL local).
+OK: Production Readiness Gate y E2E QEMU real cumplen contrato.
+
+Todos los contratos de despliegue fueron validados.

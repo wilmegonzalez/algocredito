@@ -1,5 +1,36 @@
 # Estado actual — AlgoCrédito
 
+## Cierre operativo nativo159 y candidato reproducible — 2026-10-17
+
+Estado de entrada actualizado: HEAD333dd89, producto1.4.1 y schema/baseline159,
+checkout limpio. No se cambió versión. DB persistente157 según contexto del
+propietario, sin conexión ni escritura en esta tarea. Sin producción, commit,
+push, tag, deploy ni instalación del paquete.
+
+QEMU11.1.2/HVF ya instalado en macOS arm64: Debian13.7 real temporal con2CPU/2GiB,
+ISO oficial firmada/SHA512, disco/SSH privados sin carpetas compartidas. flock
+util-linux2.41.5 y systemd257 reales. failure-paths31 PASS (antes30+1 SKIP),
+update-rollback/contratos PASS. Nuevo harness: dos update.sh reales con flock
+nativo; segundo rechazado, una activación sintética; liberación tras fallo del
+updater, parada systemd y servicio fallido23 PASS. Los dobles canónicos DB/API/
+Nginx se declaran; no se presentan como runtime instalado. PostgreSQL17.11 real:
+historia157→159 oficial, datos/RLS/runtime/repetición PASS en clúster desechable.
+
+RED/GREEN solo de prueba: priorizar GNU stat -c y fallback BSD en release-integrity;
+mismas assertions/permisos, GREEN Debian y macOS. Sin Financial Core ni código
+instalable modificado. Candidato1.4.1-bbf8fc023bae construido dos veces desde333dd89
+limpio: archivos tar idénticos,5586 archivos verificados, SHA e6861b7983a1b87eb9c731f7c34ff77632fdd4f325030c1dd4e6b4db1052b947.
+Paquete local en artifacts/candidates/1.4.1-333dd89-ops/, sin publicar/instalar.
+Las modificaciones posteriores son tests/docs/evidencia, no se falsifica gitDirty.
+
+**Bloqueo flock cerrado; GO del alcance operativo nativo probado.** Certificación
+productiva integral del release general **NO-GO**: la política vigente exige E2E
+del candidato instalado en Debian12/13; instalarlo estuvo expresamente prohibido.
+No READY FOR PRODUCTION. No se extrapola arm64 a amd64 ni se usan servicios
+productivos para probar. VM/disco/ISO/claves temporales destruidos al cierre.
+[Informe y evidencias](../deployment/reports/operational159-debian-2026-10-17.md).
+
+
 ## Endurecimiento de identificadores de Caja159 — validación local (2026-10-17)
 
 Autorización explícita posterior para corregir las columnas originales, sin
@@ -1116,7 +1147,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.1**.
+- Producto / objetivo estable: **1.4.2**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
