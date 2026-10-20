@@ -1,5 +1,20 @@
 # Estado actual — AlgoCrédito
 
+## Release 1.4.4 — bloqueo frontend de Empleados corregido (2026-10-20)
+
+HEAD5e5e38e, producto1.4.4 (versión fijada por el propietario en ese commit; esta
+tarea no la cambia). `package-release.sh` se detenía en frontend1415 PASS/1 FAIL:
+`employee-form-dialog.component.spec.ts`, «un fallo de API…». Causa raíz: el spec
+enviaba un alta sin salario base y la validación legítima de salario obligatorio
+(ya en el código) cortaba `save()` antes de llamar a la API, así que el error
+simulado del backend nunca se emitía. Corrección solo del spec, autorizada: datos
+válidos con salario y comprobación de que la API se llama; prueba nueva del
+salario obligatorio (vacío o cero no llama a la API, muestra el mensaje y marca el
+campo). Validación y lógica de salarios sin cambios. Frontend `verify:full`
+**1417 PASS/0 FAIL** con tipos, arquitectura y build production PASS; Empleados57/57.
+El FAIL conocido citado en los cortes de abajo queda resuelto desde aquí.
+`package-release.sh` no se volvió a ejecutar en esta tarea (lo ejecuta el propietario).
+
 ## Cuentas — fase2D estados de cuenta (corte local autorizado, 2026-10-20)
 
 Producto1.4.3 y HEAD065aa02 sin cambios. Fuente/baseline/EXPECTED_SCHEMA_VERSION
@@ -1382,7 +1397,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.4**.
+- Producto / objetivo estable: **1.4.5**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

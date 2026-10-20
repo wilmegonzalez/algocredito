@@ -1,5 +1,21 @@
 # Testing — validación proporcional
 
+## Empleados — spec del formulario y salario obligatorio (2026-10-20)
+
+```bash
+cd frontend
+npx ng test --watch=false --browsers=ChromeHeadless --include='src/app/features/employees/**/*.spec.ts'
+npm run verify:full
+```
+
+RED reproducido: 4 PASS/1 FAIL (`.form-error` ausente: `save()` retornaba por
+salario vacío y `createEmployee` no se llamaba). GREEN: el caso de error de API
+usa salario válido y exige una llamada a la API; nuevo caso de salario obligatorio
+(null y 0 rechazados sin llamada, mensaje y `aria-invalid`, luego un salario válido
+sí se envía). Empleados57/57; `verify:full` 1417 SUCCESS, 0 FAIL, build production
+PASS. El log de Karma muestra `TypeError: offline` de `token-refresh.service.spec.ts`:
+es el error simulado de esa prueba, que pasa.
+
 ## Cuentas — fase2D estados de cuenta / schema168 (2026-10-20)
 
 ```bash

@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { EmployeeFormDialogComponent } from './employee-form-dialog.component';
@@ -68,13 +69,36 @@ describe('formulario de empleado', () => {
     const { fixture: f, create } = await mount();
     const response = new Subject();
     create.and.returnValue(response);
+    // Datos válidos completos (incluido el salario base obligatorio en el alta) para que
+    // la solicitud llegue realmente a la API y el error simulado del backend se procese.
     f.componentInstance.form = { ...createEmptyEmployeeForm(), firstName: 'Ana', lastName: 'Pérez',
-      position: 'Cajera', hiredOn: '2026-01-15' };
+      position: 'Cajera', hiredOn: '2026-01-15', baseSalary: 25000 };
     f.autoDetectChanges(); await f.whenStable();
     f.componentInstance.save();
+    expect(create).toHaveBeenCalledTimes(1);
     response.error({ error: { message: 'Revisa los datos enviados.' } });
     await f.whenStable();
     expect(f.nativeElement.querySelector('.form-error')?.textContent).toContain('Revisa los datos enviados.');
     expect((f.nativeElement.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBeFalse();
+  });
+  it('el alta exige un salario base mayor que cero antes de llamar a la API', async () => {
+    const { fixture: f, create } = await mount();
+    const valid = { ...createEmptyEmployeeForm(), firstName: 'Ana', lastName: 'Pérez', position: 'Cajera', hiredOn: '2026-01-15' };
+    for (const baseSalary of [null, 0]) {
+      f.componentInstance.form = { ...valid, baseSalary };
+      f.componentInstance.save();
+      expect(f.componentInstance.error).toBe('Ingresa un salario base mayor que cero.');
+    }
+    expect(create).not.toHaveBeenCalled();
+    // Componente OnPush: el envío programático se marca para revisar, como lo haría el evento del formulario.
+    f.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+    f.detectChanges(); await f.whenStable();
+    expect(f.nativeElement.querySelector('.form-error')?.textContent).toContain('Ingresa un salario base mayor que cero.');
+    const salary = f.nativeElement.querySelector('[name=baseSalary]') as HTMLInputElement;
+    expect(salary.getAttribute('aria-invalid')).toBe('true');
+    f.componentInstance.form = { ...valid, baseSalary: 18000.5 };
+    f.componentInstance.save();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.calls.mostRecent().args[0]['baseSalary']).toBe(18000.5);
   });
 });
