@@ -56,7 +56,12 @@ export async function recordDenominationMovements(
       | 'LOAN_DISBURSEMENT_REVERSAL'
       | 'CASH_TRANSFER'
       | 'CASH_TRANSFER_RETURN'
-      | 'DIFFERENCE_COMPENSATION';
+      | 'DIFFERENCE_COMPENSATION'
+      /** 163: billetes recibidos y cambio entregado de un depósito a cuenta. */
+      | 'CUSTOMER_ACCOUNT_DEPOSIT'
+      | 'CUSTOMER_DEPOSIT_CHANGE'
+      /** 164: billetes entregados en un retiro de cuenta. */
+      | 'CUSTOMER_ACCOUNT_WITHDRAWAL' | 'ACCOUNT_CASH_REVERSAL';
     sourceId: string;
     operationalDate: string;
     actorId: string;

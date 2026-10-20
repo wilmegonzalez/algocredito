@@ -78,13 +78,21 @@
 
 <section class="surface" aria-labelledby="my-accounts-title" data-testid="my-accounts">
   <div class="surface-header"><div><h2 id="my-accounts-title">Mis cuentas</h2>
-    <p>Cuentas de las que eres titular según un vínculo confirmado. Solo consulta; saldo 0.00 sin operaciones monetarias.</p></div></div>
+    <p>Cuentas de las que eres titular según un vínculo confirmado. Solo consulta: saldos y estados de cuenta calculados por el servidor; los depósitos y retiros se hacen en caja.</p></div></div>
   @if (accounts.length) {
     <ul class="row-list">
       @for (account of accounts; track account.id) {
         <li><strong>{{ account.accountNumber || 'Número pendiente' }}</strong>
-          <span class="muted">{{ account.productName }} · {{ restrictionLabels[account.restriction] }} · {{ account.ledgerBalance }} {{ account.currency }}</span>
-          <app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" /></li>
+          <span class="muted">{{ account.productName }} · {{ restrictionLabels[account.restriction] }} · contable {{ money(account.ledgerBalance) }} · disponible ACTUAL {{ money(account.availableBalance) }} {{ account.currency }}</span>
+          <app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" />
+          @if (account.activatedAt) {
+            <button type="button" class="button ghost small" (click)="statementFor = statementFor === account.id ? null : account.id"
+              [attr.aria-expanded]="statementFor === account.id" data-testid="my-statement-toggle">{{ statementFor === account.id ? 'Ocultar estado de cuenta' : 'Estado de cuenta' }}</button>
+          }
+        </li>
+        @if (statementFor === account.id) {
+          <li class="statement-slot"><app-account-statements [accountId]="account.id" [currency]="account.currency" [canIssue]="true" [self]="true" /></li>
+        }
       }
     </ul>
   } @else { <p class="empty">No tienes cuentas vinculadas.</p> }

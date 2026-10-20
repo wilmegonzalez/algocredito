@@ -1,0 +1,357 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 161,
+    "schemaSha256": "7f239356e068ea7cbc522e3afe8033dfe11d0b4b2b4b1e4e7fc8246d97d5297f",
+    "dataSha256": "0bc651f4bf09a6728c9f1d6bb1391eab7e1f53e22445a58265f3a0c795134560"
+  },
+  "assessedAt": "2026-10-18",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "105": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "106": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "120": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "137": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "140": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "141": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "142": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "143": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "144": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "145": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "146": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "147": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "148": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "149": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "150": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "151": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "152": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "153": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "154": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "155": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "156": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "157": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "158": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "159": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+    },
+    "160": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Current baseline rebuilt from canonical history; fresh install and no-op repeat verified (2026-10-18)."
+    },
+    "161": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "CANDIDATE: pending executed evidence"
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS",
+    "159": "PASS",
+    "160": "PASS",
+    "161": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v161.json",
+  "migrationInventorySha256": "2785e34a9fad0cc0d548e8ba86d61ee671b43a73125f6fdb5bdff31b6b1ee6c0",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/upgrade-numbering-current.test.sh",
+    "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
+    "deployment/tests/upgrade-159-160-customer-accounts.test.sh",
+    "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh"
+  ]
+}

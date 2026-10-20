@@ -1,3 +1,5 @@
+import { AccountOperationsComponent } from '../components/account-operations.component';
+import { AccountStatementsComponent } from '../components/account-statements.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,6 +11,9 @@ import { ConfirmationService } from '../../../core/confirmation.service';
 import { ToastService } from '../../../core/toast.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { AccountLedgerComponent } from '../components/account-ledger.component';
+import { AccountDepositComponent } from '../components/account-deposit.component';
+import { AccountWithdrawalComponent } from '../components/account-withdrawal.component';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
@@ -23,13 +28,14 @@ const ACTION_COPY: Record<Action, { title: string; message: string; confirm: str
   reject: { title: 'Rechazar apertura', message: 'La solicitud quedará rechazada. No consume número.', confirm: 'Rechazar', tone: 'danger', done: 'Solicitud rechazada.' },
   suspend: { title: 'Suspender cuenta', message: 'La cuenta quedará suspendida hasta que se reactive.', confirm: 'Suspender', tone: 'danger', done: 'Cuenta suspendida.' },
   reactivate: { title: 'Reactivar cuenta', message: 'La cuenta volverá a estar activa.', confirm: 'Reactivar', tone: 'primary', done: 'Cuenta reactivada.' },
-  close: { title: 'Cerrar cuenta', message: 'El cierre es definitivo. La cuenta tiene saldo 0.00, no hay fondos que liquidar.', confirm: 'Cerrar cuenta', tone: 'danger', done: 'Cuenta cerrada.' }
+  close: { title: 'Cerrar cuenta', message: 'El cierre es definitivo. Solo procede con saldo contable 0.00 y sin retenciones activas; el servidor lo comprueba.', confirm: 'Cerrar cuenta', tone: 'danger', done: 'Cuenta cerrada.' }
 };
 
-/** Ficha de una cuenta: titular, estados, restricción e historial. Sin dinero. */
+/** Ficha de una cuenta: saldos del subledger, movimientos, retenciones, titular, estados e historial. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent],
+  imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
+    AccountWithdrawalComponent, AccountStatementsComponent],
   templateUrl: './account-detail.page.html',
   styleUrl: './account-detail.page.scss'
 })
@@ -83,7 +89,7 @@ export class AccountDetailPage implements OnInit {
     const account = this.account;
     if (!account || this.busy || this.restriction === account.restriction) return;
     const reason = await this.confirmation.askReason({ title: 'Cambiar restricción',
-      message: `La cuenta pasará a «${this.restrictionLabels[this.restriction]}». En esta fase la restricción es administrativa: no hay movimientos que bloquear.`,
+      message: `La cuenta pasará a «${this.restrictionLabels[this.restriction]}». El servidor aplica la restricción a todo movimiento y reserva futuros.`,
       confirmLabel: 'Aplicar', tone: 'primary', reason: { label: 'Motivo', minLength: REASON_MIN_LENGTH, maxLength: 1000 } });
     if (reason === null) { this.restriction = account.restriction; this.cdr.markForCheck(); return; }
     this.busy = true;

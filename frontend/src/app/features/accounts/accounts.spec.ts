@@ -35,8 +35,8 @@ function account(overrides: Partial<CustomerAccount> = {}): CustomerAccount {
     productType: 'SAVINGS_DEMAND', productCode: 'AHO-01', productName: 'Ahorro', productVersion: 1, requiresOpeningApproval: true,
     family: 'AHO', branchName: 'Principal', requestedBy: 'me', requestedAt: '2026-10-18T10:00:00Z', requestReason: null,
     decidedAt: null, decisionReason: null, activatedAt: null, closedAt: null, closeReason: null, version: 1,
-    holderClientId: 'c-1', holderFirstName: 'Ana', holderLastName: 'Díaz', ledgerBalance: '0.00', availableBalance: '0.00',
-    balanceSource: 'NO_MOVEMENTS', monetaryOperations: 'NOT_IMPLEMENTED',
+    holderClientId: 'c-1', holderFirstName: 'Ana', holderLastName: 'Díaz', ledgerBalance: '0.00', heldBalance: '0.00',
+    minimumBalance: '0.00', availableBalance: '0.00', balanceSource: 'SUBLEDGER', monetaryOperations: 'NOT_IMPLEMENTED',
     capabilities: { canApprove: true, canReject: true, canSuspend: false, canReactivate: false, canRestrict: false, canClose: false, selfApprovalBlocked: false },
     ...overrides };
 }
@@ -49,9 +49,10 @@ describe('Cuentas de Clientes', () => {
 
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.products.manage', 'organization.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['availability', 'terminology', 'saveTerminology', 'products', 'accounts',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
       'account', 'requestOpening', 'decide', 'restrict', 'createProduct', 'changeProductStatus', 'clientAccounts', 'affiliations',
       'createAffiliation', 'endAffiliation', 'approvedClients', 'compliance', 'prepareCompliance', 'reviewCompliance']);
+    api.operations.and.returnValue(of({items:[]}));
     api.availability.and.returnValue(of(availability()));
     api.terminology.and.returnValue(of({ labels: { 'account.plural': 'Cuentas', 'client.plural': 'Clientes', 'holder.singular': 'Titular' },
       defaults: { 'account.plural': 'Cuentas', 'client.plural': 'Clientes', 'holder.singular': 'Titular' } }));
@@ -62,6 +63,14 @@ describe('Cuentas de Clientes', () => {
       maxWithdrawalPerOperation: null, maxWithdrawalPerDay: null, dualControlThreshold: null, dormancyDays: null }] }));
     api.accounts.and.callFake((filters?: { status?: string }) => of({ items: filters?.status === 'PENDING_APPROVAL' ? [account()] : [account()],
       total: 1, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' as const }));
+    api.movements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20, balanceSource: 'SUBLEDGER' as const,
+      monetaryOperations: 'NOT_IMPLEMENTED' as const, period: { from: null, to: null, openingBalance: null, credits: '0.00', debits: '0.00' } }));
+    api.holds.and.returnValue(of({ items: [] }));
+    api.statement.and.returnValue(throwError(() => ({ status: 409 })));
+    api.issuedStatements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.deposits.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.withdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.pendingWithdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     confirmation.askReason.calls.reset(); toast.success.calls.reset(); toast.error.calls.reset();
     TestBed.configureTestingModule({
       imports: [AccountsPage, AccountDetailPage, ClientAccountsPanelComponent],
@@ -91,6 +100,24 @@ describe('Cuentas de Clientes', () => {
     expect(f.nativeElement.querySelector('[data-testid="accounts-open"]')).toBeNull();
     f.componentInstance.tab = 'products'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     expect(f.nativeElement.querySelector('[data-testid="product-new"]')).toBeNull();
+  });
+
+  it('164: quien aprueba retiros ve la bandeja de retiros por decidir; sin permiso no se consulta', () => {
+    const f0 = TestBed.createComponent(AccountsPage); f0.detectChanges();
+    expect(api.pendingWithdrawals).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    permissions = ['accounts.view', 'accounts.withdrawals.approve'];
+    api.pendingWithdrawals.and.returnValue(of({ items: [{ id: 'w-1', accountId: 'acc-1', accountNumber: 'AHO-2026-000001',
+      holderFirstName: 'Ana', holderLastName: 'Díaz', amount: '6000.00', currency: 'DOP', requestedByName: 'Cajero',
+      requestedAt: '2026-10-19T10:00:00Z', effectiveStatus: 'PENDING_APPROVAL', expiresAt: '2026-10-19T18:00:00Z',
+      capabilities: { selfApprovalBlocked: false } } as never], total: 1, page: 1, pageSize: 20 }));
+    TestBed.configureTestingModule({ imports: [AccountsPage], providers: [provideRouter([]), { provide: AccountsApi, useValue: api },
+      { provide: SessionService, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
+      { provide: ConfirmationService, useValue: confirmation }, { provide: ToastService, useValue: toast },
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) }, queryParamMap: of(convertToParamMap({ pestana: 'requests' })) } }] });
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    expect(api.pendingWithdrawals).toHaveBeenCalled();
+    expect(f.nativeElement.querySelector('[data-testid="pending-withdrawals-table"]').textContent).toContain('6,000.00');
   });
 
   it('sin permiso accounts.open no muestra solicitar apertura', () => {
@@ -159,7 +186,7 @@ describe('Cuentas de Clientes', () => {
     expect(api.createProduct.calls.argsFor(0)[2].requiresOpeningApproval).toBeTrue();
   });
 
-  it('el detalle muestra solo las acciones que el backend permite y sin dinero', () => {
+  it('el detalle muestra solo las acciones que el backend permite; sin permiso de depósito no hay botón de dinero', () => {
     const detail: CustomerAccountDetail = { ...account({ status: 'ACTIVE', accountNumber: 'AHO-2026-000001', capabilities: {
       canApprove: false, canReject: false, canSuspend: true, canReactivate: false, canRestrict: true, canClose: true, selfApprovalBlocked: false } }),
     parties: [{ id: 'pt', clientId: 'c-1', role: 'PRIMARY_HOLDER', validFrom: '2026-10-18', validUntil: null, firstName: 'Ana', lastName: 'Díaz' }],

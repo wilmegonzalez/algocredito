@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 161,
-    "schemaSha256": "7f239356e068ea7cbc522e3afe8033dfe11d0b4b2b4b1e4e7fc8246d97d5297f",
-    "dataSha256": "0bc651f4bf09a6728c9f1d6bb1391eab7e1f53e22445a58265f3a0c795134560"
+    "baselineVersion": 168,
+    "schemaSha256": "df879ae2b23861c7e3d9dc2dfc2b6405b959ee8f1092c378817084bd33e62387",
+    "dataSha256": "a6f279f9f8931a8d4f8f4073e7fe430894b8cf1c016bd361566d85f1d759d2d3"
   },
-  "assessedAt": "2026-10-18",
+  "assessedAt": "2026-10-20",
   "validationCandidates": [
     140,
     141,
@@ -27,7 +27,14 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167
   ],
   "baselines": {
     "91": {
@@ -221,130 +228,172 @@
       "reason": "No executed source baseline route for target159."
     },
     "140": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "141": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "142": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "143": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "144": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "145": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "146": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "147": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "148": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "149": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "150": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "151": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "152": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "153": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "154": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "155": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "156": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "157": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "158": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "159": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Executed disposable baseline route to160, preservation/nonowner/RLS/repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "160": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "PASS",
-      "reason": "Current baseline rebuilt from canonical history; fresh install and no-op repeat verified (2026-10-18)."
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
     },
     "161": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "162": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "163": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "164": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "165": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "166": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "167": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "CANDIDATE: pending executed evidence"
+      "reason": "Canonical history-built167 -> 168 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat."
+    },
+    "168": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built168, actual fresh install, official empty initialization and repeated no-change migrator, backup/restore runtime."
     }
   },
   "historyRoutes": {
     "1": "PASS",
     "2": "PASS",
-    "153": "PASS",
-    "156": "PASS",
-    "157": "PASS",
-    "158": "PASS",
-    "159": "PASS",
-    "160": "PASS",
-    "161": "PASS"
+    "153": "NOT VERIFIED",
+    "156": "NOT VERIFIED",
+    "157": "NOT VERIFIED",
+    "158": "NOT VERIFIED",
+    "159": "NOT VERIFIED",
+    "160": "NOT VERIFIED",
+    "161": "NOT VERIFIED",
+    "162": "NOT VERIFIED",
+    "163": "NOT VERIFIED",
+    "164": "PASS",
+    "167": "PASS",
+    "168": "PASS",
+    "165": "PASS",
+    "166": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v161.json",
-  "migrationInventorySha256": "2785e34a9fad0cc0d548e8ba86d61ee671b43a73125f6fdb5bdff31b6b1ee6c0",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v168.json",
+  "migrationInventorySha256": "c4d84537134a5d8a2d5f9a7275e442d276253dd392b2816c05178baf8baaade3",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/upgrade-001-current.test.sh",
@@ -352,6 +401,15 @@
     "deployment/tests/upgrade-numbering-current.test.sh",
     "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
     "deployment/tests/upgrade-159-160-customer-accounts.test.sh",
-    "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh"
-  ]
+    "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh",
+    "deployment/tests/upgrade-161-162-customer-accounts-ledger.test.sh",
+    "deployment/tests/upgrade-162-163-customer-accounts-deposits.test.sh",
+    "deployment/tests/upgrade-163-164-customer-accounts-withdrawals.test.sh",
+    "deployment/tests/upgrade-164-165-customer-accounts-integrity.test.sh",
+    "deployment/tests/upgrade-165-166-customer-accounts-provenance.test.sh",
+    "deployment/tests/upgrade-166-167-customer-accounts-restore.test.sh",
+    "deployment/tests/backup-restore-runtime.test.sh",
+    "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh"
+  ],
+  "freshInstallEvidence": "deployment/tests/fresh-install.test.sh; actual168 clean restore, SHA and zero operational data; phase 2D report 2026-10-20"
 }

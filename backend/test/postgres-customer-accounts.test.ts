@@ -157,7 +157,7 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     const plain = await fixture('comercial', false);
     const availability = await call(plain, () => accounts.availability(req(plain, plain.ownerId))) as any;
     assert.deepEqual(availability.commercial, { available: false, reason: 'PROVIDER_CONTRACT_PENDING' });
-    assert.equal(availability.monetaryOperations, 'NOT_IMPLEMENTED');
+    assert.equal(availability.monetaryOperations, 'CASH_DEPOSITS_AND_WITHDRAWALS');
     await rejects(product(plain, 'AHO-BASE'), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
     const simulated = await fixture('simulada');
     const ok = await call(simulated, () => accounts.availability(req(simulated, simulated.ownerId))) as any;
@@ -224,7 +224,7 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     assert.equal(first.body.status, 'PENDING_APPROVAL');
     assert.equal(first.body.accountNumber, null);
     assert.equal(first.body.ledgerBalance, '0.00');
-    assert.equal(first.body.monetaryOperations, 'NOT_IMPLEMENTED');
+    assert.equal(first.body.monetaryOperations, 'CASH_DEPOSITS_AND_WITHDRAWALS');
     const replay = await open(f, savings.id, holder, preparer, key);
     assert.equal(replay.status, 200);
     assert.equal(replay.body.id, first.body.id);

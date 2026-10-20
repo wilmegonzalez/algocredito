@@ -92,6 +92,17 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
   log "Aplicando $name."
   run_psql -q -f "$migration" >"$WORK/migration.log" 2>&1 \
     || { tail -8 "$WORK/migration.log" >&2; fail "$name falló."; }
+  # Desde v137 cada verificación corre inmediatamente después de su SQL, como
+  # en migrate.sh (D-007): describe el esquema de su versión, y una migración
+  # posterior autorizada puede cambiar lo que afirma (p. ej. 163 habilita un
+  # tipo que 162 dejó RESERVED). La última versión se verifica además al final.
+  if ((version >= 137)); then
+    for verification in "$DATABASE_DIR"/algocredito_verify_"$(printf '%03d' "$version")"_*.sql; do
+      [[ "$(head -1 "$verification")" == *'verify-mode: read-only'* ]] || continue
+      run_psql -q -f "$verification" >"$WORK/verify.log" 2>&1 \
+        || { tail -4 "$WORK/verify.log" >&2; fail "$(basename "$verification") no pasó tras su migración."; }
+    done
+  fi
 done
 
 # El sello va después del recorrido: la columna `checksum` la crea la 082, así
@@ -112,12 +123,16 @@ done
 [[ "$(run_psql -Atqc 'SELECT max(version) FROM schema_migrations')" == "$LATEST" ]] \
   || fail "La base canónica no llegó a la versión $LATEST."
 
-# Cada verificación de solo lectura tiene que pasar sobre el estado canónico
-# antes de publicarlo: un baseline que no pase sus propios verify no sirve.
+# Sobre el estado canónico final: las verificaciones históricas hasta v136
+# (que no comparten contrato temporal) y la de la última versión. Las de
+# 137..última-1 ya pasaron inmediatamente después de su migración. Mismo
+# criterio que migrate.sh; un baseline que no pase sus verify no sirve.
 log "Verificando el esquema canónico."
 for verification in "$DATABASE_DIR"/algocredito_verify_*.sql; do
-  if [[ -n "$TARGET" && "$(basename "$verification")" =~ ^algocredito_verify_([0-9]+) ]]; then
-    ((10#${BASH_REMATCH[1]} <= 10#$TARGET)) || continue
+  if [[ "$(basename "$verification")" =~ ^algocredito_verify_([0-9]+) ]]; then
+    verify_version=$((10#${BASH_REMATCH[1]}))
+    [[ -z "$TARGET" ]] || ((verify_version <= 10#$TARGET)) || continue
+    ((verify_version <= 136 || verify_version == LATEST)) || continue
   fi
   [[ "$(head -1 "$verification")" == *'verify-mode: read-only'* ]] || continue
   run_psql -q -f "$verification" >"$WORK/verify.log" 2>&1 \

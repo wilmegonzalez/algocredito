@@ -8,7 +8,8 @@ import { ToastService } from '../../../core/toast.service';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
-import { ACCOUNT_STATUS_LABELS, ACCOUNT_RESTRICTION_LABELS, RELATIONSHIP_LABELS, accountStatusTone } from '../accounts.labels';
+import { AccountStatementsComponent } from './account-statements.component';
+import { ACCOUNT_STATUS_LABELS, ACCOUNT_RESTRICTION_LABELS, RELATIONSHIP_LABELS, accountStatusTone, formatMoneyText } from '../accounts.labels';
 import type { ApprovedClientOption, DeclarationInput, MyAccount, MyDeclaration, Relationship } from '../accounts.models';
 
 interface RelationDraft { relationship: Relationship; clientId: string | null; clientLabel: string; description: string; search: string; options: ApprovedClientOption[] }
@@ -21,7 +22,7 @@ interface RelationDraft { relationship: Relationship; clientId: string | null; c
 @Component({
   selector: 'app-my-integrity',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, StatusBadgeComponent, AccountStatementsComponent],
   templateUrl: './my-integrity.component.html',
   styleUrl: './my-integrity.component.scss'
 })
@@ -36,8 +37,11 @@ export class MyIntegrityComponent implements OnInit {
   readonly statusLabels = ACCOUNT_STATUS_LABELS;
   readonly restrictionLabels = ACCOUNT_RESTRICTION_LABELS;
   readonly tone = accountStatusTone;
+  readonly money = formatMoneyText;
   declaration: MyDeclaration | null = null;
   accounts: MyAccount[] = [];
+  /** Cuenta propia con su estado de cuenta desplegado (168). */
+  statementFor: string | null = null;
   error = ''; busy = false; editing = false;
   draft: { statement: DeclarationInput['statement']; validUntil: string; notes: string; relations: RelationDraft[] } = this.emptyDraft();
 

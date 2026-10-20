@@ -4,6 +4,7 @@
 .row-list { display: grid; margin: 0; padding: 0 20px; list-style: none; }
 .row-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-bottom: 1px solid var(--border-neutral-subtle); font-size: 12px; }
 .row-list li:last-child { border-bottom: 0; }
+.row-list li.statement-slot { display: block; padding: 0 0 12px; }
 .row-list app-status-badge { margin-left: auto; }
 .muted { color: var(--text-neutral-muted); font-size: 11.5px; overflow-wrap: anywhere; }
 .empty { margin: 0; padding: 16px 20px; color: var(--text-neutral-muted); font-size: 12px; }

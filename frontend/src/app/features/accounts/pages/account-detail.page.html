@@ -27,14 +27,18 @@
     <p class="notice warning" role="status" data-testid="declaration-required">Necesitas una declaración de conflictos de interés vigente para decidir. Regístrala en <a routerLink="/perfil">Mi perfil</a>.</p>
   }
 
+  @if (account.status !== 'PENDING_APPROVAL' && account.status !== 'REJECTED') {
+    <app-account-ledger [account]="account" (changed)="load()" />
+    <app-account-deposit [account]="account" (deposited)="load()" />
+    <app-account-withdrawal [account]="account" (changed)="load()" />
+    <app-account-operations [account]="account" (changed)="load()" />
+    <app-account-statements [accountId]="account.id" [currency]="account.currency" [canIssue]="!!account.capabilities?.canIssueStatement" />
+  } @else {
+    <p class="hint" data-testid="account-balance-pending"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" />
+      Saldo <strong data-testid="account-balance">{{ account.ledgerBalance }} {{ account.currency }}</strong>: la cuenta todavía no está activa y no tiene movimientos.</p>
+  }
+
   <section class="detail-grid">
-    <article class="surface balance-card">
-      <div class="surface-body">
-        <span class="eyebrow">SALDO</span>
-        <strong class="balance" data-testid="account-balance">{{ account.ledgerBalance }} {{ account.currency }}</strong>
-        <p class="hint"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> Operaciones monetarias no implementadas: sin depósitos, retiros ni intereses. El saldo no se edita.</p>
-      </div>
-    </article>
     <article class="surface">
       <div class="surface-body record-fields">
         <div><small>Estado</small><strong>{{ statusLabels[account.status] }}</strong></div>

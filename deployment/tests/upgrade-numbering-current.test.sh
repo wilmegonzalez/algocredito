@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SOURCE_VERSION="${NUMBERING_HISTORY_SOURCE:-153}"
-[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=160)) || exit 64
+[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=167)) || exit 64
 WORK="$(mktemp -d /tmp/ac-numbering-history.XXXXXX)"; PORT="$((58000+RANDOM%700))"
 cleanup(){ pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
@@ -95,6 +95,17 @@ run -f "$ROOT/database/algocredito_upgrade_160_customer_accounts_foundation.sql"
 run -f "$ROOT/database/algocredito_verify_160_customer_accounts_foundation.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_161_customer_accounts_security.sql" >/dev/null
 run -f "$ROOT/database/algocredito_verify_161_customer_accounts_security.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_162_customer_accounts_ledger.sql" >/dev/null
+# verify162/163 describen su versión (D-007): 163 habilita CASH_DEPOSIT y 164
+# CASH_WITHDRAWAL, así que tras repetir SQL162/163 se comprueba con verify164.
+run -f "$ROOT/database/algocredito_upgrade_163_customer_accounts_deposits.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_164_customer_accounts_withdrawals.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_165_customer_accounts_integrity.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_166_customer_accounts_provenance_completion.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_167_customer_accounts_restore_contract.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_167_customer_accounts_restore_contract.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_168_customer_accounts_statements.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_168_customer_accounts_statements.sql" >/dev/null
 psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);
@@ -111,4 +122,4 @@ DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM commercial_numbering_formats) OR EXISTS(SE
 ROLLBACK;
 SQL
 migrate target
-echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159/160/161 repeat and no-change upgrade."
+echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159/160/161/162/163/164 repeat and no-change upgrade."

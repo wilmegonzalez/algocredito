@@ -983,6 +983,11 @@ export async function createMovement(
       | 'loan_disbursement_reversal'
       | 'cash_reconciliation_difference'
       | 'cash_transfer_return'
+      /** 163: entrada de un depósito a cuenta de cliente. */
+      | 'customer_account_deposit'
+      /** 164: salida de un retiro de cuenta de cliente. */
+      | 'customer_account_withdrawal'
+      | 'account_cash_reversal'
       | null;
     sourceId?: string | null;
   }

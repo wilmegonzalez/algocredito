@@ -190,8 +190,18 @@ not_contains "$MIGRATE" "verification_writes_data"
 # declarar es uno que nadie clasificó.
 SIN_DECLARAR=0
 for verificacion in "$REPO_ROOT"/database/algocredito_verify_*.sql; do
-  grep -qE '^--[[:space:]]*verify-mode:[[:space:]]*(read-only|fixtures)' "$verificacion" \
-    || { echo "  sin declarar: $(basename "$verificacion")" >&2; SIN_DECLARAR=$((SIN_DECLARAR + 1)); }
+  if ! grep -qE '^--[[:space:]]*verify-mode:[[:space:]]*(read-only|fixtures)' "$verificacion"; then
+    # Immutable legacy SQL is classified by exact SHA, never by a broad exemption.
+    # migrate.sh enforces read-only for every undeclared verification as well.
+    python3 - "$REPO_ROOT/database/algocredito_verify_legacy_modes.json" "$verificacion" <<'PYVERIFY' || SIN_DECLARAR=$((SIN_DECLARAR + 1))
+import hashlib,json,pathlib,sys
+policy=json.load(open(sys.argv[1]));p=pathlib.Path(sys.argv[2])
+entry=policy['verifications'].get(p.name,{})
+assert entry.get('mode')=='read-only' and entry.get('sha256')==hashlib.sha256(p.read_bytes()).hexdigest(), 'Unclassified or changed verification: '+p.name
+assert entry.get('supersededBy')==167
+assert '-- verify-mode: read-only' in (p.parent/'algocredito_verify_167_customer_accounts_restore_contract.sql').read_text()
+PYVERIFY
+  fi
 done
 [[ "$SIN_DECLARAR" -eq 0 ]] \
   || fail "$SIN_DECLARAR verificaciones no declaran verify-mode."
@@ -515,7 +525,24 @@ contains "$SCRIPTS/lib/runtime-privileges.sql" "ON fiscal_document_types FROM"
 # al restaurar y el runtime no lo escribe.
 contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes"
 # 160: los catálogos de plataforma de Cuentas de Clientes viajan en el baseline.
-contains "$SCRIPTS/build-clean-install-backup.sh" "account_regulatory_classes account_product_types)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "account_regulatory_classes account_product_types account_movement_types)"
+# 162: el catálogo de tipos de movimiento viaja en el baseline y el runtime solo
+# añade movimientos e historia de retenciones; nunca reescribe el catálogo.
+contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('account_movement_types')"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON account_movement_types FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "ON customer_account_movements, customer_account_hold_events FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_holds FROM"
+# 163: depósitos y comprobantes son de solo añadir para el runtime; el
+# generador de baseline verifica cada versión ≥137 tras su SQL (D-007).
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_deposits, customer_account_vouchers FROM"
+contains "$SCRIPTS/build-baseline-from-history.sh" "verify_version <= 136 || verify_version == LATEST"
+# 164: un retiro solo avanza por sus transiciones (sin DELETE/TRUNCATE) y su
+# comprobante es de solo añadir.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_withdrawals FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_withdrawal_vouchers FROM"
+# 168: estados de cuenta emitidos, de solo añadir (snapshot y huellas inmutables).
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_statements FROM"
+contains "$REPO_ROOT/database/algocredito_verify_168_customer_accounts_statements.sql" "-- verify-mode: read-only"
 contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('account_product_types')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "account_regulatory_authorizations FROM"
 # 161: el runtime no registra ni importa autorizaciones; solo el rol regulatorio

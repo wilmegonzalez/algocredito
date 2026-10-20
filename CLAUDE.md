@@ -26,6 +26,13 @@ reproducible o se modifica invariante arquitectónica/financiera.
 No revalides estados READY por defecto. Solo amplía análisis ante defecto
 reproducible, test fallando, contradicción real o solicitud explícita.
 
+## Trabajo conjunto entre agentes — obligatorio
+
+Aplica el [protocolo compartido de continuidad](docs/AI_CONTEXT.md#continuidad-y-trabajo-conjunto-entre-agentes).
+Todo trabajo debe quedar comprensible para Codex, Claude y cualquier otro agente,
+sin depender del historial de un chat. Preserva trabajo paralelo y documenta
+cambios, validaciones, decisiones y pendientes en su documento dueño.
+
 ## Financial Core protegido por semántica
 
 **FINANCIAL CORE PROTECTED** protege comportamiento, contratos, datos,

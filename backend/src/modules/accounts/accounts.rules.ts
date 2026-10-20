@@ -38,14 +38,6 @@ export function diligenceSatisfies(actual: DueDiligenceLevel, minimum: DueDilige
   return DUE_DILIGENCE_LEVELS.indexOf(actual) >= DUE_DILIGENCE_LEVELS.indexOf(minimum);
 }
 
-/** Los movimientos monetarios no existen todavía: la API lo declara siempre. */
-export const NO_MONETARY_OPERATIONS = {
-  ledgerBalance: '0.00',
-  availableBalance: '0.00',
-  balanceSource: 'NO_MOVEMENTS',
-  monetaryOperations: 'NOT_IMPLEMENTED'
-} as const;
-
 export const TERM_KEYS = [
   'client.singular', 'client.plural', 'account.singular', 'account.plural',
   'holder.singular', 'holder.plural', 'authorized.singular', 'authorized.plural'

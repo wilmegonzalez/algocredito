@@ -1,5 +1,5 @@
 <app-page-header eyebrow="CARTERA" [title]="term('account.plural') + ' de ' + term('client.plural').toLowerCase()"
-  description="Productos, aperturas y estados administrativos. Sin operaciones monetarias en esta fase.">
+  description="Productos, aperturas, estados administrativos y depósitos y retiros en efectivo integrados con Caja y Contabilidad.">
   @if (canOpen && commercialAvailable && openableProducts.length) {
     <button type="button" class="button primary" (click)="startOpening()" data-testid="accounts-open">
       <lucide-icon [img]="icons.Plus" [size]="17" aria-hidden="true" /> Solicitar apertura
@@ -9,8 +9,8 @@
 
 <p class="notice info money-notice" role="note" data-testid="accounts-no-money">
   <lucide-icon [img]="icons.Info" [size]="17" aria-hidden="true" />
-  <span><strong>Operaciones monetarias no implementadas.</strong>
-    No se registran depósitos, retiros, transferencias, pagos ni intereses. Toda cuenta tiene saldo 0.00 y no admite ajustes manuales.</span>
+  <span><strong>Depósitos y retiros en efectivo disponibles; transferencias, pagos desde cuentas e intereses todavía no.</strong>
+    Cada depósito entra a la caja del cajero y cada retiro sale de ella; ambos se asientan contra el pasivo de depósitos de clientes y mueven la cuenta en una sola operación. Los retiros que alcanzan el umbral del producto reservan los fondos y necesitan la aprobación de otra persona. Los saldos se derivan de movimientos inmutables del subledger y no admiten ajustes manuales.</span>
 </p>
 
 @if (error) { <p class="notice error" role="alert">{{ error }} <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
@@ -25,7 +25,7 @@
     <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
   </button>
   <button type="button" role="tab" id="accounts-tab-requests" [attr.aria-selected]="tab === 'requests'" [class.active]="tab === 'requests'" (click)="select('requests')">
-    <strong>Solicitudes @if (requests.length) { <span class="count">{{ requests.length }}</span> }</strong><small>Aperturas pendientes de aprobación</small>
+    <strong>Solicitudes @if (requests.length + pendingWithdrawals.length) { <span class="count">{{ requests.length + pendingWithdrawals.length }}</span> }</strong><small>Aperturas y retiros por decidir</small>
   </button>
   <button type="button" role="tab" id="accounts-tab-products" [attr.aria-selected]="tab === 'products'" [class.active]="tab === 'products'" (click)="select('products')">
     <strong>Productos</strong><small>Reglas versionadas por empresa</small>
@@ -70,7 +70,7 @@
                 <td>{{ account.branchName }}</td>
                 <td><app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" /></td>
                 <td>{{ restrictionLabels[account.restriction] }}</td>
-                <td class="numeric money">{{ account.ledgerBalance }} {{ account.currency }}</td>
+                <td class="numeric money">{{ money(account.ledgerBalance) }} {{ account.currency }}</td>
               </tr>
             }
           </tbody>
@@ -126,6 +126,34 @@
       <app-empty-state [icon]="icons.BadgeCheck" title="Sin solicitudes pendientes" tone="POSITIVE" compact />
     }
   </section>
+  @if (canDecideWithdrawals) {
+    <section class="surface" aria-labelledby="pending-withdrawals-title" data-testid="pending-withdrawals">
+      <div class="surface-header"><div><h2 id="pending-withdrawals-title">Retiros por decidir</h2>
+        <p>Retiros que alcanzan el umbral de doble control: los fondos están reservados. Decide otra persona distinta de quien solicitó, y quien aprueba no entrega el efectivo.</p></div></div>
+      @if (pendingWithdrawals.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-withdrawals-table">
+            <thead><tr><th>Cuenta</th><th>{{ term('holder.singular') }}</th><th class="amount">Importe</th><th>Solicitó</th><th>Estado</th><th>Vence</th></tr></thead>
+            <tbody>
+              @for (item of pendingWithdrawals; track item.id) {
+                <tr>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a></td>
+                  <td>{{ item.holderFirstName }} {{ item.holderLastName }}</td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small></td>
+                  <td>{{ item.effectiveStatus === 'APPROVED' ? 'Aprobado, por entregar' : 'Pendiente de aprobación' }}
+                    @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td>{{ item.expiresAt | date:'dd/MM HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin retiros por decidir" tone="POSITIVE" compact />
+      }
+    </section>
+  }
 }
 
 @if (tab === 'products' && availability) {
@@ -295,7 +323,7 @@
           </label>
           <label class="option full"><input type="checkbox" name="requiresIdentityDocument" [(ngModel)]="productForm.requiresIdentityDocument" /> Exigir documento de identidad vigente</label>
           <label class="option full"><input type="checkbox" name="requiresAffiliation" [(ngModel)]="productForm.requiresAffiliation" /> Exigir afiliación vigente (socio)</label>
-          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. Montos, retiros e intereses se guardan para fases futuras y no tienen efecto.</p>
+          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. El saldo mínimo, los topes de retiro y el umbral de doble control se aplican a depósitos y retiros; los intereses se guardan para fases futuras y no tienen efecto.</p>
           @if (productError) { <div class="form-error full" role="alert">{{ productError }}</div> }
         </div>
         <div class="modal-actions">
@@ -310,3 +338,5 @@
 @if (tab === 'conflicts' && canManageConflicts) {
   <div role="tabpanel" aria-labelledby="accounts-tab-conflicts"><app-identity-conflicts /></div>
 }
+
+<app-account-operations />

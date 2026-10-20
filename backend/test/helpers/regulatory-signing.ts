@@ -24,7 +24,9 @@ export function authorizationDocument(overrides: Record<string, unknown> & { ten
   legalId: { type: 'RNC' | 'CEDULA'; number: string }; signer: TestSigner }) {
   const { legalId, signer, ...rest } = overrides;
   const issuedAt = new Date(Date.now() - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const today = issuedAt.slice(0, 10);
+  // La vigencia empieza el día UTC anterior: el día local de la empresa (UTC-4)
+  // puede ser todavía el anterior al día UTC y la autorización no estaría vigente.
+  const today = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const year = Number(today.slice(0, 4));
   return {
     format: AUTHORIZATION_FORMAT, authorizationId: randomUUID(), sequence: 1, previousAuthorizationId: null,

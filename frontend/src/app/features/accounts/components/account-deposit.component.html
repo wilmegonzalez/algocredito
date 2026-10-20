@@ -1,0 +1,129 @@
+<section class="surface" aria-labelledby="deposits-title" data-testid="account-deposits">
+  <div class="surface-header">
+    <div>
+      <h2 id="deposits-title">Depósitos en efectivo</h2>
+      <p>Se registran en tu caja, en Contabilidad (pasivo de depósitos) y en la cuenta a la vez. Solo deposita el titular.</p>
+    </div>
+    @if (account.capabilities?.canDeposit && !form) {
+      <button type="button" class="button primary small" (click)="start()" data-testid="deposit-new">
+        <lucide-icon [img]="icons.Banknote" [size]="14" aria-hidden="true" /> Registrar depósito</button>
+    }
+  </div>
+  @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+  @if (form && context) {
+    <div class="deposit-form" data-testid="deposit-form">
+      @if (blocker) {
+        <p class="notice warning" role="status" data-testid="deposit-blocker">{{ blocker }}</p>
+        <div class="action-row"><button type="button" class="button secondary small" (click)="cancel()">Cerrar</button></div>
+      } @else if (form.step === 'EDIT') {
+        <div class="form-grid">
+          <label>Depositante
+            <input [value]="(context.depositor?.firstName || '') + ' ' + (context.depositor?.lastName || '') + ' · Titular'" disabled />
+          </label>
+          <label>Caja
+            <select name="session" [(ngModel)]="form.sessionId" data-testid="deposit-session">
+              @for (session of context.sessions; track session.id) {
+                <option [value]="session.id">{{ session.registerCode }} · {{ session.branchName }} · {{ session.operationalDate }}</option>
+              }
+            </select>
+          </label>
+          <label>Importe ({{ context.currency }}) *
+            <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" [(ngModel)]="form.amount" data-testid="deposit-amount" />
+          </label>
+          <label>Nota (opcional)
+            <input name="description" maxlength="300" [(ngModel)]="form.description" />
+          </label>
+        </div>
+        <div class="denominations">
+          <fieldset>
+            <legend>Recibido</legend>
+            @for (denomination of context.denominations; track denomination.id) {
+              <label class="denomination">{{ label(denomination) }}
+                <input type="number" min="0" step="1" inputmode="numeric" [name]="'in-' + denomination.id"
+                  [(ngModel)]="form.received[denomination.id]" [attr.data-testid]="'deposit-in-' + denomination.faceValue" />
+              </label>
+            }
+            <p class="total">Total recibido <strong data-testid="deposit-received">{{ money(receivedText) }}</strong></p>
+          </fieldset>
+          <fieldset>
+            <legend>Cambio entregado</legend>
+            @for (denomination of context.denominations; track denomination.id) {
+              <label class="denomination">{{ label(denomination) }}
+                <input type="number" min="0" step="1" inputmode="numeric" [name]="'out-' + denomination.id"
+                  [(ngModel)]="form.change[denomination.id]" [attr.data-testid]="'deposit-out-' + denomination.faceValue" />
+              </label>
+            }
+            <p class="total">Total de cambio <strong data-testid="deposit-change">{{ money(changeText) }}</strong></p>
+          </fieldset>
+        </div>
+        <p class="hint" [class.ok]="balanced" data-testid="deposit-difference">
+          <lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" />
+          @if (balanced) { Recibido menos cambio coincide con el importe. }
+          @else { Recibido − cambio − importe: {{ money(differenceText) }}. Debe ser 0.00. }
+        </p>
+        @if (form.error) { <div class="form-error" role="alert" data-testid="deposit-error">{{ form.error }}</div> }
+        <div class="action-row">
+          <button type="button" class="button secondary small" (click)="cancel()">Cancelar</button>
+          <button type="button" class="button primary small" [disabled]="!ready" (click)="confirm()" data-testid="deposit-review">Revisar</button>
+        </div>
+      } @else {
+        <dl class="summary" data-testid="deposit-summary">
+          <div><dt>Cuenta</dt><dd>{{ context.accountNumber }}</dd></div>
+          <div><dt>Depositante</dt><dd>{{ context.depositor?.firstName }} {{ context.depositor?.lastName }} (titular)</dd></div>
+          <div><dt>Importe</dt><dd><strong>{{ money(form.amount) }} {{ context.currency }}</strong></dd></div>
+          <div><dt>Recibido</dt><dd>{{ money(receivedText) }}</dd></div>
+          <div><dt>Cambio</dt><dd>{{ money(changeText) }}</dd></div>
+        </dl>
+        <div class="action-row">
+          <button type="button" class="button secondary small" [disabled]="busy" (click)="back()">Volver</button>
+          <button type="button" class="button primary small" [disabled]="busy" (click)="submit()" data-testid="deposit-submit">Confirmar depósito</button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (voucher) {
+    <article class="voucher" aria-labelledby="voucher-title" data-testid="deposit-voucher">
+      <header>
+        <h3 id="voucher-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" /> Comprobante {{ voucher.snapshot.voucherNumber }}</h3>
+        <span>{{ voucher.snapshot.company.name }}</span>
+      </header>
+      <dl>
+        <div><dt>Operación de ingreso</dt><dd>{{ voucher.snapshot.cashOperationCode }}</dd></div>
+        <div><dt>Asiento</dt><dd>{{ voucher.snapshot.journalEntryNumber }}</dd></div>
+        <div><dt>Fecha operativa</dt><dd>{{ voucher.snapshot.operationalDate }}</dd></div>
+        <div><dt>Cuenta</dt><dd>{{ voucher.snapshot.account.number }} · {{ voucher.snapshot.account.productName }}</dd></div>
+        <div><dt>Depositante</dt><dd>{{ voucher.snapshot.depositor.name }} {{ voucher.snapshot.depositor.documentMasked }}</dd></div>
+        <div><dt>Cajero</dt><dd>{{ voucher.snapshot.cashier.name }} {{ voucher.snapshot.cashier.code }}</dd></div>
+        <div><dt>Sucursal / caja</dt><dd>{{ voucher.snapshot.branch.name }} · {{ voucher.snapshot.register.code }}</dd></div>
+        <div><dt>Importe</dt><dd><strong data-testid="voucher-amount">{{ money(voucher.snapshot.amount) }} {{ voucher.snapshot.account.currency }}</strong></dd></div>
+        <div><dt>Recibido / cambio</dt><dd>{{ money(voucher.snapshot.receivedAmount) }} / {{ money(voucher.snapshot.changeAmount) }}</dd></div>
+        <div><dt>Saldo después del depósito</dt><dd>{{ money(voucher.snapshot.ledgerBalanceAfter) }}</dd></div>
+      </dl>
+      <div class="action-row no-print">
+        <button type="button" class="button secondary small" (click)="voucher = null">Cerrar</button>
+        <button type="button" class="button primary small" (click)="print()"><lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+      </div>
+    </article>
+  }
+
+  @if (deposits.length) {
+    <div class="table-wrap">
+      <table class="data-table" data-testid="deposits-table">
+        <thead><tr><th>Fecha</th><th>Comprobante</th><th>CJ</th><th class="amount">Importe</th><th></th></tr></thead>
+        <tbody>
+          @for (item of deposits; track item.id) {
+            <tr>
+              <td>{{ item.operationalDate }}<small>{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</small></td>
+              <td>{{ item.voucherNumber || '—' }}</td>
+              <td>{{ item.cashOperationCode }}</td>
+              <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+              <td><button type="button" class="button ghost small" (click)="openVoucher(item.id)" data-testid="deposit-reprint">Reimprimir</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { <p class="empty">Sin depósitos.</p> }
+</section>

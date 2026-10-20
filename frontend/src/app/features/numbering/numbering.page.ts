@@ -24,10 +24,10 @@ export class NumberingPage implements OnInit {
   readonly tokens = ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}'];
   readonly icons = { Check, Hash, Info, ShieldCheck };
   readonly moduleIcons = { LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight,
-    ACCOUNT_SAVINGS: Wallet, ACCOUNT_BALANCE: Wallet, ACCOUNT_CURRENT: Wallet, ACCOUNT_TERM: Wallet, ACCOUNT_INTERNAL: Wallet };
+    ACCOUNT_SAVINGS: Wallet, ACCOUNT_BALANCE: Wallet, ACCOUNT_CURRENT: Wallet, ACCOUNT_TERM: Wallet, ACCOUNT_INTERNAL: Wallet, ACCOUNT_VOUCHER: Receipt, ACCOUNT_STMT: FileText };
   get examples() {
     const prefix = this.draft ? { LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG',
-      ACCOUNT_SAVINGS: 'AHO', ACCOUNT_BALANCE: 'SAF', ACCOUNT_CURRENT: 'CTE', ACCOUNT_TERM: 'DPF', ACCOUNT_INTERNAL: 'INT' }[this.draft.module] : 'DOC';
+      ACCOUNT_SAVINGS: 'AHO', ACCOUNT_BALANCE: 'SAF', ACCOUNT_CURRENT: 'CTE', ACCOUNT_TERM: 'DPF', ACCOUNT_INTERNAL: 'INT', ACCOUNT_VOUCHER: 'MOV', ACCOUNT_STMT: 'EDC' }[this.draft.module] : 'DOC';
     return [`${prefix}-{YYYY}-{SEQ:6}`, `${prefix}-{YYYY}-{SEQ:7}`, `${prefix}-{YYYY}{MM}-{SEQ:6}`, `${prefix}-{SEQ:10}`];
   }
   get dirty() { const current = this.data?.items.find(i => i.module === this.draft?.module); return !!current && (current.template !== this.draft?.template || current.reset !== this.draft?.reset || this.nextSequence !== ''); }

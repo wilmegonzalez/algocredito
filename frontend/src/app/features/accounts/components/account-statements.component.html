@@ -1,0 +1,139 @@
+<section class="surface" aria-labelledby="statements-title" data-testid="account-statements">
+  <div class="surface-header">
+    <div><h2 id="statements-title">Estados de cuenta</h2>
+      <p>Saldo inicial, movimientos y saldo final de un período, calculados por el servidor con la fecha de la empresa.</p></div>
+  </div>
+
+  <form class="filters" (ngSubmit)="consult()" data-testid="statement-filters">
+    <label>Desde <input type="date" name="from" [(ngModel)]="filters.from" [max]="view?.today || ''" data-testid="statement-from" /></label>
+    <label>Hasta <input type="date" name="to" [(ngModel)]="filters.to" [max]="view?.today || ''" data-testid="statement-to" /></label>
+    <label>Dirección
+      <select name="direction" [(ngModel)]="filters.direction">
+        <option value="">Todas</option><option value="CREDIT">Créditos</option><option value="DEBIT">Débitos</option>
+      </select>
+    </label>
+    <label>Naturaleza
+      <select name="nature" [(ngModel)]="filters.nature">
+        <option value="">Todas</option>
+        @for (nature of natures; track nature[0]) { <option [value]="nature[0]">{{ nature[1] }}</option> }
+      </select>
+    </label>
+    <button type="submit" class="button secondary small" [disabled]="loading || periodInvalid" data-testid="statement-consult">Consultar</button>
+  </form>
+  @if (periodInvalid) { <p class="notice warning inner" role="alert">El final del período es anterior a su inicio.</p> }
+  @if (error) { <p class="notice error inner" role="alert">{{ error }}</p> }
+  @if (denied) { <p class="notice warning inner" role="status" data-testid="statement-denied">{{ denied }}</p> }
+  @if (loading && !view) { <p class="empty" role="status">Consultando estado de cuenta…</p> }
+
+  @if (view; as v) {
+    <div class="summary" aria-label="Resumen del período" data-testid="statement-summary">
+      <article class="tile">
+        <small>Saldo inicial</small>
+        <strong data-testid="statement-opening">{{ money(v.summary.openingBalance) }} {{ v.currency }}</strong>
+        <span>Al cierre del día anterior al {{ date(v.period.from) }}</span>
+      </article>
+      <article class="tile">
+        <small>Créditos del período</small>
+        <strong data-testid="statement-credits">{{ money(v.summary.totalCredits) }}</strong>
+        <span>{{ v.summary.creditCount }} movimiento(s)</span>
+      </article>
+      <article class="tile">
+        <small>Débitos del período</small>
+        <strong data-testid="statement-debits">{{ money(v.summary.totalDebits) }}</strong>
+        <span>{{ v.summary.debitCount }} movimiento(s)</span>
+      </article>
+      <article class="tile final" [class.negative]="v.summary.closingBalance.startsWith('-')">
+        <small>Saldo final</small>
+        <strong data-testid="statement-closing">{{ money(v.summary.closingBalance) }} {{ v.currency }}</strong>
+        <span>Al cierre del {{ date(v.period.to) }}</span>
+      </article>
+    </div>
+    <p class="hint inner"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+      Saldos contables por fecha operativa: inicial + créditos − débitos = final. Las retenciones y el disponible no se reconstruyen a fechas pasadas; el disponible ACTUAL se consulta en los saldos de la cuenta.</p>
+    @if (v.filtered; as part) {
+      <p class="period" data-testid="statement-filtered">Filtro aplicado: {{ part.total }} movimiento(s) · créditos {{ money(part.credits) }} · débitos {{ money(part.debits) }}. El resumen corresponde al período completo.</p>
+    }
+
+    @if (v.items.length) {
+      <div class="table-wrap">
+        <table class="data-table" data-testid="statement-table">
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Referencia</th><th class="amount">Débito</th><th class="amount">Crédito</th><th class="amount">Saldo</th></tr></thead>
+          <tbody>
+            @for (item of v.items; track item.id) {
+              <tr [class.compensation]="!!item.original" data-testid="statement-row">
+                <td>{{ date(item.operationalDate) }}</td>
+                <td><span class="kind" [attr.data-kind]="item.kind">{{ item.concept }}</span>
+                  <small>{{ detail(item) }}@if (item.note) { · {{ item.note }} }</small></td>
+                <td>{{ item.voucher || '—' }}@if (item.cashOperation) { <small>{{ item.cashOperation }}</small> }</td>
+                <td class="amount">{{ item.debit ? money(item.debit) : '' }}</td>
+                <td class="amount">{{ item.credit ? money(item.credit) : '' }}</td>
+                <td class="amount strong">{{ money(item.balanceAfter) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" class="button ghost small" [disabled]="loading || filters.page <= 1" (click)="page(-1)">Anterior</button>
+        <span>Página {{ filters.page }} de {{ lastPage }} · {{ v.total }} movimiento(s)</span>
+        <button type="button" class="button ghost small" [disabled]="loading || filters.page >= lastPage" (click)="page(1)">Siguiente</button>
+      </div>
+    } @else {
+      <p class="empty" data-testid="statement-empty">{{ filtered ? 'Ningún movimiento coincide con el filtro.' : 'Sin movimientos en el período. El saldo final es igual al saldo inicial.' }}</p>
+    }
+
+    <div class="issue">
+      @if (canIssue) {
+        @if (v.issuable) {
+          <button type="button" class="button primary small" [disabled]="generation.state === 'generating'" (click)="generate()" data-testid="statement-generate">
+            <lucide-icon [img]="icons.FileText" [size]="14" aria-hidden="true" />
+            {{ generation.state === 'generating' ? 'Generando documento…' : 'Generar estado de cuenta (PDF)' }}</button>
+          <span class="muted">Del {{ date(v.period.from) }} al {{ date(v.period.to) }}, período completo sin filtros.</span>
+        } @else {
+          <p class="notice warning" role="status">El período tiene más de {{ v.maxMovements }} movimientos: divídelo para emitir el documento.</p>
+        }
+      }
+      @switch (generation.state) {
+        @case ('generating') { <p class="status" role="status" data-testid="statement-generating">Generando documento…</p> }
+        @case ('error') { @if (generation.state === 'error') { <p class="notice error" role="alert" data-testid="statement-generation-error">{{ generation.message }}</p> } }
+        @case ('done') {
+          @if (generation.state === 'done') {
+            <div class="generated" role="status" data-testid="statement-generated">
+              <lucide-icon [img]="icons.ShieldCheck" [size]="16" aria-hidden="true" />
+              <span>Documento generado: <strong>{{ generation.statement.statementNumber }}</strong> · {{ generation.statement.documentPages }} página(s)</span>
+              <button type="button" class="button secondary small" [disabled]="!!busyDocument" (click)="download(generation.statement)" data-testid="statement-download-new">
+                <lucide-icon [img]="icons.Download" [size]="14" aria-hidden="true" /> Descargar</button>
+              <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="print(generation.statement)">
+                <lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+            </div>
+          }
+        }
+      }
+    </div>
+  }
+
+  <div class="documents" data-testid="statement-documents">
+    <h3>Documentos emitidos</h3>
+    @if (issued.length) {
+      <ul>
+        @for (statement of issued; track statement.id) {
+          <li data-testid="statement-document">
+            <span class="doc-main"><strong>{{ statement.statementNumber }}</strong>
+              <small>{{ date(statement.periodFrom) }} – {{ date(statement.periodTo) }} · saldo final {{ money(statement.closingBalance) }} {{ statement.currency }}
+                · {{ statement.movementCount }} mov. · {{ statement.documentPages }} pág.</small>
+              <small>Emitido {{ statement.issuedAt | date:'dd/MM/yyyy HH:mm' }}{{ statement.issuedByName ? ' · ' + statement.issuedByName : '' }}{{ statement.issuedVia === 'SELF_SERVICE' ? ' · por el titular' : '' }}</small></span>
+            <span class="doc-actions">
+              <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="download(statement)" data-testid="statement-download">
+                <lucide-icon [img]="icons.Download" [size]="14" aria-hidden="true" /> Descargar</button>
+              <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="print(statement)" data-testid="statement-print">
+                <lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+            </span>
+          </li>
+        }
+      </ul>
+      <p class="hint"><lucide-icon [img]="icons.ShieldCheck" [size]="14" aria-hidden="true" />
+        La reimpresión reconstruye el documento original y el servidor solo lo entrega si coincide con su huella SHA-256. Una consulta nueva puede diferir si después se registraron movimientos con fecha del período.</p>
+      @if (issuedTotal > issued.length) { <p class="muted">Se muestran los {{ issued.length }} más recientes de {{ issuedTotal }}.</p> }
+    } @else { <p class="empty">Todavía no se han emitido estados de cuenta.</p> }
+  </div>
+</section>

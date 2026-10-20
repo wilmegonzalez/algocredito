@@ -1,0 +1,284 @@
+{
+ "assessedOn": "2026-10-18",
+ "target": {
+  "formatVersion": 1,
+  "baselineVersion": 162,
+  "artifact": "algocredito_baseline_v162.backup",
+  "sha256": "ed2487e7f45c2890592cc689f0262061d53b0d2d43352868f8e34fdef0675da3",
+  "schemaSha256": "da6c5f7ded59b4d8d637bbae1edc0054a8ce777126b323762d01f9daed622d7c",
+  "dataSha256": "487bc3fada1a60ffd1cba23a1fc87023e8a876967a2d29d8bf8cdf241eb0e891"
+ },
+ "baselineRoutes": [
+  {
+   "source": 140,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 141,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 142,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 143,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 144,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 145,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 146,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 147,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 148,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 149,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 150,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 151,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 152,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 153,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 154,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 155,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 156,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 157,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 158,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 159,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 160,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  },
+  {
+   "source": 161,
+   "target": 162,
+   "kind": "baseline",
+   "status": "PASS",
+   "dataPreserved": true,
+   "runtimeNonOwner": true,
+   "rls": true
+  }
+ ],
+ "historyRoutes": [
+  {
+   "source": 1,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-001-current.test.sh"
+  },
+  {
+   "source": 2,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-001-current.test.sh"
+  },
+  {
+   "source": 153,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 156,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 157,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 158,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 159,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 160,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  },
+  {
+   "source": 161,
+   "target": 162,
+   "status": "PASS",
+   "evidence": "deployment/tests/upgrade-numbering-current.test.sh"
+  }
+ ],
+ "upgrade161to162": "PASS",
+ "upgrade160to161": "PASS",
+ "upgrade159to160": "PASS",
+ "upgrade158to159": "PASS",
+ "freshInstall": "PASS",
+ "canonicalHistoryEquivalence": "PASS",
+ "repeat": "PASS",
+ "runtimeNonOwnerRls": "PASS",
+ "runtimeAppendOnlySubledger": "PASS",
+ "noMonetaryTypeEnabled": "PASS",
+ "readOnlyPreflightVerify": "PASS",
+ "negativeAdmissionCases": "PASS",
+ "backupRestoreRuntime": "PASS",
+ "accountingRoleAccess": "PASS",
+ "cleanInstallBackup": "NOT RUN IN CANDIDATE ROOT (run on the repository after publication)",
+ "privateCandidatePolicy": "Candidate catalog used only in a disposable scratch root to test admission before publishing executed evidence; not production evidence.",
+ "note": "162 adds the customer accounts subledger; no monetary movement type enabled. Routes executed after the last change to 162."
+}

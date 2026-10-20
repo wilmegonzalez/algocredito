@@ -1,5 +1,271 @@
 # Testing — validación proporcional
 
+## Cuentas — fase2D estados de cuenta / schema168 (2026-10-20)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh
+NUMBERING_HISTORY_SOURCE=167 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+ACCOUNTS_E2E_SCREENSHOTS=<dir> bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-statements.test.ts` (11 + raíz, los 25 escenarios
+pedidos): cuenta sin movimientos y período sin actividad; depósitos, retiros y
+ambos reversos reales de un día (conceptos, MOV/CJ/EG, enlaces original ↔
+compensación, conciliación RECONCILED, filtros sin alterar el resumen); futuro,
+cuenta sin activar, licencia comercial (consulta sí, emisión no), idempotencia y
+concurrencia de la emisión; período entre años con saldo inicial tras 3,000
+movimientos sintéticos; paginación con saldo continuo y tope de 2,000; PDF
+multipágina, reimpresión idéntica tras un movimiento posterior, inmutabilidad,
+cifras y snapshot falsificados rechazados por la base y corrupción simulada que
+no se entrega (409); zona horaria UTC+14; titular con vínculo confirmado (sin notas
+ni documento completo), cuenta ajena, vínculo propuesto, otra empresa y RLS sin
+contexto; cuenta cerrada; préstamos sin cuentas. Movimientos con fecha pasada usan
+tipos TEST_* solo en la base desechable. RED: sobre167 fallan10 de11 (sin tabla);
+la consulta pura pasa porque solo lee el subledger existente. `account-statement.test.ts`
+(5): aritmética exacta, clasificación y PDF determinista multipágina.
+`customer-accounts.test.ts`: 67 rutas, escrituras solo en su tabla, 168 sin tocar
+dinero, 403 sin permisos y consultar no concede emitir.
+
+Resultados: PostgreSQL completo1231/1231, 0 FAIL/0 SKIP; backend1055 PASS/208 SKIP
+condicionales; build y arquitectura5 PASS; frontend verify (tipos, specs,
+entitlements, arquitectura) PASS, unitarias1415 PASS/1 FAIL conocido
+`employee-form-dialog` (Empleados sin cambios), build production aparte PASS;
+specs Cuentas/Numeraciones67/67. E2E Cuentas Chromium3/WebKit1 (estado de cuenta,
+emisión y descarga real del PDF), Numeraciones Chromium3/WebKit1. Upgrade167→168
+1 RED+3 PASS; baselines140–167→168 (28), historias153/156–167, upgrades158→159…
+166→167, upgrade-001-current, base vacía, instalación limpia, matriz,
+backup/restore runtime, roles contables, clean-install-backup, unit de
+compatibilidad y deployment-contract PASS en raíz candidata privada; tras publicar
+el catálogo v168 se repitieron en el repositorio real upgrade167→168,
+upgrade-001-current, base vacía, unit y deployment-contract: PASS.
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v168.json).
+
+## Cuentas — fase2C.1 / schema167 (2026-10-19)
+
+Evidencia ejecutada y límites en [informe](../deployment/reports/accounts-phase2c1-close-2026-10-19.md).
+PostgreSQL completo1219 PASS/0 FAIL/0 SKIP; suite nueva19 PASS. Backend1049 PASS/
+207 SKIP (raíces PG ejecutadas por runner separado y revisión Dart condicional).
+Frontend verify:full **FAIL**:1409 PASS/1 FAIL conocido de Empleados, sin tocar
+su test ni implementación; types app/spec y arquitectura PASS, build production
+separado PASS. Un fallo temporal de worker-loop bajo carga se conserva; repetición
+completa sin cambios1049 PASS. No se relajaron tiempos ni assertions.
+
+Comandos: `npm run test:build`, `npm run build`, `npm run test:architecture` en
+backend; `npm run verify:full` y `npm run build -- --configuration production` en
+frontend. PostgreSQL: `PATH=/Library/PostgreSQL/17/bin:$PATH /opt/homebrew/bin/bash
+deployment/tests/postgres-complete.test.sh` (entorno macOS local). Runner crea su
+propio cluster e incluye runtime no dueño para intentos SQL de elusión. No usar
+.env de la base persistente para estas operaciones.
+
+Migraciones: upgrade164-165,165-166,166-167, baseline-compatibility, matriz,
+fresh-install, migrate-empty, upgrade-001-current, NUMBERING_HISTORY_SOURCE=164
+upgrade-numbering-current, backup-restore-runtime, clean-install-backup y
+accounting-role-access. Nginx usa el Python canónico con Jinja2 existente;
+deployment-contract y baseline-compatibility-unit(11) PASS. No instalar deps globales.
+
+Cuentas y Numeraciones: accounts-ui-local y numbering-local-e2e, primero Chromium
+(3 casos cada uno), luego UI_E2E_BROWSER=webkit(1 cada uno), sin builds Angular
+concurrentes. Datos y firma regulatoria sintéticos solo en clusters desechables.
+No ensayos financieros en persistente ni producción. Conservar RED del pasivo164,
+restore166 y fixture de cierre inicial, además de GREEN y logs del informe.
+
+165/166 no tenían verify-mode; SQL inmutable conservado. Clasificación externa
+exacta por SHA en database/algocredito_verify_legacy_modes.json; el migrador
+mantiene enforcement read-only, y167 reemplaza la dependencia de filas históricas
+para restore consolidado. Cualquier archivo desconocido o huella alterada sigue
+fallando el contrato de despliegue; no excepción general.
+
+
+## Cierre2C y migración local163→164 — 2026-10-19
+
+Ejecución nueva, separada de los resultados anteriores:
+[Informe](../deployment/reports/accounts-phase2c-close-2026-10-19.md) y
+[evidencia JSON](../deployment/reports/accounts-phase2c-close-2026-10-19.json).
+PostgreSQL1200 PASS/0 FAIL/0 SKIP (depósitos24, retiros30, P0-1…P0-4 y Financial
+E2E incluidos); backend1048 PASS/206 SKIP (205 PG condicionales, ejecutados aparte;
+1 Dart); arquitectura backend5 PASS; build/typecheck backend PASS.
+Frontend tipos/specs/entitlements/arquitectura y build PASS; unitarios1401 PASS/
+1 FAIL: `employee-form-dialog.component.spec.ts:77:71`, mensaje de error de API
+undefined en vez de «Revisa los datos enviados.». Empleados sin modificar.
+`verify:full` no pasó; build se ejecutó por separado.
+
+Cuentas Chromium3/WebKit1 y Numeraciones Chromium3/WebKit1 PASS.
+Upgrade163→1642 RED+4 GREEN; instalación limpia/base vacía/clean-install-backup,
+backup-restore-runtime/accounting-role-access/matriz y unit compatibilidad11,
+Nginx render y deployment contracts PASS. Nginx con Jinja2 ya disponible en venv;
+no instalación global. No ejecución nativa de systemd en macOS.
+
+Respaldo persistente completo:174 archivos SHA-256,244 tablas/80 empresas,
+19,651 filas restauradas,17,625 huellas idénticas y868 FK sin violaciones;
+ensayo164 con runtime no dueño y RLS positivo/negativo. Aplicación local164 con
+SQL oficiales y sello canónico, verifyPASS,0 pendientes y readiness200164/164.
+Sin pruebas monetarias en persistente ni cambios de roles/conexión persistentes.
+
+Diagnóstico adicional privado: RED real del control de pasivo (asiento manual
+DOP1.00 aceptado; conciliación detecta diferencia):23 PASS/2 FAIL esperados
+(caso nuevo y padre), no confundir con PostgreSQL canónico1200 PASS. GREEN y
+funciones2C.1 **NOT RUN**, requieren autorización financiera específica.
+No se cambiaron ni debilitaron suites existentes. `git diff --check` se registra
+al cierre en JSON; los resultados de bloques posteriores son históricos.
+
+## Retiros en efectivo de cuentas164 — 2026-10-19
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-163-164-customer-accounts-withdrawals.test.sh
+NUMBERING_HISTORY_SOURCE=163 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-withdrawals.test.ts` (30 nodos, los 35 escenarios
+pedidos y extras): retiro directo con EG, billetes, asiento débito pasivo/crédito
+caja (nunca gasto), débito, comprobante y auditoría; saldo insuficiente; 10,000
+disponibles y dos retiros simultáneos de 7,000 (uno pasa, saldo 3,000); solicitud
+con reserva sin efectivo/EG/asiento/débito; retiro directo bajo el umbral y
+rechazo del atajo sobre él; aprobación por otra persona y entrega que consume la
+reserva; autoaprobación prohibida (también OWNER y en la base) y aprobador que no
+entrega; vencimiento (simulado solo en la base desechable deshabilitando y
+rehabilitando las guardas en la transacción de la prueba) con evento EXPIRED;
+aprobación reutilizada y reserva consumida una vez (tres entregas simultáneas);
+rechazo y cancelación con liberación; retención administrativa; cuenta
+suspendida, cerrada, restringida y suspendida tras aprobar; jornada cerrada, caja
+inhabilitada, caja de otro (también OWNER), sin jornada; denominaciones sin
+existencias o que no suman; licencia comercial; autorización regulatoria
+suspendida (también al entregar una aprobada); conflicto y OWNER con conflicto;
+topes por operación y diario; fallos contables (pasivo inactivo, asiento
+inducido), del subledger, de Caja y del comprobante con ROLLBACK total (conteos,
+saldo y existencias); reintento tras timeout y conflicto de clave; EG y MOV
+únicos (MOV común con depósitos, guarda de número duplicado); egreso o reserva de
+retiro huérfanos rechazados al COMMIT; inmutabilidad; aislamiento; conciliación
+RECONCILED; reimpresión idéntica; depósitos siguen operando; préstamos intactos y
+cliente con préstamo sin cuenta; RLS sin contexto; contexto y bandeja. RED: la
+suite sobre163 falla en 28 de 29 subcasos (sin tablas de retiro). Suites de
+cuentas 160–163 actualizadas al nuevo estado (`CASH_DEPOSITS_AND_WITHDRAWALS`,
+CASH_WITHDRAWAL ENABLED, 49 rutas). El harness 163→164 da 2 RED (sin tablas;
+privilegios previos con DELETE/UPDATE) y 4 PASS con runtime no dueño.
+
+`upgrade-numbering-current` admite historia hasta163 y verifica la repetición de
+SQL162/163 con verify164 (D-007).
+
+Base local persistente 162→163 (autorizada): respaldo completo sin BYPASSRLS
+(snapshot exportado único, volcados por empresa con RLS, 168 archivos con
+SHA-256), restaurado en clúster desechable con 17 465 huellas idénticas y 853 FK
+sin violaciones; ensayo de 163 en la copia; aplicación con preflight/verify y
+sellado. [Informe](../deployment/reports/local-schema163-applied-2026-10-19.md).
+
+Resultados 2026-10-19: PostgreSQL completo1200/1200, 0 FAIL/0 SKIP (P0-1…P0-4 y
+Financial E2E incluidos); suite de retiros30/30; backend1048 PASS/206 SKIP
+condicionales (205 raíces PG + 1 Dart); backend build y arquitectura5 PASS;
+frontend verify (tipos, specs, entitlements, arquitectura) y build PASS, pruebas
+1401/1402 (FAIL `employee-form-dialog` preexistente, sin cambios), specs de
+cuentas44 (incluye bandeja «Retiros por decidir»); E2E Cuentas Chromium3/WebKit1
+(depósito y retiro reales, capturas sintéticas del retiro con
+`ACCOUNTS_E2E_SCREENSHOTS`), Numeraciones Chromium3/WebKit1 (primera corrida
+WebKit FAIL al abrir el menú lateral móvil, intermitencia ya documentada en156;
+repetición sin cambios PASS). Batería de migraciones (raíz candidata privada y
+repositorio real): baselines140–163→164 (24 rutas), historias153/156–163,
+upgrade-001-current, migrate-empty, fresh-install, migration-matrix,
+backup-restore-runtime, accounting-role-access, clean-install-backup, upgrades
+158→159 a163→164, unit de compatibilidad y deployment-contract (Jinja2 en venv
+temporal) PASS. Primera corrida: upgrade-158-159 en el repositorio real rechazado
+por el catálogo v163 aún publicado (inventario distinto, sin cambios en la base);
+tras publicar el catálogo y la evidencia v164 repitió PASS, igual que 163→164,
+upgrade-001-current, migrate-empty, unit y deployment-contract.
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v164.json).
+
+## Depósitos en efectivo a cuentas163 — 2026-10-19
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-162-163-customer-accounts-deposits.test.sh
+NUMBERING_HISTORY_SOURCE=162 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-deposits.test.ts` (24 nodos, los 25 escenarios
+pedidos): éxito con asiento débito caja/crédito pasivo y nunca ingreso, duplicado,
+concurrencia (misma clave ×3 y claves distintas), fallos de Caja, de Contabilidad
+(pasivo sin configurar, rol de caja ausente, asiento inducido), del subledger y del
+comprobante con ROLLBACK total (mismos conteos de caja, billetes, CJ/MOV, hechos,
+asientos, créditos, depósitos y auditoría), cuenta suspendida/cerrada/restringida,
+sin autorización regulatoria, sin licencia comercial, jornada cerrada, caja
+inhabilitada, caja de otro (también OWNER), conflicto y declaración ausente,
+moneda/denominaciones/cambio sin existencias, depositante no titular, reintento y
+conflicto de clave, CJ y asiento únicos, movimiento de depósito sin depósito
+rechazado al COMMIT, inmutabilidad, aislamiento, conciliación RECONCILED,
+reimpresión idéntica y auditada, contexto del depósito y préstamos sin cuentas.
+Los fallos intermedios usan disparadores solo de la base desechable. RED: la
+suite sobre162 falla (el rol de pasivo no existe). `customer-accounts.test.ts`
+(9): única operación monetaria el depósito, 39 rutas, escrituras del módulo, 163
+solo amplía restricciones con su nombre y 403 en todas las rutas. El E2E registra
+un depósito real (recibe2000, cambio500), comprueba comprobante MOV, saldo y
+disponible, y que en claro/oscuro el botón Buscar quede en la fila de filtros y el
+selector use el fondo del tema; con el CSS anterior el botón quedaba 40px abajo
+(RED). `ACCOUNTS_E2E_SCREENSHOTS=<dir>` guarda capturas sintéticas de los filtros.
+
+El generador de baseline verifica cada versión ≥137 tras su SQL y al final las
+hasta136 y la última (D-007); `upgrade-numbering-current` verifica la repetición
+de SQL162 con verify163 y admite historia hasta162.
+
+Resultados 2026-10-19: PostgreSQL completo1170/1170, 0 FAIL/0 SKIP; suite de
+depósitos24/24; backend1048 PASS/205 SKIP condicionales; frontend verify y build
+PASS, pruebas1393/1394 (FAIL `employee-form-dialog` preexistente, sin cambios);
+E2E Cuentas Chromium3/WebKit1, Numeraciones Chromium3/WebKit1; upgrade162→163
+2 RED+4 PASS; baselines140–162→163, historias153/156–162, upgrades158→159 a
+162→163, upgrade-001-current, migrate-empty, fresh-install, migration-matrix,
+backup-restore-runtime, accounting-role-access, clean-install-backup y
+deployment-contract (Jinja2 en venv temporal) PASS. Primera corrida de la batería
+en la raíz candidata: tres harnesses BLOCKED (necesitan git; repetidos en el
+repositorio real, PASS) y upgrade-001-current/migrate-empty FAIL porque el
+catálogo candidato no tenía la entrada del baseline vigente163; corregido el
+candidato y repetidos, PASS. Catálogo y evidencia v163 publicados después.
+
+## Subledger de Cuentas de Clientes162 — 2026-10-18
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-161-162-customer-accounts-ledger.test.sh
+NUMBERING_HISTORY_SOURCE=161 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-ledger.test.ts` (17): saldo cero, tipos reales
+reservados y contabilidad obligatoria, precisión hasta 9999999999999999.99 y saldo
+a fecha, historial paginado con saldo corrido y filtros, inmutabilidad (también
+dueño), idempotencia (incluido 5 reintentos simultáneos), sin sobregiro y saldo
+mínimo, dos débitos simultáneos (uno pasa), 12 créditos simultáneos sin huecos,
+retención administrativa (contable intacto, disponible negativo, liberación por
+otra persona), vencimiento, reservas (consumo único, liberación, reservas
+simultáneas), compensaciones, restricciones/estado/cierre, conflicto de interés,
+consulta propia y otra empresa, fecha y moneda, conciliación. Usa tipos `TEST_*`
+registrados como dueño solo en el clúster desechable; no crea hechos contables.
+RED: la misma suite sobre161 falla (`account_movement_types` no existe). El harness
+161→162 da 2 RED (sin subledger; privilegios previos con UPDATE/DELETE en tablas
+nuevas) y 4 PASS con runtime no dueño. Los harness160→161 y161→162 toman el
+`runtime-privileges.sql` previo del historial de git (antes usaban HEAD, que ya
+contiene161).
+
+Hallazgo de prueba: el firmador de pruebas fechaba la vigencia en día UTC y, de
+20:00 a 24:00 AST, la autorización aún no regía en el día local de la empresa
+(UTC-4). Se corrigió el helper (vigencia desde el día UTC anterior) y un caso de 161
+que usaba «ayer» en UTC; el producto evaluaba bien el día local.
+
+Resultados 2026-10-18: PostgreSQL completo1146/1146, 0 FAIL/0 SKIP; backend1048
+PASS/204 SKIP condicionales; frontend tipos/arquitectura/entitlements/build PASS y
+pruebas1388/1389 (FAIL `employee-form-dialog` preexistente en HEAD065aa02);
+specs nuevas del subledger8. E2E Cuentas Chromium3/WebKit1, Numeraciones
+Chromium3/WebKit1. Batería de migraciones18/18, clean-install, unit de
+compatibilidad y deployment-contract PASS; `git diff --check` PASS.
+
 ## Seguridad de Cuentas de Clientes161 — 2026-10-18
 
 ```bash
@@ -1310,7 +1576,7 @@ PostgreSQL completo ejecutado dos veces: 903/903 en 132 archivos,
 0 FAIL/0 SKIP en ambas ejecuciones. Backend final980 PASS/0 FAIL/191 SKIP JUSTIFICADO (190 raíces
 PG ejecutadas aparte,1 Dart sin proyecto). Primer backend tuvo2 fallos worker
 bajo carga; suite completa con `--test-concurrency=1` PASS sin cambiar esas
-assertions. Frontend completo1218 PASS, tipos backend/app/spec/tests nuevos,
+assertions. Frontend completo1219 PASS, tipos backend/app/spec/tests nuevos,
 builds y migration integrity 9 PASS. Sin modificar pruebas P0 ni migrations.
 
 [Informe y matriz de15 casos](../backend/docs/DASHBOARD_OPERATIONAL_METRICS_AUDIT.md#u-loan-capital-repayment-progress--functional-policy-finalization).
@@ -1351,7 +1617,7 @@ No ejecutar estos comandos con una base persistente.
 Backend completo secuencial: **980 PASS / 0 FAIL / 192 SKIP JUSTIFICADO**,
 usando el entorno sintético de `test:build` y `--test-concurrency=1`; los
 191 roots PG se ejecutan aparte, y el caso Dart carece de proyecto en esta
-copia. Frontend ChromeHeadless **1218 PASS**; tipos backend/app/spec y nuevo
+copia. Frontend ChromeHeadless **1219 PASS**; tipos backend/app/spec y nuevo
 test strict, builds y migration integrity **9 PASS**. Runtime payment HTTP,
 denegaciones de privilegios y dump/restore sintético: **10/10 PASS**.
 `git diff --check`: PASS. No se editaron suites P0 ni fuentes financieras.

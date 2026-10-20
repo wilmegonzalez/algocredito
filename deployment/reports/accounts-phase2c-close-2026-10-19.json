@@ -1,0 +1,209 @@
+{
+  "backup": {
+    "sha256Verified": true,
+    "tables": 244,
+    "tenantPortions": 80,
+    "fingerprints": 17625,
+    "rows": 19651,
+    "metadataIdentical": true,
+    "foreignKeysChecked": 868,
+    "foreignKeyViolations": 0,
+    "rolesPrepared": true,
+    "fullLogicalBackupRestored": true,
+    "port": 56541
+  },
+  "migration": {
+    "phase": "apply",
+    "passed": true,
+    "before": 163,
+    "after": 164,
+    "sqlSha256": "72eb6c2749b1adfb8b7839d5dc9f42bb44434b487fd816d9fbb9e4a49283d5f6",
+    "preflight": true,
+    "verify": true,
+    "oldDataPreserved": true,
+    "expectedChangedTables": [
+      "account_movement_types",
+      "schema_migrations"
+    ],
+    "fingerprints": 17625,
+    "historicalLedgerUnchanged": true,
+    "roles": {
+      "current_user": "algocredito",
+      "rolsuper": false,
+      "rolbypassrls": false
+    },
+    "rls": [
+      {
+        "relname": "audit_logs",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true,
+        "owner": "algocredito"
+      },
+      {
+        "relname": "customer_account_withdrawals",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true,
+        "owner": "algocredito"
+      },
+      {
+        "relname": "customer_account_withdrawal_vouchers",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true,
+        "owner": "algocredito"
+      }
+    ],
+    "rowsInNewTables": {
+      "withdrawals": 0,
+      "vouchers": 0
+    }
+  },
+  "readiness": {
+    "schema": 164,
+    "latestAvailable": 164,
+    "pending": 0,
+    "historicalChecksums": {
+      "checked": 163,
+      "missing": [],
+      "mismatch": [],
+      "unsealedLegacy": [
+        {
+          "version": 1,
+          "name": "initial_multitenant_schema"
+        }
+      ]
+    },
+    "readinessStatus": 200,
+    "readiness": {
+      "status": "ready",
+      "version": "1.4.3",
+      "schemaVersion": 164,
+      "expectedSchemaVersion": 164,
+      "checks": {
+        "database": "ok",
+        "schema": "ok",
+        "scanner": "ok"
+      }
+    },
+    "backendEnvUnchanged": true
+  },
+  "runtimeDisposable": {
+    "ownTenantPositive": true,
+    "expectedBranches": 1,
+    "visibleBranches": 1,
+    "crossTenantRows": 0,
+    "noContextRows": 0,
+    "role": "ac2c_runtime",
+    "passed": true
+  },
+  "date": "2026-10-19",
+  "head": "065aa02ead0b879089137b0568c56317f88b7cb6",
+  "productVersion": "1.4.3",
+  "backupDirectory": "/Users/wilmegonzalez/Library/Application Support/AlgoCredito/local-upgrades/2026-10-19-163-164",
+  "backupManifestSha256": "08a9dbedf7ff1079c66f46a32835800b10d12e8d4c0749acf5bd13e1ec0e4efa",
+  "sourceCodeChangedByThisClosure": false,
+  "persistentRuntimeOwnershipSeparated": false,
+  "persistentBackendEnvChanged": false,
+  "persistentDeploymentWrapperRun": false,
+  "disposableOfficialMigrator": "PASS",
+  "productionTouched": false,
+  "tests": {
+    "postgresql": {
+      "pass": 1200,
+      "fail": 0,
+      "skip": 0
+    },
+    "backend": {
+      "pass": 1048,
+      "fail": 0,
+      "skip": 206
+    },
+    "frontend": {
+      "pass": 1401,
+      "fail": 1,
+      "skip": 0,
+      "knownFailure": "employee-form-dialog.component.spec.ts:77:71; API error message undefined"
+    },
+    "accountsChromium": {
+      "pass": 3,
+      "fail": 0
+    },
+    "accountsWebKit": {
+      "pass": 1,
+      "fail": 0
+    },
+    "numberingChromium": {
+      "pass": 3,
+      "fail": 0
+    },
+    "numberingWebKit": {
+      "pass": 1,
+      "fail": 0
+    },
+    "backendArchitecture": {
+      "pass": 5,
+      "fail": 0
+    },
+    "baselineCompatibilityUnit": {
+      "pass": 11,
+      "fail": 0
+    },
+    "financialP0_1_4": "PASS in postgres-complete",
+    "upgrade163_164": {
+      "expectedRed": 2,
+      "greenChecks": 4
+    },
+    "freshInstall": "PASS",
+    "emptyDatabase": "PASS",
+    "cleanInstallBackup": "PASS",
+    "backupRestoreRuntime": "PASS",
+    "roleAccess": "PASS",
+    "migrationMatrix": "PASS",
+    "nginxRender": "PASS",
+    "deploymentContracts": "PASS",
+    "backendBuildTypecheck": "PASS",
+    "frontendTypesArchitecture": "PASS",
+    "frontendBuild": "PASS",
+    "nativeSystemd": "NOT RUN",
+    "phase2c1ImplementationGreen": "NOT RUN",
+    "liabilityDiagnostic": {
+      "status": "RED reproduced",
+      "pass": 23,
+      "fail": 2,
+      "failureMeaning": "new control assertion plus parent suite; canonical financial suite passes",
+      "differenceDOP": "1.00",
+      "persistentFinancialTest": false
+    },
+    "gitDiffCheck": "PASS"
+  },
+  "verdict": {
+    "localMigrationAndCurrentFlows": "GO",
+    "integralFinancialClosureAndProduction": "NO-GO",
+    "reasons": [
+      "Unprotected manual posting to customer-deposit liability",
+      "Known employee-form-dialog failure",
+      "Persistent development runtime remains owner; separate roles only proven disposable"
+    ]
+  },
+  "backupManifestRechecked": true,
+  "disposableRestoreClusterStopped": true,
+  "finalCheck": {
+    "at": "2026-10-19T17:01:58.478Z",
+    "status": 200,
+    "health": {
+      "status": "ready",
+      "version": "1.4.3",
+      "schemaVersion": 164,
+      "expectedSchemaVersion": 164,
+      "checks": {
+        "database": "ok",
+        "schema": "ok",
+        "scanner": "ok"
+      }
+    },
+    "envUnchanged": true,
+    "versions": {
+      "backend": "1.4.3",
+      "frontend": "1.4.3"
+    }
+  }
+}

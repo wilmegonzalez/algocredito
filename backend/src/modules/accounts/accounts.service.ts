@@ -12,11 +12,12 @@ import {
   resolveCommercialAccess
 } from './account-gates.js';
 import {
-  DEFAULT_TERMS, NO_MONETARY_OPERATIONS, PRODUCT_TYPE_NUMBERING, TERM_KEYS, accountDecisionSchema,
+  DEFAULT_TERMS, PRODUCT_TYPE_NUMBERING, TERM_KEYS, accountDecisionSchema,
   accountListSchema, accountRequestSchema, accountRestrictionSchema, affiliationEndSchema, affiliationSchema,
   diligenceSatisfies, productCreateSchema, productStatusSchema, productVersionSchema, requestFingerprint,
   terminologySchema, type DueDiligenceLevel, type ProductType
 } from './accounts.rules.js';
+import { LEDGER_STATE, accountBalanceColumns } from './account-ledger.rules.js';
 
 type VersionInput = ReturnType<typeof productVersionSchema.parse>;
 
@@ -104,7 +105,7 @@ export async function availability(req: Request) {
         const authorized = authorizedByClass.get(type.regulatoryClass) === true;
         return { ...type, authorized, canConfigure: commercial.available && type.isAvailable && authorized };
       }),
-      monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations
+      monetaryOperations: LEDGER_STATE.monetaryOperations
     };
   });
 }
@@ -254,7 +255,8 @@ const accountColumns = `a.id, a.account_number AS "accountNumber", a.status, a.r
   a.closed_at AS "closedAt", a.close_reason AS "closeReason", a.version, a.updated_at AS "updatedAt",
   p.code AS "productCode", v.name AS "productName", v.version AS "productVersion",
   v.requires_opening_approval AS "requiresOpeningApproval", t.family,
-  holder.client_id AS "holderClientId", c.first_name AS "holderFirstName", c.last_name AS "holderLastName"`;
+  holder.client_id AS "holderClientId", c.first_name AS "holderFirstName", c.last_name AS "holderLastName",
+  ${accountBalanceColumns}`;
 const accountJoins = `FROM customer_accounts a
   JOIN account_products p ON p.tenant_id=a.tenant_id AND p.id=a.product_id
   JOIN account_product_versions v ON v.tenant_id=a.tenant_id AND v.id=a.product_version_id
@@ -284,12 +286,15 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
   const pending = row.status === 'PENDING_APPROVAL';
   const open = row.status === 'ACTIVE' || row.status === 'SUSPENDED';
   const conflictBlocked = context?.conflicted.has(String(row.id)) ?? false;
-  const sensitive = auth ? (hasPermission(auth, 'accounts.approve') || hasPermission(auth, 'accounts.manage')) : false;
+  const sensitive = auth ? (hasPermission(auth, 'accounts.approve') || hasPermission(auth, 'accounts.manage')
+    || hasPermission(auth, 'accounts.holds.manage') || hasPermission(auth, 'accounts.deposits.create')
+    || hasPermission(auth, 'accounts.withdrawals.request') || hasPermission(auth, 'accounts.withdrawals.execute')
+    || hasPermission(auth, 'accounts.withdrawals.approve') || hasPermission(auth, 'accounts.withdrawals.reject')) : false;
   const declarationRequired = sensitive && context ? !context.declarationCurrent : false;
   const free = !conflictBlocked && !declarationRequired;
   return {
     ...row,
-    ...NO_MONETARY_OPERATIONS,
+    ...LEDGER_STATE,
     capabilities: auth ? {
       canApprove: free && pending && hasPermission(auth, 'accounts.approve')
         && !(row.requiresOpeningApproval && row.requestedBy === auth.userId),
@@ -298,7 +303,16 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
       canSuspend: free && row.status === 'ACTIVE' && hasPermission(auth, 'accounts.manage'),
       canReactivate: free && row.status === 'SUSPENDED' && hasPermission(auth, 'accounts.manage'),
       canRestrict: free && open && hasPermission(auth, 'accounts.manage'),
-      canClose: free && open && hasPermission(auth, 'accounts.manage'),
+      canClose: free && open && hasPermission(auth, 'accounts.manage') && row.ledgerBalance === '0.00',
+      canPlaceHold: free && open && hasPermission(auth, 'accounts.holds.manage'),
+      // 163: depósito en efectivo; la base y Caja vuelven a validar todo al registrar.
+      canDeposit: free && row.status === 'ACTIVE' && row.restriction !== 'NO_CREDITS' && row.restriction !== 'TOTAL'
+        && hasPermission(auth, 'accounts.deposits.create'),
+      // 164: retiro en efectivo (directo o solicitud sujeta a aprobación).
+      canWithdraw: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
+        && hasPermission(auth, 'accounts.withdrawals.request'),
+      // 168: estado de cuenta formal; es un documento, no una decisión sobre la cuenta.
+      canIssueStatement: Boolean(row.activatedAt) && hasPermission(auth, 'accounts.statements.issue'),
       selfApprovalBlocked: pending && Boolean(row.requiresOpeningApproval) && row.requestedBy === auth.userId,
       conflictBlocked,
       declarationRequired
@@ -332,7 +346,7 @@ export async function listAccounts(req: Request) {
         ORDER BY a.requested_at DESC, a.id LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
     const context = await decisionContext(client, auth.tenantId, rows.rows.map(row => row.id), auth.userId);
     return { items: rows.rows.map(row => presentAccount(row, auth, context)), total: total.rows[0]!.total,
-      page: filters.page, pageSize: filters.pageSize, monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+      page: filters.page, pageSize: filters.pageSize, monetaryOperations: LEDGER_STATE.monetaryOperations };
   });
 }
 
@@ -366,7 +380,7 @@ export async function clientAccounts(req: Request) {
     const rows = await client.query(`SELECT ${accountColumns} ${accountJoins}
         WHERE a.tenant_id=$1 AND holder.client_id=$2 ORDER BY a.requested_at DESC`, [auth.tenantId, owner.rows[0].id]);
     const context = await decisionContext(client, auth.tenantId, rows.rows.map(row => row.id), auth.userId);
-    return { items: rows.rows.map(row => presentAccount(row, auth, context)), monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+    return { items: rows.rows.map(row => presentAccount(row, auth, context)), monetaryOperations: LEDGER_STATE.monetaryOperations };
   });
 }
 
@@ -380,7 +394,7 @@ export async function myAccounts(req: Request) {
   return repository.withTenant(auth.tenantId, client => companyWideRead(client, async () => {
     const rows = await client.query(`SELECT a.id, a.account_number AS "accountNumber", a.status, a.restriction, a.currency,
         a.activated_at AS "activatedAt", a.requested_at AS "requestedAt", v.name AS "productName", t.family,
-        b.name AS "branchName"
+        b.name AS "branchName", ${accountBalanceColumns}
       FROM customer_accounts a
       JOIN account_product_versions v ON v.tenant_id=a.tenant_id AND v.id=a.product_version_id
       JOIN account_product_types t ON t.code=a.product_type
@@ -391,8 +405,8 @@ export async function myAccounts(req: Request) {
         WHERE party.tenant_id=a.tenant_id AND party.account_id=a.id AND party.valid_until IS NULL
           AND link.user_id=$2 AND link.status='CONFIRMED')
      ORDER BY a.requested_at DESC, a.id LIMIT 100`, [auth.tenantId, auth.userId]);
-    return { items: rows.rows.map(row => ({ ...row, ...NO_MONETARY_OPERATIONS })),
-      monetaryOperations: NO_MONETARY_OPERATIONS.monetaryOperations };
+    return { items: rows.rows.map(row => ({ ...row, ...LEDGER_STATE })),
+      monetaryOperations: LEDGER_STATE.monetaryOperations };
   }));
 }
 
@@ -402,7 +416,7 @@ export async function myAccounts(req: Request) {
  * guarda de la base lo vuelve a aplicar dentro de la transacción de la decisión.
  * Sin excepción de OWNER.
  */
-async function assertDecisionAllowed(req: Request, accountId: string, decision: string) {
+export async function assertDecisionAllowed(req: Request, accountId: string, decision: string) {
   const auth = authOf(req);
   const outcome = await repository.withTenant(auth.tenantId, async client => {
     const context = await decisionContext(client, auth.tenantId, [accountId], auth.userId);
@@ -625,8 +639,8 @@ async function transition(req: Request, kind: Transition) {
     if (!spec.from.includes(account.status)) {
       fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'La cuenta no admite ese cambio de estado.');
     }
-    // Fase 1: sin motor de movimientos el saldo es cero por construcción, así
-    // que el cierre no necesita liquidar fondos.
+    // Desde 162 la base rechaza el cierre con saldo o con retenciones activas
+    // (customer_account_close_guard_162); aquí no se liquida ningún fondo.
     await client.query(`UPDATE customer_accounts SET status=$3::varchar, version=version+1, updated_at=now(),
         closed_by=CASE WHEN $3::varchar='CLOSED' THEN $4::uuid ELSE closed_by END,
         closed_at=CASE WHEN $3::varchar='CLOSED' THEN now() ELSE closed_at END,

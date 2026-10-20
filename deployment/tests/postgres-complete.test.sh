@@ -21,7 +21,7 @@ initdb -D "$WORK/pg" --auth=trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -h 127.0.0.1 -k $WORK" -l "$WORK/pg.log" -w start >/dev/null
 ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/postgres"
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c \
-  'CREATE ROLE ops_fixture LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
+  'CREATE ROLE ops_fixture LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; CREATE ROLE ops_accounts_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
 createdb -h 127.0.0.1 -p "$PORT" -O ops_fixture algocredito_test
 URL="postgresql://ops_fixture@127.0.0.1:$PORT/algocredito_test"
 ARTIFACT="$(python3 - "$ROOT/database/algocredito_baseline.json" <<'PY'
@@ -34,6 +34,8 @@ PY
 app_baseline_artifact_verified "$ROOT/database" "$ARTIFACT"
 pg_restore --exit-on-error --no-owner --no-privileges --role=ops_fixture \
   --dbname="$URL" "$ROOT/database/$ARTIFACT"
+psql "$URL" -Xq -v ON_ERROR_STOP=1 -v app_role=ops_accounts_runtime -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" > "$WORK/runtime.log"
+export ACCOUNTS_RUNTIME_DATABASE_URL="postgresql://ops_accounts_runtime@127.0.0.1:$PORT/algocredito_test"
 cd "$ROOT/backend"
 export DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 APP_TEST_USE_TCP=1
 export DATABASE_URL=postgresql://build@127.0.0.1:1/build APP_TEST_DATABASE_URL="$URL"

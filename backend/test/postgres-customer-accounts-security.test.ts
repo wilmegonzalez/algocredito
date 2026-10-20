@@ -172,8 +172,9 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
     const past = new Date(Date.now() - 40 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
     await rejects(importSigned(f, signed(f, { issuedAt: past, validFrom: past.slice(0, 10),
       validUntil: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10) })), 'ACCOUNT_AUTHORIZATION_EXPIRED');
-    // La fecha legal vence antes que la revalidación: prevalece.
-    await rejects(importSigned(f, signed(f, { legalValidUntil: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+    // La fecha legal vence antes que la revalidación: prevalece. Dos días atrás:
+    // un solo día UTC todavía puede ser el día local de la empresa (UTC-4).
+    await rejects(importSigned(f, signed(f, { legalValidUntil: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
       validFrom: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10) })), 'ACCOUNT_AUTHORIZATION_EXPIRED');
     // Clase que no admite autorización: el documento ni siquiera es válido.
     assert.throws(() => verifyEnvelope(signEnvelope({ ...signed(f).document, regulatoryClass: 'INTERNAL_ONLY' }, keyA)),

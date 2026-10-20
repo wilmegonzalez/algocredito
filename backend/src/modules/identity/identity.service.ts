@@ -38,6 +38,9 @@ async function declarationCurrent(client: PoolClient, tenantId: string, userId: 
 /** Quien gestiona o aprueba operaciones sensibles debe tener una declaración vigente. */
 export function declarationRequiredFor(auth: ReturnType<typeof authOf>) {
   return hasPermission(auth, 'accounts.approve') || hasPermission(auth, 'accounts.manage')
+    || hasPermission(auth, 'accounts.holds.manage') || hasPermission(auth, 'accounts.deposits.create')
+    || hasPermission(auth, 'accounts.withdrawals.request') || hasPermission(auth, 'accounts.withdrawals.execute')
+    || hasPermission(auth, 'accounts.withdrawals.approve') || hasPermission(auth, 'accounts.withdrawals.reject')
     || hasPermission(auth, 'identity.conflicts.manage') || hasPermission(auth, 'clients.compliance.review');
 }
 

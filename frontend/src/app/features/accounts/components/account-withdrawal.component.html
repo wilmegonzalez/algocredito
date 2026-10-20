@@ -1,0 +1,227 @@
+<section class="surface" aria-labelledby="withdrawals-title" data-testid="account-withdrawals">
+  <div class="surface-header">
+    <div>
+      <h2 id="withdrawals-title">Retiros en efectivo</h2>
+      <p>Salen de tu caja, debitan el pasivo de depósitos y la cuenta a la vez. Solo retira el titular; los importes que alcanzan el umbral del producto necesitan la aprobación de otra persona.</p>
+    </div>
+    @if (account.capabilities?.canWithdraw && !form) {
+      <button type="button" class="button primary small" (click)="start()" data-testid="withdrawal-new">
+        <lucide-icon [img]="icons.Banknote" [size]="14" aria-hidden="true" /> Registrar retiro</button>
+    }
+  </div>
+  @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+  @if (form && context) {
+    <div class="withdrawal-form" data-testid="withdrawal-form">
+      @if (blocker) {
+        <p class="notice warning" role="status" data-testid="withdrawal-blocker">{{ blocker }}</p>
+        <div class="action-row"><button type="button" class="button secondary small" (click)="cancel()">Cerrar</button></div>
+      } @else if (form.step === 'EDIT') {
+        <dl class="balances" data-testid="withdrawal-balances">
+          <div><dt>Disponible</dt><dd><strong data-testid="withdrawal-available">{{ money(context.balance.availableBalance) }} {{ context.currency }}</strong></dd></div>
+          <div><dt>Contable</dt><dd>{{ money(context.balance.ledgerBalance) }}</dd></div>
+          <div><dt>Retenido</dt><dd>{{ money(context.balance.heldBalance) }}</dd></div>
+          @if (context.policy.approvalThreshold) { <div><dt>Aprobación desde</dt><dd>{{ money(context.policy.approvalThreshold) }}</dd></div> }
+          @if (context.policy.maxPerOperation) { <div><dt>Máximo por retiro</dt><dd>{{ money(context.policy.maxPerOperation) }}</dd></div> }
+          @if (context.policy.remainingToday !== null) { <div><dt>Disponible hoy</dt><dd>{{ money(context.policy.remainingToday) }}</dd></div> }
+        </dl>
+        <div class="form-grid">
+          <label>Titular
+            <input [value]="(context.holder?.firstName || '') + ' ' + (context.holder?.lastName || '') + ' · Titular'" disabled />
+          </label>
+          <label>Importe ({{ context.currency }}) *
+            <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" [(ngModel)]="form.amount" data-testid="withdrawal-amount" />
+          </label>
+          <label>Nota (opcional)
+            <input name="description" maxlength="300" [(ngModel)]="form.description" />
+          </label>
+          @if (!needsApproval) {
+            <label>Caja
+              <select name="session" [(ngModel)]="form.sessionId" data-testid="withdrawal-session">
+                @for (session of context.sessions; track session.id) {
+                  <option [value]="session.id">{{ session.registerCode }} · {{ session.branchName }} · {{ session.operationalDate }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        @if (overAvailable) { <p class="hint" data-testid="withdrawal-over-available"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> El importe supera el disponible de la cuenta.</p> }
+        @if (overLimit) { <p class="hint"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> El importe supera el máximo por retiro o el disponible de hoy del producto.</p> }
+        @if (needsApproval) {
+          <p class="notice info" role="status" data-testid="withdrawal-approval-notice">
+            Este importe alcanza el umbral de doble control: se registra una solicitud, los fondos quedan reservados y otra persona la aprueba antes de entregar el efectivo.</p>
+        } @else if (!context.sessions.length) {
+          <p class="notice warning" role="status">Abre tu jornada de caja en esta moneda para entregar el efectivo.</p>
+        } @else {
+          <fieldset class="denominations" data-testid="withdrawal-denominations">
+            <legend>Entregado</legend>
+            @for (line of inventory(form.sessionId); track line.denominationId) {
+              <label class="denomination">{{ label(line) }} <small>({{ line.available }} en caja)</small>
+                <input type="number" min="0" [max]="line.available" step="1" inputmode="numeric" [name]="'out-' + line.denominationId"
+                  [(ngModel)]="form.delivered[line.denominationId]" [attr.data-testid]="'withdrawal-out-' + line.faceValue" />
+              </label>
+            }
+            <p class="total">Total entregado <strong data-testid="withdrawal-delivered">{{ money(deliveredText) }}</strong></p>
+          </fieldset>
+          <p class="hint" [class.ok]="balanced" data-testid="withdrawal-difference">
+            <lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" />
+            @if (formShortage) { La caja no tiene suficientes unidades de una denominación. }
+            @else if (balanced) { Las denominaciones coinciden con el importe. }
+            @else { Entregado − importe: {{ money(differenceText) }}. Debe ser 0.00. }
+          </p>
+        }
+        @if (form.error) { <div class="form-error" role="alert" data-testid="withdrawal-error">{{ form.error }}</div> }
+        <div class="action-row">
+          <button type="button" class="button secondary small" (click)="cancel()">Cancelar</button>
+          <button type="button" class="button primary small" [disabled]="!ready" (click)="confirm()" data-testid="withdrawal-review">Revisar</button>
+        </div>
+      } @else {
+        <dl class="summary" data-testid="withdrawal-summary">
+          <div><dt>Cuenta</dt><dd>{{ context.accountNumber }}</dd></div>
+          <div><dt>Titular</dt><dd>{{ context.holder?.firstName }} {{ context.holder?.lastName }}</dd></div>
+          <div><dt>Importe</dt><dd><strong>{{ money(form.amount) }} {{ context.currency }}</strong></dd></div>
+          <div><dt>Trámite</dt><dd>{{ needsApproval ? 'Solicitud sujeta a aprobación (reserva de fondos)' : 'Entrega inmediata desde tu caja' }}</dd></div>
+          @if (!needsApproval) { <div><dt>Entregado</dt><dd>{{ money(deliveredText) }}</dd></div> }
+        </dl>
+        <div class="action-row">
+          <button type="button" class="button secondary small" [disabled]="busy" (click)="back()">Volver</button>
+          <button type="button" class="button primary small" [disabled]="busy" (click)="submit()" data-testid="withdrawal-submit">
+            {{ needsApproval ? 'Solicitar aprobación' : 'Confirmar retiro' }}</button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (open.length) {
+    <div class="requests" data-testid="withdrawal-requests">
+      <h3>Solicitudes en curso</h3>
+      @for (item of open; track item.id) {
+        <article class="request" [attr.data-testid]="'withdrawal-request-' + item.id">
+          <div class="request-head">
+            <strong>{{ money(item.amount) }} {{ item.currency }}</strong>
+            <app-status-badge [label]="statusLabels[item.effectiveStatus]" [tone]="tone(item.effectiveStatus)" />
+          </div>
+          <p>Solicitó {{ item.requestedByName || '—' }} · {{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}
+            @if (item.expiresAt) { · vence {{ item.expiresAt | date:'dd/MM HH:mm' }} }
+            @if (item.decidedByName) { · aprobó {{ item.decidedByName }} }</p>
+          @if (item.capabilities.selfApprovalBlocked) { <p class="muted">La aprueba otra persona.</p> }
+          @if (item.capabilities.approverExecutionBlocked) { <p class="muted">La entrega otra persona: tú la aprobaste.</p> }
+          <div class="action-row">
+            @if (item.capabilities.canApprove) {
+              <button type="button" class="button primary small" [disabled]="busy" (click)="approve(item)" data-testid="withdrawal-approve">
+                <lucide-icon [img]="icons.Check" [size]="14" aria-hidden="true" /> Aprobar</button>
+            }
+            @if (item.capabilities.canReject) {
+              <button type="button" class="button secondary small" [disabled]="busy" (click)="askDecision(item, 'REJECT')">Rechazar</button>
+            }
+            @if (item.capabilities.canExecute) {
+              <button type="button" class="button primary small" [disabled]="busy" (click)="startExecution(item)" data-testid="withdrawal-execute">
+                <lucide-icon [img]="icons.Banknote" [size]="14" aria-hidden="true" /> Entregar efectivo</button>
+            }
+            @if (item.capabilities.canCancel) {
+              <button type="button" class="button ghost small" [disabled]="busy" (click)="askDecision(item, 'CANCEL')">Cancelar</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (decision) {
+    <div class="withdrawal-form" data-testid="withdrawal-decision">
+      <label>{{ decision.action === 'REJECT' ? 'Motivo del rechazo' : 'Motivo de la cancelación' }} *
+        <input name="reason" maxlength="1000" [(ngModel)]="decision.reason" data-testid="withdrawal-reason" />
+      </label>
+      @if (decision.error) { <div class="form-error" role="alert">{{ decision.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" (click)="decision = null">Volver</button>
+        <button type="button" class="button primary small" [disabled]="busy || decision.reason.trim().length < 3" (click)="confirmDecision()">
+          {{ decision.action === 'REJECT' ? 'Rechazar y liberar reserva' : 'Cancelar y liberar reserva' }}</button>
+      </div>
+    </div>
+  }
+
+  @if (execution && context) {
+    <div class="withdrawal-form" data-testid="withdrawal-execution">
+      <p><strong>Entrega de {{ money(execution.withdrawal.amount) }} {{ execution.withdrawal.currency }}</strong> aprobada por {{ execution.withdrawal.decidedByName || '—' }}.</p>
+      @if (!context.sessions.length) {
+        <p class="notice warning" role="status">Abre tu jornada de caja en esta moneda para entregar el efectivo.</p>
+      } @else {
+        <label>Caja
+          <select name="execution-session" [(ngModel)]="execution.sessionId">
+            @for (session of context.sessions; track session.id) {
+              <option [value]="session.id">{{ session.registerCode }} · {{ session.branchName }} · {{ session.operationalDate }}</option>
+            }
+          </select>
+        </label>
+        <fieldset class="denominations">
+          <legend>Entregado</legend>
+          @for (line of inventory(execution.sessionId); track line.denominationId) {
+            <label class="denomination">{{ label(line) }} <small>({{ line.available }} en caja)</small>
+              <input type="number" min="0" [max]="line.available" step="1" inputmode="numeric" [name]="'exec-' + line.denominationId"
+                [(ngModel)]="execution.delivered[line.denominationId]" [attr.data-testid]="'withdrawal-exec-' + line.faceValue" />
+            </label>
+          }
+          <p class="total">Total entregado <strong>{{ money(executionDeliveredText) }}</strong></p>
+        </fieldset>
+      }
+      @if (execution.error) { <div class="form-error" role="alert">{{ execution.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" [disabled]="busy" (click)="execution = null">Volver</button>
+        <button type="button" class="button primary small" [disabled]="!executionReady" (click)="deliver()" data-testid="withdrawal-deliver">Entregar y emitir comprobante</button>
+      </div>
+    </div>
+  }
+
+  @if (voucher) {
+    <article class="voucher" aria-labelledby="withdrawal-voucher-title" data-testid="withdrawal-voucher">
+      <header>
+        <h3 id="withdrawal-voucher-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" /> Comprobante {{ voucher.snapshot.voucherNumber }}</h3>
+        <span>{{ voucher.snapshot.company.name }}</span>
+      </header>
+      <dl>
+        <div><dt>Operación de egreso</dt><dd>{{ voucher.snapshot.cashOperationCode }}</dd></div>
+        <div><dt>Asiento</dt><dd>{{ voucher.snapshot.journalEntryNumber }}</dd></div>
+        <div><dt>Fecha operativa</dt><dd>{{ voucher.snapshot.operationalDate }}</dd></div>
+        <div><dt>Registrado</dt><dd>{{ voucher.snapshot.recordedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+        <div><dt>Cuenta</dt><dd>{{ voucher.snapshot.account.number }} · {{ voucher.snapshot.account.productName }}</dd></div>
+        <div><dt>Titular</dt><dd>{{ voucher.snapshot.holder.name }} {{ voucher.snapshot.holder.documentMasked }}</dd></div>
+        <div><dt>Cajero</dt><dd>{{ voucher.snapshot.cashier.name }} {{ voucher.snapshot.cashier.code }}</dd></div>
+        <div><dt>Sucursal / caja</dt><dd>{{ voucher.snapshot.branch.name }} · {{ voucher.snapshot.register.code }}</dd></div>
+        <div><dt>Importe</dt><dd><strong data-testid="withdrawal-voucher-amount">{{ money(voucher.snapshot.amount) }} {{ voucher.snapshot.account.currency }}</strong></dd></div>
+        <div><dt>Saldo después del retiro</dt><dd>{{ money(voucher.snapshot.ledgerBalanceAfter) }}</dd></div>
+        @if (approvalInfo; as approval) {
+          <div><dt>Aprobación</dt><dd>{{ approval.approvedBy }} · {{ approval.approvedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+          <div><dt>Referencia</dt><dd>{{ approval.reference }}</dd></div>
+        }
+        <div><dt>Movimiento de cuenta</dt><dd>{{ voucher.snapshot.accountMovementId }}</dd></div>
+      </dl>
+      <div class="action-row no-print">
+        <button type="button" class="button secondary small" (click)="voucher = null">Cerrar</button>
+        <button type="button" class="button primary small" (click)="print()"><lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+      </div>
+    </article>
+  }
+
+  @if (history.length) {
+    <div class="table-wrap">
+      <table class="data-table" data-testid="withdrawals-table">
+        <thead><tr><th>Fecha</th><th>Estado</th><th>Comprobante</th><th>EG</th><th class="amount">Importe</th><th></th></tr></thead>
+        <tbody>
+          @for (item of history; track item.id) {
+            <tr>
+              <td>{{ item.operationalDate || (item.requestedAt | date:'yyyy-MM-dd') }}<small>{{ (item.executedAt || item.requestedAt) | date:'dd/MM/yyyy HH:mm' }}</small></td>
+              <td><app-status-badge [label]="statusLabels[item.effectiveStatus]" [tone]="tone(item.effectiveStatus)" /></td>
+              <td>{{ item.voucherNumber || '—' }}</td>
+              <td>{{ item.cashOperationCode || '—' }}</td>
+              <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+              <td>@if (item.status === 'EXECUTED') {
+                <button type="button" class="button ghost small" (click)="openVoucher(item.id)" data-testid="withdrawal-reprint">Reimprimir</button>
+              }</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!open.length) { <p class="empty">Sin retiros.</p> }
+</section>

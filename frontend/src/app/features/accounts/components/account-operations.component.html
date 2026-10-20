@@ -1,0 +1,44 @@
+<section class="surface operations" aria-labelledby="account-operations-title" data-testid="account-operations">
+ <div class="section-heading"><div><h2 id="account-operations-title">Solicitudes y devoluciones</h2><p>Decisiones independientes y seguimiento de tus operaciones.</p></div>
+ @if(account && (canRequest('DEPOSIT_APPROVAL') || canRequest('DEPOSIT_REVERSAL'))){<button class="btn btn-secondary" type="button" (click)="start()" [disabled]="busy">Nueva solicitud</button>}
+ </div>
+ @if(error){<p class="notice notice-error" role="alert">{{ error }}</p>}
+ @if(draft; as d){
+ <form class="operation-panel" (ngSubmit)="request()">
+ <h3>Preparar solicitud</h3><p class="notice">No recibas ni entregues efectivo hasta obtener la aprobación y completar la operación en caja. Esta solicitud no modifica el saldo ni el efectivo.</p>
+ @if(!context?.commercialAvailable){<p role="alert">El plan vigente no permite operar Cuentas de Clientes.</p>}
+ <div class="form-grid"><label>Operación<select name="kind" [(ngModel)]="d.kind" (ngModelChange)="changeKind()">
+ @for(kind of ['DEPOSIT_APPROVAL','DEPOSIT_REVERSAL','WITHDRAWAL_REVERSAL'];track kind){@if(canRequest($any(kind))){<option [value]="kind">{{ kind==='DEPOSIT_APPROVAL'?'Depósito con aprobación':kind==='DEPOSIT_REVERSAL'?'Devolver un depósito':'Recibir devolución de un retiro' }}</option>}}</select></label>
+ @if(d.kind!=='DEPOSIT_APPROVAL'){<label>Operación original<select name="original" [(ngModel)]="d.originalId" (ngModelChange)="chooseOriginal()" required><option value="">Seleccionar</option>
+ @for(o of originals;track o.id){@if(o.kind===d.kind){<option [value]="o.id">{{ o.label }}</option>}}</select></label>}
+ <label>Importe · {{ account?.currency }}<input name="amount" inputmode="decimal" [(ngModel)]="d.amount" [readonly]="d.kind!=='DEPOSIT_APPROVAL'" required></label>
+ <label>Motivo<textarea name="reason" [(ngModel)]="d.reason" minlength="3" maxlength="1000" required></textarea></label>
+ @if(d.kind!=='DEPOSIT_APPROVAL'){<label class="confirm wide"><input type="checkbox" name="reviewOnly" [(ngModel)]="d.reviewOnly"> Registrar solo un incidente para investigación, sin ejecutar una devolución.</label>}
+ <label class="wide">Evidencia o referencia del documento<textarea name="evidence" [(ngModel)]="d.evidence" minlength="10" maxlength="2000" required placeholder="Describe el documento y cómo se verificó la operación."></textarea></label></div>
+ <div class="actions"><button class="btn btn-secondary" type="button" (click)="draft=null" [disabled]="busy">Volver</button><button class="btn btn-primary" type="submit" [disabled]="busy || !context?.commercialAvailable">Enviar a revisión</button></div></form>
+ }
+ @if(!items.length){<p class="empty">No hay solicitudes registradas.</p>}
+ <div class="operation-list">@for(o of items;track o.id){<article class="operation-row"><div><strong>{{ kinds[o.kind] }}</strong><p>{{ o.accountNumber }} · {{ money(o.amount) }} {{ o.currency }}</p><small>{{ o.requested_at | date:'mediumDate' }}</small></div>
+ <div class="row-actions"><span class="state" [class.completed]="o.status==='EXECUTED'">{{ statuses[o.status] || o.status }}</span><button class="btn btn-secondary" type="button" (click)="review(o)" [disabled]="busy">Ver detalle</button>
+ @if(canExecute(o)){<button class="btn btn-primary" type="button" (click)="prepareExecution(o)" [disabled]="busy">Preparar en caja</button>}</div></article>}</div>
+ <nav class="actions" aria-label="Páginas de solicitudes"><span>{{ total }} solicitudes · página {{ page }}</span><button type="button" class="btn btn-secondary" [disabled]="page===1||busy" (click)="page=page-1;load()">Anterior</button><button type="button" class="btn btn-secondary" [disabled]="page*20>=total||busy" (click)="page=page+1;load()">Siguiente</button></nav>
+ @if(selected;as o){<div class="operation-panel" data-testid="operation-detail"><div class="section-heading"><h3>{{ kinds[o.kind] }} · {{ statuses[o.status] }}</h3><button type="button" class="btn btn-secondary" (click)="selected=null">Cerrar detalle</button></div>
+ <dl><dt>Cuenta</dt><dd>{{ o.accountNumber }}</dd><dt>Importe</dt><dd>{{ money(o.amount) }} {{ o.currency }}</dd><dt>Motivo</dt><dd>{{ o.reason }}</dd><dt>Evidencia</dt><dd>{{ o.evidence }}</dd>
+ <dt>Vigencia</dt><dd>{{ o.expires_at | date:'medium' }}</dd>@if(o.original_deposit_id || o.original_withdrawal_id){<dt>Operación original</dt><dd>{{ o.original_deposit_id || o.original_withdrawal_id }}</dd>}</dl>
+ @if(o.status==='REVIEW_REQUIRED'){<p class="notice">Los fondos disponibles no permiten devolver este depósito. El caso requiere regularización; no se generó una salida de efectivo.</p>}
+ @if(canDecide(o)||canCancel(o)){<label>Motivo de la decisión<textarea [(ngModel)]="decisionReason" minlength="3" maxlength="1000"></textarea></label><div class="actions">
+ @if(canDecide(o)){<button class="btn btn-secondary" type="button" (click)="decide(o,'reject')" [disabled]="busy">Rechazar</button><button class="btn btn-primary" type="button" (click)="decide(o,'approve')" [disabled]="busy">Aprobar</button>}
+ @if(canCancel(o)){<button class="btn btn-secondary" type="button" (click)="decide(o,'cancel')" [disabled]="busy">Cancelar solicitud</button>}</div>}
+ @if(o.voucher;as v){<section class="voucher"><p>{{ v.snapshot['companyName'] }} · {{ v.snapshot['companyTaxId'] }}</p><p>{{ v.snapshot['branchName'] }} · {{ v.snapshot['cashierName'] }}</p><h3>Comprobante {{ v.voucher_number }}</h3><p>{{ kinds[o.kind] }} · {{ money(o.amount) }} {{ o.currency }}</p><p>Operación de caja: {{ o.cash_sequence_code }}</p><p>{{ o.reason }}</p><button type="button" class="btn btn-secondary" (click)="print()">Imprimir comprobante</button></section>}
+ @if(o.events?.length){<h4>Seguimiento</h4><ol>@for(e of o.events;track $index){<li>{{ statuses[e.status] }} · {{ e.recorded_at | date:'medium' }}<p>{{ e.reason }}</p></li>}</ol>}
+ </div>}
+ @if(execution;as o){<form class="operation-panel" (ngSubmit)="execute()"><h3>Confirmar operación en caja</h3><p>{{ kinds[o.kind] }} · {{ money(o.amount) }} {{ o.currency }}</p>
+ <p class="notice">Solo registra el dinero realmente contado y recibido o entregado. No uses una devolución para resolver una entrega discutida: ese caso requiere investigación.</p>
+ @if(!context?.commercialAvailable){<p role="alert">El plan de la empresa no permite ejecutar la operación.</p>}
+ <label>Tu jornada de caja<select name="session" [(ngModel)]="sessionId" required><option value="">Seleccionar jornada abierta</option>@for(s of context?.sessions;track s.id){<option [value]="s.id">{{ s.registerName }} · {{ s.branchName }}</option>}</select></label>
+ <div class="denominations">@for(d of context?.denominations;track d.id){<label>{{ money(d.faceValue) }}<input type="number" min="0" max="100000" step="1" [name]="d.id" [(ngModel)]="quantities[d.id]" [attr.aria-label]="'Unidades de '+money(d.faceValue)"></label>}</div>
+ <p>Total contado: <strong>{{ money(executionTotalText) }}</strong></p>
+ <label>Evidencia de la recepción o entrega real<textarea name="executionEvidence" [(ngModel)]="executionEvidence" minlength="10" maxlength="2000" required></textarea></label>
+ <label class="confirm"><input type="checkbox" name="physical" [(ngModel)]="confirmed"> Confirmo la recepción o entrega física del efectivo indicado.</label>
+ <div class="actions"><button class="btn btn-secondary" type="button" (click)="execution=null" [disabled]="busy">Volver</button><button class="btn btn-primary" type="submit" [disabled]="busy||!executionReady">Registrar operación</button></div></form>}
+</section>

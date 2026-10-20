@@ -734,3 +734,53 @@ Respuestas de cuenta añaden `capabilities.conflictBlocked` y
   `DATABASE_URL`. Sin ella, la importación responde 503
   `REGULATORY_IMPORT_UNAVAILABLE`.
 - `REGULATORY_TRUST_FILE`: solo development/test.
+
+## 15. Fase 2A implementada en local: subledger, saldos y retenciones (162)
+
+Migración **162** (`algocredito_{preflight,upgrade,verify}_162_customer_accounts_ledger.sql`),
+baseline v162 desde historia y `EXPECTED_SCHEMA_VERSION` 162. Movimientos
+inmutables, saldos derivados (contable, retenido, mínimo, disponible),
+retenciones administrativas y reservas operativas, guardas de fondos y
+concurrencia en la base. Las operaciones monetarias siguen sin habilitar.
+Contrato, API, conciliación prevista y riesgos:
+[fase 2A](CUSTOMER_ACCOUNTS_LEDGER_PHASE_2A.md).
+
+## 16. Fase 2B implementada en local: depósitos en efectivo (163)
+
+Migración **163** (`algocredito_{preflight,upgrade,verify}_163_customer_accounts_deposits.sql`),
+baseline v163 desde historia y `EXPECTED_SCHEMA_VERSION` 163. Depósito del
+titular integrado con Caja (jornada, billetes, cambio, CJ), Contabilidad (débito
+caja de gaveta, crédito pasivo de depósitos por roles), subledger `CASH_DEPOSIT`,
+comprobante MOV inmutable y auditoría, en una transacción verificada al COMMIT.
+API: `POST/GET /accounts/:id/deposits`, `GET /accounts/:id/deposits/context`,
+`GET /accounts/deposits/:depositId[/voucher]`; conciliación subledger↔pasivo en
+`/accounts/ledger/reconciliation`. Retiros y transferencias siguen sin habilitar.
+Contrato, diferencias con la propuesta y riesgos:
+[fase 2B](CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md).
+
+## 17. Fase 2C implementada en local: retiros en efectivo (164)
+
+Migración **164** (`algocredito_{preflight,upgrade,verify}_164_customer_accounts_withdrawals.sql`),
+baseline v164 desde historia y `EXPECTED_SCHEMA_VERSION` 164. Retiro del titular
+integrado con Caja (jornada propia, billetes con existencias, `CASH_OUTFLOW`, EG
+global), Contabilidad (débito pasivo de depósitos, crédito caja de gaveta por
+roles), subledger `CASH_WITHDRAWAL`, comprobante MOV inmutable y auditoría, en una
+transacción verificada al COMMIT. Desde el umbral de doble control del producto,
+solicitud con reserva operativa, aprobación por otra persona y entrega posterior
+que consume la reserva una vez. API: `POST/GET /accounts/:id/withdrawals`,
+`GET /accounts/:id/withdrawals/context`, `GET /accounts/withdrawals/pending`,
+`GET /accounts/withdrawals/:id[/voucher]`,
+`POST /accounts/withdrawals/:id/{approve,reject,cancel,execute}`. Transferencias,
+intereses y comisiones siguen sin habilitar. Contrato y riesgos:
+[fase 2C](CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md).
+
+## 18. Fase 2D implementada en local: estados de cuenta (168)
+
+Migración **168** (`algocredito_{preflight,upgrade,verify}_168_customer_accounts_statements.sql`),
+baseline v168 desde historia y `EXPECTED_SCHEMA_VERSION` 168. Consulta por
+período con fecha de la empresa (saldo inicial, créditos, débitos, saldo final y
+saldo posterior por fila, todo del subledger), emisión de un documento EDC con
+snapshot inmutable y huellas, PDF determinista y reimpresión verificada; consulta
+propia por vínculo confirmado. Solo documentos: ningún movimiento, asiento ni
+saldo nuevo. Contrato y límites:
+[fase 2D](CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).

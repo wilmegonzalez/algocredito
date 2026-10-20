@@ -86,7 +86,20 @@ export type AccountingOperationType =
    */
   | 'FISCAL_YEAR_CLOSE'
   | 'FISCAL_YEAR_RESULT_TRANSFER'
-  | 'ADOPTION_OPENING';
+  | 'ADOPTION_OPENING'
+  /*
+   * 163: depósito en efectivo a una cuenta de cliente. Su origen es el
+   * movimiento de Caja y se asienta con cuentas resueltas por rol (débito
+   * CASHIER_CASH_CONTROL, crédito CUSTOMER_DEPOSITS_LIABILITY), nunca por
+   * mapeo ni quedando UNMAPPED: sin las dos cuentas el depósito no ocurre.
+   */
+  | 'CUSTOMER_ACCOUNT_DEPOSIT'
+  /*
+   * 164: retiro en efectivo de una cuenta de cliente. Mismo origen y forma que
+   * el depósito, en sentido inverso: débito CUSTOMER_DEPOSITS_LIABILITY,
+   * crédito CASHIER_CASH_CONTROL. Nunca gasto ni UNMAPPED.
+   */
+  | 'CUSTOMER_ACCOUNT_WITHDRAWAL';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -146,7 +159,9 @@ export type AccountingAccountRole =
   | 'CREDIT_LOSS_EXPENSE'
   | 'CREDIT_LOSS_ALLOWANCE'
   | 'CHARGE_OFF_LOSS_EXPENSE'
-  | 'CHARGED_OFF_RECOVERY_INCOME';
+  | 'CHARGED_OFF_RECOVERY_INCOME'
+  /** 163: lo que la empresa debe a los titulares por sus depósitos (pasivo, nunca ingreso). */
+  | 'CUSTOMER_DEPOSITS_LIABILITY';
 
 export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_INCOME', 'LATE_FEE_INCOME',
@@ -158,7 +173,7 @@ export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'INTEREST_RECEIVABLE', 'LATE_FEE_RECEIVABLE', 'LOAN_FEE_RECEIVABLE', 'LOAN_FEE_INCOME',
   'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
   'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
-  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME'
+  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME', 'CUSTOMER_DEPOSITS_LIABILITY'
 ];
 
 /**

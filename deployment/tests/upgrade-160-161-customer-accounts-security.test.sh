@@ -77,11 +77,16 @@ snapshot() {
    (SELECT string_agg(to_jsonb(a)::text,',' ORDER BY id) FROM account_regulatory_authorizations a))); COMMIT;" | tail -2 | tail -1
 }
 
-# Privileges as a pre-161 deployment leaves them: the committed (pre-161)
-# runtime-privileges.sql grants EXECUTE on every routine, including the 160 writer.
-git -C "$ROOT" show HEAD:deployment/scripts/lib/runtime-privileges.sql > "$WORK/runtime-privileges-pre161.sql"
-if grep -q 'account_authorization_import_161' "$WORK/runtime-privileges-pre161.sql"; then
- echo 'BLOCKED: HEAD already contains 161 privileges; RED baseline unavailable'; exit 69; fi
+# Privileges as a pre-161 deployment leaves them: the last committed
+# runtime-privileges.sql without 161 grants EXECUTE on every routine, including
+# the 160 writer. Found in history, so the RED survives later commits.
+PRE161=''
+for revision in $(git -C "$ROOT" rev-list HEAD -- deployment/scripts/lib/runtime-privileges.sql); do
+ if ! git -C "$ROOT" show "$revision:deployment/scripts/lib/runtime-privileges.sql" | grep -q 'account_authorization_import_161'; then
+  PRE161="$revision"; break; fi
+done
+[[ -n "$PRE161" ]] || { echo 'BLOCKED: no committed pre-161 runtime-privileges.sql; RED baseline unavailable'; exit 69; }
+git -C "$ROOT" show "$PRE161:deployment/scripts/lib/runtime-privileges.sql" > "$WORK/runtime-privileges-pre161.sql"
 run -v app_role=sec_runtime -f "$WORK/runtime-privileges-pre161.sql" >/dev/null
 
 # RED (160): the runtime registers a legal authorization by itself.

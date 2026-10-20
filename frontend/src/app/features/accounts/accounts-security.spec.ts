@@ -21,8 +21,8 @@ function account(overrides: Partial<CustomerAccount> = {}): CustomerAccount {
     productType: 'SAVINGS_DEMAND', productCode: 'AHO-01', productName: 'Ahorro', productVersion: 1, requiresOpeningApproval: true,
     family: 'AHO', branchName: 'Principal', requestedBy: 'other', requestedAt: '2026-10-18T10:00:00Z', requestReason: null,
     decidedAt: null, decisionReason: null, activatedAt: null, closedAt: null, closeReason: null, version: 1,
-    holderClientId: 'c-1', holderFirstName: 'Ana', holderLastName: 'Díaz', ledgerBalance: '0.00', availableBalance: '0.00',
-    balanceSource: 'NO_MOVEMENTS', monetaryOperations: 'NOT_IMPLEMENTED', capabilities: { ...NO_CAPS }, ...overrides };
+    holderClientId: 'c-1', holderFirstName: 'Ana', holderLastName: 'Díaz', ledgerBalance: '0.00', heldBalance: '0.00',
+    minimumBalance: '0.00', availableBalance: '0.00', balanceSource: 'SUBLEDGER', monetaryOperations: 'NOT_IMPLEMENTED', capabilities: { ...NO_CAPS }, ...overrides };
 }
 
 function declaration(overrides: Partial<MyDeclaration> = {}): MyDeclaration {
@@ -46,8 +46,9 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
 
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.approve', 'accounts.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['availability', 'terminology', 'products', 'accounts', 'account', 'decide',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['operations', 'movements', 'holds', 'placeHold', 'releaseHold', 'availability', 'terminology', 'products', 'accounts', 'account', 'decide',
       'myAccounts', 'myDeclaration', 'submitDeclaration', 'conflicts', 'resolveConflict', 'declarations', 'reviewDeclaration', 'approvedClients']);
+    api.operations.and.returnValue(of({items:[]}));
     api.availability.and.returnValue(of({ commercial: { available: true, reason: null }, types: [], monetaryOperations: 'NOT_IMPLEMENTED',
       classes: [{ code: 'DEPOSIT_TAKING', label: 'Captación', requiresAuthorization: true, authorized: false, lastAction: 'GRANTED',
         authority: 'Superintendencia', licenseReference: 'LIC-1', validFrom: '2026-01-01', validUntil: '2026-12-31',
@@ -59,6 +60,9 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
     api.myAccounts.and.returnValue(of({ items: [], monetaryOperations: 'NOT_IMPLEMENTED' }));
     api.conflicts.and.returnValue(of({ items: [link()] }));
     api.declarations.and.returnValue(of({ items: [] }));
+    api.movements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20, balanceSource: 'SUBLEDGER' as const,
+      monetaryOperations: 'NOT_IMPLEMENTED' as const, period: { from: null, to: null, openingBalance: null, credits: '0.00', debits: '0.00' } }));
+    api.holds.and.returnValue(of({ items: [] }));
     confirmation.askReason.calls.reset(); toast.success.calls.reset(); toast.error.calls.reset();
     TestBed.configureTestingModule({
       imports: [AccountsPage, AccountDetailPage, MyIntegrityComponent, IdentityConflictsComponent],
@@ -116,7 +120,8 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
     it('exige declaración y muestra cuentas propias de solo lectura', () => {
       api.myAccounts.and.returnValue(of({ monetaryOperations: 'NOT_IMPLEMENTED', items: [{ id: 'a', accountNumber: 'AHO-2026-000001',
         status: 'ACTIVE', restriction: 'NONE', currency: 'DOP', activatedAt: null, requestedAt: '2026-10-18', productName: 'Ahorro',
-        family: 'AHO', branchName: 'Principal', ledgerBalance: '0.00', availableBalance: '0.00', monetaryOperations: 'NOT_IMPLEMENTED' }] }));
+        family: 'AHO', branchName: 'Principal', ledgerBalance: '0.00', heldBalance: '0.00', availableBalance: '0.00',
+        balanceSource: 'SUBLEDGER', monetaryOperations: 'NOT_IMPLEMENTED' }] }));
       const f = TestBed.createComponent(MyIntegrityComponent); f.detectChanges();
       const el: HTMLElement = f.nativeElement;
       expect(el.querySelector('[data-testid="declaration-required"]')).not.toBeNull();

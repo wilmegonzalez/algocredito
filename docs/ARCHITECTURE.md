@@ -724,3 +724,17 @@ consume canContract; una fecha histórica no cambia una decisión autorizada.
 Especificación: backend/docs/integrations/billing-terminal-unpaid-recovery.md.
 
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.
+
+## Cuentas — integridad 2C.1 (schema167)
+
+Contrato API, responsabilidades, flujos y límites: [Cuentas 2C.1](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md). Workflow sin efectos anticipados; ejecución con mismo PoolClient, mayor y Caja existentes. Tenant de sesión, RLS/FORCE RLS; no dependencia de cuentas en Préstamos.
+
+## Cuentas — estados de cuenta 2D (schema168)
+
+Lectura del subledger por fecha operativa (saldo inicial/final con la función
+canónica 162), emisión numerada EDC con snapshot inmutable verificado por la base
+contra el subledger y reimpresión que reconstruye el PDF y exige su SHA-256.
+API `GET /accounts/:id/statement`, `GET|POST /accounts/:id/statements`,
+`GET /accounts/statements/:id[/pdf]` y equivalentes `/me/accounts/...` por vínculo
+confirmado. Sin escrituras financieras ni dependencia de Préstamos.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).

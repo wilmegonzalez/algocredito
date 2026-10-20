@@ -71,6 +71,42 @@ tenant y autorización; PostgreSQL garantiza integridad, RLS y concurrencia.
 | `TESTING.md` | Cómo validar cambio proporcionalmente |
 | Este archivo | Mapa de entrada, no enciclopedia |
 
+## Continuidad y trabajo conjunto entre agentes
+
+Regla expresa del propietario (2026-10-20): el trabajo de cualquier agente de IA
+debe formar parte de un esfuerzo compartido, con estado comprensible y accesible
+para los demás agentes, sin depender de memoria privada ni de un chat concreto.
+
+1. Antes de actuar, leer el estado vigente y las instrucciones del proyecto;
+   revisar los cambios existentes y el alcance afectado para reconocer trabajo
+   paralelo. No asumir que lo recordado de una sesión sigue vigente.
+2. Antes de editar un archivo compartido, volver a leer su contenido actual.
+   Preservar aportes ajenos; no sobrescribirlos, revertirlos ni atribuirlos como
+   propios. Si existe una interferencia real, resolverla por el mecanismo de
+   coordinación disponible o comunicar el bloqueo antes de alterar ese trabajo.
+3. Dejar en el documento dueño qué cambió, por qué, qué se verificó y con qué
+   resultado, qué queda pendiente y cuál es el siguiente paso. Distinguir
+   implementación de diseño y PASS, FAIL, SKIP y NOT RUN; enlazar evidencia
+   revisable sin secretos. Registrar autorizaciones y límites que afecten la
+   continuación, sin inferir ni ampliar permisos.
+4. Actualizar el estado compartido al cerrar una etapa relevante y antes de
+   entregar, interrumpir o transferir trabajo. Si una tarea queda incompleta,
+   dejar alcance, archivos afectados, resultados disponibles y pasos seguros
+   para retomarla. No presentar una prueba o proceso todavía en curso como PASS.
+5. Mantener una fuente de verdad por tema: PROJECT_STATE para estado vigente;
+   DECISIONS para decisiones; INVARIANTS para restricciones; ARCHITECTURE y
+   contratos de módulo para interfaces; TESTING para validación. Para cambios
+   locales sin impacto global basta el documento del módulo o informe pertinente;
+   no duplicar resultados ni crear bitácoras paralelas por agente.
+6. Distinguir cortes históricos del estado actual. Al cambiar una conclusión,
+   actualizar la conclusión vigente y señalar qué evidencia anterior sustituye,
+   conservando trazabilidad. No dejar bloqueos ya resueltos como pendientes
+   actuales ni declarar resueltos los que no se hayan comprobado.
+
+La respuesta final al usuario resume el resultado, pero no sustituye este
+registro compartido. Esta regla no autoriza cambios financieros, migraciones,
+commits, despliegues ni mensajes a terceros fuera del alcance aprobado.
+
 ## Control de obsolescencia
 
 Versión, schema, baseline, estado validado y pendientes conocidos se declaran

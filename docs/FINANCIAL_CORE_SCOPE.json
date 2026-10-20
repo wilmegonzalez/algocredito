@@ -16,12 +16,12 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_DOCS": 35,
-    "FINANCIAL_CORE_PROTECTED": 536,
-    "FINANCIAL_CORE_TEST_PROTECTED": 147,
+    "FINANCIAL_CORE_DOCS": 40,
+    "FINANCIAL_CORE_PROTECTED": 567,
+    "FINANCIAL_CORE_TEST_PROTECTED": 159,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
-    "SHARED_DEPENDENCY_REVIEW": 37
+    "SHARED_DEPENDENCY_REVIEW": 44
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -117,6 +117,50 @@
       "reasons": [
         "Modelo existente que alimenta o documenta el circuito financiero.",
         "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md"
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Contrato canónico del depósito en efectivo a cuentas, sus piezas atómicas, conciliación y límites.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_LEDGER_PHASE_2A.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Contrato canónico del subledger de Cuentas de Clientes, conciliación prevista y límites.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Contrato de estados de cuenta, integridad y límites.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Contrato canónico del retiro en efectivo, aprobación con reserva, piezas atómicas, conciliación y límites.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
       ]
     },
     {
@@ -584,6 +628,120 @@
       ]
     },
     {
+      "path": "backend/src/modules/accounts/account-deposit-reconciliation.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Conciliación subledger de cuentas ↔ pasivo de depósitos del mayor.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-deposit.rules.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Contrato del comando de depósito: importe exacto, desglose e huella idempotente.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-deposit.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Orquesta Caja, hecho contable por roles, crédito CASH_DEPOSIT, depósito, comprobante y auditoría en una transacción.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-ledger.rules.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Importes en texto decimal exacto y esquemas de movimientos y retenciones.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-ledger.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Consultas de saldo/historial/retenciones y contratos internos postMovement/reserveFunds/releaseReserve.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-operation-worker.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-operation.rules.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-operation.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-statement-pdf.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "PDF determinista del snapshot; la reimpresión depende de sus bytes exactos (plantilla V1 versionada).",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-statement.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Clasificación de movimientos, períodos y huellas; importes como texto/BigInt, nunca Number.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-statement.service.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Lee el subledger con la función canónica de saldo; emite documentos inmutables sin escribir movimientos, asientos ni Caja.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-withdrawal.rules.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Contratos y huellas de idempotencia del retiro.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-withdrawal.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Retiro en efectivo: solicitud, aprobación, reserva, entrega atómica con Caja, Contabilidad, subledger, comprobante y auditoría.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
       "path": "backend/src/modules/branches/branch-access.service.ts",
       "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
@@ -608,6 +766,33 @@
       "reasons": [
         "Importación local directa de backend/src/modules/loans/loans.service.ts: preservar contrato transaccional, autorización, política o integración.",
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
+      ]
+    },
+    {
+      "path": "backend/src/modules/cash/cash-account-deposit.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Entrada física de efectivo del depósito: jornada, custodia, denominaciones, cambio, límites y CJ.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/cash/cash-account-session.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Jornada propia bloqueada de las operaciones de cuenta en Caja (depósito y retiro).",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/cash/cash-account-withdrawal.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Salida física del retiro en Caja: jornada propia, billetes con existencias, CASH_OUTFLOW y EG global.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
       ]
     },
     {
@@ -1852,6 +2037,23 @@
       ]
     },
     {
+      "path": "backend/test/account-operation.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/test/account-statement.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Aritmética exacta, clasificación sin duplicar reversos y PDF determinista multipágina.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
       "path": "backend/test/accounting-chart-contract.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-regression",
@@ -2477,6 +2679,50 @@
       ]
     },
     {
+      "path": "backend/test/postgres-customer-accounts-deposits.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Prueba PostgreSQL de atomicidad, ROLLBACK, idempotencia, concurrencia, conciliación y reimpresión del depósito.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-integrity.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-ledger.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Evidencia PostgreSQL del subledger: precisión, inmutabilidad, idempotencia, concurrencia, retenciones, reservas, compensación, restricciones y aislamiento.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-statements.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Depósitos, retiros y reversos reales conciliados; saldo inicial/final exacto; reimpresión íntegra y aislamiento.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-withdrawals.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Escenarios RED/GREEN del retiro: atomicidad, concurrencia, reservas, aprobación, segregación y conciliación.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
       "path": "backend/test/postgres-financial-e2e.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "certified-evidence",
@@ -2822,6 +3068,66 @@
       "domain": "cash",
       "reasons": [
         "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_162_customer_accounts_ledger.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Preflight de solo lectura del subledger (162).",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_163_customer_accounts_deposits.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Preflight de la migración de depósitos.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_164_customer_accounts_withdrawals.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Preflight de la migración 164 de retiros.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_165_customer_accounts_integrity.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_166_customer_accounts_provenance_completion.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_167_customer_accounts_restore_contract.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_168_customer_accounts_statements.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Preflight de solo lectura de la tabla de estados de cuenta.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
       ]
     },
     {
@@ -3585,6 +3891,66 @@
       ]
     },
     {
+      "path": "database/algocredito_upgrade_162_customer_accounts_ledger.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Movimientos inmutables, saldos derivados, retenciones y guardas de fondos (162).",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_163_customer_accounts_deposits.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Amplía restricciones de Caja/Contabilidad, rol de pasivo, tablas de depósito/comprobante y guardas de completitud.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_164_customer_accounts_withdrawals.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Migración 164: amplía restricciones protegidas de Caja y Contabilidad y crea retiros, comprobantes y guardas.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_165_customer_accounts_integrity.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_166_customer_accounts_provenance_completion.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_167_customer_accounts_restore_contract.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_168_customer_accounts_statements.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Tabla inmutable de estados emitidos; guarda que recalcula cifras contra customer_account_ledger_balance_162 sin modificarla.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
       "path": "database/algocredito_verify_026_credit_operations.sql",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "database-financial-contract",
@@ -4105,6 +4471,66 @@
       ]
     },
     {
+      "path": "database/algocredito_verify_162_customer_accounts_ledger.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Verify del subledger: tipos RESERVED con contabilidad, sin columnas de saldo, RLS y guardas.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_163_customer_accounts_deposits.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Verificación de la migración de depósitos.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_164_customer_accounts_withdrawals.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Verificación de la migración 164.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_165_customer_accounts_integrity.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_166_customer_accounts_provenance_completion.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_167_customer_accounts_restore_contract.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_168_customer_accounts_statements.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Verifica RLS, guardas, numeración y ausencia de operaciones monetarias nuevas.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
       "path": "database/test_branches.sql",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "database-financial-contract",
@@ -4184,6 +4610,42 @@
       "domain": "cash",
       "reasons": [
         "Autorización explícita 2026-10-17: guardas159 de identificadores originales, sin renumeración histórica ni cambios de cálculos o transiciones financieras."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-161-162-customer-accounts-ledger.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-ledger",
+      "reasons": [
+        "Upgrade 161→162 con runtime no dueño: privilegios de solo añadir, catálogo de solo lectura y conservación de datos.",
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-162-163-customer-accounts-deposits.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Upgrade real 162→163 con runtime no dueño, privilegios mínimos e inmutabilidad.",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-163-164-customer-accounts-withdrawals.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-withdrawals",
+      "reasons": [
+        "Upgrade 163→164 con migrador oficial, runtime no dueño, privilegios mínimos y repetición.",
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-statements",
+      "reasons": [
+        "Upgrade 167→168 con migrador oficial, runtime no dueño de solo añadir y datos preservados.",
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
       ]
     },
     {
@@ -4613,6 +5075,24 @@
       "domain": "accounting-ux",
       "reasons": [
         "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
+      ]
+    },
+    {
+      "path": "frontend/src/app/features/accounts/account-operation.spec.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-integrity",
+      "reasons": [
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+      ]
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-deposit.component.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-deposits",
+      "reasons": [
+        "Presentación del depósito: prepara el comando; no calcula saldos (totales de ayuda en centavos BigInt).",
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas.",
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated edits in the same file."
       ]
     },
     {
@@ -6316,6 +6796,65 @@
       "state": "RECERTIFIED LOCAL FINANCIAL REGRESSIONS / RELEASE NO-GO",
       "validation": "PostgreSQL1097 PASS/0 FAIL/0 SKIP; actual nonowner159 guard suite14 PASS; no financial calculation/transition changes. Native concurrent updater race SKIP on macOS without flock; production/operational restore NOT RUN.",
       "supersedesBlocker": "Source identifier DML rewriting demonstrated in158; original158 artifacts/report retained. No guarantee against owner/superuser DDL."
+    },
+    {
+      "recordedOn": "2026-10-18",
+      "reason": "Explicit human authorization (phase 2A) to implement the customer accounts financial subledger and its internal contracts only.",
+      "productVersion": "1.4.3",
+      "repositorySchema": 162,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_LEDGER_PHASE_2A.md",
+      "state": "NEW SUBLEDGER LOCAL / MONETARY OPERATIONS NOT ENABLED",
+      "validation": "See docs/TESTING.md section 162; existing loans/payments/allocations/late fees/closings/general ledger code untouched.",
+      "remainingScope": "Deposits, withdrawals and transfers (2B/2C) require Cash and Accounting integration in a later authorized migration; accounting_events operation/source lists are closed and would need Financial Core authorization."
+    },
+    {
+      "recordedOn": "2026-10-18",
+      "reason": "Explicit human authorization (phase 2B, 'Autorizo la propuesta completa') to implement customer account cash deposits integrated with Cash, Accounting and the subledger, including additive extensions of protected constraints and the role compatibility function.",
+      "productVersion": "1.4.3",
+      "repositorySchema": 163,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md",
+      "state": "CASH DEPOSITS LOCAL / WITHDRAWALS AND TRANSFERS NOT ENABLED",
+      "protectedChanges": "163 re-adds cash_movements_type_valid_116, cash_movements_source_valid_118, cash_denomination_movements_source_valid_118, accounting_event_operation_valid_140, accounting_entry_operation_valid_140, accounting_role_code_valid_140 under the same names with only new values; accounting_role_account_compatible_140 gains CUSTOMER_DEPOSITS_LIABILITY; TypeScript unions in cash/accounting gain the new operation, role and sources. No existing value, posting rule, producer, waterfall, allocation, late fee, closing or reversal changed.",
+      "validation": "See docs/TESTING.md section 163; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "Withdrawals, transfers, interest, fees, overdrafts, loan payments from accounts, third-party depositors, deposit reversal and product dual control require later authorized phases."
+    },
+    {
+      "recordedOn": "2026-10-19",
+      "reason": "Explicit human authorization (phase 2C, 'Autorizo ampliación') to implement customer account cash withdrawals integrated with Cash, Accounting, operational reserves and the subledger, including additive extensions of protected constraints.",
+      "productVersion": "1.4.3",
+      "repositorySchema": 164,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md",
+      "state": "CASH DEPOSITS AND WITHDRAWALS LOCAL / TRANSFERS NOT ENABLED",
+      "protectedChanges": "164 re-adds cash_movements_type_valid_116, cash_movements_source_valid_118, cash_denomination_movements_source_valid_118, accounting_event_operation_valid_140 and accounting_entry_operation_valid_140 under the same names with only new values and enables CASH_WITHDRAWAL; TypeScript unions in cash/accounting gain the new operation and sources; a new Cash service performs the withdrawal outflow. accounting_line_guard_124, account roles, role compatibility, posting rules, producers, waterfall, allocations, late fees, closings and reversals unchanged.",
+      "validation": "See docs/TESTING.md section 164; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "Transfers, interest, fees, overdrafts, loan payments from accounts, representatives/third parties, deposit reversal, deposit dual control and the liability account control (accounting_line_guard_124) require later authorized phases."
+    },
+    {
+      "recordedOn": "2026-10-19",
+      "reason": "Explicit owner authorization Phase2C.1, limited liability guards, cash reversals, deposit approvals and auditable expiry; no general Financial Core refactor.",
+      "productVersion": "1.4.3",
+      "repositorySchema": 167,
+      "releaseCommit": null,
+      "evidence": "deployment/reports/accounts-phase2c1-close-2026-10-19.md",
+      "state": "FINANCIAL REGRESSIONS RECERTIFIED LOCAL / PERSISTENT UPGRADE AND FULL UI GATE NO-GO",
+      "protectedChanges": "New165 liability accounting_line_guard_124 and deferred source graph, movement guard for approved compensation, cash internal reversal sources;166 complete physical/voucher provenance;167 consolidated restore verification only. Same canonical ledger inverse, existing deposit execution factored for shared PoolClient. Reconciliation requires complete posted compensations. Loans, allocations, financial calculations, closings, Billing untouched.",
+      "validation": "PostgreSQL1219 PASS/0 FAIL/0 SKIP; phase integrity19 PASS incl real nonowner runtime; backend1049 PASS/207 SKIP, frontend1409 PASS/1 known Employee FAIL; Chromium3 and WebKit1 PASS; backup/restore167, official upgrade and compatibility matrix PASS. See closure report.",
+      "remainingScope": "Production, persistent upgrade165–167, commercial provider accounts contract and required signed regulatory authorization remain separate."
+    },
+    {
+      "recordedOn": "2026-10-20",
+      "reason": "Explicit owner authorization ('AUTORIZO implementar completamente la Fase 2D') for customer account statements: queries, documents, APIs, UI and new structures only.",
+      "productVersion": "1.4.3",
+      "repositorySchema": 168,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md",
+      "state": "STATEMENTS LOCAL / NO MONETARY CHANGE",
+      "protectedChanges": "None to protected semantics: 168 adds the ACCOUNT_STMT numbering module (same constraint names, previous values kept) and the append-only customer_account_statements table whose guard reads customer_account_ledger_balance_162. Movements, balances, Cash, Accounting, deposits/withdrawals posting, reversals, loans, closings unchanged.",
+      "validation": "See docs/TESTING.md section 168; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "168 not applied to the persistent database; logo embedding; AlgoBack accounts commercial key; loan statements would be a separate feature."
     }
   ]
 }

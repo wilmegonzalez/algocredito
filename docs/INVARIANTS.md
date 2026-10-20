@@ -42,8 +42,9 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 
 ## Cuentas de Clientes (160)
 
-- Ninguna tabla de cuentas guarda saldo; la API declara 0.00 y `NOT_IMPLEMENTED`
-  hasta que exista un motor de movimientos con su propia autorización.
+- Ninguna tabla de cuentas guarda saldo; desde 162 se deriva del subledger y
+  desde 164 la API declara `CASH_DEPOSITS_AND_WITHDRAWALS` (depósitos y retiros
+  integrados).
 - Catálogos de clases y tipos solo cambian por migración; un producto nunca
   amplía su tipo; captación exige aprobación independiente de la apertura.
 - La autorización legal la escribía `account_authorization_record_160`; desde161
@@ -86,6 +87,98 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   operaciones monetarias.
 - Límite: el administrador total del sistema operativo o de PostgreSQL en
   ON_PREMISES puede alterar código o datos; la firma lo hace evidente.
+
+## Subledger de Cuentas de Clientes (162)
+
+- El saldo de una cuenta nunca se guarda: contable = Σ créditos − Σ débitos de
+  `customer_account_movements` confirmados; disponible = contable − retenido −
+  mínimo del producto, sin recorte (puede ser negativo y se muestra).
+- Un movimiento confirmado no se modifica, borra ni trunca (ni el dueño); una
+  corrección es una compensación (`reversal_of`): mismo tipo, cuenta, importe y
+  moneda, sentido opuesto, una sola por movimiento y nunca de otra compensación.
+- Toda escritura de movimientos y retenciones bloquea la fila de la cuenta y la
+  guarda de la base decide tipo habilitado, contabilidad, estado, restricción,
+  conflicto de interés (sin excepción OWNER), secuencia y fondos. Sin sobregiro:
+  un débito exige disponible suficiente; una compensación, contable no negativo.
+- Ningún tipo monetario real está habilitado sin migración autorizada; todo tipo
+  con `requires_accounting_event` exige un hecho contable de igual moneda e
+  importe, y un hecho respalda a lo sumo un movimiento. El catálogo de tipos solo
+  admite RESERVED→ENABLED y el runtime no lo escribe.
+- Una retención no cambia el contable; la administrativa la libera otra persona;
+  una reserva operativa se consume una sola vez con su débito de igual importe o
+  se libera. Retenciones e historia no se borran.
+- Importes como texto decimal exacto entre base, API y pantalla; nunca `Number`.
+- Una cuenta no se cierra con saldo ni con retenciones activas.
+- No hay ruta HTTP que registre movimientos directamente (los estados de cuenta
+  de 168 solo los leen); `postMovement`/
+  `reserveFunds` solo se invocan dentro de la transacción de su operación de
+  Caja/Contabilidad (163 depósito; 164 retiro y su reserva).
+
+## Depósitos en efectivo a cuentas (163)
+
+- Un depósito existe solo con todas sus piezas en la misma transacción: movimiento
+  de Caja `CUSTOMER_ACCOUNT_DEPOSIT` con CJ y billetes (recibido − cambio =
+  importe), hecho `CUSTOMER_ACCOUNT_DEPOSIT` POSTED con asiento de dos líneas
+  (débito cuenta con rol `CASHIER_CASH_CONTROL`, crédito pasivo con rol
+  `CUSTOMER_DEPOSITS_LIABILITY`), crédito `CASH_DEPOSIT`, depósito y comprobante.
+  Ninguna pieza llega al COMMIT sin las demás. Nunca ingreso ni hecho UNMAPPED.
+- Recibe el efectivo quien responde por la jornada (sin excepción OWNER); solo el
+  titular vigente identificado deposita; conflicto de interés y declaración
+  vigente se exigen también en la base.
+- Depósitos y comprobantes son inmutables (sin UPDATE/DELETE/TRUNCATE, también
+  para el dueño); la reimpresión devuelve el snapshot original.
+- La clave idempotente identifica el depósito: mismo contenido devuelve el mismo
+  resultado; otro contenido es 409. Ninguna pieza se duplica.
+- Solo `CASH_DEPOSIT` (163) y `CASH_WITHDRAWAL` (164) están habilitados;
+  transferencias, intereses y comisiones requieren su fase autorizada.
+- Las restricciones protegidas ampliadas en 163 conservan sus nombres y todos sus
+  valores previos; ningún préstamo, pago ni allocation referencia cuentas.
+
+## Retiros en efectivo de cuentas (164)
+
+- Un retiro entregado existe solo con todas sus piezas en la misma transacción:
+  movimiento de Caja `CUSTOMER_ACCOUNT_WITHDRAWAL` (OUTFLOW) con EG de la serie
+  global de egresos y billetes `OUT` que suman el importe sin dejar existencias
+  negativas, hecho `CUSTOMER_ACCOUNT_WITHDRAWAL` POSTED con asiento de dos líneas
+  (débito pasivo `CUSTOMER_DEPOSITS_LIABILITY`, crédito caja
+  `CASHIER_CASH_CONTROL`), débito `CASH_WITHDRAWAL`, retiro y comprobante MOV.
+  Nunca gasto ni hecho UNMAPPED.
+- Un retiro ordinario nunca supera el disponible (contable − retenido − mínimo)
+  bajo el bloqueo de la cuenta; una retención administrativa sigue protegiendo
+  sus fondos. El saldo del navegador nunca es autoridad.
+- El producto decide la aprobación: desde su umbral de doble control el retiro
+  es una solicitud con reserva operativa; por debajo no se crea solicitud. Quien
+  decide no solicitó ni entrega el efectivo (sin excepción OWNER), también en la
+  base. Mientras la solicitud está pendiente no hay efectivo, EG, asiento ni
+  débito. La reserva se consume una sola vez; rechazo, cancelación y
+  vencimiento la liberan o vencen con evidencia. Un estado terminal no cambia.
+- Entrega el efectivo quien responde por la jornada; solo el titular vigente
+  identificado retira; conflicto, declaración vigente, autorización regulatoria
+  vigente (fallo cerrado al vencer o revocarse) y topes del producto se exigen
+  también en la base.
+- Comprobantes de retiro inmutables; la serie MOV es común con los depósitos y
+  un número no se repite entre ambos.
+- Las restricciones protegidas ampliadas en 164 conservan sus nombres y todos sus
+  valores previos; ningún préstamo, pago ni allocation referencia cuentas.
+
+## Estados de cuenta (168)
+
+- Un estado de cuenta se deriva del subledger por fecha operativa de la empresa:
+  saldo inicial = contable al cierre del día anterior, final = contable al cierre
+  del último día, e inicial + créditos − débitos = final. Nunca se guarda un saldo
+  editable ni se reconstruye desde Caja; un reverso es su movimiento
+  compensatorio y el original conserva su efecto, sin contarse dos veces.
+- El período nunca termina después de hoy de la empresa; retenciones y
+  disponible no se presentan como reconstruibles a una fecha pasada.
+- Un estado emitido es inmutable (también para el dueño): la base recalcula sus
+  cifras contra el subledger y exige que el snapshot declare las mismas. La
+  reimpresión reconstruye el PDF de su plantilla y solo se entrega si su SHA-256
+  coincide con el registrado; nunca se sobrescribe un documento emitido.
+- Consultar y reimprimir exigen la misma autorización (`accounts.view` o vínculo
+  CONFIRMED); emitir, `accounts.statements.issue` o el vínculo propio, más la
+  llave comercial. Cuenta ajena, de otra sucursal o empresa responde 404.
+- La identificación del titular se enmascara; la vista propia no expone notas de
+  operadores, emisores ni identificadores contables.
 
 ## Identidad de cajeros y operaciones CJ/EG (158)
 
@@ -863,3 +956,7 @@ Una fecha histórica vencida no bloquea el nuevo #2 permitido, ni autoriza cobra
 por sí sola. Pago y derechos nuevos siguen siendo confirmados por AlgoBack.
 
 Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-contract.md`.
+
+## I-2C1 — integridad de cuentas, alcance autorizado
+
+Pasivo controlado: manual/apertura/origen falso prohibidos también para OWNER. Compensación única e íntegra: Caja física + CJ/EG + inverso del mayor existente + subledger + MOV + auditoría, un COMMIT. Aprobador distinto de solicitante y ejecutor. Sin sobregiro ni consumo de retenciones ajenas. Vencimientos efectivos aunque el job tarde; expiración/cancelación no contabilizan dinero. Préstamos independientes de accounts/account_id. Migraciones165–167 nuevas, sin modificar SQL<=164; no migración persistente autorizada en este corte. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md).

@@ -3,9 +3,23 @@
 .money-notice lucide-icon, .hint lucide-icon { flex: 0 0 auto; margin-top: 1px; }
 .accounts-tabs { margin-bottom: 18px; }
 .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: var(--bg-warning-subtle); color: var(--text-warning-strong); font-size: 10px; }
-.accounts-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; }
-.accounts-filters input { min-width: min(220px, 100%); }
+/*
+ * Filtros en una sola fila: búsqueda que crece, estado y Buscar al final (el
+ * botón ya no cae debajo). Campos con los mismos tokens que los formularios,
+ * así el selector respeta el tema oscuro en lugar del estilo nativo.
+ */
+.accounts-filters { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-left: auto; padding: 10px 0;
+  min-width: 0; flex: 0 1 560px; }
+.accounts-filters :is(input, select) { height: 38px; min-width: 0; padding: 0 12px; border: 1px solid var(--border-neutral-border);
+  border-radius: var(--ui-radius-control, 10px); background-color: var(--bg-neutral-surface); color: var(--text); color-scheme: inherit; }
+.accounts-filters select { padding-inline-end: 36px; }
+.accounts-filters :is(input, select):focus { border-color: var(--border-accent-muted); box-shadow: var(--ui-focus-ring, 0 0 0 3px rgba(64, 182, 112, .1)); outline: 0; }
+.accounts-filters input { flex: 1 1 220px; }
+.accounts-filters select { flex: 0 1 190px; }
+.accounts-filters .button { flex: 0 0 auto; }
+.accounts-filters option { background-color: var(--bg-neutral-surface); color: var(--text); }
 .data-table td > small { margin-top: 2px; }
+.data-table .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inner-notice { margin: 14px 20px 0; }
 .signature { display: block; color: var(--text-positive-muted, var(--text-neutral-muted)); font-size: 10.5px; }
 .signature.invalid { color: var(--text-warning-strong); }
@@ -36,6 +50,6 @@
 }
 @media (max-width: 560px) {
   .terms-grid { grid-template-columns: 1fr; }
-  .accounts-filters { width: 100%; }
-  .accounts-filters :is(input, select) { flex: 1 1 100%; }
+  .accounts-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; flex-basis: 100%; margin-left: 0; }
+  .accounts-filters input { grid-column: 1 / -1; }
 }

@@ -1,0 +1,330 @@
+{
+  "date": "2026-10-19 America/Santo_Domingo",
+  "phase": "2C.1",
+  "implementation": "LOCAL IMPLEMENTED",
+  "financialRegression": "PASS",
+  "overallActivationVerdict": "NO-GO",
+  "state": {
+    "PRODUCT_VERSION": "1.4.3",
+    "GIT_HEAD": "065aa02ead0b879089137b0568c56317f88b7cb6",
+    "EXPECTED_SCHEMA_VERSION": 167,
+    "TEST_DATABASE_SCHEMA_VERSION": 167,
+    "PERSISTENT_DATABASE_SCHEMA_VERSION": 164,
+    "PRODUCTION_SCHEMA_VERSION": "NOT VERIFIED; no connection attempted",
+    "persistentReadiness": {
+      "http": 503,
+      "schemaVersion": 164,
+      "expectedSchemaVersion": 167
+    },
+    "disposableReadiness": {
+      "http": 200,
+      "status": "ready",
+      "version": "1.4.3",
+      "schemaVersion": 167,
+      "expectedSchemaVersion": 167,
+      "checks": {
+        "database": "ok",
+        "schema": "ok",
+        "scanner": "ok"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "PostgreSQL completo",
+      "status": "PASS",
+      "pass": 1219,
+      "fail": 0,
+      "skip": 0,
+      "log": "postgres167-certified.log"
+    },
+    {
+      "check": "Integridad2C.1 (incluida en completo)",
+      "status": "PASS",
+      "pass": 19,
+      "fail": 0,
+      "skip": 0,
+      "log": "integrity167-certified.log"
+    },
+    {
+      "check": "Backend completo",
+      "status": "PASS",
+      "pass": 1049,
+      "fail": 0,
+      "skip": 207,
+      "log": "backend167-isolated.log"
+    },
+    {
+      "check": "Frontend verify:full",
+      "status": "FAIL",
+      "pass": 1409,
+      "fail": 1,
+      "skip": 0,
+      "log": "frontend-certified.log",
+      "reason": "Known employee-form-dialog.spec line77 assertion; Employee source/test unchanged"
+    },
+    {
+      "check": "Backend build/typecheck/arquitectura",
+      "status": "PASS",
+      "logs": [
+        "backend167-build.log",
+        "backend167-architecture.log"
+      ]
+    },
+    {
+      "check": "Frontend app/spec types, entitlements, arquitectura",
+      "status": "PASS",
+      "log": "frontend-certified.log"
+    },
+    {
+      "check": "Frontend production build",
+      "status": "PASS",
+      "log": "frontend-build-certified.log"
+    },
+    {
+      "check": "Financial E2E/P0-1..4",
+      "status": "PASS",
+      "log": "postgres167-certified.log",
+      "note": "Canonical full runner and backend regression; existing tests not weakened"
+    },
+    {
+      "check": "Chromium Cuentas",
+      "status": "PASS",
+      "pass": 3,
+      "log": "accounts-certified-chromium.log"
+    },
+    {
+      "check": "WebKit Cuentas",
+      "status": "PASS",
+      "pass": 1,
+      "log": "accounts-certified-webkit.log"
+    },
+    {
+      "check": "Chromium Numeraciones",
+      "status": "PASS",
+      "pass": 3,
+      "log": "numbering167.log"
+    },
+    {
+      "check": "WebKit Numeraciones",
+      "status": "PASS",
+      "pass": 1,
+      "log": "numbering-webkit167.log"
+    },
+    {
+      "check": "Upgrade164→165",
+      "status": "PASS",
+      "log": "upgrade165.log"
+    },
+    {
+      "check": "Upgrade165→166",
+      "status": "PASS",
+      "log": "upgrade166.log"
+    },
+    {
+      "check": "Upgrade166→167",
+      "status": "PASS",
+      "log": "upgrade167.log"
+    },
+    {
+      "check": "27 baselines140–166→167 + negatives",
+      "status": "PASS",
+      "log": "compatibility167.log"
+    },
+    {
+      "check": "Historia1/2→167",
+      "status": "PASS",
+      "log": "upgrade001-167.log"
+    },
+    {
+      "check": "Historia164→167",
+      "status": "PASS",
+      "log": "history164-167.log"
+    },
+    {
+      "check": "Migration matrix/history equivalence",
+      "status": "PASS",
+      "log": "migration-matrix167.log"
+    },
+    {
+      "check": "Fresh167",
+      "status": "PASS",
+      "log": "fresh-install167.log"
+    },
+    {
+      "check": "Official empty167 + no-op published policy",
+      "status": "PASS",
+      "log": "migrate-empty167-published.log"
+    },
+    {
+      "check": "Backup/restore167 + runtime",
+      "status": "PASS",
+      "log": "backup-restore167.log"
+    },
+    {
+      "check": "Baseline clean checksum",
+      "status": "PASS",
+      "log": "clean-install167.log"
+    },
+    {
+      "check": "Least privileges/RLS",
+      "status": "PASS",
+      "log": "roles167.log"
+    },
+    {
+      "check": "Nginx Jinja2 render",
+      "status": "PASS",
+      "log": "nginx167.log"
+    },
+    {
+      "check": "Deployment contracts",
+      "status": "PASS",
+      "log": "deployment-contract-final.log"
+    },
+    {
+      "check": "Compatibility unit11",
+      "status": "PASS",
+      "log": "compatibility-unit167.log"
+    },
+    {
+      "check": "Persistent migration165–167",
+      "status": "NOT RUN",
+      "reason": "Explicitly excluded; remains164"
+    },
+    {
+      "check": "Production validation/deploy",
+      "status": "NOT RUN",
+      "reason": "No production access/authorization"
+    },
+    {
+      "check": "Real commercial/regulatory activation",
+      "status": "NOT RUN",
+      "reason": "Provider contract and genuine signed authorizations outside synthetic tests"
+    },
+    {
+      "check": "Native Debian/systemd/flock deployment",
+      "status": "NOT RUN",
+      "reason": "macOS local certification only; deployment contracts are harness evidence, not Debian production validation"
+    }
+  ],
+  "evidenceRoot": "/tmp/algocredito-phase2c1-20261019",
+  "preservation": {
+    "sqlThrough164Files": 339,
+    "historicalSQL": "SHA-256 unchanged",
+    "persistentDatabase": "Read-only identity/schema verification only; no new migration or financial tests",
+    "employee": "source/test unchanged; known failure retained"
+  },
+  "residualRisks": [
+    "Persistent164/source167 incompatible until separately authorized safe upgrade",
+    "Existing Employee UI test failure; full verify:full not PASS",
+    "Persistent runtime remains owner; segregated roles only verified disposable, not changed persistent",
+    "Commercial accounts provider contract and real signed regulatory authorization are required; fixtures never enable production",
+    "No guarantee against owner/superuser DDL; financial evidence cannot automatically prove physical cash beyond authorized operator attestation and counted denominations"
+  ],
+  "baseline": {
+    "formatVersion": 1,
+    "baselineVersion": 167,
+    "artifact": "algocredito_baseline_v167.backup",
+    "sha256": "03cc8edb4b925f8d6dcf32c64b92b34dc3c9befcb59393e1e469c07b4e52d29e",
+    "schemaSha256": "8ffd74f618c36504c3e563d46c7a9e5b9490fbd236cbf4e69aba18457ff8d526",
+    "dataSha256": "4e27eaba2308172c7cc8a7093465c3dd993c0a06f743acfe064882ba8ad2eec0"
+  },
+  "evidenceIndexSha256": "7e2607c3e12631f03539e60dd2181abf378274e520185d3520eb277ac3d111f1",
+  "evidenceLogs": {
+    "accounts-certified-chromium.log": "a10b006958b264f9f7070ddce1e4aba93f45591c89995097037b075053f2a86f",
+    "accounts-certified-webkit.log": "de367e01bd38c446494d9a0f6b6a486218ac2ac12737940c1c18d24b01e9cd3f",
+    "accounts-chromium-final.log": "bc84ed20421e2834a8f0ed286c412b1b4e94ef2a8ba5771f3b946d0a0df954b7",
+    "accounts-chromium166.log": "2b9dd0478ed8288b3e30bbc09cad299b342d6fc833662e07dec41f3d0583caa0",
+    "accounts-webkit-final.log": "e4d02bde9b2454b141e52f3b1ee0df7b2c88f3861b09b19efae992d6c136bf37",
+    "accounts-webkit166.log": "a24dbeda1990ae905038c74986bd77e35c25ebd5d7bcef7f2b81fc6faf1f83ce",
+    "accounts167-chromium.log": "db9a71047d639b3427c9a6e896f1080a7596f61025febc2ca6afc6499aeb1c1d",
+    "accounts167-webkit.log": "efe65d11364f942c4f642dc636c4dba2e1c4b7df4d26f325f0eae38ff4adcfb8",
+    "backend-final-architecture.log": "3c50091b33b7ac96277c25a1676545ed050638fec74f4781cc25648099f97369",
+    "backend-final-build.log": "d51c422150ef77ead11965cca867e812ebc0ced4f0995452b2065f0ead24165b",
+    "backend-final.log": "3a6fff366edbd20ecdcd67da4a96e7ebcb81b9db07939a256c1b2a95acecc0da",
+    "backend-full.log": "dcb67096f7a0291d57a40a653c5a994c73b1b1d0e9f24f8bc70bfe6b821e60dc",
+    "backend-types-final.log": "7c15b3332e4499e079231e6358190fe040a1ade2fd0c51233afa399fbc42411f",
+    "backend166-architecture.log": "1c2317e4ad3c261795deb55a1a958376c770ece42ae3e8e9d251934180c13a8b",
+    "backend166-build.log": "d51c422150ef77ead11965cca867e812ebc0ced4f0995452b2065f0ead24165b",
+    "backend166-full.log": "dc6cb5c529ada2e4fad98bdf96046a01f513a1968a73f449950924c8bf2a1dc0",
+    "backend167-architecture.log": "5e489592e8ee120cd66934fefb545eb5c9369edd4b1de6b2c65d75f85abb7aaa",
+    "backend167-build.log": "d51c422150ef77ead11965cca867e812ebc0ced4f0995452b2065f0ead24165b",
+    "backend167-final.log": "7456d9fa2c822286f631c4f70023b9674247839817d07af79f5676b9101a5b66",
+    "backend167-isolated.log": "ae963533c6d3c54235e9e921c6591fed0d25d74c846906318c3cdc84d1551bf3",
+    "backend167-runtime.log": "bf6087eef1ec52b8e2d1246a765d56155ead276ac2570c8ed62a1bf6adedbb4c",
+    "backup-restore166.log": "b6c38dba528587b892d4487b0fedecf9303fba8d1b27fd0251a7bc92f16b5b35",
+    "backup-restore167.log": "3d62a77240fa10585dccae8f95f25950fba39d2c02192cc849366dd1cde9cd53",
+    "baseline-first.log": "0ca7e576155ffbe66f5399ffe88e8955603f77a49d061cf215c6dc109141aab2",
+    "baseline-security.log": "b7940457d5de186221479ed845123ac212d621fad20685c012bad7091b54185d",
+    "baseline166.log": "5526dafc062e9b3bc07b1503d2b7dd3af9e66f79a5302754db7c373951e9165c",
+    "baseline167.log": "b41d172bf6394b05bb97ceb0912ef7a4bf92af9e6f03cc01082b6b68f46ed59e",
+    "bootstrap.log": "66afd0411ccc09366e99fdd99b85f21899c8d2d064f5835126859618802153ad",
+    "clean-install166.log": "da339cdf0672c8663c2c082a4a6b45c0f5c02c128986b9890ae636424b92d3be",
+    "clean-install167.log": "a7b29adfc14a4ceb5b600a4621d688a657136982f89203ec41e233acfcb104ab",
+    "compatibility-all.log": "a3ba2cd5fbd71b71f226e9b409d56528916f815b35872f13f7e893a5d1cf6a83",
+    "compatibility-unit167.log": "4180b4f2fcf72e9426247235edbf9ebced42e9cb47d5dcc2d16c6f87101e3cb5",
+    "compatibility166.log": "e0b5285c6cc43368c82b1c916e8577c8bc3cc9a3f67e3efe441104c657617707",
+    "compatibility167.log": "fb1ae1eae38c353f2aaafc15db286b11d00e0d1cf71800f82c5f03bd09277c5e",
+    "current-flows-first.log": "43199740378d1d4ce2ab9be4a26daf7353644a469e3bbee0c5120d4c7d1aee20",
+    "deployment-contract-final.log": "c7479f812fa3fec8e95dc61ba141e92c94e3c3cbfdbb24b535235d5e18325db6",
+    "deployment-contract167-green.log": "c7479f812fa3fec8e95dc61ba141e92c94e3c3cbfdbb24b535235d5e18325db6",
+    "deployment-contract167.log": "bea5c879183aed0f4f2f43fe7750c1b7909fe805e3424afddbbc70224ffae5e3",
+    "disposable-shutdown.log": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+    "fresh-install166.log": "6042d9b59522965f2a6a36a61156fff01a5612a954a11e768597b004e7c2fc4d",
+    "fresh-install167.log": "39103f2ef2e9929d0a1e8b60aee5cb93f0a989636b25480036c0ccaee6de9a31",
+    "frontend-build-certified.log": "e18c7b8dcc67548684cbb9e11cb4cf83c0a40206f3c221a80c53833cb76be871",
+    "frontend-build-first.log": "21742155cdfa676a3a0d7c281d8029e434fb2cda4ea059020b6848218fc6c5aa",
+    "frontend-build167.log": "bd9c4554cdf605897ad5ca73d8d2b7032a44e3680b7be753af936811bd5dc77b",
+    "frontend-certified.log": "a8f273c7c46ff839a3205d8101bbed198ae07e848029c7ce4c0eeab34e0373a5",
+    "frontend-final-isolated.log": "e01473de8a3f5a67fcda1af541261092e05ec4d7215d386b222dcd93c3829da7",
+    "frontend-final.log": "947ef6f75237ceae495ab0621d1de73aa150b0a935518cc35489e6bf71f5aa29",
+    "frontend-full.log": "90905b6e6388ef2d56ca6e3422775931b293dd44104257df2cb5e5016906e1db",
+    "frontend-types-first.log": "b457902ac6dc2d4f2886f5bb669e72f6e502d658ae1f4fedebe13de0cdea1daf",
+    "history164-167.log": "f9b6d527247c56c5d47263dd1308fd5b55779273656736a54c74bce1b1cf1641",
+    "initdb.log": "18597367a13bc02bf4727359b0f4f9fd57765db91d5ea745f74077bb51411e64",
+    "integrity-expanded.log": "77bf47a027f05e4336d4fc42590c1a33e17d03235ab4c55e76c118dc5ffd8ddc",
+    "integrity-first.log": "8e5356b704fa698f8ed09b32e5fcba5bd33fe7615e2684f32cb7c8a3ef4e59d9",
+    "integrity-fourth.log": "b462380e8fea1f45b23b411de05ffe401cd0c4d5e3b9830fa05fb1b1668c4d8a",
+    "integrity-runtime.log": "278261863d69bf0399f87a2134aaba4c3ee16da613e2aefe86b85a343758d318",
+    "integrity-second.log": "3c4072fd5b1a029b035eedcf39d0be51cf0efac8809b1ed173ba5499fd53c6d5",
+    "integrity-third.log": "e1a7309662b66f0f8b54abcf53b9b93dfe35eeb89d2d61f3e426b65e49e0a5af",
+    "integrity166.log": "662d13c640da90b0f9040040d2db0702e2af6a2e2463b81156ea03af0bee51ce",
+    "integrity167-certified.log": "a1d3410fbd14476e176fc046ff52d3c3e102e91b559c2974f65e3c142e8aa5ed",
+    "integrity167-closed.log": "19b1340b0634999497f668d7533bd3ba6b95f2a3150e1cd7fbc0d861c8fe8b8d",
+    "integrity167-expanded.log": "a9a7191b3b3a8550cb4663c13b8418747ab2d36848694395b0dd03c540444044",
+    "integrity167-final.log": "aec6186b9d7497fc364d6bb1ab07cac11bf4fc55f6b7d6987e7b7b359c37418a",
+    "integrity167-worker.log": "ed6b280b99ed5193d16fece1ebfda98a12155a134d455cd02677dc513cb8f784",
+    "integrity167.log": "886fb441747c73f5f530deab9e32aeed7b72eea4aeeea9a16e2a280a445fb39b",
+    "liability-red-164.log": "b566138b05c4428eb6797ad43eaffae30ee2e5c3763b7fcb95ca512b5ef9476f",
+    "migrate-empty167-published.log": "57251acfdcd8f3f74d14d2002e6c6e0be273b6feea5907e7e1e25657401f655f",
+    "migrate-empty167.log": "57251acfdcd8f3f74d14d2002e6c6e0be273b6feea5907e7e1e25657401f655f",
+    "migration-matrix167.log": "8a556f55b71407ed0712ebca23fb40e42d667518378a6509aba83545a90a028a",
+    "nginx167.log": "50402ef95f2efec248f00f3f7a3203280b46fa46943abda0c1bd844feeecbba1",
+    "numbering-webkit167.log": "6a7c00a9305d51d777038292d1b539bd33ca29456f83d1e9ae14035fd2f024e6",
+    "numbering167.log": "93982f432550f5baf8eaa95dce608a3d75c3de97c5f6f9271b6acc28fc7b7eb2",
+    "postgres-complete.log": "be6da01be7e635daa062e3cfb13b3c89710b9faf8dd87037ed569611644a20a5",
+    "postgres.log": "412cb348bb1b46dd171bb27bb6cb9b91711a64ace44dd05a96a5cfed938db3fa",
+    "postgres166-complete.log": "177f14ccc254d7baa4c04ad96389e4cb1f2707fa2a1f22b4e6120820e7d7b2e9",
+    "postgres167-certified.log": "c6b14afab6e23a3f82fa8fc70dd5419e14de5a6db7697379e4eb899eeafbe3e3",
+    "postgres167-complete.log": "6073d872241fe1e2201482356bad7b25ca1f83a6608c77d4138ba8d2f922908d",
+    "postgres167-final.log": "ec16e9bf75c08a2c6d4a7b94ceb2028f93693268cbab06e487d4ce6fe5d2f48a",
+    "roles166.log": "1dcb13883b22a50a93a5e70d6acd2269fa3cfb90f66d2adf1494d4dc41fdcbe3",
+    "roles167.log": "1dcb13883b22a50a93a5e70d6acd2269fa3cfb90f66d2adf1494d4dc41fdcbe3",
+    "runtime-grants.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sql-first.log": "f3ba8c5985d18447a5844d43a246415a500a4ff97e152587b529b287a1207989",
+    "sql-hardening.log": "70c5a1371686a10479cdfa336b7e05a32702b93ea700788f96afd8d13e194477",
+    "sql-repeat.log": "8b2a11d798348f23ea106a596dafe8f4a56d45d1be7908e1cb6e78105893296e",
+    "sql166.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sql167.log": "244c6736dcfd7f0ad4a48748990a60b6bf0c959aa44c4c45399bc3701184c8d0",
+    "typecheck-first.log": "9b0e04db2579b6e8f21dd40681636b1376a36f3c9d42e8454e8cd8ee1b953973",
+    "typecheck-second.log": "7f634a328ce6d4a574bf97100bdfa9fafd5eb5ca66bb98edb3b37777aa8f4c17",
+    "typecheck-third.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "upgrade001-167.log": "ab7cb460d4e1d61cd330895abe141ce11d66a9caa5782a4b1edc693be2b4ddfd",
+    "upgrade165.log": "7feef128643bf4e79ea2bd966b2d571fb32b09f475b6796ea28d0d09ee58ac93",
+    "upgrade166.log": "1f0c235fcb2baf363c2429029ac159d65848f68f811a92e0d15cbfb3c4c70d7a",
+    "upgrade167.log": "400ddcbaf6426309b25e7313cc05f825df199832ae27e57c0f66c79bc026a59b",
+    "readiness167.json": "99d2fdd63a2a6dd683f83ee6557bb73cd6e42305b1e5a5ef0812d608be79d431",
+    "persistent-readonly-final.json": "4f31aed9e8874288d6cd0a5f0b7163fce93cd4586268166f4d2cd9c68fb064f2",
+    "historical-sql-sha256.json": "e3fe6759dcd5d9bc690ca0092991f2d0cf719e75a170efa1860f87bfb9b0b0b4"
+  }
+}

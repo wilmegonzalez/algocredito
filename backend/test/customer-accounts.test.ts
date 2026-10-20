@@ -7,9 +7,10 @@ import express from 'express';
 import { accountsRouter } from '../src/modules/accounts/accounts.routes.js';
 import { commercialAccess } from '../src/modules/accounts/account-gates.js';
 import {
-  NO_MONETARY_OPERATIONS, PRODUCT_TYPE_NUMBERING, complianceProfileSchema, diligenceSatisfies,
+  PRODUCT_TYPE_NUMBERING, complianceProfileSchema, diligenceSatisfies,
   productCreateSchema, productVersionSchema, requestFingerprint, terminologySchema
 } from '../src/modules/accounts/accounts.rules.js';
+import { LEDGER_STATE, amountText, fingerprint, holdCreateSchema, movementListSchema } from '../src/modules/accounts/account-ledger.rules.js';
 import { DEFAULT_TENANT_ROLES, OWNER_ONLY_GRANT_PERMISSIONS, PERMISSION_KEYS } from '../src/core/security/permissions.js';
 import { modules } from '../src/modules/numbering/numbering.rules.js';
 import type { EffectiveEntitlements } from '../src/shared/entitlements.contract.js';
@@ -17,7 +18,9 @@ import type { EffectiveEntitlements } from '../src/shared/entitlements.contract.
 /** Cuentas de Clientes, fase 1 (160): contrato, llaves y ausencia de dinero. */
 
 const ACCOUNT_PERMISSIONS = ['accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage',
-  'accounts.products.manage', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
+  'accounts.products.manage', 'accounts.holds.manage', 'accounts.deposits.create',
+  'accounts.withdrawals.request', 'accounts.withdrawals.execute', 'accounts.withdrawals.approve', 'accounts.withdrawals.reject',
+  'accounts.statements.issue', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
 
 test('cuentas: permisos nuevos existen y ningún rol del sistema los recibe por defecto', () => {
   for (const permission of ACCOUNT_PERMISSIONS) {
@@ -53,6 +56,8 @@ test('cuentas: cada familia tiene su numeración independiente sin tocar CJ/EG/P
   assert.equal(templates.ACCOUNT_INTERNAL, 'INT-{SEQ:6}');
   assert.equal(templates.LOANS, 'PRE-{YYYY}-{SEQ:6}');
   assert.equal(templates.RECEIPTS, 'REC-{YYYY}-{SEQ:6}');
+  assert.equal(templates.ACCOUNT_STMT, 'EDC-{YYYY}-{SEQ:6}');
+  assert.equal(modules.ACCOUNT_STMT.table, 'customer_account_statements');
   for (const key of Object.keys(modules)) assert.ok(key.length <= 16, `${key} cabe en varchar(16)`);
   for (const key of Object.values(PRODUCT_TYPE_NUMBERING)) {
     assert.equal(modules[key].table, 'customer_accounts');
@@ -97,28 +102,114 @@ test('cuentas: huella idempotente estable y nomenclatura sin marcado', () => {
   assert.throws(() => terminologySchema.parse({ labels: { 'loan.singular': 'Crédito' } }));
 });
 
-test('cuentas: no existe ninguna operación monetaria en rutas, servicio ni migración', () => {
-  assert.deepEqual(NO_MONETARY_OPERATIONS, { ledgerBalance: '0.00', availableBalance: '0.00',
-    balanceSource: 'NO_MOVEMENTS', monetaryOperations: 'NOT_IMPLEMENTED' });
+test('cuentas: las operaciones monetarias son depósito (163) y retiro (164) integrados; sin transferencias', () => {
+  assert.deepEqual(LEDGER_STATE, { balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_AND_WITHDRAWALS' });
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
-  const routes = [...routeSource.matchAll(/accountsRouter\.(?:get|post|put|patch|delete)\('([^']+)'/g)].map(match => match[1]!);
-  assert.equal(routes.length, 25);
-  for (const path of routes) {
-    assert.doesNotMatch(path, /deposit|withdraw|transfer|payment|credit|debit|movement|transaction|balance|interest/i, path);
+  const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
+    .map(match => [match[1]!, match[2]!] as const);
+  assert.equal(declared.length, 67);
+  for (const [method, path] of declared) {
+    assert.doesNotMatch(path, /transfer|payment|credit|debit|transaction|interest|fee/i, path);
+    // Saldo, historial y conciliación (162) solo se consultan; ninguna ruta registra movimientos.
+    if (/movement|balance|reconciliation|voucher/i.test(path)) assert.equal(method, 'get', `${method} ${path}`);
+  }
+  const writesDeposits = declared.filter(([method, path]) => method !== 'get' && /deposit/i.test(path));
+  assert.deepEqual(writesDeposits, [['post', '/accounts/:accountId/deposits']]);
+  assert.match(routeSource, /post\('\/accounts\/:accountId\/deposits', allowPermission\('accounts\.deposits\.create'\)/);
+  // 164: el retiro se solicita, decide, cancela y entrega con permisos separados.
+  const writesWithdrawals = declared.filter(([method, path]) => method !== 'get' && /withdraw/i.test(path)).map(([, path]) => path);
+  assert.deepEqual(writesWithdrawals, ['/accounts/withdrawals/:withdrawalId/approve', '/accounts/withdrawals/:withdrawalId/reject',
+    '/accounts/withdrawals/:withdrawalId/cancel', '/accounts/withdrawals/:withdrawalId/execute', '/accounts/:accountId/withdrawals']);
+  for (const [path, permission] of [['/accounts/:accountId/withdrawals', 'request'], ['/accounts/withdrawals/:withdrawalId/approve', 'approve'],
+    ['/accounts/withdrawals/:withdrawalId/reject', 'reject'], ['/accounts/withdrawals/:withdrawalId/execute', 'execute']] as const) {
+    assert.match(routeSource, new RegExp(`post\\('${path.replace(/\//g, '\\/')}', allowPermission\\('accounts\\.withdrawals\\.${permission}'\\)`), path);
   }
   const directory = new URL('../src/modules/accounts/', import.meta.url);
   const source = readdirSync(directory).filter(name => name.endsWith('.ts'))
     .map(name => readFileSync(new URL(name, directory), 'utf8')).join('\n')
     + readFileSync(new URL('../src/modules/customers/client-compliance.service.ts', import.meta.url), 'utf8');
-  // Ningún INSERT/UPDATE toca pagos, caja, préstamos ni contabilidad.
+  // Cuentas no escribe pagos, caja, préstamos ni contabilidad: Caja y
+  // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
   const allowed = new Set(['account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
-    'client_compliance_reviews']);
+    'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',
+    'customer_account_operations', 'customer_account_operation_vouchers', 'customer_account_vouchers', 'customer_account_withdrawals', 'customer_account_withdrawal_vouchers',
+    'customer_account_statements']);
   for (const table of writes) assert.ok(allowed.has(table), `escritura fuera del módulo: ${table}`);
+  const deposit = readFileSync(new URL('../src/modules/accounts/account-deposit.service.ts', import.meta.url), 'utf8');
+  assert.match(deposit, /receiveAccountDeposit\(/, 'la caja la registra el servicio de Caja');
+  assert.match(deposit, /recordExplicitAccountingEvent\(/, 'el asiento lo registra el motor contable');
+  assert.doesNotMatch(deposit, /INCOME|recordAccountingEvent\(/, 'nunca ingreso ni mapeo que pueda quedar UNMAPPED');
+  const withdrawal = readFileSync(new URL('../src/modules/accounts/account-withdrawal.service.ts', import.meta.url), 'utf8');
+  assert.match(withdrawal, /deliverAccountWithdrawal\(/, 'la salida la registra el servicio de Caja');
+  assert.match(withdrawal, /recordExplicitAccountingEvent\(/, 'el asiento lo registra el motor contable');
+  assert.doesNotMatch(withdrawal, /EXPENSE|recordAccountingEvent\(/, 'nunca gasto ni mapeo que pueda quedar UNMAPPED');
   const migration = readFileSync(new URL('../../database/algocredito_upgrade_160_customer_accounts_foundation.sql', import.meta.url), 'utf8');
   assert.doesNotMatch(migration, /\b(INSERT\s+INTO|UPDATE)\s+(payments|payment_allocations|loans|loan_installments|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
   assert.doesNotMatch(migration, /ALTER\s+TABLE\s+(payments|loans|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
+  // 162: el subledger no escribe ni altera pagos, caja, préstamos ni contabilidad.
+  const ledger = readFileSync(new URL('../../database/algocredito_upgrade_162_customer_accounts_ledger.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(ledger, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
+  assert.doesNotMatch(ledger, /ALTER\s+TABLE\s+(payments|loans|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
+  for (const line of ledger.match(/\('(CASH_DEPOSIT|CASH_WITHDRAWAL|TRANSFER_IN|TRANSFER_OUT|INTEREST_CREDIT|FEE_DEBIT)'[^)]*\)/g) ?? []) {
+    assert.match(line, /'RESERVED',true\)$/, line);
+  }
+  // 163: solo amplía restricciones protegidas (mismo nombre) y habilita CASH_DEPOSIT;
+  // no escribe datos de pagos, préstamos, caja ni contabilidad, ni toca préstamos.
+  const deposits = readFileSync(new URL('../../database/algocredito_upgrade_163_customer_accounts_deposits.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(deposits, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|installments|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
+  assert.doesNotMatch(deposits, /ALTER\s+TABLE\s+(payments|payment_allocations|loans|installments|loan_[a-z_]+)\b/i);
+  for (const statement of deposits.match(/ALTER\s+TABLE\s+[a-z_]+\s+[^;]+;/gi) ?? []) {
+    assert.match(statement, /^ALTER\s+TABLE\s+[a-z_]+\s+(DROP\s+CONSTRAINT\s+IF\s+EXISTS|ADD\s+CONSTRAINT|ENABLE|FORCE)/i, statement);
+  }
+  assert.match(deposits, /UPDATE account_movement_types SET status = 'ENABLED' WHERE code = 'CASH_DEPOSIT'/);
+  assert.doesNotMatch(deposits, /code\s*(=|IN)\s*\(?'(CASH_WITHDRAWAL|TRANSFER_IN|TRANSFER_OUT|INTEREST_CREDIT|FEE_DEBIT)'.*ENABLED/);
+  // 164: mismas reglas que 163; solo habilita CASH_WITHDRAWAL.
+  const withdrawals = readFileSync(new URL('../../database/algocredito_upgrade_164_customer_accounts_withdrawals.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(withdrawals, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|installments|cash_[a-z_]+|accounting_[a-z_]+)\b/i);
+  assert.doesNotMatch(withdrawals, /ALTER\s+TABLE\s+(payments|payment_allocations|loans|installments|loan_[a-z_]+)\b/i);
+  for (const statement of withdrawals.match(/ALTER\s+TABLE\s+[a-z_]+\s+[^;]+;/gi) ?? []) {
+    assert.match(statement, /^ALTER\s+TABLE\s+[a-z_]+\s+(DROP\s+CONSTRAINT\s+IF\s+EXISTS|ADD\s+CONSTRAINT|ENABLE|FORCE)/i, statement);
+  }
+  assert.doesNotMatch(withdrawals, /FUNCTION\s+(public\.)?(accounting_line_guard_124|accounting_role_account_compatible_140)\b|accounting_role_code_valid_140|controlled_by/);
+  assert.match(withdrawals, /UPDATE account_movement_types SET status = 'ENABLED' WHERE code = 'CASH_WITHDRAWAL'/);
+  assert.doesNotMatch(withdrawals, /code\s*(=|IN)\s*\(?'(TRANSFER_IN|TRANSFER_OUT|INTEREST_CREDIT|FEE_DEBIT)'.*ENABLED/);
+  // 168: estados de cuenta, solo documentos. La emisión exige su permiso; el resto es consulta.
+  const writesStatements = declared.filter(([method, path]) => method !== 'get' && /statement/i.test(path)).map(([, path]) => path);
+  assert.deepEqual(writesStatements, ['/me/accounts/:accountId/statements', '/accounts/:accountId/statements']);
+  assert.match(routeSource, /post\('\/accounts\/:accountId\/statements', allowPermission\('accounts\.statements\.issue'\)/);
+  for (const path of ['/accounts/:accountId/statement', '/accounts/:accountId/statements', '/accounts/statements/:statementId',
+    '/accounts/statements/:statementId/pdf']) {
+    assert.match(routeSource, new RegExp(`get\\('${path.replace(/\//g, '\\/')}', view,`), path);
+  }
+  const statementSource = readFileSync(new URL('../src/modules/accounts/account-statement.service.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(statementSource, /postMovement|reserveFunds|recordExplicitAccountingEvent|INSERT\s+INTO\s+(?!customer_account_statements)/,
+    'el estado de cuenta no escribe movimientos, reservas ni asientos');
+  assert.doesNotMatch(statementSource, /\bloans?\b|payments?\b|installments?/i, 'no lee ni escribe préstamos ni pagos');
+  const statementsSql = readFileSync(new URL('../../database/algocredito_upgrade_168_customer_accounts_statements.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(statementsSql, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|installments|cash_[a-z_]+|accounting_[a-z_]+|customer_account_movements|account_movement_types)\b/i);
+  assert.doesNotMatch(statementsSql, /ALTER\s+TABLE\s+(payments|payment_allocations|loans|installments|loan_[a-z_]+|cash_[a-z_]+|accounting_[a-z_]+|customer_account_movements)\b/i);
+  assert.doesNotMatch(statementsSql, /FUNCTION\s+(public\.)?(accounting_line_guard_124|customer_account_movement_guard_162|customer_account_ledger_balance_162)\b/);
+  // postMovement es un contrato interno: ningún controlador lo expone.
+  const controller = readFileSync(new URL('../src/modules/accounts/accounts.controller.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(controller, /postMovement|reserveFunds|releaseReserve/);
+});
+
+test('subledger: importes exactos como texto, sin Number', () => {
+  assert.equal(amountText.parse('5'), '5.00');
+  assert.equal(amountText.parse('0.1'), '0.10');
+  assert.equal(amountText.parse('0012.30'), '12.30');
+  assert.equal(amountText.parse('9999999999999999.99'), '9999999999999999.99');
+  assert.throws(() => amountText.parse('0'), /mayor que cero/);
+  assert.throws(() => amountText.parse('0.001'), /Importe inválido/);
+  assert.throws(() => amountText.parse('-1'), /Importe inválido/);
+  assert.throws(() => amountText.parse('1e3'), /Importe inválido/);
+  assert.throws(() => amountText.parse('10000000000000000'), /Importe inválido/);
+  assert.equal(fingerprint(['a', 1]), fingerprint(['a', 1]));
+  assert.notEqual(fingerprint(['a', '1.00']), fingerprint(['a', '1.0']));
+  assert.throws(() => holdCreateSchema.parse({ amount: '10', reason: 'ok', idempotencyKey: 'no' }));
+  assert.throws(() => movementListSchema.parse({ from: '2026-10-02', to: '2026-10-01' }), /anterior/);
 });
 
 test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', async () => {
@@ -135,6 +226,16 @@ test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', asyn
     ['GET', '/accounts/products'], ['GET', `/accounts/products/${id}`], ['POST', '/accounts/products'],
     ['POST', `/accounts/products/${id}/versions`], ['POST', `/accounts/products/${id}/status`],
     ['GET', '/accounts'], ['POST', '/accounts'], ['GET', `/accounts/${id}`],
+    ['GET', '/accounts/ledger/reconciliation'], ['GET', `/accounts/${id}/balance`], ['GET', `/accounts/${id}/movements`],
+    ['GET', `/accounts/${id}/movements/${id}`], ['GET', `/accounts/${id}/holds`], ['POST', `/accounts/${id}/holds`],
+    ['POST', `/accounts/${id}/holds/${id}/release`],
+    ['GET', `/accounts/${id}/deposits`], ['POST', `/accounts/${id}/deposits`], ['GET', `/accounts/${id}/deposits/context`],
+    ['GET', `/accounts/deposits/${id}`], ['GET', `/accounts/deposits/${id}/voucher`],
+    ['GET', `/accounts/${id}/withdrawals`], ['POST', `/accounts/${id}/withdrawals`], ['GET', `/accounts/${id}/withdrawals/context`],
+    ['GET', '/accounts/withdrawals/pending'], ['GET', `/accounts/withdrawals/${id}`], ['GET', `/accounts/withdrawals/${id}/voucher`],
+    ['GET', `/accounts/${id}/statement?from=2026-01-01&to=2026-01-31`], ['GET', `/accounts/${id}/statements`],
+    ['POST', `/accounts/${id}/statements`], ['GET', `/accounts/statements/${id}`], ['GET', `/accounts/statements/${id}/pdf`],
+    ...['approve', 'reject', 'cancel', 'execute'].map(action => ['POST', `/accounts/withdrawals/${id}/${action}`] as [string, string]),
     ...['approve', 'reject', 'suspend', 'reactivate', 'restriction', 'close'].map(action => ['POST', `/accounts/${id}/${action}`] as [string, string]),
     ['GET', `/clients/${id}/accounts`], ['GET', `/clients/${id}/affiliations`], ['POST', `/clients/${id}/affiliations`],
     ['POST', `/clients/${id}/affiliations/${id}/end`], ['GET', `/clients/${id}/compliance-profile`],
@@ -152,6 +253,28 @@ test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', asyn
       assert.equal(res.status, 403, `${method} ${route}`);
       assert.equal((await res.json() as { code: string }).code, 'PERMISSION_DENIED');
     }
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('estados de cuenta HTTP: consultar no concede emitir (168)', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { auth: { tenantId: randomUUID(), userId: randomUUID(), roleCode: 'CUSTOM', permissions: ['accounts.view'] } });
+    next();
+  });
+  app.use('/api', accountsRouter);
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const res = await fetch(`http://127.0.0.1:${address.port}/api/accounts/${randomUUID()}/statements`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json() as { code: string }).code, 'PERMISSION_DENIED');
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }

@@ -1,7 +1,201 @@
 # Estado actual — AlgoCrédito
 
+## Cuentas — fase2D estados de cuenta (corte local autorizado, 2026-10-20)
+
+Producto1.4.3 y HEAD065aa02 sin cambios. Fuente/baseline/EXPECTED_SCHEMA_VERSION
+**168** (`customer_accounts_statements`). **Persistente local167→168** aplicada el
+2026-10-20 con autorización expresa (sin respaldo, por decisión del propietario):
+preflight/upgrade/verify168 PASS, checksum sellado igual al archivo, cero pendientes,
+readiness200 (168/168); roles, dueños y conexión sin cambios.
+Estado de cuenta derivado del subledger por fecha operativa: inicial, créditos,
+débitos, final y saldo posterior; reversos como compensaciones sin duplicar.
+Emisión EDC con snapshot inmutable verificado por la base, PDF determinista y
+reimpresión que exige su SHA-256; consulta propia por vínculo confirmado. Solo
+documentos: sin cambios de préstamos, mayor, Caja, cierres, contabilización ni saldos.
+
+PostgreSQL **1231 PASS/0 FAIL/0 SKIP** (P0-1…P0-4 y Financial E2E incluidos; suite
+nueva11+raíz, RED10/11 en167); backend1055 PASS/208 SKIP; frontend1415 PASS/1 FAIL
+conocido de employee-form-dialog; tipos, arquitectura y builds PASS. Cuentas
+Chromium3/WebKit1 y Numeraciones3/1 PASS. Upgrade167→168, 28 baselines140–167→168,
+historias153/156–167, instalación limpia/vacía, matriz, backup/restore, roles,
+contratos PASS; catálogo y evidencia v168 publicados tras ejecutar.
+**GO técnico local de2D; NO READY FOR PRODUCTION** (llave comercial
+AlgoBack y autorización regulatoria real pendientes).
+[Informe](../deployment/reports/accounts-phase2d-statements-2026-10-20.md) ·
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).
+
+## Cuentas — fase2C.1 (corte local autorizado, 2026-10-19)
+
+Producto1.4.3 y HEAD065aa02 sin cambios. Fuente/baseline/EXPECTED_SCHEMA_VERSION
+**167** en ese corte (desde2D, 168):165 integridad/aprobaciones/reversos/vencimientos,166 procedencia completa,
+167 verificación de restore consolidado. **Persistente local164→167** aplicada el
+2026-10-20 con autorización expresa (sin respaldo, por decisión del propietario):
+preflight/upgrade/verify165–167 PASS, checksums sellados iguales a los archivos,
+cero pendientes; backend local readiness200 (167/167). Roles/dueños sin cambios.
+El corte del 2026-10-19 describía la persistente en164 con readiness503.
+No confundirlo con el readiness200 histórico del cierre164 que sigue abajo.
+
+PostgreSQL **1219 PASS /0 FAIL /0 SKIP**; integridad19 PASS, incluyendo reverso
+con original cerrado, falta de efectivo y elusión por runtime; backend1049 PASS/
+207 SKIP; frontend1409 PASS/1 FAIL conocido de employee-form-dialog. Types,
+arquitectura y builds PASS. Chromium Cuentas3 y Numeraciones3 PASS, WebKit1+1 PASS.
+Backup/restore167, instalación limpia, 27 baselines140–166→167, historia1/2/164,
+no-op167, preflight/verify, privilegios/RLS, Nginx y deployment contracts PASS.
+Préstamos/cálculos/Billing/AlgoBack sin cambios en este alcance. SQL<=164 intacto.
+
+**Implementación y regresiones financieras locales completadas; NO-GO para
+activar el cambio persistente o producción**: falta autorización específica del
+upgrade165–167, persiste el fallo UI de Empleados, y no se certifican contratos
+comerciales externos ni autorizaciones regulatorias reales. El runtime persistente
+sigue propietario; no se cambia conexión ni roles. No declarar READY FOR PRODUCTION.
+[Informe](../deployment/reports/accounts-phase2c1-close-2026-10-19.md) ·
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md).
+
+## Cuentas de Clientes fase2C — retiros en efectivo (2026-10-19)
+
+HEAD`065aa02`, producto1.4.3 sin cambio. Schema/baseline/`EXPECTED_SCHEMA_VERSION`
+**164** (`customer_accounts_withdrawals`). Base local persistente **163→164**
+aplicada con autorización expresa el 2026-10-19: respaldo lógico completo de
+244 tablas/80 empresas, restaurado (19,651 filas, 17,625 huellas idénticas,
+868 FK sin violaciones), preflight/SQL/verify y sellado canónico. Datos anteriores
+preservados; solo catálogo CASH_WITHDRAWAL ENABLED y nueva fila164. Backend
+**ready200, 164/164, cero pendientes**, conexión existente sin cambios.
+[Informe y evidencia](../deployment/reports/accounts-phase2c-close-2026-10-19.md).
+Runtime persistente sigue propietario, NOSUPERUSER/NOBYPASSRLS: roles separados
+validados en copia desechable, no implantados sobre la conexión persistente.
+Wrapper Debian completo no ejecutado sobre la persistente (SQL oficiales y
+rutina canónica de sellado); harness oficial desechable PASS.
+
+Autorización expresa («Autorizo ampliación»): retiros integrados con Caja,
+Contabilidad, reservas y subledger, con ampliaciones aditivas de restricciones
+protegidas (mismo nombre, solo valores nuevos). Sin cambios de préstamos, pagos,
+allocations, mora, amortización, cierres, reversos, recibos,
+`accounting_line_guard_124`, roles contables, Billing, AlgoBack ni precios.
+
+Un retiro (`POST /accounts/:id/withdrawals`, permisos `accounts.withdrawals.request`
+y `.execute`) bajo el umbral de doble control del producto se entrega en una
+transacción: salida en la jornada del cajero (billetes con existencias, EG global,
+`CASH_OUTFLOW`), hecho `CUSTOMER_ACCOUNT_WITHDRAWAL` con asiento débito
+`CUSTOMER_DEPOSITS_LIABILITY`/crédito `CASHIER_CASH_CONTROL` (nunca gasto ni
+UNMAPPED), débito `CASH_WITHDRAWAL`, retiro, comprobante MOV y auditoría. Desde el
+umbral: solicitud con reserva operativa, aprobación por otra persona
+(`.approve`/`.reject`), cancelación o vencimiento con liberación, y entrega posterior
+que consume la reserva una vez; quien aprueba no solicitó ni entrega (sin excepción
+OWNER, también en la base). Guardas diferidas a COMMIT; topes por operación y
+diario; autorización regulatoria vencida o revocada: fallo cerrado. UI: retiro en el
+detalle de cuenta, bandeja «Retiros por decidir» en `/cuentas`, comprobante y
+reimpresión; avisos actualizados. Transferencias e intereses no existen.
+
+Recertificación de este cierre: PostgreSQL1200 PASS/0 FAIL/0 SKIP; backend1048
+PASS/206 SKIP; frontend1401 PASS/1 FAIL conocido en `employee-form-dialog`;
+Cuentas y Numeraciones Chromium3+3/WebKit1+1; builds/tipos/arquitectura,
+backup/restore, migraciones y contratos de despliegue PASS.
+
+Pasivo: **RED reproducido** en datos sintéticos: asiento manual con dos actores
+aceptado, diferencia DOP1.00 detectada por conciliación. No corregido: guardas
+protegidas fuera de la autorización de cierre. [Plan2C.1](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PHASE_2C1_PLAN.md)
+prepara protección mínima, reversos, aprobación de depósitos y vencimientos,
+con archivos/constraints y pruebas; implementación pendiente de autorización.
+**GO local para migración y flujos actuales2B/2C; NO-GO para cierre integral o
+producción**, por pasivo sin control preventivo, fallo frontend y runtime dueño.
+No READY FOR PRODUCTION; migración productiva no realizada ni autorizada.
+[Contrato, validación y riesgos](../backend/docs/accounts/CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md);
+resultados en `docs/TESTING.md` (sección 164).
+
+## Cuentas de Clientes fase2B — depósitos en efectivo (2026-10-19)
+
+HEAD`065aa02`, producto1.4.3 sin cambio. Schema/baseline/`EXPECTED_SCHEMA_VERSION`
+**163** (`customer_accounts_deposits`); base local persistente 162 en ese corte
+(desde el 2026-10-19 en 163, ver fase2C). Autorización expresa («Autorizo la propuesta completa»): depósitos
+integrados con Caja, Contabilidad y subledger, con ampliaciones aditivas de
+restricciones protegidas. Sin cambios de préstamos, pagos, allocations, mora,
+amortización, cierres, reversos, recibos, Billing, AlgoBack ni precios.
+
+Un depósito (`POST /accounts/:id/deposits`, permiso `accounts.deposits.create`)
+confirma en una transacción: entrada en la jornada del cajero (billetes, cambio,
+CJ, límites), hecho `CUSTOMER_ACCOUNT_DEPOSIT` con asiento débito
+`CASHIER_CASH_CONTROL`/crédito `CUSTOMER_DEPOSITS_LIABILITY` (nunca ingreso ni
+UNMAPPED), crédito `CASH_DEPOSIT`, depósito, comprobante MOV inmutable y
+auditoría. Guardas de completitud diferidas a COMMIT; solo el titular deposita;
+sin excepción OWNER. Conciliación subledger↔pasivo. UI: formulario con titular
+fijo, comprobante y reimpresión; `/cuentas` con aviso actualizado, Buscar alineado
+y filtros con tokens del tema oscuro. Retiros/transferencias/intereses no existen.
+
+Validación: suite de depósitos RED en162/GREEN24; PostgreSQL completo1170/1170
+0 FAIL/0 SKIP (P0-1…P0-4, Financial E2E); backend1048 PASS/205 SKIP; frontend
+verify y build PASS, pruebas1393/1394 (FAIL `employee-form-dialog` preexistente);
+E2E Cuentas Chromium3/WebKit1 (depósito real; RED visual del botón), Numeraciones
+3/1; upgrade162→163 2 RED+4 PASS; batería de migraciones en `docs/TESTING.md`.
+**GO técnico local de 2B**; no READY FOR PRODUCTION (llave comercial, migración
+local y productiva pendientes). [Contrato y riesgos](../backend/docs/accounts/CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md).
+
+## Cuentas de Clientes fase2A — subledger, saldos y retenciones (2026-10-18)
+
+HEAD`065aa02`, producto1.4.3 sin cambio. Schema/baseline/`EXPECTED_SCHEMA_VERSION`
+**162** (`customer_accounts_ledger`). Base local persistente **161→162** aplicada por
+autorización expresa (preflight/upgrade/verify y sellado; datos de 218 tablas × 80
+empresas idénticos; backend local ready 162/162; respaldo solo de esquema, sin
+restauración completa por FORCE RLS). [Informe](../deployment/reports/local-schema162-applied-2026-10-18.md).
+Autorización expresa limitada al subledger del módulo accounts y sus contratos
+internos: sin cambios en préstamos, amortización, intereses, mora, pagos,
+allocations, cierres, mayor, Billing, AlgoBack, precios ni licencias.
+
+Implementado: movimientos inmutables con secuencia por cuenta, idempotencia y
+compensación; saldos derivados (contable, retenido, mínimo, disponible sin recorte);
+retenciones administrativas (permiso nuevo `accounts.holds.manage`, liberación por
+otra persona) y reservas operativas consumibles; guardas de fondos, restricción,
+estado, conflicto de interés (sin excepción OWNER) y cierre con saldo cero en la
+base; consultas de saldo, saldo a fecha, historial paginado, propias por vínculo
+CONFIRMED y conciliación preparada (mayor `NOT_CONFIGURED`). UI: cuatro saldos,
+historial con saldo corrido, retenciones. **Ninguna operación monetaria**: los seis
+tipos reales quedan RESERVED con contabilidad obligatoria; no hay ruta de depósito,
+retiro ni transferencia.
+
+Validación: RED (sin tablas en161; privilegios previos con UPDATE/DELETE) y GREEN.
+PostgreSQL completo **1146/1146, 0 FAIL/0 SKIP** (P0-4 incluido); subledger17;
+backend1048 PASS/204 SKIP condicionales; frontend tipos/arquitectura/build PASS y
+pruebas1388/1389 (único FAIL `employee-form-dialog`, preexistente en HEAD y fuera de
+alcance). E2E Cuentas Chromium3/WebKit1, Numeraciones3/1. Batería de migraciones
+18/18 (compatibilidad140–161→162, historias153–161, 161→162 y anteriores, fresh,
+vacía, matriz, backup/restore, roles), clean-install y deployment-contract PASS.
+Catálogo y evidencia v162 publicados tras ejecutar. **GO técnico local de 2A**; no
+READY FOR PRODUCTION; depósitos/retiros (2B/2C) requieren Caja y Contabilidad.
+[Contrato y riesgos](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LEDGER_PHASE_2A.md).
+
+## Schema161 aplicado a la base local con el usuario existente (2026-10-18)
+
+Instrucción posterior del propietario limitada a aplicar con `algocredito`.
+Base local `::1:5432/algocredito`: **157→161**, upgrades158–161, preflight y verify
+PASS; cuatro verify finales PASS, hashes SQL e historia del ledger preservados.
+Comparación de filas/columnas originales de217 tablas visibles por tenant sin
+cambios. Backend detenido durante aplicación y reiniciado; health/live/readiness
+HTTP200, schema/expected161. Sin cambio de conexión, roles ni propietarios.
+
+Aplicación directa de SQL oficiales y rutina canónica de sellado; no se afirma
+ejecución integral del wrapper de despliegue. `RUNTIME_OWNERSHIP_CONFLICT` sigue
+pendiente: runtime continúa siendo dueño. Respaldo solo de esquema y exportación
+de datos visibles, **sin restauración completa certificada**. No GO de despliegue.
+El intento detenido descrito debajo queda como evidencia previa, superado solo
+en cuanto a aplicación del schema. Sin cambios a Empleados; su fallo conocido
+permanece documentado. [Resultado y límites](../deployment/reports/local-schema161-applied-2026-10-18.md).
+
+## Upgrade persistente local 157→161 — detenido antes de cambios (2026-10-18)
+
+Destino confirmado `algocredito` en `::1:5432`, schema157. Se usó la conexión
+existente de `backend/.env`: `algocredito` es dueño/runtime, sin CREATEROLE ni
+BYPASSRLS. Respaldo completo real FAIL por FORCE RLS; volcado incompleto eliminado.
+Sin respaldo recuperable, restauración ni separación de roles: **NO-GO local**.
+No se ejecutó el migrador, no hubo cambios de roles/datos/conexión ni se detuvieron
+escritores. Se requiere acceso administrativo local para preparar el respaldo y
+probar primero la separación en una restauración desechable. El fallo conocido
+`employee-form-dialog` permanece documentado, sin cambios a Empleados.
+[Resultado y evidencia](../deployment/reports/local-upgrade-157-161-2026-10-18.md).
+
 ## Cuentas de Clientes fase1.5 — diseño de seguridad y habilitación (2026-10-18)
 
+Implementado después en la migración161 (aplicada a la base local, sección superior).
+La migración comercial que este diseño numeraba 162 no se creó: 162 es el subledger
+(fase2A) y la comercial tomará la próxima libre. Texto original del diseño:
 Solo diseño; sin código, schema, Billing ni Financial Core. Estado de entrada igual:
 HEAD53acbeb, producto1.4.2, schema160 local. Riesgos P1 antes de dinero: runtime con
 EXECUTE sobre la función de autorización160, autorizaciones sin firma, ON_PREMISES sin
@@ -350,7 +544,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-18**
+**Última actualización: 2026-10-20**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -1188,7 +1382,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.3**.
+- Producto / objetivo estable: **1.4.4**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

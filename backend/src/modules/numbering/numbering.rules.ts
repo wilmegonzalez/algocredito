@@ -1,6 +1,6 @@
 import { z } from 'zod';
 export const moduleSchema = z.enum(['LOANS', 'CONTRACTS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL', 'CASH_INCOME', 'CASH_EGRESS',
-  'ACCOUNT_SAVINGS', 'ACCOUNT_BALANCE', 'ACCOUNT_CURRENT', 'ACCOUNT_TERM', 'ACCOUNT_INTERNAL']);
+  'ACCOUNT_SAVINGS', 'ACCOUNT_BALANCE', 'ACCOUNT_CURRENT', 'ACCOUNT_TERM', 'ACCOUNT_INTERNAL', 'ACCOUNT_VOUCHER', 'ACCOUNT_STMT']);
 export type NumberingModule = z.infer<typeof moduleSchema>;
 export const resetSchema = z.enum(['NONE', 'YEARLY', 'MONTHLY']);
 export type Reset = z.infer<typeof resetSchema>;
@@ -43,7 +43,11 @@ export const modules: Record<NumberingModule, ModuleSpec> = {
   ACCOUNT_BALANCE: { label: 'Cuentas de saldo a favor (SAF)', table: 'customer_accounts', column: 'account_number', template: 'SAF-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
   ACCOUNT_CURRENT: { label: 'Cuentas corrientes (CTE)', table: 'customer_accounts', column: 'account_number', template: 'CTE-{SEQ:8}', reset: 'NONE', maxLength: 32, legacyWidth: 8 },
   ACCOUNT_TERM: { label: 'Depósitos a plazo (DPF)', table: 'customer_accounts', column: 'account_number', template: 'DPF-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
-  ACCOUNT_INTERNAL: { label: 'Cuentas internas (INT)', table: 'customer_accounts', column: 'account_number', template: 'INT-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6 }
+  ACCOUNT_INTERNAL: { label: 'Cuentas internas (INT)', table: 'customer_accounts', column: 'account_number', template: 'INT-{SEQ:6}', reset: 'NONE', maxLength: 32, legacyWidth: 6 },
+  // 163: comprobantes de operaciones de cuentas (depósitos), serie propia.
+  ACCOUNT_VOUCHER: { label: 'Comprobantes de cuentas (MOV)', table: 'customer_account_vouchers', column: 'voucher_number', template: 'MOV-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
+  // 168: estados de cuenta emitidos, serie propia.
+  ACCOUNT_STMT: { label: 'Estados de cuenta (EDC)', table: 'customer_account_statements', column: 'statement_number', template: 'EDC-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 }
 };
 export const excluded = [
   { label: 'Mora', reason: 'No tiene una numeración consecutiva independiente.' },

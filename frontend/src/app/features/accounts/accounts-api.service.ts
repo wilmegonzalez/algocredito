@@ -2,13 +2,21 @@ import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/http/api-client';
 import type {
-  AccountList, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
-  AccountTerminology, ApprovedClientOption, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, PartyAffiliation
+  AccountOperation, AccountDeposit, AccountVoucher, DepositContext, DepositInput, DepositPage,
+  AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
+  AccountBalance, AccountHold, AccountList, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
+  AccountTerminology, ApprovedClientOption, IssuedStatement, IssuedStatementPage, StatementFilters, StatementView, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, MovementFilters, MovementPage, PartyAffiliation
 } from './accounts.models';
 
-/** Cliente HTTP de Cuentas de Clientes. No existe ninguna llamada monetaria. */
+/** Cliente HTTP de Cuentas de Clientes: saldos, retenciones, depósitos (163), retiros (164) y estados de cuenta (168); ninguna transferencia. */
 @Injectable({ providedIn: 'root' })
 export class AccountsApi extends ApiClient {
+  operations(accountId?:string,page=1){return this.http.get<{items:AccountOperation[];total?:number}>(`${this.base}/accounts/${accountId?accountId+'/':''}operations?page=${page}&pageSize=20`);}
+  operation(id:string,print=false){return this.http.get<AccountOperation>(`${this.base}/accounts/operations/${id}${print?'?print=1':''}`);}
+  operationContext(id:string){return this.http.get<DepositContext>(`${this.base}/accounts/${id}/operations/context`);}
+  requestOperation(id:string,payload:unknown){return this.http.post<AccountOperation>(`${this.base}/accounts/${id}/operations`,payload);}
+  decideOperation(id:string,action:'approve'|'reject'|'cancel',payload:unknown){return this.http.post<AccountOperation>(`${this.base}/accounts/operations/${id}/${action}`,payload);}
+  executeOperation(id:string,payload:unknown){return this.http.post<AccountOperation>(`${this.base}/accounts/operations/${id}/execute`,payload);}
   availability() { return this.http.get<AccountsAvailability>(`${this.base}/accounts/availability`); }
   terminology() { return this.http.get<AccountTerminology>(`${this.base}/accounts/terminology`); }
   saveTerminology(labels: Record<string, string>) {
@@ -26,7 +34,7 @@ export class AccountsApi extends ApiClient {
     return this.http.post<AccountProduct>(`${this.base}/accounts/products/${id}/status`, { status, reason });
   }
   accounts(filters: { status?: AccountStatus | ''; search?: string; page?: number; pageSize?: number; clientId?: string } = {}) {
-    return this.http.get<AccountList>(`${this.base}/accounts`, { params: this.optionalParams(filters) });
+    return this.http.get<AccountList>(`${this.base}/accounts`, { params: this.optionalParams({ ...filters }) });
   }
   account(id: string) { return this.http.get<CustomerAccountDetail>(`${this.base}/accounts/${id}`); }
   requestOpening(productId: string, clientId: string, idempotencyKey: string, reason: string | null) {
@@ -37,6 +45,71 @@ export class AccountsApi extends ApiClient {
   }
   restrict(id: string, version: number, restriction: AccountRestriction, reason: string) {
     return this.http.post<CustomerAccountDetail>(`${this.base}/accounts/${id}/restriction`, { version, restriction, reason });
+  }
+  // --- 162: subledger, historial y retenciones --------------------------------
+  balance(id: string, asOf?: string) {
+    return this.http.get<AccountBalance>(`${this.base}/accounts/${id}/balance`, { params: this.optionalParams({ asOf }) });
+  }
+  movements(id: string, filters: MovementFilters = {}) {
+    return this.http.get<MovementPage>(`${this.base}/accounts/${id}/movements`, { params: this.optionalParams({ ...filters }) });
+  }
+  holds(id: string) { return this.http.get<{ items: AccountHold[] }>(`${this.base}/accounts/${id}/holds`); }
+  placeHold(id: string, amount: string, reason: string, expiresAt: string | null, idempotencyKey: string) {
+    return this.http.post<AccountHold>(`${this.base}/accounts/${id}/holds`, { amount, reason, expiresAt, idempotencyKey });
+  }
+  releaseHold(id: string, holdId: string, version: number, reason: string) {
+    return this.http.post<AccountHold>(`${this.base}/accounts/${id}/holds/${holdId}/release`, { version, reason });
+  }
+  depositContext(id: string) { return this.http.get<DepositContext>(`${this.base}/accounts/${id}/deposits/context`); }
+  deposits(id: string, page = 1) {
+    return this.http.get<DepositPage>(`${this.base}/accounts/${id}/deposits`, { params: { page, pageSize: 10 } });
+  }
+  createDeposit(id: string, input: DepositInput) {
+    return this.http.post<AccountDeposit>(`${this.base}/accounts/${id}/deposits`, input);
+  }
+  voucher(depositId: string) { return this.http.get<AccountVoucher>(`${this.base}/accounts/deposits/${depositId}/voucher`); }
+  withdrawalContext(id: string) { return this.http.get<WithdrawalContext>(`${this.base}/accounts/${id}/withdrawals/context`); }
+  withdrawals(id: string, page = 1) {
+    return this.http.get<WithdrawalPage>(`${this.base}/accounts/${id}/withdrawals`, { params: { page, pageSize: 10 } });
+  }
+  pendingWithdrawals(page = 1) {
+    return this.http.get<WithdrawalPage>(`${this.base}/accounts/withdrawals/pending`, { params: { page, pageSize: 20 } });
+  }
+  createWithdrawal(id: string, input: WithdrawalInput) {
+    return this.http.post<AccountWithdrawal>(`${this.base}/accounts/${id}/withdrawals`, input);
+  }
+  approveWithdrawal(id: string, version: number, reason: string | null = null) {
+    return this.http.post<AccountWithdrawal>(`${this.base}/accounts/withdrawals/${id}/approve`, { version, reason });
+  }
+  rejectWithdrawal(id: string, version: number, reason: string) {
+    return this.http.post<AccountWithdrawal>(`${this.base}/accounts/withdrawals/${id}/reject`, { version, reason });
+  }
+  cancelWithdrawal(id: string, version: number, reason: string) {
+    return this.http.post<AccountWithdrawal>(`${this.base}/accounts/withdrawals/${id}/cancel`, { version, reason });
+  }
+  executeWithdrawal(id: string, input: WithdrawalExecuteInput) {
+    return this.http.post<AccountWithdrawal>(`${this.base}/accounts/withdrawals/${id}/execute`, input);
+  }
+  withdrawalVoucher(id: string) {
+    return this.http.get<WithdrawalVoucher>(`${this.base}/accounts/withdrawals/${id}/voucher`);
+  }
+  myAccountMovements(id: string, filters: MovementFilters = {}) {
+    return this.http.get<MovementPage>(`${this.base}/me/accounts/${id}/movements`, { params: this.optionalParams({ ...filters }) });
+  }
+  // --- 168: estados de cuenta (personal autorizado o titular con vínculo confirmado) ---
+  statement(id: string, filters: StatementFilters = {}, self = false) {
+    return this.http.get<StatementView>(`${this.base}/${self ? 'me/' : ''}accounts/${id}/statement`, { params: this.optionalParams({ ...filters }) });
+  }
+  issuedStatements(id: string, page = 1, self = false) {
+    return this.http.get<IssuedStatementPage>(`${this.base}/${self ? 'me/' : ''}accounts/${id}/statements`, { params: this.optionalParams({ page, pageSize: 10 }) });
+  }
+  issueStatement(id: string, from: string, to: string, idempotencyKey: string, self = false) {
+    return this.http.post<IssuedStatement>(`${this.base}/${self ? 'me/' : ''}accounts/${id}/statements`, { from, to, idempotencyKey });
+  }
+  /** PDF reconstruido y verificado por el servidor contra la huella del original. */
+  statementPdf(accountId: string, statementId: string, disposition: 'attachment' | 'inline', self = false) {
+    const path = self ? `me/accounts/${accountId}/statements/${statementId}/pdf` : `accounts/statements/${statementId}/pdf`;
+    return this.http.get(`${this.base}/${path}`, { params: this.optionalParams({ disposition }), responseType: 'blob' });
   }
   /** Clientes aprobados para elegir titular; usa el listado autorizado existente de clientes. */
   approvedClients(search: string) {

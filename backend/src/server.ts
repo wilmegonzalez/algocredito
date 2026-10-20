@@ -1,3 +1,4 @@
+import { startAccountOperationsWorker } from './modules/accounts/account-operation-worker.service.js';
 import { requestWorkerShutdown, startWorkerLoop } from './shared/worker-lifecycle.js';
 import { createApp } from './app.js';
 import { config } from './core/config/environment.js';
@@ -40,6 +41,7 @@ const stopPortfolioManagementWorker = startPortfolioManagementWorker();
 const stopPortfolioRatesWorker = startPortfolioRatesWorker();
 const stopJobWorker = startJobWorker();
 const stopAlertMonitor = startAlertMonitor();
+const stopAccountOperationsWorker = startAccountOperationsWorker();
 
 async function runAuditRetention(): Promise<void> {
   const tasks = [
@@ -105,6 +107,7 @@ async function shutdown(signal: string): Promise<void> {
     stopPortfolioManagementWorker(),
     stopPortfolioRatesWorker(),
     stopJobWorker(),
+    stopAccountOperationsWorker(),
     stopAlertMonitor()
   ]);
 

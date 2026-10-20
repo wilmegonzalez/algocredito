@@ -93,6 +93,8 @@ const MOVEMENT_LABELS: Record<string, string> = {
   AUTHORIZED_EXPENSE: 'Gasto autorizado',
   DEPOSIT: 'Depósito',
   FORMAL_ADJUSTMENT: 'Ajuste',
+  CUSTOMER_ACCOUNT_DEPOSIT: 'Depósito a cuenta',
+  CUSTOMER_ACCOUNT_WITHDRAWAL: 'Retiro de cuenta',
   OTHER: 'Movimiento'
 };
 

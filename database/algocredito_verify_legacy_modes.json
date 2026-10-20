@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "reason": "Immutable165/166 lack mode headers. Both run under PostgreSQL read-only enforcement;167 supersedes their historical-ledger assumption for consolidated restore. No SQL edited.",
+  "verifications": {
+    "algocredito_verify_165_customer_accounts_integrity.sql": {
+      "mode": "read-only",
+      "sha256": "386446eaa641366aa2c5b7e00776e795b03e2c78ed1507d94fadbff4e8dea6ef",
+      "supersededBy": 167
+    },
+    "algocredito_verify_166_customer_accounts_provenance_completion.sql": {
+      "mode": "read-only",
+      "sha256": "d79d2bdf05f6b3a12a16d4830d308d61dbf9e01f2754d9dd24162d9670ffb43a",
+      "supersededBy": 167
+    }
+  }
+}

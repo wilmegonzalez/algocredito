@@ -244,6 +244,30 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON user_client_link_events, confl
 SELECT format('REVOKE DELETE, TRUNCATE ON user_client_links FROM %I', :'app_role')
  WHERE to_regclass('public.user_client_links') IS NOT NULL
 \gexec
+-- 162: subledger de Cuentas de Clientes. Los movimientos y la historia de
+-- retenciones son de solo añadir; el catálogo de tipos solo cambia por
+-- migración; una retención cambia de estado (UPDATE) pero no se borra.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON account_movement_types FROM %I', :'app_role')
+ WHERE to_regclass('public.account_movement_types') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_movements, customer_account_hold_events FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_movements') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_holds FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_holds') IS NOT NULL
+\gexec
+-- 163: depósitos en efectivo y sus comprobantes son de solo añadir.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_deposits, customer_account_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_deposits') IS NOT NULL
+\gexec
+-- 164: un retiro solo avanza de estado (guarda de transiciones); su
+-- comprobante es de solo añadir.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_withdrawals FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_withdrawals') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_withdrawal_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_withdrawal_vouchers') IS NOT NULL
+\gexec
 -- Rol regulatorio opcional (-v regulatory_role=...): solo CONNECT, USAGE y
 -- EXECUTE de la importación firmada y de la identidad de instalación. Nunca
 -- el runtime ni el dueño, y el runtime no puede ser miembro suyo.
@@ -280,3 +304,16 @@ SELECT format('GRANT SELECT ON account_signed_authorizations, organizations TO %
  WHERE to_regclass('public.account_signed_authorizations') IS NOT NULL
 \gexec
 \endif
+
+-- 165: workflow transitions guarded; events and compensation vouchers append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_operations FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_operations') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_operation_events, customer_account_operation_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_operation_events') IS NOT NULL
+\gexec
+
+-- 168: estados de cuenta emitidos, append-only (la guarda también lo exige al dueño).
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_statements FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_statements') IS NOT NULL
+\gexec

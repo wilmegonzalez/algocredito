@@ -117,3 +117,62 @@ export const LINK_STATUS_LABELS: Record<string, string> = {
   DISMISSED: 'Descartada',
   ENDED: 'Terminada'
 };
+
+/** 162: texto decimal exacto con separador de miles, sin pasar por Number. */
+export function formatMoneyText(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const negative = value.startsWith('-');
+  const [whole = '0', fraction = '00'] = (negative ? value.slice(1) : value).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${negative ? '-' : ''}${grouped}.${fraction.padEnd(2, '0').slice(0, 2)}`;
+}
+
+export const HOLD_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Activa', RELEASED: 'Liberada', CONSUMED: 'Consumida', EXPIRED: 'Vencida'
+};
+export const HOLD_KIND_LABELS: Record<string, string> = {
+  ADMINISTRATIVE: 'Retención administrativa', OPERATIONAL: 'Reserva operativa'
+};
+export const AMOUNT_TEXT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
+
+/** Centavos exactos de un importe en texto (BigInt, nunca Number). Inválido → null. */
+export function moneyCents(value: string | null | undefined): bigint | null {
+  const text = (value ?? '').trim();
+  if (!/^-?\d{1,16}(\.\d{1,2})?$/.test(text)) return null;
+  const negative = text.startsWith('-');
+  const [whole = '0', fraction = ''] = (negative ? text.slice(1) : text).split('.');
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  return negative ? -cents : cents;
+}
+/** Texto exacto con dos decimales desde centavos. */
+export function centsText(cents: bigint): string {
+  const negative = cents < 0n, abs = negative ? -cents : cents;
+  return `${negative ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
+}
+
+/** 164: estados de un retiro en efectivo. */
+export const WITHDRAWAL_STATUS_LABELS: Record<string, string> = {
+  PENDING_APPROVAL: 'Pendiente de aprobación', APPROVED: 'Aprobado, por entregar', REJECTED: 'Rechazado',
+  EXPIRED: 'Vencido', CANCELLED: 'Cancelado', EXECUTED: 'Entregado'
+};
+export function withdrawalStatusTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'EXECUTED') return 'POSITIVE';
+  if (status === 'PENDING_APPROVAL' || status === 'APPROVED') return 'WARNING';
+  if (status === 'REJECTED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+
+// --- Estados de cuenta (168) -------------------------------------------------------
+export const STATEMENT_KIND_LABELS: Record<string, string> = {
+  DEPOSIT: 'Depósito', WITHDRAWAL: 'Retiro', DEPOSIT_REVERSAL: 'Reverso de depósito',
+  WITHDRAWAL_REVERSAL: 'Reverso de retiro', COMPENSATION: 'Compensación', OTHER: 'Movimiento'
+};
+export const STATEMENT_NATURE_LABELS: Record<string, string> = {
+  ORIGINAL: 'Originales', COMPENSATION: 'Compensaciones', REVERSED: 'Reversados'
+};
+/** 2026-10-20 → 20/10/2026, sin pasar por Date (evita desfases de zona horaria). */
+export function formatCalendarDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const [year, month, day] = value.slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}

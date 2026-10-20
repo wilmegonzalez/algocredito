@@ -35,7 +35,9 @@ const OPERATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   LOAN_CHARGE_OFF: 'Castigo de préstamo',
   OPERATIONAL_EXPENSE: 'Gasto operativo',
   OPERATIONAL_EXPENSE_PAYMENT: 'Pago de cuenta por pagar',
-  PAYROLL_PAYMENT: 'Pago de nómina'
+  PAYROLL_PAYMENT: 'Pago de nómina',
+  CUSTOMER_ACCOUNT_DEPOSIT: 'Depósito a cuenta de cliente',
+  CUSTOMER_ACCOUNT_WITHDRAWAL: 'Retiro de cuenta de cliente'
 };
 
 export function accountingOperationTypeLabel(type: string): string {
@@ -118,6 +120,7 @@ const ACCOUNT_ROLE_LABELS: Readonly<Record<string, string>> = {
   CREDIT_LOSS_ALLOWANCE: 'Provisión para pérdidas de crédito',
   CHARGE_OFF_LOSS_EXPENSE: 'Pérdida por castigo (sin provisión)',
   CHARGED_OFF_RECOVERY_INCOME: 'Recuperación de créditos castigados',
+  CUSTOMER_DEPOSITS_LIABILITY: 'Depósitos de clientes (pasivo)',
   VAULT_CASH_CONTROL: 'Caja: bóveda',
   CASHIER_CASH_CONTROL: 'Caja: gavetas',
   OFFICER_CASH_CONTROL: 'Caja: oficiales',

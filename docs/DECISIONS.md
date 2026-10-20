@@ -1,5 +1,16 @@
 # Decisiones arquitectónicas vigentes
 
+## Continuidad obligatoria entre agentes de IA — 2026-10-20
+
+Por instrucción expresa del propietario, Codex, Claude y cualquier otro agente
+trabajan sobre un contexto común del proyecto. Los resultados no pueden quedar
+únicamente en un chat: cambios, decisiones, pruebas, pendientes y límites de
+autorización se mantienen en su documento dueño, preservando trabajo paralelo.
+Se reutiliza la capa documental existente, sin registros separados por agente ni
+duplicación del estado. El protocolo canónico está en
+[AI_CONTEXT](AI_CONTEXT.md#continuidad-y-trabajo-conjunto-entre-agentes), enlazado
+desde AGENTS.md y CLAUDE.md. No amplía el alcance autorizado de ninguna tarea.
+
 ## Lenguaje visual compartido desde Suscripciones
 
 Los patrones de presentación comunes viven en shared/styles/experience y se
@@ -1437,3 +1448,84 @@ identidad de persona. La separación aplica también a OWNER. Las filas sin firm
 160 se conservan como evidencia y no se convierten. No cambia Billing, precios,
 contratos de AlgoBack ni el Financial Core.
 [Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PHASE_1_5_SECURITY.md#11-implementación-migración-161--2026-10-18).
+
+## Subledger de Cuentas de Clientes, fase2A (2026-10-18)
+
+Autorización expresa limitada al subledger financiero del módulo accounts y sus
+contratos internos; préstamos, pagos, allocations, mora, cierres y el mayor no
+cambian. Se usa la siguiente migración disponible (162); la migración comercial
+que el diseño de la fase1.5 numeraba 162 sigue sin crear y tomará la próxima
+libre. El saldo se deriva de movimientos con `SUM` indexado en lugar de una
+proyección mantenida, para no tener una segunda fuente que reconciliar; un
+agregado verificable podrá añadirse sin cambiar la autoridad. La serialización
+es el bloqueo de la fila de la cuenta en la guarda de la base (no en el
+servicio), así una escritura directa o concurrente recibe la misma regla. Los
+tipos reales se crean RESERVED y con contabilidad obligatoria para que ninguna
+operación monetaria sea posible sin su integración atómica con Caja y
+Contabilidad; las pruebas usan tipos sintéticos solo en bases desechables, sin
+asientos ficticios. La conciliación con el mayor se declara NOT_CONFIGURED hasta
+que exista el rol de pasivo de depósitos. Las retenciones administrativas pueden
+superar el disponible (embargos) y se muestran como disponible negativo; la
+liberación exige otra persona.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LEDGER_PHASE_2A.md).
+
+## Depósitos en efectivo a cuentas, fase2B (2026-10-19)
+
+Autorización expresa de la propuesta completa (ampliaciones protegidas de Caja y
+Contabilidad). Un depósito es un hecho compuesto que confirma Caja, Contabilidad,
+subledger, comprobante y auditoría en una transacción; la base lo exige al COMMIT
+con disparadores diferidos en lugar de confiar en el orden del servicio. Caja
+sigue decidiendo jornada, custodia, billetes, límites y CJ en su propio servicio;
+Contabilidad asienta por roles con líneas explícitas (débito caja de gaveta,
+crédito pasivo de depósitos) para que nunca quede UNMAPPED ni se convierta en
+ingreso. El origen del hecho es el movimiento de Caja (`cash_movement`), ya
+admitido por las guardas 124 de cuentas controladas; así no se tocan ni la lista
+de orígenes ni esas guardas. Las restricciones protegidas se vuelven a crear con
+el mismo nombre y solo valores nuevos, porque las verificaciones históricas las
+buscan por nombre. El tipo DEPOSIT de Caja (remesa a banco) no se reutiliza. El
+generador de baseline verifica cada versión ≥137 tras su SQL, como `migrate.sh`
+(D-007): una verificación describe su versión y una migración posterior
+autorizada puede cambiar lo que afirmó (162 dejó CASH_DEPOSIT RESERVED). Solo el
+titular deposita; el doble control de producto se rechaza (fallo cerrado) hasta
+tener su flujo. [Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md).
+
+## Retiros en efectivo de cuentas, fase2C (2026-10-19)
+
+Autorización expresa («Autorizo ampliación») de las restricciones protegidas de
+Caja y Contabilidad necesarias para el retiro, con el mismo patrón de 163: mismo
+nombre, solo valores nuevos. El retiro reutiliza el depósito en sentido inverso
+(origen `cash_movement`, asiento explícito por roles, sin tocar
+`accounting_line_guard_124`), la serie EG global y la serie MOV común. La
+aprobación la decide el umbral `dual_control_threshold` del producto existente;
+la solicitud reserva fondos con la reserva operativa de 162 en lugar de un
+mecanismo propio, y una sola tabla de estados (solicitud y retiro directo)
+evita una segunda fuente de verdad. Quien aprueba no solicitó ni entrega. Los
+comprobantes de retiro van en tabla propia para no alterar la 163. El riesgo de
+asientos manuales sobre el pasivo se presentó con su cambio exacto y el
+propietario lo difirió: la conciliación sigue siendo el control. Al vencer o
+revocarse la autorización regulatoria, los retiros fallan cerrados (decisión del
+propietario); la devolución por cierre será un flujo explícito. La base local
+pasó a 163 con autorización y un respaldo completo sin BYPASSRLS (volcados por
+empresa con RLS bajo un único snapshot, restaurados y comparados fila a fila).
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md).
+
+## D-2C1 — pasivo y compensación autorizada, 2026-10-19
+
+El pasivo de depósitos se protege por la historia del rol contable, sin códigos fijos ni excepción OWNER. Procedencia se comprueba como grafo financiero completo diferido, no por etiquetas del cliente. Reversos son compensaciones con efectivo real, aprobación independiente, MOV y CJ/EG nuevos; no se reescribe historia. Depósito solicitado no recibe efectivo ni crea dinero. Incidentes sin efectivo/fondos permanecen en regularización sin contabilización artificial. Esquema165/166 inmutable;167 verifica baselines consolidados sin exigir filas históricas ausentes. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md).
+
+## D-2D — Estados de cuenta derivados y reimpresión demostrable, 2026-10-20
+
+Autorización del propietario («AUTORIZO implementar completamente la Fase 2D»),
+limitada a documentos, consultas, APIs, interfaz y estructuras nuevas. El estado
+de cuenta lee el subledger por fecha operativa con la función canónica de saldo
+(162); no hay segundo subledger, mayor ni saldo guardado, ni se reconstruye desde
+Caja. El documento emitido guarda su snapshot (no el PDF): la plantilla es una
+función pura versionada, así la reimpresión se reconstruye y se demuestra
+idéntica por SHA-256 sin duplicar binarios en PostgreSQL; si la huella no
+coincide no se entrega. La base recalcula las cifras al emitir y bloquea la
+cuenta FOR SHARE para que el documento sea coherente. Serie EDC propia en
+Numeraciones. Emitir exige la llave comercial; consultar y reimprimir no, para no
+perder acceso a la historia; la autorización regulatoria no aplica a documentos.
+Retenciones y disponible no se reconstruyen a fechas pasadas. Logotipo no
+incrustado (sin canal de imágenes ni recursos externos).
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).

@@ -1,3 +1,4 @@
+import { AccountOperationsComponent } from '../components/account-operations.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,11 +23,11 @@ import { AccountsApi } from '../accounts-api.service';
 import { IdentityConflictsComponent } from '../components/identity-conflicts.component';
 import {
   ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, COMMERCIAL_REASON_LABELS,
-  DILIGENCE_LABELS, accountStatusTone, holderName, newIdempotencyKey
+  DILIGENCE_LABELS, accountStatusTone, formatMoneyText, holderName, newIdempotencyKey
 } from '../accounts.labels';
 import type {
-  AccountList, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, CustomerAccount,
-  DueDiligenceLevel
+  AccountList, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, AccountWithdrawal,
+  CustomerAccount, DueDiligenceLevel
 } from '../accounts.models';
 
 export type AccountsTab = 'accounts' | 'requests' | 'products' | 'configuration' | 'conflicts';
@@ -47,7 +48,7 @@ interface ProductForm {
  */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -71,6 +72,7 @@ export class AccountsPage implements OnInit {
   readonly reasonMin = REASON_MIN_LENGTH;
   readonly tone = accountStatusTone;
   readonly holder = holderName;
+  readonly money = formatMoneyText;
 
   tab: AccountsTab = 'accounts';
   availability: AccountsAvailability | null = null;
@@ -79,6 +81,8 @@ export class AccountsPage implements OnInit {
   termDraft: Record<string, string> = {};
   accounts: AccountList | null = null;
   requests: CustomerAccount[] = [];
+  /** 164: solicitudes de retiro vigentes para quien aprueba o rechaza. */
+  pendingWithdrawals: AccountWithdrawal[] = [];
   products: AccountProduct[] = [];
   filters = { status: '' as AccountStatus | '', search: '', page: 1 };
   loading = false; busy = false; error = '';
@@ -93,6 +97,9 @@ export class AccountsPage implements OnInit {
   get canManageProducts() { return this.session.hasPermission('accounts.products.manage'); }
   get canManageTerms() { return this.session.hasPermission('organization.manage'); }
   get canManageConflicts() { return this.session.hasPermission('identity.conflicts.manage'); }
+  get canDecideWithdrawals() {
+    return this.session.hasPermission('accounts.withdrawals.approve') || this.session.hasPermission('accounts.withdrawals.reject');
+  }
   get declarationMissing() { return this.requests.some(account => account.capabilities?.declarationRequired); }
   get commercialAvailable() { return this.availability?.commercial.available === true; }
   get openableProducts() { return this.products.filter(product => product.status === 'ACTIVE'); }
@@ -129,6 +136,7 @@ export class AccountsPage implements OnInit {
           this.products = data.products.items;
           this.requests = data.requests.items;
           this.loadAccounts();
+          this.loadPendingWithdrawals();
         },
         error: e => this.error = apiErrorMessage(e, 'No pudimos consultar Cuentas de Clientes.')
       });
@@ -138,6 +146,12 @@ export class AccountsPage implements OnInit {
     this.api.accounts({ status: this.filters.status, search: this.filters.search.trim(), page: this.filters.page, pageSize: 25 })
       .pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
       .subscribe({ next: list => this.accounts = list, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
+  }
+
+  loadPendingWithdrawals() {
+    if (!this.canDecideWithdrawals) return;
+    this.api.pendingWithdrawals().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: page => this.pendingWithdrawals = page.items, error: () => this.pendingWithdrawals = [] });
   }
 
   applyFilters() { this.filters.page = 1; this.loadAccounts(); }

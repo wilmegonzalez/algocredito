@@ -11,6 +11,15 @@ Lee, en este orden, antes de trabajar:
 
 Después inspecciona únicamente código afectado y dependencias inmediatas.
 
+## Trabajo conjunto entre agentes — obligatorio
+
+Todo trabajo de Codex, Claude u otro agente de IA debe dejar contexto compartido
+suficiente para que los demás continúen sin depender de este chat. Aplica el
+[protocolo de continuidad](docs/AI_CONTEXT.md#continuidad-y-trabajo-conjunto-entre-agentes):
+consultar el estado vigente, preservar trabajo paralelo y dejar cambios, pruebas,
+decisiones, pendientes y límites de autorización en el documento correspondiente.
+No dar por enterados a otros agentes solo por haberlo explicado al usuario.
+
 ## Regla de alcance
 
 No reconstruyas conocimiento completo del proyecto en cada tarea. `PROJECT_STATE.md`
