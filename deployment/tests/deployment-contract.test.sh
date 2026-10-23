@@ -543,6 +543,26 @@ contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE 
 # 168: estados de cuenta emitidos, de solo añadir (snapshot y huellas inmutables).
 contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_statements FROM"
 contains "$REPO_ROOT/database/algocredito_verify_168_customer_accounts_statements.sql" "-- verify-mode: read-only"
+# 169: transferencias y reversos avanzan por transiciones guardadas (sin DELETE ni
+# TRUNCATE); historia y comprobantes de solo añadir.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_transfers, customer_account_transfer_reversals FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_transfer_events, customer_account_transfer_vouchers FROM"
+contains "$REPO_ROOT/database/algocredito_verify_169_customer_accounts_transfers.sql" "-- verify-mode: read-only"
+# 170: pagos de préstamos desde cuentas: avanzan por transiciones guardadas (sin
+# DELETE ni TRUNCATE); historia y comprobantes de solo añadir.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_loan_payments FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_loan_payment_events, customer_account_loan_payment_vouchers FROM"
+contains "$REPO_ROOT/database/algocredito_verify_170_customer_accounts_loan_payments.sql" "-- verify-mode: read-only"
+# 171: débitos automáticos: mandatos, configuración y ejecuciones avanzan por
+# transiciones guardadas (sin DELETE ni TRUNCATE); historia e intentos de solo añadir.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_autodebit_settings, customer_account_autodebit_mandates, customer_account_autodebit_executions FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_mandate_events, customer_account_autodebit_attempts FROM"
+contains "$REPO_ROOT/database/algocredito_verify_171_customer_accounts_autodebit.sql" "-- verify-mode: read-only"
+# 172: alertas de débitos automáticos: avanzan por transiciones guardadas (sin DELETE
+# ni TRUNCATE); su historia, de solo añadir.
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE DELETE, TRUNCATE ON customer_account_autodebit_alerts FROM"
+contains "$SCRIPTS/lib/runtime-privileges.sql" "REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_alert_events FROM"
+contains "$REPO_ROOT/database/algocredito_verify_172_customer_accounts_autodebit_alerts.sql" "-- verify-mode: read-only"
 contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('account_product_types')"
 contains "$SCRIPTS/lib/runtime-privileges.sql" "account_regulatory_authorizations FROM"
 # 161: el runtime no registra ni importa autorizaciones; solo el rol regulatorio

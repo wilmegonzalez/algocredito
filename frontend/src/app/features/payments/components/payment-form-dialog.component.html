@@ -120,6 +120,26 @@
         @if (loadingLoanDetail) {
           <div class="selection-loading full">Consultando cuotas y capital pendiente…</div>
         }
+        <!--
+          Cierre 2H (2H-02): el préstamo tiene un débito automático vigente. Solo avisa:
+          el pago manual sigue disponible y el servidor rechaza un cobro que ya no
+          corresponda a lo revisado.
+        -->
+        @if (dueContext?.autoDebit?.active) {
+          <div class="autodebit-notice full" role="status" data-testid="payment-autodebit-notice">
+            <strong>Este préstamo tiene un débito automático activo.</strong>
+            Comprueba los pagos recientes antes de continuar.
+            @if (dueContext!.autoDebit!.pendingExecution) {
+              Hay un cobro automático programado o en reintento para hoy.
+            }
+            @if (dueContext!.autoDebit!.lastChargedOn) {
+              Último débito automático: {{ dueContext!.autoDebit!.lastChargedOn | appDate }}.
+            }
+          </div>
+        }
+        @if (intentChange) {
+          <div class="intent-change full" role="alert" data-testid="payment-intent-change">{{ intentChange }}</div>
+        }
         @if (selectedLoanDetail && !loadingLoanDetail) {
           <div class="payment-types full" [class.single]="!allowPrincipalPrepayments">
             <button type="button" [class.active]="model.paymentType === 'INSTALLMENT'" (click)="paymentTypeChanged.emit('INSTALLMENT')">
@@ -256,6 +276,28 @@
           <span>2 · Cobro</span>
           <small>Cuánto se recibe y cómo se reparte.</small>
         </p>
+        <!--
+          Fuente de los fondos (170). Solo aparece si el servidor devolvió las
+          cuentas del prestatario y quien cobra puede pedir el débito. Cambiar la
+          fuente no cambia el reparto ni el recibo: los decide el cobro canónico.
+        -->
+        @if (loadingAccountContext) {
+          <div class="selection-loading full">Consultando cuentas del cliente…</div>
+        } @else if (accountFundingOffered) {
+          <div class="full funding-source" role="radiogroup" aria-label="Fuente de pago">
+            <span class="amount-options-title">FUENTE DE PAGO</span>
+            <button type="button" role="radio" data-funding="METHOD" [attr.aria-checked]="!payingFromAccount"
+              [class.active]="!payingFromAccount" (click)="fundingSourceChanged.emit('METHOD')">
+              <strong>Efectivo / método actual</strong>
+              <small>Cobro de siempre, con su jornada de caja.</small>
+            </button>
+            <button type="button" role="radio" data-funding="ACCOUNT" [attr.aria-checked]="payingFromAccount"
+              [class.active]="payingFromAccount" (click)="fundingSourceChanged.emit('ACCOUNT')">
+              <strong>Cuenta del cliente</strong>
+              <small>Débito a una cuenta del prestatario, autorizado por el titular en persona.</small>
+            </button>
+          </div>
+        }
         <label>{{ model.paymentType === 'PRINCIPAL' ? 'Monto a capital' : 'Monto recibido' }} *
           <app-money-input
             #amount="ngModel"
@@ -275,7 +317,7 @@
             <small class="field-error">Escribe un monto mayor que cero.</small>
           }
         </label>
-        @if (!compact) {
+        @if (!compact && !payingFromAccount) {
         <label>Método *
           <select name="method" [(ngModel)]="model.method" (ngModelChange)="paymentMethodChanged.emit()" required>
             <option value="CASH">Efectivo</option>
@@ -289,7 +331,7 @@
           </select>
         </label>
         }
-        @if (compact) {
+        @if (compact && !payingFromAccount) {
           <!-- Efectivo y "yo recibí el pago" son los valores por defecto
                del modo rápido; se muestran para que nadie cobre a ciegas. -->
           <p class="quick-defaults full">
@@ -308,7 +350,79 @@
             [expectedInstallments]="model.paymentType === 'INSTALLMENT' ? expectedInstallments : null" />
         </div>
 
-        @if (!compact) {
+        @if (payingFromAccount) {
+        <p class="full form-section-title">
+          <span>3 · Cuenta y autorización del titular</span>
+          <small>De qué cuenta sale el dinero y cómo consta que el titular lo autorizó.</small>
+        </p>
+        <div class="full funding-accounts" role="radiogroup" aria-label="Cuenta que paga el préstamo">
+          @for (account of accountContext?.accounts ?? []; track account.accountId) {
+            <button type="button" role="radio" class="funding-account" [attr.data-account]="account.accountNumber"
+              [attr.aria-checked]="accountFunding?.accountId === account.accountId"
+              [class.active]="accountFunding?.accountId === account.accountId" [disabled]="!account.eligible"
+              (click)="fundingAccountChanged.emit(account.accountId)">
+              <span class="result-copy">
+                <strong>{{ account.accountNumber }}</strong>
+                <small>{{ account.productName }} · {{ account.branchName }}</small>
+              </span>
+              <span class="result-amount">
+                <strong>{{ accountMoney(account.availableBalance) }} {{ account.currency }}</strong>
+                <small>DISPONIBLE</small>
+              </span>
+              @if (!account.eligible) {
+                <small class="funding-reasons">
+                  @for (reason of account.reasons; track reason) { {{ accountReasonLabels[reason] ?? reason }} }
+                </small>
+              }
+            </button>
+          } @empty {
+            <p class="loan-empty">El prestatario no tiene cuentas a su nombre que puedan pagar este préstamo.</p>
+          }
+        </div>
+        @if (accountContext && !accountContext.holderIdentified) {
+          <div class="capital-block full">El titular no tiene un documento de identidad registrado; complétalo antes de usar sus cuentas.</div>
+        }
+        @if (accountNeedsApproval) {
+          <div class="submit-guidance full">
+            Desde {{ accountMoney(fundingAccount!.approvalThreshold) }} {{ fundingAccount!.currency }} el pago queda como
+            solicitud con los fondos reservados: otra persona debe aprobarlo y, al aprobarse, se aplica al préstamo.
+          </div>
+        }
+        @if (accountFunding; as funding) {
+          <label class="full collector-check">
+            <span>
+              <input name="identityVerified" type="checkbox" [(ngModel)]="funding.identityVerified" required>
+              Verifiqué la identidad del titular presente
+            </span>
+            <small>Comprueba su documento de identidad; queda constancia de los últimos cuatro dígitos.</small>
+          </label>
+          <label>Autorización del titular *
+            <select name="authorizationMethod" [(ngModel)]="funding.authorizationMethod" required>
+              <option value="SIGNED_FORM">{{ authorizationLabels['SIGNED_FORM'] }}</option>
+              <option value="IN_PERSON_CONFIRMATION">{{ authorizationLabels['IN_PERSON_CONFIRMATION'] }}</option>
+            </select>
+          </label>
+          <label>Referencia de la autorización *
+            <input name="authorizationReference" [(ngModel)]="funding.authorizationReference" required minlength="3" maxlength="120"
+              placeholder="Número de formulario o constancia">
+            <small>Identifica esta autorización; no puede usarse en otro pago.</small>
+          </label>
+          <label class="full">Observaciones de la autorización
+            <textarea name="authorizationNotes" [(ngModel)]="funding.authorizationNotes" maxlength="500" placeholder="Opcional…"></textarea>
+          </label>
+        }
+        <div class="server-stamp">
+          <small>FECHA DEL COBRO</small>
+          <strong>Se establecerá automáticamente al registrar el pago</strong>
+          <span>Sin Caja: el débito a la cuenta y el recibo se registran juntos.</span>
+        </div>
+        <label class="full">Notas<textarea name="notes" [(ngModel)]="model.notes" placeholder="Comentario opcional…"></textarea></label>
+        @if (accountRequirement) {
+          <div class="submit-guidance full">{{ accountRequirement }}</div>
+        }
+        }
+
+        @if (!compact && !payingFromAccount) {
         <p class="full form-section-title">
           <span>3 · Registro</span>
           <small>Quién lo recibió, cuándo y con qué respaldo.</small>
@@ -431,7 +545,7 @@
         <button type="button" class="button secondary" (click)="closed.emit()">Cancelar</button>
         <button
           class="button primary"
-          [disabled]="(physicalCashRequired && !physicalCashMatches) || saving || uploadingEvidence || paymentForm.invalid || !amountIsValid || !model.loanId || loadingLoanDetail || !!principalBlockMessage || (model.paymentType === 'PRINCIPAL' && (!selectedLoanDetail || !model.principalStrategy))"
+          [disabled]="(physicalCashRequired && !physicalCashMatches) || !!accountRequirement || saving || uploadingEvidence || paymentForm.invalid || !amountIsValid || !model.loanId || loadingLoanDetail || !!principalBlockMessage || (model.paymentType === 'PRINCIPAL' && (!selectedLoanDetail || !model.principalStrategy))"
         >
           {{ saving ? 'Registrando…' : (model.paymentType === 'PRINCIPAL' ? 'Confirmar abono a capital' : 'Confirmar pago') }}
         </button>

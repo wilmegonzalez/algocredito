@@ -48,6 +48,8 @@ export type PaymentCreatePayload = Omit<
 > & {
   cashSessionId: string | null;
   collectedByUserId: string | null;
+  /** Cierre 2H: huella de la previsualización confirmada. */
+  expectedIntent?: string;
 };
 
 export interface PaymentRequirements {

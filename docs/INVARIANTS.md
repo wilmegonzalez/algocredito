@@ -1,5 +1,11 @@
 # Invariantes — no romper
 
+## Cupo comercial de cuentas
+
+Una cuenta PENDING_APPROVAL, ACTIVE o SUSPENDED consume una unidad del cupo tenant derivado de entitlements.limits.clients. Las aperturas se serializan y cuentan todas las sucursales; los clientes pueden tener varias cuentas y préstamos sin cuentas. CLOSED y REJECTED liberan capacidad, conservando historia. El cupo nunca bloquea operaciones legítimas de cuentas existentes ni sustituye los controles regulatorios.
+
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md).
+
 ## Onboarding Cloud
 
 - El avance no otorga permisos, entitlements, cupos ni certificación operativa.
@@ -43,8 +49,9 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 ## Cuentas de Clientes (160)
 
 - Ninguna tabla de cuentas guarda saldo; desde 162 se deriva del subledger y
-  desde 164 la API declara `CASH_DEPOSITS_AND_WITHDRAWALS` (depósitos y retiros
-  integrados).
+  desde 170 la API declara `CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS`
+  (depósitos y retiros integrados, transferencias internas y pagos de préstamos
+  desde cuentas, ambos sin Caja).
 - Catálogos de clases y tipos solo cambian por migración; un producto nunca
   amplía su tipo; captación exige aprobación independiente de la apertura.
 - La autorización legal la escribía `account_authorization_record_160`; desde161
@@ -102,8 +109,10 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   un débito exige disponible suficiente; una compensación, contable no negativo.
 - Ningún tipo monetario real está habilitado sin migración autorizada; todo tipo
   con `requires_accounting_event` exige un hecho contable de igual moneda e
-  importe, y un hecho respalda a lo sumo un movimiento. El catálogo de tipos solo
-  admite RESERVED→ENABLED y el runtime no lo escribe.
+  importe, y un hecho respalda a lo sumo un movimiento, salvo el par débito
+  `TRANSFER_OUT`/crédito `TRANSFER_IN` de una misma transferencia o de su reverso
+  (169: dos movimientos como máximo, cuentas y direcciones distintas, mismo
+  origen). El catálogo de tipos solo admite RESERVED→ENABLED y el runtime no lo escribe.
 - Una retención no cambia el contable; la administrativa la libera otra persona;
   una reserva operativa se consume una sola vez con su débito de igual importe o
   se libera. Retenciones e historia no se borran.
@@ -112,7 +121,10 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 - No hay ruta HTTP que registre movimientos directamente (los estados de cuenta
   de 168 solo los leen); `postMovement`/
   `reserveFunds` solo se invocan dentro de la transacción de su operación de
-  Caja/Contabilidad (163 depósito; 164 retiro y su reserva).
+  Caja/Contabilidad (163 depósito; 164 retiro y su reserva; 169 transferencia,
+  su reverso y sus reservas; 170 pago de préstamo desde cuenta, su reserva y la
+  compensación de su anulación; 171 el mismo cobro iniciado por un mandato; 173 la
+  acreditación de un período de intereses y su reverso aprobado).
 
 ## Depósitos en efectivo a cuentas (163)
 
@@ -129,8 +141,9 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   para el dueño); la reimpresión devuelve el snapshot original.
 - La clave idempotente identifica el depósito: mismo contenido devuelve el mismo
   resultado; otro contenido es 409. Ninguna pieza se duplica.
-- Solo `CASH_DEPOSIT` (163) y `CASH_WITHDRAWAL` (164) están habilitados;
-  transferencias, intereses y comisiones requieren su fase autorizada.
+- Solo `CASH_DEPOSIT` (163), `CASH_WITHDRAWAL` (164), `TRANSFER_IN`/`TRANSFER_OUT`
+  (169), `LOAN_PAYMENT`/`LOAN_PRINCIPAL_PAYMENT` (170) e `INTEREST_CREDIT` (173) están
+  habilitados; las comisiones requieren su fase autorizada.
 - Las restricciones protegidas ampliadas en 163 conservan sus nombres y todos sus
   valores previos; ningún préstamo, pago ni allocation referencia cuentas.
 
@@ -179,6 +192,184 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   llave comercial. Cuenta ajena, de otra sucursal o empresa responde 404.
 - La identificación del titular se enmascara; la vista propia no expone notas de
   operadores, emisores ni identificadores contables.
+
+## Transferencias internas entre cuentas (169)
+
+- Una transferencia existe solo con todas sus piezas en la misma transacción: la
+  operación, un hecho `CUSTOMER_ACCOUNT_TRANSFER` POSTED con asiento de exactamente
+  dos líneas del pasivo `CUSTOMER_DEPOSITS_LIABILITY` (débito en la sucursal de
+  origen, crédito en la de destino), el débito `TRANSFER_OUT` del origen y el
+  crédito `TRANSFER_IN` del destino con ese mismo hecho, y su comprobante MOV.
+  Nunca Caja, CJ, EG, REC, ingreso, gasto ni UNMAPPED; el pasivo total no cambia.
+- Origen ≠ destino, misma empresa, sucursal (fase inicial) y moneda; ambos
+  productos con transferencias habilitadas; dispone de los fondos el titular
+  vigente identificado del origen. Sin sobregiro: el disponible (contable −
+  retenido − mínimo) se decide bajo el bloqueo de la cuenta; topes del producto
+  por operación y diario (este también en la base).
+- Se bloquean ambas cuentas en orden de UUID ascendente; una clave idempotente
+  identifica la transferencia y otro contenido con ella es 409.
+- Desde el umbral del producto, la transferencia es una solicitud con reserva en
+  el origen; la decide otra persona (sin excepción OWNER) y la aprobación la
+  ejecuta consumiendo la reserva una vez. Rechazo, cancelación y vencimiento la
+  liberan o vencen; mientras está pendiente no hay débito, crédito ni asiento.
+- Un reverso compensa ambos movimientos (`reversal_of`) con el asiento inverso del
+  hecho original, lo aprueba otra persona y consume la reserva del destino; hay a
+  lo sumo uno vivo o ejecutado por transferencia. Si el destino ya no tiene los
+  fondos (o no admite el débito) nace como incidencia `REVIEW_REQUIRED`, sin
+  dinero ni sobregiro, y solo se cancela. El original nunca se modifica.
+- Transferencias, reversos, su historia y comprobantes no admiten DELETE ni
+  TRUNCATE (también el dueño); historia y comprobantes son de solo añadir. Un
+  número MOV no se repite en ninguna de las tablas de comprobantes.
+- El actor necesita declaración vigente y sin conflicto con ninguna de las dos
+  cuentas; autorización regulatoria vigente de ambas clases y llave comercial.
+  Ningún préstamo, pago ni allocation referencia cuentas o transferencias.
+
+## Pagos de préstamos desde cuentas (170)
+
+- Un solo motor de cobros: un pago desde cuenta es `registerPayment` de Préstamos
+  con la cuenta como fuente de fondos, en la misma transacción. Reparto (mora →
+  interés → cargos → capital), abono a capital, recibo REC, idempotencia del pago y
+  contabilidad de componentes son los del cobro de siempre; Cuentas no reparte, no
+  reprograma ni contabiliza por su cuenta.
+- Un pago ejecutado existe solo con todas sus piezas: operación EXECUTED, pago
+  CONFIRMED con método `CUSTOMER_ACCOUNT` y `cash_link_status = 'ACCOUNT_DEBIT'`
+  (sin jornada, billetes, CJ ni EG), hecho `LOAN_PAYMENT_ACCOUNT` POSTED con control
+  `CUSTOMER_DEPOSITS_LIABILITY` (nunca ingreso genérico ni UNMAPPED), débito
+  `LOAN_PAYMENT`/`LOAN_PRINCIPAL_PAYMENT` con ese mismo hecho, comprobante MOV y
+  auditoría; la base lo exige al COMMIT.
+- La cuenta es del mismo cliente prestatario, ACTIVA, sin restricción de débitos y
+  de la moneda del préstamo; su producto admite pagos de préstamos. El titular lo
+  autoriza en persona: identidad verificada y una referencia de autorización que
+  no se reutiliza en esa cuenta. Sin sobregiro bajo el bloqueo de la cuenta.
+- Bloqueos: clave idempotente → préstamo → período contable → cuenta. Misma clave,
+  misma operación; otro contenido, 409.
+- Desde el umbral del producto es una solicitud con reserva; la aprueba otra
+  persona (sin excepción OWNER) y la aprobación ejecuta el cobro consumiendo la
+  reserva una vez; rechazo, cancelación y vencimiento la liberan o vencen.
+- Anular el cobro (anulación canónica) revierte préstamo, contabilidad y cuenta en
+  la misma transacción: crédito compensatorio con el hecho inverso y MOV de
+  anulación. Nunca queda una de las partes sin la otra.
+- Préstamos, cuotas, pagos, allocations y desembolsos no guardan cuentas; el
+  vínculo vive solo en `customer_account_loan_payments`. Un préstamo se cobra como
+  siempre sin el módulo, la licencia ni la autorización de Cuentas.
+- Intención confirmada (cierre 2H): un cobro presencial desde cuenta solo se registra si
+  la huella de la previsualización confirmada coincide con la que `registerPayment`
+  recalcula con el préstamo y sus cuotas bloqueados (préstamo, modalidad, importe, fecha
+  operativa, saldo con mora y reparto). Si no, 409 `PAYMENT_INTENT_STALE` sin escritura
+  alguna; nunca se reaplica a otra cuota ni se reintenta solo. Una solicitud con aprobación
+  lleva la huella en la suya y la aprobación la reproduce con el préstamo bloqueado.
+  `POST /payments` la comprueba cuando viene; el débito automático no la usa. La huella la
+  calcula el servidor; el navegador solo la devuelve.
+
+## Débitos automáticos de cuotas desde cuentas (171)
+
+- Un débito automático es una operación de 2F con origen `AUTO_DEBIT` que ejecuta
+  el cobro canónico (`registerPayment`); nunca otro motor, reparto ni contabilidad.
+  Solo cuotas exigibles (nunca abonos a capital); importe calculado por el motor de
+  préstamos en cada intento, nunca guardado como verdad; todo o nada, sin
+  sobregiro, sin superar el límite del mandato y sin cargos por fallar.
+- Solo con un mandato ACTIVO y vigente del mismo cliente, préstamo, cuenta y
+  moneda; la referencia documental del consentimiento es única por empresa y un
+  préstamo tiene a lo sumo un mandato vivo. Cuenta, préstamo, límite y vigencia no
+  se editan: un cambio es un mandato nuevo. Mandatos, ejecuciones e intentos no se
+  borran; historia e intentos son de solo añadir.
+- Quien registra un mandato no lo aprueba ni rechaza; quien lo registró o
+  suspendió no lo reactiva cuando la empresa exige aprobación. Sin excepción OWNER,
+  también en la base.
+- Una obligación `(mandato, vencimiento)` existe una vez y se cobra a lo sumo una
+  vez (índice único de la operación por ejecución); cada salida de un estado
+  abierto es exactamente un intento más, hasta `max_attempts` (1–10). Un fallo
+  nunca produce REC ni MOV; una ejecución revertida no se vuelve a cobrar sola.
+- Orden de bloqueo: ejecución (`SKIP LOCKED`) → mandato (`FOR SHARE`) → préstamo →
+  período contable → cuenta; todo se revalida bajo esos bloqueos.
+- El origen automático lo registra siempre y solo el ejecutor técnico
+  `account_autodebit_executor_171()` (usuario inactivo sin credencial utilizable,
+  membresía inactiva y rol de sistema sin permisos, ocultos en Usuarios y Roles); el
+  canal `AUTO_DEBIT` existe solo en un débito a cuenta. Nadie más lo suplanta.
+- Sin configuración habilitada, llave comercial, autorización regulatoria vigente,
+  producto con débitos automáticos o pasivo configurado no hay ejecuciones nuevas;
+  la historia no se altera.
+- El worker no escribe nada (ni la identidad del ejecutor) hasta confirmar en cada
+  pasada, en `schema_migrations` y en la estructura, que 171 está aplicada; ante un
+  schema anterior o una comprobación fallida o ambigua la pasada termina sin escribir.
+  El preflight 171 exige el ID del ejecutor libre: nada puede crearlo antes.
+
+## Alertas operativas de débitos automáticos (172)
+
+- Una alerta es un registro operativo sobre una ejecución de 171: nunca cobra,
+  reintenta, confirma ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV,
+  mandatos ni ejecuciones. Reconocerla o atenderla solo cambia la alerta.
+- A lo sumo una alerta por ejecución y tipo (`FAILED_DEFINITIVE`, `RETRIES_EXHAUSTED`,
+  `TECHNICAL_REPEATED`, `OVERDUE_UNPROCESSED`); la base solo la acepta si la ejecución
+  está realmente en esa situación y fija categoría, prioridad e intentos. Resultados
+  esperados (cobro, nada que cobrar, mandato inactivo o vencido, préstamo cerrado, un
+  reintento pendiente por fondos) no son incidentes.
+- El barrido corre fuera de la transacción del cobro (al terminar la pasada del worker y
+  en el monitor de alertas, otro ciclo del proceso), después de confirmar 172 en el
+  ledger y la estructura; un fallo del barrido no deshace ni bloquea cobros.
+- Lo atendido por una persona no se regenera. El sistema solo despeja avisos de una
+  condición viva (técnico temprano, atraso) y solo reabre un atraso que él despejó.
+- Toda versión de una alerta deja su evento en una historia de solo añadir; el runtime
+  no borra alertas ni reescribe su historia. Identidad (ejecución, tipo, préstamo,
+  cuenta, sucursal) inmutable.
+- Reconocer o atender exige `accounts.autodebit.manage`, declaración vigente y ningún
+  conflicto con el titular (sin excepción OWNER), también en la base; consultar,
+  `accounts.view`, con sucursal (RLS restrictiva) y cartera asignada. El nombre del
+  titular solo con `clients.view`; el aviso interno no lleva importes.
+- Detectar el atraso exige un observador vivo: si cae el proceso entero, la caída la
+  detecta solo una vigilancia externa.
+
+## Coordinación de bloqueos de Cuentas — corrección 3A-01
+
+- Una transferencia (también su reverso) toma la barrera transaccional exclusiva
+  existente de `ACCOUNT_VOUCHER` antes de bloquear cuentas, siempre ordenadas por UUID.
+- Un pago o abono a capital desde cuenta, manual o automático, conserva el préstamo
+  primero: préstamo → período contable compartido → barrera MOV exclusiva → cuenta.
+  No mover el préstamo después de la cuenta ni invertir este orden en workers.
+- Efectivo e intereses conservan período → reserva MOV con barrera compartida → cuenta.
+  El devengo sin acreditación no emite MOV; no necesita una numeración ficticia.
+- La barrera coordina por tenant/módulo y dura la transacción; tomarla no asigna ni
+  consume un número. Solicitudes, validaciones fallidas y `NOTHING_DUE` no reciben
+  comprobantes anticipados. Asientos, movimientos, numeración y auditoría mantienen
+  su COMMIT/ROLLBACK conjunto.
+- Esperar un bloqueo compatible con este orden es normal; un timeout no demuestra
+  un interbloqueo. No ocultar inversiones con reintentos parciales. Se preservan
+  idempotencia y `PAYMENT_INTENT_STALE` al recalcular con el préstamo bloqueado.
+- [Grafo, alcance y pruebas](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md).
+
+## Intereses de ahorro de cuentas de clientes (173)
+
+- Solo se remunera con condiciones aprobadas del producto (`account_product_interest_terms`):
+  vigencia nunca anterior a hoy de la empresa ni a otra aprobada; quien solicita no decide (sin
+  excepción OWNER, también en la base); inmutables tras decidirse. Tasa 0 ≤ tasa < 100; 0 % es
+  válido. Remunerar exige un tipo con `accrues_interest`, clase regulatoria autorizada y la
+  declaración fiscal con su respaldo; el sistema no calcula retenciones ni afirma un
+  tratamiento fiscal.
+- El cálculo es de la base: saldo contable al cierre de cada día local desde el subledger
+  (retenciones administrativas restadas solo con `LEDGER_LESS_HOLDS`), estado al cierre,
+  mínimo y tasa vigente; interés simple diario con base 365 o 360, bruto exacto y un único
+  redondeo a centavos por tramo mensual. Nunca `Number`, nunca un saldo guardado ni el
+  navegador; la guarda rechaza cualquier importe distinto del recalculado.
+- Estimado, devengado y acreditado son distintos. El gasto se reconoce una vez al devengar
+  (gasto / intereses por pagar); la acreditación solo liquida esa obligación contra el pasivo
+  de depósitos con un movimiento `INTEREST_CREDIT` y su MOV (nunca CJ ni EG). Lo devengado no
+  es disponible hasta acreditarse. La cuenta de intereses por pagar solo la mueven los hechos
+  de intereses.
+- Un tramo se devenga una vez y en orden (UNIQUE por inicio y contigüidad); una acreditación
+  suma exactamente sus devengos y cada devengo pertenece a una sola acreditación. Ningún
+  período se salta: el bloqueado queda pendiente con su motivo y detiene los siguientes de la
+  cuenta. Una operación tardía no corrige lo devengado: la conciliación la informa.
+- Los períodos regulares los registra solo el ejecutor técnico `account_interest_executor_173()`;
+  la liquidación anticipada (hasta ayer, acreditada hoy) la hace una persona con permiso, y una
+  cuenta no se cierra con interés pendiente.
+- Orden de bloqueo: período contable → reserva MOV (solo con importe) → cuenta. El worker no
+  escribe nada (ni la identidad del ejecutor) hasta confirmar 173 en `schema_migrations` y en
+  la estructura.
+- Un reverso lo pide una persona y lo aprueba otra (sin excepción OWNER): asientos inversos de la
+  acreditación y de sus devengos y movimiento compensatorio `reversal_of`, en una transacción. Sin
+  fondos suficientes nace `REVIEW_REQUIRED`, sin dinero ni saldo negativo. Un período revertido no
+  se vuelve a acreditar solo. Devengos, acreditaciones, reversos y comprobantes no se borran; los
+  comprobantes no se modifican.
 
 ## Identidad de cajeros y operaciones CJ/EG (158)
 

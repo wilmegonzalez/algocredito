@@ -23,6 +23,8 @@ const useLocalSocket = ['localhost', '127.0.0.1', '::1']
   .includes(databaseUrl.hostname);
 
 export function poolOptions() {
+  // Harness desechable (deployment/tests/loans-ui-local.test.sh): conexión TCP al clúster temporal.
+  if (process.env['APP_E2E_DATABASE_TCP'] === '1') return { connectionString };
   return useLocalSocket
     ? {
         host: '/tmp',

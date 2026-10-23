@@ -20,7 +20,9 @@ import {
  * restricciones, conflictos de interés y tipos no habilitados. Este servicio
  * solo consulta y prepara comandos; los importes se manejan como texto
  * decimal exacto. Los depósitos (163) llegan por account-deposit.service y los
- * retiros (164) por account-withdrawal.service; no hay ruta de transferencia.
+ * retiros (164) por account-withdrawal.service, las transferencias internas
+ * (169) por account-transfer.service y los pagos de préstamos (170) por el cobro
+ * canónico con account-loan-payment.service; no hay ruta que registre movimientos sueltos.
  */
 
 /** Saldos de una cuenta. Sin `asOf`: actuales; con `asOf`: contable a esa fecha. */
@@ -245,12 +247,19 @@ export async function ledgerReconciliation(req: Request) {
     const configured = reconciliation.lines.some(line => line.status !== 'NOT_CONFIGURED');
     const status = !configured ? 'NOT_RECONCILED'
       : reconciliation.unlinkedDeposits === 0 && reconciliation.unlinkedWithdrawals === 0 && reconciliation.unlinkedReversals === 0
+        && reconciliation.unlinkedTransfers === 0 && reconciliation.unlinkedLoanPayments === 0
         && reconciliation.lines.every(line => line.status === 'RECONCILED')
+        // 173: intereses por pagar frente a lo devengado sin acreditar y acreditaciones completas.
+        && (!reconciliation.interest || (reconciliation.interest.incompletePostings === 0
+          && reconciliation.interest.byCurrency.every(line => line.status === 'RECONCILED')))
         ? 'RECONCILED' : 'DIFFERENCE';
     return { subledger: totals.rows,
       generalLedger: { status: configured ? 'CONFIGURED' : 'NOT_CONFIGURED', liabilityRole: 'CUSTOMER_DEPOSITS_LIABILITY',
         lines: reconciliation.lines },
       unlinkedDeposits: reconciliation.unlinkedDeposits, unlinkedWithdrawals: reconciliation.unlinkedWithdrawals, unlinkedReversals: reconciliation.unlinkedReversals,
+      unlinkedTransfers: reconciliation.unlinkedTransfers,
+      unlinkedLoanPayments: reconciliation.unlinkedLoanPayments,
+      interest: reconciliation.interest,
       status, ...LEDGER_STATE };
   }));
 }

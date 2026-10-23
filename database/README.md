@@ -1660,3 +1660,34 @@ requiere maintenance; runtime no dueño no puede desactivar triggers. Un dueño 
 DDL/superusuario queda fuera de esta garantía. Baseline159 reconstruido desde
 historia, no desde DB de trabajo. [Informe](../deployment/reports/cash159-recertification-2026-10-17.md).
 No se aplicó a la base local persistente ni a producción.
+
+## 172 — alertas operativas de débitos automáticos
+
+`algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql` crea
+`customer_account_autodebit_alerts` (una por ejecución y tipo, guarda de condición,
+identidad inmutable, sin DELETE/TRUNCATE) y `customer_account_autodebit_alert_events`
+(historia de solo añadir, un evento por versión), con FORCE RLS de empresa y RLS
+restrictiva de sucursal en las alertas, y añade `overdue_alert_minutes` (15–1440, por
+defecto 60) a la configuración de débitos automáticos. No toca tablas financieras ni
+inventa alertas históricas. Preflight y verify de solo lectura; baseline v172 desde la
+historia; 171 conservado. `runtime-privileges.sql` retira DELETE/TRUNCATE de las alertas y
+UPDATE/DELETE/TRUNCATE de su historia. Prueba: `deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh`.
+
+## 173 — intereses de ahorro de cuentas de clientes
+
+`algocredito_upgrade_173_customer_accounts_savings_interest.sql` crea las condiciones de
+interés por producto (`account_product_interest_terms`, inmutables tras decidirse, sin
+retroactividad, quien solicita no decide), devengos, acreditaciones, comprobantes MOV de
+intereses, reversos y el registro de pasadas del worker, todos con FORCE RLS de empresa y RLS
+restrictiva de sucursal donde hay cuenta. Funciones de cálculo `customer_account_interest_*_173`
+(invoker, `search_path` fijo) y guardas que recalculan el bruto, exigen contigüidad y suma
+exacta, el ejecutor técnico en los períodos regulares y el cierre sin interés pendiente
+(`ACCOUNT_INTEREST_PENDING`). Amplía con el mismo nombre y todos sus valores previos las
+restricciones y guardas contables y de pasivo (operaciones `ACCOUNT_INTEREST_ACCRUAL` y
+`ACCOUNT_INTEREST_CREDIT`, roles `CUSTOMER_SAVINGS_INTEREST_EXPENSE` y
+`CUSTOMER_SAVINGS_INTEREST_PAYABLE`, origen de pasivo y unicidad MOV) y habilita
+`INTEREST_CREDIT`. No crea cuentas contables ni condiciones: sin roles ni condiciones aprobadas
+no hay intereses. Preflight y verify de solo lectura; baseline v173 desde la historia; 172
+conservado. `runtime-privileges.sql` retira DELETE/TRUNCATE de las tablas nuevas y
+UPDATE/DELETE/TRUNCATE de los comprobantes. Prueba:
+`deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh`.

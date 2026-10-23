@@ -46,7 +46,9 @@ describe('PaymentsPage · registrar pago', () => {
     loanId: 'loan-1', loanNumber: 'PR-000123', clientName: 'Juan Pérez', currency: 'DOP', operationalDate: '2026-09-18',
     amount: 4000, paymentType: 'INSTALLMENT', allocation: { capital: 2500, interest: 1500, lateFee: 0, charges: 0, other: 0 },
     balanceBefore: 12000, balanceAfter: 8000, balanceAfterFinal: true, installmentsSettled: 1, installmentsTouched: 1,
-    overdueInstallmentsAfter: 0, nextPaymentDate: '2026-10-18', nextPaymentAmount: 4000, reschedules: false, blockers: []
+    overdueInstallmentsAfter: 0, nextPaymentDate: '2026-10-18', nextPaymentAmount: 4000, reschedules: false, blockers: [],
+    // Cierre 2H: la previsualización del servidor trae la huella de la intención que se confirma.
+    intentToken: 'a'.repeat(64), intentTargets: [{ installmentNumber: 1, amount: '4000.00', newStatus: 'PAID' }]
   };
   const eligibleCash = {
     items: [{ id: 's1', cashRegisterId: 'r1', cashRegisterName: 'Caja 02', branchId: 'b1', branchName: 'Sucursal Principal', currency: 'DOP', operationalDate: '2026-09-18', status: 'OPEN' }],
@@ -87,7 +89,9 @@ describe('PaymentsPage · registrar pago', () => {
           provide: PaymentsApiService,
           useValue: {
             payments: (...args: unknown[]) => listPayments(...args),
-            previewPayment: () => of(preview),
+            // El servidor resume el importe pedido; la huella acompaña ese resumen (cierre 2H).
+            previewPayment: (body: { loanId: string; amount: number; paymentType: 'INSTALLMENT' | 'PRINCIPAL' }) =>
+              of({ ...preview, loanId: body.loanId, amount: body.amount, paymentType: body.paymentType }),
             dueContext: () => of(dueContext),
             createPayment: (body: Record<string, unknown>) => createPayment(body),
             paymentReceipt: () => of({ receiptNumber: 'REC-000425', amount: 4000, currency: 'DOP' }),
@@ -134,6 +138,34 @@ describe('PaymentsPage · registrar pago', () => {
   }
 
   const host = (fixture: ComponentFixture<PaymentsPage>) => fixture.nativeElement as HTMLElement;
+
+  // 2H-09: al salir de Pagos, las consultas en vuelo se cancelan sin registrar un error; si una consulta de
+  // préstamos falla de verdad, la pantalla lo dice en lugar de dejar un error sin manejar en la consola.
+  it('2H-09: una búsqueda de préstamos que falla se informa y no deja un error sin manejar', fakeAsync(async () => {
+    const fixture = await mount({});
+    const loansApi = TestBed.inject(LoansApiService) as unknown as { loans: unknown };
+    loansApi.loans = () => throwError(() => new HttpErrorResponse({ status: 0, error: { code: 'OPERATION_UNCERTAIN', message: 'Sin respuesta.' } }));
+    fixture.componentInstance.loadLoans('pr-000123');
+    flush();
+    expect(toast.error).toHaveBeenCalled();
+  }));
+
+  it('2H-09: salir de Pagos cancela las consultas de la lista en vuelo', async () => {
+    const fixture = await mount({});
+    const pending = new Subject<never>();
+    listPayments.and.returnValue(pending);
+    const loansPending = new Subject<never>();
+    const loansApi = TestBed.inject(LoansApiService) as unknown as { loans: unknown };
+    loansApi.loans = () => loansPending;
+    fixture.componentInstance.load();
+    fixture.componentInstance.loadLoans('pr');
+    expect(pending.observed).toBeTrue();
+    expect(loansPending.observed).toBeTrue();
+    fixture.destroy();
+    expect(pending.observed).toBeFalse();
+    expect(loansPending.observed).toBeFalse();
+  });
+
   const text = (fixture: ComponentFixture<PaymentsPage>) => host(fixture).textContent ?? '';
 
   /** Elegir el préstamo y teclear el monto, como lo hace el cajero. */
@@ -217,6 +249,7 @@ describe('PaymentsPage · registrar pago', () => {
     expect(body['cashSessionId']).toBe('s1');
     expect(body['amount']).toBe(4000);
     expect(typeof body['idempotencyKey']).toBe('string');
+    expect(body['expectedIntent']).toBe('a'.repeat(64), 'el cobro viaja con la huella del resumen que se confirmó');
 
     // Resultado con siguiente acción.
     const content = text(fixture);
@@ -342,12 +375,15 @@ describe('PaymentsPage · registrar pago', () => {
     }))));
     submit(fixture);
     expect(text(fixture)).toContain('Este préstamo no admite pagos en su estado actual.');
+    // Tras un 409 se vuelven a pedir los importes: la siguiente confirmación espera el resumen nuevo (cierre 2H).
+    tick(400);
 
     createPayment.and.returnValue(throwError(() => presentHttpError(new HttpErrorResponse({
       status: 400, error: { code: 'INVALID_AMOUNT', message: 'El pago supera el saldo pendiente de 12000.00.' }
     }))));
     submit(fixture);
     expect(text(fixture)).toContain('El pago supera el saldo pendiente de 12000.00.');
+    tick(400);
 
     // Un error de validación por campo se traduce a qué hacer, no a «Required».
     createPayment.and.returnValue(throwError(() => new HttpErrorResponse({

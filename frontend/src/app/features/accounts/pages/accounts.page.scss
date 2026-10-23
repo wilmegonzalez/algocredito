@@ -1,6 +1,6 @@
 
 :host { display: block; }
-.money-notice lucide-icon, .hint lucide-icon { flex: 0 0 auto; margin-top: 1px; }
+.hint lucide-icon { flex: 0 0 auto; margin-top: 1px; }
 .accounts-tabs { margin-bottom: 18px; }
 .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: var(--bg-warning-subtle); color: var(--text-warning-strong); font-size: 10px; }
 /*
@@ -53,3 +53,4 @@
   .accounts-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; flex-basis: 100%; margin-left: 0; }
   .accounts-filters input { grid-column: 1 / -1; }
 }
+.data-table td.actions { display: flex; flex-wrap: wrap; gap: 6px; }

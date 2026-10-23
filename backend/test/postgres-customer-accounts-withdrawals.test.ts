@@ -1,3 +1,4 @@
+import { expiredAccountSubscription } from './helpers/expired-account-subscription.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -511,10 +512,11 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
   });
 
   await t.test('18 sin licencia comercial no hay retiro', async () => {
+    const restoreSubscription=await expiredAccountSubscription((text,values)=>sql(f,text,values),f.tenantId);
     clearSimulation(f.tenantId);
     try {
       await rejects(withdraw(main.id, wbody(main.clientId, '100.00', [['100.00', 1]])), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
-    } finally { await simulate(f); }
+    } finally { await restoreSubscription(); await simulate(f); }
   });
 
   await t.test('límites del producto: máximo por operación y diario', async () => {
@@ -665,7 +667,7 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
     assert.equal(result.status, 'RECONCILED');
     assert.equal(result.unlinkedDeposits, 0);
     assert.equal(result.unlinkedWithdrawals, 0);
-    assert.equal(result.monetaryOperations, 'CASH_DEPOSITS_AND_WITHDRAWALS');
+    assert.equal(result.monetaryOperations, 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS');
     const dop = result.generalLedger.lines.find((line: any) => line.currency === 'DOP');
     assert.equal(dop.difference, '0.00');
     const totals = (await sql(f, `SELECT ledger::text FROM customer_account_subledger_totals_162($1) WHERE currency='DOP'`, [f.tenantId])).rows[0];
@@ -730,7 +732,8 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
     } finally { client.release(); }
     const types = (await pool.query(`SELECT string_agg(code||':'||status, ',' ORDER BY code) AS s FROM account_movement_types
       WHERE code NOT LIKE 'TEST\\_%'`)).rows[0].s;
-    assert.equal(types, 'CASH_DEPOSIT:ENABLED,CASH_WITHDRAWAL:ENABLED,FEE_DEBIT:RESERVED,INTEREST_CREDIT:RESERVED,TRANSFER_IN:RESERVED,TRANSFER_OUT:RESERVED');
+    // 169 habilita las transferencias internas, 170 los pagos de préstamos y 173 los intereses; las comisiones siguen reservadas.
+    assert.equal(types, 'CASH_DEPOSIT:ENABLED,CASH_WITHDRAWAL:ENABLED,FEE_DEBIT:RESERVED,INTEREST_CREDIT:ENABLED,LOAN_PAYMENT:ENABLED,LOAN_PRINCIPAL_PAYMENT:ENABLED,TRANSFER_IN:ENABLED,TRANSFER_OUT:ENABLED');
   });
 
   await t.test('contexto y bandeja: saldos del servidor, política, jornadas con billetes y solicitudes vigentes', async () => {

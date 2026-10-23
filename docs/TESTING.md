@@ -1,5 +1,398 @@
 # Testing — validación proporcional
 
+## Cuentas: derecho incluido y cupo (2026-10-23)
+
+Ejecutar postgres-complete.test.sh, cuentas Chromium/WebKit, backend test:build/build/architecture, frontend verify:full, deployment-contract.test.sh y upgrade-172-173-customer-accounts-savings-interest.test.sh en bases desechables. Pruebas comerciales deben usar expiración real, no asumir que retirar un simulador elimina una licencia adicional. Conservar aserciones financieras. Resultado local: PostgreSQL1359 PASS/0 FAIL/0 SKIP; backend1086 PASS/214 SKIP; frontend1473 PASS; Chromium3/WebKit1; contratos/compatibilidad/builds PASS. Evidencia en el contrato de capacidad.
+
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md).
+
+## Corrección 3A-01: bloqueos financieros (2026-10-23)
+
+[Mapa y resultados](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md).
+El runner canónico prepara PostgreSQL desechable, roles y schema vigente; no carga
+la conexión persistente. Ejecuta los archivos PostgreSQL en serie para que los
+fixtures con DDL no compitan durante la preparación/limpieza. La concurrencia
+monetaria se controla **dentro** de cada caso, con conexiones independientes.
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+bash deployment/tests/loans-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+# backend/: npm run test:build; npm run build; npm run test:architecture
+# frontend/: npm run verify:full
+```
+
+Dos suites ampliadas: `postgres-customer-accounts-savings-interest.test.ts` y
+`postgres-customer-accounts-autodebit.test.ts`; helper `financial-lock-barrier.ts`.
+Veinte casos nuevos: diez pares en ambos órdenes de llegada. Exigir un bloqueo
+real adquirido o espera confirmada por `pg_blocking_pids`, nunca asumir 40P01
+por un timeout. El baseline anterior produjo 40P01 bajo la barrera retiro/MOV ↔
+transferencia/cuenta. GREEN conserva saldos exactos, destino, una allocation,
+conciliación y PAYMENT_INTENT_STALE cuando el cobro automático cambia el reparto.
+Se devenga el mes por el servicio real antes de las barreras de CREDIT; las
+guardas están activas durante las operaciones financieras.
+
+Focal: 54 PASS/0 FAIL/0 SKIP. Backend1086 PASS/0 FAIL/214 SKIP (PG se ejecuta aparte),
+frontend verify:full1472 SUCCESS y build; Cuentas Chromium3/WebKit1, Préstamos36
+por motor. PostgreSQL completo1358 PASS/0 FAIL/0 SKIP, Financial E2E y P0 incluidos; integral
+2H+3A Chromium2/WebKit1 PASS;33 baselines140–172→173, negativos, matriz, instalación
+limpia, upgrade oficial172→173 y contratos de despliegue PASS. Render Nginx SKIP
+(Jinja2 ausente incluso en el entorno temporal anterior). Producción, upgrade de
+persistente172 y readiness persistente NOT RUN por alcance. El fallo antiguo de
+employee-form-dialog no se reprodujo. Informe3A-01 contiene logs, límites y GO local.
+
+## Cuentas — fase3A intereses de ahorro / schema173 (2026-10-23)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh
+NUMBERING_HISTORY_SOURCE=172 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-integration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-integration-ui-local.test.sh
+```
+
+`postgres-customer-accounts-savings-interest.test.ts` (16+raíz): condiciones (otra persona
+decide, OWNER incluido; sin retroactividad; replay y conflicto de clave; inmutables), cálculo
+exacto contra un esperado independiente en centavos (saldo al cierre, mismo día, mínimo,
+retenciones administrativas, suspensión con pausa, cambio de tasa a mitad de mes, redondeo
+único), base 360, bisiesto, cambio de año y zona de la empresa, worker con MOV sin Caja ni
+CJ/EG y conciliación, idempotencia (otra pasada, dos workers, reinicio), fallo inducido a mitad
+de la acreditación con ROLLBACK, concurrencia con retiro, transferencia, reverso, pago de
+préstamo desde cuenta, cierre y cambio de tasa, reversos (aprobación, asientos inversos,
+compensación, MOV, `REVIEW_REQUIRED` sin fondos), cierre y liquidación anticipada, cuenta
+suspendida, sin remuneración y 0 %, seguridad (inmutabilidad, RLS, permisos, ejecutor oculto,
+declaración), licencia y autorización regulatoria, período contable cerrado, schema y consulta
+diaria. **Historia**: activaciones, vigencias, movimientos, retenciones y estados pasados se
+preparan solo en la base desechable con las guardas deshabilitadas dentro de la transacción de
+la preparación; devengo, acreditación y reversos corren después con las guardas activas.
+RED sobre172: falla al preparar (`ACCOUNTING_ROLE_ACCOUNT_CLASS_MISMATCH`, roles de 173
+inexistentes). `account-interest.test.ts` (5): esquemas, regla fiscal, calendario, tramos y
+dinero exacto. Harness 172→173 con `test/helpers/interest-schema-guard-runtime.ts`: código 173
+sobre 172 no escribe (próximo xid sin avanzar, sin ejecutor, un aviso); migrador oficial con el
+proceso vivo y reanudación; runtime no dueño en 173. RED con la guarda retirada en una copia
+aislada: el worker crea el ejecutor sobre 172. Las suites de 162 (subledger) y 164 (retiros)
+pasan a esperar `INTEREST_CREDIT` habilitado y la suya rechaza ese movimiento fuera de su
+período liquidado. Frontend: `account-interest.spec.ts` (11). E2E integral: la semilla prepara
+dos meses de historia de una cuenta remunerada con la conexión administrativa del clúster
+desechable (`ACCOUNTS_E2E_ADMIN_DATABASE_URL`, solo con `ACCOUNTS_INTEGRATION_UI_E2E=1`) y el
+worker real acredita; la UI muestra tasa, acreditado e historia, reimprime e imprime el MOV, el
+propietario no decide sus condiciones y otra persona las aprueba.
+
+Resultados: PostgreSQL1338/1338 0 FAIL/0 SKIP; backend1086 PASS/214 SKIP, tipos, build y
+arquitectura5 PASS; frontend `verify:full`1472 SUCCESS con build; E2E Cuentas Chromium3/WebKit1,
+integral Chromium2/WebKit1, Préstamos Chromium36/WebKit36, fundación3/1, Numeraciones3/1;
+upgrade172→173, 33 baselines140–172→173, historias153/156–172, upgrades158→159…171→172,
+instalación limpia/vacía, matriz, backup/restore, roles, contratos PASS; catálogo y evidencia
+v173 publicados tras ejecutar. Corridas FAIL conservadas en el
+[informe](../deployment/reports/accounts-phase3a-savings-interest-2026-10-23.md#corridas-fail-conservadas).
+
+## Cuentas — estabilización final de interfaz: 2H-04/08/09 (2026-10-22)
+
+```bash
+cd frontend && npm run verify:full
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+bash deployment/tests/accounts-integration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-integration-ui-local.test.sh
+bash deployment/tests/loans-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+bash deployment/tests/ui-foundation-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/ui-foundation-local.test.sh
+```
+
+Specs: `accounts.spec.ts` (sin aviso extenso ni de licencia con el módulo habilitado; habilitación
+pendiente y suscripción no confirmada sin «plan contratado»; restricción regulatoria aparte),
+`account-deposit.spec.ts` (2H-04: sin respuesta queda en la confirmación con la misma clave,
+cerrar/abrir recupera el mismo depósito; error del servidor vuelve a editar), `payments.page.spec.ts`
+y `account-menu.component.spec.ts` (2H-09: RED error HTTP sin manejar y consultas vivas al salir;
+GREEN aviso en el menú, reintento al abrir, cancelación al destruir). E2E Cuentas: la barra
+superior y el menú de cuenta caben en la ficha del préstamo (desktop también a 1280 y 1024 px,
+`.app-frame` recorta, por eso se mide cada elemento) y `/cuentas` no muestra el aviso extenso.
+E2E integral: el depósito perdido muestra «protegido contra duplicados» y «Comprobar y reintentar».
+`responsive.e2e.ts`: con un error, el mensaje dice qué peticiones abortó el navegador y la URL del
+`HttpErrorResponse` (guardada en `localStorage` por un script de prueba, porque WebKit lo registra
+al descargar el documento); la aserción no cambia.
+
+Resultados: `verify:full`1461 SUCCESS con build; Cuentas Chromium3/WebKit1; integral Chromium2/
+WebKit1; Préstamos Chromium36 ×2 y WebKit6/6 tras corregir (antes 4 FAIL en 10, «ERROR pr» =
+`0 /api/auth/organizations`); fundación visual Chromium3/WebKit1; backend1081 PASS/213 SKIP,
+build y arquitectura5 PASS; `git diff --check` PASS. FAIL conservados en el informe §17.
+PostgreSQL no se repitió (sin cambios de contrato).
+
+## Cuentas — cierre2H-03: alertas de débitos automáticos / schema172 (2026-10-22)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh
+NUMBERING_HISTORY_SOURCE=171 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-integration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-integration-ui-local.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-autodebit-alerts.test.ts` (13+raíz) con worker y barrido reales:
+fondos insuficientes (sin incidente hasta agotar reintentos), límite, técnico reiterado y
+corregido, resultados esperados sin alertas, atraso con margen (levantar, fuera de ventana,
+despejar, reabrir, no regenerar lo atendido), dos barridos y dos workers, reconocer/atender sin
+efecto monetario (huella antes/después), permisos/conflicto/cartera/sucursal/empresa, avisos,
+guardas de la base y rol runtime no dueño. Préstamos con gestor: la guarda de elegibilidad del
+oficial se deshabilita solo dentro de la transacción desechable. RED sobre171: falla al preparar
+(sin `overdue_alert_minutes`). Harness171→172 (`test/helpers/autodebit-alerts-schema-guard-runtime.ts`):
+código172 sobre171 sigue cobrando sin tocar alertas; migrador oficial con el proceso vivo y
+barrido después; runtime no dueño en172. Unitarias `account-autodebit-alerts.test.ts` (5).
+Frontend `account-autodebit-alerts.spec.ts` (7). E2E integral: semilla con titular sin fondos y
+`runAutoDebits` real (`maxAttempts` 1), bandeja, detalle, atender y vista Atendidas sin
+peticiones de cobro (la previsualización de Pagos queda fuera de esa vigilancia). El E2E de
+Cuentas reserva 90 peticiones en el tramo 165/166 (dos recargas; `/cuentas` lee el contador de
+alertas); no se elevan límites.
+
+Resultados: PostgreSQL1321/1321 0 FAIL/0 SKIP; backend1081 PASS/213 SKIP, tipos, build y
+arquitectura5 PASS; frontend `verify:full`1452 SUCCESS con build; E2E integral Chromium2/WebKit1,
+Cuentas Chromium3/WebKit1 (corridas FAIL previas: sintaxis del spec, preview tardío en WebKit,
+429 en tablet; detalle en el informe §16.7). Batería de migraciones en raíz candidata y
+repetición en el repositorio real PASS; `git diff --check` PASS.
+[Informe §16](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#16-cierre-de-2h-03-alertas-operativas-de-débitos-automáticos-2026-10-22) ·
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v172.json).
+
+## Cuentas — cierre2H: intención confirmada (2H-01) y aviso de mandato (2H-02) (2026-10-22)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/accounts-integration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-integration-ui-local.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+bash deployment/tests/loans-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+```
+
+Suite `postgres-customer-accounts-integration.test.ts`, bloque «Cierre 2H» (orden fijo, sin
+depender de la carrera): revisión → worker cobra → confirmación con lo revisado (409, nada
+escrito, reintento 409, cuota 2 intacta), anticipo confirmado, manual antes del worker,
+revocación, dos cajeros a la vez, anulación, parcial, abono a capital, condonación de mora,
+cambio de día con `postgres-test-clock` (subprueba propia), solicitud con aprobación (409 al
+aprobar, PENDIENTE con reserva, rechazo y nueva solicitud) y sin intención. La regresión de
+préstamos sin Cuentas cobra con intención y repite la misma (409). La carrera real pago manual
++ dos workers exige una sola allocation en la cuota 1. Las suites 2F/2G obtienen la intención de
+la previsualización (`fromAccount` la fija una vez en el cuerpo para que un reintento reenvíe lo
+mismo); sin relajar aserciones. Unitarias: `payment-intent.test.ts` (4) y
+`account-loan-payment.test.ts` (esquema y huella). **RED**: la misma suite contra una copia del
+backend con la guarda retirada (`registerPayment` y aprobación) — el pago confirmado para la
+cuota 1 se ejecutó como adelanto de la cuota 2 y la regresión sin Cuentas cobró la cuota
+siguiente; GREEN 14/14 en cuatro corridas.
+
+Frontend: `payment-funding-source.spec.ts` (resumen vigente obligatorio, 409 con «qué cambió»
+sin reenvío, aviso del mandato), `account-funding.spec.ts` y `payments.page.spec.ts` (la huella
+viaja en el cobro; el simulacro de previsualización devuelve el importe pedido; tras un 409 se
+espera el resumen nuevo). E2E: esperan la respuesta de la previsualización del importe antes de
+confirmar; el integral 2H altera solo la huella en tránsito para provocar el 409 real del
+servidor y verifica el aviso del mandato sembrado (el servidor E2E no ejecuta workers).
+
+Resultados: PostgreSQL1307/1307 0 FAIL/0 SKIP; backend1076 PASS/212 SKIP, tipos, build y
+arquitectura5 PASS; frontend `verify:full`1445 SUCCESS con build; Pagos/Cuentas152/152; E2E
+Cuentas Chromium3/WebKit1, integral 2H Chromium2/WebKit1, Préstamos Chromium36 y WebKit: una
+corrida 24 PASS/1 FAIL/11 no ejecutadas («no hubo errores de consola», respuesta HTTP abortada
+al navegar, hallazgo 2H-09) y dos repeticiones sin cambios 36/36; deployment-contract (Jinja2
+en venv temporal) y `git diff --check` PASS. Sin migración: batería de migraciones no aplica.
+[Informe §15](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#15-cierre-de-2h-01-y-2h-02-2026-10-22).
+
+## Cuentas — fase2H validación integral (2026-10-22)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/accounts-integration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-integration-ui-local.test.sh
+bash deployment/tests/loans-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-integration.test.ts` (11+raíz): una institución sintética
+recorre apertura, depósito con aprobación, retiro con reserva y reverso, transferencia con
+aprobación y reverso, cuota y abono a capital con la cuenta y su anulación, débito
+automático (fondos insuficientes, reintentos, suspensión, revocación) y estado de cuenta;
+regresión de préstamos sin Cuentas (cliente sin cuenta y empresa sin el módulo);
+seguridad (OWNER, conflicto auditado, otra empresa, otra sucursal, FORCE RLS);
+concurrencia en el mundo integrado; revisión del worker. `reconcileAll` concilia tras cada
+paso: saldo/retenido/disponible contra lo esperado, subledger↔pasivo del mayor, partida
+doble, Caja física↔contable, allocations y cuotas, MOV únicos. La carrera pago manual ×
+débito automático (hallazgo 2H-01) se valida como invariante (ninguna cuota cobrada dos
+veces) y se imprime `HALLAZGOS 2H` cuando ocurre; tres corridas seguidas sin fallos.
+`customer-accounts-rbac-matrix.test.ts` (3): rutas leídas del router; sin permisos todas
+salvo `/me/*` dan 403; 35 combinaciones de perfiles.
+
+E2E integral 2H (proceso propio, compilación de producción, semilla gateada con
+`ACCOUNTS_INTEGRATION_UI_E2E=1`): respuesta de depósito perdida y reintento idempotente,
+recarga de sesión, abono a capital con la cuenta y anulación, retiro desde el umbral con
+aprobación y entrega, cliente sin cuenta, usuario sin permisos; escritorio/tablet Chromium,
+tablet WebKit. `loans-ui-local` ejecuta la suite E2E de Préstamos por defecto
+(acceso, recibo, pantallas a 375/1280 px) contra el harness desechable con
+`APP_E2E_DATABASE_TCP=1`; nunca `localhost:3000`. Son pruebas automatizadas; no hubo
+verificación visual manual.
+
+Resultados: PostgreSQL1305/1305 0 FAIL/0 SKIP; backend1072 PASS/212 SKIP, tipos, build y
+arquitectura5 PASS; frontend `verify:full`1442 SUCCESS con build; E2E Cuentas
+Chromium3/WebKit1, integral 2H Chromium2/WebKit1 (dos corridas Chromium), Préstamos
+Chromium36/WebKit36, Numeraciones3/1; upgrade170→171, baseline-compatibility,
+upgrade-001-current, base vacía, instalación limpia, matriz, backup/restore runtime, unit
+de compatibilidad y deployment-contract (Jinja2 en venv temporal, sin omisiones) PASS.
+Corridas FAIL previas (expectativas de la suite nueva, botones y presupuesto de la API en el
+E2E 2H, cuerpo de respuesta descartado por Chromium, selectores obsoletos y desbordamiento
+real de `app-loan-documents` en Préstamos) documentadas en el
+[informe](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md).
+
+## Cuentas — fase2G débitos automáticos / schema171 (2026-10-21)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-170-171-customer-accounts-autodebit.test.sh
+NUMBERING_HISTORY_SOURCE=170 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+ACCOUNTS_E2E_SCREENSHOTS=<dir> bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-autodebit.test.ts` (16+raíz): registro presencial y
+aprobación independiente (OWNER incluido), consentimiento, cuentas/préstamos/empresa
+ajenos, cobro al vencer (REC, MOV, pasivo, sin Caja/CJ/EG, ejecutor técnico inactivo
+y oculto), cuota pagada/parcial/abono/liquidado, fondos insuficientes con reintentos
+limitados, límite, retención, restricción, dos workers y caída, concurrencia con pago
+manual/retiro/transferencia/revocación, fallos inducidos con ROLLBACK, reverso
+canónico, licencia/autorización regulatoria, zona horaria/ventana/vencimiento/vigencia,
+ciclo de vida, permisos y cartera asignada, guardas, RLS, regresión sin débitos.
+**Reloj**: el helper de pruebas solo reescribe `CURRENT_TIMESTAMP` del cliente; la
+zona de cada empresa se elige para que su hora local sea ~12:00, `asOf` del runner
+controla planificación/ventana/reintentos y el vencimiento se simula en la base
+desechable (guarda deshabilitada dentro de la transacción de la prueba). RED sobre170:
+falla al preparar (sin `loan_autodebit_enabled`). `account-autodebit.test.ts` (5):
+fines de semana, ventana, reintentos, consentimiento y configuración.
+Frontend: `account-autodebit.spec.ts` (8). E2E Cuentas: además de 160–170, habilitar la
+configuración, registrar en la ficha del préstamo una autorización archivada, aprobarla
+otra persona desde la bandeja y verla activa en la cuenta; la comprobación de ancho se
+limita a la sección 2G y registra lo que desborda fuera de ella. Respuestas: cuerpo
+leído al llegar. `upgrade-numbering-current` repite SQL hasta171 y verifica con
+verify171 (D-007).
+
+Resultados: PostgreSQL1293/1293 0 FAIL/0 SKIP (tras publicar el catálogo); backend
+1067 PASS/211 SKIP, build y arquitectura5 PASS; frontend `verify:full`1442 PASS con
+build; E2E Cuentas Chromium3/WebKit1 y Numeraciones Chromium3/WebKit1 PASS (corridas
+previas FAIL documentadas en el informe). Upgrade170→171 1 RED+3 PASS; baselines
+140–170→171 (31), historias153/156–170 (16), upgrades158→159…169→170 (12),
+upgrade-001-current, base vacía, instalación limpia, matriz, backup/restore runtime,
+roles contables, clean-install-backup, unit de compatibilidad y deployment-contract
+PASS; catálogo y evidencia v171 publicados y contratos dependientes repetidos PASS.
+[Informe](../deployment/reports/accounts-phase2g-autodebit-2026-10-21.md) ·
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v171.json).
+
+Guarda de schema del worker (2026-10-22): `upgrade-170-171-customer-accounts-autodebit.test.sh`
+ejecuta además `test/helpers/autodebit-schema-guard-runtime.ts`. Fase TRANSITION (dueño
+sobre la base 170, autovacuum apagado en ese clúster): tres pasadas de `runAutoDebits` y
+una de `processAutoDebits` sin escrituras (el próximo xid no avanza), sin usuario técnico
+ni tablas 171, sin `console.error` y un solo aviso; el migrador oficial actualiza la misma
+base con el proceso vivo y el worker reanuda (crea solo el ejecutor inactivo, un aviso de
+reanudación). Fase RUNTIME: el rol runtime no dueño inicializa el worker en 171 sin
+errores ni avisos. RED con la guarda retirada: el worker crea `svc-autodebito-171` sobre
+170. `account-autodebit.test.ts` añade clasificación del schema y limitación de avisos
+(7/7). Resultados: harness PASS, backend1069 PASS/211 SKIP, build y arquitectura5 PASS,
+PostgreSQL completo1293/1293 0 FAIL/0 SKIP; frontend no cambió.
+[Aplicación local](../deployment/reports/local-schema171-applied-2026-10-22.md).
+
+## Cuentas — fase2F pagos de préstamos desde cuentas / schema170 (2026-10-21)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-169-170-customer-accounts-loan-payments.test.sh
+NUMBERING_HISTORY_SOURCE=169 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+ACCOUNTS_E2E_SCREENSHOTS=<dir> bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-loan-payments.test.ts` (22+raíz, los 35 escenarios):
+cuota y abono a capital desde cuenta con el mismo resultado que el cobro canónico,
+reparto con interés, cliente sin cuentas y sin módulo, varias cuentas/préstamos,
+cuenta ajena/otra empresa, fondos/retención/reserva/estado, préstamo no apto y
+producto sin política, llave comercial y autorización regulatoria, autorización
+presencial no reutilizable, permisos/declaración/conflicto (también OWNER), doble
+clic y reintento, 10,000 con dos de 7,000, fallos inducidos con ROLLBACK completo,
+REC y MOV sin CJ/EG, anulación canónica que revierte préstamo y cuenta, conciliación
+y estados de cuenta, período cerrado, aprobación independiente y vencimiento,
+escrituras directas y RLS, préstamos sin referencia a cuentas. RED sobre169: falla
+al preparar (sin `loan_payments_enabled`). `account-loan-payment.test.ts` (5): un
+solo motor, operación/control contable y recibo con cuenta debitada.
+Frontend: `account-funding.spec.ts` y `payment-funding-source.spec.ts` (selector,
+autorización, envío a Cuentas sin método ni Caja, clave estable, REC y MOV).
+E2E Cuentas: además de 160–169, pago de una cuota con la cuenta desde Pagos (REC
+con «Cuenta debitada» comprobado en `receipt.html`, MOV reimpreso e impreso); el
+préstamo lo desembolsa la semilla con el servicio real. `upgrade-numbering-current`
+repite SQL hasta170 y verifica con verify170 (D-007).
+
+Resultados: PostgreSQL1276/1276 0 FAIL/0 SKIP (P0-1…P0-4, Financial E2E); backend
+1062 PASS/210 SKIP, build y arquitectura5 PASS; frontend `verify:full`1434 PASS con
+build; E2E Cuentas Chromium3/WebKit1 y Numeraciones Chromium3/WebKit1 PASS (primera
+corrida WebKit FAIL al leer el iframe `blob:` del recibo y una Chromium tablet FAIL
+por cuerpo de respuesta leído tarde; corregidos en el spec, repetición PASS).
+Upgrade169→170 1 RED+3 PASS; baselines140–169→170 (30), historias153/156–169 (15),
+upgrades158→159…168→169, upgrade-001-current, base vacía, instalación limpia, matriz,
+backup/restore runtime, roles contables, clean-install-backup, unit de
+compatibilidad y deployment-contract PASS; catálogo y evidencia v170 publicados y
+contratos dependientes repetidos PASS.
+[Informe](../deployment/reports/accounts-phase2f-loan-payments-2026-10-21.md) ·
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v170.json).
+
+## Cuentas — fase2E transferencias / schema169 (2026-10-21)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh
+NUMBERING_HISTORY_SOURCE=168 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+ACCOUNTS_E2E_SCREENSHOTS=<dir> bash deployment/tests/accounts-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-ui-local.test.sh
+```
+
+`postgres-customer-accounts-transfers.test.ts` (21+raíz): mismo cliente y clientes
+distintos, otra empresa 404, fondos/destino/producto, 10,000 con dos de 7,000,
+cruzadas A↔B, doble clic y reintento, umbral con reserva y aprobación independiente,
+rechazo/cancelación/vencimiento, límites, permisos, fallos inducidos con ROLLBACK,
+sin pasivo, llave comercial y autorización, conflicto, escrituras directas, reverso,
+incidencia sin fondos, vencimiento de reverso, estados de cuenta, otra sucursal, RLS.
+
+E2E Cuentas: además de 160–168, transferencia inmediata, transferencia desde el umbral
+aprobada por otra persona, reverso aprobado por otra persona, reimpresión e impresión
+(`window.print` sustituido solo en la prueba). **Límites compartidos**: el general
+(300/min) y el de autenticación (20 por 15 min, `/auth/refresh` incluido) son por
+dirección y los proyectos comparten 127.0.0.1. Cada `goto`/`reload` consume un
+refresh: el recorrido tiene tope `REFRESH_BUDGET = 6` (falla con mensaje si se
+excede); el resto navega por la SPA (`reopenAccount`). Cada proyecto corre en otro
+proceso de Playwright: el presupuesto general se consulta al servidor al empezar
+(`probeBudget`) y el rastreador ignora `/api/auth/*`. No elevar límites.
+RED 2026-10-21: 9 refresh por proyecto y 429 en móvil; tras corregirlo, 429 del
+límite general al empezar el móvil (`remaining=Infinity` por proceso). GREEN: 6
+refresh por proyecto.
+
+Resultados finales: PostgreSQL1253/1253 0 FAIL/0 SKIP (repetido tras publicar el
+catálogo); backend1057 PASS/209 SKIP, build y arquitectura5 PASS; frontend
+`verify:full`1422 PASS con build production; E2E Cuentas Chromium3/WebKit1,
+Numeraciones Chromium3/WebKit1. Upgrade168→169 1 RED+3 PASS; baselines140–168→169
+(29), historias153/156–168 (14; la primera corrida de153 y156–160 falló porque el
+harness repetía verify167 sobre169, D-007, corregido y repetido), upgrades158→159…
+167→168, upgrade-001-current, base vacía, instalación limpia, matriz, backup/restore
+runtime, roles contables, clean-install-backup, unit de compatibilidad y
+deployment-contract PASS. Catálogo y evidencia v169 publicados después; contratos
+dependientes repetidos PASS.
+[Informe](../deployment/reports/accounts-phase2e-transfers-2026-10-20.md) ·
+[Evidencia](../deployment/reports/baseline-compatibility-evidence-v169.json).
+
 ## Empleados — spec del formulario y salario obligatorio (2026-10-20)
 
 ```bash

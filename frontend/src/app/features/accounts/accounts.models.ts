@@ -1,19 +1,23 @@
 /**
- * Cuentas de Clientes (schemas 160–164): contrato del backend.
+ * Cuentas de Clientes (schemas 160–170): contrato del backend.
  *
- * Los saldos los deriva el servidor del subledger. Desde 164 las operaciones
- * monetarias son el depósito y el retiro en efectivo integrados con Caja y
- * Contabilidad (`monetaryOperations: 'CASH_DEPOSITS_AND_WITHDRAWALS'`). La
- * pantalla no calcula ni edita saldos; los importes viajan como texto exacto.
+ * Los saldos los deriva el servidor del subledger. Las operaciones monetarias
+ * son el depósito y el retiro en efectivo integrados con Caja y Contabilidad,
+ * las transferencias internas sin Caja (169) y el pago de préstamos del titular
+ * con fondos de la cuenta (170, el cobro canónico de Préstamos)
+ * (`monetaryOperations: 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS'`).
+ * La pantalla no calcula ni edita saldos; los importes viajan como texto exacto.
  */
 export type AccountProductType = 'SAVINGS_DEMAND' | 'CUSTOMER_BALANCE' | 'CURRENT_ACCOUNT' | 'TERM_DEPOSIT' | 'INTERNAL_ACCOUNT';
 export type AccountStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED' | 'CLOSED';
 export type AccountRestriction = 'NONE' | 'NO_DEBITS' | 'NO_CREDITS' | 'TOTAL';
 export type DueDiligenceLevel = 'SIMPLIFIED' | 'STANDARD' | 'ENHANCED';
-export type MonetaryOperations = 'NOT_IMPLEMENTED' | 'CASH_DEPOSITS_ONLY' | 'CASH_DEPOSITS_AND_WITHDRAWALS';
+export type MonetaryOperations = 'NOT_IMPLEMENTED' | 'CASH_DEPOSITS_ONLY' | 'CASH_DEPOSITS_AND_WITHDRAWALS'
+  | 'CASH_DEPOSITS_WITHDRAWALS_AND_TRANSFERS' | 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS';
 
 export interface AccountsAvailability {
-  commercial: { available: boolean; reason: 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | null };
+  capacity?: { used: number; limit: number | null; remaining: number | null; canRequest: boolean };
+  commercial: { available: boolean; reason: 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | null };
   classes: Array<{
     code: string; label: string; requiresAuthorization: boolean; authorized: boolean;
     lastAction: string | null; authority: string | null; licenseReference: string | null;
@@ -38,6 +42,13 @@ export interface AccountProduct {
   requiresOpeningApproval: boolean; maxAccountsPerClient: number | null;
   minOpeningAmount: string | null; minBalance: string | null; maxWithdrawalPerOperation: string | null;
   maxWithdrawalPerDay: string | null; dualControlThreshold: string | null; dormancyDays: number | null;
+  /** 169: política de transferencias internas de la versión vigente. */
+  transfersEnabled?: boolean; maxTransferPerOperation?: string | null; maxTransferPerDay?: string | null;
+  transferApprovalThreshold?: string | null;
+  /** 170: pagos de préstamos del titular con fondos de la cuenta. */
+  loanPaymentsEnabled?: boolean; loanPaymentApprovalThreshold?: string | null;
+  /** 171: la cuenta puede respaldar débitos automáticos de cuotas (exige pagos de préstamos). */
+  loanAutodebitEnabled?: boolean;
   versions?: Array<{ version: number; name: string; changeReason: string; createdAt: string }>;
 }
 
@@ -45,6 +56,13 @@ export interface AccountProductVersionInput {
   name: string; description?: string | null; requiresAffiliation: boolean; affiliationType: 'MEMBER' | null;
   minDueDiligenceLevel: DueDiligenceLevel | null; requiresIdentityDocument: boolean;
   requiresOpeningApproval: boolean; maxAccountsPerClient: number | null; changeReason: string;
+  /** 169: los límites solo valen con transferencias habilitadas; el backend lo valida. */
+  transfersEnabled?: boolean; maxTransferPerOperation?: string | null; maxTransferPerDay?: string | null;
+  transferApprovalThreshold?: string | null;
+  /** 170: el umbral solo vale con pagos de préstamos habilitados; el backend lo valida. */
+  loanPaymentsEnabled?: boolean; loanPaymentApprovalThreshold?: string | null;
+  /** 171: débitos automáticos de cuotas; exige pagos de préstamos habilitados. */
+  loanAutodebitEnabled?: boolean;
 }
 
 export interface AccountCapabilities {
@@ -62,6 +80,8 @@ export interface AccountCapabilities {
   canWithdraw?: boolean;
   /** 168: puede emitir un estado de cuenta formal. */
   canIssueStatement?: boolean;
+  /** 169: puede iniciar una transferencia interna desde esta cuenta. */
+  canTransfer?: boolean;
 }
 
 export interface CustomerAccount {
@@ -280,12 +300,20 @@ export interface AccountOperation {
 }
 
 // --- Estados de cuenta (168) -------------------------------------------------------
-export type StatementMovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL' | 'COMPENSATION' | 'OTHER';
+export type StatementMovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL'
+  | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'TRANSFER_OUT_REVERSAL' | 'TRANSFER_IN_REVERSAL'
+  | 'LOAN_PAYMENT' | 'LOAN_PRINCIPAL_PAYMENT' | 'LOAN_PAYMENT_REVERSAL' | 'COMPENSATION' | 'OTHER';
 export type StatementNature = 'ORIGINAL' | 'COMPENSATION' | 'REVERSED';
 export interface StatementLink { movementId: string; voucher: string | null; operationalDate: string }
 export interface StatementItem {
   id: string; sequence: string; operationalDate: string; recordedAt: string | null; movementType: string;
   kind: StatementMovementKind; concept: string; direction: MovementDirection; voucher: string | null; cashOperation: string | null;
+  /** 169: cuenta contraparte enmascarada de una transferencia. */
+  counterpart?: string | null;
+  /** 170: recibo REC y número del préstamo de un pago desde la cuenta. */
+  loanReceipt?: string | null; loanNumber?: string | null;
+  /** 173: período acreditado de un movimiento de intereses, `AAAA-MM-DD/AAAA-MM-DD`. */
+  interestPeriod?: string | null;
   credit: string | null; debit: string | null; balanceAfter: string; original: StatementLink | null; reversedBy: StatementLink | null;
   /** Solo personal autorizado: nota libre del operador. */
   note?: string | null;
@@ -312,3 +340,287 @@ export interface IssuedStatement {
   issuedVia: 'STAFF' | 'SELF_SERVICE'; issuedAt: string; issuedByName?: string | null; replayed?: boolean;
 }
 export interface IssuedStatementPage { items: IssuedStatement[]; total: number; page: number; pageSize: number }
+
+// --- Transferencias internas (169) --------------------------------------------------
+export type TransferStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'EXECUTED';
+export type TransferReversalStatus = TransferStatus | 'REVIEW_REQUIRED';
+export interface TransferCapabilities {
+  canApprove: boolean; canReject: boolean; canCancel: boolean; canRequestReversal: boolean; selfApprovalBlocked: boolean;
+}
+export interface AccountTransfer {
+  id: string; originAccountId: string; originAccountNumber: string; destinationAccountId: string; destinationAccountNumber: string;
+  originClientId: string; originHolderFirstName: string; originHolderLastName: string;
+  destinationClientId: string; destinationHolderFirstName: string; destinationHolderLastName: string;
+  branchId: string; branchName: string; status: TransferStatus; effectiveStatus: TransferStatus; requiresApproval: boolean;
+  approvalThreshold: string | null; currency: string; amount: string; concept: string; holdId: string | null; expiresAt: string | null;
+  requestedBy: string; requestedByName: string | null; requestedAt: string;
+  decidedBy: string | null; decidedByName: string | null; decidedAt: string | null; decisionReason: string | null;
+  closedByName: string | null; closedAt: string | null; closeReason: string | null;
+  executedByName: string | null; executedAt: string | null; operationalDate: string | null;
+  journalEntryNumber: string | null; voucherNumber: string | null; reversalId: string | null;
+  reversalStatus: TransferReversalStatus | null; reversalVoucherNumber: string | null;
+  version: number; capabilities: TransferCapabilities; replayed?: boolean;
+  /** Solo en el listado de una cuenta: enviada o recibida por esa cuenta. */
+  direction?: 'OUTGOING' | 'INCOMING';
+}
+export interface TransferPage { items: AccountTransfer[]; total: number; page: number; pageSize: number }
+export interface TransferContext {
+  accountId: string; accountNumber: string; currency: string; status: AccountStatus; restriction: AccountRestriction;
+  branchName: string; productName: string;
+  holder: { clientId: string; firstName: string | null; lastName: string | null; relationship: 'PRIMARY_HOLDER' } | null;
+  balance: { ledgerBalance: string; heldBalance: string | null; minimumBalance: string | null; availableBalance: string | null };
+  policy: { transfersEnabled: boolean; approvalThreshold: string | null; maxPerOperation: string | null; maxPerDay: string | null;
+    transferredToday: string; committedPending: string; remainingToday: string | null };
+  accountingConfigured: boolean; commercialAvailable: boolean; authorized: boolean; canRequest: boolean; canExecute: boolean;
+}
+export interface TransferDestination {
+  accountId: string; accountNumber: string; productName: string; currency: string; branchName: string; status: AccountStatus;
+  holderName: string; sameHolder: boolean; eligible: boolean;
+  reasons: Array<'SAME_ACCOUNT' | 'NOT_ACTIVE' | 'RESTRICTED' | 'CURRENCY' | 'BRANCH' | 'PRODUCT' | 'HOLDER'>;
+}
+export interface TransferInput {
+  holderClientId: string; destinationAccountId: string; amount: string; concept: string; idempotencyKey: string;
+}
+export interface TransferReversalCapabilities { canApprove: boolean; canReject: boolean; canCancel: boolean; selfApprovalBlocked: boolean }
+export interface TransferReversal {
+  id: string; transferId: string; originAccountId: string; originAccountNumber: string; destinationAccountId: string;
+  destinationAccountNumber: string; status: TransferReversalStatus; effectiveStatus: TransferReversalStatus; currency: string;
+  amount: string; reason: string; evidence: string; reviewReason: string | null; holdId: string | null; expiresAt: string;
+  requestedBy: string; requestedByName: string | null; requestedAt: string; decidedByName: string | null; decidedAt: string | null;
+  decisionReason: string | null; closeReason: string | null; executedAt: string | null; operationalDate: string | null;
+  journalEntryNumber: string | null; voucherNumber: string | null; transferVoucherNumber: string | null; version: number;
+  capabilities: TransferReversalCapabilities; replayed?: boolean;
+}
+export interface TransferReversalPage { items: TransferReversal[]; total: number; page: number; pageSize: number }
+export interface TransferVoucher {
+  id: string; voucherNumber: string; snapshotSha256: string; issuedAt: string;
+  snapshot: {
+    documentType: 'ACCOUNT_TRANSFER' | 'ACCOUNT_TRANSFER_REVERSAL'; voucherNumber: string; transferId: string;
+    reversalId: string | null; originalVoucherNumber: string | null; journalEntryNumber: string;
+    company: { name: string | null; taxIdType: string | null; taxId: string | null }; branch: { name: string | null };
+    operator: { name: string | null };
+    origin: { accountNumber: string; productName: string; holderName: string; ledgerBalanceAfter: string };
+    destination: { accountNumber: string; productName: string; holderName: string; ledgerBalanceAfter: string };
+    amount: string; currency: string; concept: string; reason: string | null; status: 'EXECUTED';
+    approval: { required: false } | { required: true; reference: string; requestedBy: string | null; requestedAt: string | null;
+      approvedBy: string | null; approvedAt: string | null };
+    operationalDate: string; recordedAt: string;
+  };
+}
+
+// --- Pagos de préstamos desde cuentas (170) -------------------------------------
+export type LoanPaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'EXECUTED' | 'REVERSED';
+export type LoanPaymentAuthorizationMethod = 'SIGNED_FORM' | 'IN_PERSON_CONFIRMATION' | 'STANDING_MANDATE';
+export type LoanPaymentAccountReason = 'STATUS' | 'RESTRICTED' | 'CURRENCY' | 'PRODUCT' | 'AUTHORIZATION' | 'ACCOUNTING' | 'NO_FUNDS';
+export interface LoanPaymentAccountOption {
+  accountId: string; accountNumber: string; productName: string; currency: string; branchName: string;
+  status: AccountStatus; restriction: AccountRestriction; availableBalance: string; approvalThreshold: string | null;
+  eligible: boolean; reasons: LoanPaymentAccountReason[];
+}
+export interface LoanPaymentContext {
+  loanId: string; loanNumber: string; currency: string; clientId: string; holderIdentified: boolean;
+  commercialAvailable: boolean; loanPayable: boolean; canRequest: boolean; accounts: LoanPaymentAccountOption[];
+}
+export interface LoanPaymentInput {
+  loanId: string; amount: string; paymentType: 'INSTALLMENT' | 'PRINCIPAL'; principalStrategy: 'REDUCE_TERM' | 'REDUCE_PAYMENT' | null;
+  notes: string | null; idempotencyKey: string;
+  /** Cierre 2H: huella de la previsualización que se confirmó con el titular. */
+  expectedIntent: string;
+  authorization: { identityVerified: true; method: LoanPaymentAuthorizationMethod; reference: string; notes: string | null };
+}
+export interface AccountLoanPayment {
+  id: string; accountId: string; accountNumber: string; loanId: string; loanNumber: string; clientId: string;
+  holderFirstName: string | null; holderLastName: string | null; branchName: string; currency: string; amount: string;
+  paymentType: 'INSTALLMENT' | 'PRINCIPAL'; principalStrategy: 'REDUCE_TERM' | 'REDUCE_PAYMENT' | null; notes: string | null;
+  authorizationMethod: LoanPaymentAuthorizationMethod; authorizationReference: string; authorizationNotes: string | null;
+  identityDocumentType: string | null; identityDocumentLast4: string | null;
+  status: LoanPaymentStatus; effectiveStatus: LoanPaymentStatus; requiresApproval: boolean; approvalThreshold: string | null;
+  holdId: string | null; expiresAt: string | null; requestedBy: string; requestedByName: string | null; requestedAt: string;
+  decidedByName: string | null; decidedAt: string | null; decisionReason: string | null; closeReason: string | null;
+  executedByName: string | null; executedAt: string | null; operationalDate: string | null; paymentId: string | null;
+  receiptNumber: string | null; voucherNumber: string | null; reversedByName: string | null; reversedAt: string | null;
+  reversalReason: string | null; reversalVoucherNumber: string | null; version: number; replayed?: boolean;
+  capabilities: { canApprove: boolean; canReject: boolean; canCancel: boolean; selfApprovalBlocked: boolean };
+}
+export interface LoanPaymentPage { items: AccountLoanPayment[]; total: number; page: number; pageSize: number }
+export interface LoanPaymentVoucher {
+  id: string; voucherNumber: string; snapshotSha256: string; issuedAt: string;
+  snapshot: {
+    documentType: 'ACCOUNT_LOAN_PAYMENT' | 'ACCOUNT_LOAN_PAYMENT_REVERSAL'; voucherNumber: string; loanPaymentId: string;
+    originalVoucherNumber: string | null; journalEntryNumber: string | null;
+    company: { name: string | null; taxIdType: string | null; taxId: string | null }; branch: { name: string | null };
+    collectionBranch: { name: string | null }; operator: { name: string | null };
+    account: { accountNumber: string; productName: string; holderName: string; ledgerBalanceAfter: string };
+    loan: { number: string; receiptNumber: string; paymentType: 'INSTALLMENT' | 'PRINCIPAL'; principalStrategy: string | null };
+    allocation: { capital: string; interest: string; lateFee: string; charges: string; other: string };
+    authorization: { method: LoanPaymentAuthorizationMethod; reference: string; identityDocumentType: string | null;
+      identityDocumentLast4: string | null };
+    amount: string; currency: string; reason: string | null; status: 'EXECUTED' | 'REVERSED';
+    /** 171: origen del cobro; un débito automático lleva el mandato que lo autorizó. */
+    origin?: 'MANUAL' | 'AUTO_DEBIT'; mandate?: { reference: string; executionId: string } | null;
+    approval: { required: false } | { required: true; reference: string; requestedBy: string | null; requestedAt: string | null;
+      approvedBy: string | null; approvedAt: string | null };
+    operationalDate: string; recordedAt: string;
+  };
+}
+
+// --- 171: débitos automáticos de cuotas desde cuentas ------------------------------
+export type AutoDebitMandateStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | 'EXPIRED' | 'REJECTED';
+export type AutoDebitExecutionStatus = 'SCHEDULED' | 'RETRY_PENDING' | 'SUCCEEDED' | 'NOTHING_DUE' | 'FAILED' | 'CANCELLED' | 'REVERSED';
+export type AutoDebitConsentMethod = 'SIGNED_FORM_DIGITIZED' | 'SIGNED_FORM_ARCHIVED';
+export interface AutoDebitSettings {
+  enabled: boolean; configured?: boolean; windowStart: string; windowEnd: string; retryIntervalMinutes: number; maxAttempts: number;
+  weekendPolicy: 'SAME_DAY' | 'NEXT_BUSINESS_DAY'; includeOverdue: boolean; maxCatchUpDays: number; mandateApprovalRequired: boolean;
+  /** 172: margen dentro de la ventana tras el cual una ejecución sin procesar levanta una alerta. */
+  overdueAlertMinutes: number;
+  version: number; updatedAt?: string | null; canConfigure?: boolean;
+}
+export interface AutoDebitSettingsInput extends Omit<AutoDebitSettings, 'configured' | 'updatedAt' | 'canConfigure'> { reason: string }
+export interface AutoDebitAccountOption {
+  accountId: string; accountNumber: string; productName: string; currency: string; branchName: string;
+  status: AccountStatus; restriction: AccountRestriction; availableBalance: string; eligible: boolean; reasons: LoanPaymentAccountReason[];
+}
+export interface AutoDebitContext {
+  loanId: string; loanNumber: string; currency: string; loanPayable: boolean; holderIdentified: boolean; commercialAvailable: boolean;
+  settings: Pick<AutoDebitSettings, 'enabled' | 'configured' | 'mandateApprovalRequired' | 'windowStart' | 'windowEnd' | 'maxAttempts'
+    | 'retryIntervalMinutes' | 'weekendPolicy' | 'includeOverdue'>;
+  today: string; accounts: AutoDebitAccountOption[];
+  documents: Array<{ id: string; title: string; documentType: string; version: number; createdAt: string }>;
+  liveMandateId: string | null; canRegister: boolean;
+}
+export interface AutoDebitMandateInput {
+  loanId: string; accountId: string; maxAmount: string | null; startDate: string; endDate: string | null;
+  replacesMandateId: string | null; idempotencyKey: string;
+  consent: { identityVerified: true; informed: true; method: AutoDebitConsentMethod; reference: string;
+    evidenceDocumentId: string | null; archiveLocation: string | null; notes: string | null };
+}
+export interface AutoDebitMandate {
+  id: string; accountId: string; accountNumber: string; loanId: string; loanNumber: string; clientId: string;
+  holderFirstName: string | null; holderLastName: string | null; branchName: string; currency: string; scope: string;
+  maxAmount: string | null; startDate: string; endDate: string | null; consentMethod: AutoDebitConsentMethod; consentReference: string;
+  evidenceDocumentId: string | null; evidenceTitle: string | null; archiveLocation: string | null; consentNotes: string | null;
+  identityDocumentType: string | null; identityDocumentLast4: string | null; requiresApproval: boolean; status: AutoDebitMandateStatus;
+  registeredByName: string | null; registeredAt: string; decidedByName: string | null; decidedAt: string | null;
+  decisionReason: string | null; suspendedByName: string | null; suspendedAt: string | null; suspensionReason: string | null;
+  reactivatedAt: string | null; revokedByName: string | null; revokedAt: string | null; revocationReason: string | null;
+  expiredAt: string | null; replacesMandateId: string | null; version: number; nextDueDate: string | null;
+  lastExecutionStatus: AutoDebitExecutionStatus | null; replayed?: boolean;
+  capabilities: { canApprove: boolean; canReject: boolean; canSuspend: boolean; canReactivate: boolean; canRevoke: boolean;
+    selfApprovalBlocked: boolean };
+}
+export interface AutoDebitAttempt {
+  executionId: string; attemptNo: number; outcome: string; amountDue: string | null; available: string | null;
+  detail: string | null; worker: string | null; attemptedAt: string;
+}
+export interface AutoDebitExecution {
+  id: string; mandateId: string; consentReference: string; loanId: string; loanNumber: string; accountId: string; accountNumber: string;
+  holderFirstName: string | null; holderLastName: string | null; obligationDueDate: string; scheduledFor: string;
+  status: AutoDebitExecutionStatus; attempts: number; maxAttempts: number; nextAttemptAt: string | null; lastOutcome: string | null;
+  lastDetail: string | null; loanPaymentId: string | null; paymentId: string | null; receiptNumber: string | null;
+  voucherNumber: string | null; amount: string | null; currency: string; createdAt: string; completedAt: string | null;
+  attemptHistory: AutoDebitAttempt[];
+}
+export interface AutoDebitMandateDetail extends AutoDebitMandate {
+  events: Array<{ fromStatus: string | null; toStatus: string; actorName: string | null; reason: string | null; recordedAt: string }>;
+  executions: AutoDebitExecution[];
+}
+export interface AutoDebitMandatePage { items: AutoDebitMandate[]; total: number; page: number; pageSize: number }
+export interface AutoDebitExecutionPage { items: AutoDebitExecution[]; total: number; page: number; pageSize: number }
+
+// --- Alertas operativas de débitos automáticos (172) -------------------------------
+export type AutoDebitAlertKind = 'FAILED_DEFINITIVE' | 'RETRIES_EXHAUSTED' | 'TECHNICAL_REPEATED' | 'OVERDUE_UNPROCESSED';
+export type AutoDebitAlertView = 'PENDING' | 'FAILED' | 'EXHAUSTED' | 'TECHNICAL' | 'OVERDUE' | 'ATTENDED' | 'ALL';
+export type AutoDebitAlertPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM';
+export interface AutoDebitAlert {
+  id: string; kind: AutoDebitAlertKind; category: 'BUSINESS' | 'CONFIGURATION' | 'TECHNICAL' | 'PROCESSING';
+  priority: AutoDebitAlertPriority; status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  resolution: 'ATTENDED' | 'AUTO_CLEARED' | 'SUPERSEDED' | null; outcome: string | null; attempts: number; maxAttempts: number;
+  occurrences: number; raisedAt: string; lastRaisedAt: string; updatedAt: string; version: number;
+  acknowledgedAt: string | null; acknowledgedByName: string | null; resolvedAt: string | null; resolvedByName: string | null;
+  resolutionNote: string | null; executionId: string; obligationDueDate: string; scheduledFor: string;
+  executionStatus: AutoDebitExecutionStatus; nextAttemptAt: string | null; lastDetail: string | null; mandateId: string;
+  loanId: string; loanNumber: string; accountId: string; accountNumber: string; branchId: string; branchName: string;
+  /** Solo con permiso de clientes. */
+  holderName: string | null; recommendedAction: string;
+  capabilities: { canAcknowledge: boolean; canResolve: boolean };
+}
+export interface AutoDebitAlertSummary {
+  pending: number; critical: number; failed: number; exhausted: number; technical: number; overdue: number; attended: number;
+}
+export interface AutoDebitAlertPage {
+  items: AutoDebitAlert[]; total: number; page: number; pageSize: number; summary: AutoDebitAlertSummary;
+}
+export interface AutoDebitAlertDetail extends AutoDebitAlert {
+  history: Array<{ version: number; event: string; fromStatus: string | null; toStatus: string; actorName: string | null;
+    note: string | null; recordedAt: string }>;
+  attemptHistory: Array<{ attemptNo: number; outcome: string; amountDue: string | null; available: string | null; detail: string | null;
+    attemptedAt: string }>;
+}
+
+// --- Intereses de ahorro (173) --------------------------------------------------------
+export type InterestDayCount = 'ACT_365F' | 'ACT_360';
+export type InterestBalanceBasis = 'LEDGER' | 'LEDGER_LESS_HOLDS';
+export type InterestPostingFrequency = 'MONTHLY' | 'QUARTERLY';
+export type InterestSuspendedPolicy = 'ACCRUE' | 'PAUSE';
+export interface InterestTerms {
+  id: string; productId: string; remunerated: boolean; annualRate: string; dayCount: InterestDayCount;
+  balanceBasis: InterestBalanceBasis; minBalance: string; postingFrequency: InterestPostingFrequency;
+  suspendedPolicy: InterestSuspendedPolicy; taxTreatment: 'NO_WITHHOLDING_DECLARED' | null; taxBasis: string | null;
+  effectiveFrom: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'; requestReason: string;
+  requestedAt: string; requestedByName: string | null; decidedAt: string | null; decidedByName: string | null;
+  decisionReason: string | null; cancelledAt: string | null; version: number; productName?: string;
+  capabilities: { canDecide: boolean; canCancel: boolean; selfDecisionBlocked: boolean };
+}
+export interface ProductInterestTermsView {
+  product: { id: string; name: string; accruesInterest: boolean }; today: string;
+  current: InterestTerms | null; scheduled: InterestTerms[]; pending: InterestTerms[]; history: InterestTerms[];
+  capabilities: { canRequest: boolean; canApprove: boolean };
+}
+export interface InterestTermsInput {
+  remunerated: boolean; annualRate: string; dayCount: InterestDayCount; balanceBasis: InterestBalanceBasis; minBalance: string;
+  postingFrequency: InterestPostingFrequency; suspendedPolicy: InterestSuspendedPolicy;
+  taxTreatment: 'NO_WITHHOLDING_DECLARED' | null; taxBasis: string | null; effectiveFrom: string; reason: string;
+  idempotencyKey: string;
+}
+export type InterestPostingStatus = 'PROCESSING' | 'CREDITED' | 'NO_INTEREST' | 'REVERSED';
+export type InterestReversalStatus = 'PENDING' | 'PROCESSING' | 'EXECUTED' | 'REJECTED' | 'CANCELLED' | 'REVIEW_REQUIRED';
+export interface InterestPosting {
+  id: string; kind: 'REGULAR' | 'EARLY'; periodStart: string; periodEnd: string; amount: string; currency: string;
+  status: InterestPostingStatus; creditedOn: string; voucherNumber: string | null; movementId: string | null;
+  journalEntryNumber: string | null; createdAt: string; reversalId: string | null; reversalStatus: InterestReversalStatus | null;
+  reversalVoucherNumber: string | null; reversalReason: string | null; reversalVersion: number | null;
+  capabilities: { canRequestReversal: boolean; canDecideReversal: boolean; canCancelReversal: boolean };
+}
+export interface AccountInterestSummary {
+  accountId: string; currency: string; today: string; remunerated: boolean; firstAccrualDay: string | null;
+  currentTerms: InterestTerms | null; nextTerms: InterestTerms | null;
+  /** Ya en el saldo de la cuenta. */
+  creditedTotal: string; lastCreditedOn: string | null;
+  /** Reconocido como gasto, todavía no acreditado: no es saldo ni disponible. */
+  accruedPending: string;
+  /** Calculado desde el último devengo hasta hoy: solo informativo. */
+  estimatedSinceLastAccrual: string; estimatedFrom: string | null;
+  nextCreditDate: string | null;
+  blocked: { reason: string; message: string } | null;
+  history: InterestPosting[]; total: number; page: number; pageSize: number;
+  capabilities: { canSettle: boolean };
+}
+export interface PendingInterestReversal {
+  id: string; postingId: string; accountId: string; accountNumber: string; amount: string; currency: string;
+  status: InterestReversalStatus; reason: string; requestedAt: string; requestedByName: string | null; version: number;
+  periodStart: string; periodEnd: string; voucherNumber: string;
+  capabilities: { canDecide: boolean; canCancel: boolean };
+}
+export interface InterestVoucher {
+  id: string; voucherNumber: string; documentType: 'ACCOUNT_INTEREST_CREDIT' | 'ACCOUNT_INTEREST_REVERSAL';
+  snapshotSha256: string; issuedAt: string;
+  snapshot: {
+    documentType: 'ACCOUNT_INTEREST_CREDIT' | 'ACCOUNT_INTEREST_REVERSAL'; voucherNumber: string; amount: string; currency: string;
+    company: { name: string | null; taxIdType: string | null; taxId: string | null }; branch: { name: string | null };
+    operator: { name: string | null; automatic: boolean }; journalEntryNumber: string; recordedAt: string;
+    account: { accountNumber: string; productName: string; holderName: string | null; ledgerBalanceAfter: string };
+    period: { start: string; end: string; kind?: 'REGULAR' | 'EARLY' };
+    rates?: Array<{ annualRate: string; dayCount: InterestDayCount; days: number }>;
+    originalVoucherNumber?: string; reason?: string; operationalDate: string; postingId: string; reversalId?: string;
+  };
+}

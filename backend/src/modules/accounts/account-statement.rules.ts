@@ -58,29 +58,51 @@ export const statementListSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(10)
 }).strict();
 
-export type MovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL' | 'COMPENSATION' | 'OTHER';
+export type MovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL'
+  | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'TRANSFER_OUT_REVERSAL' | 'TRANSFER_IN_REVERSAL'
+  | 'LOAN_PAYMENT' | 'LOAN_PRINCIPAL_PAYMENT' | 'LOAN_PAYMENT_REVERSAL' | 'INTEREST_CREDIT' | 'INTEREST_REVERSAL'
+  | 'COMPENSATION' | 'OTHER';
 
 export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
   DEPOSIT: 'Depósito en efectivo',
   WITHDRAWAL: 'Retiro en efectivo',
   DEPOSIT_REVERSAL: 'Reverso de depósito',
   WITHDRAWAL_REVERSAL: 'Reverso de retiro',
+  TRANSFER_OUT: 'Transferencia enviada',
+  TRANSFER_IN: 'Transferencia recibida',
+  TRANSFER_OUT_REVERSAL: 'Reverso de transferencia enviada',
+  TRANSFER_IN_REVERSAL: 'Reverso de transferencia recibida',
+  LOAN_PAYMENT: 'Pago de préstamo',
+  LOAN_PRINCIPAL_PAYMENT: 'Abono a capital',
+  LOAN_PAYMENT_REVERSAL: 'Reverso de pago de préstamo',
+  INTEREST_CREDIT: 'Intereses acreditados',
+  INTEREST_REVERSAL: 'Reverso de intereses',
   COMPENSATION: 'Compensación',
   OTHER: 'Movimiento'
 };
 
 /**
- * Clasifica un movimiento del subledger. Un reverso (163/165) es un movimiento
+ * Clasifica un movimiento del subledger. Un reverso (163/165/169) es un movimiento
  * propio del mismo tipo, en sentido opuesto y con `reversal_of`: el original
  * conserva su efecto y no se elimina ni se cuenta dos veces.
  */
 export function movementKind(type: string, direction: string, reversalOf: string | null): MovementKind {
   if (type === 'CASH_DEPOSIT') return reversalOf ? (direction === 'DEBIT' ? 'DEPOSIT_REVERSAL' : 'COMPENSATION') : 'DEPOSIT';
   if (type === 'CASH_WITHDRAWAL') return reversalOf ? (direction === 'CREDIT' ? 'WITHDRAWAL_REVERSAL' : 'COMPENSATION') : 'WITHDRAWAL';
+  if (type === 'TRANSFER_OUT') return reversalOf ? (direction === 'CREDIT' ? 'TRANSFER_OUT_REVERSAL' : 'COMPENSATION') : 'TRANSFER_OUT';
+  if (type === 'TRANSFER_IN') return reversalOf ? (direction === 'DEBIT' ? 'TRANSFER_IN_REVERSAL' : 'COMPENSATION') : 'TRANSFER_IN';
+  // 170: pago de cuotas o abono a capital desde la cuenta; su anulación devuelve el débito.
+  if (type === 'LOAN_PAYMENT' || type === 'LOAN_PRINCIPAL_PAYMENT') {
+    return reversalOf ? (direction === 'CREDIT' ? 'LOAN_PAYMENT_REVERSAL' : 'COMPENSATION') : type;
+  }
+  // 173: acreditación de intereses de ahorro; su reverso aprobado la debita.
+  if (type === 'INTEREST_CREDIT') return reversalOf ? (direction === 'DEBIT' ? 'INTEREST_REVERSAL' : 'COMPENSATION') : 'INTEREST_CREDIT';
   return reversalOf ? 'COMPENSATION' : 'OTHER';
 }
 
-export function movementConcept(kind: MovementKind, typeLabel: string): string {
+export function movementConcept(kind: MovementKind, typeLabel: string, documentReferences?: unknown): string {
+  // 171: un pago de cuota cobrado por mandato se nombra como tal; los demás conservan su concepto.
+  if (kind === 'LOAN_PAYMENT' && autoDebitReference(documentReferences)) return 'Débito automático de cuota';
   if (kind === 'COMPENSATION') return `Compensación: ${typeLabel}`;
   if (kind === 'OTHER') return typeLabel;
   return MOVEMENT_KIND_LABELS[kind];
@@ -88,11 +110,24 @@ export function movementConcept(kind: MovementKind, typeLabel: string): string {
 
 export interface DocumentReference { kind: string; reference: string }
 
-/** MOV (comprobante de cuenta) y CJ/EG (operación de caja) desde las referencias del movimiento. */
-export function referencesOf(value: unknown): { voucher: string | null; cashOperation: string | null } {
+/**
+ * MOV (comprobante de cuenta), CJ/EG (operación de caja), en una transferencia
+ * (169) la cuenta contraparte enmascarada, en un pago de préstamo (170) su
+ * recibo REC y el número del préstamo y, en intereses (173), el período
+ * acreditado (`AAAA-MM-DD/AAAA-MM-DD`), desde las referencias del movimiento.
+ */
+export function referencesOf(value: unknown): { voucher: string | null; cashOperation: string | null; counterpart: string | null;
+  loanReceipt: string | null; loanNumber: string | null; interestPeriod: string | null } {
   const list = Array.isArray(value) ? value as DocumentReference[] : [];
   const find = (kind: string) => list.find(item => item?.kind === kind)?.reference ?? null;
-  return { voucher: find('ACCOUNT_VOUCHER'), cashOperation: find('CASH_OPERATION') };
+  return { voucher: find('ACCOUNT_VOUCHER'), cashOperation: find('CASH_OPERATION'), counterpart: find('TRANSFER_COUNTERPART'),
+    loanReceipt: find('LOAN_RECEIPT'), loanNumber: find('LOAN_NUMBER'), interestPeriod: find('INTEREST_PERIOD') };
+}
+
+/** 171: el débito de un pago de préstamo lo originó un mandato de débito automático (referencia del mandato). */
+export function autoDebitReference(value: unknown): string | null {
+  const list = Array.isArray(value) ? value as DocumentReference[] : [];
+  return list.find(item => item?.kind === 'AUTODEBIT_MANDATE')?.reference ?? null;
 }
 
 /** Últimos cuatro caracteres del documento: identifica sin exponerlo. */

@@ -44,8 +44,38 @@ test('estado de cuenta: clasificación de depósitos, retiros y reversos sin dup
   assert.equal(movementConcept('DEPOSIT_REVERSAL', 'Depósito en efectivo'), 'Reverso de depósito');
   assert.equal(movementConcept('OTHER', 'Crédito sintético'), 'Crédito sintético');
   assert.deepEqual(referencesOf([{ kind: 'CASH_OPERATION', reference: 'CJ-000001' }, { kind: 'ACCOUNT_VOUCHER', reference: 'MOV-2026-000001' }]),
-    { voucher: 'MOV-2026-000001', cashOperation: 'CJ-000001' });
-  assert.deepEqual(referencesOf(null), { voucher: null, cashOperation: null });
+    { voucher: 'MOV-2026-000001', cashOperation: 'CJ-000001', counterpart: null, loanReceipt: null, loanNumber: null, interestPeriod: null });
+  assert.deepEqual(referencesOf(null), { voucher: null, cashOperation: null, counterpart: null, loanReceipt: null, loanNumber: null, interestPeriod: null });
+  // 173: acreditación de intereses y su reverso aprobado, con el período acreditado.
+  assert.equal(movementKind('INTEREST_CREDIT', 'CREDIT', null), 'INTEREST_CREDIT');
+  assert.equal(movementKind('INTEREST_CREDIT', 'DEBIT', 'original'), 'INTEREST_REVERSAL');
+  assert.equal(movementConcept('INTEREST_CREDIT', 'Crédito de intereses'), 'Intereses acreditados');
+  assert.equal(referencesOf([{ kind: 'ACCOUNT_VOUCHER', reference: 'MOV-2026-000010' },
+    { kind: 'INTEREST_PERIOD', reference: '2026-09-01/2026-09-30' }]).interestPeriod, '2026-09-01/2026-09-30');
+  // 169: transferencias internas y sus reversos, con la contraparte enmascarada.
+  assert.equal(movementKind('TRANSFER_OUT', 'DEBIT', null), 'TRANSFER_OUT');
+  assert.equal(movementKind('TRANSFER_IN', 'CREDIT', null), 'TRANSFER_IN');
+  assert.equal(movementKind('TRANSFER_OUT', 'CREDIT', 'original'), 'TRANSFER_OUT_REVERSAL');
+  assert.equal(movementKind('TRANSFER_IN', 'DEBIT', 'original'), 'TRANSFER_IN_REVERSAL');
+  assert.equal(movementConcept('TRANSFER_IN', 'Transferencia recibida'), 'Transferencia recibida');
+  assert.equal(movementConcept('TRANSFER_OUT_REVERSAL', 'Transferencia enviada'), 'Reverso de transferencia enviada');
+  assert.deepEqual(referencesOf([{ kind: 'ACCOUNT_VOUCHER', reference: 'MOV-2026-000009' }, { kind: 'TRANSFER_COUNTERPART', reference: '••••1234' }]),
+    { voucher: 'MOV-2026-000009', cashOperation: null, counterpart: '••••1234', loanReceipt: null, loanNumber: null, interestPeriod: null });
+  // 170: pago de cuotas y abono a capital desde la cuenta, y su anulación, con el recibo y el préstamo.
+  assert.equal(movementKind('LOAN_PAYMENT', 'DEBIT', null), 'LOAN_PAYMENT');
+  assert.equal(movementKind('LOAN_PRINCIPAL_PAYMENT', 'DEBIT', null), 'LOAN_PRINCIPAL_PAYMENT');
+  assert.equal(movementKind('LOAN_PAYMENT', 'CREDIT', 'original'), 'LOAN_PAYMENT_REVERSAL');
+  assert.equal(movementKind('LOAN_PRINCIPAL_PAYMENT', 'CREDIT', 'original'), 'LOAN_PAYMENT_REVERSAL');
+  assert.equal(movementConcept('LOAN_PAYMENT', 'Pago de préstamo'), 'Pago de préstamo');
+  // 171: el mismo pago cobrado por mandato se nombra débito automático.
+  assert.equal(movementConcept('LOAN_PAYMENT', 'Pago de préstamo', [{ kind: 'AUTODEBIT_MANDATE', reference: 'FORM-1' }]),
+    'Débito automático de cuota');
+  assert.equal(movementConcept('LOAN_PAYMENT', 'Pago de préstamo', [{ kind: 'CUSTOMER_ACCOUNT_VOUCHER', reference: 'MOV-1' }]),
+    'Pago de préstamo');
+  assert.equal(movementConcept('LOAN_PRINCIPAL_PAYMENT', 'Abono a capital de préstamo'), 'Abono a capital');
+  assert.deepEqual(referencesOf([{ kind: 'ACCOUNT_VOUCHER', reference: 'MOV-2026-000010' }, { kind: 'LOAN_RECEIPT', reference: 'REC-2026-000004' },
+    { kind: 'LOAN_NUMBER', reference: 'PRE-2026-000002' }]),
+  { voucher: 'MOV-2026-000010', cashOperation: null, counterpart: null, loanReceipt: 'REC-2026-000004', loanNumber: 'PRE-2026-000002', interestPeriod: null });
 });
 
 test('estado de cuenta: aritmética exacta, huella canónica e identificación enmascarada', () => {

@@ -113,8 +113,12 @@ function present(row: PeriodRow, includeNote: boolean) {
   const refs = referencesOf(row.documentReferences);
   return {
     id: row.id, sequence: row.sequence, operationalDate: row.operationalDate, recordedAt: row.recordedAtLocal,
-    movementType: row.movementType, kind, concept: movementConcept(kind, row.typeLabel), direction: row.direction,
-    voucher: refs.voucher, cashOperation: refs.cashOperation,
+    movementType: row.movementType, kind, concept: movementConcept(kind, row.typeLabel, row.documentReferences),
+    direction: row.direction,
+    voucher: refs.voucher, cashOperation: refs.cashOperation, counterpart: refs.counterpart,
+    loanReceipt: refs.loanReceipt, loanNumber: refs.loanNumber,
+    // 173: solo los movimientos de intereses llevan su período (los snapshots anteriores no cambian de forma).
+    ...(refs.interestPeriod ? { interestPeriod: refs.interestPeriod } : {}),
     credit: row.direction === 'CREDIT' ? row.amount : null, debit: row.direction === 'DEBIT' ? row.amount : null,
     balanceAfter: row.balanceAfter,
     original: row.reversalOf ? { movementId: row.reversalOf, voucher: referencesOf(row.originalReferences).voucher,
@@ -271,6 +275,10 @@ async function issue(client: PoolClient, input: { tenantId: string; actorId: str
     return { sequence: item.sequence, operationalDate: item.operationalDate, recordedAt: item.recordedAt, kind: item.kind,
       concept: item.concept, voucher: item.voucher, cashOperation: item.cashOperation, credit: item.credit, debit: item.debit,
       balanceAfter: item.balanceAfter,
+      // 169: solo las transferencias llevan contraparte; los demás movimientos conservan su forma.
+      ...(item.counterpart ? { counterpart: item.counterpart } : {}),
+      // 170: solo los pagos de préstamos llevan su recibo y su préstamo.
+      ...(item.loanReceipt ? { loanReceipt: item.loanReceipt, loanNumber: item.loanNumber } : {}),
       original: item.original ? { voucher: item.original.voucher, operationalDate: item.original.operationalDate } : null,
       reversedBy: item.reversedBy ? { voucher: item.reversedBy.voucher, operationalDate: item.reversedBy.operationalDate } : null };
   });

@@ -1,0 +1,198 @@
+@if (!hidden) {
+<section class="surface" aria-labelledby="autodebit-title" data-testid="autodebit-mandates">
+  <div class="surface-header">
+    <div>
+      <h2 id="autodebit-title"><lucide-icon [img]="icons.Repeat" [size]="16" aria-hidden="true" /> Débitos automáticos</h2>
+      <p>Con la autorización firmada del titular, cada cuota se paga al vencer desde su cuenta, sin intervención del personal.
+        El importe lo decide el sistema en ese momento; nunca se debita más de lo autorizado ni se deja la cuenta en negativo.</p>
+    </div>
+    @if (loanId && canManage && context && !form) {
+      <button type="button" class="button primary small" [disabled]="!context.canRegister" (click)="openForm()"
+        data-testid="autodebit-register">Registrar autorización</button>
+    }
+  </div>
+  @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+  @if (loanId && canManage && context && !context.canRegister && !form && blockers.length) {
+    <ul class="notice info blockers" data-testid="autodebit-blockers">
+      @for (item of blockers; track item) { <li>{{ item }}</li> }
+    </ul>
+  }
+
+  @if (form && context) {
+    <form class="register-form" (ngSubmit)="submit()" data-testid="autodebit-form">
+      <h3>{{ form.replacesMandateId ? 'Nueva autorización que reemplaza la anterior' : 'Autorización presencial del titular' }}</h3>
+      <label>Cuenta a debitar *
+        <select name="accountId" [(ngModel)]="form.accountId" required>
+          <option value="">Selecciona una cuenta</option>
+          @for (account of context.accounts; track account.accountId) {
+            <option [value]="account.accountId" [disabled]="!account.eligible">
+              {{ account.accountNumber }} · {{ account.productName }} · disponible {{ money(account.availableBalance) }} {{ account.currency }}
+              @if (!account.eligible) { — {{ reasonLabels[account.reasons[0]!] }} }
+            </option>
+          }
+        </select>
+      </label>
+      <div class="field-row">
+        <label>Límite por débito ({{ context.currency }})
+          <input name="maxAmount" inputmode="decimal" placeholder="Sin límite" [(ngModel)]="form.maxAmount" />
+          <small>Si la cuota supera el límite, no se debita.</small>
+        </label>
+        <label>Vigente desde *
+          <input type="date" name="startDate" [min]="context.today" [(ngModel)]="form.startDate" required />
+        </label>
+        <label>Hasta
+          <input type="date" name="endDate" [min]="form.startDate" [(ngModel)]="form.endDate" />
+          <small>Vacío: hasta que se revoque o termine el préstamo.</small>
+        </label>
+      </div>
+      <fieldset>
+        <legend>Constancia del consentimiento *</legend>
+        @for (method of ['SIGNED_FORM_DIGITIZED', 'SIGNED_FORM_ARCHIVED']; track method) {
+          <label class="inline"><input type="radio" name="method" [value]="method" [(ngModel)]="form.method" /> {{ consentLabels[method] }}</label>
+        }
+        <label>Referencia del formulario firmado *
+          <input name="reference" maxlength="120" [(ngModel)]="form.reference" required data-testid="autodebit-reference" />
+          <small>Número único del formulario; no se reutiliza en otra autorización.</small>
+        </label>
+        @if (form.method === 'SIGNED_FORM_DIGITIZED') {
+          <label>Documento en el expediente del préstamo *
+            <select name="evidence" [(ngModel)]="form.evidenceDocumentId">
+              <option value="">Selecciona el formulario digitalizado</option>
+              @for (document of context.documents; track document.id) {
+                <option [value]="document.id">{{ document.title }} · v{{ document.version }}</option>
+              }
+            </select>
+            @if (!context.documents.length) { <small>Primero sube el formulario firmado en Documentos del préstamo.</small> }
+          </label>
+        } @else {
+          <label>Dónde se archiva el original *
+            <input name="archive" maxlength="200" [(ngModel)]="form.archiveLocation" />
+          </label>
+        }
+        <label>Notas
+          <input name="notes" maxlength="500" [(ngModel)]="form.notes" />
+        </label>
+        <label class="inline"><input type="checkbox" name="identity" [(ngModel)]="form.identityVerified" data-testid="autodebit-identity" />
+          Verifiqué en persona la identidad del titular.</label>
+        <label class="inline"><input type="checkbox" name="informed" [(ngModel)]="form.informed" data-testid="autodebit-informed" />
+          El titular conoce el alcance: cuotas exigibles al vencer, límite y vigencia, y que puede revocarla.</label>
+      </fieldset>
+      <div class="summary" data-testid="autodebit-summary">
+        <strong>Resumen</strong>
+        <p>Préstamo {{ context.loanNumber }} · cuenta {{ selectedAccount?.accountNumber || '—' }}.
+          Se cobrará cada cuota al vencer{{ context.settings.weekendPolicy === 'NEXT_BUSINESS_DAY' ? ' (fines de semana: el lunes)' : '' }},
+          entre {{ context.settings.windowStart }} y {{ context.settings.windowEnd }}, con hasta {{ context.settings.maxAttempts }}
+          intentos si faltan fondos{{ form.maxAmount ? ' y un máximo de ' + form.maxAmount + ' ' + context.currency + ' por débito' : '' }}.
+          {{ context.settings.mandateApprovalRequired ? 'Queda por aprobar por otra persona antes de activarse.' : 'Se activa al registrarla.' }}</p>
+      </div>
+      @if (form.error) { <div class="form-error" role="alert">{{ form.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" (click)="form = null">Volver</button>
+        <button type="submit" class="button primary small" [disabled]="busy || !formReady" data-testid="autodebit-submit">
+          {{ context.settings.mandateApprovalRequired ? 'Registrar y enviar a aprobación' : 'Registrar y activar' }}</button>
+      </div>
+    </form>
+  }
+
+  @if (pending) {
+    <div class="decision" data-testid="autodebit-decision">
+      <strong>{{ actionLabels[pending.action] }} el débito automático {{ pending.mandate.consentReference }}</strong>
+      @if (pending.action === 'revoke') { <p>Al revocarla no se cobrará ninguna cuota más con esta autorización. Lo cobrado se conserva.</p> }
+      <label>Motivo{{ reasonRequired ? ' *' : '' }}
+        <input name="decision-reason" maxlength="1000" [(ngModel)]="pending.reason" />
+      </label>
+      @if (pending.error) { <div class="form-error" role="alert">{{ pending.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" (click)="pending = null">Volver</button>
+        <button type="button" class="button primary small" [disabled]="busy || (reasonRequired && pending.reason.trim().length < 3)"
+          (click)="confirm()" data-testid="autodebit-confirm">{{ actionLabels[pending.action] }}</button>
+      </div>
+    </div>
+  }
+
+  @if (mandates.length) {
+    <div class="table-wrap">
+      <table class="data-table" data-testid="autodebit-table">
+        <thead><tr><th>Autorización</th><th>{{ loanId ? 'Cuenta' : 'Préstamo' }}</th><th>Estado</th><th>Vigencia</th><th>Próxima cuota</th><th></th></tr></thead>
+        <tbody>
+          @for (item of mandates; track item.id) {
+            <tr>
+              <td>{{ item.consentReference }}<small>{{ consentLabels[item.consentMethod] }}</small></td>
+              <td>{{ loanId ? item.accountNumber : item.loanNumber }}<small>{{ holder(item) }}</small>
+                <small>Límite: {{ item.maxAmount ? money(item.maxAmount) + ' ' + item.currency : 'sin límite' }}</small></td>
+              <td><app-status-badge [label]="mandateLabels[item.status]" [tone]="mandateTone(item.status)" />
+                @if (item.capabilities.selfApprovalBlocked) { <small>La aprueba otra persona.</small> }
+                @if (item.lastExecutionStatus) { <small>Último: {{ executionLabels[item.lastExecutionStatus] }}</small> }</td>
+              <td>{{ item.startDate }} — {{ item.endDate || 'sin fecha final' }}</td>
+              <td>{{ item.status === 'ACTIVE' ? (item.nextDueDate || '—') : '—' }}</td>
+              <td class="actions">
+                <button type="button" class="button ghost small" (click)="open(item)" [attr.aria-label]="'Detalle del débito automático ' + item.consentReference" data-testid="autodebit-open">Detalle</button>
+                @if (item.capabilities.canApprove) {
+                  <button type="button" class="button ghost small" (click)="ask(item, 'approve')" [attr.aria-label]="'Aprobar débito automático ' + item.consentReference" data-testid="autodebit-approve">Aprobar</button>
+                }
+                @if (item.capabilities.canReject) { <button type="button" class="button ghost small" (click)="ask(item, 'reject')" [attr.aria-label]="'Rechazar débito automático ' + item.consentReference">Rechazar</button> }
+                @if (item.capabilities.canSuspend) { <button type="button" class="button ghost small" (click)="ask(item, 'suspend')" [attr.aria-label]="'Suspender débito automático ' + item.consentReference">Suspender</button> }
+                @if (item.capabilities.canReactivate) { <button type="button" class="button ghost small" (click)="ask(item, 'reactivate')" [attr.aria-label]="'Reactivar débito automático ' + item.consentReference">Reactivar</button> }
+                @if (item.capabilities.canRevoke) {
+                  <button type="button" class="button ghost small" (click)="ask(item, 'revoke')" [attr.aria-label]="'Revocar débito automático ' + item.consentReference" data-testid="autodebit-revoke">Revocar</button>
+                }
+                @if (loanId && canManage && context && item.status === 'ACTIVE') {
+                  <button type="button" class="button ghost small" (click)="openForm(item)" title="Un cambio de cuenta, límite o vigencia exige una autorización nueva">Cambiar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { <p class="empty">{{ loanId ? 'Este préstamo no tiene débitos automáticos.' : 'Ningún débito automático usa esta cuenta.' }}</p> }
+
+  @if (detail) {
+    <article class="detail" aria-labelledby="autodebit-detail-title" data-testid="autodebit-detail">
+      <header>
+        <h3 id="autodebit-detail-title"><lucide-icon [img]="icons.CalendarClock" [size]="16" aria-hidden="true" />
+          Autorización {{ detail.consentReference }}</h3>
+        <button type="button" class="button ghost small" (click)="detail = null">Cerrar</button>
+      </header>
+      <dl>
+        <div><dt>Préstamo</dt><dd>{{ detail.loanNumber }}</dd></div>
+        <div><dt>Cuenta</dt><dd>{{ detail.accountNumber }} · {{ holder(detail) }}</dd></div>
+        <div><dt>Constancia</dt><dd>{{ consentLabels[detail.consentMethod] }}{{ detail.evidenceTitle ? ' · ' + detail.evidenceTitle : '' }}{{ detail.archiveLocation ? ' · ' + detail.archiveLocation : '' }}</dd></div>
+        @if (detail.identityDocumentLast4) { <div><dt>Identidad verificada</dt><dd>Documento terminado en {{ detail.identityDocumentLast4 }}</dd></div> }
+        <div><dt>Registró</dt><dd>{{ detail.registeredByName || '—' }} · {{ detail.registeredAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+        @if (detail.decidedByName) { <div><dt>Decidió</dt><dd>{{ detail.decidedByName }} · {{ detail.decidedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
+        @if (detail.revokedByName) { <div><dt>Revocó</dt><dd>{{ detail.revokedByName }} · {{ detail.revocationReason }}</dd></div> }
+      </dl>
+      <h4>Cuotas</h4>
+      @if (detail.executions.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="autodebit-executions">
+            <thead><tr><th>Vencimiento</th><th>Resultado</th><th>Intentos</th><th>Comprobantes</th><th class="amount">Importe</th></tr></thead>
+            <tbody>
+              @for (execution of detail.executions; track execution.id) {
+                <tr>
+                  <td>{{ execution.obligationDueDate }}@if (execution.scheduledFor !== execution.obligationDueDate) { <small>Se cobra el {{ execution.scheduledFor }}</small> }</td>
+                  <td><app-status-badge [label]="executionLabels[execution.status]" [tone]="executionTone(execution.status)" />
+                    @if (execution.lastOutcome && execution.status !== 'SUCCEEDED') { <small>{{ outcomeLabels[execution.lastOutcome] || execution.lastOutcome }}</small> }
+                    @if (execution.status === 'RETRY_PENDING' && execution.nextAttemptAt) { <small>Próximo intento {{ execution.nextAttemptAt | date:'dd/MM HH:mm' }}</small> }</td>
+                  <td>{{ execution.attempts }} / {{ execution.maxAttempts }}</td>
+                  <td>{{ execution.receiptNumber || '—' }}@if (execution.voucherNumber) { <small>{{ execution.voucherNumber }}</small> }</td>
+                  <td class="amount">{{ execution.amount ? '−' + money(execution.amount) + ' ' + execution.currency : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p class="empty">Aún no hay cuotas procesadas con esta autorización.</p> }
+      <h4>Historial</h4>
+      <ol class="events">
+        @for (event of detail.events; track $index) {
+          <li>{{ event.recordedAt | date:'dd/MM/yyyy HH:mm' }} · {{ mandateLabels[event.toStatus] || event.toStatus }}
+            {{ event.actorName ? '· ' + event.actorName : '· Sistema' }}{{ event.reason ? ' — ' + event.reason : '' }}</li>
+        }
+      </ol>
+    </article>
+  }
+</section>
+}

@@ -13,6 +13,7 @@ import {
   uuid
 } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
+import { SYSTEM_ROLE_CODES } from '../../shared/system-actors.js';
 import { rolesRepository as repository } from './roles.repository.js';
 import { rolePayloadSchema } from './roles.schemas.js';
 
@@ -23,9 +24,9 @@ export const getRoles: RequestHandler = async (req, res, next) => {
       const result = await client.query(
         `SELECT ${roleFields}
            FROM roles r
-           WHERE r.tenant_id = $1
+           WHERE r.tenant_id = $1 AND r.code <> ALL($2::text[])
            ORDER BY r.is_owner DESC, r.is_system DESC, r.name`,
-        [auth.tenantId]
+        [auth.tenantId, [...SYSTEM_ROLE_CODES]]
       );
       return result.rows;
     });

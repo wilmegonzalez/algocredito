@@ -1,0 +1,130 @@
+<section class="surface" aria-labelledby="product-interest-title" data-testid="product-interest-terms">
+  <div class="surface-header">
+    <div><h2 id="product-interest-title"><lucide-icon [img]="icons.Percent" [size]="16" aria-hidden="true" />
+      Intereses · {{ view?.product?.name }}</h2>
+      <p>Las condiciones rigen desde una fecha, nunca hacia atrás, y las aprueba otra persona.</p></div>
+    <div class="header-actions">
+      @if (view && view.capabilities.canRequest && !editing && !view.pending.length) {
+        <button type="button" class="button secondary small" (click)="edit()" data-testid="interest-terms-new">Nuevas condiciones</button>
+      }
+      <button type="button" class="button ghost small icon-only" (click)="closed.emit()" aria-label="Cerrar intereses del producto">
+        <lucide-icon [img]="icons.X" [size]="15" aria-hidden="true" /></button>
+    </div>
+  </div>
+  @if (error) { <p class="notice error inner" role="alert">{{ error }}</p> }
+  @if (loading && !view) { <p class="empty" role="status">Consultando condiciones…</p> }
+
+  @if (view; as v) {
+    @if (!v.product.accruesInterest) {
+      <p class="empty">El tipo de este producto no admite intereses.</p>
+    } @else {
+      <div class="current" data-testid="interest-terms-current">
+        @if (v.current; as t) {
+          <dl>
+            <div><dt>Tasa vigente</dt><dd><strong>{{ t.remunerated ? rate(t.annualRate) : 'Sin remuneración' }}</strong></dd></div>
+            @if (t.remunerated) {
+              <div><dt>Base de cálculo</dt><dd>{{ dayCountLabels[t.dayCount] }}</dd></div>
+              <div><dt>Saldo considerado</dt><dd>{{ basisLabels[t.balanceBasis] }}</dd></div>
+              <div><dt>Saldo mínimo</dt><dd>{{ money(t.minBalance) }}</dd></div>
+              <div><dt>Acreditación</dt><dd>{{ frequencyLabels[t.postingFrequency] }}</dd></div>
+            }
+            <div><dt>Rige desde</dt><dd>{{ date(t.effectiveFrom) }}</dd></div>
+          </dl>
+        } @else {
+          <p class="empty flat">El producto todavía no genera intereses.</p>
+        }
+      </div>
+
+      @for (t of v.scheduled; track t.id) {
+        <p class="hint inner"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+          Programadas desde el {{ date(t.effectiveFrom) }}: {{ t.remunerated ? rate(t.annualRate) : 'sin remuneración' }}.</p>
+      }
+
+      @for (t of v.pending; track t.id) {
+        <div class="request" data-testid="interest-terms-pending">
+          <div class="request-head">
+            <strong>{{ t.remunerated ? rate(t.annualRate) : 'Sin remuneración' }} desde el {{ date(t.effectiveFrom) }}</strong>
+            <app-status-badge [label]="statusLabels[t.status]" tone="WARNING" />
+          </div>
+          <p>Solicitó {{ t.requestedByName || '—' }} el {{ t.requestedAt | date:'dd/MM/yyyy HH:mm' }} · {{ t.requestReason }}</p>
+          @if (t.remunerated) {
+            <p>{{ dayCountLabels[t.dayCount] }} · {{ basisLabels[t.balanceBasis].toLowerCase() }} · mínimo {{ money(t.minBalance) }} ·
+              acreditación {{ frequencyLabels[t.postingFrequency].toLowerCase() }} · tratamiento fiscal declarado: {{ t.taxBasis }}</p>
+          }
+          @if (t.capabilities.selfDecisionBlocked) {
+            <p class="muted" data-testid="interest-terms-self">Solicitaste estas condiciones: debe decidirlas otra persona.</p>
+          }
+          <div class="action-row">
+            @if (t.capabilities.canDecide) {
+              <button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="interest-terms-approve">Aprobar</button>
+              <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'reject')">Rechazar</button>
+            }
+            @if (t.capabilities.canCancel) {
+              <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'cancel')">Cancelar solicitud</button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (editing) {
+        <form class="terms-form" (ngSubmit)="submit()" data-testid="interest-terms-form">
+          <label class="toggle"><input type="checkbox" name="remunerated" [(ngModel)]="form.remunerated" data-testid="interest-terms-remunerated" />
+            El producto paga intereses</label>
+          @if (form.remunerated) {
+            <div class="grid">
+              <label>Tasa nominal anual (%)
+                <input name="annualRate" inputmode="decimal" [(ngModel)]="form.annualRate" placeholder="4.25" [attr.aria-invalid]="!rateValid"
+                  data-testid="interest-terms-rate" /></label>
+              <label>Base de cálculo
+                <select name="dayCount" [(ngModel)]="form.dayCount">@for (o of dayCounts; track o[0]) { <option [value]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label>Saldo considerado
+                <select name="balanceBasis" [(ngModel)]="form.balanceBasis">@for (o of bases; track o[0]) { <option [value]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label>Saldo mínimo para generar intereses
+                <input name="minBalance" inputmode="decimal" [(ngModel)]="form.minBalance" [attr.aria-invalid]="!minValid" /></label>
+              <label>Acreditación
+                <select name="postingFrequency" [(ngModel)]="form.postingFrequency">@for (o of frequencies; track o[0]) { <option [value]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label>Cuenta suspendida
+                <select name="suspendedPolicy" [(ngModel)]="form.suspendedPolicy">@for (o of suspended; track o[0]) { <option [value]="o[0]">{{ o[1] }}</option> }</select></label>
+            </div>
+            <fieldset class="tax">
+              <legend>Tratamiento fiscal</legend>
+              <label class="toggle"><input type="checkbox" name="taxDeclared" [(ngModel)]="form.taxDeclared" data-testid="interest-terms-tax" />
+                Declaro que estos intereses no llevan retención en la fuente, según el respaldo indicado</label>
+              <label>Respaldo (dictamen, norma o asesoría)
+                <input name="taxBasis" [(ngModel)]="form.taxBasis" maxlength="500" data-testid="interest-terms-tax-basis" /></label>
+              <p class="hint flat"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+                La aplicación no calcula retenciones. Si la retención es exigible, el producto no debe remunerarse hasta disponer de un contrato fiscal explícito.</p>
+            </fieldset>
+          }
+          <div class="grid">
+            <label>Rige desde
+              <input type="date" name="effectiveFrom" [(ngModel)]="form.effectiveFrom" [min]="v.today" [attr.aria-invalid]="!dateValid"
+                data-testid="interest-terms-from" /></label>
+            <label class="wide">Motivo
+              <input name="reason" [(ngModel)]="form.reason" maxlength="1000" data-testid="interest-terms-reason" /></label>
+          </div>
+          @if (formError) { <p class="notice error" role="alert">{{ formError }}</p> }
+          <div class="action-row">
+            <button type="button" class="button ghost small" (click)="editing = false">Cancelar</button>
+            <button type="submit" class="button primary small" [disabled]="!ready || busy" data-testid="interest-terms-submit">Solicitar</button>
+          </div>
+        </form>
+      }
+
+      @if (v.history.length) {
+        <details class="history">
+          <summary>Historial de condiciones ({{ v.history.length }})</summary>
+          <ul>
+            @for (t of v.history; track t.id) {
+              <li>
+                <span><strong>{{ t.remunerated ? rate(t.annualRate) : 'Sin remuneración' }}</strong> desde el {{ date(t.effectiveFrom) }}</span>
+                <app-status-badge [label]="statusLabels[t.status]" [tone]="t.status === 'APPROVED' ? 'POSITIVE' : t.status === 'PENDING' ? 'WARNING' : 'NEUTRAL'" />
+                <small>Solicitó {{ t.requestedByName || '—' }}@if (t.decidedByName) { · decidió {{ t.decidedByName }} el {{ t.decidedAt | date:'dd/MM/yyyy' }} }@if (t.decisionReason) { · {{ t.decisionReason }} }</small>
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    }
+  }
+</section>

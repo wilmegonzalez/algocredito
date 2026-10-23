@@ -124,3 +124,5 @@ td > small { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
   .payments-toolbar .date-filter { width:100%; }
   .receipt-actions { justify-content:flex-start; }
 }
+// 171: cobro hecho por débito automático (mandato del titular).
+.channel-auto { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }

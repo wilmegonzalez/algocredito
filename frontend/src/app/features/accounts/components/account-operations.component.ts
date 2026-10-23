@@ -7,7 +7,7 @@ import { SessionService } from '../../../core/session.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import type { AccountOperation, AccountOperationKind, CustomerAccountDetail, DepositContext } from '../accounts.models';
-import { formatMoneyText, newIdempotencyKey, centsText, moneyCents } from '../accounts.labels';
+import { COMMERCIAL_UNAVAILABLE_SHORT, formatMoneyText, newIdempotencyKey, centsText, moneyCents } from '../accounts.labels';
 interface Draft {
     kind: AccountOperationKind;
     originalId: string;
@@ -24,6 +24,7 @@ export class AccountOperationsComponent implements OnInit, OnChanges {
     private readonly destroy = inject(DestroyRef);
     private readonly cdr = inject(ChangeDetectorRef);
     readonly session = inject(SessionService);
+    readonly commercialUnavailable = COMMERCIAL_UNAVAILABLE_SHORT;
     readonly money = formatMoneyText;
     @Input()
     account?: CustomerAccountDetail;

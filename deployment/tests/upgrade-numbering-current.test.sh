@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SOURCE_VERSION="${NUMBERING_HISTORY_SOURCE:-153}"
-[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=167)) || exit 64
+[[ "$SOURCE_VERSION" =~ ^[0-9]+$ ]] && ((SOURCE_VERSION>=153 && SOURCE_VERSION<=172)) || exit 64
 WORK="$(mktemp -d /tmp/ac-numbering-history.XXXXXX)"; PORT="$((58000+RANDOM%700))"
 cleanup(){ pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
@@ -103,9 +103,17 @@ run -f "$ROOT/database/algocredito_upgrade_164_customer_accounts_withdrawals.sql
 run -f "$ROOT/database/algocredito_upgrade_165_customer_accounts_integrity.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_166_customer_accounts_provenance_completion.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_167_customer_accounts_restore_contract.sql" >/dev/null
-run -f "$ROOT/database/algocredito_verify_167_customer_accounts_restore_contract.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_168_customer_accounts_statements.sql" >/dev/null
-run -f "$ROOT/database/algocredito_verify_168_customer_accounts_statements.sql" >/dev/null
+# verify167/168 describen su versión (D-007): 169 habilita las transferencias,
+# 170 los pagos de préstamos desde cuentas, 171 sus débitos automáticos, 172 sus
+# alertas y 173 los intereses de ahorro, así que tras repetir SQL hasta 168 se repiten
+# 169–173 y se comprueba con verify173.
+run -f "$ROOT/database/algocredito_upgrade_169_customer_accounts_transfers.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_170_customer_accounts_loan_payments.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_171_customer_accounts_autodebit.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql" >/dev/null
+run -f "$ROOT/database/algocredito_upgrade_173_customer_accounts_savings_interest.sql" >/dev/null
+run -f "$ROOT/database/algocredito_verify_173_customer_accounts_savings_interest.sql" >/dev/null
 psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);

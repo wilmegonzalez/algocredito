@@ -34,6 +34,9 @@ import {
   type AccessState
 } from './access-matrix.rules.js';
 import { evaluatePlanResource } from '../subscriptions/plan-limits.repository.js';
+import { SYSTEM_ROLE_CODES } from '../../shared/system-actors.js';
+
+const isSystemRole = (code: string) => (SYSTEM_ROLE_CODES as readonly string[]).includes(code);
 import { resourceLimitError } from '../subscriptions/plan-limits.service.js';
 import {
   passwordPolicyMessage,
@@ -93,7 +96,7 @@ export const postTeam: RequestHandler = async (req, res, next) => {
          FROM roles WHERE tenant_id = $1 AND id = $2`,
         [auth.tenantId, data.roleId]
       );
-      if (!selectedRole.rowCount || selectedRole.rows[0].is_owner) {
+      if (!selectedRole.rowCount || selectedRole.rows[0].is_owner || isSystemRole(selectedRole.rows[0].code)) {
         await client.query('ROLLBACK');
         res.status(400).json({ message: 'Selecciona un rol asignable de esta empresa.' });
         return;
@@ -319,7 +322,7 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
           [auth.tenantId, data.roleId]
         )
         : null;
-      if (selectedRole && (!selectedRole.rowCount || selectedRole.rows[0].is_owner)) {
+      if (selectedRole && (!selectedRole.rowCount || selectedRole.rows[0].is_owner || isSystemRole(selectedRole.rows[0].code))) {
         return { error: 'INVALID_ROLE' } as const;
       }
       if (selectedRole?.rows[0].permissions.some(

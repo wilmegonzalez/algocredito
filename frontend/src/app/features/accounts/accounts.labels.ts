@@ -65,10 +65,17 @@ export const BAND_LABELS: Record<string, string> = {
 
 export const RISK_LABELS: Record<string, string> = { LOW: 'Bajo', MEDIUM: 'Medio', HIGH: 'Alto' };
 
+/** El derecho procede del estado canónico del plan; los avisos regulatorios son independientes. */
 export const COMMERCIAL_REASON_LABELS: Record<string, string> = {
-  PROVIDER_CONTRACT_PENDING: 'El plan contratado todavía no incluye Cuentas de Clientes. El módulo comercial está pendiente del contrato del proveedor de suscripciones.',
-  ENTITLEMENT_UNAVAILABLE: 'No fue posible confirmar los derechos de la suscripción de la empresa.'
+  SUBSCRIPTION_INACTIVE: 'La suscripción está en modo de solo consulta. Revisa tu plan para registrar cambios.',
+  PROVIDER_CONTRACT_PENDING: 'Cuentas de Clientes no está habilitado: su habilitación comercial en las suscripciones aún está pendiente. Puedes consultar la información; las aperturas y operaciones están bloqueadas.',
+  ENTITLEMENT_UNAVAILABLE: 'No pudimos confirmar el estado de la suscripción. Las aperturas y operaciones de Cuentas de Clientes están bloqueadas hasta confirmarlo.'
 };
+/** Mensaje breve para formularios de operación, que solo conocen si el módulo está habilitado. */
+export const COMMERCIAL_UNAVAILABLE_SHORT = 'Cuentas de Clientes no está habilitado comercialmente para esta empresa.';
+export function commercialNotice(reason: string | null): string {
+  return (reason && COMMERCIAL_REASON_LABELS[reason]) || COMMERCIAL_UNAVAILABLE_SHORT;
+}
 
 export const AUTHORIZATION_ACTION_LABELS: Record<string, string> = {
   GRANTED: 'Otorgada',
@@ -162,10 +169,61 @@ export function withdrawalStatusTone(status: string): 'POSITIVE' | 'WARNING' | '
   return 'NEUTRAL';
 }
 
+// --- Transferencias internas (169) ------------------------------------------------
+export const TRANSFER_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Pendiente de aprobación', APPROVED: 'Aprobada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada',
+  EXPIRED: 'Vencida', EXECUTED: 'Ejecutada', REVIEW_REQUIRED: 'Incidencia por regularizar'
+};
+export function transferStatusTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'EXECUTED') return 'POSITIVE';
+  if (status === 'PENDING' || status === 'APPROVED' || status === 'REVIEW_REQUIRED') return 'WARNING';
+  if (status === 'REJECTED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+export const TRANSFER_REVIEW_REASON_LABELS: Record<string, string> = {
+  DESTINATION_FUNDS_INSUFFICIENT: 'La cuenta de destino ya no tiene los fondos recibidos.',
+  DESTINATION_NOT_OPERABLE: 'La cuenta de destino no admite débitos en su estado actual.',
+  DESTINATION_RESTRICTED: 'La cuenta de destino tiene una restricción de débitos.',
+  ORIGIN_NOT_OPERABLE: 'La cuenta de origen está cerrada.'
+};
+export const TRANSFER_DESTINATION_REASON_LABELS: Record<string, string> = {
+  SAME_ACCOUNT: 'Es la misma cuenta de origen.', NOT_ACTIVE: 'La cuenta no está activa.',
+  RESTRICTED: 'La cuenta tiene una restricción de créditos.', CURRENCY: 'La moneda es distinta.',
+  BRANCH: 'Es de otra sucursal (en esta fase solo dentro de la misma sucursal).',
+  PRODUCT: 'Su producto no admite transferencias.', HOLDER: 'Su titular no está vigente o identificado.'
+};
+
+// --- Pagos de préstamos desde cuentas (170) ------------------------------------------
+export const LOAN_PAYMENT_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Pendiente de aprobación', APPROVED: 'Aprobado', REJECTED: 'Rechazado', CANCELLED: 'Cancelado',
+  EXPIRED: 'Vencido', EXECUTED: 'Aplicado', REVERSED: 'Anulado'
+};
+export function loanPaymentStatusTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'EXECUTED') return 'POSITIVE';
+  if (status === 'PENDING' || status === 'APPROVED') return 'WARNING';
+  if (status === 'REJECTED' || status === 'REVERSED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+export const LOAN_PAYMENT_TYPE_LABELS: Record<string, string> = { INSTALLMENT: 'Pago de cuotas', PRINCIPAL: 'Abono a capital' };
+export const LOAN_PAYMENT_AUTHORIZATION_LABELS: Record<string, string> = {
+  SIGNED_FORM: 'Formulario firmado por el titular', IN_PERSON_CONFIRMATION: 'Confirmación presencial del titular',
+  STANDING_MANDATE: 'Autorización de débito automático'
+};
+export const LOAN_PAYMENT_ACCOUNT_REASON_LABELS: Record<string, string> = {
+  STATUS: 'La cuenta no está activa.', RESTRICTED: 'La cuenta tiene una restricción de débitos.',
+  CURRENCY: 'La moneda es distinta a la del préstamo.', PRODUCT: 'Su producto no admite pagos de préstamos.',
+  AUTHORIZATION: 'Falta la autorización legal de esta clase de cuenta.',
+  ACCOUNTING: 'Contabilidad no tiene configurado el pasivo de depósitos.', NO_FUNDS: 'Sin saldo disponible.'
+};
+
 // --- Estados de cuenta (168) -------------------------------------------------------
 export const STATEMENT_KIND_LABELS: Record<string, string> = {
   DEPOSIT: 'Depósito', WITHDRAWAL: 'Retiro', DEPOSIT_REVERSAL: 'Reverso de depósito',
-  WITHDRAWAL_REVERSAL: 'Reverso de retiro', COMPENSATION: 'Compensación', OTHER: 'Movimiento'
+  WITHDRAWAL_REVERSAL: 'Reverso de retiro', TRANSFER_OUT: 'Transferencia enviada', TRANSFER_IN: 'Transferencia recibida',
+  TRANSFER_OUT_REVERSAL: 'Reverso de transferencia enviada', TRANSFER_IN_REVERSAL: 'Reverso de transferencia recibida',
+  LOAN_PAYMENT: 'Pago de préstamo', LOAN_PRINCIPAL_PAYMENT: 'Abono a capital', LOAN_PAYMENT_REVERSAL: 'Reverso de pago de préstamo',
+  INTEREST_CREDIT: 'Intereses acreditados', INTEREST_REVERSAL: 'Reverso de intereses',
+  COMPENSATION: 'Compensación', OTHER: 'Movimiento'
 };
 export const STATEMENT_NATURE_LABELS: Record<string, string> = {
   ORIGINAL: 'Originales', COMPENSATION: 'Compensaciones', REVERSED: 'Reversados'
@@ -175,4 +233,109 @@ export function formatCalendarDate(value: string | null | undefined): string {
   if (!value) return '—';
   const [year, month, day] = value.slice(0, 10).split('-');
   return `${day}/${month}/${year}`;
+}
+
+// --- Débitos automáticos (171) -------------------------------------------------------
+export const AUTODEBIT_MANDATE_STATUS_LABELS: Record<string, string> = {
+  PENDING_APPROVAL: 'Por aprobar', ACTIVE: 'Activo', SUSPENDED: 'Suspendido', REVOKED: 'Revocado', EXPIRED: 'Vencido',
+  REJECTED: 'Rechazado'
+};
+export function autoDebitMandateTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'ACTIVE') return 'POSITIVE';
+  if (status === 'PENDING_APPROVAL' || status === 'SUSPENDED') return 'WARNING';
+  if (status === 'REJECTED' || status === 'REVOKED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+/** Qué pasó con cada cuota: pagada automáticamente, pendiente, sin cobro… */
+export const AUTODEBIT_EXECUTION_STATUS_LABELS: Record<string, string> = {
+  SCHEDULED: 'Pendiente de débito', RETRY_PENDING: 'Reintento programado', SUCCEEDED: 'Pagada automáticamente',
+  NOTHING_DUE: 'Ya estaba pagada (sin débito)', FAILED: 'No debitada', CANCELLED: 'Cancelada', REVERSED: 'Revertida'
+};
+export function autoDebitExecutionTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'SUCCEEDED') return 'POSITIVE';
+  if (status === 'SCHEDULED' || status === 'RETRY_PENDING') return 'WARNING';
+  if (status === 'FAILED' || status === 'REVERSED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+export const AUTODEBIT_OUTCOME_LABELS: Record<string, string> = {
+  SUCCEEDED: 'Cobrada', NOTHING_DUE: 'Nada que cobrar', INSUFFICIENT_FUNDS: 'Fondos insuficientes',
+  LIMIT_EXCEEDED: 'Supera el límite autorizado', ARREARS_EXCLUDED: 'Cuota vencida fuera del alcance',
+  MANDATE_INACTIVE: 'Autorización no vigente', MANDATE_EXPIRED: 'Autorización vencida',
+  ACCOUNT_RESTRICTED: 'Cuenta restringida o inactiva', LOAN_NOT_PAYABLE: 'Préstamo no vigente',
+  LICENSE_UNAVAILABLE: 'Módulo de cuentas no disponible', AUTHORIZATION_REQUIRED: 'Falta la autorización regulatoria',
+  PRODUCT_DISABLED: 'El producto no admite débitos automáticos', ACCOUNTING_ERROR: 'Contabilidad no disponible',
+  TECHNICAL_ERROR: 'Error técnico (se reintenta)'
+};
+export const AUTODEBIT_CONSENT_LABELS: Record<string, string> = {
+  SIGNED_FORM_DIGITIZED: 'Formulario firmado y digitalizado en el expediente',
+  SIGNED_FORM_ARCHIVED: 'Formulario firmado archivado en físico'
+};
+export const AUTODEBIT_WEEKEND_LABELS: Record<string, string> = {
+  SAME_DAY: 'Cobrar el mismo día del vencimiento', NEXT_BUSINESS_DAY: 'Si vence en fin de semana, cobrar el lunes'
+};
+
+// --- Alertas de débitos automáticos (172) ---------------------------------------------
+export const AUTODEBIT_ALERT_KIND_LABELS: Record<string, string> = {
+  FAILED_DEFINITIVE: 'Débito fallido', RETRIES_EXHAUSTED: 'Reintentos agotados', TECHNICAL_REPEATED: 'Fallo técnico repetido',
+  OVERDUE_UNPROCESSED: 'Sin procesar a tiempo'
+};
+export const AUTODEBIT_ALERT_CATEGORY_LABELS: Record<string, string> = {
+  BUSINESS: 'Del titular o de la cuenta', CONFIGURATION: 'Configuración', TECHNICAL: 'Técnico', PROCESSING: 'Procesamiento'
+};
+export const AUTODEBIT_ALERT_PRIORITY_LABELS: Record<string, string> = { CRITICAL: 'Crítica', HIGH: 'Alta', MEDIUM: 'Media' };
+export const AUTODEBIT_ALERT_STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Pendiente', ACKNOWLEDGED: 'En revisión', RESOLVED: 'Cerrada'
+};
+export const AUTODEBIT_ALERT_RESOLUTION_LABELS: Record<string, string> = {
+  ATTENDED: 'Atendida', AUTO_CLEARED: 'Se resolvió sola', SUPERSEDED: 'Pasó a una alerta definitiva'
+};
+export const AUTODEBIT_ALERT_EVENT_LABELS: Record<string, string> = {
+  RAISED: 'Alerta creada', ACKNOWLEDGED: 'Reconocida', RESOLVED: 'Atendida', AUTO_CLEARED: 'Se resolvió sola',
+  SUPERSEDED: 'Pasó a una alerta definitiva', REOPENED: 'Reabierta: volvió a ocurrir'
+};
+export function autoDebitAlertPriorityTone(priority: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (priority === 'CRITICAL') return 'NEGATIVE';
+  if (priority === 'HIGH') return 'WARNING';
+  return 'NEUTRAL';
+}
+export function autoDebitAlertStatusTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'OPEN') return 'WARNING';
+  if (status === 'RESOLVED') return 'POSITIVE';
+  return 'NEUTRAL';
+}
+
+// --- Intereses de ahorro (173) ----------------------------------------------------------
+export const INTEREST_DAY_COUNT_LABELS: Record<string, string> = {
+  ACT_365F: 'Días reales sobre 365', ACT_360: 'Días reales sobre 360'
+};
+export const INTEREST_BALANCE_BASIS_LABELS: Record<string, string> = {
+  LEDGER: 'Saldo contable al cierre del día', LEDGER_LESS_HOLDS: 'Saldo contable menos retenciones administrativas'
+};
+export const INTEREST_FREQUENCY_LABELS: Record<string, string> = { MONTHLY: 'Mensual', QUARTERLY: 'Trimestral' };
+export const INTEREST_SUSPENDED_LABELS: Record<string, string> = {
+  ACCRUE: 'Sigue generando intereses (se acreditan al reactivarse)', PAUSE: 'No genera intereses mientras está suspendida'
+};
+export const INTEREST_TERMS_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Por aprobar', APPROVED: 'Aprobadas', REJECTED: 'Rechazadas', CANCELLED: 'Canceladas'
+};
+export const INTEREST_POSTING_STATUS_LABELS: Record<string, string> = {
+  PROCESSING: 'En proceso', CREDITED: 'Acreditados', NO_INTEREST: 'Sin intereses', REVERSED: 'Revertidos'
+};
+export const INTEREST_REVERSAL_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Reverso por aprobar', PROCESSING: 'Reverso en proceso', EXECUTED: 'Revertido', REJECTED: 'Reverso rechazado',
+  CANCELLED: 'Reverso cancelado', REVIEW_REQUIRED: 'Reverso en revisión: sin fondos'
+};
+export const INTEREST_KIND_LABELS: Record<string, string> = { REGULAR: 'Periódica', EARLY: 'Liquidación anticipada' };
+export function interestPostingTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'CREDITED') return 'POSITIVE';
+  if (status === 'REVERSED') return 'NEGATIVE';
+  if (status === 'PROCESSING') return 'WARNING';
+  return 'NEUTRAL';
+}
+/** Tasa nominal anual en texto (sin ceros sobrantes): «4.25 %». */
+export function formatRateText(value: string | null | undefined): string {
+  if (!value) return '—';
+  const [whole, fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  return `${whole}${trimmed ? '.' + trimmed : ''} %`;
 }

@@ -1,5 +1,5 @@
 :host { display: block; }
-.quick-search { position: relative; height: 38px; width: min(480px, 42vw); min-width: 300px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--text-neutral-muted); font-size: 12px; border: 1px solid transparent; border-radius: 10px; }
+.quick-search { position: relative; height: 38px; width: 100%; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--text-neutral-muted); font-size: 12px; border: 1px solid transparent; border-radius: 10px; }
 .quick-search.open { background: var(--bg-neutral-surface); border-color: var(--border); box-shadow: 0 7px 22px rgba(26, 47, 35, .07); }
 .quick-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-accent-deep); font: 12px var(--font-body); }
 .quick-search input::placeholder { color: var(--text-neutral-muted); opacity: 1; }
@@ -22,7 +22,7 @@
 kbd { margin-left: auto; padding: 3px 7px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 5px; font: 10px var(--font-body); color: var(--text-neutral-muted); }
 
 @media (max-width: 900px) {
-  .quick-search { width: min(52vw, 390px); min-width: 0; }
+  .quick-search { width: 100%; min-width: 0; }
   .quick-search kbd { display: none; }
 }
 

@@ -92,7 +92,7 @@ describe('Cuentas de Clientes — depósito en efectivo', () => {
 
   it('bloqueos: sin jornada, sin pasivo contable o sin licencia no permite registrar', () => {
     for (const [overrides, text] of [[{ sessions: [] }, 'jornada'], [{ accountingConfigured: false }, 'pasivo'],
-      [{ commercialAvailable: false }, 'plan']] as const) {
+      [{ commercialAvailable: false }, 'habilitado comercialmente']] as const) {
       api.depositContext.and.returnValue(of(context(overrides as Partial<DepositContext>)));
       const f = mount();
       f.componentInstance.start();
@@ -122,5 +122,59 @@ describe('Cuentas de Clientes — depósito en efectivo', () => {
     expect(api.voucher).toHaveBeenCalledWith('dep-1');
     expect(toast.success).toHaveBeenCalled();
     expect(c.form).toBeNull();
+  });
+
+  it('2H-04: sin respuesta fija el contenido, reintenta con la misma clave y no abre otro depósito hasta comprobarlo', () => {
+    const f = mount();
+    const c = f.componentInstance;
+    c.start();
+    const key = c.form!.key;
+    c.form!.amount = '1500.00'; c.form!.received = { d1000: 2 }; c.form!.change = { d500: 1 };
+    c.confirm();
+    api.createDeposit.and.returnValue(throwError(() => ({ status: 0, error: { code: 'OPERATION_UNCERTAIN',
+      message: 'No recibimos respuesta del servidor y no sabemos si la operación se procesó. Comprueba el estado antes de repetirla.' } })));
+    c.submit();
+    refresh(f);
+    // Sigue en la confirmación con los mismos datos: no se puede volver a editar ni hay otra clave.
+    expect(c.form!.step).toBe('CONFIRM');
+    expect(c.form!.uncertain).toBeTrue();
+    c.back();
+    expect(c.form!.step).toBe('CONFIRM');
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('[data-testid="deposit-error"]')!.textContent).toContain('protegido contra duplicados');
+    expect(el.querySelector('[data-testid="deposit-submit"]')!.textContent).toContain('Comprobar y reintentar');
+    expect(el.textContent).not.toContain('Comprueba el estado antes de repetirla');
+    // Cerrar y volver a abrir conserva el mismo depósito pendiente de comprobar (y refresca la lista).
+    const listed = api.deposits.calls.count();
+    c.cancel();
+    expect(api.deposits.calls.count()).toBe(listed + 1);
+    c.start();
+    expect(c.form!.key).toBe(key);
+    expect(c.form!.amount).toBe('1500.00');
+    expect(c.form!.step).toBe('CONFIRM');
+    // El reintento es el replay de la misma clave y los mismos datos; al resolverse, el siguiente depósito es nuevo.
+    api.createDeposit.and.returnValue(of({ ...created, replayed: true } as AccountDeposit));
+    c.submit();
+    const sent = api.createDeposit.calls.allArgs().map(args => args[1]);
+    expect(sent.map(input => input.idempotencyKey)).toEqual([key, key]);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(c.form).toBeNull();
+    c.start();
+    expect(c.form!.key).not.toBe(key);
+    expect(c.form!.step).toBe('EDIT');
+  });
+
+  it('2H-04: si el servidor responde con un error, el depósito no se registró y se puede corregir conservando la clave', () => {
+    const f = mount();
+    const c = f.componentInstance;
+    c.start();
+    const key = c.form!.key;
+    c.form!.amount = '1500.00'; c.form!.received = { d1000: 2 }; c.form!.change = { d500: 1 };
+    c.confirm();
+    api.createDeposit.and.returnValue(throwError(() => ({ status: 409, error: { code: 'CASH_SESSION_CLOSED', message: 'La jornada está cerrada.' } })));
+    c.submit();
+    expect(c.form!.uncertain).toBeFalse();
+    expect(c.form!.step).toBe('EDIT');
+    expect(c.form!.key).toBe(key);
   });
 });

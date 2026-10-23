@@ -32,7 +32,8 @@ const RESOURCE_PERMISSION: Readonly<Record<string, string>> = {
   loan: 'loans.view',
   client: 'clients.view',
   payment: 'payments.view',
-  operational_alert: 'organization.view'
+  operational_alert: 'organization.view',
+  account_autodebit_alert: 'accounts.view'
 };
 
 /**
@@ -76,6 +77,17 @@ async function recipientsWhoCanSee(
     );
     if (!payment.rowCount) return [];
     ({ branchId, assignedTo } = payment.rows[0]);
+  } else if (event.resource_type === 'account_autodebit_alert' && event.resource_id) {
+    // La sucursal es la de la cuenta; la cartera, la del préstamo.
+    const alert = await client.query(
+      `SELECT alert.branch_id AS "branchId", loan.assigned_to AS "assignedTo"
+         FROM customer_account_autodebit_alerts alert
+         JOIN loans loan ON loan.tenant_id = alert.tenant_id AND loan.id = alert.loan_id
+        WHERE alert.tenant_id = $1 AND alert.id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    if (!alert.rowCount) return [];
+    ({ branchId, assignedTo } = alert.rows[0]);
   } else if (event.resource_type === 'client' && event.resource_id) {
     const owner = await client.query(
       `SELECT servicing_branch_id AS "branchId", assigned_to AS "assignedTo"

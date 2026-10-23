@@ -20,6 +20,7 @@
 .account-menu-label { margin: 5px 4px 1px; padding: 8px 7px 5px; border-top: 1px solid var(--border); color: var(--text-neutral-soft); font-size: 11px; font-weight: 800; letter-spacing: .11em; }
 .account-menu .organization-option { grid-template-columns: 32px 1fr auto; }
 .account-menu .organization-option:disabled { opacity: 1; background: var(--bg-accent-subtle); }
+.organizations-unavailable { display: block; padding: 4px 11px 8px; color: var(--text-neutral-muted); font-size: 11px; }
 .current-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bg-accent-muted); }
 .account-menu .logout-option { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; color: var(--text-danger-muted); }
 .account-menu .logout-option strong { color: var(--text-danger-muted); }
@@ -29,7 +30,8 @@
  * la búsqueda: el selector se salía por la derecha. El nombre sigue dentro
  * del menú al abrirlo.
  */
-@media (max-width: 900px) {
+@media (max-width: 1280px) {
+  /* 2H-08: también con zoom o pantallas medianas con la barra lateral visible. */
   .account-switch { min-width: 0; }
   .workspace-copy, .account-divider, .account-switch > .tenant-logo { display: none; }
 }

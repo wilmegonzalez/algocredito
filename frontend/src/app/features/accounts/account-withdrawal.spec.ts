@@ -14,7 +14,7 @@ function detail(overrides: Partial<CustomerAccountDetail> = {}): CustomerAccount
     family: 'AHO', branchName: 'Principal', requestedBy: 'x', requestedAt: '2026-10-19T10:00:00Z', requestReason: null,
     decidedAt: null, decisionReason: null, activatedAt: null, closedAt: null, closeReason: null, version: 2,
     holderClientId: 'c-1', holderFirstName: 'Ana', holderLastName: 'Díaz', ledgerBalance: '10000.00', heldBalance: '0.00',
-    minimumBalance: '0.00', availableBalance: '10000.00', balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_AND_WITHDRAWALS',
+    minimumBalance: '0.00', availableBalance: '10000.00', balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_WITHDRAWALS_AND_TRANSFERS',
     capabilities: { canApprove: false, canReject: false, canSuspend: true, canReactivate: false, canRestrict: true, canClose: false,
       selfApprovalBlocked: false, canPlaceHold: false, canDeposit: true, canWithdraw: true }, parties: [], events: [], ...overrides };
 }
@@ -99,7 +99,7 @@ describe('Cuentas de Clientes — retiro en efectivo', () => {
 
   it('bloqueos: sin autorización, sin pasivo o sin licencia no permite registrar', () => {
     for (const [overrides, text] of [[{ authorized: false }, 'autorización'], [{ accountingConfigured: false }, 'pasivo'],
-      [{ commercialAvailable: false }, 'plan']] as const) {
+      [{ commercialAvailable: false }, 'habilitado comercialmente']] as const) {
       api.withdrawalContext.and.returnValue(of(context(overrides as Partial<WithdrawalContext>)));
       const f = mount();
       f.componentInstance.start();

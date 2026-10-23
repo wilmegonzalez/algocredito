@@ -1,0 +1,105 @@
+<section class="surface" aria-labelledby="autodebit-alerts-title" data-testid="autodebit-alerts">
+  <div class="surface-header">
+    <div><h2 id="autodebit-alerts-title">Alertas de débitos automáticos</h2>
+      <p>Cuotas que el débito automático no pudo cobrar y ejecuciones que requieren intervención. Reconocer o atender una alerta no reintenta ni cobra: la cuota pendiente se gestiona por los medios habituales.</p></div>
+  </div>
+  @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+  <div class="segmented alert-views" role="group" aria-label="Vista de alertas">
+    @for (option of views; track option.view) {
+      <button type="button" class="button small" [class.primary]="view === option.view" [attr.aria-pressed]="view === option.view"
+        (click)="setView(option.view)" [attr.data-testid]="'alerts-view-' + option.view">
+        {{ option.label }}@if (summary && option.count && summary[option.count]) { <span class="count">{{ summary[option.count] }}</span> }
+      </button>
+    }
+  </div>
+  @if (summary?.critical) {
+    <p class="notice warning critical-notice" role="status" data-testid="alerts-critical">{{ summary.critical }} alerta(s) crítica(s) pendiente(s): fallos técnicos o débitos sin procesar.</p>
+  }
+  @if (items.length) {
+    <div class="table-wrap"><table class="data-table" data-testid="alerts-table">
+      <thead><tr><th>Prioridad</th><th>Alerta</th><th>Préstamo</th><th>Ejecución</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        @for (item of items; track item.id) {
+          <tr [attr.data-alert-kind]="item.kind" data-testid="alert-row">
+            <td><app-status-badge [label]="priorityLabels[item.priority]" [tone]="priorityTone(item.priority)" /></td>
+            <td><strong>{{ kindLabels[item.kind] }}</strong>
+              <small>{{ item.outcome ? (outcomeLabels[item.outcome] || item.outcome) : categoryLabels[item.category] }}</small>
+              <small>{{ item.recommendedAction }}</small></td>
+            <td>{{ item.loanNumber }}@if (item.holderName) { <small>{{ item.holderName }}</small> }
+              <small><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a> · {{ item.branchName }}</small></td>
+            <td>Vence {{ item.obligationDueDate }}<small>Intentos {{ item.attempts }} / {{ item.maxAttempts }}</small>
+              <small>Actualizada {{ item.lastRaisedAt | date:'dd/MM/yyyy HH:mm' }}</small></td>
+            <td><app-status-badge [label]="item.status === 'RESOLVED' && item.resolution ? resolutionLabels[item.resolution] : statusLabels[item.status]"
+                [tone]="statusTone(item.status)" />
+              @if (item.occurrences > 1) { <small>Repetida {{ item.occurrences }} veces</small> }
+              @if (item.acknowledgedByName && item.status === 'ACKNOWLEDGED') { <small>Revisa {{ item.acknowledgedByName }}</small> }
+              @if (item.resolvedByName) { <small>{{ item.resolvedByName }}</small> }</td>
+            <td class="actions">
+              <button type="button" class="button secondary small" (click)="open(item)" data-testid="alert-open">Detalle</button>
+              @if (item.capabilities.canAcknowledge) {
+                <button type="button" class="button secondary small" [disabled]="busy" (click)="decide(item, 'acknowledge')" data-testid="alert-acknowledge">Reconocer</button>
+              }
+              @if (item.capabilities.canResolve) {
+                <button type="button" class="button primary small" [disabled]="busy" (click)="decide(item, 'resolve')" data-testid="alert-resolve">Marcar atendida</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+    @if (pages > 1) {
+      <div class="pager"><button type="button" class="button small" [disabled]="page <= 1" (click)="go(page - 1)">Anterior</button>
+        <span>Página {{ page }} de {{ pages }}</span>
+        <button type="button" class="button small" [disabled]="page >= pages" (click)="go(page + 1)">Siguiente</button></div>
+    }
+  } @else if (!loading) {
+    <p class="empty" data-testid="alerts-empty">{{ view === 'ATTENDED' ? 'Todavía no hay alertas atendidas.' : 'Sin alertas en esta vista.' }}</p>
+  }
+</section>
+
+@if (detail) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="alert-detail-title" data-testid="alert-detail">
+      <div class="modal-header">
+        <div><h2 id="alert-detail-title">{{ kindLabels[detail.kind] }} · {{ detail.loanNumber }}</h2>
+          <p>{{ categoryLabels[detail.category] }} · prioridad {{ priorityLabels[detail.priority].toLowerCase() }} · {{ detail.accountNumber }} · {{ detail.branchName }}</p></div>
+        <button class="close-button" type="button" (click)="close()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <div class="panel-body alert-detail-body">
+        <p class="notice info">{{ detail.recommendedAction }}</p>
+        <dl class="facts">
+          <div><dt>Ejecución</dt><dd>{{ executionLabels[detail.executionStatus] || detail.executionStatus }} · vence {{ detail.obligationDueDate }}</dd></div>
+          <div><dt>Intentos</dt><dd>{{ detail.attempts }} / {{ detail.maxAttempts }}</dd></div>
+          @if (detail.lastDetail) { <div><dt>Último detalle</dt><dd>{{ detail.lastDetail }}</dd></div> }
+          @if (detail.resolutionNote) { <div><dt>Atención</dt><dd>{{ detail.resolutionNote }}</dd></div> }
+        </dl>
+        <h3>Intentos</h3>
+        @if (detail.attemptHistory.length) {
+          <ol class="timeline" data-testid="alert-attempts">
+            @for (attempt of detail.attemptHistory; track attempt.attemptNo) {
+              <li><strong>{{ attempt.attemptNo }}. {{ outcomeLabels[attempt.outcome] || attempt.outcome }}</strong>
+                <small>{{ attempt.attemptedAt | date:'dd/MM/yyyy HH:mm' }}@if (attempt.amountDue) { · cuota {{ money(attempt.amountDue) }} }@if (attempt.available) { · disponible {{ money(attempt.available) }} }</small></li>
+            }
+          </ol>
+        } @else { <p class="empty">Sin intentos: la ejecución todavía no se procesó.</p> }
+        <h3>Historial de la alerta</h3>
+        <ol class="timeline" data-testid="alert-history">
+          @for (event of detail.history; track event.version) {
+            <li><strong>{{ eventLabels[event.event] || event.event }}</strong>
+              <small>{{ event.recordedAt | date:'dd/MM/yyyy HH:mm' }} · {{ event.actorName || 'Sistema' }}</small>
+              @if (event.note) { <small>{{ event.note }}</small> }</li>
+          }
+        </ol>
+      </div>
+      <div class="modal-actions">
+        @if (detail.capabilities.canAcknowledge) {
+          <button type="button" class="button secondary" [disabled]="busy" (click)="decide(detail, 'acknowledge')">Reconocer</button>
+        }
+        @if (detail.capabilities.canResolve) {
+          <button type="button" class="button primary" [disabled]="busy" (click)="decide(detail, 'resolve')" data-testid="alert-detail-resolve">Marcar atendida</button>
+        }
+        <button type="button" class="button secondary" (click)="close()">Cerrar</button>
+      </div>
+    </section>
+  </div>
+}

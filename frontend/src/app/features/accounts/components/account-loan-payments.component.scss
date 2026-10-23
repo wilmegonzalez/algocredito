@@ -1,0 +1,19 @@
+:host { display: block; min-width: 0; }
+.cancel-form { display: grid; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border-neutral-subtle); }
+.voucher { display: grid; gap: 12px; margin: 14px 20px; padding: 16px; border: 1px dashed var(--border-neutral-strong, var(--border-neutral-subtle));
+  border-radius: var(--radius-md, 10px); }
+.voucher header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.voucher h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.voucher header span { color: var(--text-neutral-muted); font-size: 12px; }
+.voucher dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; margin: 0; }
+.voucher dt { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 750; text-transform: uppercase; }
+.voucher dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.data-table td > small { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 10.5px; }
+.data-table .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table .actions { white-space: nowrap; }
+.empty { margin: 0; padding: 16px 20px; color: var(--text-neutral-muted); font-size: 12px; }
+@media (max-width: 640px) {
+  .cancel-form { padding: 12px 16px; }
+  .voucher { margin: 12px 16px; }
+}
+@media print { .no-print { display: none; } }

@@ -166,7 +166,7 @@
             <app-quick-access-menu />
             <!-- Fecha operativa y contexto de caja/cajero; la sucursal múltiple tiene selector propio. -->
             @if (contextParts.length) {
-              <div class="context-chip" aria-label="Fecha y contexto operativo">
+              <div class="context-chip" aria-label="Fecha y contexto operativo" [title]="contextTitle">
                 <lucide-icon [img]="icons.CalendarDays" [size]="14" />
                 @for (part of contextParts; track part.label) {
                   @if (!(part.label === 'Sucursal' && branchContext && branchContext.branches.length > 1)) {

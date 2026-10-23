@@ -1,0 +1,141 @@
+@if (!unavailable) {
+  <section class="surface" aria-labelledby="interest-title" data-testid="account-interest">
+    <div class="surface-header">
+      <div><h2 id="interest-title"><lucide-icon [img]="icons.Percent" [size]="16" aria-hidden="true" /> Intereses</h2>
+        <p>Calculados por el servidor sobre el saldo al cierre de cada día; se acreditan al terminar cada período.</p></div>
+      @if (summary?.capabilities?.canSettle) {
+        <button type="button" class="button secondary small" [disabled]="busy" (click)="settle()" data-testid="interest-settle">Liquidar intereses</button>
+      }
+    </div>
+    @if (error) { <p class="notice error inner" role="alert">{{ error }}</p> }
+    @if (loading && !summary) { <p class="empty" role="status">Consultando intereses…</p> }
+
+    @if (summary; as s) {
+      @if (notRemunerated) {
+        <p class="empty" data-testid="interest-not-remunerated">Este producto no genera intereses.</p>
+      } @else {
+        <div class="summary" aria-label="Resumen de intereses" data-testid="interest-summary">
+          <article class="tile">
+            <small>Tasa vigente</small>
+            <strong data-testid="interest-rate">{{ s.currentTerms?.remunerated ? rate(s.currentTerms.annualRate) : 'Sin remuneración' }}</strong>
+            @if (s.currentTerms; as t) {
+              <span>{{ dayCountLabels[t.dayCount] }} · acreditación {{ frequencyLabels[t.postingFrequency].toLowerCase() }}</span>
+            }
+          </article>
+          <article class="tile final">
+            <small>Intereses acreditados</small>
+            <strong data-testid="interest-credited">{{ money(s.creditedTotal) }} {{ s.currency }}</strong>
+            <span>@if (s.lastCreditedOn) { Último el {{ date(s.lastCreditedOn) }} } @else { Ya forman parte del saldo }</span>
+          </article>
+          <article class="tile">
+            <small>Devengados por acreditar</small>
+            <strong data-testid="interest-accrued">{{ money(s.accruedPending) }}</strong>
+            <span>No forman parte del saldo ni del disponible</span>
+          </article>
+          <article class="tile">
+            <small>Estimado del período</small>
+            <strong data-testid="interest-estimated">{{ money(s.estimatedSinceLastAccrual) }}</strong>
+            <span>@if (s.estimatedFrom) { Desde el {{ date(s.estimatedFrom) }}, informativo } @else { Informativo }</span>
+          </article>
+          <article class="tile">
+            <small>Próxima acreditación</small>
+            <strong data-testid="interest-next">{{ s.nextCreditDate ? date(s.nextCreditDate) : '—' }}</strong>
+            <span>Al cierre del período</span>
+          </article>
+        </div>
+        @if (s.blocked) {
+          <p class="notice warning inner" role="status" data-testid="interest-blocked">{{ s.blocked.message }}</p>
+        }
+        @if (s.nextTerms; as next) {
+          <p class="hint inner" data-testid="interest-next-terms"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+            Desde el {{ date(next.effectiveFrom) }} la tasa será {{ next.remunerated ? rate(next.annualRate) : 'sin remuneración' }}.
+            Lo anterior a esa fecha se calcula con las condiciones vigentes entonces.</p>
+        }
+        @if (s.currentTerms; as t) {
+          @if (t.remunerated) {
+            <p class="hint inner"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+              Base: {{ basisLabels[t.balanceBasis].toLowerCase() }}@if (t.minBalance !== '0.00') { · saldo mínimo para generar intereses {{ money(t.minBalance) }} }.</p>
+          }
+        }
+
+        @if (voucher; as v) {
+          <article class="voucher" aria-labelledby="interest-voucher-title" data-testid="interest-voucher">
+            <header>
+              <h3 id="interest-voucher-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" />
+                {{ v.snapshot.documentType === 'ACCOUNT_INTEREST_CREDIT' ? 'Comprobante de intereses' : 'Comprobante de reverso de intereses' }}
+                {{ v.snapshot.voucherNumber }}</h3>
+              <span>{{ v.snapshot.company.name }}</span>
+            </header>
+            <dl>
+              <div><dt>Cuenta</dt><dd>{{ v.snapshot.account.accountNumber }} · {{ v.snapshot.account.holderName }}</dd></div>
+              <div><dt>Producto</dt><dd>{{ v.snapshot.account.productName }}</dd></div>
+              <div><dt>Período</dt><dd>{{ date(v.snapshot.period.start) }} a {{ date(v.snapshot.period.end) }}</dd></div>
+              @for (item of v.snapshot.rates ?? []; track $index) {
+                <div><dt>Tasa</dt><dd>{{ rate(item.annualRate) }} · {{ item.days }} día(s)</dd></div>
+              }
+              <div><dt>Importe</dt><dd><strong data-testid="interest-voucher-amount">{{ money(v.snapshot.amount) }} {{ v.snapshot.currency }}</strong></dd></div>
+              <div><dt>Saldo después</dt><dd>{{ money(v.snapshot.account.ledgerBalanceAfter) }}</dd></div>
+              <div><dt>Fecha operativa</dt><dd>{{ date(v.snapshot.operationalDate) }}</dd></div>
+              <div><dt>Asiento</dt><dd>{{ v.snapshot.journalEntryNumber }}</dd></div>
+              <div><dt>Sucursal</dt><dd>{{ v.snapshot.branch.name }}</dd></div>
+              <div><dt>Registrado por</dt><dd>{{ v.snapshot.operator.automatic ? 'Proceso automático' : v.snapshot.operator.name }}</dd></div>
+              @if (v.snapshot.originalVoucherNumber) { <div><dt>Acreditación original</dt><dd>{{ v.snapshot.originalVoucherNumber }}</dd></div> }
+              @if (v.snapshot.reason) { <div><dt>Motivo del reverso</dt><dd>{{ v.snapshot.reason }}</dd></div> }
+            </dl>
+            <div class="action-row no-print">
+              <button type="button" class="button secondary small" (click)="voucher = null">Cerrar</button>
+              <button type="button" class="button primary small" (click)="print()"><lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+            </div>
+          </article>
+        }
+
+        @if (s.history.length) {
+          <div class="table-wrap">
+            <table class="data-table" data-testid="interest-table">
+              <thead><tr><th>Período</th><th>Estado</th><th>Comprobante</th><th class="amount">Importe</th><th></th></tr></thead>
+              <tbody>
+                @for (item of s.history; track item.id) {
+                  <tr data-testid="interest-row">
+                    <td>{{ date(item.periodStart) }} a {{ date(item.periodEnd) }}<small>{{ kindLabels[item.kind] }}@if (item.status === 'CREDITED' || item.status === 'REVERSED') { · acreditado el {{ date(item.creditedOn) }} }</small></td>
+                    <td><app-status-badge [label]="statusLabels[item.status]" [tone]="tone(item.status)" />
+                      @if (item.reversalStatus && item.reversalStatus !== 'EXECUTED') { <small>{{ reversalLabels[item.reversalStatus] }}</small> }</td>
+                    <td>{{ item.voucherNumber || '—' }}@if (item.reversalVoucherNumber) { <small>{{ item.reversalVoucherNumber }}</small> }</td>
+                    <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                    <td class="actions">
+                      @if (item.voucherNumber) {
+                        <button type="button" class="button ghost small" (click)="openVoucher(item)" data-testid="interest-reprint">Comprobante</button>
+                      }
+                      @if (item.reversalVoucherNumber) {
+                        <button type="button" class="button ghost small" (click)="openVoucher(item, true)">Reverso</button>
+                      }
+                      @if (item.capabilities.canRequestReversal) {
+                        <button type="button" class="button ghost small" [disabled]="busy" (click)="requestReversal(item)" data-testid="interest-reverse">
+                          <lucide-icon [img]="icons.Undo" [size]="14" aria-hidden="true" /> Revertir</button>
+                      }
+                      @if (item.capabilities.canDecideReversal) {
+                        <button type="button" class="button secondary small" [disabled]="busy" (click)="decideReversal(item, 'approve')" data-testid="interest-reversal-approve">Aprobar reverso</button>
+                        <button type="button" class="button ghost small" [disabled]="busy" (click)="decideReversal(item, 'reject')">Rechazar</button>
+                      }
+                      @if (item.capabilities.canCancelReversal) {
+                        <button type="button" class="button ghost small" [disabled]="busy" (click)="decideReversal(item, 'cancel')">Cancelar reverso</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (lastPage > 1) {
+            <div class="pager">
+              <button type="button" class="button ghost small" [disabled]="loading || page <= 1" (click)="go(-1)">Anterior</button>
+              <span>Página {{ page }} de {{ lastPage }}</span>
+              <button type="button" class="button ghost small" [disabled]="loading || page >= lastPage" (click)="go(1)">Siguiente</button>
+            </div>
+          }
+        } @else {
+          <p class="empty">Todavía no hay períodos acreditados.</p>
+        }
+      }
+    }
+  </section>
+}

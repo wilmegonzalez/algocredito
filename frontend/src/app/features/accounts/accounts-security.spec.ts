@@ -46,8 +46,23 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
 
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.approve', 'accounts.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['operations', 'movements', 'holds', 'placeHold', 'releaseHold', 'availability', 'terminology', 'products', 'accounts', 'account', 'decide',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'movements', 'holds', 'placeHold', 'releaseHold', 'availability', 'terminology', 'products', 'accounts', 'account', 'decide',
       'myAccounts', 'myDeclaration', 'submitDeclaration', 'conflicts', 'resolveConflict', 'declarations', 'reviewDeclaration', 'approvedClients']);
+    // 171: débitos automáticos sin mandatos ni configuración en estas pruebas.
+    // 173: producto sin intereses y sin pendientes de intereses en estas pruebas.
+    api.accountInterest.and.returnValue(of({ accountId: 'acc-1', currency: 'DOP', today: '2026-10-23', remunerated: false,
+      firstAccrualDay: null, currentTerms: null, nextTerms: null, creditedTotal: '0.00', lastCreditedOn: null, accruedPending: '0.00',
+      estimatedSinceLastAccrual: '0.00', estimatedFrom: null, nextCreditDate: null, blocked: null, history: [], total: 0, page: 1,
+      pageSize: 12, capabilities: { canSettle: false } }));
+    api.pendingInterestTerms.and.returnValue(of({ items: [] }));
+    api.pendingInterestReversals.and.returnValue(of({ items: [] }));
+    api.autoDebitMandates.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    api.autoDebitExecutions.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    // 172: sin alertas de débitos automáticos en estas pruebas.
+    api.autoDebitAlerts.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20,
+      summary: { pending: 0, critical: 0, failed: 0, exhausted: 0, technical: 0, overdue: 0, attended: 0 } }));
+    api.autoDebitSettings.and.returnValue(of({ enabled: false, windowStart: '08:00', windowEnd: '17:00', retryIntervalMinutes: 60,
+      maxAttempts: 3, weekendPolicy: 'SAME_DAY', includeOverdue: true, maxCatchUpDays: 3, mandateApprovalRequired: true, overdueAlertMinutes: 60, version: 0 }));
     api.operations.and.returnValue(of({items:[]}));
     api.availability.and.returnValue(of({ commercial: { available: true, reason: null }, types: [], monetaryOperations: 'NOT_IMPLEMENTED',
       classes: [{ code: 'DEPOSIT_TAKING', label: 'Captación', requiresAuthorization: true, authorized: false, lastAction: 'GRANTED',

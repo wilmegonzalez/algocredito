@@ -2,7 +2,7 @@
 
 @if (canViewAccounts) {
   <section class="surface" aria-labelledby="client-accounts-title" data-testid="client-accounts">
-    <div class="surface-header"><div><h2 id="client-accounts-title">Cuentas</h2><p>Saldos del subledger. Los depósitos y retiros en efectivo se registran desde la cuenta; las transferencias todavía no están disponibles.</p></div></div>
+    <div class="surface-header"><div><h2 id="client-accounts-title">Cuentas</h2><p>Saldos del subledger. Los depósitos, retiros en efectivo y transferencias internas se registran desde la cuenta.</p></div></div>
     @if (accounts.length) {
       <ul class="row-list">
         @for (account of accounts; track account.id) {

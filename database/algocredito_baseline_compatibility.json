@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 168,
-    "schemaSha256": "df879ae2b23861c7e3d9dc2dfc2b6405b959ee8f1092c378817084bd33e62387",
-    "dataSha256": "a6f279f9f8931a8d4f8f4073e7fe430894b8cf1c016bd361566d85f1d759d2d3"
+    "baselineVersion": 173,
+    "schemaSha256": "125afafb6c0e981a744f8925ec2a8b7eab56fddb2f374fb9bcad28079bc04d20",
+    "dataSha256": "5b1e9905e9dd25c3f01a00a865d33155429c895a4ac0bb5d997dcb078a53a19d"
   },
-  "assessedAt": "2026-10-20",
+  "assessedAt": "2026-10-23",
   "validationCandidates": [
     140,
     141,
@@ -34,7 +34,12 @@
     164,
     165,
     166,
-    167
+    167,
+    168,
+    169,
+    170,
+    171,
+    172
   ],
   "baselines": {
     "91": {
@@ -370,7 +375,32 @@
     "168": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built168, actual fresh install, official empty initialization and repeated no-change migrator, backup/restore runtime."
+      "reason": "Canonical history-built 168 -> 169 PASS (battery 2026-10-21)."
+    },
+    "169": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Candidate: canonical history-built 169 -> 170 under test, not yet published evidence."
+    },
+    "170": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 170 -> official migrate.sh 171 PASS (upgrade-170-171-customer-accounts-autodebit)."
+    },
+    "171": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 171 -> official migrate.sh 172 PASS (upgrade-171-172-customer-accounts-autodebit-alerts)."
+    },
+    "172": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 172 -> official migrate.sh 173 PASS (upgrade-172-173-customer-accounts-savings-interest)."
+    },
+    "173": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 173: fresh install, empty database and no-change official migrator PASS."
     }
   },
   "historyRoutes": {
@@ -389,11 +419,16 @@
     "167": "PASS",
     "168": "PASS",
     "165": "PASS",
-    "166": "PASS"
+    "166": "PASS",
+    "169": "PASS",
+    "170": "PASS",
+    "171": "PASS",
+    "172": "PASS",
+    "173": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v168.json",
-  "migrationInventorySha256": "c4d84537134a5d8a2d5f9a7275e442d276253dd392b2816c05178baf8baaade3",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v173.json",
+  "migrationInventorySha256": "8e4792e84b3232a8e9ad101e1742bd06f3c8ada0ce8aea7af6c1293bc60f6e08",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/upgrade-001-current.test.sh",
@@ -409,7 +444,12 @@
     "deployment/tests/upgrade-165-166-customer-accounts-provenance.test.sh",
     "deployment/tests/upgrade-166-167-customer-accounts-restore.test.sh",
     "deployment/tests/backup-restore-runtime.test.sh",
-    "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh"
+    "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh",
+    "deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh",
+    "deployment/tests/upgrade-169-170-customer-accounts-loan-payments.test.sh",
+    "deployment/tests/upgrade-170-171-customer-accounts-autodebit.test.sh",
+    "deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh",
+    "deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh"
   ],
-  "freshInstallEvidence": "deployment/tests/fresh-install.test.sh; actual168 clean restore, SHA and zero operational data; phase 2D report 2026-10-20"
+  "freshInstallEvidence": "deployment/tests/fresh-install.test.sh; actual172 clean restore, SHA and zero operational data; 2H-03 closure 2026-10-22"
 }

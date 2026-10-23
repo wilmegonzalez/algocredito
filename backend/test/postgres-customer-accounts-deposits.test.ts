@@ -1,3 +1,4 @@
+import { expiredAccountSubscription } from './helpers/expired-account-subscription.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -336,10 +337,11 @@ test('PostgreSQL 163: depósitos en efectivo a cuentas de clientes', { skip: !en
   });
 
   await t.test('11 sin licencia comercial no hay depósito (la simulación no se falsifica fuera de pruebas)', async () => {
+    const restoreSubscription=await expiredAccountSubscription((text,values)=>sql(f,text,values),f.tenantId);
     clearSimulation(f.tenantId);
     try {
       await rejects(deposit(main.id, body(main.clientId, '10.00', [['10.00', 1]])), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
-    } finally { await simulate(f); }
+    } finally { await restoreSubscription(); await simulate(f); }
   });
 
   await t.test('12 jornada cerrada y 13 caja inhabilitada rechazan el depósito', async () => {

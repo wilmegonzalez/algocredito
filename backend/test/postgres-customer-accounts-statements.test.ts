@@ -1,3 +1,4 @@
+import { expiredAccountSubscription } from './helpers/expired-account-subscription.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -320,11 +321,12 @@ test('PostgreSQL 168: estados de cuenta de cuentas de clientes', { skip: !enable
       idempotencyKey: randomUUID() }))) as any).body;
     await rejects(view(pending.id, day, day), 'ACCOUNT_STATEMENT_NOT_AVAILABLE', 409);
     await rejects(issue(pending.id, day, day), 'ACCOUNT_STATEMENT_NOT_AVAILABLE', 409);
+    const restoreSubscription=await expiredAccountSubscription((text,values)=>sql(f,text,values),f.tenantId);
     clearSimulation(f.tenantId);
     try {
       await rejects(issue(real.id, day, day), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
       assert.equal((await view(real.id, day, day)).summary.movementCount, 6, 'la consulta histórica no depende de la licencia');
-    } finally { await simulate(f); }
+    } finally { await restoreSubscription(); await simulate(f); }
     const key = randomUUID();
     const first = await issue(real.id, day, day, key);
     const again = await issue(real.id, day, day, key);

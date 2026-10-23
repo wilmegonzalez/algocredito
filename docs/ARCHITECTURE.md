@@ -1,5 +1,11 @@
 # Arquitectura — índice operativo
 
+## Cuentas: capacidad incluida en el plan
+
+GET /accounts/availability añade capacity {used,limit,remaining,canRequest}. account-capacity.service reutiliza entitlements, companyWideRead y bloqueo transaccional tenant para solicitudes y aprobaciones; no hay contador persistido ni cambios de contrato externo. HTTP409 ACCOUNT_CAPACITY_REACHED solo en admisión. Sin migración ni modificación de operaciones monetarias.
+
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md).
+
 ## Numeraciones comerciales Cloud
 
 Schema155 agrega formatos y reservas por tenant/módulo, con RLS/FORCE RLS.
@@ -738,3 +744,88 @@ API `GET /accounts/:id/statement`, `GET|POST /accounts/:id/statements`,
 `GET /accounts/statements/:id[/pdf]` y equivalentes `/me/accounts/...` por vínculo
 confirmado. Sin escrituras financieras ni dependencia de Préstamos.
 [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).
+
+## Cuentas — transferencias internas 2E (schema169)
+
+Una operación (`customer_account_transfers`) con un hecho contable
+`CUSTOMER_ACCOUNT_TRANSFER` de pasivo a pasivo y dos movimientos del subledger
+(`TRANSFER_OUT` en origen, `TRANSFER_IN` en destino) que comparten el hecho; sin
+Caja. Aprobación con reserva desde el umbral del producto (otra persona; aprobar
+ejecuta), reversos con asiento inverso canónico y compensaciones, comprobante MOV.
+API `GET|POST /accounts/:id/transfers`, `/accounts/:id/transfers/{context,destination}`,
+`/accounts/transfers/{pending,:id,:id/voucher,:id/approve|reject|cancel|reversals}` y
+`/accounts/transfer-reversals/{pending,:id,:id/voucher,:id/approve|reject|cancel}`.
+Bloqueo de ambas cuentas por UUID; completitud diferida en la base.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md).
+
+## Cuentas — pagos de préstamos desde cuentas 2F (schema170)
+
+Un solo motor de cobros: `registerPayment(client, input)` (extraído sin cambios de
+reglas de `postPayments`) admite una fuente de fondos opcional. Con fuente de cuenta
+el cobro canónico (reparto, REC, contabilidad de componentes) se asienta contra el
+pasivo de depósitos (`LOAN_PAYMENT_ACCOUNT`, control `CUSTOMER_DEPOSITS_LIABILITY`)
+y la fuente debita la cuenta (`LOAN_PAYMENT`/`LOAN_PRINCIPAL_PAYMENT`) con ese mismo
+hecho y un MOV, en la misma transacción; sin Caja. Operación en
+`customer_account_loan_payments` (aprobación con reserva desde el umbral del
+producto); el reverso es la anulación canónica del cobro, que compensa el débito.
+Préstamos y pagos no referencian cuentas. API `GET /accounts/loan-payments/{context,pending,:id,:id/voucher,:id/reversal-voucher}`,
+`POST /accounts/loan-payments/:id/{approve,reject,cancel}` y `GET|POST /accounts/:id/loan-payments`.
+UI: selector «Fuente de pago» en Pagos.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md).
+
+## Cuentas — débitos automáticos de cuotas 2G (schema171)
+
+Un débito automático es una operación de 2F con origen `AUTO_DEBIT`: el mismo cobro
+canónico (`registerPayment` con la cuenta como fuente), iniciado por un mandato del
+titular (`customer_account_autodebit_mandates`, autorización presencial con
+constancia documental, aprobación independiente sin excepción OWNER). El scheduler
+vive en el worker de cuentas del proceso API (`account-autodebit-runner.service.ts`,
+lazo cada 5 min): por empresa y en su zona horaria vence mandatos, planifica una
+ejecución por `(mandato, vencimiento)` y, dentro de la ventana configurada, reclama
+cada ejecución con `FOR UPDATE SKIP LOCKED`, bloquea mandato → préstamo → período →
+cuenta, pide el importe exigible al motor de préstamos (`computePaymentDueContext`)
+y cobra todo o nada en un savepoint; cada intento queda registrado
+(`customer_account_autodebit_attempts`). Actor: ejecutor técnico sin credencial
+(`shared/system-actors.ts`). Reverso: la anulación canónica del cobro marca la
+ejecución `REVERSED`. API `/accounts/autodebit/{settings,context,mandates,executions}`.
+UI: sección «Débitos automáticos» en la ficha del préstamo y en la cuenta, bandeja
+y configuración en `/cuentas`.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md).
+
+## Cuentas — alertas de débitos automáticos (schema172, cierre 2H-03)
+
+`account-autodebit-alerts.service.ts` barre por empresa, en su propia transacción y con
+todas las sucursales, las ejecuciones de 171: fallidas recientes (definitivas o con
+intentos agotados), con fallos técnicos consecutivos y abiertas más allá del margen de la
+ventana local. Escribe solo `customer_account_autodebit_alerts` (`ON CONFLICT DO NOTHING`
+por ejecución y tipo; la base valida la condición y escribe la historia) y encola un aviso
+`OPERATIONAL_ALERT` con recurso `account_autodebit_alert`. Lo invocan el worker de cuentas
+al terminar cada pasada de una empresa y el monitor de alertas (`alert-monitor.service.ts`,
+ciclo de 15 min), ambos tras confirmar 172. API `/accounts/autodebit/alerts` (lista con
+contadores, detalle con historia e intentos, `acknowledge`, `resolve`). UI: pestaña
+«Alertas» en `/cuentas` (`autodebit-alerts.component`).
+
+## Cuentas — intereses de ahorro 3A (schema173)
+
+Condiciones por producto en `account_product_interest_terms` (vigencia sin retroactividad,
+aprobación de otra persona). La base calcula: `customer_account_interest_daily_173` (saldo
+contable al cierre del día local desde el subledger, retenciones administrativas si la base
+las resta, estado de la cuenta, mínimo y tasa vigente) y `customer_account_interest_gross_173`
+(bruto con 12 decimales, un redondeo por tramo). `account-interest.service.ts` registra
+devengos (`customer_account_interest_accruals`, hecho `ACCOUNT_INTEREST_ACCRUAL`: gasto /
+intereses por pagar) y acreditaciones (`customer_account_interest_postings`, hecho
+`ACCOUNT_INTEREST_CREDIT`: intereses por pagar / pasivo de depósitos, movimiento
+`INTEREST_CREDIT` con `postMovement` y MOV en `customer_account_interest_vouchers`), la
+liquidación anticipada y los reversos con aprobación (`customer_account_interest_reversals`,
+asiento inverso canónico y compensación `reversal_of`). Las guardas de la base recalculan el
+bruto, exigen contigüidad, el ejecutor en los períodos regulares y la suma exacta de devengos.
+El worker de cuentas ejecuta `account-interest-runner.service.ts` cada 30 min tras confirmar
+173 (ledger y estructura) antes de escribir; por empresa y por lotes, un paso por
+transacción con el orden período → MOV → cuenta (`SKIP LOCKED`), y registra cada pasada en
+`customer_account_interest_runs`. Actor: ejecutor técnico `account_interest_executor_173()`.
+API `/accounts/products/:id/interest-terms`, `/accounts/interest-terms/*`,
+`/accounts/:id/interest[/daily|/settle]`, `/accounts/interest-postings/:id/{voucher,reversals}`,
+`/accounts/interest-reversals/*`, `/accounts/interest/{runs,reconciliation}`. UI: panel
+«Intereses» por producto y bandejas en `/cuentas`, sección «Intereses» en la ficha de la cuenta
+(`account-interest.component`, `product-interest-terms.component`).
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md).

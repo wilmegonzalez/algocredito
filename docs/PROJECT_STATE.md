@@ -1,5 +1,323 @@
 # Estado actual — AlgoCrédito
 
+## Cuentas: todos los planes y cupo — GO técnico local (2026-10-23)
+
+Autorización comercial expresa: Cuentas incluido en todos los derechos vigentes,
+cupo independiente igual a `entitlements.limits.clients` (on-premises conserva
+ilimitado). PENDING_APPROVAL reserva; ACTIVE/SUSPENDED consumen; REJECTED/CLOSED
+liberan sin borrar historia. Barrera tenant y conteo agregado de todas las sucursales
+en solicitud/aprobación; operaciones existentes no consultan ese cupo. UI muestra
+uso/disponibles y evita ofrecer apertura agotada; regulatorio permanece separado.
+Sustituye el pendiente histórico de licencia/llave accounts en AlgoBack, sin nuevos
+campos externos ni modificar Billing. Sin cambios de Financial Core o precios.
+
+PostgreSQL **1359 PASS/0 FAIL/0 SKIP**, P0/Financial E2E incluidos; focal19,
+integral37; backend1086 PASS/214 SKIP, frontend verify:full1473 PASS, tipos/builds/
+arquitectura PASS; Chromium3/WebKit1; contratos, compatibilidad11 y upgrade oficial
+172→173 desechable PASS; diff check PASS. Las pruebas de pérdida de licencia usan
+ahora suscripción realmente vencida, conservando aserciones. Sin migración nueva:
+producto1.4.5, fuente/persistente173/173, readiness HTTP200; sin operaciones
+sintéticas persistentes, autorizaciones ficticias ni producción. Sin commit/push/
+tag/deploy. [Política, archivos, evidencia y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md).
+
+## Upgrade local173 aplicado — 2026-10-23
+
+Autorización expresa del propietario, con dispensa de respaldo/restauración.
+Base local algocredito (::1:5432) **172→173**, única pendiente aplicada: preflight
+oficial (80 tenants), upgrade, verify y sellado canónico PASS; checksum `ce6cfd19…`,
+0 pendientes. Producto1.4.5/HEAD f12e869 sin cambio. Backend npm run dev iniciado
+localmente, readiness **HTTP200,173/173**; workers de intereses, débitos y alertas
+READY, sin errores de esquema. Antes de iniciar:0 cuentas y0 mandatos/ejecuciones,
+sin operaciones monetarias programadas. Huella de21 tablas financieras idéntica
+antes/después/tras arranque (47 préstamos,26 pagos,37 asientos). Roles, propietarios,
+conexiones y .env intactos; configuración local runtime=propietario permanece.
+Sin producción ni operaciones de prueba. [Informe y límites](../deployment/reports/local-schema173-applied-2026-10-23.md).
+Los cortes inferiores que dicen persistente172 corresponden al estado anterior;
+esta aplicación autorizada los sustituye para el estado local vigente.
+
+## Corrección 3A-01 — RESUELTO / GO técnico local (2026-10-23)
+
+Autorización expresa para corregir solo bloqueos. RED 40P01 determinista entre
+retiro (MOV→cuenta) y transferencia (cuenta→MOV). Dos cambios de código: barrera MOV
+existente antes de cuentas en transferencias/reversos y pagos de cuota/capital
+desde cuenta (incluye automático); conserva préstamo primero y UUID de cuentas.
+Sin consumo anticipado de números, reglas financieras, reintentos ni SQL nuevos.
+
+Diez pares en ambos órdenes: focal 54 PASS; PostgreSQL completo **1358 PASS/0 FAIL/0
+SKIP** (P0-1…P0-4 y Financial E2E); backend 1086 PASS/0 FAIL/214 SKIP; frontend
+verify:full 1472 PASS con build. Tipos/arquitectura, matriz/instalación limpia,
+upgrade oficial 172→173 y 33 baselines 140–172 PASS. Cuentas Chromium 3/WebKit 1,
+integral 2H+3A 2/1, Préstamos 36/36 por motor; conciliación exacta. Render Nginx SKIP
+por Jinja2 ausente en Python disponible y entorno de pruebas anterior (sin cambios
+Nginx); sin tocar Empleados: fallo antiguo no reproducido. Riesgo: mayor espera
+por tenant/MOV; sin benchmark productivo. **GO técnico local de 3A-01; NO READY FOR
+PRODUCTION**. [Grafo, pruebas, archivos y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md).
+
+Producto 1.4.5/HEAD f12e869 sin cambios; fuente y bases desechables 173. Persistente
+**172**, localhost `::1:5432`, verificada en READ ONLY; 173 intacta y sin aplicar.
+No iniciar backend/worker persistente ni migrar sin autorización posterior.
+Sin producción, Billing/AlgoBack, roles, conexiones, commit/push/tag/deploy.
+
+## Cuentas — fase3A intereses de ahorro (corte local autorizado, 2026-10-23)
+
+HEAD f12e869, producto1.4.5 sin cambio. Fuente/baseline/`EXPECTED_SCHEMA_VERSION` **173**
+(`customer_accounts_savings_interest`, baseline v173 desde historia). **Base local persistente en
+172, sin aplicar 173** (solo consultas `BEGIN READ ONLY`; sin tablas de intereses ni ejecutor):
+aplicarla requiere autorización posterior. El backend local con este código informa migraciones
+pendientes (alerta `PENDING_MIGRATIONS` existente, ahora 172/173); al cierre no estaba corriendo.
+Autorización del propietario: Fase3A (cálculo, devengo y acreditación de intereses de ahorro) y
+solo las extensiones del Financial Core para devengo, acreditación, tipos contables, guardas
+SQL, conciliación, reversos y comprobantes; sin cambios de amortización, intereses de
+préstamos, mora, allocations, cobros, Caja, transferencias ni débitos automáticos.
+
+Condiciones por producto con vigencia sin retroactividad y aprobación de otra persona (sin
+excepción OWNER); remunerar exige declarar el tratamiento fiscal con su respaldo (sin motor ni
+retenciones). La base calcula el interés simple diario sobre el saldo contable al cierre de
+cada día local (subledger), con mínimo, retenciones según la base, estado, base 365/360 y un
+redondeo por tramo mensual. Devengo (gasto / intereses por pagar) y acreditación (por pagar /
+pasivo de depósitos, `INTEREST_CREDIT` con MOV, sin Caja ni CJ/EG) separados; worker cada
+30 min con ejecutor técnico y guarda de schema antes de escribir; liquidación anticipada antes
+de cerrar; reversos con aprobación y `REVIEW_REQUIRED` sin fondos; conciliación y estados de
+cuenta con intereses. UI: panel por producto, bandejas y sección en la ficha de la cuenta.
+Interbloqueo real con el retiro corregido (período → MOV → cuenta). **Hallazgo 3A-01** registrado fuera del alcance original; corregido después con autorización
+específica (véase el cierre vigente anterior).
+
+PostgreSQL **1338/1338, 0 FAIL/0 SKIP** (suite 3A 16+raíz, RED en172); backend1086 PASS/214
+SKIP, tipos, build y arquitectura PASS; frontend `verify:full`1472 SUCCESS con build; E2E
+Cuentas Chromium3/WebKit1, integral 2H+3A Chromium2/WebKit1, Préstamos36/36 por motor,
+fundación3/1, Numeraciones3/1; upgrade172→173 RED+guarda+PASS, 33 baselines140–172→173,
+historias153/156–172, instalación limpia/vacía, matriz, backup/restore, roles, contratos PASS;
+catálogo y evidencia v173 publicados tras ejecutar. Sin commit/push/tag/deploy.
+**GO técnico local de 3A; NO READY FOR PRODUCTION** (173 sin aplicar en la persistente, llave
+comercial AlgoBack, autorización regulatoria real, contrato fiscal y validación
+productiva pendientes; 3A-01 resuelto en el cierre vigente al inicio de este documento).
+[Informe](../deployment/reports/accounts-phase3a-savings-interest-2026-10-23.md) ·
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md) ·
+[Evidencia v173](../deployment/reports/baseline-compatibility-evidence-v173.json).
+
+## Cuentas — estabilización final de interfaz: 2H-04, 2H-08, 2H-09 y avisos (corte local autorizado, 2026-10-22)
+
+HEAD f12e869, producto1.4.5 y schema172 sin cambio (base local172/172, readiness HTTP200; sin
+migración ni operaciones en la persistente). Autorización del propietario: estabilización final de
+la interfaz de Cuentas y corrección de 2H-04/2H-08/2H-09, sin nuevas operaciones financieras ni
+cambios de reglas, Financial Core, Billing o AlgoBack. `/cuentas` sin el aviso técnico extenso
+(ni «intereses todavía no»); aviso de licencia según `commercial.reason` real (pendiente de
+habilitación comercial o suscripción no confirmada, nunca «el plan no lo incluye»; sin aviso con
+el módulo habilitado) y restricción regulatoria aparte. **2H-04 RESUELTO**: depósito sin respuesta
+queda fijo y se comprueba con la misma clave («Comprobar y reintentar», replay del servidor).
+**2H-08 RESUELTO**: el menú de cuenta salía 108 px a 1440 px recortado por el marco; la barra
+superior cede ancho (búsqueda, chip con elipsis y `title`, menú compacto desde 1280 px), exigido
+en E2E a 1440/1280/1024 px, tablet y móvil. **2H-09 RESUELTO**: el error era `GET
+/api/auth/organizations` del menú de cuenta sin manejador, abortado por WebKit al cambiar de
+documento; ahora se cancela con el componente y un fallo real se dice en el menú. Pagos cancela
+sus lecturas al salir e informa fallos de búsqueda/importes.
+
+Frontend `verify:full`**1461 SUCCESS** con build; E2E Cuentas Chromium3/WebKit1, integral 2H
+Chromium2/WebKit1, Préstamos Chromium36 y WebKit6/6 corridas tras corregir (antes 4 fallos en10),
+fundación visual Chromium3/WebKit1; backend1081 PASS/213 SKIP, build y arquitectura PASS;
+`git diff --check` PASS. PostgreSQL no repetido (sin cambios de contrato; último1321/1321).
+Validación visual automatizada, sin inspección manual. Sin commit/push/tag/deploy.
+**GO técnico local; NO READY FOR PRODUCTION** (llave comercial AlgoBack, autorización
+regulatoria real y validación productiva pendientes).
+[Informe §17](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#17-estabilización-final-de-la-interfaz-2h-04-2h-08-2h-09-y-avisos-2026-10-22).
+
+## Cuentas — cierre2H: 2H-03 alertas operativas de débitos automáticos (corte local autorizado, 2026-10-22)
+
+HEAD f12e869, producto1.4.5 sin cambio. Fuente/baseline/`EXPECTED_SCHEMA_VERSION` **172**
+(`customer_accounts_autodebit_alerts`, baseline v172 desde historia). **Base local persistente
+171→172 aplicada el2026-10-22** con autorización expresa y dispensa de respaldo: backend local
+detenido de forma ordenada (0 configuraciones, mandatos y ejecuciones en80 empresas), preflight
+oficial, upgrade, verify y checksum canónico PASS (`2c2a8cad…`, igual al publicado), cero
+pendientes, huella de datos idéntica, readiness HTTP200 (172/172), worker y alertas READY; sin
+alertas ni cobros; roles, propietarios y conexión intactos.
+[Aplicación local](../deployment/reports/local-schema172-applied-2026-10-22.md).
+Autorización del propietario: «AUTORIZO corregir el hallazgo 2H-03 … No crear funcionalidades
+financieras nuevas». Sin cambios del motor de cobros, límites de reintentos, amortización,
+intereses, mora, allocations, Billing ni AlgoBack; avisos solo internos.
+
+**2H-03 RESUELTO**: tabla propia `customer_account_autodebit_alerts` (una por ejecución y tipo:
+fallo definitivo, reintentos agotados, fallo técnico reiterado, ejecución sin procesar más allá
+del margen configurable, por defecto 60 min) con guarda de condición real, historia de solo
+añadir, RLS de empresa y sucursal. Barrido idempotente fuera del cobro, al terminar la pasada
+del worker y en el monitor de alertas (observa un worker detenido; la caída del proceso entero
+exige vigilancia externa). Aviso interno por el outbox (permiso de Cuentas, sucursal y cartera,
+sin importes). Bandeja en `/cuentas` (pestaña Alertas): consultar, filtrar, reconocer, marcar
+atendida e historial; reconocer o atender nunca cobra ni reintenta (`accounts.autodebit.manage`,
+conflictos sin excepción OWNER, versión optimista).
+
+PostgreSQL **1321/1321, 0 FAIL/0 SKIP** (suite de alertas14/14, RED en171); backend1081 PASS/
+213 SKIP, tipos, build y arquitectura PASS; frontend `verify:full`1452 SUCCESS con build; E2E
+integral 2H Chromium2/WebKit1 (bandeja de alertas con worker real) y Cuentas Chromium3/WebKit1;
+upgrade171→172 RED+5 PASS, 32 baselines140–171→172, historias153/156–171, instalación
+limpia/vacía, matriz, backup/restore, roles, contratos PASS; catálogo y evidencia v172
+publicados tras ejecutar. Sin commit/push/tag/deploy.
+**GO técnico local con172 aplicada localmente; NO READY FOR PRODUCTION** (llave comercial
+AlgoBack, autorización regulatoria real y validación productiva pendientes).
+[Informe §16](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#16-cierre-de-2h-03-alertas-operativas-de-débitos-automáticos-2026-10-22) ·
+[Evidencia v172](../deployment/reports/baseline-compatibility-evidence-v172.json).
+
+## Cuentas — cierre2H: 2H-01 y 2H-02 resueltos (corte local autorizado, 2026-10-22)
+
+HEAD f12e869, producto1.4.5 y schema171 sin cambio (**sin migración**); base persistente sin
+operaciones de prueba. Autorización del propietario para corregir 2H-01 y 2H-02 con las
+modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora
+ni contabilidad. **2H-01 RESUELTO**: la previsualización entrega una huella de la intención
+(préstamo, modalidad, importe, fecha operativa, saldo con mora y reparto línea por línea) y el
+cobro canónico la recalcula con el préstamo bloqueado; si cambió, 409 `PAYMENT_INTENT_STALE`
+sin escribir nada. Obligatoria en todo pago presencial desde cuenta (directo y aprobación, la
+huella vive en la de la solicitud); opcional en `POST /payments` (móvil/sincronización); el
+débito automático no la usa. **2H-02 RESUELTO**: el contexto de cobro trae `autoDebit` y Pagos
+avisa del mandato activo sin bloquear ni mostrar la cuenta; tras un 409 muestra qué cambió y
+pide confirmar de nuevo, sin reenvío automático.
+
+RED determinista (guarda retirada en copia del backend: el pago confirmado para la cuota 1 se
+cobró tras el débito automático como adelanto de la cuota 2) → GREEN suite 2H14/14 ×4.
+PostgreSQL **1307/1307, 0 FAIL/0 SKIP**; backend1076 PASS/212 SKIP, tipos, build y
+arquitectura PASS; frontend `verify:full`1445 SUCCESS con build; E2E Cuentas Chromium3/WebKit1,
+integral 2H Chromium2/WebKit1, Préstamos Chromium36 y WebKit36 en dos repeticiones (una corrida
+previa con 1 FAIL intermitente de consola, 2H-09); deployment-contract y diff-check PASS.
+**GO técnico local; NO READY FOR PRODUCTION** (llave comercial AlgoBack, autorización
+regulatoria real y validación productiva pendientes). Sin commit/push/tag/deploy.
+[Informe §15](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#15-cierre-de-2h-01-y-2h-02-2026-10-22) ·
+[Contrato 2F §11](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md#11-intención-confirmada-del-cobro-cierre-2h-2026-10-22).
+
+## Cuentas — fase2H validación funcional integral (corte local autorizado, 2026-10-22)
+
+HEAD f12e869, producto1.4.5 y schema171 sin cambio (sin migración); base local
+persistente171 solo consultada, sin operaciones de prueba. Autorización del propietario:
+validación integral y corrección de defectos reales de integración, pruebas e interfaz sin
+cambiar reglas ni contratos financieros. Recorrido presencial completo en PostgreSQL
+desechable (apertura, depósito con aprobación, retiro con reserva y reverso, transferencia
+con aprobación y reverso, cuota y abono a capital con la cuenta y su anulación, débito
+automático con reintentos, suspensión y revocación, estados de cuenta) conciliado tras cada
+paso: saldos, subledger↔pasivo, partida doble, Caja física↔contable, allocations y MOV.
+Préstamos sin Cuentas (cliente sin cuenta y empresa sin el módulo) PASS; seguridad,
+concurrencia y worker revisados. Interfaz validada solo con pruebas automatizadas sobre la
+compilación de producción (sin verificación visual manual).
+
+Hallazgo **2H-01 (ALTO, pendiente de autorización)**: un pago manual de cuota con la cuenta
+concurrente con el débito automático de esa cuota puede aplicarse como adelanto de la
+siguiente; sin cuota cobrada dos veces, sin pérdida, conciliado y reversible. Corregirlo
+cambia el contrato del cobro. 2H-02/2H-03 (aviso de mandato en Pagos, alertas de débitos
+fallidos) documentados sin implementar. Corregidos: input oculto de `app-loan-documents`
+que desbordaba en tablet/375px, matriz RBAC derivada del router, suite E2E de Préstamos
+desactualizada y ahora en harness desechable.
+
+PostgreSQL **1305/1305, 0 FAIL/0 SKIP** (P0-1…P0-4, Financial E2E, suite 2H); backend1072
+PASS/212 SKIP, build, tipos y arquitectura PASS; frontend `verify:full`1442 SUCCESS con
+build. E2E Cuentas Chromium3/WebKit1, integral 2H Chromium2/WebKit1, Préstamos
+Chromium36/WebKit36, Numeraciones3/1; upgrade170→171, deployment-contract sin omisiones.
+**GO técnico local de Cuentas fases1–2G integradas; NO READY FOR PRODUCTION** (2H-01, llave
+comercial AlgoBack, autorización regulatoria real y validación productiva pendientes).
+Sin commit/push/tag/deploy.
+[Informe](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md).
+
+## Cuentas — fase2G débitos automáticos de cuotas (corte local autorizado, 2026-10-21; 171 local 2026-10-22)
+
+HEAD f12e869, producto1.4.5 sin cambio. Fuente/baseline/EXPECTED_SCHEMA_VERSION
+**171** (`customer_accounts_autodebit`, baseline v171 desde historia). Base local
+persistente **170→171** aplicada el2026-10-22 con autorización expresa y dispensa
+de respaldo: preflight oficial en80 empresas, upgrade/verify y checksum canónico
+PASS (`745a608d…`, igual al publicado), cero pendientes, readiness HTTP200 (171/171),
+backend sin reinicio manual; roles, propietarios y conexión intactos.
+El intento del2026-10-21 se detuvo porque el worker2G creó el usuario técnico sobre
+170 antes de comprobar el schema y el preflight171 exige ese ID libre. Corregido sin
+tocar171: el worker confirma en `schema_migrations` y en la estructura que171 está
+aplicada al inicio de cada pasada y, si no, no escribe (aviso acotado). Regresión
+desechable RED/GREEN en el harness170→171. Se eliminó solo la fila accidental, tras
+escanear en solo lectura 257 tablas × 80 empresas sin otras referencias. Tras el
+upgrade el worker creó solo el ejecutor inactivo; sin configuración, mandatos ni
+débitos. [Aplicación local](../deployment/reports/local-schema171-applied-2026-10-22.md) ·
+[bloqueo previo](../deployment/reports/local-schema171-blocked-2026-10-21.md).
+Producción NOT VERIFIED.
+Autorización del propietario: Fase2G y extensiones mínimas para integrar el scheduler
+con los contratos financieros existentes (lista en el contrato §11).
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md).
+El titular autoriza en persona (formulario firmado en el expediente del préstamo o
+archivado, referencia única) que sus cuotas se paguen al vencer desde su cuenta; otra
+persona aprueba si la empresa lo exige (sin excepción OWNER). El worker de cuentas, por
+empresa y en su zona/ventana, cobra cada obligación `(mandato, vencimiento)` una vez
+con el cobro canónico de 2F (origen `AUTO_DEBIT`, ejecutor técnico sin credencial),
+importe decidido por el motor de préstamos, todo o nada, reintentos acotados; reverso
+por la anulación canónica. UI en préstamo, cuenta y `/cuentas`.
+
+PostgreSQL **1293/1293, 0 FAIL/0 SKIP** (P0-1…P0-4, Financial E2E; suite nueva16+raíz,
+RED en170); backend1067 PASS/211 SKIP; frontend `verify:full`1442 PASS con build.
+E2E Cuentas Chromium3/WebKit1 (registro y aprobación de mandato), Numeraciones3/1.
+Upgrade170→171, 31 baselines140–170→171, historias153/156–170, instalación
+limpia/vacía, matriz, backup/restore, roles, contratos PASS; catálogo y evidencia v171
+publicados tras ejecutar. Sin commit/push/tag/deploy.
+Tras la guarda de schema (2026-10-22): PostgreSQL1293/1293 0 FAIL/0 SKIP, backend
+1069 PASS/211 SKIP, build y arquitectura PASS; frontend sin cambios.
+**GO técnico local de2G con171 aplicada localmente; NO READY FOR PRODUCTION** (llave
+comercial AlgoBack, autorización regulatoria real y validación productiva pendientes).
+[Informe](../deployment/reports/accounts-phase2g-autodebit-2026-10-21.md).
+
+## Cuentas — fase2F pagos de préstamos desde cuentas (corte local autorizado, 2026-10-21)
+
+HEAD f12e869, producto1.4.5 sin cambio. Fuente/baseline/EXPECTED_SCHEMA_VERSION
+**170** (`customer_accounts_loan_payments`, baseline v170 desde historia); base local
+persistente **169→170** aplicada el2026-10-21 con autorización expresa y dispensa
+de respaldo/restauración (riesgo local aceptado). Única pendiente170; preflight
+oficial en80 empresas, upgrade/verify y checksum canónico PASS; cero pendientes.
+La migración no declara ventana especial de mantenimiento. Readiness HTTP200
+(170/170), backend continúa funcionando sin reinicio; roles, propietarios
+existentes y conexión intactos.
+[Aplicación local](../deployment/reports/local-schema170-applied-2026-10-21.md).
+Autorización del propietario: Fase2F y modificación exclusiva de componentes protegidos
+imprescindibles (lista en el contrato §8). [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md).
+El titular autoriza en persona pagar cuotas o abonar a capital con su cuenta: el
+cobro canónico (`registerPayment`, extraído de `postPayments` sin cambiar reglas)
+con la cuenta como fuente de fondos; mismo reparto, REC y contabilidad de componentes
+contra el pasivo de depósitos; débito MOV con el mismo hecho, en una transacción, sin
+Caja/CJ/EG. Aprobación con reserva desde el umbral del producto; reverso por la
+anulación canónica del cobro. UI: selector «Fuente de pago» en Pagos. Préstamos sin
+referencia a cuentas.
+
+PostgreSQL **1276/1276, 0 FAIL/0 SKIP** (P0-1…P0-4, Financial E2E; suite nueva22+raíz,
+RED en169); backend1062 PASS/210 SKIP; frontend `verify:full`1434 PASS con build.
+E2E Cuentas Chromium3/WebKit1 (incluye pago de cuota con cuenta), Numeraciones3/1.
+Upgrade169→170, 30 baselines140–169→170, historias153/156–169, instalación
+limpia/vacía, matriz, backup/restore, roles, contratos PASS; catálogo y evidencia v170
+publicados tras ejecutar. Sin commit/push/tag/deploy.
+**GO técnico local de2F; NO READY FOR PRODUCTION** (llave comercial AlgoBack,
+autorización regulatoria real y validación productiva pendientes; upgrade local170 resuelto).
+[Informe](../deployment/reports/accounts-phase2f-loan-payments-2026-10-21.md).
+
+## Cuentas — fase2E transferencias internas (corte local autorizado, 2026-10-21)
+
+HEAD f12e869, producto1.4.5 sin cambio. Fuente/baseline/EXPECTED_SCHEMA_VERSION
+**169** (`customer_accounts_transfers`, baseline v169 desde historia); base local
+persistente **168→169** aplicada el2026-10-21 con autorización expresa y dispensa
+de respaldo/restauración (riesgo local aceptado). Única pendiente169; preflight
+oficial en80 empresas, upgrade/verify y checksum canónico PASS; cero pendientes.
+Readiness HTTP200 (169/169), backend continúa funcionando sin reinicio. Roles,
+propietarios existentes y conexión sin cambios.
+[Aplicación local](../deployment/reports/local-schema169-applied-2026-10-21.md).
+Autorización del propietario: Fase2E y extensión estrictamente necesaria de componentes financieros
+(lista en el contrato §8). [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md).
+Una transferencia es una operación con un hecho de pasivo a pasivo y dos movimientos
+(débito origen, crédito destino) en una transacción; sin Caja; misma sucursal;
+doble control desde el umbral con reserva; reversos con aprobación independiente
+e incidencia sin dinero si el destino ya no tiene fondos; comprobantes MOV.
+
+Cierre del E2E móvil: el 429 de `/auth/refresh` era del harness (límites por
+dirección compartidos por los tres proyectos; los pasos E2E de 2E añadían cargas
+completas, 9 refresh por recorrido sobre 20 en total). Corregido en el spec con
+navegación SPA, tope de refresh y presupuesto consultado al servidor; sin cambiar
+límites ni autenticación. El E2E cubre ahora doble control y reverso. Tres avisos
+de la UI que decían que las transferencias no existían, corregidos (solo texto).
+
+PostgreSQL **1253/1253, 0 FAIL/0 SKIP** (P0-1…P0-4 y Financial E2E incluidos);
+backend1057 PASS/209 SKIP; frontend `verify:full`1422 PASS y build production.
+E2E Cuentas Chromium3/WebKit1, Numeraciones Chromium3/WebKit1. Upgrade168→169,
+29 baselines140–168→169, historias153/156–168, instalación limpia/vacía, matriz,
+backup/restore, roles, contratos PASS; catálogo y evidencia v169 publicados tras
+ejecutar. Sin commit/push/tag/deploy.
+**GO técnico local de2E; NO READY FOR PRODUCTION** (llave comercial AlgoBack,
+autorización regulatoria real y validación productiva pendientes; upgrade local169 resuelto).
+[Informe](../deployment/reports/accounts-phase2e-transfers-2026-10-20.md).
+
 ## Release 1.4.4 — bloqueo frontend de Empleados corregido (2026-10-20)
 
 HEAD5e5e38e, producto1.4.4 (versión fijada por el propietario en ese commit; esta
@@ -559,7 +877,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-20**
+**Última actualización: 2026-10-23**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -1397,7 +1715,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.5**.
+- Producto / objetivo estable: **1.4.6**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

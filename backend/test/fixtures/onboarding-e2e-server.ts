@@ -57,7 +57,10 @@ const accounts: Record<string, {
   username: string;
   password: string;
   cash158?: Awaited<ReturnType<typeof import('./cash158-e2e-seed.js').seedCash158Ui>>;
-  accounts160?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUi>>;
+  accounts160?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUi>> & {
+    loan?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUiLoan>>;
+    integration?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsIntegrationUi>>;
+  };
 }> = {};
 for(const project of ['desktop', 'tablet', 'mobile']) {
   const tenantId = randomUUID(), ownerId = randomUUID();
@@ -88,6 +91,15 @@ for(const project of ['desktop', 'tablet', 'mobile']) {
   if (accountsSigner) {
     const { authorizeAccountsUi } = await import('./accounts-e2e-seed.js');
     await authorizeAccountsUi(tenantId, accountsSigner);
+  }
+  if (accounts160) {
+    const { seedAccountsUiLoan } = await import('./accounts-e2e-seed.js');
+    accounts160 = { ...accounts160, loan: await seedAccountsUiLoan(tenantId, ownerId, accounts160.clientId) };
+    // 2H: validación integral de la interfaz, con su propia semilla (solo en ese harness).
+    if (process.env.ACCOUNTS_INTEGRATION_UI_E2E === '1') {
+      const { seedAccountsIntegrationUi } = await import('./accounts-e2e-seed.js');
+      accounts160 = { ...accounts160, integration: await seedAccountsIntegrationUi(tenantId, ownerId, accounts160) };
+    }
   }
   accounts[project] = { tenantId, username, password, ...(cash158 ? { cash158 } : {}), ...(accounts160 ? { accounts160 } : {}) };
 }

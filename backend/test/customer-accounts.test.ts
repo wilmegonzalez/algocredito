@@ -20,7 +20,8 @@ import type { EffectiveEntitlements } from '../src/shared/entitlements.contract.
 const ACCOUNT_PERMISSIONS = ['accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage',
   'accounts.products.manage', 'accounts.holds.manage', 'accounts.deposits.create',
   'accounts.withdrawals.request', 'accounts.withdrawals.execute', 'accounts.withdrawals.approve', 'accounts.withdrawals.reject',
-  'accounts.statements.issue', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
+  'accounts.statements.issue', 'accounts.transfers.create', 'accounts.transfers.execute', 'accounts.transfers.approve',
+  'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
 
 test('cuentas: permisos nuevos existen y ningún rol del sistema los recibe por defecto', () => {
   for (const permission of ACCOUNT_PERMISSIONS) {
@@ -35,14 +36,14 @@ test('cuentas: permisos nuevos existen y ningún rol del sistema los recibe por 
   }
 });
 
-test('cuentas: llave comercial sin contrato del proveedor falla cerrada', () => {
-  const of = (source: EffectiveEntitlements['source']) => commercialAccess({ source } as EffectiveEntitlements);
-  assert.deepEqual(of('ON_PREMISES'), { available: true, reason: null });
-  assert.deepEqual(of('DEVELOPMENT_SIMULATION'), { available: true, reason: null });
-  for (const source of ['ALGOBACK_SUBSCRIPTION', 'REGISTRATION_TRIAL', 'LOCAL_LEGACY', 'LEGACY_BACKEND_PROJECTION'] as const) {
-    assert.deepEqual(of(source), { available: false, reason: 'PROVIDER_CONTRACT_PENDING' }, source);
+test('cuentas: todos los planes válidos incluyen cuentas, sin licencia adicional', () => {
+  for (const source of ['ON_PREMISES','DEVELOPMENT_SIMULATION','ALGOBACK_SUBSCRIPTION','REGISTRATION_TRIAL','LOCAL_LEGACY','LEGACY_BACKEND_PROJECTION'] as const) {
+    for (const planCode of ['ESSENTIAL','PROFESSIONAL','ADVANCED','ENTERPRISE']) for (const clients of [0,100,500,1000,null]) {
+      assert.deepEqual(commercialAccess({ source, planCode, canWrite:true, limits:{clients} } as EffectiveEntitlements),{available:true,reason:null});
+    }
   }
-  assert.deepEqual(of('UNAVAILABLE'), { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' });
+  assert.deepEqual(commercialAccess({source:'UNAVAILABLE'} as EffectiveEntitlements),{available:false,reason:'ENTITLEMENT_UNAVAILABLE'});
+  assert.equal(commercialAccess({source:'ALGOBACK_SUBSCRIPTION',canWrite:false,limits:{clients:500}} as EffectiveEntitlements).available,false);
 });
 
 test('cuentas: cada familia tiene su numeración independiente sin tocar CJ/EG/PRE/REC', () => {
@@ -102,14 +103,58 @@ test('cuentas: huella idempotente estable y nomenclatura sin marcado', () => {
   assert.throws(() => terminologySchema.parse({ labels: { 'loan.singular': 'Crédito' } }));
 });
 
-test('cuentas: las operaciones monetarias son depósito (163) y retiro (164) integrados; sin transferencias', () => {
-  assert.deepEqual(LEDGER_STATE, { balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_AND_WITHDRAWALS' });
+test('cuentas: las operaciones monetarias son depósito (163), retiro (164), transferencia interna (169), pago de préstamos (170), su débito automático (171) e intereses (173)', () => {
+  assert.deepEqual(LEDGER_STATE, { balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS' });
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 67);
-  for (const [method, path] of declared) {
-    assert.doesNotMatch(path, /transfer|payment|credit|debit|transaction|interest|fee/i, path);
+  assert.equal(declared.length, 127);
+  // 170: las únicas rutas de pagos son las de pagos de préstamos desde cuentas, con sus permisos.
+  const loanPaymentRoutes = declared.filter(([, path]) => /loan-payments/.test(path));
+  assert.deepEqual(loanPaymentRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
+    'get /accounts/:accountId/loan-payments', 'get /accounts/loan-payments/:loanPaymentId',
+    'get /accounts/loan-payments/:loanPaymentId/reversal-voucher', 'get /accounts/loan-payments/:loanPaymentId/voucher',
+    'get /accounts/loan-payments/context', 'get /accounts/loan-payments/pending', 'post /accounts/:accountId/loan-payments',
+    'post /accounts/loan-payments/:loanPaymentId/approve', 'post /accounts/loan-payments/:loanPaymentId/cancel',
+    'post /accounts/loan-payments/:loanPaymentId/reject'].sort());
+  assert.match(routeSource, /post\('\/accounts\/:accountId\/loan-payments', allowPermission\('accounts\.loan-payments\.create'\)/);
+  assert.match(routeSource, /post\('\/accounts\/loan-payments\/:loanPaymentId\/approve', allowPermission\('accounts\.loan-payments\.approve'\)/);
+  // 171: débitos automáticos. Mandatos, configuración y consultas; ninguna ruta cobra:
+  // el cobro lo ejecuta el worker con el motor de 170.
+  const autodebitRoutes = declared.filter(([, path]) => /autodebit/.test(path));
+  assert.deepEqual(autodebitRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
+    'get /accounts/autodebit/alerts', 'get /accounts/autodebit/alerts/:alertId', 'post /accounts/autodebit/alerts/:alertId/acknowledge',
+    'post /accounts/autodebit/alerts/:alertId/resolve',
+    'get /accounts/autodebit/context', 'get /accounts/autodebit/executions', 'get /accounts/autodebit/mandates',
+    'get /accounts/autodebit/mandates/:mandateId', 'get /accounts/autodebit/settings', 'post /accounts/autodebit/mandates',
+    'post /accounts/autodebit/mandates/:mandateId/approve', 'post /accounts/autodebit/mandates/:mandateId/reactivate',
+    'post /accounts/autodebit/mandates/:mandateId/reject', 'post /accounts/autodebit/mandates/:mandateId/revoke',
+    'post /accounts/autodebit/mandates/:mandateId/suspend', 'put /accounts/autodebit/settings'].sort());
+  assert.match(routeSource, /post\('\/accounts\/autodebit\/mandates', allowPermission\('accounts\.autodebit\.manage'\)/);
+  assert.match(routeSource, /post\('\/accounts\/autodebit\/mandates\/:mandateId\/approve', allowPermission\('accounts\.autodebit\.approve'\)/);
+  assert.match(routeSource, /put\('\/accounts\/autodebit\/settings', allowPermission\('accounts\.autodebit\.configure'\)/);
+  // 172: las alertas se consultan con permiso de Cuentas y se reconocen o atienden con el de gestionar débitos.
+  assert.match(routeSource, /get\('\/accounts\/autodebit\/alerts', view,/);
+  assert.match(routeSource, /post\('\/accounts\/autodebit\/alerts\/:alertId\/acknowledge', allowPermission\('accounts\.autodebit\.manage'\)/);
+  assert.match(routeSource, /post\('\/accounts\/autodebit\/alerts\/:alertId\/resolve', allowPermission\('accounts\.autodebit\.manage'\)/);
+  // 173: intereses de ahorro. Condiciones y reversos con aprobación de otra persona, consulta y liquidación
+  // anticipada antes de cerrar; el devengo y la acreditación periódicos los hace solo el worker.
+  const interestRoutes = declared.filter(([, path]) => /interest/.test(path));
+  assert.deepEqual(interestRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
+    'get /accounts/:accountId/interest', 'get /accounts/:accountId/interest/daily', 'get /accounts/interest-postings/:postingId/voucher',
+    'get /accounts/interest-reversals/pending', 'get /accounts/interest-terms/pending', 'get /accounts/interest/reconciliation',
+    'get /accounts/interest/runs', 'get /accounts/products/:productId/interest-terms', 'post /accounts/:accountId/interest/settle',
+    'post /accounts/interest-postings/:postingId/reversals', 'post /accounts/interest-reversals/:reversalId/approve',
+    'post /accounts/interest-reversals/:reversalId/cancel', 'post /accounts/interest-reversals/:reversalId/reject',
+    'post /accounts/interest-terms/:termsId/approve', 'post /accounts/interest-terms/:termsId/cancel',
+    'post /accounts/interest-terms/:termsId/reject', 'post /accounts/products/:productId/interest-terms'].sort());
+  assert.match(routeSource, /post\('\/accounts\/products\/:productId\/interest-terms', allowPermission\('accounts\.interest\.manage'\)/);
+  assert.match(routeSource, /post\('\/accounts\/interest-terms\/:termsId\/approve', interestDecide,/);
+  assert.match(routeSource, /const interestDecide = allowPermission\('accounts\.interest\.approve'\)/);
+  assert.match(routeSource, /post\('\/accounts\/interest-postings\/:postingId\/reversals', allowPermission\('accounts\.interest\.reverse'\)/);
+  assert.match(routeSource, /post\('\/accounts\/:accountId\/interest\/settle', allowPermission\('accounts\.interest\.manage'\)/);
+  for (const [method, path] of declared.filter(([, path]) => !/loan-payments|autodebit|interest/.test(path))) {
+    assert.doesNotMatch(path, /payment|credit|debit|transaction|interest|fee/i, path);
     // Saldo, historial y conciliación (162) solo se consultan; ninguna ruta registra movimientos.
     if (/movement|balance|reconciliation|voucher/i.test(path)) assert.equal(method, 'get', `${method} ${path}`);
   }
@@ -130,13 +175,24 @@ test('cuentas: las operaciones monetarias son depósito (163) y retiro (164) int
     + readFileSync(new URL('../src/modules/customers/client-compliance.service.ts', import.meta.url), 'utf8');
   // Cuentas no escribe pagos, caja, préstamos ni contabilidad: Caja y
   // Contabilidad registran sus hechos con sus propios servicios.
-  const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
+  const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
   const allowed = new Set(['account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',
     'customer_account_operations', 'customer_account_operation_vouchers', 'customer_account_vouchers', 'customer_account_withdrawals', 'customer_account_withdrawal_vouchers',
-    'customer_account_statements']);
+    'customer_account_statements', 'customer_account_transfers', 'customer_account_transfer_reversals',
+    'customer_account_transfer_vouchers', 'customer_account_loan_payments', 'customer_account_loan_payment_vouchers',
+    'customer_account_autodebit_settings', 'customer_account_autodebit_mandates', 'customer_account_autodebit_executions',
+    'customer_account_autodebit_attempts', 'customer_account_autodebit_alerts', 'account_product_interest_terms',
+    'customer_account_interest_accruals', 'customer_account_interest_postings', 'customer_account_interest_reversals',
+    'customer_account_interest_vouchers', 'customer_account_interest_runs']);
   for (const table of writes) assert.ok(allowed.has(table), `escritura fuera del módulo: ${table}`);
+  // 172: el servicio de alertas solo escribe alertas (su historia la escribe la base): nunca dinero, cuotas,
+  // ejecuciones, intentos ni mandatos.
+  const alertService = readFileSync(new URL('../src/modules/accounts/account-autodebit-alerts.service.ts', import.meta.url), 'utf8');
+  const alertWrites = new Set([...alertService.matchAll(/(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?!SET\b|OF\b|SKIP\b)([a-z_]+)/gi)]
+    .map(match => match[1]!.toLowerCase()));
+  assert.deepEqual([...alertWrites], ['customer_account_autodebit_alerts']);
   const deposit = readFileSync(new URL('../src/modules/accounts/account-deposit.service.ts', import.meta.url), 'utf8');
   assert.match(deposit, /receiveAccountDeposit\(/, 'la caja la registra el servicio de Caja');
   assert.match(deposit, /recordExplicitAccountingEvent\(/, 'el asiento lo registra el motor contable');
@@ -191,6 +247,30 @@ test('cuentas: las operaciones monetarias son depósito (163) y retiro (164) int
   assert.doesNotMatch(statementsSql, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|installments|cash_[a-z_]+|accounting_[a-z_]+|customer_account_movements|account_movement_types)\b/i);
   assert.doesNotMatch(statementsSql, /ALTER\s+TABLE\s+(payments|payment_allocations|loans|installments|loan_[a-z_]+|cash_[a-z_]+|accounting_[a-z_]+|customer_account_movements)\b/i);
   assert.doesNotMatch(statementsSql, /FUNCTION\s+(public\.)?(accounting_line_guard_124|customer_account_movement_guard_162|customer_account_ledger_balance_162)\b/);
+  // 169: transferencias internas. Se solicitan, deciden y revierten con permisos propios;
+  // el asiento lo registra el motor contable (pasivo a pasivo) y nunca hay Caja.
+  const writesTransfers = declared.filter(([method, path]) => method !== 'get' && /transfer/i.test(path)).map(([, path]) => path);
+  assert.deepEqual(writesTransfers, ['/accounts/transfers/:transferId/approve', '/accounts/transfers/:transferId/reject',
+    '/accounts/transfers/:transferId/cancel', '/accounts/transfers/:transferId/reversals',
+    '/accounts/transfer-reversals/:reversalId/approve', '/accounts/transfer-reversals/:reversalId/reject',
+    '/accounts/transfer-reversals/:reversalId/cancel', '/accounts/:accountId/transfers']);
+  for (const [path, permission] of [['/accounts/:accountId/transfers', 'transfers.create'],
+    ['/accounts/transfers/:transferId/approve', 'transfers.approve'], ['/accounts/transfers/:transferId/reject', 'transfers.approve'],
+    ['/accounts/transfers/:transferId/reversals', 'reversals.request'],
+    ['/accounts/transfer-reversals/:reversalId/approve', 'reversals.approve']] as const) {
+    assert.match(routeSource, new RegExp(`post\\('${path.replace(/\//g, '\\/')}', allowPermission\\('accounts\\.${permission.replace('.', '\\.')}'\\)`), path);
+  }
+  const transferSource = readFileSync(new URL('../src/modules/accounts/account-transfer.service.ts', import.meta.url), 'utf8');
+  assert.match(transferSource, /recordExplicitAccountingEvent\(/, 'el asiento lo registra el motor contable');
+  assert.match(transferSource, /reverseAccountingEvent\(/, 'el reverso usa el asiento inverso canónico');
+  assert.doesNotMatch(transferSource, /INCOME|EXPENSE|CASHIER_CASH_CONTROL|recordAccountingEvent\(|cash_movements|receiveAccountDeposit|deliverAccountWithdrawal/,
+    'sin ingreso, gasto, Caja ni mapeo que pueda quedar UNMAPPED');
+  assert.doesNotMatch(transferSource, /\bloans?\b|payments?\b|installments?/i, 'no lee ni escribe préstamos ni pagos');
+  const transfersSql = readFileSync(new URL('../../database/algocredito_upgrade_169_customer_accounts_transfers.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(transfersSql, /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(public\.)?(payments|payment_allocations|loans|loan_installments|installments|cash_[a-z_]+|customer_account_deposits|customer_account_withdrawals|customer_account_operations)\b/i);
+  assert.doesNotMatch(transfersSql, /ALTER\s+TABLE\s+(payments|payment_allocations|loans|installments|loan_[a-z_]+|cash_[a-z_]+|customer_account_deposits|customer_account_withdrawals|customer_account_operations)\b/i);
+  assert.match(transfersSql, /UPDATE account_movement_types SET status = 'ENABLED' WHERE code IN \('TRANSFER_IN','TRANSFER_OUT'\)/);
+  assert.doesNotMatch(transfersSql, /code\s*(=|IN)\s*\(?'(INTEREST_CREDIT|FEE_DEBIT)'.*ENABLED/);
   // postMovement es un contrato interno: ningún controlador lo expone.
   const controller = readFileSync(new URL('../src/modules/accounts/accounts.controller.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(controller, /postMovement|reserveFunds|releaseReserve/);
@@ -235,6 +315,13 @@ test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', asyn
     ['GET', '/accounts/withdrawals/pending'], ['GET', `/accounts/withdrawals/${id}`], ['GET', `/accounts/withdrawals/${id}/voucher`],
     ['GET', `/accounts/${id}/statement?from=2026-01-01&to=2026-01-31`], ['GET', `/accounts/${id}/statements`],
     ['POST', `/accounts/${id}/statements`], ['GET', `/accounts/statements/${id}`], ['GET', `/accounts/statements/${id}/pdf`],
+    ['GET', `/accounts/${id}/transfers`], ['POST', `/accounts/${id}/transfers`], ['GET', `/accounts/${id}/transfers/context`],
+    ['GET', `/accounts/${id}/transfers/destination?accountNumber=AHO-1`], ['GET', '/accounts/transfers/pending'],
+    ['GET', `/accounts/transfers/${id}`], ['GET', `/accounts/transfers/${id}/voucher`],
+    ...['approve', 'reject', 'cancel', 'reversals'].map(action => ['POST', `/accounts/transfers/${id}/${action}`] as [string, string]),
+    ['GET', '/accounts/transfer-reversals/pending'], ['GET', `/accounts/transfer-reversals/${id}`],
+    ['GET', `/accounts/transfer-reversals/${id}/voucher`],
+    ...['approve', 'reject', 'cancel'].map(action => ['POST', `/accounts/transfer-reversals/${id}/${action}`] as [string, string]),
     ...['approve', 'reject', 'cancel', 'execute'].map(action => ['POST', `/accounts/withdrawals/${id}/${action}`] as [string, string]),
     ...['approve', 'reject', 'suspend', 'reactivate', 'restriction', 'close'].map(action => ['POST', `/accounts/${id}/${action}`] as [string, string]),
     ['GET', `/clients/${id}/accounts`], ['GET', `/clients/${id}/affiliations`], ['POST', `/clients/${id}/affiliations`],

@@ -4,29 +4,17 @@ import { getEffectiveEntitlements } from '../subscriptions/effective-entitlement
 import type { ProductType, RegulatoryClass } from './accounts.rules.js';
 import { storedAuthorizationTrusted, type StoredAuthorizationRow } from './regulatory-authorization.js';
 
-/**
- * Tres llaves de habilitación, todas obligatorias y de fallo cerrado:
- *
- * 1. técnica: el tipo de producto está disponible en la plataforma;
- * 2. comercial: el plan contratado incluye Cuentas de Clientes;
- * 3. legal: la clase regulatoria tiene una autorización vigente registrada por
- *    la plataforma (nunca por el tenant).
- *
- * Llave comercial: el contrato de AlgoBack todavía no publica un módulo
- * `accounts`, y el catálogo/planes locales solo admiten los módulos conocidos.
- * Hasta que exista ese contrato no se inventan respuestas del proveedor ni
- * licencias: solo una instalación propia (ON_PREMISES, donde no hay billing de
- * plataforma) o el simulador de desarrollo/pruebas (prohibido en producción)
- * habilitan el módulo. Cualquier suscripción comercial lo ve no disponible.
- */
-export type CommercialReason = 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | null;
+/** Cuentas está incluido en los derechos vigentes del plan; la autorización legal es independiente. */
+export type CommercialReason = 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | null;
 
 export function commercialAccess(entitlements: EffectiveEntitlements): { available: boolean; reason: CommercialReason } {
-  if (entitlements.source === 'ON_PREMISES' || entitlements.source === 'DEVELOPMENT_SIMULATION') {
-    return { available: true, reason: null };
-  }
   if (entitlements.source === 'UNAVAILABLE') return { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' };
-  return { available: false, reason: 'PROVIDER_CONTRACT_PENDING' };
+  if (!entitlements.canWrite) return { available: false, reason: 'SUBSCRIPTION_INACTIVE' };
+  const limit = entitlements.limits?.clients;
+  if (limit !== null && (!Number.isSafeInteger(limit) || Number(limit) < 0)) {
+    return { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' };
+  }
+  return { available: true, reason: null };
 }
 
 export async function resolveCommercialAccess(client: PoolClient, tenantId: string) {
@@ -41,7 +29,7 @@ export async function assertCommercialAccess(client: PoolClient, tenantId: strin
   const access = await resolveCommercialAccess(client, tenantId);
   if (!access.available) {
     fail(403, 'ACCOUNTS_MODULE_UNAVAILABLE',
-      'Cuentas de Clientes no está incluido en el plan de esta empresa.');
+      'Cuentas de Clientes no está habilitado comercialmente para esta empresa.');
   }
 }
 

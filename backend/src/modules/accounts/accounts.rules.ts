@@ -75,12 +75,35 @@ export const productVersionSchema = z.object({
   maxWithdrawalPerOperation: optionalAmount,
   maxWithdrawalPerDay: optionalAmount,
   dualControlThreshold: optionalAmount,
+  // 169: transferencias internas; los límites solo valen con transferencias habilitadas.
+  transfersEnabled: z.boolean().default(false),
+  maxTransferPerOperation: optionalAmount,
+  maxTransferPerDay: optionalAmount,
+  transferApprovalThreshold: optionalAmount,
+  // 170: pagos de préstamos del titular con fondos de la cuenta; el umbral solo vale si están habilitados.
+  loanPaymentsEnabled: z.boolean().default(false),
+  loanPaymentApprovalThreshold: optionalAmount,
+  // 171: débitos automáticos de cuotas por mandato del titular; exigen pagos de préstamos habilitados.
+  loanAutodebitEnabled: z.boolean().default(false),
   dormancyDays: z.number().int().min(30).max(3650).optional().nullable().transform(value => value ?? null),
   changeReason: reason
 }).strict().superRefine((data, context) => {
   if (data.requiresAffiliation !== (data.affiliationType !== null)) {
     context.addIssue({ code: 'custom', path: ['affiliationType'],
       message: 'Indica el tipo de afiliación solo cuando el producto la exige.' });
+  }
+  if (!data.transfersEnabled && (data.maxTransferPerOperation !== null || data.maxTransferPerDay !== null
+      || data.transferApprovalThreshold !== null)) {
+    context.addIssue({ code: 'custom', path: ['transfersEnabled'],
+      message: 'Los límites de transferencias solo aplican cuando el producto admite transferencias.' });
+  }
+  if (!data.loanPaymentsEnabled && data.loanPaymentApprovalThreshold !== null) {
+    context.addIssue({ code: 'custom', path: ['loanPaymentsEnabled'],
+      message: 'El umbral de aprobación de pagos de préstamos solo aplica cuando el producto los admite.' });
+  }
+  if (data.loanAutodebitEnabled && !data.loanPaymentsEnabled) {
+    context.addIssue({ code: 'custom', path: ['loanAutodebitEnabled'],
+      message: 'Los débitos automáticos de cuotas exigen que el producto admita pagos de préstamos.' });
   }
 });
 

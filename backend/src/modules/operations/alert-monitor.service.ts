@@ -11,6 +11,7 @@ import { POSTGRES_MAJOR_FLOOR } from '../../core/platform-floors.js';
 import { operationsRepository } from './operations.repository.js';
 import { raiseAlert } from './operations.repository.js';
 import { enqueueNotificationEvent } from '../notifications/notification-events.js';
+import { autoDebitAlertsSchemaState, runAutoDebitAlertScan } from '../accounts/account-autodebit-alerts.service.js';
 
 /**
  * Vigilancia funcional.
@@ -302,12 +303,17 @@ export async function runAlertMonitor(): Promise<number> {
     const tenants = await operationsRepository.query<{ id: string }>(
       `SELECT id FROM organizations WHERE is_active = true ORDER BY id`
     );
+    // Observador independiente de los débitos automáticos (172): este ciclo no es
+    // el worker de cobros, así que ve las ejecuciones que ese worker dejó sin
+    // procesar. Solo escribe con el schema de alertas confirmado.
+    const autoDebitAlertsReady = (await autoDebitAlertsSchemaState()) === 'READY';
     for (const tenant of tenants.rows) {
       // El cierre corta el bucle aquí, antes de pedirle nada al pool.
       if (workersAreStopping()) break;
       annotateWorkerContext({ tenantId: tenant.id });
       try {
         drafts.push(...await tenantChecks(tenant.id));
+        if (autoDebitAlertsReady) await runAutoDebitAlertScan(tenant.id);
       } catch (error) {
         // Durante el cierre, una consulta en vuelo puede llegar cuando el
         // pool acaba de cerrarse. Eso no es un incidente.

@@ -7,7 +7,9 @@ import type {
 import type { ConfirmationSummaryRow } from '../../../core/confirmation.service';
 import { formatMoney } from '../../../shared/utils/currency';
 import { apiErrorMessage as presentedApiErrorMessage } from '../../../shared/utils/ui-error';
-import type { Payment, PaymentDueContext, PaymentPreview, PaymentReceipt } from '../models/payments.models';
+import type {
+  Payment, PaymentDueContext, PaymentIntentTarget, PaymentPreview, PaymentReceipt, StalePaymentIntent
+} from '../models/payments.models';
 import type {
   EmptyPaymentFormSeed,
   PaymentCreatePayload,
@@ -25,7 +27,9 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CHECK: 'Cheque',
   DIRECT_DEBIT: 'Débito automático',
   DIGITAL: 'Pago digital',
-  OTHER: 'Otro'
+  OTHER: 'Otro',
+  // 170: cobro con fondos de una cuenta del prestatario (fuente «Cuenta del cliente»).
+  CUSTOMER_ACCOUNT: 'Débito a cuenta del cliente'
 };
 
 const RECEIPT_CLASSIFICATION_LABELS: Record<
@@ -70,6 +74,46 @@ export function createPaymentPayload(form: PaymentForm): PaymentCreatePayload {
       ? null
       : form.collectedByUserId
   };
+}
+
+/**
+ * Cierre 2H (2H-01): la huella que se confirma es la de la previsualización de este
+ * mismo préstamo, modalidad e importe. Si no la hay (cargando, falló o es de otra
+ * cifra), no se confirma: se pide el resumen otra vez. El navegador no la calcula.
+ */
+export function confirmedIntent(
+  preview: PaymentPreview | null,
+  form: Pick<PaymentForm, 'loanId' | 'paymentType' | 'amount'>
+): string | null {
+  if (!preview?.intentToken) return null;
+  return preview.loanId === form.loanId && preview.paymentType === form.paymentType
+    && preview.amount === Number(form.amount)
+    ? preview.intentToken
+    : null;
+}
+
+/** Lo que el servidor dice que haría ahora el mismo importe (409 PAYMENT_INTENT_STALE). */
+export function staleIntentFromError(errorResponse: unknown): StalePaymentIntent | null {
+  if (!isRecord(errorResponse)) return null;
+  const body = errorResponse['error'];
+  if (!isRecord(body) || body['code'] !== 'PAYMENT_INTENT_STALE') return null;
+  const details = body['details'];
+  const current = isRecord(details) ? details['current'] : null;
+  return isRecord(current) && Array.isArray(current['targets']) ? current as unknown as StalePaymentIntent : null;
+}
+
+/** Texto para quien cobra: qué revisó y a dónde iría ahora el mismo importe. Las cifras son del servidor. */
+export function intentChangeMessage(
+  reviewed: PaymentIntentTarget[] | undefined,
+  current: StalePaymentIntent,
+  money: (value: number) => string
+): string {
+  const describe = (targets: PaymentIntentTarget[]) => targets.length
+    ? targets.map((item) => `cuota ${item.installmentNumber} ${item.newStatus === 'PAID' ? 'completa' : 'en parte'} (${money(Number(item.amount))})`).join(', ')
+    : 'abono a capital';
+  return `El préstamo cambió desde que revisaste el pago. Revisaste: ${describe(reviewed ?? [])}. `
+    + `Ahora el mismo importe iría a: ${describe(current.targets)}; saldo actual ${money(Number(current.balance))}. `
+    + 'No se registró nada. Confirma de nuevo solo si el cliente está de acuerdo.';
 }
 
 export function loansWithOutstandingBalance(loans: Loan[]): Loan[] {

@@ -1,0 +1,20 @@
+:host { display: contents; }
+.alert-views { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 12px; }
+.alert-views .count { margin-left: 6px; font-variant-numeric: tabular-nums; }
+.critical-notice { margin: 0 20px 12px; }
+.data-table td > small { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 10.5px; }
+.data-table .actions { white-space: nowrap; }
+.empty { margin: 0; padding: 16px 20px; color: var(--text-neutral-muted); font-size: 12px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 20px; font-size: 12px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 12px 0; }
+.facts dt { color: var(--text-neutral-muted); font-size: 11px; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.timeline { margin: 6px 0 14px; padding-left: 18px; }
+.timeline li { margin-bottom: 6px; }
+.timeline small { display: block; color: var(--text-neutral-muted); font-size: 11px; overflow-wrap: anywhere; }
+h3 { margin: 14px 0 4px; font-size: 13px; }
+@media (max-width: 640px) {
+  .alert-views { padding: 0 16px 10px; }
+  .critical-notice { margin: 0 16px 10px; }
+  .data-table .actions { white-space: normal; }
+}

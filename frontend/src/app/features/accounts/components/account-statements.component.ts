@@ -159,6 +159,9 @@ export class AccountStatementsComponent implements OnChanges {
     document.body.appendChild(frame);
   }
 
+  /** 173: «01/09/2026 a 30/09/2026» desde la referencia `AAAA-MM-DD/AAAA-MM-DD`. */
+  periodText(value: string): string { return value.split('/').map(part => this.date(part)).join(' a '); }
+
   detail(item: StatementItem): string {
     if (item.original) return `Revierte ${item.original.voucher ?? 'movimiento'} del ${this.date(item.original.operationalDate)}`;
     if (item.reversedBy) return `Reversado por ${item.reversedBy.voucher ?? 'compensación'} del ${this.date(item.reversedBy.operationalDate)}`;

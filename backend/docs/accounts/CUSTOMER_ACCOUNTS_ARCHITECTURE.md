@@ -784,3 +784,48 @@ snapshot inmutable y huellas, PDF determinista y reimpresión verificada; consul
 propia por vínculo confirmado. Solo documentos: ningún movimiento, asiento ni
 saldo nuevo. Contrato y límites:
 [fase 2D](CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).
+
+## 19. Fase 2E implementada en local: transferencias internas (169)
+
+Migración **169** (`algocredito_{preflight,upgrade,verify}_169_customer_accounts_transfers.sql`),
+baseline v169 desde historia y `EXPECTED_SCHEMA_VERSION` 169. Transferencias entre
+cuentas de la misma empresa, sucursal y moneda: un hecho contable de pasivo a
+pasivo y dos movimientos que lo comparten, aprobación con reserva desde el umbral
+del producto, reversos con asiento inverso y compensación de ambos movimientos,
+comprobante MOV y estados de cuenta con transferencias. Sin Caja ni préstamos.
+Contrato, componentes protegidos ampliados y límites:
+[fase 2E](CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md).
+
+## 20. Fase 2F implementada en local: pagos de préstamos desde cuentas (170)
+
+Migración **170** (`algocredito_{preflight,upgrade,verify}_170_customer_accounts_loan_payments.sql`),
+baseline v170 desde historia y `EXPECTED_SCHEMA_VERSION` 170. El titular, en
+persona, autoriza pagar cuotas o abonar a capital de su préstamo con su cuenta: el
+cobro canónico de Préstamos con la cuenta como fuente de fondos (mismo reparto, REC
+y contabilidad de componentes contra el pasivo de depósitos) y el débito MOV en la
+misma transacción; aprobación con reserva desde el umbral del producto; reverso por
+la anulación canónica del cobro. Sin Caja, CJ ni EG; préstamos sin referencia a
+cuentas. Contrato, componentes protegidos ampliados y límites:
+[fase 2F](CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md).
+
+## 21. Fase 2G implementada en local: débitos automáticos de cuotas (171)
+
+Migración **171** (`algocredito_{preflight,upgrade,verify}_171_customer_accounts_autodebit.sql`),
+baseline v171 desde historia y `EXPECTED_SCHEMA_VERSION` 171. El titular autoriza en
+persona (formulario firmado digitalizado en el expediente del préstamo o archivado)
+que sus cuotas se paguen al vencer desde su cuenta; otra persona aprueba cuando la
+empresa lo exige. El worker cobra cada obligación una sola vez con el cobro canónico
+de 2F (origen `AUTO_DEBIT`), con el importe que decide el motor de préstamos en ese
+momento, todo o nada y con reintentos acotados; el reverso es la anulación canónica.
+Sin Caja, CJ ni EG; préstamos sin referencia a cuentas ni mandatos. Contrato,
+componentes protegidos ampliados y límites: [fase 2G](CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md).
+
+## 22. Cierre 2H-03 en local: alertas operativas de débitos automáticos (172)
+
+Migración **172** (`algocredito_{preflight,upgrade,verify}_172_customer_accounts_autodebit_alerts.sql`),
+baseline v172 desde historia y `EXPECTED_SCHEMA_VERSION` 172. Una alerta por ejecución y
+tipo (fallo definitivo, reintentos agotados, fallo técnico reiterado, ejecución sin procesar
+más allá del margen) con historia de solo añadir; bandeja «Alertas» en `/cuentas` para
+consultar, filtrar, reconocer y marcar atendida, y avisos internos con alcance de permiso,
+sucursal y cartera. No cobra ni reintenta. Detalle, pruebas y límites:
+[informe 2H §16](CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#16-cierre-de-2h-03-alertas-operativas-de-débitos-automáticos-2026-10-22).

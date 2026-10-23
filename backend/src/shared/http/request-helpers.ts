@@ -559,7 +559,13 @@ export const paymentSchema = z.object({
    * Autorización previa cuando el cobro en efectivo excede un límite
    * operativo configurado. Sin ella, exceder el límite nunca se aprueba solo.
    */
-  limitExceptionId: uuid.optional()
+  limitExceptionId: uuid.optional(),
+  /**
+   * Cierre 2H: huella de la intención confirmada que devolvió la
+   * previsualización. Opcional para los clientes existentes; con ella el
+   * cobro solo se registra si el reparto sigue siendo el confirmado (409 si no).
+   */
+  expectedIntent: z.string().regex(/^[0-9a-f]{64}$/).optional()
 }).strict().superRefine((data, context) => {
   if (data.paymentType === 'PRINCIPAL' && !data.principalStrategy) {
     context.addIssue({

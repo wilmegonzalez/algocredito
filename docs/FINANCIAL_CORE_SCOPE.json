@@ -16,12 +16,12 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_DOCS": 40,
-    "FINANCIAL_CORE_PROTECTED": 567,
-    "FINANCIAL_CORE_TEST_PROTECTED": 159,
+    "FINANCIAL_CORE_DOCS": 49,
+    "FINANCIAL_CORE_PROTECTED": 586,
+    "FINANCIAL_CORE_TEST_PROTECTED": 176,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
-    "SHARED_DEPENDENCY_REVIEW": 44
+    "SHARED_DEPENDENCY_REVIEW": 57
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -120,12 +120,47 @@
       ]
     },
     {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Contrato de la fase 2G.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-commercial-capacity",
+      "reasons": [
+        "Authoritative commercial capacity contract and validation."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-concurrency",
+      "reasons": [
+        "Grafo de bloqueos real, RED/GREEN, alcance y recertificación autorizada 3A-01."
+      ]
+    },
+    {
       "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_DEPOSITS_PHASE_2B.md",
       "classification": "FINANCIAL_CORE_DOCS",
       "domain": "customer-accounts-deposits",
       "reasons": [
         "Contrato canónico del depósito en efectivo a cuentas, sus piezas atómicas, conciliación y límites.",
         "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-integration",
+      "reasons": [
+        "Informe canónico de la validación integral de Cuentas con Préstamos, Caja y Contabilidad: conciliación, seguridad, concurrencia, hallazgos y límites.",
+        "Fase 2H autorizada por el propietario 2026-10-22: validación funcional integral; corrección de defectos de integración, pruebas e interfaz sin cambiar reglas ni contratos financieros.",
+        "Cierre 2H autorizado por el propietario 2026-10-22: corregir 2H-01 (intención confirmada del cobro) y 2H-02 (aviso de mandato) con las modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora ni contabilidad."
       ]
     },
     {
@@ -146,12 +181,39 @@
       ]
     },
     {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Contrato de la fase 2F y componentes protegidos modificados.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Contrato de la fase 3A.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
       "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md",
       "classification": "FINANCIAL_CORE_DOCS",
       "domain": "customer-accounts-statements",
       "reasons": [
         "Contrato de estados de cuenta, integridad y límites.",
         "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Contrato de transferencias internas, componentes protegidos ampliados y límites.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
       ]
     },
     {
@@ -393,7 +455,8 @@
       "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-platform-configuration",
       "reasons": [
-        "Shared runtime configuration. EXPECTED_SCHEMA_VERSION may advance for a valid exclusively non-financial migration; changes that alter certified financial behavior remain protected."
+        "Shared runtime configuration. EXPECTED_SCHEMA_VERSION may advance for a valid exclusively non-financial migration; changes that alter certified financial behavior remain protected.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -457,7 +520,8 @@
       "domain": "shared-financial-boundary",
       "reasons": [
         "Importación local directa de backend/src/modules/cash/cash-payment-link.service.ts: preservar contrato transaccional, autorización, política o integración.",
-        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -540,7 +604,8 @@
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "accounting",
       "reasons": [
-        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1."
+        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8."
       ]
     },
     {
@@ -557,7 +622,9 @@
       "domain": "accounting",
       "reasons": [
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
-        "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md"
+        "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -574,7 +641,9 @@
       "domain": "accounting",
       "reasons": [
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
-        "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md"
+        "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -628,12 +697,76 @@
       ]
     },
     {
+      "path": "backend/src/modules/accounts/account-autodebit-alerts.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Clasificación de alertas (espejo de la guarda 172), margen de procesamiento y acciones recomendadas.",
+        "Cierre 2H-03 autorizado por el propietario 2026-10-22: alertas operativas de débitos automáticos fallidos, sin funcionalidades financieras nuevas; no cobra, no reintenta ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV, mandatos ni ejecuciones."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit-alerts.service.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Alertas de débitos automáticos: barrido idempotente fuera de la transacción del cobro (lee ejecuciones e intentos, escribe solo alertas), bandeja, reconocimiento y atención.",
+        "Cierre 2H-03 autorizado por el propietario 2026-10-22: alertas operativas de débitos automáticos fallidos, sin funcionalidades financieras nuevas; no cobra, no reintenta ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV, mandatos ni ejecuciones."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit-notice.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Aviso de mandato vigente para la pantalla de cobro: solo lectura, sin datos de la cuenta.",
+        "Cierre 2H autorizado por el propietario 2026-10-22: corregir 2H-01 (intención confirmada del cobro) y 2H-02 (aviso de mandato) con las modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora ni contabilidad."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit-runner.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Scheduler: planificación por obligación, claim SKIP LOCKED, importe del motor de préstamos, todo o nada, intentos y ejecución con el cobro canónico.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "Cierre 2H-03 (2026-10-22): al terminar la pasada de cada empresa invoca el barrido de alertas en una transacción aparte, después de la guarda de schema; planificación, claim, importe, cobro e intentos sin cambios."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Contrato del mandato y la configuración, consentimiento explícito, política de reintentos y fines de semana.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Mandatos de débito automático: registro presencial, aprobación independiente, suspensión, revocación, configuración y consultas.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-capacity.service.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-commercial-capacity",
+      "reasons": [
+        "Tenant admission quota, canonical entitlement clients limit; no monetary operations."
+      ]
+    },
+    {
       "path": "backend/src/modules/accounts/account-deposit-reconciliation.ts",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "customer-accounts-deposits",
       "reasons": [
         "Conciliación subledger de cuentas ↔ pasivo de depósitos del mayor.",
-        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+        "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -655,12 +788,48 @@
       ]
     },
     {
+      "path": "backend/src/modules/accounts/account-gates.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-commercial-capacity",
+      "reasons": [
+        "Owner-authorized commercial inclusion in all valid plans; regulatory gates untouched."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-interest-runner.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Worker de intereses: guarda de schema antes de escribir, ejecutor técnico, períodos en orden sin saltos, orden de bloqueo período → MOV → cuenta (SKIP LOCKED) y registro de cada pasada.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-interest.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Contrato de entrada de condiciones y reversos, motivos de bloqueo y calendario de tramos; importes y tasas como texto decimal exacto.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-interest.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Intereses de ahorro: condiciones con aprobación independiente, devengo (gasto / intereses por pagar), acreditación (por pagar / pasivo de depósitos) con INTEREST_CREDIT y MOV, liquidación anticipada, reversos con aprobación y conciliación.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
       "path": "backend/src/modules/accounts/account-ledger.rules.ts",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "customer-accounts-ledger",
       "reasons": [
         "Importes en texto decimal exacto y esquemas de movimientos y retenciones.",
-        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -669,7 +838,28 @@
       "domain": "customer-accounts-ledger",
       "reasons": [
         "Consultas de saldo/historial/retenciones y contratos internos postMovement/reserveFunds/releaseReserve.",
-        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-loan-payment.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Contrato de entrada, autorización presencial obligatoria, huella idempotente; importes como texto exacto.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-loan-payment.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Pago desde cuenta: fuente de fondos del cobro canónico, débito MOV, reserva/aprobación, compensación de la anulación.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "3A-01 autorizado por el propietario 2026-10-23: corregir exclusivamente orden de bloqueos y coordinación transaccional, sin alterar reglas ni resultados financieros."
       ]
     },
     {
@@ -677,7 +867,9 @@
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "customer-accounts-integrity",
       "reasons": [
-        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics."
+        "Phase2C.1 explicitly authorized 2026-10-19: liability, approval, cash compensation and expiry only; preserve Loans and existing core semantics.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -702,7 +894,8 @@
       "domain": "customer-accounts-statements",
       "reasons": [
         "PDF determinista del snapshot; la reimpresión depende de sus bytes exactos (plantilla V1 versionada).",
-        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -711,7 +904,9 @@
       "domain": "customer-accounts-statements",
       "reasons": [
         "Clasificación de movimientos, períodos y huellas; importes como texto/BigInt, nunca Number.",
-        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -720,7 +915,27 @@
       "domain": "customer-accounts-statements",
       "reasons": [
         "Lee el subledger con la función canónica de saldo; emite documentos inmutables sin escribir movimientos, asientos ni Caja.",
-        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-transfer.rules.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Contrato de entrada, huellas idempotentes y enmascarado; importes como texto exacto.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounts/account-transfer.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Ejecución atómica de transferencias y reversos: asiento por roles, dos movimientos, reservas, bloqueo por UUID.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros.",
+        "3A-01 autorizado por el propietario 2026-10-23: corregir exclusivamente orden de bloqueos y coordinación transaccional, sin alterar reglas ni resultados financieros."
       ]
     },
     {
@@ -1411,7 +1626,8 @@
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "payments",
       "reasons": [
-        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1."
+        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
       ]
     },
     {
@@ -1428,6 +1644,15 @@
       "domain": "payments",
       "reasons": [
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1."
+      ]
+    },
+    {
+      "path": "backend/src/modules/payments/payment-intent.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "payments",
+      "reasons": [
+        "Huella de la intención confirmada de un cobro, calculada con el reparto canónico; el registro la verifica tras los bloqueos.",
+        "Cierre 2H autorizado por el propietario 2026-10-22: corregir 2H-01 (intención confirmada del cobro) y 2H-02 (aviso de mandato) con las modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora ni contabilidad."
       ]
     },
     {
@@ -1463,7 +1688,9 @@
       "reasons": [
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
-        "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md"
+        "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
       ]
     },
     {
@@ -1474,7 +1701,8 @@
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
         "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md",
-        "Referencia explícita en backend/docs/cash/CASH_P0_2_AUDIT.md"
+        "Referencia explícita en backend/docs/cash/CASH_P0_2_AUDIT.md",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8."
       ]
     },
     {
@@ -1739,7 +1967,9 @@
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "receipts",
       "reasons": [
-        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1."
+        "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
+        "Modificado en 2F (2026-10-21, autorizado): pagos de préstamos desde cuentas; ver CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md §8.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
       ]
     },
     {
@@ -2019,6 +2249,16 @@
       ]
     },
     {
+      "path": "backend/src/shared/system-actors.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Ejecutor técnico del débito automático: usuario inactivo, membresía inactiva y rol de sistema sin permisos.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
       "path": "backend/src/shared/utils.ts",
       "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "shared-financial-boundary",
@@ -2037,6 +2277,33 @@
       ]
     },
     {
+      "path": "backend/test/account-autodebit.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Reglas de 2G: fines de semana, ventana, reintentos, consentimiento y configuración.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "backend/test/account-interest.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Contrato unitario de 3A: esquemas de entrada, regla fiscal, calendario de tramos y dinero exacto.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/test/account-loan-payment.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Contrato unitario: un solo motor de cobros, operación/control contable y recibo con cuenta debitada.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
       "path": "backend/test/account-operation.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "customer-accounts-integrity",
@@ -2050,7 +2317,17 @@
       "domain": "customer-accounts-statements",
       "reasons": [
         "Aritmética exacta, clasificación sin duplicar reversos y PDF determinista multipágina.",
-        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+        "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/test/account-transfer.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Contrato unitario de transferencias.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
       ]
     },
     {
@@ -2152,6 +2429,15 @@
       ]
     },
     {
+      "path": "backend/test/customer-accounts-rbac-matrix.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-integration",
+      "reasons": [
+        "Matriz RBAC de Cuentas derivada del router real: toda ruta sin permiso responde 403 y los perfiles cajero/supervisor/aprobador no se cruzan.",
+        "Fase 2H autorizada por el propietario 2026-10-22: validación funcional integral; corrección de defectos de integración, pruebas e interfaz sin cambiar reglas ni contratos financieros."
+      ]
+    },
+    {
       "path": "backend/test/financial-reporting-logic.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-regression",
@@ -2169,6 +2455,15 @@
       ]
     },
     {
+      "path": "backend/test/helpers/autodebit-schema-guard-runtime.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Regresión 2G: el worker no escribe sobre schema 170 (sin ejecutor, membresía, mandatos, ejecuciones ni pagos) y reanuda en el mismo proceso tras el upgrade oficial a 171; con runtime no dueño inicializa sin errores.",
+        "Corrección autorizada por el propietario 2026-10-22: guarda de schema del worker de débitos automáticos antes de cualquier escritura."
+      ]
+    },
+    {
       "path": "backend/test/helpers/business-officer.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-fixtures",
@@ -2183,6 +2478,32 @@
       "reasons": [
         "Fixture/aislamiento utilizado por suites P0; no sustituir consistencia real por mocks.",
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
+      ]
+    },
+    {
+      "path": "backend/test/helpers/expired-account-subscription.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-commercial-capacity",
+      "reasons": [
+        "Disposable expired subscription fixture replaces obsolete separate-license assumption; financial assertions retained."
+      ]
+    },
+    {
+      "path": "backend/test/helpers/financial-lock-barrier.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-concurrency",
+      "reasons": [
+        "Barreras deterministas con servicios, conexiones y bloqueos PostgreSQL reales; no simula resultados financieros.",
+        "3A-01 autorizado por el propietario 2026-10-23: corregir exclusivamente orden de bloqueos y coordinación transaccional, sin alterar reglas ni resultados financieros."
+      ]
+    },
+    {
+      "path": "backend/test/helpers/interest-schema-guard-runtime.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Regresión 3A: el worker no escribe sobre schema 172 (sin ejecutor, membresía ni pasadas) y reanuda tras el upgrade; runtime no dueño en 173.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -2339,6 +2660,15 @@
       "domain": "financial-regression",
       "reasons": [
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/payment-intent.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "payments",
+      "reasons": [
+        "Determinismo y sensibilidad de la huella de intención; semántica del 409.",
+        "Cierre 2H autorizado por el propietario 2026-10-22: corregir 2H-01 (intención confirmada del cobro) y 2H-02 (aviso de mandato) con las modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora ni contabilidad."
       ]
     },
     {
@@ -2679,12 +3009,32 @@
       ]
     },
     {
+      "path": "backend/test/postgres-customer-accounts-autodebit.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Regresión 2G: consentimiento, ciclo de vida, cobro automático, fondos, reintentos, concurrencia, fallos, reverso, seguridad y RLS.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes.",
+        "3A-01 autorizado por el propietario 2026-10-23: corregir exclusivamente orden de bloqueos y coordinación transaccional, sin alterar reglas ni resultados financieros."
+      ]
+    },
+    {
       "path": "backend/test/postgres-customer-accounts-deposits.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "customer-accounts-deposits",
       "reasons": [
         "Prueba PostgreSQL de atomicidad, ROLLBACK, idempotencia, concurrencia, conciliación y reimpresión del depósito.",
         "Autorización explícita 2026-10-18 (fase 2B, «Autorizo la propuesta completa»): depósitos en efectivo integrados con Caja, Contabilidad (rol CUSTOMER_DEPOSITS_LIABILITY) y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-integration.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-integration",
+      "reasons": [
+        "Recorrido presencial integral con conciliación completa tras cada paso, regresión de préstamos sin Cuentas, seguridad, concurrencia y worker.",
+        "Fase 2H autorizada por el propietario 2026-10-22: validación funcional integral; corrección de defectos de integración, pruebas e interfaz sin cambiar reglas ni contratos financieros.",
+        "Cierre 2H autorizado por el propietario 2026-10-22: corregir 2H-01 (intención confirmada del cobro) y 2H-02 (aviso de mandato) con las modificaciones mínimas del Financial Core, sin cambiar reparto, amortización, intereses, mora ni contabilidad."
       ]
     },
     {
@@ -2701,7 +3051,27 @@
       "domain": "customer-accounts-ledger",
       "reasons": [
         "Evidencia PostgreSQL del subledger: precisión, inmutabilidad, idempotencia, concurrencia, retenciones, reservas, compensación, restricciones y aislamiento.",
-        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor."
+        "Autorización explícita 2026-10-18 (fase 2A): subledger financiero del módulo accounts y sus contratos internos; sin cambios en préstamos, pagos, allocations, mora, cierres ni libro mayor.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-loan-payments.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Regresión PostgreSQL de pagos desde cuentas: atomicidad, concurrencia, reversos, aprobación, guardas y préstamos independientes.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-customer-accounts-savings-interest.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Regresión 3A: condiciones, cálculo (mínimo, retenciones, suspensión, cambio de tasa, 360/365, bisiesto, zona), devengo y acreditación, idempotencia, concurrencia, reversos, cierre, seguridad, licencia, período cerrado y conciliación.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes.",
+        "3A-01 autorizado por el propietario 2026-10-23: corregir exclusivamente orden de bloqueos y coordinación transaccional, sin alterar reglas ni resultados financieros."
       ]
     },
     {
@@ -2714,12 +3084,22 @@
       ]
     },
     {
+      "path": "backend/test/postgres-customer-accounts-transfers.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Regresión PostgreSQL de transferencias: atomicidad, concurrencia, reversos, guardas y conciliación.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
       "path": "backend/test/postgres-customer-accounts-withdrawals.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "customer-accounts-withdrawals",
       "reasons": [
         "Escenarios RED/GREEN del retiro: atomicidad, concurrencia, reservas, aprobación, segregación y conciliación.",
-        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -2939,7 +3319,8 @@
       "classification": "GLOBAL_SCHEMA_METADATA",
       "domain": "global-schema-metadata",
       "reasons": [
-        "Canonical global DB baseline manifest may evolve with a legitimate migration; existing financial structures must remain semantically unchanged and financial regressions must pass."
+        "Canonical global DB baseline manifest may evolve with a legitimate migration; existing financial structures must remain semantically unchanged and financial regressions must pass.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -3128,6 +3509,51 @@
       "reasons": [
         "Preflight de solo lectura de la tabla de estados de cuenta.",
         "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_169_customer_accounts_transfers.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Preflight de 169: sin movimientos de transferencia previos y un movimiento por hecho en la historia.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_170_customer_accounts_loan_payments.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Preflight de 170: requiere 169 y ningún uso previo del método o los tipos.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_171_customer_accounts_autodebit.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Preflight de 171: requiere 170, sin cobros AUTO_DEBIT previos ni identidad del ejecutor ocupada.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_172_customer_accounts_autodebit_alerts.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Preflight de solo lectura de 172.",
+        "Cierre 2H-03 autorizado por el propietario 2026-10-22: alertas operativas de débitos automáticos fallidos, sin funcionalidades financieras nuevas; no cobra, no reintenta ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV, mandatos ni ejecuciones."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_173_customer_accounts_savings_interest.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Preflight de solo lectura de 173: requiere 172, sin identidad del ejecutor ocupada ni roles o tipos en conflicto.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -3951,6 +4377,51 @@
       ]
     },
     {
+      "path": "database/algocredito_upgrade_169_customer_accounts_transfers.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Hecho de pasivo a pasivo, par de movimientos con hecho compartido, guardas ampliadas (124/162/165) y completitud diferida.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_170_customer_accounts_loan_payments.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Método CUSTOMER_ACCOUNT, operación LOAN_PAYMENT_ACCOUNT, tipos LOAN_*, guardas ampliadas (124/165/169) y completitud diferida.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_171_customer_accounts_autodebit.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "171: mandatos, ejecuciones, intentos, configuración, canal AUTO_DEBIT, origen de la operación 2F y guardas.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Migración 172: alertas por ejecución y tipo, historia de solo añadir, margen de procesamiento en la configuración; ninguna tabla financiera referencia alertas.",
+        "Cierre 2H-03 autorizado por el propietario 2026-10-22: alertas operativas de débitos automáticos fallidos, sin funcionalidades financieras nuevas; no cobra, no reintenta ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV, mandatos ni ejecuciones."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_173_customer_accounts_savings_interest.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "173: condiciones, devengos, acreditaciones, comprobantes, reversos y pasadas; cálculo en la base; INTEREST_CREDIT habilitado; restricciones contables y de pasivo ampliadas con el mismo nombre y sus valores previos.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
       "path": "database/algocredito_verify_026_credit_operations.sql",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "database-financial-contract",
@@ -4531,6 +5002,51 @@
       ]
     },
     {
+      "path": "database/algocredito_verify_169_customer_accounts_transfers.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Contrato 169 verificable también sobre baseline consolidado.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_170_customer_accounts_loan_payments.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Contrato 170 verificable también sobre baseline consolidado.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_171_customer_accounts_autodebit.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Verificación de solo lectura de 171 y contrato del esquema de cuentas.",
+        "Fase 2G autorizada por el propietario 2026-10-21: débitos automáticos de cuotas desde cuentas, extensiones mínimas para integrar el scheduler con los contratos financieros existentes."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_172_customer_accounts_autodebit_alerts.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-autodebit",
+      "reasons": [
+        "Verify de solo lectura de 172.",
+        "Cierre 2H-03 autorizado por el propietario 2026-10-22: alertas operativas de débitos automáticos fallidos, sin funcionalidades financieras nuevas; no cobra, no reintenta ni modifica saldos, cuotas, allocations, contabilidad, REC, MOV, mandatos ni ejecuciones."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_173_customer_accounts_savings_interest.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-interest",
+      "reasons": [
+        "Verificación de solo lectura de 173 y contrato del esquema de cuentas.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
       "path": "database/test_branches.sql",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "database-financial-contract",
@@ -4568,6 +5084,24 @@
       "domain": "database-financial-contract",
       "reasons": [
         "SQL existente referencia tablas/contratos financieros; migraciones listas/aplicadas siguen inmutables."
+      ]
+    },
+    {
+      "path": "deployment/reports/accounts-phase2e-transfers-2026-10-20.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Informe de cierre local de la fase 2E.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "deployment/reports/accounts-phase2f-loan-payments-2026-10-21.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Informe de cierre local de la fase 2F.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
       ]
     },
     {
@@ -4646,6 +5180,24 @@
       "reasons": [
         "Upgrade 167→168 con migrador oficial, runtime no dueño de solo añadir y datos preservados.",
         "Fase 2D autorizada por el propietario 2026-10-20: estados de cuenta derivados del subledger, solo documentos."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-transfers",
+      "reasons": [
+        "Upgrade 168→169 oficial, runtime no dueño y RLS.",
+        "Fase 2E autorizada por el propietario 2026-10-20: transferencias internas entre cuentas, extensión estrictamente necesaria de componentes financieros."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-169-170-customer-accounts-loan-payments.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-loan-payments",
+      "reasons": [
+        "Upgrade 169→170 oficial, runtime no dueño y RLS.",
+        "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
       ]
     },
     {
@@ -4969,7 +5521,8 @@
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "accounting-ux",
       "reasons": [
-        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
+        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -5018,7 +5571,8 @@
       "domain": "accounting-ux",
       "reasons": [
         "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md",
-        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero."
+        "UX/contratos existentes del circuito certificado; frontend presenta y no decide dinero.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     },
     {
@@ -6759,7 +7313,8 @@
       "reasons": [
         "Formato/fechas/estados o catálogo físico reutilizado por el core certificado.",
         "Referencia explícita en backend/docs/LOAN_CORE_P0_AUDIT.md",
-        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
+        "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file.",
+        "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
     }
   ],
@@ -6855,6 +7410,78 @@
       "protectedChanges": "None to protected semantics: 168 adds the ACCOUNT_STMT numbering module (same constraint names, previous values kept) and the append-only customer_account_statements table whose guard reads customer_account_ledger_balance_162. Movements, balances, Cash, Accounting, deposits/withdrawals posting, reversals, loans, closings unchanged.",
       "validation": "See docs/TESTING.md section 168; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
       "remainingScope": "168 not applied to the persistent database; logo embedding; AlgoBack accounts commercial key; loan statements would be a separate feature."
+    },
+    {
+      "recordedOn": "2026-10-20",
+      "reason": "Explicit owner authorization ('AUTORIZO implementar la Fase 2E en accounts y extender únicamente los contratos y componentes financieros estrictamente necesarios para transferencias internas y sus reversos').",
+      "productVersion": "1.4.5",
+      "repositorySchema": 169,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md",
+      "state": "TRANSFERS LOCAL / PROTECTED EXTENSION",
+      "protectedChanges": "169 only (SQL <=168 untouched): accounting operation/source constraints + CUSTOMER_ACCOUNT_TRANSFER/customer_account_transfer (same names, previous values kept); accounting_source_exists_124 new branch; accounting_line_guard_124 liability allowance for transfers; account_liability_entry_valid_165 transfer provenance; customer_account_movement_guard_162 one condition (transfer reversal debit uses available and consumes its reserve); account_reversal_reserve_link_165 one more case; index customer_account_movements_accounting_event_162 replaced by 169 indexes plus shared-event guard (equal guarantee for non-transfer types); TRANSFER_IN/OUT enabled; additional MOV uniqueness trigger on the four voucher tables. Loans, payments, allocations, Cash, deposits/withdrawals and their reversals unchanged.",
+      "validation": "See docs/TESTING.md section 169; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "169 not applied to the persistent database; cross-branch transfers; self-service transfers; AlgoBack accounts commercial key."
+    },
+    {
+      "recordedOn": "2026-10-21",
+      "reason": "Explicit owner authorization ('AUTORIZO IMPLEMENTAR LA FASE 2F: PAGOS DE PRÉSTAMOS DESDE CUENTAS DE CLIENTES' and 'AUTORIZO modificar exclusivamente los componentes protegidos imprescindibles para integrar pagos y abonos a capital desde cuentas').",
+      "productVersion": "1.4.5",
+      "repositorySchema": 170,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md",
+      "state": "LOAN PAYMENTS FROM ACCOUNTS LOCAL / PROTECTED EXTENSION",
+      "protectedChanges": "Code: postPayments body extracted unchanged into registerPayment with an optional funding source (account-debit cash context, LOAN_PAYMENT_ACCOUNT operation controlled by CUSTOMER_DEPOSITS_LIABILITY, settle callback); payment void calls reverseLoanPaymentFunding after the canonical accounting reversal; ledger operation/control-role mapping and receipt accountDebit block. 170 only (SQL <=169 untouched): payment_method + CUSTOMER_ACCOUNT; payments_cash_link_status_valid_048 + ACCOUNT_DEBIT; accounting operation constraints + LOAN_PAYMENT_ACCOUNT; control role + CUSTOMER_DEPOSITS_LIABILITY; movement family LOAN and LOAN_PAYMENT/LOAN_PRINCIPAL_PAYMENT enabled; accounting_line_guard_124 and account_liability_entry_valid_165 allow the account-funded payment and its reversal; MOV uniqueness includes loan payment vouchers. Amortization, interest, late fees, allocation priorities, cash payments, disbursements, closings and Cash unchanged.",
+      "validation": "See docs/TESTING.md section 170; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "170 not applied to the persistent database; mixed payments; automatic debits; self-service; co-borrower/third-party accounts; AlgoBack accounts commercial key."
+    },
+    {
+      "recordedOn": "2026-10-21",
+      "reason": "Explicit owner authorization ('AUTORIZO implementar la Fase 2G: DÉBITOS AUTOMÁTICOS DE CUOTAS DESDE CUENTAS DE CLIENTES' and 'AUTORIZO exclusivamente las extensiones mínimas necesarias para integrar el scheduler de débitos con los contratos financieros existentes').",
+      "productVersion": "1.4.5",
+      "repositorySchema": 171,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md",
+      "state": "AUTOMATIC INSTALLMENT DEBITS LOCAL / PROTECTED EXTENSION",
+      "protectedChanges": "Code: paymentDueContext body extracted unchanged into computePaymentDueContext; registerPayment funding source gains an automatic flag (payment channel AUTO_DEBIT on the account-debit context) and the receipt accountDebit block an origin/mandate reference; the 2F account loan payment service executes AUTO_DEBIT operations for the technical executor and marks the execution REVERSED on the canonical void. 171 only (SQL <=170 untouched): payments_payment_channel_valid_048 + AUTO_DEBIT; payments_account_debit_170 admits AUTO_DEBIT only with ACCOUNT_DEBIT; customer_account_loan_payments authorization method + STANDING_MANDATE tied to origin AUTO_DEBIT; customer_account_loan_payment_guard_170 gains the automatic-origin branch; account_product_versions + loan_autodebit_enabled. Amortization, interest, late fees, allocation priorities, principal prepayment semantics, manual payments, cash payments and Cash unchanged.",
+      "validation": "See docs/TESTING.md section 171; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "171 not applied to the persistent database or production; holiday calendar; digital signature of mandates; self-service; mixed payments; principal prepayment debits; AlgoBack accounts commercial key."
+    },
+    {
+      "recordedOn": "2026-10-23",
+      "reason": "Explicit owner authorization ('AUTORIZO implementar la Fase 3A: CÁLCULO, DEVENGO Y ACREDITACIÓN DE INTERESES EN CUENTAS DE AHORRO' and, for the Financial Core, only the extensions strictly needed to record accruals and credits, extend accounting types and SQL guards, reconcile interest, apply reversals and issue vouchers).",
+      "productVersion": "1.4.5",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md",
+      "state": "SAVINGS INTEREST LOCAL / PROTECTED EXTENSION",
+      "protectedChanges": "Code: accounting.schemas/repository gain the ACCOUNT_INTEREST_ACCRUAL and ACCOUNT_INTEREST_CREDIT operations and the CUSTOMER_SAVINGS_INTEREST_EXPENSE/PAYABLE roles (accounting engine unchanged); deposits and ledger reconciliation include interest; statements classify INTEREST_CREDIT and its reversal with the interest period; account worker runs the interest pass. 173 only (SQL <=172 untouched): accounting operation/source/role constraints, accounting_source_exists_124, accounting_line_guard_124 (two exact lines per interest fact), account_liability_entry_valid_165 (interest credit and its reversal), account_voucher_number_unique_169 (interest vouchers) extended with the same names and all previous values; INTEREST_CREDIT RESERVED -> ENABLED. Amortization, loan interest, late fees, allocations, payments, Cash, existing transfers and automatic debits unchanged.",
+      "validation": "See docs/TESTING.md section 173; PostgreSQL complete, P0-1..P0-4 and Financial E2E rerun.",
+      "remainingScope": "173 not applied to the persistent database or production; fiscal withholding contract; formal retroactive correction; re-crediting after a reversal; finding 3A-01 was out of that original authorization; resolved by the later explicit lock-order correction; AlgoBack accounts commercial key."
+    },
+    {
+      "recordedOn": "2026-10-23",
+      "reason": "Explicit owner authorization to correct finding 3A-01, limited to lock acquisition and transactional coordination. No financial business rule changes.",
+      "productVersion": "1.4.5",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md",
+      "state": "LOCK ORDER CORRECTION / LOCAL GO / NOT PRODUCTION READY",
+      "protectedChanges": "Only account-transfer.service lockAccounts and account-loan-payment.service lockForPayment acquire the existing exclusive ACCOUNT_VOUCHER format barrier before account row locks. UUID order, loan-first locking, same PoolClient, idempotency and PAYMENT_INTENT_STALE preserved. No SQL, accounting, loan calculation or financial rule changes.",
+      "validation": "Deterministic RED40P01; ten pairs in both orders, focal54 PASS. Full PostgreSQL1358 PASS/0 FAIL/0 SKIP including P0/Financial E2E; backend1086 PASS/214 SKIP; frontend1472 PASS; accounts3/1, integration2/1, loans36/36 Chromium/WebKit;33 historical baselines, migration matrix/fresh install, official172->173, deployment contracts, build/typecheck/architecture PASS. Nginx render SKIP: missing Jinja2. See evidence report.",
+      "remainingScope": "173 not applied to persistent172 or production. No product version change, commit, push, tag or deploy authorized."
+    },
+    {
+      "recordedOn": "2026-10-23",
+      "reason": "Explicit commercial decision by owner: customer accounts included in all valid plans; independent quota equal to canonical client limit. No authorization to change financial calculations or operations.",
+      "productVersion": "1.4.5",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md",
+      "state": "COMMERCIAL ADMISSION ONLY / LOCAL GO",
+      "protectedChanges": "No financial calculations, postings, movement rules, loan rules or SQL changes. Commercial gate derives inclusion from writable canonical entitlements. Admission quota only on requests/approvals. Existing financial tests retain assertions and use a genuinely expired subscription instead of treating valid trial access as missing accounts license. Integration B-G runs existing monetary path at exhausted capacity.",
+      "remainingScope": "No migration, persistent operations, production, Billing, AlgoBack, prices, version change or deploy authorized.",
+      "validation": "PostgreSQL1359 PASS/0 FAIL/0 SKIP (P0/Financial E2E); focal19 and integration37 PASS; backend1086 PASS/214 SKIP; frontend1473 PASS; Chromium3/WebKit1; build/typecheck/architecture, deployment contracts, compatibility11 and official172->173 disposable PASS. No financial assertions relaxed."
     }
   ]
 }

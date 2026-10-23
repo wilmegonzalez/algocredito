@@ -153,12 +153,12 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     assert.equal((await pool.query(`SELECT to_regclass('public.customer_account_transactions') AS t`)).rows[0].t, null);
   });
 
-  await t.test('llave comercial: sin contrato del proveedor no se habilita; el simulador sí', async () => {
+  await t.test('llave comercial: derechos reales y autorización legal independientes', async () => {
     const plain = await fixture('comercial', false);
     const availability = await call(plain, () => accounts.availability(req(plain, plain.ownerId))) as any;
-    assert.deepEqual(availability.commercial, { available: false, reason: 'PROVIDER_CONTRACT_PENDING' });
-    assert.equal(availability.monetaryOperations, 'CASH_DEPOSITS_AND_WITHDRAWALS');
-    await rejects(product(plain, 'AHO-BASE'), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
+    assert.notEqual(availability.commercial.reason, 'PROVIDER_CONTRACT_PENDING');
+    assert.equal(availability.monetaryOperations, 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS');
+    await rejects(product(plain, 'AHO-BASE'), availability.commercial.available ? 'ACCOUNT_AUTHORIZATION_REQUIRED' : 'ACCOUNTS_MODULE_UNAVAILABLE', availability.commercial.available ? 409 : 403);
     const simulated = await fixture('simulada');
     const ok = await call(simulated, () => accounts.availability(req(simulated, simulated.ownerId))) as any;
     assert.equal(ok.commercial.available, true);
@@ -224,7 +224,7 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     assert.equal(first.body.status, 'PENDING_APPROVAL');
     assert.equal(first.body.accountNumber, null);
     assert.equal(first.body.ledgerBalance, '0.00');
-    assert.equal(first.body.monetaryOperations, 'CASH_DEPOSITS_AND_WITHDRAWALS');
+    assert.equal(first.body.monetaryOperations, 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS');
     const replay = await open(f, savings.id, holder, preparer, key);
     assert.equal(replay.status, 200);
     assert.equal(replay.body.id, first.body.id);
@@ -461,4 +461,35 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
       ORDER BY action`, [f.tenantId]);
     assert.deepEqual(kept.rows.map(r => r.action), ['ACCOUNT_OPENING_APPROVED', 'ACCOUNT_PRODUCT_CREATED', 'CLIENT_COMPLIANCE_PROFILE_PREPARED']);
   });
+  await t.test('cupo tenant: reservas, múltiples cuentas por cliente, concurrencia, rechazo, cierre y downgrade', async () => {
+    const {devSimulation}=await import('../src/modules/subscriptions/dev-subscription.service.js');
+    const cap=await fixture('cupo');
+    await authorize(cap, 'GRANTED');
+    const maker=await member(cap,'maker-cap'), checker=await member(cap,'checker-cap');
+    for(const actor of [cap.ownerId,maker,checker])await declare(cap,actor);
+    const prod=await product(cap,'CAP',{maxAccountsPerClient:null}) as any;
+    const holder=await customer(cap);
+    const simulation=devSimulation(cap.tenantId)!;
+    simulation.limits.clients=2;
+    const first=await open(cap,prod.id,holder,maker);
+    const results=await Promise.allSettled([open(cap,prod.id,holder,maker),open(cap,prod.id,holder,maker)]);
+    assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+    assert.equal((results.find(x=>x.status==='rejected') as PromiseRejectedResult).reason.code,'ACCOUNT_CAPACITY_REACHED');
+    let view=await call(cap,()=>accounts.availability(req(cap,cap.ownerId))) as any;
+    assert.deepEqual(view.capacity,{used:2,limit:2,remaining:0,canRequest:false});
+    // An already reserved slot can be activated at the exact limit.
+    const active=await decide(cap,'approveAccount',first.body.id,checker,first.body.version);
+    simulation.limits.clients=1;
+    const pending=(results.find(x=>x.status==='fulfilled') as PromiseFulfilledResult<any>).value.body;
+    await rejects(decide(cap,'approveAccount',pending.id,checker,pending.version),'ACCOUNT_CAPACITY_REACHED',409);
+    await decide(cap,'rejectAccount',pending.id,checker,pending.version);
+    await call(cap,()=>accounts.closeAccount(req(cap,cap.ownerId,{version:active.version,reason:'Cierre definitivo sin fondos'}, {accountId:active.id})));
+    view=await call(cap,()=>accounts.availability(req(cap,cap.ownerId))) as any;
+    assert.deepEqual(view.capacity,{used:0,limit:1,remaining:1,canRequest:true});
+    await open(cap,prod.id,holder,maker);
+    simulation.limits.clients=3;
+    await open(cap,prod.id,holder,maker);
+    assert.equal((await call(cap,()=>accounts.availability(req(cap,cap.ownerId))) as any).capacity.used,2);
+  });
+
 });

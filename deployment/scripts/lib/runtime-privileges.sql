@@ -317,3 +317,48 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_operation_eve
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_statements FROM %I', :'app_role')
  WHERE to_regclass('public.customer_account_statements') IS NOT NULL
 \gexec
+
+-- 169: transferencias internas y sus reversos avanzan solo por transiciones
+-- guardadas; historia de estados y comprobantes, append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_transfers, customer_account_transfer_reversals FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_transfers') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_transfer_events, customer_account_transfer_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_transfer_events') IS NOT NULL
+\gexec
+
+-- 170: pagos de préstamos desde cuentas avanzan solo por transiciones guardadas;
+-- historia de estados y comprobantes, append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_loan_payments FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_loan_payments') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_loan_payment_events, customer_account_loan_payment_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_loan_payment_events') IS NOT NULL
+\gexec
+
+-- 171: mandatos, configuración y ejecuciones de débitos automáticos avanzan solo
+-- por transiciones guardadas; historia de mandatos e intentos, append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_autodebit_settings, customer_account_autodebit_mandates, customer_account_autodebit_executions FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_autodebit_mandates') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_mandate_events, customer_account_autodebit_attempts FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_autodebit_mandate_events') IS NOT NULL
+\gexec
+
+-- 172: las alertas de débitos automáticos avanzan solo por transiciones guardadas;
+-- su historia es append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_autodebit_alerts FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_autodebit_alerts') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_alert_events FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_autodebit_alert_events') IS NOT NULL
+\gexec
+
+-- 173: condiciones, devengos, acreditaciones, reversos y ejecuciones de intereses
+-- de ahorro avanzan solo por transiciones guardadas; comprobantes, append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON account_product_interest_terms, customer_account_interest_accruals, customer_account_interest_postings, customer_account_interest_reversals, customer_account_interest_runs FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_interest_postings') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_interest_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_interest_vouchers') IS NOT NULL
+\gexec

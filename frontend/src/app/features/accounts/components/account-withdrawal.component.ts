@@ -13,6 +13,7 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import {
+  COMMERCIAL_UNAVAILABLE_SHORT,
   AMOUNT_TEXT_PATTERN, WITHDRAWAL_STATUS_LABELS, centsText, formatMoneyText, moneyCents, newIdempotencyKey, withdrawalStatusTone
 } from '../accounts.labels';
 import type {
@@ -90,7 +91,7 @@ export class AccountWithdrawalComponent implements OnChanges {
   get blocker(): string {
     const c = this.context;
     if (!c) return '';
-    if (!c.commercialAvailable) return 'El plan de la empresa todavía no incluye Cuentas de Clientes.';
+    if (!c.commercialAvailable) return COMMERCIAL_UNAVAILABLE_SHORT;
     if (!c.authorized) return 'La empresa no tiene una autorización legal vigente para esta clase de producto.';
     if (!c.holder) return 'La cuenta no tiene un titular vigente.';
     if (!c.accountingConfigured) return 'Contabilidad aún no tiene configurada la cuenta de pasivo de depósitos de clientes.';

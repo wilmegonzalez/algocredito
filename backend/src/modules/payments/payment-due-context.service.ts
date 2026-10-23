@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { PoolClient } from 'pg';
 import {
   assignedPortfolioOnly,
   authOf,
@@ -9,6 +10,7 @@ import { dateInTimeZone } from '../../shared/date-time.js';
 import { minorToMoneyNumber, moneyToMinor } from '../../shared/money.js';
 import { paymentsRepository as repository } from './payments.repository.js';
 import { duePaymentSuggestion } from './payment-policy.service.js';
+import { loanAutoDebitNotice } from '../accounts/account-autodebit-notice.js';
 import { schedulePaidMinor } from '../loans/loan-balance.sql.js';
 import {
   annotateLateFees,
@@ -21,6 +23,24 @@ export async function paymentDueContext(req: Request) {
   const loanId = uuid.parse(req.params.loanId);
   const assignedOnly = assignedPortfolioOnly(req);
   return repository.withTenant(auth.tenantId, async (client) => {
+    const context = await computePaymentDueContext(client, { tenantId: auth.tenantId, loanId, assignedOnly, userId: auth.userId });
+    // Cierre 2H (2H-02): la pantalla de cobro avisa si el préstamo tiene un débito automático vigente.
+    return { ...context, autoDebit: await loanAutoDebitNotice(client, auth.tenantId, loanId, context.operationalDate) };
+  });
+}
+
+/**
+ * Importe exigible del préstamo, calculado con el mismo código que lo cobra.
+ * Lo usa la pantalla de cobro y, dentro de su propia transacción (con el
+ * préstamo ya bloqueado), el débito automático de cuotas (171): una sola
+ * autoridad del importe, nunca una cifra guardada.
+ */
+export async function computePaymentDueContext(client: PoolClient, input: {
+  tenantId: string; loanId: string; assignedOnly: boolean; userId: string;
+}) {
+  const auth = { tenantId: input.tenantId, userId: input.userId };
+  const { loanId, assignedOnly } = input;
+  {
     const loanResult = await client.query<{
       id: string;
       currency: string;
@@ -141,5 +161,5 @@ export async function paymentDueContext(req: Request) {
         cumulativeSettlementAmount: cumulativeSettlement[index]!
       }))
     };
-  });
+  }
 }

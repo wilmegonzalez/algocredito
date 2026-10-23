@@ -23,7 +23,7 @@
   </article>
 </section>
 <p class="hint" data-testid="accounts-no-money-ops"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" />
-  Los saldos se calculan en el servidor a partir de movimientos inmutables. Los depósitos y retiros en efectivo se registran junto con Caja y Contabilidad; las transferencias todavía no están disponibles.</p>
+  Los saldos se calculan en el servidor a partir de movimientos inmutables. Los depósitos y retiros en efectivo se registran junto con Caja y Contabilidad; las transferencias internas, con Contabilidad y sin Caja.</p>
 @if (negativeAvailable) {
   <p class="notice warning" role="status" data-testid="available-negative">El disponible es negativo: las retenciones o el saldo mínimo superan el saldo contable. Se muestra tal cual, sin redondear.</p>
 }

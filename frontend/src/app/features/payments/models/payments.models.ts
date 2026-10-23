@@ -135,6 +135,26 @@ export interface PaymentPreview {
   reschedules: boolean;
   /** Motivos por los que el cobro sería rechazado. Vacío significa que procede. */
   blockers: string[];
+  /**
+   * Cierre 2H: huella de esta intención (préstamo, modalidad, importe, día y reparto).
+   * Se devuelve tal cual al confirmar; si el préstamo cambió, el servidor responde 409.
+   */
+  intentToken?: string;
+  /** Cuotas que recibe este cobro y cómo quedan (vacío en un abono a capital). */
+  intentTargets?: PaymentIntentTarget[];
+}
+
+export interface PaymentIntentTarget {
+  installmentNumber: number;
+  amount: string;
+  newStatus: 'PAID' | 'PARTIAL';
+}
+
+/** Lo que haría ahora el mismo importe, según el 409 PAYMENT_INTENT_STALE. */
+export interface StalePaymentIntent {
+  operationalDate: string;
+  balance: string;
+  targets: PaymentIntentTarget[];
 }
 
 export interface PaymentDueContext {
@@ -165,6 +185,11 @@ export interface PaymentDueContext {
      */
     cumulativeSettlementAmount?: number;
   }>;
+  /**
+   * Cierre 2H (2H-02): débito automático vigente del préstamo. Solo avisa; no bloquea
+   * el pago manual ni expone datos de la cuenta.
+   */
+  autoDebit?: { active: boolean; pendingExecution: boolean; lastChargedOn: string | null };
 }
 
 /** Página de pagos que devuelve `GET /api/payments`. */

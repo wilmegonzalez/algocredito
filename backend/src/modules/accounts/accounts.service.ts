@@ -1,3 +1,4 @@
+import { accountCapacity } from './account-capacity.service.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -39,19 +40,26 @@ const productColumns = `p.id, p.code, p.product_type AS "productType", p.status,
   v.min_opening_amount::text AS "minOpeningAmount", v.min_balance::text AS "minBalance",
   v.max_withdrawal_per_operation::text AS "maxWithdrawalPerOperation",
   v.max_withdrawal_per_day::text AS "maxWithdrawalPerDay",
-  v.dual_control_threshold::text AS "dualControlThreshold", v.dormancy_days AS "dormancyDays"`;
+  v.dual_control_threshold::text AS "dualControlThreshold", v.dormancy_days AS "dormancyDays",
+  v.transfers_enabled AS "transfersEnabled", v.max_transfer_per_operation::text AS "maxTransferPerOperation",
+  v.max_transfer_per_day::text AS "maxTransferPerDay", v.transfer_approval_threshold::text AS "transferApprovalThreshold",
+  v.loan_payments_enabled AS "loanPaymentsEnabled", v.loan_payment_approval_threshold::text AS "loanPaymentApprovalThreshold",
+  v.loan_autodebit_enabled AS "loanAutodebitEnabled"`;
 
 async function insertVersion(client: PoolClient, tenantId: string, productId: string, version: number,
   input: VersionInput, actorId: string) {
   await client.query(`INSERT INTO account_product_versions(tenant_id,product_id,version,name,description,currency,
       requires_affiliation,affiliation_type,min_due_diligence_level,requires_identity_document,requires_opening_approval,
       max_accounts_per_client,min_opening_amount,min_balance,max_withdrawal_per_operation,max_withdrawal_per_day,
-      dual_control_threshold,dormancy_days,change_reason,created_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+      dual_control_threshold,dormancy_days,change_reason,created_by,transfers_enabled,max_transfer_per_operation,
+      max_transfer_per_day,transfer_approval_threshold,loan_payments_enabled,loan_payment_approval_threshold,loan_autodebit_enabled)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`,
   [tenantId, productId, version, input.name, input.description, input.currency, input.requiresAffiliation,
     input.affiliationType, input.minDueDiligenceLevel, input.requiresIdentityDocument, input.requiresOpeningApproval,
     input.maxAccountsPerClient, input.minOpeningAmount, input.minBalance, input.maxWithdrawalPerOperation,
-    input.maxWithdrawalPerDay, input.dualControlThreshold, input.dormancyDays, input.changeReason, actorId]);
+    input.maxWithdrawalPerDay, input.dualControlThreshold, input.dormancyDays, input.changeReason, actorId,
+    input.transfersEnabled, input.maxTransferPerOperation, input.maxTransferPerDay, input.transferApprovalThreshold,
+    input.loanPaymentsEnabled, input.loanPaymentApprovalThreshold, input.loanAutodebitEnabled]);
   await client.query('UPDATE account_products SET current_version=$3, updated_at=now() WHERE tenant_id=$1 AND id=$2',
     [tenantId, productId, version]);
 }
@@ -100,6 +108,7 @@ export async function availability(req: Request) {
       FROM account_product_types t ORDER BY t.is_available DESC, t.code`);
     return {
       commercial,
+      capacity: await accountCapacity(client, auth.tenantId),
       classes,
       types: types.rows.map(type => {
         const authorized = authorizedByClass.get(type.regulatoryClass) === true;
@@ -289,7 +298,10 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
   const sensitive = auth ? (hasPermission(auth, 'accounts.approve') || hasPermission(auth, 'accounts.manage')
     || hasPermission(auth, 'accounts.holds.manage') || hasPermission(auth, 'accounts.deposits.create')
     || hasPermission(auth, 'accounts.withdrawals.request') || hasPermission(auth, 'accounts.withdrawals.execute')
-    || hasPermission(auth, 'accounts.withdrawals.approve') || hasPermission(auth, 'accounts.withdrawals.reject')) : false;
+    || hasPermission(auth, 'accounts.withdrawals.approve') || hasPermission(auth, 'accounts.withdrawals.reject')
+    || hasPermission(auth, 'accounts.transfers.create') || hasPermission(auth, 'accounts.transfers.approve')
+    || hasPermission(auth, 'accounts.loan-payments.create') || hasPermission(auth, 'accounts.loan-payments.approve')
+    || hasPermission(auth, 'accounts.autodebit.manage') || hasPermission(auth, 'accounts.autodebit.approve')) : false;
   const declarationRequired = sensitive && context ? !context.declarationCurrent : false;
   const free = !conflictBlocked && !declarationRequired;
   return {
@@ -311,6 +323,9 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
       // 164: retiro en efectivo (directo o solicitud sujeta a aprobación).
       canWithdraw: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
         && hasPermission(auth, 'accounts.withdrawals.request'),
+      // 169: transferencia interna desde esta cuenta (origen); la base vuelve a validar ambas cuentas.
+      canTransfer: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
+        && hasPermission(auth, 'accounts.transfers.create'),
       // 168: estado de cuenta formal; es un documento, no una decisión sobre la cuenta.
       canIssueStatement: Boolean(row.activatedAt) && hasPermission(auth, 'accounts.statements.issue'),
       selfApprovalBlocked: pending && Boolean(row.requiresOpeningApproval) && row.requestedBy === auth.userId,
@@ -499,6 +514,7 @@ export async function requestAccount(req: Request) {
       }
       return { id: previous.rows[0].id, replayed: true };
     }
+    await accountCapacity(client, auth.tenantId, 'REQUEST');
     const productResult = await client.query<HolderVersion & { status: string; product_type: ProductType;
       version_id: string; requires_opening_approval: boolean; max_accounts_per_client: number | null; currency: string }>(
       `SELECT p.status, p.product_type, v.id AS version_id, v.currency, v.requires_affiliation, v.affiliation_type,
@@ -588,6 +604,7 @@ async function decide(req: Request, approve: boolean) {
   await assertDecisionAllowed(req, accountId, approve ? 'APPROVE' : 'REJECT');
   await repository.withTenant(auth.tenantId, async client => {
     await assertCommercialAccess(client, auth.tenantId);
+    if (approve) await accountCapacity(client, auth.tenantId, 'APPROVE');
     const account = await lockAccount(client, auth.tenantId, accountId, data.version);
     if (account.status !== 'PENDING_APPROVAL') fail(409, 'ACCOUNT_NOT_PENDING', 'La solicitud ya fue decidida.');
     // Nadie decide su propia solicitud cuando el producto exige aprobación

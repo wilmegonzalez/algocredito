@@ -48,7 +48,13 @@ export const accountingEntryOperationTypes = [
   'LOAN_CHARGE_OFF', 'OPERATIONAL_EXPENSE', 'OPERATIONAL_EXPENSE_PAYMENT', 'PAYROLL_PAYMENT',
   'FISCAL_YEAR_CLOSE', 'FISCAL_YEAR_RESULT_TRANSFER', 'ADOPTION_OPENING',
   // 163/164: depósito y retiro de cuenta de cliente, asentados por roles.
-  'CUSTOMER_ACCOUNT_DEPOSIT', 'CUSTOMER_ACCOUNT_WITHDRAWAL'
+  'CUSTOMER_ACCOUNT_DEPOSIT', 'CUSTOMER_ACCOUNT_WITHDRAWAL',
+  // 169: transferencia interna entre cuentas de clientes, de pasivo a pasivo.
+  'CUSTOMER_ACCOUNT_TRANSFER',
+  // 170: cobro de préstamo desde una cuenta del cliente (débito al pasivo).
+  'LOAN_PAYMENT_ACCOUNT',
+  // 173: devengo (gasto contra intereses por pagar) y acreditación de intereses de ahorro.
+  'ACCOUNT_INTEREST_ACCRUAL', 'ACCOUNT_INTEREST_CREDIT'
 ] as const;
 
 /** Tipo y módulo de origen de un asiento del diario (139). */
@@ -156,7 +162,9 @@ export const accountingAccountRoles = [
   'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
   'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME',
   // 163: pasivo de depósitos de clientes.
-  'CUSTOMER_DEPOSITS_LIABILITY'
+  'CUSTOMER_DEPOSITS_LIABILITY',
+  // 173: gasto por intereses de ahorro e intereses por pagar a los titulares.
+  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE'
 ] as const;
 export const saveAccountRoleSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),

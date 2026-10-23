@@ -1,6 +1,7 @@
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
 import { BranchSelectionService } from '../../../core/branch-selection.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { DpopService } from '../../../core/dpop.service';
@@ -212,4 +213,41 @@ describe('AccountMenuComponent', () => {
     expect(navigate).toHaveBeenCalledOnceWith(['/acceso']);
     expect(fixture.componentInstance.loggingOut).toBeFalse();
   }));
+
+  // 2H-09: la lista de empresas tenía la suscripción sin manejador de error; un aborto del navegador quedaba
+  // como HttpErrorResponse sin manejar en la consola.
+  it('2H-09: si la lista de empresas no llega, lo dice en el menú sin error sin manejar y la vuelve a pedir al abrir', fakeAsync(() => {
+    organizationsRequest.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0, url: '/api/auth/organizations' })));
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    flushMicrotasks();
+    expect(fixture.componentInstance.organizationsUnavailable).toBeTrue();
+    organizationsRequest.and.returnValue(of(organizations));
+    fixture.componentInstance.toggle();
+    fixture.detectChanges();
+    expect(organizationsRequest).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.organizationsUnavailable).toBeFalse();
+    expect(fixture.componentInstance.organizations.length).toBe(2);
+  }));
+
+  it('2H-09: un fallo de la lista se muestra dentro del menú abierto', () => {
+    organizationsRequest.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    organizationsRequest.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    (fixture.nativeElement.querySelector('.account-switch') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="organizations-unavailable"]');
+    expect(notice?.textContent).toContain('No pudimos cargar tus empresas');
+  });
+
+  it('2H-09: al destruir el menú la consulta de empresas en vuelo se cancela', () => {
+    const pending = new Subject<OrganizationOption[]>();
+    organizationsRequest.and.returnValue(pending);
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    expect(pending.observed).toBeTrue();
+    fixture.destroy();
+    expect(pending.observed).toBeFalse();
+  });
 });

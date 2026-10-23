@@ -1,22 +1,31 @@
 <app-page-header eyebrow="CARTERA" [title]="term('account.plural') + ' de ' + term('client.plural').toLowerCase()"
-  description="Productos, aperturas, estados administrativos y depósitos y retiros en efectivo integrados con Caja y Contabilidad.">
-  @if (canOpen && commercialAvailable && openableProducts.length) {
+  description="Cuentas de tus clientes, solicitudes por decidir, productos y alertas.">
+  @if (canOpen && commercialAvailable && availability?.capacity?.canRequest !== false && openableProducts.length) {
     <button type="button" class="button primary" (click)="startOpening()" data-testid="accounts-open">
       <lucide-icon [img]="icons.Plus" [size]="17" aria-hidden="true" /> Solicitar apertura
     </button>
   }
 </app-page-header>
 
-<p class="notice info money-notice" role="note" data-testid="accounts-no-money">
-  <lucide-icon [img]="icons.Info" [size]="17" aria-hidden="true" />
-  <span><strong>Depósitos y retiros en efectivo disponibles; transferencias, pagos desde cuentas e intereses todavía no.</strong>
-    Cada depósito entra a la caja del cajero y cada retiro sale de ella; ambos se asientan contra el pasivo de depósitos de clientes y mueven la cuenta en una sola operación. Los retiros que alcanzan el umbral del producto reservan los fondos y necesitan la aprobación de otra persona. Los saldos se derivan de movimientos inmutables del subledger y no admiten ajustes manuales.</span>
-</p>
 
 @if (error) { <p class="notice error" role="alert">{{ error }} <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
 @if (availability && !commercialAvailable) {
   <p class="notice warning" role="status" data-testid="accounts-commercial-unavailable">
-    {{ commercialLabels[availability.commercial.reason ?? 'PROVIDER_CONTRACT_PENDING'] }}
+    {{ commercialNotice }}
+  </p>
+}
+@if (unauthorizedTypes.length) {
+  <p class="notice warning" role="status" data-testid="accounts-regulatory-unavailable">
+    Sin autorización regulatoria vigente: {{ unauthorizedTypes.join(', ') }}. No se pueden abrir ni operar esas cuentas.
+  </p>
+}
+
+@if (commercialAvailable && availability?.capacity; as capacity) {
+  <p class="muted" role="status" data-testid="accounts-capacity">
+    Cuentas utilizadas: {{ capacity.used }}@if (capacity.limit !== null) { de {{ capacity.limit }} }.
+    @if (capacity.limit === null) { Sin límite de cuentas. }
+    @if (capacity.remaining !== null) { Disponibles: {{ capacity.remaining }}. }
+    @if (!capacity.canRequest) { Has alcanzado el límite de cuentas de tu plan. }
   </p>
 }
 
@@ -25,8 +34,13 @@
     <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
   </button>
   <button type="button" role="tab" id="accounts-tab-requests" [attr.aria-selected]="tab === 'requests'" [class.active]="tab === 'requests'" (click)="select('requests')">
-    <strong>Solicitudes @if (requests.length + pendingWithdrawals.length) { <span class="count">{{ requests.length + pendingWithdrawals.length }}</span> }</strong><small>Aperturas y retiros por decidir</small>
+    <strong>Solicitudes @if (pendingCount) { <span class="count">{{ pendingCount }}</span> }</strong><small>Aperturas, retiros y transferencias por decidir</small>
   </button>
+  @if (canViewAutoDebit) {
+    <button type="button" role="tab" id="accounts-tab-alerts" [attr.aria-selected]="tab === 'alerts'" [class.active]="tab === 'alerts'" (click)="select('alerts')" data-testid="accounts-tab-alerts">
+      <strong>Alertas @if (alertCount) { <span class="count" data-testid="alerts-count">{{ alertCount }}</span> }</strong><small>Débitos automáticos que requieren atención</small>
+    </button>
+  }
   <button type="button" role="tab" id="accounts-tab-products" [attr.aria-selected]="tab === 'products'" [class.active]="tab === 'products'" (click)="select('products')">
     <strong>Productos</strong><small>Reglas versionadas por empresa</small>
   </button>
@@ -154,6 +168,164 @@
       }
     </section>
   }
+  @if (canDecideTransfers) {
+    <section class="surface" aria-labelledby="pending-transfers-title" data-testid="pending-transfers">
+      <div class="surface-header"><div><h2 id="pending-transfers-title">Transferencias por aprobar</h2>
+        <p>Transferencias internas que alcanzan el umbral del producto: los fondos del origen están reservados. Decide otra persona distinta de quien solicitó; aprobar ejecuta la transferencia.</p></div></div>
+      @if (pendingTransfers.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-transfers-table">
+            <thead><tr><th>Origen</th><th>Destino</th><th class="amount">Importe</th><th>Solicitó</th><th>Vence</th></tr></thead>
+            <tbody>
+              @for (item of pendingTransfers; track item.id) {
+                <tr>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.originAccountId]">{{ item.originAccountNumber }}</a></td>
+                  <td>{{ item.destinationAccountNumber }}<small>{{ item.concept }}</small></td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td>{{ item.expiresAt | date:'dd/MM HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin transferencias por aprobar" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canSeeTransferReversals) {
+    <section class="surface" aria-labelledby="pending-reversals-title" data-testid="pending-transfer-reversals">
+      <div class="surface-header"><div><h2 id="pending-reversals-title">Reversos de transferencias</h2>
+        <p>Reversos pendientes (con los fondos del destino reservados) e incidencias por regularizar cuando el destino ya no tiene los fondos. Aprobar compensa ambas cuentas con el asiento inverso.</p></div></div>
+      @if (pendingReversals.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-reversals-table">
+            <thead><tr><th>Transferencia</th><th>Cuentas</th><th class="amount">Importe</th><th>Estado</th><th>Solicitó</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingReversals; track item.id) {
+                <tr>
+                  <td>{{ item.transferVoucherNumber || '—' }}<small>{{ item.reason }}</small></td>
+                  <td>{{ item.destinationAccountNumber }} → {{ item.originAccountNumber }}</td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ transferStatusLabels[item.effectiveStatus] }}
+                    @if (item.reviewReason) { <small>{{ reviewReasonLabels[item.reviewReason] || item.reviewReason }}</small> }</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td class="actions">
+                    @if (item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decideReversal(item, 'approve')" data-testid="reversal-approve">Aprobar</button> }
+                    @if (item.capabilities.canReject) { <button type="button" class="button secondary small" [disabled]="busy" (click)="decideReversal(item, 'reject')">Rechazar</button> }
+                    @if (item.capabilities.canCancel) { <button type="button" class="button ghost small" [disabled]="busy" (click)="decideReversal(item, 'cancel')">Cancelar</button> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin reversos por decidir" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canDecideLoanPayments) {
+    <section class="surface" aria-labelledby="pending-loan-payments-title" data-testid="pending-loan-payments">
+      <div class="surface-header"><div><h2 id="pending-loan-payments-title">Pagos de préstamos por aprobar</h2>
+        <p>Pagos de cuotas o abonos a capital con fondos de la cuenta del titular que alcanzan el umbral del producto. Los fondos están reservados; aprobar debita la cuenta y aplica el pago al préstamo. Decide otra persona distinta de quien lo registró.</p></div></div>
+      @if (pendingLoanPayments.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-loan-payments-table">
+            <thead><tr><th>Cuenta</th><th>Préstamo</th><th class="amount">Importe</th><th>Autorización</th><th>Registró</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingLoanPayments; track item.id) {
+                <tr>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.holderFirstName }} {{ item.holderLastName }}</small></td>
+                  <td>{{ item.loanNumber }}<small>{{ loanPaymentTypeLabels[item.paymentType] }}</small></td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ loanPaymentAuthorizationLabels[item.authorizationMethod] }}<small>{{ item.authorizationReference }}</small></td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu registro: decide otra persona</small> }</td>
+                  <td class="actions">
+                    @if (item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decideLoanPayment(item, 'approve')" data-testid="loan-payment-approve">Aprobar</button> }
+                    @if (item.capabilities.canReject) { <button type="button" class="button secondary small" [disabled]="busy" (click)="decideLoanPayment(item, 'reject')">Rechazar</button> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin pagos de préstamos por aprobar" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canSeeInterestTerms) {
+    <section class="surface" aria-labelledby="pending-interest-terms-title" data-testid="pending-interest-terms">
+      <div class="surface-header"><div><h2 id="pending-interest-terms-title">Condiciones de interés por aprobar</h2>
+        <p>Tasas y reglas de intereses de productos de ahorro. Rigen desde su fecha, nunca hacia atrás; las decide otra persona distinta de quien las solicitó.</p></div></div>
+      @if (pendingInterestTerms.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-interest-terms-table">
+            <thead><tr><th>Producto</th><th>Tasa</th><th>Rige desde</th><th>Solicitó</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingInterestTerms; track item.id) {
+                <tr>
+                  <td>{{ item.productName }}</td>
+                  <td>{{ item.remunerated ? rate(item.annualRate) : 'Sin remuneración' }}</td>
+                  <td>{{ calendar(item.effectiveFrom) }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfDecisionBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td class="actions"><button type="button" class="button secondary small" (click)="reviewInterestTerms(item)" data-testid="interest-terms-review">Revisar</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin condiciones de interés por aprobar" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canSeeInterestReversals) {
+    <section class="surface" aria-labelledby="pending-interest-reversals-title" data-testid="pending-interest-reversals">
+      <div class="surface-header"><div><h2 id="pending-interest-reversals-title">Reversos de intereses</h2>
+        <p>Aprobar debita la cuenta y revierte la acreditación y su devengo; sin disponible suficiente queda en revisión, sin mover dinero. Decide otra persona distinta de quien lo pidió.</p></div></div>
+      @if (pendingInterestReversals.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-interest-reversals-table">
+            <thead><tr><th>Cuenta</th><th>Período</th><th class="amount">Importe</th><th>Solicitó</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingInterestReversals; track item.id) {
+                <tr>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.voucherNumber }}</small></td>
+                  <td>{{ calendar(item.periodStart) }} a {{ calendar(item.periodEnd) }}
+                    @if (item.status === 'REVIEW_REQUIRED') { <small class="self-blocked">En revisión: la cuenta no tenía el disponible</small> }</td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.reason }}</small></td>
+                  <td class="actions">
+                    @if (item.capabilities.canDecide) {
+                      <button type="button" class="button primary small" [disabled]="busy" (click)="decideInterestReversal(item, 'approve')" data-testid="interest-reversal-approve-inbox">Aprobar</button>
+                      <button type="button" class="button secondary small" [disabled]="busy" (click)="decideInterestReversal(item, 'reject')">Rechazar</button>
+                    }
+                    @if (item.capabilities.canCancel) {
+                      <button type="button" class="button ghost small" [disabled]="busy" (click)="decideInterestReversal(item, 'cancel')">Cancelar</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin reversos de intereses por decidir" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canViewAutoDebit) { <app-autodebit-admin mode="inbox" /> }
+}
+
+@if (tab === 'alerts' && availability && canViewAutoDebit) {
+  <div role="tabpanel" aria-labelledby="accounts-tab-alerts"><app-autodebit-alerts (pendingChange)="onAlertCount($event)" /></div>
 }
 
 @if (tab === 'products' && availability) {
@@ -179,10 +351,15 @@
               @if (product.requiresAffiliation) { <li>Exige afiliación vigente</li> }
               @if (product.minDueDiligenceLevel) { <li>Debida diligencia mínima: {{ diligenceLabels[product.minDueDiligenceLevel] }}</li> }
               @if (product.maxAccountsPerClient) { <li>Máximo {{ product.maxAccountsPerClient }} por {{ term('client.singular').toLowerCase() }}</li> }
+              <li>{{ product.transfersEnabled ? 'Admite transferencias internas' : 'Sin transferencias internas' }}@if (product.transferApprovalThreshold) { · aprobación desde {{ money(product.transferApprovalThreshold) }} }</li>
+              <li>{{ product.loanPaymentsEnabled ? 'Paga préstamos del titular' : 'Sin pagos de préstamos' }}@if (product.loanPaymentApprovalThreshold) { · aprobación desde {{ money(product.loanPaymentApprovalThreshold) }} }@if (product.loanAutodebitEnabled) { · débitos automáticos }</li>
             </ul>
-            @if (canManageProducts && commercialAvailable) {
-              <div class="collection-actions"><button type="button" class="button secondary small" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button></div>
-            }
+            <div class="collection-actions">
+              <button type="button" class="button ghost small" (click)="openInterestTerms(product)" data-testid="product-interest">Intereses</button>
+              @if (canManageProducts && commercialAvailable) {
+                <button type="button" class="button secondary small" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
+              }
+            </div>
           </article>
         }
       </div>
@@ -191,6 +368,9 @@
         [message]="configurableTypes.length ? 'Configura un producto para empezar a abrir cuentas.' : 'Ningún tipo de producto está habilitado para esta empresa.'" />
     }
   </section>
+  @if (interestProductId) {
+    <app-product-interest-terms [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
+  }
 }
 
 @if (tab === 'configuration' && availability) {
@@ -244,6 +424,7 @@
         <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !termsDirty">Guardar nomenclatura</button></div>
       }
     </form>
+    @if (canViewAutoDebit) { <app-autodebit-admin mode="settings" /> }
   </section>
 }
 
@@ -323,6 +504,25 @@
           </label>
           <label class="option full"><input type="checkbox" name="requiresIdentityDocument" [(ngModel)]="productForm.requiresIdentityDocument" /> Exigir documento de identidad vigente</label>
           <label class="option full"><input type="checkbox" name="requiresAffiliation" [(ngModel)]="productForm.requiresAffiliation" /> Exigir afiliación vigente (socio)</label>
+          <label class="option full"><input type="checkbox" name="transfersEnabled" [(ngModel)]="productForm.transfersEnabled" data-testid="product-transfers" /> Admitir transferencias internas entre cuentas</label>
+          @if (productForm.transfersEnabled) {
+            <label>Aprobación de transferencias desde
+              <input name="transferApprovalThreshold" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.transferApprovalThreshold" placeholder="Sin umbral" />
+            </label>
+            <label>Máximo por transferencia
+              <input name="maxTransferPerOperation" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.maxTransferPerOperation" placeholder="Sin límite" />
+            </label>
+            <label>Máximo diario de transferencias
+              <input name="maxTransferPerDay" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.maxTransferPerDay" placeholder="Sin límite" />
+            </label>
+          }
+          <label class="option full"><input type="checkbox" name="loanPaymentsEnabled" [(ngModel)]="productForm.loanPaymentsEnabled" data-testid="product-loan-payments" /> Permitir que el titular pague sus préstamos con fondos de la cuenta</label>
+          @if (productForm.loanPaymentsEnabled) {
+            <label>Aprobación de pagos de préstamos desde
+              <input name="loanPaymentApprovalThreshold" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.loanPaymentApprovalThreshold" placeholder="Sin umbral" />
+            </label>
+            <label class="option full"><input type="checkbox" name="loanAutodebitEnabled" [(ngModel)]="productForm.loanAutodebitEnabled" data-testid="product-loan-autodebit" /> Permitir débitos automáticos de cuotas con la autorización firmada del titular</label>
+          }
           <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. El saldo mínimo, los topes de retiro y el umbral de doble control se aplican a depósitos y retiros; los intereses se guardan para fases futuras y no tienen efecto.</p>
           @if (productError) { <div class="form-error full" role="alert">{{ productError }}</div> }
         </div>

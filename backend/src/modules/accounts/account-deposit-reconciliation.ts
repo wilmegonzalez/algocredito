@@ -1,6 +1,12 @@
 import type { PoolClient } from 'pg';
 import { companyWideRead } from '../../core/database/company-wide-read.js';
 
+function text(value: bigint) {
+  const sign = value < 0n ? '-' : '';
+  const abs = value < 0n ? -value : value;
+  return `${sign}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
+}
+
 function minor(text: string) {
   const negative = text.startsWith('-');
   const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.');
@@ -12,8 +18,12 @@ function minor(text: string) {
  * Conciliación del subledger con el mayor: por moneda, Σ saldos de cuentas
  * frente al saldo acreedor de las cuentas con rol CUSTOMER_DEPOSITS_LIABILITY,
  * cada depósito con su movimiento de Caja, CJ, hecho y asiento, y cada retiro
- * entregado (164) con su egreso EG, hecho, asiento y débito. Informa; no
- * corrige nada.
+ * entregado (164) con su egreso EG, hecho, asiento y débito, y cada transferencia
+ * (169) y su reverso con sus dos movimientos y su hecho, y cada pago de préstamo
+ * desde cuenta (170) con su cobro, débito, hecho y comprobante (y su anulación con
+ * la compensación). Las transferencias no cambian el total del pasivo ni del
+ * subledger. Con 173, también los intereses de ahorro: devengado sin acreditar
+ * frente al saldo de intereses por pagar. Informa; no corrige nada.
  */
 export async function depositsReconciliation(client: PoolClient, tenantId: string) {
   return companyWideRead(client, async () => {
@@ -53,6 +63,37 @@ export async function depositsReconciliation(client: PoolClient, tenantId: strin
  WHERE o.tenant_id=$1 AND o.status='EXECUTED' AND o.kind<>'DEPOSIT_APPROVAL'
  AND (c.id IS NULL OR c.status<>'POSTED' OR c.amount<>o.amount OR m.id IS NULL OR m.amount<>o.amount
  OR m.account_id<>o.account_id OR m.reversal_of IS NULL OR e.id IS NULL OR e.status<>'POSTED' OR v.id IS NULL)`,[tenantId]);
+    const brokenTransfers = await client.query<{ total: number }>(`SELECT
+ (SELECT count(*) FROM customer_account_transfers t
+   LEFT JOIN customer_account_movements dm ON dm.tenant_id=t.tenant_id AND dm.id=t.debit_movement_id
+   LEFT JOIN customer_account_movements cm ON cm.tenant_id=t.tenant_id AND cm.id=t.credit_movement_id
+   LEFT JOIN accounting_events e ON e.tenant_id=t.tenant_id AND e.id=t.accounting_event_id
+   LEFT JOIN customer_account_transfer_vouchers v ON v.tenant_id=t.tenant_id AND v.transfer_id=t.id AND v.document_type='ACCOUNT_TRANSFER'
+  WHERE t.tenant_id=$1 AND t.status='EXECUTED' AND (dm.id IS NULL OR cm.id IS NULL OR e.id IS NULL OR v.id IS NULL
+   OR dm.amount<>t.amount OR cm.amount<>t.amount OR dm.account_id<>t.origin_account_id OR cm.account_id<>t.destination_account_id
+   OR dm.accounting_event_id IS DISTINCT FROM e.id OR cm.accounting_event_id IS DISTINCT FROM e.id
+   OR e.status NOT IN ('POSTED','REVERSED') OR e.journal_entry_id IS DISTINCT FROM t.journal_entry_id))
+ + (SELECT count(*) FROM customer_account_transfer_reversals r
+   LEFT JOIN customer_account_movements dd ON dd.tenant_id=r.tenant_id AND dd.id=r.debit_movement_id
+   LEFT JOIN customer_account_movements oc ON oc.tenant_id=r.tenant_id AND oc.id=r.credit_movement_id
+   LEFT JOIN accounting_events e ON e.tenant_id=r.tenant_id AND e.id=r.accounting_event_id
+   LEFT JOIN customer_account_transfer_vouchers v ON v.tenant_id=r.tenant_id AND v.reversal_id=r.id
+  WHERE r.tenant_id=$1 AND r.status='EXECUTED' AND (dd.id IS NULL OR oc.id IS NULL OR e.id IS NULL OR v.id IS NULL
+   OR dd.reversal_of IS NULL OR oc.reversal_of IS NULL OR dd.amount<>r.amount OR oc.amount<>r.amount
+   OR e.status<>'POSTED')) AS total`, [tenantId]);
+    const brokenLoanPayments = await client.query<{ total: number }>(`SELECT count(*)::int AS total
+   FROM customer_account_loan_payments r
+   LEFT JOIN payments p ON p.tenant_id=r.tenant_id AND p.id=r.payment_id
+   LEFT JOIN customer_account_movements m ON m.tenant_id=r.tenant_id AND m.id=r.account_movement_id
+   LEFT JOIN accounting_events e ON e.tenant_id=r.tenant_id AND e.id=r.accounting_event_id
+   LEFT JOIN customer_account_movements rm ON rm.tenant_id=r.tenant_id AND rm.id=r.reversal_movement_id
+   LEFT JOIN customer_account_loan_payment_vouchers v ON v.tenant_id=r.tenant_id AND v.loan_payment_id=r.id
+     AND v.document_type='ACCOUNT_LOAN_PAYMENT'
+  WHERE r.tenant_id=$1 AND r.status IN ('EXECUTED','REVERSED') AND (p.id IS NULL OR m.id IS NULL OR e.id IS NULL OR v.id IS NULL
+   OR p.amount<>r.amount OR m.amount<>r.amount OR m.accounting_event_id IS DISTINCT FROM e.id
+   OR p.status::text<>(CASE WHEN r.status='REVERSED' THEN 'VOIDED' ELSE 'CONFIRMED' END)
+   OR e.status<>(CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE 'POSTED' END)
+   OR (r.status='REVERSED' AND (rm.id IS NULL OR rm.reversal_of IS DISTINCT FROM m.id OR rm.amount<>r.amount)))`, [tenantId]);
     const currencies = new Set([...subledger.rows.map(row => row.currency), ...general.rows.map(row => row.currency)]);
     const lines = [...currencies].sort().map(currency => {
       const sub = subledger.rows.find(row => row.currency === currency)?.ledger ?? '0.00';
@@ -64,6 +105,51 @@ export async function depositsReconciliation(client: PoolClient, tenantId: strin
         difference: `${sign}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`,
         status: !gl ? 'NOT_CONFIGURED' : difference === 0n ? 'RECONCILED' : 'DIFFERENCE' };
     });
-    return { lines, unlinkedDeposits: broken.rows[0]!.total, unlinkedWithdrawals: brokenWithdrawals.rows[0]!.total, unlinkedReversals: brokenReversals.rows[0]!.total };
+    // 173: los intereses acreditados están en el pasivo y en el subledger; su devengo se concilia aparte.
+    const interestReady = (await client.query<{ ready: boolean }>(
+      "SELECT to_regclass('public.customer_account_interest_postings') IS NOT NULL AS ready")).rows[0]!.ready;
+    return { lines, unlinkedDeposits: broken.rows[0]!.total, unlinkedWithdrawals: brokenWithdrawals.rows[0]!.total,
+      unlinkedReversals: brokenReversals.rows[0]!.total, unlinkedTransfers: Number(brokenTransfers.rows[0]!.total),
+      unlinkedLoanPayments: brokenLoanPayments.rows[0]!.total,
+      interest: interestReady ? await interestReconciliation(client, tenantId) : null };
+  });
+}
+
+/** Conciliación de intereses: devengado sin acreditar frente al saldo de intereses por pagar, y piezas completas. */
+export async function interestReconciliation(client: PoolClient, tenantId: string) {
+  return companyWideRead(client, async () => {
+    const accrued = (await client.query<{ currency: string; amount: string }>(`SELECT currency, coalesce(sum(amount),0)::numeric(20,2)::text AS amount
+        FROM customer_account_interest_accruals WHERE tenant_id=$1 AND status='ACCRUED' GROUP BY currency ORDER BY currency`, [tenantId])).rows;
+    const payable = (await client.query<{ currency: string; balance: string }>(`SELECT r.currency,
+        coalesce(sum(CASE WHEN l.direction='CREDIT' THEN l.amount ELSE -l.amount END), 0)::numeric(20,2)::text AS balance
+        FROM (SELECT DISTINCT tenant_id, account_id, currency FROM accounting_account_roles
+               WHERE tenant_id=$1 AND role_code='CUSTOMER_SAVINGS_INTEREST_PAYABLE') r
+        LEFT JOIN accounting_journal_lines l ON l.tenant_id=r.tenant_id AND l.account_id=r.account_id AND l.currency=r.currency
+        LEFT JOIN accounting_journal_entries e ON e.tenant_id=l.tenant_id AND e.id=l.entry_id
+       WHERE e.id IS NULL OR e.entry_kind='POSTING' GROUP BY r.currency ORDER BY r.currency`, [tenantId])).rows;
+    const broken = (await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_account_interest_postings p
+        LEFT JOIN customer_account_movements m ON m.tenant_id=p.tenant_id AND m.id=p.movement_id
+        LEFT JOIN accounting_events e ON e.tenant_id=p.tenant_id AND e.id=p.accounting_event_id
+       WHERE p.tenant_id=$1 AND p.status IN ('CREDITED','REVERSED')
+         AND (m.id IS NULL OR m.amount<>p.amount OR e.id IS NULL OR e.amount<>p.amount
+           OR p.amount <> (SELECT coalesce(sum(a.amount),0) FROM customer_account_interest_accruals a
+                            WHERE a.tenant_id=p.tenant_id AND a.posting_id=p.id))`, [tenantId])).rows[0]!.total;
+    // Operaciones con fecha de un tramo ya devengado registradas después (último año): diferencia por regularizar,
+    // nunca corregida en silencio.
+    const drift = (await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_account_interest_accruals a
+       WHERE a.tenant_id=$1 AND a.status IN ('ACCRUED','CREDITED')
+         AND a.period_end >= account_interest_today_173($1) - 400
+         AND customer_account_interest_gross_173(a.tenant_id, a.account_id, a.period_start, a.period_end) <> a.gross_interest`,
+    [tenantId])).rows[0]!.total;
+    const currencies = [...new Set([...accrued.map(r => r.currency), ...payable.map(r => r.currency)])].sort();
+    return {
+      byCurrency: currencies.map(currency => {
+        const a = accrued.find(r => r.currency === currency)?.amount ?? '0.00';
+        const b = payable.find(r => r.currency === currency)?.balance ?? '0.00';
+        return { currency, accruedNotCredited: a, payableBalance: b, difference: text(minor(b) - minor(a)),
+          status: minor(a) === minor(b) ? 'RECONCILED' : 'DIFFERENCE' };
+      }),
+      incompletePostings: broken, accrualsWithLaterChanges: drift
+    };
   });
 }

@@ -64,7 +64,7 @@
                 <td>{{ date(item.operationalDate) }}</td>
                 <td><span class="kind" [attr.data-kind]="item.kind">{{ item.concept }}</span>
                   <small>{{ detail(item) }}@if (item.note) { · {{ item.note }} }</small></td>
-                <td>{{ item.voucher || '—' }}@if (item.cashOperation) { <small>{{ item.cashOperation }}</small> }</td>
+                <td>{{ item.voucher || '—' }}@if (item.cashOperation) { <small>{{ item.cashOperation }}</small> } @else if (item.counterpart) { <small>Cuenta {{ item.counterpart }}</small> } @else if (item.loanReceipt) { <small>{{ item.loanReceipt }} · {{ item.loanNumber }}</small> } @else if (item.interestPeriod) { <small>Período {{ periodText(item.interestPeriod) }}</small> }</td>
                 <td class="amount">{{ item.debit ? money(item.debit) : '' }}</td>
                 <td class="amount">{{ item.credit ? money(item.credit) : '' }}</td>
                 <td class="amount strong">{{ money(item.balanceAfter) }}</td>

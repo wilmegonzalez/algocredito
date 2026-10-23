@@ -38,6 +38,7 @@ import { LoanSummaryComponent } from '../components/loan-summary.component';
 import { LoanHistoryComponent } from '../components/loan-history.component';
 import { LoanDocumentsComponent } from '../components/loan-documents.component';
 import { LoanAuditComponent } from '../components/loan-audit.component';
+import { AutoDebitMandatesComponent } from '../../accounts/components/autodebit-mandates.component';
 import {
   LoanActionDialogComponent,
   type LoanActionSubmission
@@ -64,7 +65,7 @@ import { RecentItemsService } from '../../../shared/services/recent-items.servic
     LoanArchiveDialogComponent, QuickActionsComponent,
     EntityTimelineComponent,
     FavoriteToggleComponent,
-    LoanOverviewPanelComponent],
+    LoanOverviewPanelComponent, AutoDebitMandatesComponent],
   templateUrl: './loan-detail.page.html',
   styleUrl: './loan-detail.page.scss'
 })
@@ -157,6 +158,8 @@ export class LoanDetailPage implements OnInit {
   }
   get canDisburse(): boolean { return this.session.hasPermission('loans.disburse'); }
   get canViewContracts(): boolean { return this.session.hasPermission('loans.contracts.view'); }
+  /** 171: débitos automáticos de cuotas desde una cuenta del titular (sección opcional). */
+  get canViewAutoDebit(): boolean { return this.session.hasPermission('accounts.view'); }
   get canManageContracts(): boolean { return this.session.hasPermission('loans.contracts.manage'); }
   get canArchiveContracts(): boolean { return this.session.hasPermission('loans.contracts.archive'); }
   get canViewAudit(): boolean { return this.session.hasPermission('loans.audit.view'); }

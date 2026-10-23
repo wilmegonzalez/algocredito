@@ -1,0 +1,84 @@
+@if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+@if (mode === 'settings' && draft) {
+  <div class="surface-header"><div><h2>Débitos automáticos de cuotas</h2>
+    <p>Política de la empresa para cobrar cuotas desde cuentas con la autorización del titular. Sin habilitarlo no se registran autorizaciones ni se cobra.</p></div></div>
+  <form class="form-grid autodebit-settings" (ngSubmit)="save()" data-testid="autodebit-settings">
+    <label class="inline full"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" [disabled]="!canConfigure" /> Habilitar débitos automáticos</label>
+    <label>Desde (hora local)<input type="time" name="windowStart" [(ngModel)]="draft.windowStart" [disabled]="!canConfigure" /></label>
+    <label>Hasta (hora local)<input type="time" name="windowEnd" [(ngModel)]="draft.windowEnd" [disabled]="!canConfigure" /></label>
+    <label>Intentos por cuota (1–10)<input type="number" min="1" max="10" name="maxAttempts" [(ngModel)]="draft.maxAttempts" [disabled]="!canConfigure" /></label>
+    <label>Minutos entre intentos (15–1440)<input type="number" min="15" max="1440" name="retry" [(ngModel)]="draft.retryIntervalMinutes" [disabled]="!canConfigure" /></label>
+    <label>Fines de semana
+      <select name="weekend" [(ngModel)]="draft.weekendPolicy" [disabled]="!canConfigure">
+        @for (policy of ['SAME_DAY', 'NEXT_BUSINESS_DAY']; track policy) { <option [value]="policy">{{ weekendLabels[policy] }}</option> }
+      </select>
+      <small>No hay calendario de feriados: solo se tratan sábados y domingos.</small>
+    </label>
+    <label>Margen de alerta por débito sin procesar, en minutos (15–1440)<input type="number" min="15" max="1440" name="overdueAlert" [(ngModel)]="draft.overdueAlertMinutes" [disabled]="!canConfigure" data-testid="autodebit-overdue-alert" />
+      <small>Dentro de la ventana, una cuota que siga sin procesarse más allá de este margen genera una alerta.</small>
+    </label>
+    <label>Días de recuperación de cuotas vencidas (0–30)<input type="number" min="0" max="30" name="catchUp" [(ngModel)]="draft.maxCatchUpDays" [disabled]="!canConfigure" /></label>
+    <label class="inline"><input type="checkbox" name="overdue" [(ngModel)]="draft.includeOverdue" [disabled]="!canConfigure" /> Incluir mora y cuotas vencidas en el cobro</label>
+    <label class="inline"><input type="checkbox" name="approval" [(ngModel)]="draft.mandateApprovalRequired" [disabled]="!canConfigure" /> Cada autorización la aprueba otra persona</label>
+    @if (canConfigure) {
+      <label class="full">Motivo del cambio *<input name="reason" maxlength="500" [(ngModel)]="draft.reason" /></label>
+      @if (!windowValid) { <p class="form-error full" role="alert">La ventana debe terminar después de empezar, el mismo día.</p> }
+      <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !windowValid || draft.reason.trim().length < 3">Guardar configuración</button></div>
+    }
+  </form>
+}
+@if (mode === 'inbox') {
+  @if (canApprove) {
+    <section class="surface" aria-labelledby="pending-autodebit-title" data-testid="pending-autodebit">
+      <div class="surface-header"><div><h2 id="pending-autodebit-title">Débitos automáticos por aprobar</h2>
+        <p>Autorizaciones presenciales registradas por otra persona. Aprobar activa el cobro automático de las cuotas.</p></div></div>
+      @if (pending.length) {
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Préstamo</th><th>Cuenta</th><th>Autorización</th><th>Registró</th><th></th></tr></thead>
+          <tbody>
+            @for (item of pending; track item.id) {
+              <tr>
+                <td>{{ item.loanNumber }}<small>{{ holder(item) }}</small></td>
+                <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a>
+                  <small>Límite: {{ item.maxAmount ? money(item.maxAmount) + ' ' + item.currency : 'sin límite' }}</small></td>
+                <td>{{ item.consentReference }}<small>{{ item.startDate }} — {{ item.endDate || 'sin fecha final' }}</small></td>
+                <td>{{ item.registeredByName || '—' }}<small>{{ item.registeredAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                  @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu registro: decide otra persona</small> }</td>
+                <td class="actions">
+                  @if (item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decide(item, 'approve')" data-testid="autodebit-inbox-approve">Aprobar</button> }
+                  @if (item.capabilities.canReject) { <button type="button" class="button secondary small" [disabled]="busy" (click)="decide(item, 'reject')">Rechazar</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      } @else { <p class="empty">Sin débitos automáticos por aprobar.</p> }
+    </section>
+  }
+  <section class="surface" aria-labelledby="autodebit-executions-title" data-testid="autodebit-executions-inbox">
+    <div class="surface-header"><div><h2 id="autodebit-executions-title">Cuotas con débito automático</h2>
+      <p>{{ view === 'FAILED' ? 'Cuotas que no se pudieron debitar o esperan un reintento.' : 'Cuotas programadas para cobrarse.' }}</p></div>
+      <div class="segmented" role="group" aria-label="Vista">
+        <button type="button" class="button small" [class.primary]="view === 'FAILED'" (click)="setView('FAILED')">No debitadas</button>
+        <button type="button" class="button small" [class.primary]="view === 'OPEN'" (click)="setView('OPEN')">Próximas</button>
+      </div>
+    </div>
+    @if (executions.length) {
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Vencimiento</th><th>Préstamo</th><th>Cuenta</th><th>Resultado</th><th>Intentos</th></tr></thead>
+        <tbody>
+          @for (item of executions; track item.id) {
+            <tr>
+              <td>{{ item.obligationDueDate }}</td>
+              <td>{{ item.loanNumber }}<small>{{ holder(item) }}</small></td>
+              <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a></td>
+              <td><app-status-badge [label]="executionLabels[item.status]" [tone]="executionTone(item.status)" />
+                @if (item.lastOutcome) { <small>{{ outcomeLabels[item.lastOutcome] || item.lastOutcome }}</small> }</td>
+              <td>{{ item.attempts }} / {{ item.maxAttempts }}</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    } @else { <p class="empty">{{ view === 'FAILED' ? 'No hay cuotas sin debitar.' : 'No hay cuotas programadas.' }}</p> }
+  </section>
+}

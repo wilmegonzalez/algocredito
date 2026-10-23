@@ -16,7 +16,7 @@ const MONEY_WORDS = /depositar|retirar|transferir|pagar desde|abonar|ajustar sal
 
 function availability(commercial = true, authorized = true): AccountsAvailability {
   return {
-    commercial: commercial ? { available: true, reason: null } : { available: false, reason: 'PROVIDER_CONTRACT_PENDING' },
+    commercial: commercial ? { available: true, reason: null } : { available: false, reason: 'SUBSCRIPTION_INACTIVE' },
     classes: [{ code: 'DEPOSIT_TAKING', label: 'Captación', requiresAuthorization: true, authorized, lastAction: authorized ? 'GRANTED' : null,
       authority: authorized ? 'Superintendencia' : null, licenseReference: authorized ? 'LIC-1' : null,
       validFrom: authorized ? '2026-01-01' : null, validUntil: null, recordedAt: null }],
@@ -49,9 +49,24 @@ describe('Cuentas de Clientes', () => {
 
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.products.manage', 'organization.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'transfers', 'pendingTransfers', 'pendingTransferReversals', 'accountLoanPayments', 'pendingLoanPayments', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
       'account', 'requestOpening', 'decide', 'restrict', 'createProduct', 'changeProductStatus', 'clientAccounts', 'affiliations',
       'createAffiliation', 'endAffiliation', 'approvedClients', 'compliance', 'prepareCompliance', 'reviewCompliance']);
+    // 171: débitos automáticos sin mandatos ni configuración en estas pruebas.
+    // 173: producto sin intereses y sin pendientes de intereses en estas pruebas.
+    api.accountInterest.and.returnValue(of({ accountId: 'acc-1', currency: 'DOP', today: '2026-10-23', remunerated: false,
+      firstAccrualDay: null, currentTerms: null, nextTerms: null, creditedTotal: '0.00', lastCreditedOn: null, accruedPending: '0.00',
+      estimatedSinceLastAccrual: '0.00', estimatedFrom: null, nextCreditDate: null, blocked: null, history: [], total: 0, page: 1,
+      pageSize: 12, capabilities: { canSettle: false } }));
+    api.pendingInterestTerms.and.returnValue(of({ items: [] }));
+    api.pendingInterestReversals.and.returnValue(of({ items: [] }));
+    api.autoDebitMandates.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    api.autoDebitExecutions.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    // 172: sin alertas de débitos automáticos en estas pruebas.
+    api.autoDebitAlerts.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20,
+      summary: { pending: 0, critical: 0, failed: 0, exhausted: 0, technical: 0, overdue: 0, attended: 0 } }));
+    api.autoDebitSettings.and.returnValue(of({ enabled: false, windowStart: '08:00', windowEnd: '17:00', retryIntervalMinutes: 60,
+      maxAttempts: 3, weekendPolicy: 'SAME_DAY', includeOverdue: true, maxCatchUpDays: 3, mandateApprovalRequired: true, overdueAlertMinutes: 60, version: 0 }));
     api.operations.and.returnValue(of({items:[]}));
     api.availability.and.returnValue(of(availability()));
     api.terminology.and.returnValue(of({ labels: { 'account.plural': 'Cuentas', 'client.plural': 'Clientes', 'holder.singular': 'Titular' },
@@ -70,6 +85,11 @@ describe('Cuentas de Clientes', () => {
     api.issuedStatements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.deposits.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.withdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.transfers.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.pendingTransfers.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    api.accountLoanPayments.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.pendingLoanPayments.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
+    api.pendingTransferReversals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     api.pendingWithdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     confirmation.askReason.calls.reset(); toast.success.calls.reset(); toast.error.calls.reset();
     TestBed.configureTestingModule({
@@ -84,22 +104,58 @@ describe('Cuentas de Clientes', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('declara saldo cero y no ofrece ninguna acción monetaria', () => {
+  it('muestra el cupo del tenant y no ofrece apertura cuando está agotado', () => {
+    api.availability.and.returnValue(of({ ...availability(), capacity:{used:500,limit:500,remaining:0,canRequest:false} }));
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();
+    const text=f.nativeElement.querySelector('[data-testid="accounts-capacity"]').textContent;
+    expect(text).toContain('500 de 500');
+    expect(text).toContain('Has alcanzado el límite de cuentas de tu plan.');
+    expect(f.nativeElement.querySelector('[data-testid="accounts-open"]')).toBeNull();
+    expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]')).toBeNull();
+  });
+
+  it('declara saldo cero, no ofrece acciones monetarias ni muestra avisos extensos ni de licencia con el módulo habilitado', () => {
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
     const text: string = f.nativeElement.textContent;
-    expect(f.nativeElement.querySelector('[data-testid="accounts-no-money"]')).not.toBeNull();
+    expect(f.nativeElement.querySelector('[data-testid="accounts-no-money"]')).toBeNull();
+    expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]')).toBeNull();
+    expect(text).not.toContain('intereses todavía no');
     expect(text).toContain('0.00 DOP');
     const buttons = [...f.nativeElement.querySelectorAll('button')].map((b: HTMLButtonElement) => b.textContent ?? '');
     expect(buttons.some(label => MONEY_WORDS.test(label))).toBeFalse();
   });
 
-  it('sin módulo comercial informa la dependencia y oculta apertura y productos', () => {
+  it('suscripción inactiva informa solo consulta y oculta apertura y productos', () => {
     api.availability.and.returnValue(of(availability(false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
-    expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]').textContent).toContain('proveedor');
+    const notice = f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]').textContent as string;
+    // Habilitación comercial pendiente: no se afirma que el plan contratado excluya el módulo.
+    expect(notice).toContain('solo consulta');
+    expect(notice).not.toContain('habilitación comercial');
+    expect(notice).not.toMatch(/plan contratado|no incluye/);
     expect(f.nativeElement.querySelector('[data-testid="accounts-open"]')).toBeNull();
     f.componentInstance.tab = 'products'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     expect(f.nativeElement.querySelector('[data-testid="product-new"]')).toBeNull();
+  });
+
+  it('estado de suscripción no confirmado: lo dice tal cual, sin inventar un plan', () => {
+    api.availability.and.returnValue(of({ ...availability(false), commercial: { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' } }));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    const notice = f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]').textContent as string;
+    expect(notice).toContain('No pudimos confirmar el estado de la suscripción');
+    expect(notice).not.toMatch(/plan contratado|no incluye/);
+    expect(f.nativeElement.querySelector('[data-testid="accounts-open"]')).toBeNull();
+  });
+
+  it('la restricción regulatoria se informa aparte de la comercial y solo cuando existe', () => {
+    const authorized = TestBed.createComponent(AccountsPage); authorized.detectChanges();
+    expect(authorized.nativeElement.querySelector('[data-testid="accounts-regulatory-unavailable"]')).toBeNull();
+    api.availability.and.returnValue(of(availability(true, false)));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    const notice = f.nativeElement.querySelector('[data-testid="accounts-regulatory-unavailable"]').textContent as string;
+    expect(notice).toContain('Sin autorización regulatoria vigente: Ahorro a la vista.');
+    expect(notice).not.toContain('Depósito a plazo');
+    expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]')).toBeNull();
   });
 
   it('164: quien aprueba retiros ve la bandeja de retiros por decidir; sin permiso no se consulta', () => {

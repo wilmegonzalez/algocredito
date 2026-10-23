@@ -515,6 +515,11 @@ export class AppShellComponent implements OnInit {
   }
 
   /** Línea compacta de contexto para la barra: sucursal · fecha · caja · cajero. */
+  /** Texto completo del contexto: el chip recorta los valores cuando falta ancho (2H-08). */
+  get contextTitle(): string {
+    return this.contextParts.map(part => `${part.label}: ${part.value}`).join(' · ');
+  }
+
   get contextParts(): { label: string; value: string }[] {
     const context = this.operational.context();
     if (!context) return [];

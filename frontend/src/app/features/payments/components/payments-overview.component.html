@@ -162,7 +162,8 @@
                 </td>
                 <td><span class="payment-kind {{ kindTone(payment) }}">{{ paymentTypeLabel(payment) }}</span></td>
                 <td>{{ payment.paymentDate | appDate:'mediumDateTime' }}</td>
-                <td><span class="method">{{ methodLabel(payment.method) }}</span></td>
+                <td><span class="method">{{ methodLabel(payment.method) }}</span>
+                  @if (payment.paymentChannel === 'AUTO_DEBIT') { <small class="channel-auto" data-testid="payment-auto-debit">Automático</small> }</td>
                 <!--
                   Siempre la misma forma: quién cobró, quién registró y dónde.
                   Antes, un cobro sin cobrador atribuido enseñaba un guion suelto
@@ -234,7 +235,7 @@
               </div>
               <div class="card-facts">
                 <span><small>RECIBO</small><strong class="receipt">{{ payment.receiptNumber }}</strong></span>
-                <span><small>MÉTODO</small><strong>{{ methodLabel(payment.method) }}</strong></span>
+                <span><small>MÉTODO</small><strong>{{ methodLabel(payment.method) }}@if (payment.paymentChannel === 'AUTO_DEBIT') { · automático }</strong></span>
               </div>
               <p class="card-attribution attribution">
                 @if (collectorName(payment); as cobrador) {

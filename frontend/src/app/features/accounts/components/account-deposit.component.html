@@ -75,9 +75,17 @@
           <div><dt>Recibido</dt><dd>{{ money(receivedText) }}</dd></div>
           <div><dt>Cambio</dt><dd>{{ money(changeText) }}</dd></div>
         </dl>
+        @if (form.uncertain) {
+          <p class="notice warning" role="alert" data-testid="deposit-error">{{ form.error }}</p>
+        }
         <div class="action-row">
-          <button type="button" class="button secondary small" [disabled]="busy" (click)="back()">Volver</button>
-          <button type="button" class="button primary small" [disabled]="busy" (click)="submit()" data-testid="deposit-submit">Confirmar depósito</button>
+          @if (form.uncertain) {
+            <button type="button" class="button secondary small" [disabled]="busy" (click)="cancel()">Cerrar</button>
+          } @else {
+            <button type="button" class="button secondary small" [disabled]="busy" (click)="back()">Volver</button>
+          }
+          <button type="button" class="button primary small" [disabled]="busy" (click)="submit()" data-testid="deposit-submit">
+            {{ form.uncertain ? 'Comprobar y reintentar' : 'Confirmar depósito' }}</button>
         </div>
       }
     </div>

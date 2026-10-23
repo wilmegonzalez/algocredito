@@ -6,7 +6,7 @@
  @if(draft; as d){
  <form class="operation-panel" (ngSubmit)="request()">
  <h3>Preparar solicitud</h3><p class="notice">No recibas ni entregues efectivo hasta obtener la aprobación y completar la operación en caja. Esta solicitud no modifica el saldo ni el efectivo.</p>
- @if(!context?.commercialAvailable){<p role="alert">El plan vigente no permite operar Cuentas de Clientes.</p>}
+ @if(!context?.commercialAvailable){<p role="alert">{{ commercialUnavailable }}</p>}
  <div class="form-grid"><label>Operación<select name="kind" [(ngModel)]="d.kind" (ngModelChange)="changeKind()">
  @for(kind of ['DEPOSIT_APPROVAL','DEPOSIT_REVERSAL','WITHDRAWAL_REVERSAL'];track kind){@if(canRequest($any(kind))){<option [value]="kind">{{ kind==='DEPOSIT_APPROVAL'?'Depósito con aprobación':kind==='DEPOSIT_REVERSAL'?'Devolver un depósito':'Recibir devolución de un retiro' }}</option>}}</select></label>
  @if(d.kind!=='DEPOSIT_APPROVAL'){<label>Operación original<select name="original" [(ngModel)]="d.originalId" (ngModelChange)="chooseOriginal()" required><option value="">Seleccionar</option>
@@ -34,7 +34,7 @@
  </div>}
  @if(execution;as o){<form class="operation-panel" (ngSubmit)="execute()"><h3>Confirmar operación en caja</h3><p>{{ kinds[o.kind] }} · {{ money(o.amount) }} {{ o.currency }}</p>
  <p class="notice">Solo registra el dinero realmente contado y recibido o entregado. No uses una devolución para resolver una entrega discutida: ese caso requiere investigación.</p>
- @if(!context?.commercialAvailable){<p role="alert">El plan de la empresa no permite ejecutar la operación.</p>}
+ @if(!context?.commercialAvailable){<p role="alert">{{ commercialUnavailable }}</p>}
  <label>Tu jornada de caja<select name="session" [(ngModel)]="sessionId" required><option value="">Seleccionar jornada abierta</option>@for(s of context?.sessions;track s.id){<option [value]="s.id">{{ s.registerName }} · {{ s.branchName }}</option>}</select></label>
  <div class="denominations">@for(d of context?.denominations;track d.id){<label>{{ money(d.faceValue) }}<input type="number" min="0" max="100000" step="1" [name]="d.id" [(ngModel)]="quantities[d.id]" [attr.aria-label]="'Unidades de '+money(d.faceValue)"></label>}</div>
  <p>Total contado: <strong>{{ money(executionTotalText) }}</strong></p>

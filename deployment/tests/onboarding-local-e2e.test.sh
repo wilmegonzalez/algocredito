@@ -26,12 +26,15 @@ if [[ "${ACCOUNTS_UI_E2E:-0}" == 1 ]];then
 fi
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -v app_role=onboarding_runtime ${REGULATORY_ARGS[@]+"${REGULATORY_ARGS[@]}"} -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
 URL="postgresql://onboarding_runtime@127.0.0.1:$PORT/onboarding_e2e_test"
+# Fase 3A (173): la semilla integral prepara historia de intereses con la conexión administrativa
+# de este clúster desechable (guardas deshabilitadas solo en esa transacción); el runtime sigue sin privilegios.
+ADMIN_SEED_URL='';[[ "${ACCOUNTS_INTEGRATION_UI_E2E:-0}" == 1 ]]&&ADMIN_SEED_URL="$ADMIN"
 (cd "$ROOT/backend"; DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 DATABASE_URL="$URL" JWT_SECRET=onboarding-local-tests-only-never-production-0001 node --import tsx --test test/postgres-onboarding.test.ts)
 if [[ "${ONBOARDING_TEST_PG_ONLY:-0}" == 1 ]];then exit 0;fi
 (cd "$ROOT/frontend";npm run build -- --configuration production > "$WORK/build.log" 2>&1)||{ tail -25 "$WORK/build.log";exit 1; }
-(cd "$ROOT/backend";exec env DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 DATABASE_URL="$URL" ${REGULATORY_URL:+REGULATORY_DATABASE_URL="$REGULATORY_URL"} ONBOARDING_E2E_WORK="$WORK" JWT_SECRET=onboarding-local-e2e-signing-only-never-production-0001 node --import tsx test/fixtures/onboarding-e2e-server.ts > "$WORK/server.log" 2>&1)&
+(cd "$ROOT/backend";exec env DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 DATABASE_URL="$URL" ${REGULATORY_URL:+REGULATORY_DATABASE_URL="$REGULATORY_URL"} ${ADMIN_SEED_URL:+ACCOUNTS_E2E_ADMIN_DATABASE_URL="$ADMIN_SEED_URL"} ONBOARDING_E2E_WORK="$WORK" JWT_SECRET=onboarding-local-e2e-signing-only-never-production-0001 node --import tsx test/fixtures/onboarding-e2e-server.ts > "$WORK/server.log" 2>&1)&
 SERVER_PID=$!
 for ((i=0;i<100;i++));do [[ -f "$WORK/ready.json" ]]&&break;kill -0 "$SERVER_PID" 2>/dev/null||{ tail -25 "$WORK/server.log";exit 1; };sleep .2;done
 [[ -f "$WORK/ready.json" ]]||{ tail -25 "$WORK/server.log";exit 1; }
-(cd "$ROOT/frontend"; ONBOARDING_E2E_WORK="$WORK" npx playwright test --config="${LOCAL_UI_PLAYWRIGHT_CONFIG:-playwright.onboarding.config.ts}")||{ tail -25 "$WORK/server.log";exit 1; }
+(cd "$ROOT/frontend"; ONBOARDING_E2E_WORK="$WORK" APP_E2E_DISPOSABLE_DATABASE_URL="$ADMIN" npx playwright test --config="${LOCAL_UI_PLAYWRIGHT_CONFIG:-playwright.onboarding.config.ts}")||{ tail -25 "$WORK/server.log";exit 1; }
 echo 'Onboarding local E2E: PASS; only disposable data and loopback.'

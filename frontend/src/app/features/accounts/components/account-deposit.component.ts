@@ -8,14 +8,25 @@ import { ToastService } from '../../../core/toast.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
-import { AMOUNT_TEXT_PATTERN, centsText, formatMoneyText, moneyCents, newIdempotencyKey } from '../accounts.labels';
+import { AMOUNT_TEXT_PATTERN, COMMERCIAL_UNAVAILABLE_SHORT, centsText, formatMoneyText, moneyCents, newIdempotencyKey } from '../accounts.labels';
 import type { AccountDeposit, AccountVoucher, CustomerAccountDetail, DepositContext, DepositDenomination } from '../accounts.models';
 
 interface DepositForm {
   sessionId: string; amount: string; description: string;
   received: Record<string, number | null>; change: Record<string, number | null>;
   key: string; step: 'EDIT' | 'CONFIRM'; error: string;
+  /** Sin respuesta del servidor: el contenido queda fijo y solo se reintenta con la misma clave. */
+  uncertain?: boolean;
 }
+
+/**
+ * Sin respuesta no se sabe si el depósito se registró. El servidor responde
+ * primero el replay de la clave idempotente (mismo contenido, mismo depósito), así
+ * que reintentar con la misma clave y los mismos datos es la comprobación segura:
+ * si ya se registró devuelve el mismo comprobante y, si no, lo registra una vez.
+ */
+export const DEPOSIT_UNCERTAIN_MESSAGE = 'No recibimos respuesta del servidor. El depósito está protegido contra duplicados: '
+  + 'pulsa «Comprobar y reintentar» con los mismos datos. Si ya se registró, verás el mismo comprobante; si no, se registrará una sola vez.';
 
 /**
  * Depósito en efectivo a la cuenta (163). La pantalla solo prepara el comando:
@@ -43,6 +54,8 @@ export class AccountDepositComponent implements OnChanges {
   readonly money = formatMoneyText;
   context: DepositContext | null = null;
   form: DepositForm | null = null;
+  /** Depósito con resultado desconocido: se conserva aunque se cierre el formulario hasta comprobarlo. */
+  private uncertainForm: DepositForm | null = null;
   deposits: AccountDeposit[] = [];
   voucher: AccountVoucher | null = null;
   busy = false; error = '';
@@ -60,18 +73,23 @@ export class AccountDepositComponent implements OnChanges {
       .subscribe({
         next: context => {
           this.context = context;
-          this.form = { sessionId: context.sessions[0]?.id ?? '', amount: '', description: '', received: {}, change: {},
-            key: newIdempotencyKey(), step: 'EDIT', error: '' };
+          // Con un resultado pendiente de comprobar no se abre otro depósito con otra clave.
+          this.form = this.uncertainForm ?? { sessionId: context.sessions[0]?.id ?? '', amount: '', description: '',
+            received: {}, change: {}, key: newIdempotencyKey(), step: 'EDIT', error: '' };
         },
         error: e => this.error = apiErrorMessage(e, 'No pudimos preparar el depósito.')
       });
   }
-  cancel() { this.form = null; }
+  cancel() {
+    // Al cerrar con un resultado desconocido se refresca la lista: si el depósito se registró, aparece allí.
+    if (this.form?.uncertain) { this.uncertainForm = this.form; this.loadDeposits(); }
+    this.form = null;
+  }
 
   get blocker(): string {
     const c = this.context;
     if (!c) return '';
-    if (!c.commercialAvailable) return 'El plan de la empresa todavía no incluye Cuentas de Clientes.';
+    if (!c.commercialAvailable) return COMMERCIAL_UNAVAILABLE_SHORT;
     if (!c.depositor) return 'La cuenta no tiene un titular vigente.';
     if (!c.accountingConfigured) return 'Contabilidad aún no tiene configurada la cuenta de pasivo de depósitos de clientes.';
     if (!c.sessions.length) return 'Abre tu jornada de caja en esta moneda para recibir el efectivo.';
@@ -106,7 +124,7 @@ export class AccountDepositComponent implements OnChanges {
   }
   label(denomination: DepositDenomination) { return `${this.money(denomination.faceValue)} ${denomination.kind === 'COIN' ? '(moneda)' : ''}`.trim(); }
   confirm() { if (this.ready && this.form) this.form.step = 'CONFIRM'; }
-  back() { if (this.form) this.form.step = 'EDIT'; }
+  back() { if (this.form && !this.form.uncertain) this.form.step = 'EDIT'; }
 
   submit() {
     const form = this.form, context = this.context;
@@ -119,12 +137,20 @@ export class AccountDepositComponent implements OnChanges {
     }).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: deposit => {
-          this.form = null;
+          this.form = null; this.uncertainForm = null;
           this.toast.success(`Depósito registrado: ${deposit.voucherNumber ?? deposit.cashOperationCode}.`);
           this.loadDeposits(); this.deposited.emit(); this.openVoucher(deposit.id);
         },
-        // La misma clave se conserva: un reintento tras un error de red recupera el mismo depósito.
-        error: e => { form.step = 'EDIT'; form.error = apiErrorMessage(e, 'No pudimos registrar el depósito. Puedes reintentar sin duplicarlo.'); }
+        // La misma clave se conserva siempre. Sin respuesta, el contenido queda fijo para que el reintento sea el
+        // replay del mismo depósito; una respuesta del servidor (el depósito no se registró) permite corregir los datos.
+        error: e => {
+          if (e?.error?.code === 'OPERATION_UNCERTAIN') {
+            form.uncertain = true; form.step = 'CONFIRM'; form.error = DEPOSIT_UNCERTAIN_MESSAGE;
+            return;
+          }
+          form.uncertain = false; this.uncertainForm = null;
+          form.step = 'EDIT'; form.error = apiErrorMessage(e, 'No pudimos registrar el depósito. Puedes reintentar sin duplicarlo.');
+        }
       });
   }
 

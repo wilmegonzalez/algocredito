@@ -43,6 +43,12 @@ import type {
 import type { PaymentFormMode } from '../domain/payment-form-mode';
 import type { PaymentDueContext, PaymentPreview } from '../models/payments.models';
 import { PaymentPreviewPanelComponent } from './payment-preview-panel.component';
+import type { LoanPaymentAccountOption, LoanPaymentContext } from '../../accounts/accounts.models';
+import { LOAN_PAYMENT_ACCOUNT_REASON_LABELS, LOAN_PAYMENT_AUTHORIZATION_LABELS, formatMoneyText } from '../../accounts/accounts.labels';
+import {
+  accountFundingOffered, accountFundingRequirement, accountPaymentNeedsApproval, selectedFundingAccount,
+  type AccountFundingForm, type PaymentFundingSource
+} from '../domain/account-funding';
 
 @Component({
   selector: 'app-payment-form-dialog',
@@ -79,6 +85,8 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   @Input({ required: true }) uploadingEvidence = false;
   @Input({ required: true }) saving = false;
   @Input({ required: true }) error = '';
+  /** Cierre 2H: qué cambió en el préstamo desde la revisión (409 de intención). */
+  @Input() intentChange = '';
   @Input({ required: true }) allowPrincipalPrepayments = true;
   @Input({ required: true }) principalBlockMessage = '';
   @Input({ required: true }) defaultCurrency = 'DOP';
@@ -95,6 +103,20 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   @Input({ required: true }) previewLoading = false;
   /** En modo rápido, los campos avanzados se revelan bajo demanda. */
   showAdvanced = false;
+  /**
+   * Fuente de los fondos (170). «Cuenta del cliente» solo aparece si el servidor
+   * devolvió cuentas del prestatario y quien cobra puede pedir el débito; sin
+   * ese contexto el formulario es el de siempre.
+   */
+  @Input() fundingSource: PaymentFundingSource = 'METHOD';
+  @Input() accountContext: LoanPaymentContext | null = null;
+  @Input() loadingAccountContext = false;
+  @Input() accountFunding: AccountFundingForm | null = null;
+  @Output() readonly fundingSourceChanged = new EventEmitter<PaymentFundingSource>();
+  @Output() readonly fundingAccountChanged = new EventEmitter<string>();
+  readonly accountReasonLabels = LOAN_PAYMENT_ACCOUNT_REASON_LABELS;
+  readonly authorizationLabels = LOAN_PAYMENT_AUTHORIZATION_LABELS;
+  readonly accountMoney = formatMoneyText;
 
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly submitted = new EventEmitter<NgForm>();
@@ -126,7 +148,7 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
   }
 
   get physicalCashRequired(): boolean {
-    return this.model.method === 'CASH' && !!this.model.cashSessionId;
+    return !this.payingFromAccount && this.model.method === 'CASH' && !!this.model.cashSessionId;
   }
 
   get physicalCashMatches(): boolean {
@@ -336,11 +358,29 @@ export class PaymentFormDialogComponent implements AfterViewInit, OnChanges {
     );
   }
 
-  get methodLabel(): string { return paymentMethodLabel(this.model.method); }
+  get methodLabel(): string {
+    return paymentMethodLabel(this.payingFromAccount ? 'CUSTOMER_ACCOUNT' : this.model.method);
+  }
 
-  /** En modo rápido solo se piden préstamo y monto. */
+  get accountFundingOffered(): boolean { return accountFundingOffered(this.accountContext); }
+  get payingFromAccount(): boolean { return this.fundingSource === 'ACCOUNT'; }
+  get fundingAccount(): LoanPaymentAccountOption | null {
+    return this.accountFunding ? selectedFundingAccount(this.accountContext, this.accountFunding) : null;
+  }
+  /** Desde el umbral del producto, el débito queda como solicitud que aprueba otra persona. */
+  get accountNeedsApproval(): boolean {
+    return accountPaymentNeedsApproval(this.fundingAccount, this.model.amount === null ? null : Number(this.model.amount));
+  }
+  /** Lo que falta para enviar el cobro con cuenta; la página lo vuelve a comprobar al confirmar. */
+  get accountRequirement(): string {
+    if (!this.payingFromAccount) return '';
+    if (!this.accountFunding) return 'Selecciona la cuenta del cliente que pagará el préstamo.';
+    return accountFundingRequirement(this.model, this.accountFunding, this.accountContext);
+  }
+
+  /** En modo rápido solo se piden préstamo y monto. Pagar con cuenta exige siempre la autorización completa. */
   get compact(): boolean {
-    return this.mode === 'QUICK' && !this.showAdvanced;
+    return this.mode === 'QUICK' && !this.showAdvanced && !this.payingFromAccount;
   }
 
   selectMode(mode: PaymentFormMode): void {

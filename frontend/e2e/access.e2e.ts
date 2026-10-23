@@ -126,7 +126,8 @@ test('la navegación llega agrupada y sin secciones vacías', async () => {
   // a un grupo plegado.
   const headings = await page.locator('aside.sidebar .nav-toggle .nav-toggle-text').allTextContents();
   expect(headings).toEqual([
-    'CARTERA', 'FINANZAS', 'ANÁLISIS', 'PERSONAL',
+    // El grupo financiero se llama «Contabilidad» desde 1.3.12 (app-shell: «Cartera, Caja y bóveda, Contabilidad…»).
+    'CARTERA', 'CONTABILIDAD', 'ANÁLISIS', 'PERSONAL',
     'ADMINISTRACIÓN', 'CONFIGURACIÓN'
   ]);
   // Ningún encabezado se queda sin enlaces debajo.

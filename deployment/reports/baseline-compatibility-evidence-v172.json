@@ -1,0 +1,513 @@
+{
+  "assessedOn": "2026-10-22",
+  "target": {
+    "formatVersion": 1,
+    "baselineVersion": 172,
+    "artifact": "algocredito_baseline_v172.backup",
+    "sha256": "05d44a941b3b9d4ec633a928452c6b3b27393d40ec86bdb4b3b413bbec6a9a6a",
+    "schemaSha256": "d9cb3ae57e57023d972bb6d7721bafe70b3e7d8f2174c12bfa9f75aa2609865f",
+    "dataSha256": "fa4f482429a383b21988d4b2ce0032a2434c68e3a78bb6b9ebafaaca9505a1ab"
+  },
+  "baselineRoutes": [
+    {
+      "source": 140,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 141,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 142,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 143,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 144,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 145,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 146,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 147,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 148,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 149,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 150,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 151,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 152,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 153,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 154,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 155,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 156,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 157,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 158,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 159,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 160,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 161,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 162,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 163,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 164,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 165,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 166,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 167,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 168,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 169,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 170,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 171,
+      "target": 172,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "historyRoutes": [
+    {
+      "source": 153,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=153 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 156,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=156 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 157,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=157 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 158,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=158 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 159,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=159 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 160,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=160 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 161,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=161 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 162,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=162 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 163,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=163 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 164,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=164 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 165,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=165 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 166,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=166 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 167,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=167 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 168,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=168 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 169,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=169 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 170,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=170 bash deployment/tests/upgrade-numbering-current.test.sh"
+    },
+    {
+      "source": 171,
+      "target": 172,
+      "kind": "history",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "command": "NUMBERING_HISTORY_SOURCE=171 bash deployment/tests/upgrade-numbering-current.test.sh"
+    }
+  ],
+  "upgrade171to172": {
+    "status": "PASS",
+    "red": [
+      "171 has no customer_account_autodebit_alerts, no alert events and no overdue_alert_minutes; the alerts suite fails to prepare on 171"
+    ],
+    "green": [
+      "official migrate.sh 171->172 verified; tenants, settings, mandates, executions, attempts and ledger preserved; overdue_alert_minutes defaults to 60; no column added to loans, installments, payments, allocations, mandates or executions",
+      "runtime nonowner; alerts without DELETE/TRUNCATE; alert events append-only (no UPDATE/DELETE/TRUNCATE); tenant RLS plus restrictive branch policy; no cross-tenant alert",
+      "SQL repeat and no-change official migration"
+    ],
+    "command": "bash deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh"
+  },
+  "previousUpgrades": {
+    "170to171": "PASS",
+    "169to170": "PASS",
+    "168to169": "PASS",
+    "167to168": "PASS",
+    "166to167": "PASS",
+    "165to166": "PASS",
+    "164to165": "PASS",
+    "163to164": "PASS",
+    "162to163": "PASS",
+    "161to162": "PASS",
+    "160to161": "PASS",
+    "159to160": "PASS",
+    "158to159": "PASS"
+  },
+  "upgrade001Current": "PASS",
+  "freshInstall": "PASS",
+  "emptyDatabase": "PASS",
+  "migrationMatrix": "PASS",
+  "backupRestoreRuntime": "PASS",
+  "accountingRoleAccess": "PASS",
+  "cleanInstallBackup": "PASS",
+  "compatibilityUnit": "PASS",
+  "deploymentContract": "PASS (Jinja2 in existing scratch venv)",
+  "baselineGeneration": "Built from canonical history; verify >=137 run right after their SQL and <=136 plus latest on the final state (D-007).",
+  "harnessChange": "upgrade-numbering-current repeats SQL up to 172 and checks with verify172 (D-007), accepts history sources up to 171.",
+  "privateCandidatePolicy": "Candidate catalog lived in a private /tmp root until every route above passed; published afterwards. Catalog-dependent contracts were repeated in the real repository after publishing.",
+  "note": "Disposable loopback clusters only; persistent local database at 171 (172 not applied, pending authorization); production NOT VERIFIED."
+}

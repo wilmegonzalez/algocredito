@@ -6,6 +6,11 @@ import * as deposits from './account-deposit.service.js';
 import * as operations from './account-operation.service.js';
 import * as withdrawals from './account-withdrawal.service.js';
 import * as statements from './account-statement.service.js';
+import * as transfers from './account-transfer.service.js';
+import * as loanPayments from './account-loan-payment.service.js';
+import * as autoDebits from './account-autodebit.service.js';
+import * as autoDebitAlerts from './account-autodebit-alerts.service.js';
+import * as interest from './account-interest.service.js';
 
 type Result = unknown | { status: number; body: unknown };
 function isStatusResult(value: unknown): value is { status: number; body: unknown } {
@@ -32,8 +37,8 @@ const file = (action: (req: Request, res: Response) => Promise<void>): RequestHa
 };
 function upgradeAware(error: unknown, next: NextFunction) {
   const e = error as { code?: string; message?: string };
-  if (['42P01', '42883'].includes(e.code ?? '')
-      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|_162|_163|_164|_165|_168/.test(e.message ?? '')) {
+  if (['42P01', '42883', '42703'].includes(e.code ?? '')
+      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|customer_account_transfer|customer_account_loan_payment|customer_account_autodebit|account_autodebit|overdue_alert_minutes|account_product_interest|customer_account_interest|account_interest|_162|_163|_164|_165|_168|_169|_170|_171|_172|_173/.test(e.message ?? '')) {
     next(Object.assign(new Error('Cuentas de Clientes requiere actualizar la base de datos. Solicita al administrador aplicar los upgrades pendientes.'),
       { status: 503, code: 'ACCOUNTS_UPGRADE_REQUIRED' }));
   } else next(error);
@@ -113,3 +118,91 @@ export const myAccountStatement = handle(statements.myAccountStatement);
 export const myAccountStatements = handle(statements.myAccountStatements);
 export const issueMyStatement = handle(statements.issueMyStatement);
 export const myStatementPdf = file(statements.myStatementPdf);
+
+// 169: transferencias internas entre cuentas y sus reversos.
+export const createTransfer = handle(async req => {
+  const result = await transfers.createTransfer(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const transferContext = handle(transfers.transferContext);
+export const transferDestination = handle(transfers.transferDestination);
+export const accountTransfers = handle(transfers.accountTransfers);
+export const pendingTransfers = handle(transfers.pendingTransfers);
+export const transferDetail = handle(transfers.transferDetail);
+export const transferVoucher = handle(transfers.transferVoucher);
+export const approveTransfer = handle(transfers.approveTransfer);
+export const rejectTransfer = handle(transfers.rejectTransfer);
+export const cancelTransfer = handle(transfers.cancelTransfer);
+export const requestTransferReversal = handle(async req => {
+  const result = await transfers.requestTransferReversal(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const pendingTransferReversals = handle(transfers.pendingTransferReversals);
+export const transferReversalDetail = handle(transfers.transferReversalDetail);
+export const transferReversalVoucher = handle(transfers.transferReversalVoucher);
+export const approveTransferReversal = handle(transfers.approveTransferReversal);
+export const rejectTransferReversal = handle(transfers.rejectTransferReversal);
+export const cancelTransferReversal = handle(transfers.cancelTransferReversal);
+
+// 170: pagos de préstamos desde cuentas (cobro canónico con la cuenta como fuente).
+export const createLoanPayment = handle(async req => {
+  const result = await loanPayments.createLoanPayment(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const loanPaymentContext = handle(loanPayments.loanPaymentContext);
+export const accountLoanPayments = handle(loanPayments.accountLoanPayments);
+export const pendingLoanPayments = handle(loanPayments.pendingLoanPayments);
+export const loanPaymentDetail = handle(loanPayments.loanPaymentDetail);
+export const loanPaymentVoucher = handle(loanPayments.loanPaymentVoucher);
+export const approveLoanPayment = handle(loanPayments.approveLoanPayment);
+export const rejectLoanPayment = handle(loanPayments.rejectLoanPayment);
+export const cancelLoanPayment = handle(loanPayments.cancelLoanPayment);
+
+// 171: débitos automáticos de cuotas por mandato del titular (los cobra el worker).
+export const autoDebitSettings = handle(autoDebits.getAutoDebitSettings);
+export const saveAutoDebitSettings = handle(autoDebits.saveAutoDebitSettings);
+export const autoDebitContext = handle(autoDebits.autoDebitContext);
+export const createAutoDebitMandate = handle(async req => {
+  const result = await autoDebits.createAutoDebitMandate(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const listAutoDebitMandates = handle(autoDebits.listAutoDebitMandates);
+export const autoDebitMandateDetail = handle(autoDebits.autoDebitMandateDetail);
+export const listAutoDebitExecutions = handle(autoDebits.listAutoDebitExecutions);
+export const approveAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'approve'));
+export const rejectAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'reject'));
+export const suspendAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'suspend'));
+export const reactivateAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'reactivate'));
+export const revokeAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'revoke'));
+// 172: alertas operativas de débitos automáticos (cierre 2H-03).
+export const listAutoDebitAlerts = handle(autoDebitAlerts.listAutoDebitAlerts);
+export const autoDebitAlertDetail = handle(autoDebitAlerts.autoDebitAlertDetail);
+export const acknowledgeAutoDebitAlert = handle(req => autoDebitAlerts.decideAutoDebitAlert(req, 'acknowledge'));
+export const resolveAutoDebitAlert = handle(req => autoDebitAlerts.decideAutoDebitAlert(req, 'resolve'));
+// 173: intereses de ahorro.
+export const productInterestTerms = handle(interest.productInterestTerms);
+export const requestInterestTerms = handle(async req => {
+  const result = await interest.requestInterestTerms(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const pendingInterestTerms = handle(interest.pendingInterestTerms);
+export const approveInterestTerms = handle(req => interest.decideInterestTerms(req, 'APPROVED'));
+export const rejectInterestTerms = handle(req => interest.decideInterestTerms(req, 'REJECTED'));
+export const cancelInterestTerms = handle(interest.cancelInterestTerms);
+export const accountInterest = handle(interest.accountInterest);
+export const accountInterestDaily = handle(interest.accountInterestDaily);
+export const settleAccountInterest = handle(async req => {
+  const result = await interest.settleAccountInterest(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const requestInterestReversal = handle(async req => {
+  const result = await interest.requestInterestReversal(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const pendingInterestReversals = handle(interest.pendingInterestReversals);
+export const approveInterestReversal = handle(req => interest.decideInterestReversal(req, 'APPROVE'));
+export const rejectInterestReversal = handle(req => interest.decideInterestReversal(req, 'REJECT'));
+export const cancelInterestReversal = handle(interest.cancelInterestReversal);
+export const interestVoucher = handle(interest.interestVoucher);
+export const interestRuns = handle(interest.interestRuns);
+export const interestReconciliation = handle(interest.interestReconciliationReport);

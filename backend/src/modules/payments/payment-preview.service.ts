@@ -23,6 +23,8 @@ import {
 import { paymentPreviewSchema } from './payments.schemas.js';
 import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import { pendingChargesMinor } from './payment-policy.service.js';
+import { paymentIntent } from './payment-intent.js';
+import type { PoolClient } from 'pg';
 
 /**
  * Previsualización de un cobro, antes de confirmarlo.
@@ -50,8 +52,24 @@ export async function previewPayment(req: Request) {
   const auth = authOf(req);
   const data = paymentPreviewSchema.parse(req.body);
   const assignedOnly = assignedPortfolioOnly(req);
+  return repository.withTenant(auth.tenantId, (client) => computePaymentPreview(client, {
+    tenantId: auth.tenantId, userId: auth.userId, assignedOnly, ...data
+  }));
+}
 
-  return repository.withTenant(auth.tenantId, async (client) => {
+/**
+ * La previsualización dentro de una transacción ya abierta. Cuentas la usa para
+ * comprobar, con el préstamo bloqueado, que la intención confirmada de una
+ * solicitud sigue vigente al solicitarla y al aprobarla (cierre 2H).
+ */
+export async function computePaymentPreview(client: PoolClient, input: {
+  tenantId: string; userId: string; assignedOnly: boolean;
+  loanId: string; amount: number; paymentType: 'INSTALLMENT' | 'PRINCIPAL';
+}) {
+  const auth = { tenantId: input.tenantId, userId: input.userId };
+  const data = { loanId: input.loanId, amount: input.amount, paymentType: input.paymentType };
+  const assignedOnly = input.assignedOnly;
+  {
     // Sin `FOR UPDATE`: previsualizar no debe bloquear la fila del préstamo
     // ni competir con un cobro real que esté ocurriendo.
     const loanResult = await client.query(
@@ -171,6 +189,15 @@ export async function previewPayment(req: Request) {
       })
       : pending[0];
 
+    /*
+     * Cierre 2H (2H-01): la huella de lo que se está viendo. El registro la
+     * recalcula con el préstamo bloqueado y solo cobra si coincide: un cobro
+     * confirmado sobre esta cifra nunca termina aplicado a otra cuota.
+     */
+    const intent = paymentIntent({
+      loanId: data.loanId, paymentType: data.paymentType, paymentMinor, operationalDate, outstandingMinor, pending
+    });
+
     return {
       loanId: loan.id,
       loanNumber: loan.loanNumber,
@@ -211,7 +238,11 @@ export async function previewPayment(req: Request) {
        * nueva tabla se calcula al confirmarlo, no aquí.
        */
       reschedules: data.paymentType === 'PRINCIPAL',
-      blockers
+      blockers,
+      /** Huella de esta intención: se devuelve tal cual al confirmar el cobro. */
+      intentToken: intent.token,
+      /** Cuotas que recibe el cobro y cómo quedan; vacío en un abono a capital. */
+      intentTargets: intent.targets
     };
-  });
+  }
 }

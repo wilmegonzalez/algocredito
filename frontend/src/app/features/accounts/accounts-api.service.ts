@@ -3,12 +3,17 @@ import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/http/api-client';
 import type {
   AccountOperation, AccountDeposit, AccountVoucher, DepositContext, DepositInput, DepositPage,
-  AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
+  AccountTransfer, TransferContext, TransferDestination, TransferInput, TransferPage, TransferReversal, TransferReversalPage,
+  AutoDebitContext, AutoDebitExecutionPage, AutoDebitMandate, AutoDebitMandateDetail, AutoDebitMandateInput, AutoDebitMandatePage,
+  AutoDebitSettings, AutoDebitSettingsInput, AutoDebitAlert, AutoDebitAlertDetail, AutoDebitAlertPage, AutoDebitAlertView,
+  AutoDebitAlertPriority, AccountInterestSummary, InterestTerms, InterestTermsInput, InterestVoucher, PendingInterestReversal,
+  ProductInterestTermsView,
+  TransferVoucher, AccountLoanPayment, LoanPaymentContext, LoanPaymentInput, LoanPaymentPage, LoanPaymentVoucher, AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
   AccountBalance, AccountHold, AccountList, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
   AccountTerminology, ApprovedClientOption, IssuedStatement, IssuedStatementPage, StatementFilters, StatementView, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, MovementFilters, MovementPage, PartyAffiliation
 } from './accounts.models';
 
-/** Cliente HTTP de Cuentas de Clientes: saldos, retenciones, depósitos (163), retiros (164) y estados de cuenta (168); ninguna transferencia. */
+/** Cliente HTTP de Cuentas de Clientes: saldos, retenciones, depósitos (163), retiros (164), estados de cuenta (168), transferencias internas (169), pagos de préstamos desde cuentas (170), sus débitos automáticos (171) e intereses de ahorro (173). */
 @Injectable({ providedIn: 'root' })
 export class AccountsApi extends ApiClient {
   operations(accountId?:string,page=1){return this.http.get<{items:AccountOperation[];total?:number}>(`${this.base}/accounts/${accountId?accountId+'/':''}operations?page=${page}&pageSize=20`);}
@@ -93,6 +98,90 @@ export class AccountsApi extends ApiClient {
   withdrawalVoucher(id: string) {
     return this.http.get<WithdrawalVoucher>(`${this.base}/accounts/withdrawals/${id}/voucher`);
   }
+  // --- 169: transferencias internas entre cuentas y sus reversos ---------------------
+  transferContext(id: string) { return this.http.get<TransferContext>(`${this.base}/accounts/${id}/transfers/context`); }
+  transferDestination(id: string, accountNumber: string) {
+    return this.http.get<TransferDestination>(`${this.base}/accounts/${id}/transfers/destination`, { params: { accountNumber } });
+  }
+  transfers(id: string, page = 1) {
+    return this.http.get<TransferPage>(`${this.base}/accounts/${id}/transfers`, { params: { page, pageSize: 10 } });
+  }
+  pendingTransfers(page = 1) {
+    return this.http.get<TransferPage>(`${this.base}/accounts/transfers/pending`, { params: { page, pageSize: 20 } });
+  }
+  createTransfer(id: string, input: TransferInput) {
+    return this.http.post<AccountTransfer>(`${this.base}/accounts/${id}/transfers`, input);
+  }
+  decideTransfer(id: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<AccountTransfer>(`${this.base}/accounts/transfers/${id}/${action}`, { version, reason });
+  }
+  transferVoucher(id: string) { return this.http.get<TransferVoucher>(`${this.base}/accounts/transfers/${id}/voucher`); }
+  requestTransferReversal(id: string, reason: string, evidence: string, idempotencyKey: string) {
+    return this.http.post<TransferReversal>(`${this.base}/accounts/transfers/${id}/reversals`, { reason, evidence, idempotencyKey });
+  }
+  pendingTransferReversals(page = 1) {
+    return this.http.get<TransferReversalPage>(`${this.base}/accounts/transfer-reversals/pending`, { params: { page, pageSize: 20 } });
+  }
+  decideTransferReversal(id: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<TransferReversal>(`${this.base}/accounts/transfer-reversals/${id}/${action}`, { version, reason });
+  }
+  transferReversalVoucher(id: string) {
+    return this.http.get<TransferVoucher>(`${this.base}/accounts/transfer-reversals/${id}/voucher`);
+  }
+
+  // --- 170: pagos de préstamos desde cuentas (cobro canónico con la cuenta como fuente) ---
+  loanPaymentContext(loanId: string) {
+    return this.http.get<LoanPaymentContext>(`${this.base}/accounts/loan-payments/context`, { params: { loanId } });
+  }
+  createLoanPayment(accountId: string, input: LoanPaymentInput) {
+    return this.http.post<AccountLoanPayment>(`${this.base}/accounts/${accountId}/loan-payments`, input);
+  }
+  accountLoanPayments(accountId: string, page = 1) {
+    return this.http.get<LoanPaymentPage>(`${this.base}/accounts/${accountId}/loan-payments`, { params: { page, pageSize: 10 } });
+  }
+  pendingLoanPayments(page = 1) {
+    return this.http.get<LoanPaymentPage>(`${this.base}/accounts/loan-payments/pending`, { params: { page, pageSize: 20 } });
+  }
+  decideLoanPayment(id: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<AccountLoanPayment>(`${this.base}/accounts/loan-payments/${id}/${action}`, { version, reason });
+  }
+  loanPaymentVoucher(id: string, reversal = false) {
+    return this.http.get<LoanPaymentVoucher>(`${this.base}/accounts/loan-payments/${id}/${reversal ? 'reversal-voucher' : 'voucher'}`);
+  }
+  // --- 171: débitos automáticos de cuotas (mandato presencial; el cobro lo hace el servidor) ---
+  autoDebitSettings() { return this.http.get<AutoDebitSettings>(`${this.base}/accounts/autodebit/settings`); }
+  saveAutoDebitSettings(input: AutoDebitSettingsInput) {
+    return this.http.put<AutoDebitSettings>(`${this.base}/accounts/autodebit/settings`, input);
+  }
+  autoDebitContext(loanId: string) {
+    return this.http.get<AutoDebitContext>(`${this.base}/accounts/autodebit/context`, { params: { loanId } });
+  }
+  autoDebitMandates(filters: { status?: string; loanId?: string; accountId?: string; page?: number } = {}) {
+    return this.http.get<AutoDebitMandatePage>(`${this.base}/accounts/autodebit/mandates`,
+      { params: this.optionalParams({ pageSize: 20, ...filters }) });
+  }
+  autoDebitMandate(id: string) { return this.http.get<AutoDebitMandateDetail>(`${this.base}/accounts/autodebit/mandates/${id}`); }
+  createAutoDebitMandate(input: AutoDebitMandateInput) {
+    return this.http.post<AutoDebitMandate>(`${this.base}/accounts/autodebit/mandates`, input);
+  }
+  transitionAutoDebitMandate(id: string, action: 'approve' | 'reject' | 'suspend' | 'reactivate' | 'revoke', version: number,
+    reason: string | null) {
+    return this.http.post<AutoDebitMandate>(`${this.base}/accounts/autodebit/mandates/${id}/${action}`, { version, reason });
+  }
+  autoDebitExecutions(filters: { view?: 'FAILED' | 'OPEN' | 'ALL'; mandateId?: string; status?: string; page?: number } = {}) {
+    return this.http.get<AutoDebitExecutionPage>(`${this.base}/accounts/autodebit/executions`,
+      { params: this.optionalParams({ pageSize: 20, ...filters }) });
+  }
+  /** 172: bandeja de alertas operativas de débitos automáticos. Reconocer o atender no cobra ni reintenta. */
+  autoDebitAlerts(filters: { view?: AutoDebitAlertView; priority?: AutoDebitAlertPriority; loanId?: string; page?: number;
+    pageSize?: number } = {}) {
+    return this.http.get<AutoDebitAlertPage>(`${this.base}/accounts/autodebit/alerts`,
+      { params: this.optionalParams({ pageSize: 20, ...filters }) });
+  }
+  autoDebitAlert(id: string) { return this.http.get<AutoDebitAlertDetail>(`${this.base}/accounts/autodebit/alerts/${id}`); }
+  decideAutoDebitAlert(id: string, action: 'acknowledge' | 'resolve', version: number, note: string | null) {
+    return this.http.post<AutoDebitAlert>(`${this.base}/accounts/autodebit/alerts/${id}/${action}`, { version, note });
+  }
   myAccountMovements(id: string, filters: MovementFilters = {}) {
     return this.http.get<MovementPage>(`${this.base}/me/accounts/${id}/movements`, { params: this.optionalParams({ ...filters }) });
   }
@@ -151,5 +240,39 @@ export class AccountsApi extends ApiClient {
   }
   reviewCompliance(clientId: string, profileId: string, decision: 'APPROVED' | 'RETURNED', reason: string) {
     return this.http.post<ComplianceProfile>(`${this.base}/clients/${clientId}/compliance-profile/${profileId}/review`, { decision, reason });
+  }
+  // --- 173: intereses de ahorro ---------------------------------------------------
+  productInterestTerms(productId: string) {
+    return this.http.get<ProductInterestTermsView>(`${this.base}/accounts/products/${productId}/interest-terms`);
+  }
+  requestInterestTerms(productId: string, input: InterestTermsInput) {
+    return this.http.post<{ id: string; replayed: boolean }>(`${this.base}/accounts/products/${productId}/interest-terms`, input);
+  }
+  pendingInterestTerms() { return this.http.get<{ items: InterestTerms[] }>(`${this.base}/accounts/interest-terms/pending`); }
+  decideInterestTerms(termsId: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<{ id: string; status: string }>(`${this.base}/accounts/interest-terms/${termsId}/${action}`,
+      reason === null ? { version } : { version, reason });
+  }
+  accountInterest(accountId: string, page = 1) {
+    return this.http.get<AccountInterestSummary>(`${this.base}/accounts/${accountId}/interest`, { params: { page, pageSize: 12 } });
+  }
+  settleInterest(accountId: string, reason: string, idempotencyKey: string) {
+    return this.http.post<{ replayed: boolean; postingId: string; amount?: string; voucherNumber?: string | null }>(
+      `${this.base}/accounts/${accountId}/interest/settle`, { reason, idempotencyKey });
+  }
+  requestInterestReversal(postingId: string, reason: string, idempotencyKey: string) {
+    return this.http.post<{ id: string; replayed: boolean }>(`${this.base}/accounts/interest-postings/${postingId}/reversals`,
+      { reason, idempotencyKey });
+  }
+  pendingInterestReversals() {
+    return this.http.get<{ items: PendingInterestReversal[] }>(`${this.base}/accounts/interest-reversals/pending`);
+  }
+  decideInterestReversal(reversalId: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<{ id: string; status: string }>(`${this.base}/accounts/interest-reversals/${reversalId}/${action}`,
+      reason === null ? { version } : { version, reason });
+  }
+  interestVoucher(postingId: string, reversal = false) {
+    return this.http.get<InterestVoucher>(`${this.base}/accounts/interest-postings/${postingId}/voucher`,
+      { params: reversal ? { type: 'reversal' } : {} });
   }
 }

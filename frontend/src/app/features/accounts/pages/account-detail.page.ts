@@ -14,6 +14,10 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { AccountLedgerComponent } from '../components/account-ledger.component';
 import { AccountDepositComponent } from '../components/account-deposit.component';
 import { AccountWithdrawalComponent } from '../components/account-withdrawal.component';
+import { AccountTransferComponent } from '../components/account-transfer.component';
+import { AccountLoanPaymentsComponent } from '../components/account-loan-payments.component';
+import { AutoDebitMandatesComponent } from '../components/autodebit-mandates.component';
+import { AccountInterestComponent } from '../components/account-interest.component';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
@@ -28,14 +32,15 @@ const ACTION_COPY: Record<Action, { title: string; message: string; confirm: str
   reject: { title: 'Rechazar apertura', message: 'La solicitud quedará rechazada. No consume número.', confirm: 'Rechazar', tone: 'danger', done: 'Solicitud rechazada.' },
   suspend: { title: 'Suspender cuenta', message: 'La cuenta quedará suspendida hasta que se reactive.', confirm: 'Suspender', tone: 'danger', done: 'Cuenta suspendida.' },
   reactivate: { title: 'Reactivar cuenta', message: 'La cuenta volverá a estar activa.', confirm: 'Reactivar', tone: 'primary', done: 'Cuenta reactivada.' },
-  close: { title: 'Cerrar cuenta', message: 'El cierre es definitivo. Solo procede con saldo contable 0.00 y sin retenciones activas; el servidor lo comprueba.', confirm: 'Cerrar cuenta', tone: 'danger', done: 'Cuenta cerrada.' }
+  close: { title: 'Cerrar cuenta', message: 'El cierre es definitivo. Solo procede con saldo contable 0.00, sin retenciones activas y sin intereses pendientes (liquídalos antes); el servidor lo comprueba.', confirm: 'Cerrar cuenta', tone: 'danger', done: 'Cuenta cerrada.' }
 };
 
 /** Ficha de una cuenta: saldos del subledger, movimientos, retenciones, titular, estados e historial. */
 @Component({
   standalone: true,
   imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
-    AccountWithdrawalComponent, AccountStatementsComponent],
+    AccountWithdrawalComponent, AccountTransferComponent, AccountLoanPaymentsComponent, AutoDebitMandatesComponent, AccountInterestComponent,
+    AccountStatementsComponent],
   templateUrl: './account-detail.page.html',
   styleUrl: './account-detail.page.scss'
 })

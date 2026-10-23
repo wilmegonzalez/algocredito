@@ -1,0 +1,98 @@
+<section class="surface" aria-labelledby="loan-payments-title" data-testid="account-loan-payments">
+  <div class="surface-header">
+    <div>
+      <h2 id="loan-payments-title">Pagos de préstamos</h2>
+      <p>Cuotas y abonos a capital pagados con fondos de esta cuenta, autorizados en persona por el titular. Se registran desde Pagos eligiendo la fuente «Cuenta del cliente»; cada débito tiene su recibo del préstamo y su comprobante de cuenta.</p>
+    </div>
+  </div>
+  @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+
+  @if (cancelling) {
+    <div class="cancel-form" data-testid="loan-payment-cancel">
+      <label>Motivo de la cancelación *
+        <input name="cancel-reason" maxlength="1000" [(ngModel)]="cancelling.reason" />
+      </label>
+      @if (cancelling.error) { <div class="form-error" role="alert">{{ cancelling.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" (click)="cancelling = null">Volver</button>
+        <button type="button" class="button primary small" [disabled]="busy || cancelling.reason.trim().length < 3" (click)="confirmCancel()">
+          Cancelar y liberar reserva</button>
+      </div>
+    </div>
+  }
+
+  @if (voucher) {
+    <article class="voucher" aria-labelledby="loan-payment-voucher-title" data-testid="loan-payment-voucher">
+      <header>
+        <h3 id="loan-payment-voucher-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" />
+          {{ voucher.snapshot.documentType === 'ACCOUNT_LOAN_PAYMENT' ? 'Comprobante de pago desde cuenta' : 'Comprobante de anulación' }} {{ voucher.snapshot.voucherNumber }}</h3>
+        <span>{{ voucher.snapshot.company.name }}</span>
+      </header>
+      <dl>
+        <div><dt>Estado</dt><dd>{{ voucher.snapshot.status === 'EXECUTED' ? 'Aplicado' : 'Anulado' }}</dd></div>
+        <div><dt>Fecha operativa</dt><dd>{{ voucher.snapshot.operationalDate }}</dd></div>
+        <div><dt>Registrado</dt><dd>{{ voucher.snapshot.recordedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+        <div><dt>Cuenta</dt><dd>{{ voucher.snapshot.account.accountNumber }} · {{ voucher.snapshot.account.holderName }}</dd></div>
+        <div><dt>Préstamo</dt><dd>{{ voucher.snapshot.loan.number }}</dd></div>
+        <div><dt>Recibo del préstamo</dt><dd>{{ voucher.snapshot.loan.receiptNumber }}</dd></div>
+        <div><dt>Tipo</dt><dd>{{ typeLabels[voucher.snapshot.loan.paymentType] }}</dd></div>
+        <div><dt>Importe</dt><dd><strong data-testid="loan-payment-voucher-amount">{{ money(voucher.snapshot.amount) }} {{ voucher.snapshot.currency }}</strong></dd></div>
+        <div><dt>Capital</dt><dd>{{ money(voucher.snapshot.allocation.capital) }}</dd></div>
+        <div><dt>Interés</dt><dd>{{ money(voucher.snapshot.allocation.interest) }}</dd></div>
+        <div><dt>Mora</dt><dd>{{ money(voucher.snapshot.allocation.lateFee) }}</dd></div>
+        <div><dt>Saldo de la cuenta después</dt><dd>{{ money(voucher.snapshot.account.ledgerBalanceAfter) }}</dd></div>
+        @if (voucher.snapshot.origin === 'AUTO_DEBIT') {
+          <div><dt>Origen</dt><dd data-testid="loan-payment-voucher-origin">Débito automático · autorización {{ voucher.snapshot.mandate?.reference }}</dd></div>
+        } @else {
+          <div><dt>Autorización del titular</dt><dd>{{ authorizationLabels[voucher.snapshot.authorization.method] }} · {{ voucher.snapshot.authorization.reference }}</dd></div>
+        }
+        @if (voucher.snapshot.authorization.identityDocumentLast4) {
+          <div><dt>Identidad verificada</dt><dd>Documento terminado en {{ voucher.snapshot.authorization.identityDocumentLast4 }}</dd></div>
+        }
+        <div><dt>Atendió</dt><dd>{{ voucher.snapshot.operator.name }}</dd></div>
+        @if (voucher.snapshot.journalEntryNumber) { <div><dt>Asiento</dt><dd>{{ voucher.snapshot.journalEntryNumber }}</dd></div> }
+        @if (voucher.snapshot.reason) { <div><dt>Motivo de la anulación</dt><dd>{{ voucher.snapshot.reason }}</dd></div> }
+        @if (voucher.snapshot.originalVoucherNumber) { <div><dt>Comprobante original</dt><dd>{{ voucher.snapshot.originalVoucherNumber }}</dd></div> }
+        @if (approvalInfo; as approval) {
+          <div><dt>Aprobación</dt><dd>{{ approval.approvedBy }} · {{ approval.approvedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+        }
+      </dl>
+      <div class="action-row no-print">
+        <button type="button" class="button secondary small" (click)="voucher = null">Cerrar</button>
+        <button type="button" class="button primary small" (click)="print()"><lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+      </div>
+    </article>
+  }
+
+  @if (payments.length) {
+    <div class="table-wrap">
+      <table class="data-table" data-testid="loan-payments-table">
+        <thead><tr><th>Fecha</th><th>Préstamo</th><th>Estado</th><th>Comprobantes</th><th class="amount">Importe</th><th></th></tr></thead>
+        <tbody>
+          @for (item of payments; track item.id) {
+            <tr>
+              <td>{{ item.operationalDate || (item.requestedAt | date:'yyyy-MM-dd') }}<small>{{ (item.executedAt || item.requestedAt) | date:'dd/MM/yyyy HH:mm' }}</small></td>
+              <td>{{ item.loanNumber }}<small>{{ typeLabels[item.paymentType] }}{{ item.authorizationMethod === 'STANDING_MANDATE' ? ' · automático' : '' }}</small></td>
+              <td><app-status-badge [label]="statusLabels[item.effectiveStatus]" [tone]="tone(item.effectiveStatus)" />
+                @if (item.capabilities.selfApprovalBlocked) { <small>La aprueba otra persona.</small> }</td>
+              <td>{{ item.voucherNumber || '—' }}@if (item.receiptNumber) { <small>{{ item.receiptNumber }}</small> }
+                @if (item.reversalVoucherNumber) { <small>Anulación {{ item.reversalVoucherNumber }}</small> }</td>
+              <td class="amount">−{{ money(item.amount) }} {{ item.currency }}</td>
+              <td class="actions">
+                @if (item.voucherNumber) {
+                  <button type="button" class="button ghost small" (click)="openVoucher(item)" data-testid="loan-payment-reprint">Comprobante</button>
+                }
+                @if (item.reversalVoucherNumber) {
+                  <button type="button" class="button ghost small" (click)="openVoucher(item, true)">Anulación</button>
+                }
+                @if (item.capabilities.canCancel) {
+                  <button type="button" class="button ghost small" (click)="askCancel(item)">Cancelar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { <p class="empty">Sin pagos de préstamos desde esta cuenta.</p> }
+</section>

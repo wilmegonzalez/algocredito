@@ -1,6 +1,6 @@
 <div #picker class="account-picker">
   <button type="button" class="account-switch"
-    (click)="open = !open"
+    (click)="toggle()"
     [attr.aria-expanded]="open" aria-label="Abrir menú de cuenta y empresa">
     <span class="tenant-logo">{{ organizationInitial }}</span>
     <span class="workspace-copy">
@@ -24,6 +24,10 @@
         <lucide-icon [img]="icons.UserRound" [size]="16" />
         <span><strong>Mi perfil</strong><small>Información y contraseña</small></span>
       </a>
+      @if (organizationsUnavailable) {
+        <span class="account-menu-label">CAMBIAR DE EMPRESA</span>
+        <small class="organizations-unavailable" role="status" data-testid="organizations-unavailable">No pudimos cargar tus empresas. Se volverá a intentar al abrir el menú.</small>
+      }
       @if (organizations.length > 1) {
         <span class="account-menu-label">CAMBIAR DE EMPRESA</span>
         @for (organization of organizations; track organization.membershipId) {

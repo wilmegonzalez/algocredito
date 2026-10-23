@@ -63,6 +63,13 @@ export interface ReceiptSnapshot {
    * anteriores no tienen este campo y se imprimen exactamente como antes.
    */
   cashInfo?: { incomeOperationCode: string | null } | null;
+  /**
+   * 170: un pago con fondos de una cuenta del cliente. La cuenta va enmascarada
+   * y con el comprobante MOV de su débito; los recibos sin este campo se
+   * imprimen exactamente como antes.
+   */
+  /** 171: `mandateReference` marca el débito automático por mandato; sin ella, el presencial de 170. */
+  accountDebit?: { accountNumber: string; voucherNumber: string; mandateReference?: string } | null;
   currency: string;
   amount: number;
   allocation: { capital: number; interest: number; lateFee: number; charges: number; other: number; };
@@ -137,6 +144,7 @@ const METHOD_LABELS: Record<string, string> = {
   CARD: 'Tarjeta',
   CHECK: 'Cheque',
   DIRECT_DEBIT: 'Débito automático',
+  CUSTOMER_ACCOUNT: 'Débito a cuenta del cliente',
   OTHER: 'Otro'
 };
 
@@ -423,6 +431,18 @@ export function buildReceiptDocument(snapshot: ReceiptSnapshot): ReceiptDocument
     });
   }
   sections.push({ title: 'Transacción', rows: transactionRows });
+
+  // --- Cuenta debitada (170) ------------------------------------------------
+  if (snapshot.accountDebit) {
+    sections.push({ title: 'Cuenta debitada', rows: [
+      { label: 'Cuenta', value: snapshot.accountDebit.accountNumber },
+      { label: 'Comprobante de cuenta', value: snapshot.accountDebit.voucherNumber },
+      ...(snapshot.accountDebit.mandateReference ? [
+        { label: 'Origen', value: 'Débito automático' },
+        { label: 'Autorización del titular', value: snapshot.accountDebit.mandateReference }
+      ] : [])
+    ] });
+  }
 
   // --- Información de caja (158) --------------------------------------------
   // Cuatro identificadores independientes: el recibo (encabezado), la persona

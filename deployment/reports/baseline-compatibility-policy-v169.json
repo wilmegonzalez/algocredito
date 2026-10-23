@@ -1,0 +1,423 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 169,
+    "schemaSha256": "c70ef9369d17b27efcf47fa44f5130e8219a6c62127c8dfe0255bcb44e03c075",
+    "dataSha256": "314bc882ae81858d9f99eaaa064cda66e00bfe3d71bc0df5f9cd0a6ba5d80727"
+  },
+  "assessedAt": "2026-10-21",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "105": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "106": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "120": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "137": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "No executed source baseline route for target159."
+    },
+    "140": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "141": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "142": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "143": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "144": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "145": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "146": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "147": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "148": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "149": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "150": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "151": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "152": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "153": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "154": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "155": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "156": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "157": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "158": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "159": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "160": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "161": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "162": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "163": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "164": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "165": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "166": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+    },
+    "167": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built167 -> 168 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat."
+    },
+    "168": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 168 -> 169 PASS (battery 2026-10-21)."
+    },
+    "169": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical history-built 169, fresh install and no-change migrator PASS (battery 2026-10-21)."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "NOT VERIFIED",
+    "156": "NOT VERIFIED",
+    "157": "NOT VERIFIED",
+    "158": "NOT VERIFIED",
+    "159": "NOT VERIFIED",
+    "160": "NOT VERIFIED",
+    "161": "NOT VERIFIED",
+    "162": "NOT VERIFIED",
+    "163": "NOT VERIFIED",
+    "164": "PASS",
+    "167": "PASS",
+    "168": "PASS",
+    "165": "PASS",
+    "166": "PASS",
+    "169": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v169.json",
+  "migrationInventorySha256": "929eadd076c27479a0c20ff65e63607052583abd5013fa4acb484abd3bf812ba",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/upgrade-numbering-current.test.sh",
+    "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
+    "deployment/tests/upgrade-159-160-customer-accounts.test.sh",
+    "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh",
+    "deployment/tests/upgrade-161-162-customer-accounts-ledger.test.sh",
+    "deployment/tests/upgrade-162-163-customer-accounts-deposits.test.sh",
+    "deployment/tests/upgrade-163-164-customer-accounts-withdrawals.test.sh",
+    "deployment/tests/upgrade-164-165-customer-accounts-integrity.test.sh",
+    "deployment/tests/upgrade-165-166-customer-accounts-provenance.test.sh",
+    "deployment/tests/upgrade-166-167-customer-accounts-restore.test.sh",
+    "deployment/tests/backup-restore-runtime.test.sh",
+    "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh",
+    "deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh"
+  ],
+  "freshInstallEvidence": "deployment/tests/fresh-install.test.sh; actual168 clean restore, SHA and zero operational data; phase 2D report 2026-10-20"
+}

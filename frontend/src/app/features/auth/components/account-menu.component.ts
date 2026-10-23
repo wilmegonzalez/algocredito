@@ -1,11 +1,13 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   OnInit,
   ViewChild,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideChevronDown as ChevronDown,
@@ -39,20 +41,38 @@ export class AccountMenuComponent implements OnInit {
   private readonly dpop = inject(DpopService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly icons = { ChevronDown, LogOut, UserRound };
   open = false;
   switchingTenant = false;
   loggingOut = false;
   organizations: OrganizationOption[] = [];
+  /** La lista de empresas no se pudo leer: se dice en el menú y se vuelve a pedir al abrirlo. */
+  organizationsUnavailable = false;
 
   @ViewChild('picker') private picker?: ElementRef<HTMLElement>;
 
   ngOnInit(): void {
+    this.loadOrganizations();
+  }
+
+  /**
+   * Lista de empresas para cambiar de una a otra (2H-09). Antes no tenía manejador de error: si el navegador
+   * abortaba la petición (WebKit lo hace al cambiar de documento) quedaba un error sin manejar en la consola.
+   * Se cancela con el componente y un fallo real se informa dentro del menú, sin bloquear nada.
+   */
+  loadOrganizations(): void {
     if (!this.session.session()?.deployment?.organizationSelectionEnabled) return;
-    this.authApi.organizations().subscribe({
-      next: (organizations) => { this.organizations = organizations; }
+    this.authApi.organizations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (organizations) => { this.organizations = organizations; this.organizationsUnavailable = false; },
+      error: () => { this.organizationsUnavailable = true; }
     });
+  }
+
+  toggle(): void {
+    this.open = !this.open;
+    if (this.open && this.organizationsUnavailable) this.loadOrganizations();
   }
 
   get userInitials(): string {

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, Injector, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -38,6 +38,13 @@ import { PaymentReceiptDialogComponent } from '../components/payment-receipt-dia
 import { PaymentVoidDialogComponent } from '../components/payment-void-dialog.component';
 import { PaymentsOverviewComponent } from '../components/payments-overview.component';
 import { PaymentsApiService } from '../data-access/payments-api.service';
+import { AccountsApi } from '../../accounts/accounts-api.service';
+import { LOAN_PAYMENT_AUTHORIZATION_LABELS, formatMoneyText } from '../../accounts/accounts.labels';
+import type { AccountLoanPayment, LoanPaymentContext } from '../../accounts/accounts.models';
+import {
+  accountFundingOffered, accountFundingRequirement, accountLoanPaymentInput, createEmptyAccountFunding,
+  eligibleFundingAccounts, selectedFundingAccount, type AccountFundingForm, type PaymentFundingSource
+} from '../domain/account-funding';
 import {
   amountForSelection,
   defaultInstallmentSelection,
@@ -55,6 +62,9 @@ import {
   confirmedPaymentTotals,
   createEmptyPaymentForm,
   createPaymentPayload,
+  confirmedIntent,
+  intentChangeMessage,
+  staleIntentFromError,
   loanCurrencyForPayment,
   loansWithOutstandingBalance,
   nextPendingLoanInstallment,
@@ -111,6 +121,12 @@ export class PaymentsPage implements OnInit {
   private readonly collectionGoalsApi = inject(CollectionGoalsApiService);
   private readonly loansApi = inject(LoansApiService);
   private readonly paymentsApi = inject(PaymentsApiService);
+  /**
+   * Cuentas se resuelve solo al usarse: el cobro de siempre no depende del
+   * módulo de Cuentas ni de su cliente HTTP.
+   */
+  private readonly injector = inject(Injector);
+  private get accountsApi(): AccountsApi { return this.injector.get(AccountsApi); }
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly confirmation = inject(ConfirmationService);
@@ -118,6 +134,11 @@ export class PaymentsPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  /**
+   * La vista ya no existe: los `finalize` de las consultas canceladas no la vuelven a pintar. Se registra en
+   * el constructor, antes que cualquier `takeUntilDestroyed`, así ya vale cuando esos `finalize` corren.
+   */
+  private destroyed = false;
   private readonly browserFiles = inject(BrowserFileService);
   private readonly brand = inject(BrandService);
   private readonly receiptPrinter = inject(PaymentReceiptPrinterService);
@@ -185,6 +206,8 @@ export class PaymentsPage implements OnInit {
   /** Pago que se acaba de registrar; el recibo se abre en modo «resultado». */
   justRegistered: Payment | null = null;
   error = '';
+  /** Cierre 2H: qué cambió en el préstamo tras un 409 de intención. */
+  intentChange = '';
   loadError = '';
   model: PaymentForm = this.emptyModel();
   /**
@@ -197,6 +220,16 @@ export class PaymentsPage implements OnInit {
   /** El monto se teclea: no se pide un resumen por cada pulsación. */
   private readonly previewRequests = new Subject<void>();
   private lastPaymentFingerprint = '';
+  /**
+   * Fuente de los fondos (170): el cobro de siempre o una cuenta del prestatario
+   * con la autorización presencial del titular. Las cuentas y su disponible los
+   * da el servidor; si no responde, el cobro sigue siendo el de siempre.
+   */
+  fundingSource: PaymentFundingSource = 'METHOD';
+  accountContext: LoanPaymentContext | null = null;
+  loadingAccountContext = false;
+  accountFunding: AccountFundingForm = createEmptyAccountFunding(crypto.randomUUID());
+  private lastAccountFingerprint = '';
   private requestedLoanId = this.route.snapshot.queryParamMap.get('loanId') ?? '';
   private requestedNewPayment = this.route.snapshot.queryParamMap.get('accion') === 'nuevo';
 
@@ -242,6 +275,10 @@ export class PaymentsPage implements OnInit {
     this.previewRequests.next();
   }
 
+  constructor() {
+    this.destroyRef.onDestroy(() => { this.destroyed = true; });
+  }
+
   ngOnInit(): void {
     this.search = this.route.snapshot.queryParamMap.get('search') ?? '';
     if (this.operational.functionCode() === 'CASHIER' && !this.search) {
@@ -282,6 +319,10 @@ export class PaymentsPage implements OnInit {
   }
   get canCreate(): boolean { return this.session.hasPermission('payments.create'); }
   get canVoid(): boolean { return this.session.hasPermission('payments.void'); }
+  /** Pagar con una cuenta exige además el permiso de Cuentas; el servidor lo vuelve a comprobar. */
+  get canPayFromAccounts(): boolean {
+    return this.canCreate && this.session.hasPermission('accounts.loan-payments.create');
+  }
   get allowPrincipalPrepayments(): boolean {
     return this.session.session()?.organization.policies.allowPrincipalPrepayments ?? true;
   }
@@ -315,9 +356,11 @@ export class PaymentsPage implements OnInit {
         : of(null),
       collectors: this.canCreate ? this.collectionGoalsApi.paymentCollectors() : of([])
     }).pipe(
+      // Al salir de Pagos la consulta se cancela (2H-09): no queda viva ni pinta una vista destruida.
+      takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.loading = false;
-        this.cdr.detectChanges();
+        if (!this.destroyed) this.cdr.detectChanges();
       })
     ).subscribe({
       next: ({ payments, loans, collectors }) => {
@@ -355,9 +398,10 @@ export class PaymentsPage implements OnInit {
     this.paymentsApi.payments(
       this.search, this.page, this.pageSize, this.statusFilter, { date: this.dateFilter, mine: this.mine }
     ).pipe(
+      takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.loading = false;
-        this.cdr.detectChanges();
+        if (!this.destroyed) this.cdr.detectChanges();
       })
     ).subscribe({
       next: (response) => {
@@ -445,13 +489,15 @@ export class PaymentsPage implements OnInit {
    * número de préstamo y llegan los primeros que coincidan.
    */
   loadLoans(term = this.loanSearch): void {
-    this.loansApi.loans('DISBURSED', term, 1, this.loanOptionsLimit).subscribe({
+    this.loansApi.loans('DISBURSED', term, 1, this.loanOptionsLimit).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.loans = loansWithOutstandingBalance(response.items);
         this.loanOptionsTruncated =
           response.pagination.total > response.items.length;
         this.cdr.detectChanges();
-      }
+      },
+      // Un fallo real se dice; antes quedaba como error sin manejar en la consola (2H-09).
+      error: (error: unknown) => this.toast.error(apiErrorMessage(error, 'No pudimos buscar los préstamos.'))
     });
   }
   updateLoanSearch(term: string): void {
@@ -467,7 +513,9 @@ export class PaymentsPage implements OnInit {
     this.installmentSelection = { kind: 'CUSTOM' };
     this.eligibleCash = null;
     this.loadingLoanDetail = false;
+    this.resetAccountFunding();
     this.error = '';
+    this.intentChange = '';
     this.showForm = true;
   }
   async save(form: NgForm): Promise<void> {
@@ -476,6 +524,10 @@ export class PaymentsPage implements OnInit {
         form.control.markAllAsTouched();
         this.error = 'Revisa los campos marcados antes de continuar.';
       }
+      return;
+    }
+    if (this.fundingSource === 'ACCOUNT') {
+      await this.saveFromAccount();
       return;
     }
     const requirementMessage = paymentRequirementMessage(this.model, {
@@ -503,6 +555,8 @@ export class PaymentsPage implements OnInit {
       this.refreshDueContext();
       return;
     }
+    const intent = this.reviewedIntent();
+    if (!intent) return;
     const loan = this.loans.find((item) => item.id === this.model.loanId);
     const total = this.money(Number(this.model.amount));
     const cashSession = this.eligibleCash?.items.find((item) => item.id === this.model.cashSessionId);
@@ -531,11 +585,12 @@ export class PaymentsPage implements OnInit {
     if (!confirmed) return;
 
     this.saving = true;
-    let payload = createPaymentPayload(this.model);
+    // La huella confirmada viaja con el cobro: otra huella es otro contenido y lleva otra clave.
+    let payload = { ...createPaymentPayload(this.model), expectedIntent: intent };
     const fingerprint = JSON.stringify({ ...payload, idempotencyKey: '' });
     if (this.lastPaymentFingerprint && this.lastPaymentFingerprint !== fingerprint) {
       this.model.idempotencyKey = crypto.randomUUID();
-      payload = createPaymentPayload(this.model);
+      payload = { ...createPaymentPayload(this.model), expectedIntent: intent };
     }
     this.lastPaymentFingerprint = JSON.stringify({ ...payload, idempotencyKey: '' });
     this.paymentsApi.createPayment(payload).pipe(
@@ -567,6 +622,7 @@ export class PaymentsPage implements OnInit {
       },
       error: (error: unknown) => {
         this.error = paymentErrorMessage(error);
+        this.noteStaleIntent(error);
         // El servidor rechazó el cobro por el estado del préstamo: se vuelven
         // a pedir los importes para que la siguiente confirmación sea sobre
         // cifras actuales.
@@ -574,6 +630,32 @@ export class PaymentsPage implements OnInit {
         if (status === 409 || status === 422) this.refreshDueContext();
       }
     });
+  }
+
+  /**
+   * Cierre 2H (2H-01): solo se confirma sobre la previsualización vigente de este
+   * préstamo, modalidad e importe; su huella viaja con el cobro y el servidor la
+   * vuelve a calcular con el préstamo bloqueado.
+   */
+  private reviewedIntent(): string | null {
+    const intent = this.paymentPreviewLoading ? null : confirmedIntent(this.paymentPreview, this.model);
+    if (intent) return intent;
+    this.error = this.paymentPreviewLoading
+      ? 'Espera el resumen del pago antes de confirmar.'
+      : 'Revisa el resumen actualizado del pago antes de confirmar.';
+    this.requestPreview();
+    return null;
+  }
+
+  /**
+   * 409 de intención: nada se registró. Se muestra qué cambió, se piden los importes
+   * actuales y la siguiente confirmación vuelve a preguntar. Nunca se reenvía sola.
+   */
+  private noteStaleIntent(error: unknown): void {
+    const stale = staleIntentFromError(error);
+    if (!stale) return;
+    this.intentChange = intentChangeMessage(this.paymentPreview?.intentTargets, stale, (value) => this.money(value));
+    this.requestPreview();
   }
 
   /** «Registrar otro pago» desde el resultado: formulario limpio, misma pantalla. */
@@ -592,8 +674,11 @@ export class PaymentsPage implements OnInit {
   selectLoan(loanId: string): void {
     this.selectedLoanDetail = null;
     this.paymentDueContext = null;
+    this.resetAccountFunding();
     this.error = '';
+    this.intentChange = '';
     if (!loanId) return;
+    this.loadAccountContext(loanId);
     this.loadingLoanDetail = true;
     forkJoin({
       loan: this.loansApi.loanDetail(loanId),
@@ -769,7 +854,8 @@ export class PaymentsPage implements OnInit {
     const loanId = this.model.loanId;
     if (!loanId) return;
     const selection = this.installmentSelection;
-    this.paymentsApi.dueContext(loanId).subscribe({
+    this.paymentsApi.dueContext(loanId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: (error: unknown) => this.toast.error(apiErrorMessage(error, 'No pudimos actualizar los importes del préstamo.')),
       next: (due) => {
         if (this.model.loanId !== loanId) return;
         this.paymentDueContext = due;
@@ -847,6 +933,156 @@ export class PaymentsPage implements OnInit {
       }
     });
   }
+  /** Cambiar la fuente conserva préstamo, tipo e importe; el reparto lo sigue dando el servidor. */
+  setFundingSource(source: PaymentFundingSource): void {
+    if (source === 'ACCOUNT' && !accountFundingOffered(this.accountContext)) return;
+    this.fundingSource = source;
+    this.error = '';
+    if (source === 'ACCOUNT' && !this.accountFunding.accountId) {
+      const eligible = eligibleFundingAccounts(this.accountContext);
+      if (eligible.length === 1) this.accountFunding.accountId = eligible[0]!.accountId;
+    }
+  }
+
+  selectFundingAccount(accountId: string): void {
+    const account = selectedFundingAccount(this.accountContext, { ...this.accountFunding, accountId });
+    if (!account?.eligible) return;
+    this.accountFunding.accountId = accountId;
+    this.error = '';
+  }
+
+  private resetAccountFunding(): void {
+    this.fundingSource = 'METHOD';
+    this.accountContext = null;
+    this.loadingAccountContext = false;
+    this.accountFunding = createEmptyAccountFunding(crypto.randomUUID());
+    this.lastAccountFingerprint = '';
+  }
+
+  /**
+   * Cuentas del prestatario para este préstamo. Si Cuentas no está disponible
+   * (módulo apagado, sin permiso o sin conexión), el cobro de siempre no cambia.
+   */
+  private loadAccountContext(loanId: string): void {
+    if (!this.canPayFromAccounts) return;
+    this.loadingAccountContext = true;
+    this.accountsApi.loanPaymentContext(loanId).pipe(
+      catchError(() => of(null)),
+      finalize(() => { this.loadingAccountContext = false; this.cdr.detectChanges(); }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(context => {
+      if (this.model.loanId !== loanId) return;
+      this.accountContext = context;
+    });
+  }
+
+  /** Pago o abono a capital con fondos de una cuenta del prestatario (170). */
+  private async saveFromAccount(): Promise<void> {
+    const requirement = accountFundingRequirement(this.model, this.accountFunding, this.accountContext)
+      || (this.model.paymentType === 'PRINCIPAL' && this.principalBlockMessage) || '';
+    if (requirement) {
+      this.error = requirement;
+      return;
+    }
+    if (this.paymentPreview?.blockers.length) {
+      this.error = this.paymentPreview.blockers[0];
+      return;
+    }
+    const expected = this.model.paymentType === 'INSTALLMENT'
+      ? expectedSettledInstallments(this.installmentSelection)
+      : null;
+    if (expected !== null && this.paymentPreview && this.paymentPreview.installmentsSettled < expected) {
+      this.error = 'El importe del préstamo cambió. Revisa el nuevo monto antes de confirmar.';
+      this.refreshDueContext();
+      return;
+    }
+    const intent = this.reviewedIntent();
+    if (!intent) return;
+    const account = selectedFundingAccount(this.accountContext, this.accountFunding)!;
+    const loan = this.loans.find((item) => item.id === this.model.loanId);
+    const total = this.money(Number(this.model.amount));
+    const summary = paymentConfirmationSummary({
+      form: { ...this.model, method: 'CUSTOMER_ACCOUNT', reference: '' },
+      preview: this.paymentPreview,
+      clientName: this.paymentPreview?.clientName ?? loan?.clientName ?? 'Cliente',
+      loanNumber: this.paymentPreview?.loanNumber ?? loan?.loanNumber ?? '',
+      currency: this.selectedCurrency,
+      dueContext: this.paymentDueContext,
+      cashSessionLabel: ''
+    });
+    summary.push(
+      { label: 'Cuenta', value: `${account.accountNumber} · ${account.productName}` },
+      { label: 'Disponible', value: `${formatMoneyText(account.availableBalance)} ${account.currency}` },
+      { label: 'Autorización', value: `${LOAN_PAYMENT_AUTHORIZATION_LABELS[this.accountFunding.authorizationMethod]} · ${this.accountFunding.authorizationReference.trim()}` }
+    );
+    this.confirming = true;
+    let confirmed = false;
+    try {
+      confirmed = await this.confirmation.ask({
+        title: this.model.paymentType === 'PRINCIPAL' ? 'Abonar a capital con la cuenta' : 'Pagar cuotas con la cuenta',
+        message: 'Se debitará la cuenta del cliente y se aplicará al préstamo en una sola operación. Después solo podrá anularse.',
+        summary,
+        confirmLabel: `${this.model.paymentType === 'PRINCIPAL' ? 'Abonar' : 'Pagar'} ${total}`
+      });
+    } finally {
+      this.confirming = false;
+    }
+    if (!confirmed) return;
+    // Mismo contenido, misma clave: un reintento no paga dos veces. Otro contenido, otra clave.
+    let input = accountLoanPaymentInput(this.model, this.accountFunding, intent);
+    const fingerprint = JSON.stringify({ accountId: this.accountFunding.accountId, ...input, idempotencyKey: '' });
+    if (this.lastAccountFingerprint && this.lastAccountFingerprint !== fingerprint) {
+      this.accountFunding.idempotencyKey = crypto.randomUUID();
+      input = accountLoanPaymentInput(this.model, this.accountFunding, intent);
+    }
+    this.lastAccountFingerprint = fingerprint;
+    this.saving = true;
+    this.accountsApi.createLoanPayment(this.accountFunding.accountId, input).pipe(
+      finalize(() => { this.saving = false; this.cdr.detectChanges(); })
+    ).subscribe({
+      next: (created) => this.accountPaymentRegistered(created),
+      error: (error: unknown) => {
+        this.error = paymentErrorMessage(error);
+        this.noteStaleIntent(error);
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 409 || status === 422) {
+          this.refreshDueContext();
+          if (this.model.loanId) this.loadAccountContext(this.model.loanId);
+        }
+      }
+    });
+  }
+
+  private accountPaymentRegistered(created: AccountLoanPayment): void {
+    this.showForm = false;
+    this.selectedLoanDetail = null;
+    this.paymentDueContext = null;
+    this.loadLoans();
+    if (created.status === 'PENDING') {
+      this.toast.info('Solicitud registrada con los fondos reservados: otra persona debe aprobarla en Cuentas.');
+      this.resetAccountFunding();
+      return;
+    }
+    if (created.replayed) {
+      this.toast.info(`El pago ${created.receiptNumber} ya estaba registrado; no se duplicó.`);
+    } else {
+      this.toast.success(`Pago ${created.receiptNumber} registrado. Comprobante de la cuenta: ${created.voucherNumber}.`);
+    }
+    this.resetAccountFunding();
+    if (!created.receiptNumber) return;
+    // El recibo REC es el mismo del cobro de siempre e incluye la cuenta debitada y el MOV.
+    this.paymentsApi.payments(created.receiptNumber, 1, 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (page) => {
+        const payment = page.items.find((item) => item.id === created.paymentId);
+        if (!payment) return;
+        this.payments = [payment, ...this.payments.filter((item) => item.id !== payment.id)];
+        this.justRegistered = payment;
+        this.openReceipt(payment);
+      },
+      error: () => this.toast.info('El pago quedó registrado; consulta su recibo en la lista.')
+    });
+  }
+
   closeForm(): void {
     this.showForm = false;
     this.paymentPreview = null;

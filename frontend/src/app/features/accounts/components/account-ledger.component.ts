@@ -18,8 +18,8 @@ import type { AccountHold, CustomerAccountDetail, MovementDirection, MovementPag
 
 /**
  * Subledger de la cuenta (162): saldos derivados por el backend, historial
- * paginado y retenciones. La pantalla no calcula saldos; los depósitos (163)
- * viven en su propio componente y los retiros todavía no existen.
+ * paginado y retenciones. La pantalla no calcula saldos; depósitos, retiros,
+ * transferencias y pagos con la cuenta viven en sus propios componentes.
  */
 @Component({
   selector: 'app-account-ledger',

@@ -99,7 +99,27 @@ export type AccountingOperationType =
    * el depósito, en sentido inverso: débito CUSTOMER_DEPOSITS_LIABILITY,
    * crédito CASHIER_CASH_CONTROL. Nunca gasto ni UNMAPPED.
    */
-  | 'CUSTOMER_ACCOUNT_WITHDRAWAL';
+  | 'CUSTOMER_ACCOUNT_WITHDRAWAL'
+  /*
+   * 169: transferencia interna entre cuentas de clientes. Su origen es la
+   * transferencia (`customer_account_transfer`), sin Caja: débito y crédito
+   * del pasivo CUSTOMER_DEPOSITS_LIABILITY. El pasivo total no cambia.
+   */
+  | 'CUSTOMER_ACCOUNT_TRANSFER'
+  /*
+   * 170: cobro de préstamo con fondos de una cuenta del cliente. Es el cobro
+   * canónico (origen `payment`, reparto a cartera e ingresos) con el pasivo
+   * CUSTOMER_DEPOSITS_LIABILITY como rol de control, en lugar de Caja o banco.
+   */
+  | 'LOAN_PAYMENT_ACCOUNT'
+  /*
+   * 173: intereses de ahorro. El devengo (origen el tramo de devengo) debita el
+   * gasto CUSTOMER_SAVINGS_INTEREST_EXPENSE y acredita CUSTOMER_SAVINGS_INTEREST_PAYABLE;
+   * la acreditación (origen el período acreditado) liquida esa obligación contra
+   * el pasivo CUSTOMER_DEPOSITS_LIABILITY. El gasto se reconoce una sola vez.
+   */
+  | 'ACCOUNT_INTEREST_ACCRUAL'
+  | 'ACCOUNT_INTEREST_CREDIT';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -161,7 +181,10 @@ export type AccountingAccountRole =
   | 'CHARGE_OFF_LOSS_EXPENSE'
   | 'CHARGED_OFF_RECOVERY_INCOME'
   /** 163: lo que la empresa debe a los titulares por sus depósitos (pasivo, nunca ingreso). */
-  | 'CUSTOMER_DEPOSITS_LIABILITY';
+  | 'CUSTOMER_DEPOSITS_LIABILITY'
+  /** 173: gasto financiero por intereses de ahorro e intereses devengados por pagar a titulares. */
+  | 'CUSTOMER_SAVINGS_INTEREST_EXPENSE'
+  | 'CUSTOMER_SAVINGS_INTEREST_PAYABLE';
 
 export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_INCOME', 'LATE_FEE_INCOME',
@@ -173,7 +196,8 @@ export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'INTEREST_RECEIVABLE', 'LATE_FEE_RECEIVABLE', 'LOAN_FEE_RECEIVABLE', 'LOAN_FEE_INCOME',
   'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
   'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
-  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME', 'CUSTOMER_DEPOSITS_LIABILITY'
+  'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME', 'CUSTOMER_DEPOSITS_LIABILITY',
+  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE'
 ];
 
 /**

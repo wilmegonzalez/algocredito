@@ -15,13 +15,16 @@ export type HoldKind = typeof HOLD_KINDS[number];
 export const HOLD_STATUSES = ['ACTIVE', 'RELEASED', 'CONSUMED', 'EXPIRED'] as const;
 
 /**
- * Saldos del subledger. Desde la 164 las operaciones monetarias son el
- * depósito y el retiro en efectivo, integrados con Caja y Contabilidad;
- * transferencias, intereses y comisiones siguen sin implementar.
+ * Saldos del subledger. Las operaciones monetarias son el depósito y el retiro
+ * en efectivo (163/164, con Caja y Contabilidad), la transferencia interna (169,
+ * sin Caja) y el pago de préstamos del titular desde la cuenta (170, el cobro
+ * canónico de Préstamos). Los intereses de ahorro (173) se acreditan solo desde su
+ * período liquidado; no son una operación del cajero y no cambian este contrato.
+ * Las comisiones siguen sin implementar.
  */
 export const LEDGER_STATE = {
   balanceSource: 'SUBLEDGER',
-  monetaryOperations: 'CASH_DEPOSITS_AND_WITHDRAWALS'
+  monetaryOperations: 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS'
 } as const;
 
 /** Columnas de saldo actual para listados y detalle de cuentas. */

@@ -1,5 +1,10 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { SYSTEM_ACTOR_IDS, SYSTEM_ROLE_CODES } from '../../shared/system-actors.js';
+
+/** Actores técnicos (171, 173): nunca aparecen en Usuarios ni sus roles se asignan. */
+const HIDDEN_ACTORS = SYSTEM_ACTOR_IDS.map(id => `'${id}'::uuid`).join(', ');
+const HIDDEN_ROLES = SYSTEM_ROLE_CODES.map(code => `'${code}'`).join(', ');
 
 export const usersRepository = repository;
 
@@ -244,6 +249,7 @@ const TEAM_MEMBER_QUERY = `
     ) AS cash_session ON true
    WHERE m.tenant_id = $1
      AND ($2::uuid IS NULL OR m.id = $2)
+     AND m.user_id NOT IN (${HIDDEN_ACTORS})
    ORDER BY m.created_at`;
 
 /**
@@ -315,6 +321,7 @@ const TEAM_MEMBER_COMPATIBILITY_QUERY = `
     JOIN roles AS r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
    WHERE m.tenant_id = $1
      AND ($2::uuid IS NULL OR m.id = $2)
+     AND m.user_id NOT IN (${HIDDEN_ACTORS})
    ORDER BY m.created_at`;
 
 const TEAM_SCHEMA_COMPATIBILITY_CODES = new Set([
@@ -370,7 +377,7 @@ export async function rolesById(
   if (!roleIds.length) return [];
   const result = await client.query(
     `SELECT id, code, name, permissions, is_owner AS "isOwner"
-     FROM roles WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+     FROM roles WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND code NOT IN (${HIDDEN_ROLES})`,
     [tenantId, roleIds]
   );
   return result.rows;

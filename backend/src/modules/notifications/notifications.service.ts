@@ -28,7 +28,8 @@ const resourcePermission: Record<string, string> = {
   client: 'clients.view',
   payment: 'payments.view',
   profile: 'notifications.view',
-  operational_alert: 'organization.view'
+  operational_alert: 'organization.view',
+  account_autodebit_alert: 'accounts.view'
 };
 
 export const getNotifications: RequestHandler = async (req, res, next) => {
@@ -57,7 +58,8 @@ export const getNotifications: RequestHandler = async (req, res, next) => {
             clients: can('clients.view'),
             organization: can('organization.view'),
             assignedOnly: assignedPortfolioOnly(req),
-            readArchivedClients: auth.role === 'OWNER' || canReadArchivedClients(auth.permissions)
+            readArchivedClients: auth.role === 'OWNER' || canReadArchivedClients(auth.permissions),
+            accounts: can('accounts.view')
           }
         )
       ));

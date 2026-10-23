@@ -31,6 +31,10 @@
     <app-account-ledger [account]="account" (changed)="load()" />
     <app-account-deposit [account]="account" (deposited)="load()" />
     <app-account-withdrawal [account]="account" (changed)="load()" />
+    <app-account-transfer [account]="account" (changed)="load()" />
+    <app-account-loan-payments [account]="account" (changed)="load()" />
+    <app-autodebit-mandates [accountId]="account.id" (changed)="load()" />
+    <app-account-interest [account]="account" (changed)="load()" />
     <app-account-operations [account]="account" (changed)="load()" />
     <app-account-statements [accountId]="account.id" [currency]="account.currency" [canIssue]="!!account.capabilities?.canIssueStatement" />
   } @else {

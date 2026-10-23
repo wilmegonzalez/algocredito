@@ -19,6 +19,7 @@ import * as cashRepository from '../cash/cash.repository.js';
 import { paymentOperationType, reverseAccountingEvent } from '../accounting/accounting-ledger.service.js';
 import * as denominationRepository from '../cash/cash-denomination.repository.js';
 import { syncLoanAccounting } from '../accounting/loan-accounting.service.js';
+import { reverseLoanPaymentFunding } from '../accounts/account-loan-payment.service.js';
 
 export const postPaymentVoid: RequestHandler = async (req, res, next) => {
   try {
@@ -109,7 +110,7 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
       const operationalDate = await cashRepository.operationalDate(
         client, auth.tenantId
       );
-      await reverseAccountingEvent(client, {
+      const accountingReversal = await reverseAccountingEvent(client, {
         tenantId: auth.tenantId,
         operationType: paymentOperationType(String(payment.method)),
         legacyOperationTypes: ['LOAN_PAYMENT'],
@@ -119,6 +120,21 @@ export const postPaymentVoid: RequestHandler = async (req, res, next) => {
         reason: data.reason,
         actorId: auth.userId
       });
+      /*
+       * 170: un cobro desde cuenta se anula entero. El hecho inverso devuelve el
+       * pasivo; con él se compensa el débito de la cuenta del titular en esta
+       * misma transacción. Sin reverso contable no se anula nada.
+       */
+      if (payment.method === 'CUSTOMER_ACCOUNT') {
+        if (!accountingReversal.reversed || !accountingReversal.reversalEventId) {
+          throw { status: 409, code: 'ACCOUNT_LOAN_PAYMENT_REVERSAL_NOT_POSTED',
+            message: 'La anulación del pago desde cuenta no se pudo contabilizar; no se anuló.' };
+        }
+        await reverseLoanPaymentFunding(client, {
+          tenantId: auth.tenantId, actorId: auth.userId, paymentId, reversalEventId: accountingReversal.reversalEventId,
+          reason: data.reason, operationalDate
+        });
+      }
       /*
        * 140: el reverso devuelve al préstamo lo que el cobro había liquidado;
        * el devengo de hoy completa lo que el calendario restaurado vuelve a

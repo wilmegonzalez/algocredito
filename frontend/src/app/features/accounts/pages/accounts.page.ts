@@ -6,10 +6,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import {
-  LucideBadgeCheck as BadgeCheck, LucideInfo as Info, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
+  LucideBadgeCheck as BadgeCheck, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
   LucideWallet as Wallet, LucideX as X
 } from '@lucide/angular';
 import { ConfirmationService } from '../../../core/confirmation.service';
+import { AutoDebitAdminComponent } from '../components/autodebit-admin.component';
+import { AutoDebitAlertsComponent } from '../components/autodebit-alerts.component';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
@@ -21,22 +23,32 @@ import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import { IdentityConflictsComponent } from '../components/identity-conflicts.component';
+import { ProductInterestTermsComponent } from '../components/product-interest-terms.component';
 import {
-  ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, COMMERCIAL_REASON_LABELS,
-  DILIGENCE_LABELS, accountStatusTone, formatMoneyText, holderName, newIdempotencyKey
+  ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, commercialNotice,
+  DILIGENCE_LABELS, LOAN_PAYMENT_AUTHORIZATION_LABELS, LOAN_PAYMENT_TYPE_LABELS, TRANSFER_REVIEW_REASON_LABELS,
+  TRANSFER_STATUS_LABELS, accountStatusTone, formatCalendarDate, formatMoneyText, formatRateText, holderName,
+  newIdempotencyKey
 } from '../accounts.labels';
 import type {
   AccountList, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, AccountWithdrawal,
-  CustomerAccount, DueDiligenceLevel
+  AccountTransfer, TransferReversal, AccountLoanPayment,
+  CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal
 } from '../accounts.models';
 
-export type AccountsTab = 'accounts' | 'requests' | 'products' | 'configuration' | 'conflicts';
-const TABS: AccountsTab[] = ['accounts', 'requests', 'products', 'configuration', 'conflicts'];
+export type AccountsTab = 'accounts' | 'requests' | 'alerts' | 'products' | 'configuration' | 'conflicts';
+const TABS: AccountsTab[] = ['accounts', 'requests', 'alerts', 'products', 'configuration', 'conflicts'];
 
 interface ProductForm {
   code: string; productType: string; name: string; description: string; requiresAffiliation: boolean;
   minDueDiligenceLevel: DueDiligenceLevel | ''; requiresIdentityDocument: boolean; maxAccountsPerClient: number | null;
   changeReason: string;
+  /** 169: transferencias internas y sus límites (texto decimal exacto). */
+  transfersEnabled: boolean; transferApprovalThreshold: string; maxTransferPerOperation: string; maxTransferPerDay: string;
+  /** 170: pagos de préstamos del titular con fondos de la cuenta y su umbral de aprobación. */
+  loanPaymentsEnabled: boolean; loanPaymentApprovalThreshold: string;
+  /** 171: débitos automáticos de cuotas (exige pagos de préstamos). */
+  loanAutodebitEnabled: boolean;
 }
 
 /**
@@ -48,7 +60,7 @@ interface ProductForm {
  */
 @Component({
   standalone: true,
-  imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -62,12 +74,11 @@ export class AccountsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
-  readonly icons = { BadgeCheck, Info, Plus, ShieldCheck, Wallet, X };
+  readonly icons = { BadgeCheck, Plus, ShieldCheck, Wallet, X };
   readonly statusLabels = ACCOUNT_STATUS_LABELS;
   readonly restrictionLabels = ACCOUNT_RESTRICTION_LABELS;
   readonly diligenceLabels = DILIGENCE_LABELS;
   readonly authorizationLabels = AUTHORIZATION_ACTION_LABELS;
-  readonly commercialLabels = COMMERCIAL_REASON_LABELS;
   readonly statuses = Object.keys(ACCOUNT_STATUS_LABELS) as AccountStatus[];
   readonly reasonMin = REASON_MIN_LENGTH;
   readonly tone = accountStatusTone;
@@ -75,6 +86,8 @@ export class AccountsPage implements OnInit {
   readonly money = formatMoneyText;
 
   tab: AccountsTab = 'accounts';
+  /** 172: alertas de débitos automáticos pendientes, con el alcance de quien consulta. */
+  alertCount = 0;
   availability: AccountsAvailability | null = null;
   terms: Record<string, string> = {};
   termDefaults: Record<string, string> = {};
@@ -83,6 +96,22 @@ export class AccountsPage implements OnInit {
   requests: CustomerAccount[] = [];
   /** 164: solicitudes de retiro vigentes para quien aprueba o rechaza. */
   pendingWithdrawals: AccountWithdrawal[] = [];
+  /** 169: transferencias por aprobar y reversos por decidir (o incidencias abiertas). */
+  pendingTransfers: AccountTransfer[] = [];
+  pendingReversals: TransferReversal[] = [];
+  /** 170: pagos de préstamos desde cuentas que esperan la decisión de otra persona. */
+  pendingLoanPayments: AccountLoanPayment[] = [];
+  /** 173: condiciones de interés por aprobar y reversos de intereses por decidir (o en revisión). */
+  pendingInterestTerms: InterestTerms[] = [];
+  pendingInterestReversals: PendingInterestReversal[] = [];
+  /** 173: producto cuyas condiciones de interés se consultan en la pestaña de productos. */
+  interestProductId: string | null = null;
+  readonly rate = formatRateText;
+  readonly calendar = formatCalendarDate;
+  readonly loanPaymentTypeLabels = LOAN_PAYMENT_TYPE_LABELS;
+  readonly loanPaymentAuthorizationLabels = LOAN_PAYMENT_AUTHORIZATION_LABELS;
+  readonly transferStatusLabels = TRANSFER_STATUS_LABELS;
+  readonly reviewReasonLabels = TRANSFER_REVIEW_REASON_LABELS;
   products: AccountProduct[] = [];
   filters = { status: '' as AccountStatus | '', search: '', page: 1 };
   loading = false; busy = false; error = '';
@@ -100,8 +129,32 @@ export class AccountsPage implements OnInit {
   get canDecideWithdrawals() {
     return this.session.hasPermission('accounts.withdrawals.approve') || this.session.hasPermission('accounts.withdrawals.reject');
   }
+  get canDecideTransfers() { return this.session.hasPermission('accounts.transfers.approve'); }
+  get canDecideLoanPayments() { return this.session.hasPermission('accounts.loan-payments.approve'); }
+  /** 173: intereses de ahorro. */
+  get canSeeInterestTerms() {
+    return this.session.hasPermission('accounts.interest.approve') || this.session.hasPermission('accounts.interest.manage');
+  }
+  get canSeeInterestReversals() {
+    return this.session.hasPermission('accounts.interest.approve') || this.session.hasPermission('accounts.interest.reverse');
+  }
+  /** 171: débitos automáticos (bandeja y configuración). */
+  get canViewAutoDebit() { return this.session.hasPermission('accounts.view'); }
+  get canSeeTransferReversals() {
+    return this.session.hasPermission('accounts.reversals.approve') || this.session.hasPermission('accounts.reversals.request');
+  }
+  get pendingCount() {
+    return this.requests.length + this.pendingWithdrawals.length + this.pendingTransfers.length + this.pendingReversals.length
+      + this.pendingLoanPayments.length + this.pendingInterestTerms.length + this.pendingInterestReversals.length;
+  }
   get declarationMissing() { return this.requests.some(account => account.capabilities?.declarationRequired); }
   get commercialAvailable() { return this.availability?.commercial.available === true; }
+  /** Estado comercial real del backend; nunca se infiere que el plan excluya el módulo. */
+  get commercialNotice() { return commercialNotice(this.availability?.commercial.reason ?? null); }
+  /** Tipos ofrecidos por la plataforma sin autorización regulatoria vigente (llave legal, aparte de la comercial). */
+  get unauthorizedTypes() {
+    return (this.availability?.types ?? []).filter(type => type.isAvailable && !type.authorized).map(type => type.label);
+  }
   get openableProducts() { return this.products.filter(product => product.status === 'ACTIVE'); }
   get configurableTypes() { return this.availability?.types.filter(type => type.canConfigure) ?? []; }
   term(key: string) { return this.terms[key] ?? this.termDefaults[key] ?? ''; }
@@ -109,7 +162,8 @@ export class AccountsPage implements OnInit {
   ngOnInit() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       const tab = params.get('pestana') as AccountsTab | null;
-      this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts) ? tab : 'accounts';
+      this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts)
+        && (tab !== 'alerts' || this.canViewAutoDebit) ? tab : 'accounts';
       this.cdr.markForCheck();
     });
     this.load();
@@ -137,6 +191,9 @@ export class AccountsPage implements OnInit {
           this.requests = data.requests.items;
           this.loadAccounts();
           this.loadPendingWithdrawals();
+          this.loadPendingTransfers();
+          this.loadPendingInterest();
+          this.loadAlertCount();
         },
         error: e => this.error = apiErrorMessage(e, 'No pudimos consultar Cuentas de Clientes.')
       });
@@ -148,10 +205,130 @@ export class AccountsPage implements OnInit {
       .subscribe({ next: list => this.accounts = list, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
   }
 
+  /** Contador de la pestaña de alertas; la bandeja lo actualiza al decidir. */
+  loadAlertCount() {
+    if (!this.canViewAutoDebit) return;
+    this.api.autoDebitAlerts({ view: 'PENDING', pageSize: 1 }).pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: page => this.alertCount = page.summary.pending, error: () => this.alertCount = 0 });
+  }
+  onAlertCount(count: number) { this.alertCount = count; this.cdr.markForCheck(); }
+
   loadPendingWithdrawals() {
     if (!this.canDecideWithdrawals) return;
     this.api.pendingWithdrawals().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
       .subscribe({ next: page => this.pendingWithdrawals = page.items, error: () => this.pendingWithdrawals = [] });
+  }
+
+  loadPendingTransfers() {
+    if (this.canDecideTransfers) {
+      this.api.pendingTransfers().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingTransfers = page.items, error: () => this.pendingTransfers = [] });
+    }
+    if (this.canSeeTransferReversals) {
+      this.api.pendingTransferReversals().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingReversals = page.items, error: () => this.pendingReversals = [] });
+    }
+    if (this.canDecideLoanPayments) {
+      this.api.pendingLoanPayments().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingLoanPayments = page.items, error: () => this.pendingLoanPayments = [] });
+    }
+  }
+  /** 173: lo que espera la decisión de otra persona en intereses. Una base sin 173 responde 503: no hay pendientes. */
+  loadPendingInterest() {
+    if (this.canSeeInterestTerms) {
+      this.api.pendingInterestTerms().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingInterestTerms = page.items, error: () => this.pendingInterestTerms = [] });
+    }
+    if (this.canSeeInterestReversals) {
+      this.api.pendingInterestReversals().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingInterestReversals = page.items, error: () => this.pendingInterestReversals = [] });
+    }
+  }
+  /** Las condiciones se revisan con su producto: tasa vigente, programadas e historia. */
+  reviewInterestTerms(terms: InterestTerms) {
+    this.interestProductId = terms.productId;
+    this.select('products');
+  }
+  openInterestTerms(product: AccountProduct) { this.interestProductId = product.id; }
+  /** Decidir un reverso de intereses: otra persona lo aprueba (debita la cuenta y revierte los asientos) o lo rechaza. */
+  async decideInterestReversal(item: PendingInterestReversal, action: 'approve' | 'reject' | 'cancel') {
+    if (this.busy) return;
+    let reason: string | null = null;
+    if (action === 'approve') {
+      const ok = await this.confirmation.ask({ title: 'Aprobar reverso de intereses', confirmLabel: 'Aprobar y revertir', tone: 'danger',
+        message: `Se debitarán ${this.money(item.amount)} ${item.currency} de ${item.accountNumber} y se revertirán la acreditación ${item.voucherNumber} y su devengo. Sin disponible suficiente queda en revisión, sin mover dinero.` });
+      if (!ok) return;
+    } else {
+      reason = await this.confirmation.askReason({ title: action === 'reject' ? 'Rechazar reverso de intereses' : 'Cancelar reverso de intereses',
+        message: 'La acreditación se conserva. No se mueve dinero.', confirmLabel: action === 'reject' ? 'Rechazar' : 'Cancelar reverso',
+        tone: 'primary', reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 } });
+      if (reason === null) return;
+    }
+    this.busy = true;
+    this.api.decideInterestReversal(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: result => {
+          this.toast.success(result.status === 'EXECUTED' ? 'Intereses revertidos.'
+            : result.status === 'REVIEW_REQUIRED' ? 'La cuenta no tiene el disponible: el reverso queda en revisión, sin mover dinero.'
+              : 'Solicitud actualizada.');
+          this.loadPendingInterest();
+        },
+        error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.')); this.loadPendingInterest(); }
+      });
+  }
+  /**
+   * Decidir un pago de préstamo desde cuenta: otra persona lo aprueba (ejecuta el
+   * cobro canónico y el débito, consumiendo la reserva) o lo rechaza (la libera).
+   */
+  async decideLoanPayment(item: AccountLoanPayment, action: 'approve' | 'reject') {
+    if (this.busy) return;
+    const reason = await this.confirmation.askReason({
+      title: action === 'approve' ? 'Aprobar pago desde cuenta' : 'Rechazar pago desde cuenta',
+      message: action === 'approve'
+        ? `Se debitarán ${this.money(item.amount)} ${item.currency} de ${item.accountNumber} y se aplicarán al préstamo ${item.loanNumber} con el reparto vigente.`
+        : 'La reserva de fondos de la cuenta se liberará. No se mueve dinero ni se paga el préstamo.',
+      confirmLabel: action === 'approve' ? 'Aprobar y aplicar' : 'Rechazar',
+      tone: action === 'approve' ? 'primary' : 'danger',
+      reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 }
+    });
+    if (reason === null) return;
+    this.busy = true;
+    this.api.decideLoanPayment(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: result => {
+          this.toast.success(action === 'approve'
+            ? `Pago aplicado: recibo ${result.receiptNumber} y comprobante ${result.voucherNumber}.` : 'Pago rechazado: la reserva se liberó.');
+          this.loadPendingTransfers();
+        },
+        error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.'))
+      });
+  }
+  /** Decidir un reverso: otra persona aprueba (ejecuta la compensación) o rechaza; quien lo pidió puede cancelarlo. */
+  async decideReversal(item: TransferReversal, action: 'approve' | 'reject' | 'cancel') {
+    if (this.busy) return;
+    const reason = await this.confirmation.askReason({
+      title: action === 'approve' ? 'Aprobar reverso' : action === 'reject' ? 'Rechazar reverso' : 'Cancelar reverso',
+      message: action === 'approve'
+        ? `Se devolverán ${this.money(item.amount)} ${item.currency} de ${item.destinationAccountNumber} a ${item.originAccountNumber} con el asiento inverso.`
+        : 'La reserva de fondos del destino, si la hay, se liberará. No se mueve dinero.',
+      confirmLabel: action === 'approve' ? 'Aprobar y revertir' : action === 'reject' ? 'Rechazar' : 'Cancelar reverso',
+      tone: action === 'approve' ? 'primary' : 'danger',
+      reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 }
+    });
+    if (reason === null) return;
+    this.busy = true;
+    this.api.decideTransferReversal(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => {
+          this.toast.success(action === 'approve' ? 'Reverso ejecutado: ambas cuentas quedaron compensadas.'
+            : action === 'reject' ? 'Reverso rechazado.' : 'Reverso cancelado.');
+          this.loadPendingTransfers();
+        },
+        error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.'))
+      });
   }
 
   applyFilters() { this.filters.page = 1; this.loadAccounts(); }
@@ -223,7 +400,9 @@ export class AccountsPage implements OnInit {
     this.productError = '';
     this.productForm = { code: '', productType: type.code, name: '', description: '', requiresAffiliation: false,
       minDueDiligenceLevel: '', requiresIdentityDocument: true, maxAccountsPerClient: null,
-      changeReason: 'Configuración inicial del producto' };
+      changeReason: 'Configuración inicial del producto', transfersEnabled: false, transferApprovalThreshold: '',
+      maxTransferPerOperation: '', maxTransferPerDay: '', loanPaymentsEnabled: false, loanPaymentApprovalThreshold: '',
+      loanAutodebitEnabled: false };
   }
   closeProduct() { if (!this.busy) this.productForm = null; }
   private versionInput(form: ProductForm): AccountProductVersionInput {
@@ -233,7 +412,15 @@ export class AccountsPage implements OnInit {
       minDueDiligenceLevel: form.minDueDiligenceLevel || null, requiresIdentityDocument: form.requiresIdentityDocument,
       // Captación siempre exige aprobación independiente; el backend lo valida.
       requiresOpeningApproval: true, maxAccountsPerClient: form.maxAccountsPerClient || null,
-      changeReason: form.changeReason.trim()
+      changeReason: form.changeReason.trim(),
+      transfersEnabled: form.transfersEnabled,
+      transferApprovalThreshold: form.transfersEnabled && form.transferApprovalThreshold.trim() ? form.transferApprovalThreshold.trim() : null,
+      maxTransferPerOperation: form.transfersEnabled && form.maxTransferPerOperation.trim() ? form.maxTransferPerOperation.trim() : null,
+      maxTransferPerDay: form.transfersEnabled && form.maxTransferPerDay.trim() ? form.maxTransferPerDay.trim() : null,
+      loanPaymentsEnabled: form.loanPaymentsEnabled,
+      loanPaymentApprovalThreshold: form.loanPaymentsEnabled && form.loanPaymentApprovalThreshold.trim()
+        ? form.loanPaymentApprovalThreshold.trim() : null,
+      loanAutodebitEnabled: form.loanPaymentsEnabled && form.loanAutodebitEnabled
     };
   }
   saveProduct() {

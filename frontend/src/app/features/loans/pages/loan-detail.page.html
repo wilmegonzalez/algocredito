@@ -93,6 +93,10 @@
         [loanId]="loan.id"
         [currency]="loan.currency" />
 
+      @if (canViewAutoDebit) {
+        <app-autodebit-mandates [loanId]="loan.id" />
+      }
+
       @if (canViewContracts) {
         <app-loan-documents
           [loanStatus]="loan.status"

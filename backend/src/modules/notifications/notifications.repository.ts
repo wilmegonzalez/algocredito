@@ -58,6 +58,8 @@ export type NotificationAccess = {
   organization: boolean;
   assignedOnly: boolean;
   readArchivedClients: boolean;
+  /** 172: alertas de débitos automáticos (permiso de Cuentas). */
+  accounts?: boolean;
 };
 
 const NOTIFICATION_VISIBLE_SQL = `CASE notification.resource_type
@@ -80,6 +82,12 @@ const NOTIFICATION_VISIBLE_SQL = `CASE notification.resource_type
             WHERE assigned_loan.tenant_id = visible_client.tenant_id
               AND assigned_loan.client_id = visible_client.id AND assigned_loan.assigned_to = $2)))
     WHEN 'operational_alert' THEN $10::boolean
+    WHEN 'account_autodebit_alert' THEN $13::boolean AND EXISTS (
+      SELECT 1 FROM customer_account_autodebit_alerts visible_alert
+        JOIN loans visible_loan
+          ON visible_loan.tenant_id = visible_alert.tenant_id AND visible_loan.id = visible_alert.loan_id
+       WHERE visible_alert.tenant_id = notification.tenant_id AND visible_alert.id = notification.resource_id
+         AND ($11::boolean = false OR visible_loan.assigned_to = $2))
     ELSE true
   END`;
 
@@ -93,7 +101,7 @@ export async function listNotifications(
   eventTypes: string[] = [],
   access: NotificationAccess = {
     loans: false, payments: false, clients: false, organization: false,
-    assignedOnly: true, readArchivedClients: false
+    assignedOnly: true, readArchivedClients: false, accounts: false
   }
 ) {
   const offset = (page - 1) * limit;
@@ -128,7 +136,7 @@ export async function listNotifications(
       ORDER BY listed."createdAt" DESC, listed.id DESC`,
     [tenantId, userId, unreadOnly, limit, offset, eventTypes,
       access.loans, access.payments, access.clients, access.organization,
-      access.assignedOnly, access.readArchivedClients]
+      access.assignedOnly, access.readArchivedClients, access.accounts ?? false]
   );
   const totals = await client.query(
     `SELECT COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,
@@ -389,6 +397,16 @@ export async function resourceExistsForUser(
        JOIN loans loan
          ON loan.tenant_id = payment.tenant_id AND loan.id = payment.loan_id
        WHERE payment.tenant_id = $1 AND payment.id = $2
+         AND ($3::boolean = false OR loan.assigned_to = $4)`,
+      [data.tenantId, data.resourceId, data.assignedOnly, data.userId]
+    );
+    return Boolean(result.rowCount);
+  }
+  if (data.resourceType === 'account_autodebit_alert') {
+    const result = await client.query(
+      `SELECT 1 FROM customer_account_autodebit_alerts alert
+         JOIN loans loan ON loan.tenant_id = alert.tenant_id AND loan.id = alert.loan_id
+       WHERE alert.tenant_id = $1 AND alert.id = $2
          AND ($3::boolean = false OR loan.assigned_to = $4)`,
       [data.tenantId, data.resourceId, data.assignedOnly, data.userId]
     );

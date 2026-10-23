@@ -1,5 +1,30 @@
 # Decisiones arquitectónicas vigentes
 
+## Cuentas incluido y cupo independiente — 2026-10-23
+
+Por decisión expresa del propietario, Cuentas se incluye en los derechos vigentes de todos los planes. Usa limits.clients canónico como límite independiente de cuentas, sin feature ni licencia adicional. Pendientes reservan; rechazadas/cerradas liberan sin borrar historia. Se conserva on-premises ilimitado y la autorización regulatoria independiente.
+
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_COMMERCIAL_CAPACITY.md).
+
+## 3A-01: coordinar MOV antes de las cuentas — 2026-10-23
+
+Autorización expresa para corregir exclusivamente adquisición de bloqueos. El
+retiro retenía el siguiente MOV y esperaba la cuenta; la transferencia retenía
+la cuenta y esperaba ese MOV (40P01 reproducido con barreras y servicios reales).
+Se reutiliza `formatBarrier(ACCOUNT_VOUCHER,true)` antes de cuentas en el helper
+compartido de transferencias y en `lockForPayment`; se preservan el préstamo
+primero y el orden UUID de cuentas. Caja e intereses ya reservan MOV antes de
+la cuenta y toman la barrera compartida existente.
+
+Elegida esta coordinación sobre asignar MOV anticipadamente: no consumir números
+por solicitudes, rechazos o nada debido, ni duplicar el motor de numeración.
+Compromiso: las transferencias y pagos desde cuentas se serializan por tenant/MOV
+frente a sus demás emisores mientras dura la transacción. No se bloquean otros
+tenants mediante un mutex global. No se añaden reintentos: se elimina la inversión
+identificada, conservando errores de negocio, intención e idempotencia.
+Sin cambios SQL, contratos API, importes, allocations, contabilidad ni reversos.
+[Mapa y recertificación](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONCURRENCY_3A01.md).
+
 ## Continuidad obligatoria entre agentes de IA — 2026-10-20
 
 Por instrucción expresa del propietario, Codex, Claude y cualquier otro agente
@@ -1529,3 +1554,132 @@ perder acceso a la historia; la autorización regulatoria no aplica a documentos
 Retenciones y disponible no se reconstruyen a fechas pasadas. Logotipo no
 incrustado (sin canal de imágenes ni recursos externos).
 [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATEMENTS_PHASE_2D.md).
+
+## D-2E — Transferencias internas: un hecho, dos movimientos, 2026-10-20
+
+Autorización del propietario («AUTORIZO implementar la Fase 2E» y «extender
+únicamente los contratos y componentes financieros estrictamente necesarios para
+transferencias internas y sus reversos»). Una transferencia es una sola operación
+con **un** hecho contable de pasivo a pasivo y **dos** movimientos que lo
+comparten: así hay un único asiento equilibrado, sin hechos ficticios ni doble
+contabilización, y el pasivo total no cambia. El índice 162 (un movimiento por
+hecho) se sustituyó por una garantía igual para todo tipo no transferencia y, para
+`TRANSFER_*`, un débito y un crédito como máximo por hecho más una guarda que
+exige el par de la misma operación. El origen contable es la transferencia
+(`customer_account_transfer`, nunca Caja); las guardas protegidas solo se
+ampliaron con ese origen y operación. Fase inicial dentro de la misma sucursal:
+entre sucursales exigiría cuentas interoficinas para que el balance por sucursal
+siga cuadrando (D-018). La aprobación ejecuta en la misma transacción (no hay
+entrega física que separar), con quien solicita fuera de la decisión. El reverso
+usa el asiento inverso canónico y compensaciones `reversal_of`; si el destino ya
+usó los fondos queda como incidencia, nunca un sobregiro. La política de
+transferencias es parte versionada del producto (habilitar exige versión nueva).
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md).
+
+## D-2F — Pagos de préstamos desde cuentas: el cobro canónico con otra fuente, 2026-10-21
+
+Autorización del propietario («AUTORIZO IMPLEMENTAR LA FASE 2F» y «AUTORIZO modificar
+exclusivamente los componentes protegidos imprescindibles para integrar pagos y
+abonos a capital desde cuentas»), sin cambios de amortización, interés, mora,
+imputación ni del cobro en efectivo. Para no crear un segundo motor, el cuerpo de
+`postPayments` se extrajo tal cual a `registerPayment(client, input)` y acepta una
+fuente de fondos opcional: con ella, el contexto de Caja es un débito a cuenta (sin
+jornada ni billetes), el mismo hecho de componentes se controla contra el pasivo de
+depósitos de la sucursal de la cuenta (operación `LOAN_PAYMENT_ACCOUNT`) y la fuente
+debita la cuenta con ese hecho. Así el reparto, el REC y la contabilidad son los
+mismos y un hecho respalda un pago y un movimiento, sin hechos puente. El vínculo
+pago↔cuenta vive solo en `customer_account_loan_payments`: préstamos y pagos siguen
+sin conocer Cuentas y cobran sin su licencia. El reverso reutiliza la anulación
+canónica del cobro (que compensa el débito en su transacción) en lugar de una ruta
+paralela. La autorización presencial queda como constancia (método, referencia única
+por cuenta, documento enmascarado); firma digital, pagos mixtos y débitos
+automáticos quedan para una fase propia.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md).
+
+## D-2G — Débitos automáticos: el cobro de 2F iniciado por un mandato, 2026-10-21
+
+Autorización del propietario («AUTORIZO implementar la Fase 2G: DÉBITOS AUTOMÁTICOS
+DE CUOTAS DESDE CUENTAS DE CLIENTES» y «AUTORIZO exclusivamente las extensiones
+mínimas necesarias para integrar el scheduler de débitos con los contratos
+financieros existentes»). Un débito automático no es otra forma de cobrar: es una
+operación de 2F con origen `AUTO_DEBIT` que ejecuta el cobro canónico; así reparto,
+REC, contabilidad, MOV y anulación son los de siempre y no hay segundo motor. El
+importe no se guarda: el motor de préstamos lo decide en cada intento con el
+préstamo bloqueado, para que un pago manual previo, un abono o la mora vigente
+cambien lo que se debita (o lo anulen). Todo o nada, sin pagos parciales ni
+sobregiro. La obligación es `(mandato, fecha de vencimiento)` y es única: los
+reintentos son intentos de esa fila, el claim es `FOR UPDATE SKIP LOCKED` y la
+clave de la operación deriva del intento, de modo que dos workers, un reinicio o un
+reintento del job no cobran dos veces. El consentimiento es documental y presencial
+(formulario firmado en el expediente del préstamo o archivado, con referencia única)
+porque no existe firma digital; no se inventan evidencias. El actor es un ejecutor
+técnico sin credencial con membresía inactiva y rol de sistema sin permisos, porque
+auditoría y pagos exigen un miembro como actor y no debe suplantarse a una persona;
+la base ata el origen automático a ese ejecutor. Sin calendario de feriados en el
+sistema, solo se tratan fines de semana. La configuración es de la empresa (sin
+fila, deshabilitado), con reintentos acotados.
+
+Corrección autorizada el 2026-10-22: el worker escribía la identidad del ejecutor
+antes de saber si la base tenía 171, y un backend con código nuevo sobre 170 bloqueó
+el preflight 171. Se eligió una guarda en el worker (ledger oficial y estructura, en
+cada pasada) en lugar de una migración 172: 171 ya estaba publicada, su preflight es
+correcto y una 172 no evita que el migrador ejecute antes la 171 pendiente.
+`EXPECTED_SCHEMA_VERSION` describe lo que el código espera, no lo aplicado.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md).
+
+## D-2H01 — Intención confirmada del cobro: concurrencia optimista sin migración, 2026-10-22
+
+Autorización del propietario («AUTORIZO corregir 2H-01 … 2H-02» y las modificaciones mínimas
+del Financial Core para ello). Un pago manual debe aplicarse a lo que se autorizó, no a lo que
+el estado del préstamo diga al registrarlo. Se eligió concurrencia optimista sobre la
+intención: la previsualización (servidor, función canónica de reparto) entrega una huella y el
+cobro la recalcula tras los bloqueos canónicos; si difiere, 409 sin escribir. Se descartó
+bloquear el pago manual mientras haya un mandato activo (prohibido por la autorización y
+excesivo) y recalcular en silencio. La huella resume el reparto y el estado que lo decide, no
+un número de versión del préstamo: no hace falta columna nueva ni toca préstamos/pagos. Las
+solicitudes con aprobación no necesitan migración porque su huella idempotente ya ata el
+contenido; incluir allí la intención permite verificarla al aprobar recalculando la vigente.
+El débito automático queda fuera: su importe lo decide el motor en cada intento. `POST
+/payments` la admite opcional para no romper la aplicación móvil ni la sincronización; la web
+la envía siempre. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md#11-intención-confirmada-del-cobro-cierre-2h-2026-10-22).
+
+## D-2H03 — Alertas de débitos automáticos: tabla propia, barrido fuera del cobro, 2026-10-22
+
+Autorización del propietario («AUTORIZO corregir el hallazgo 2H-03 … No crear
+funcionalidades financieras nuevas»). No se reutilizó `operational_alerts`: su huella es
+global (una fila por causa), su consulta exige solo `organization.view` y no conoce
+sucursal ni cartera, así que mostraría préstamos y titulares a quien no puede verlos y no
+guarda quién reconoció o atendió cada caso. Se creó `customer_account_autodebit_alerts`
+(172) con una fila por ejecución y tipo, RLS de empresa y de sucursal, guarda que valida
+la condición real contra la ejecución e historia de solo añadir escrita por la base. Se
+reutilizan el outbox de notificaciones (evento `OPERATIONAL_ALERT`, recurso propio con
+permiso de Cuentas, sucursal y cartera al entregar), los permisos existentes
+(`accounts.view` para consultar, `accounts.autodebit.manage` para decidir) y la guarda de
+conflictos de 170. El barrido no vive en la transacción del cobro para no tocar el motor
+de 171 ni arriesgar un cobro por un fallo de alertas: corre al terminar cada pasada del
+worker y en el monitor de alertas, que es un ciclo independiente y por eso observa el
+atraso de un worker detenido o atascado; la caída del proceso entero queda fuera de su
+alcance y requiere vigilancia externa. El margen de atraso es configurable por empresa
+(columna nueva en la configuración, por defecto 60 minutos); los límites de reintentos no
+cambian. [Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#16-cierre-de-2h-03-alertas-operativas-de-débitos-automáticos-2026-10-22).
+
+## D-3A — Intereses de ahorro: la base calcula, devengo y acreditación separados, 2026-10-23
+
+Autorización del propietario («AUTORIZO implementar la Fase 3A: CÁLCULO, DEVENGO Y ACREDITACIÓN
+DE INTERESES EN CUENTAS DE AHORRO» y, del Financial Core, solo las extensiones para devengo,
+acreditaciones, tipos contables, guardas SQL, conciliación, reversos y comprobantes). La tasa no
+vive en la versión del producto (fijada al abrir la cuenta) sino en condiciones con vigencia y
+aprobación, porque cambia en el tiempo para todas las cuentas y nunca hacia atrás. El cálculo es
+una función de PostgreSQL sobre el subledger y la guarda de cada devengo lo recalcula: así un
+importe no puede llegar del servidor ni del navegador por otro camino. Devengo (gasto contra
+intereses por pagar) y acreditación (por pagar contra el pasivo de depósitos) son hechos
+distintos para que el gasto se reconozca en su mes aunque se acredite después y para que lo
+devengado nunca sea disponible. Un redondeo por tramo mensual (no diario) evita acumular errores
+de centavo. Se reutilizan el subledger (`postMovement`), los hechos contables explícitos por rol,
+el asiento inverso canónico, la serie MOV y el patrón del worker de 2G (ejecutor técnico, guarda
+de schema antes de escribir); no hay segundo motor ni libro. La reserva del MOV va antes del
+bloqueo de la cuenta, como en los retiros, porque el orden inverso se interbloqueaba con un retiro
+(reproducido). No hay motor fiscal: remunerar exige declarar sin retención con su respaldo; si la
+retención es exigible el producto no debe remunerarse hasta tener ese contrato. El interbloqueo
+retiro ↔ transferencia encontrado (3A-01) queda fuera de esta autorización.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md).

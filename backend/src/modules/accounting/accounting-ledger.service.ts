@@ -79,6 +79,8 @@ const BANK_PAYMENT_METHODS = new Set([
 
 export function paymentOperationType(method: string): AccountingOperationType {
   if (method === 'CASH') return 'LOAN_PAYMENT';
+  // 170: cobro con fondos de una cuenta del cliente (débito al pasivo de depósitos).
+  if (method === 'CUSTOMER_ACCOUNT') return 'LOAN_PAYMENT_ACCOUNT';
   if (method === 'CARD') return 'LOAN_PAYMENT_CARD';
   if (BANK_PAYMENT_METHODS.has(method)) return 'LOAN_PAYMENT_BANK';
   return 'LOAN_PAYMENT_BANK';
@@ -86,6 +88,7 @@ export function paymentOperationType(method: string): AccountingOperationType {
 
 export function paymentControlRole(method: string): AccountingAccountRole {
   if (method === 'CASH') return 'PAYMENT_CASH_CONTROL';
+  if (method === 'CUSTOMER_ACCOUNT') return 'CUSTOMER_DEPOSITS_LIABILITY';
   if (method === 'CARD') return 'PAYMENT_CARD_CONTROL';
   return 'PAYMENT_BANK_CONTROL';
 }

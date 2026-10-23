@@ -37,6 +37,8 @@ export const ERROR_CATALOG: Readonly<Record<string, ErrorCatalogEntry>> = {
   OPERATION_UNCERTAIN: { title: 'Sin respuesta del servidor', message: 'No recibimos respuesta y no sabemos si la operación se procesó. Comprueba el estado antes de repetirla.' },
   DATABASE_CONTENTION: { message: 'Otra operación está usando este mismo registro. Espera unos segundos e intenta nuevamente.' },
   IDEMPOTENCY_KEY_REUSED: { message: 'Esta operación ya fue procesada con información diferente.' },
+  PAYMENT_INTENT_STALE: { title: 'El préstamo cambió', message: 'El estado del préstamo cambió desde que revisaste el pago (por ejemplo, otro cobro o un débito automático). No se registró nada: revisa los importes y confirma otra vez.' },
+  PAYMENT_INTENT_REQUIRED: { message: 'Espera el resumen del pago y revísalo antes de confirmar.' },
   IDEMPOTENCY_CONFLICT: { message: 'Esta operación ya fue procesada con información diferente. Abre de nuevo el formulario para registrar una operación distinta.' },
   // --- Identidad del titular y facturación ------------------------------------------
   TAX_ID_ALREADY_REGISTERED: { title: 'Ya existe una cuenta con esta identificación', message: 'Esta cédula o RNC ya tiene una cuenta registrada. Inicia sesión o pide acceso a su propietario.' },

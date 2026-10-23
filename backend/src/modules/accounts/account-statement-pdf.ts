@@ -22,6 +22,13 @@ export interface StatementMovement {
   concept: string;
   voucher: string | null;
   cashOperation: string | null;
+  /** 169: cuenta contraparte enmascarada de una transferencia. */
+  counterpart?: string | null;
+  /** 170: recibo REC y número del préstamo de un pago desde la cuenta. */
+  loanReceipt?: string | null;
+  loanNumber?: string | null;
+  /** 173: período de intereses acreditado, `AAAA-MM-DD/AAAA-MM-DD`. */
+  interestPeriod?: string | null;
   credit: string | null;
   debit: string | null;
   balanceAfter: string;
@@ -238,7 +245,10 @@ function movementRow(page: Canvas, top: number, m: StatementMovement, zebra: boo
       : m.recordedAt ? `Registrado ${formatDate(m.recordedAt)} ${m.recordedAt.slice(11, 16)}` : '';
   if (detail) page.clipped(detail, X.concept + PAD, second, COLUMNS.concept - PAD * 2, 6.8, MUTED);
   page.clipped(m.voucher ?? '—', X.reference + PAD, first, COLUMNS.reference - PAD * 2, 8, INK);
-  if (m.cashOperation) page.clipped(m.cashOperation, X.reference + PAD, second, COLUMNS.reference - PAD * 2, 6.8, MUTED);
+  const secondReference = m.cashOperation ?? (m.counterpart ? `Cuenta ${m.counterpart}`
+    : m.loanReceipt ? `${m.loanReceipt}${m.loanNumber ? ` · ${m.loanNumber}` : ''}`
+      : m.interestPeriod ? `Período ${m.interestPeriod.split('/').map(formatDate).join(' a ')}` : null);
+  if (secondReference) page.clipped(secondReference, X.reference + PAD, second, COLUMNS.reference - PAD * 2, 6.8, MUTED);
   if (m.debit) page.right(formatMoney(m.debit), X.debitRight - PAD, first, 8, INK);
   if (m.credit) page.right(formatMoney(m.credit), X.creditRight - PAD, first, 8, INK);
   page.right(formatMoney(m.balanceAfter), X.balanceRight - PAD, first, 8, moneyColor(m.balanceAfter), true);
