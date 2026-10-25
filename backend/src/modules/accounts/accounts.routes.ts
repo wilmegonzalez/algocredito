@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
+import { authRateLimiter } from '../auth/auth-flow.service.js';
+import { config } from '../../core/config/environment.js';
 import { allowAnyPermission, allowPermission } from '../../core/security/auth.middleware.js';
 import * as controller from './accounts.controller.js';
 
@@ -25,9 +27,14 @@ accountsRouter.get('/me/accounts/:accountId/statement', controller.myAccountStat
 accountsRouter.get('/me/accounts/:accountId/statements', controller.myAccountStatements);
 accountsRouter.post('/me/accounts/:accountId/statements', controller.issueMyStatement);
 accountsRouter.get('/me/accounts/:accountId/statements/:statementId/pdf', controller.myStatementPdf);
+accountsRouter.get('/accounts/enablement',view,controller.enablementOverview);
+accountsRouter.post('/accounts/enablement/:productType',allowPermission('organization.manage'),authRateLimiter,controller.saveEnablement);
+accountsRouter.post('/accounts/enablement-documents',allowPermission('organization.manage'),express.raw({type:['application/pdf','image/jpeg','image/png'],limit:config.MAX_UPLOAD_BYTES}),controller.uploadEnablementDocument);
+accountsRouter.get('/accounts/enablement-documents/:documentId/content',view,controller.enablementDocumentContent);
 accountsRouter.get('/accounts/availability', view, controller.availability);
 accountsRouter.get('/accounts/terminology', allowAnyPermission('accounts.view', 'clients.view'), controller.terminology);
 accountsRouter.put('/accounts/terminology', allowPermission('organization.manage'), controller.updateTerminology);
+accountsRouter.get('/accounts/opening-context', allowPermission('accounts.open'), allowPermission('clients.view'), controller.openingContext);
 accountsRouter.get('/accounts/products', view, controller.listProducts);
 accountsRouter.get('/accounts/products/:productId', view, controller.productDetail);
 accountsRouter.post('/accounts/products', allowPermission('accounts.products.manage'), controller.createProduct);

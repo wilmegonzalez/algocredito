@@ -1,5 +1,208 @@
 # Estado actual — AlgoCrédito
 
+## Fase3D — habilitación institucional OWNER cerrada localmente (2026-10-25)
+
+Producto1.4.6/HEAD5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617 sin cambios.
+Fuente/baseline175; PostgreSQL persistente algocredito(::1:5432) confirmado173
+mediante BEGIN READ ONLY. **174/175 no aplicadas a la base persistente**. API
+persistente sigue pausada, sin listener3000; no se reiniciaron sus workers.
+Producción NO ACCEDIDA. Sin cambios de .env, roles, propietarios o conexiones
+persistentes. Sin commit/push/tag/deploy; trabajo paralelo anterior preservado.
+
+OWNER real, con reconfirmación/MFA, puede preparar/presentar/suspender la
+habilitación de ahorro a la vista mediante declaración y respaldo privado.
+Versiones, identidad, términos aceptados y archivos son inmutables y auditables;
+no constituyen licencia oficial. Solo tipos implementados, sin habilitar productos
+reservados; cooperativa requiere socio vigente. Firmas161/historia intactas y
+prohibiciones expresas prevalecen. Sin retención soportada/documentada no acreditar
+intereses; devengos y fórmulas intactos. Devolución legítima tras suspensión/expiry
+se separa de nuevas aperturas con autorización humana adicional y sin omitir los
+controles de retiro, Caja, saldo, titularidad, restricciones o segregación.
+
+Migraciones174/175 y baseline175 preparados, probados y congelados al cierre.
+175 corrige InitPlan detectado por verify135. El primer freeze fue prematuro;
+autorización humana expresa permitió corregir SOLO esos dos borradores antes
+publicación/aplicación persistente.173 y anteriores no cambiaron. Upgrade oficial
+173→175, preflight/verify/checksums/mantenimiento/repetición SQL, instalación limpia,
+34 baselines, historia v1/v2 y matriz canónica PASS. Catálogo incluye no-op175.
+
+PostgreSQL1379 PASS/0 FAIL/0 SKIP; backend1104 PASS/216 SKIP/0 FAIL;
+frontend verify:full1488 PASS/0 FAIL. Chromium11/WebKit4 (configuración6/2,
+apertura3/1, integral2/1); tipos/build/arquitectura, Nginx y contratos PASS.
+Respaldo/restauración monetario272 tablas/todas las secuencias idénticas y dos
+archivos legales/fiscales SHA verificados; débito pendiente y2 acreditaciones
+una sola vez, conciliación exacta y readiness200/175 con cuatro workers sanos.
+Employee-form-dialog no modificado; fallo histórico no reproducido en esta suite.
+
+EXPLAIN falló solo sobre copia reutilizada: contraste fresco173/174 y completo175
+PASS, prueba intacta. Verificador de despliegue corregido para reutilizar catálogo
+histórico165/166 ya publicado y no confundir un identificador no_truncate con SQL;
+HEAD reprodujo el defecto, SQL histórico intacto,12 formas reales bloqueadas por PG.
+**GO técnico local3D; NO-GO activación productiva** hasta aplicación autorizada de
+upgrade/roles/monitor del host y requisitos institucionales/fiscales. No se exige
+certificar50,000 para esta fase ni se declara esa capacidad.
+[Contrato e informe completo](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md),
+[evidencia de cierre y archivos](../deployment/reports/accounts-phase3d-2026-10-25.json).
+
+## Fase3C.2 — seguridad, supervisión y recuperación aisladas (2026-10-24)
+
+Preparación técnica local implementada: separación explícita propietario/runtime/
+respaldo/importador; ACL sin membresías administrativas, TEMP/setval o EXECUTE público
+innecesarios; señal privada y timer independiente de API, integrado al gate oficial.
+No se cambian reglas financieras, criptografía, migraciones ni producto1.4.6/schema173.
+Autorización posterior requerida para aplicar roles/conexiones/timer a destino real.
+
+Backup/restore monetario oficial en DOS clústeres desechables:270 tablas y todas las
+secuencias idénticas, archivos privados verificados; depósito/retiro/transferencia/
+pago/intereses/mandatos/comprobantes reales sintéticos, conciliación exacta. Pendiente
+restaurado cobra una vez; dos acreditaciones pendientes una vez; segunda pasada y
+replay idempotente sin duplicar dinero. API normal restaurado200/173 y cuatro workers
+sanos; monitor continúa después de detenerlo. Roles reales no propietarios, RLS/
+FORCE RLS y clientes por sucursal, auditoría, SECURITY DEFINER y permisos probados.
+
+PostgreSQL1361 PASS/0 FAIL/0 SKIP; backend1099 PASS/215 SKIP/0 FAIL;
+arquitectura5, snapshot4, sonda9, render6, builds/tipos, roles/RLS, recuperación,
+33 baselines/matriz, Nginx y contratos PASS. UI y systemd nativo NOT RUN en esta fase.
+
+Evidencia de cierre y resultados finales en el [documento propietario3C.2](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md)
+y [registro verificable](../deployment/reports/accounts-phase3c2-2026-10-24.json).
+GO de preparación local sujeto a esos resultados; NO-GO de activación productiva
+hasta controles del host, roles, receptor de avisos y requisitos regulatorios/fiscales.
+No se exige50,000 para cerrar3C.2 ni se declara esa capacidad. Admisión sigue false.
+
+**API local persistente pausado deliberadamente**: se detuvo su watcher antes de
+editar server.ts para no reiniciar workers contra datos persistentes. Readiness200/
+173 persistente fue observado al inicio; los nuevos200 son de bases desechables.
+No se modificaron .env, conexiones, roles, propietarios ni datos persistentes.
+Frontend/sidebar y trabajo3B/3C/3C.1 preservados. Sin commit/push/tag/deploy.
+
+## Fase3C.1 — cierre de capacidad; objetivo50,000 NO-GO (2026-10-24)
+
+20 empresas/5,000 clientes adicionales; transporte preparado:1,000/1,000 lecturas
+HTTP completadas sin ampliar pool20. Política alternativa20/4/1024/64/2s acota cola;
+p99 1.62s, sin gate1.37s; no prueba1,000 monetarias ni500 empresas. No activar: opt-in
+sigue false; piloto128 rechaza356/500 y856/1,000. Integridad de las tres copias PASS,
+20 operaciones por etapa, duplicados con único efecto y conciliación20 empresas.
+Backend1095 PASS/215 SKIP; builds/tipos/arquitectura5, render3, despliegue y runtime1
+PASS. PostgreSQL RED1359 PASS/2 FAIL: el test seleccionaba otra ejecución del mandato
+(NOTHING_DUE), mientras la enlazada al pago sí quedaba REVERSED. Autorización humana
+expresa recibida para corregir solo el selector del test por tenant/mandato/pago y
+mantener todos los asserts. GREEN completo1361 PASS/0 FAIL/0 SKIP; focal14/14
+en tres repeticiones, incluida la rama AUTO_DEBIT. Sin cambios de motor financiero.
+Recorrido principal Cuentas Chromium3/WebKit1 y apertura presencial WebKit1 nuevos
+PASS, con esperas/selectores actualizados a la UI vigente, sin cambiar sus operaciones.
+Las 5,000/10,000/50,000 HTTP y carga combinada de workers siguen NOT RUN por límites
+del entorno; 1,000 lecturas no cumplen el SLO candidato p99≤1s ni prueban producción.
+Readiness preexistente HTTP200, producto1.4.6/schema173/173; no se cambió el backend
+persistente, su configuración ni su base. Sin migraciones, roles, Financial Core
+runtime, Billing, versiones o publicación. **NO-GO objetivo50,000/producción**.
+[Informe de capacidad, diagnóstico RED y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+
+
+## Configuración autorizada de Cuentas — UX local validada (2026-10-24)
+
+Productos y permisos de operación, ocho nombres singular/plural y ayudas de débitos
+automáticos; sin códigos internos en la vista habitual ni aviso de módulo separado.
+Permisos y disponibilidad siguen en backend; sin Financial Core/API/SQL nuevos.
+Frontend verify:full1485 PASS; permisos/autorizaciones25 PASS; Chromium3/WebKit1
+PASS en ambos temas, responsive. Sin acceso ni cambios a PostgreSQL persistente,
+roles, .env, claves, versión o producción; API local no se reinició en esta tarea.
+Al cierre se observó un backend preexistente en127.0.0.1:3000 con cwd backend;
+no se inició ni detuvo. La pausa de3C.1 es un corte histórico, no el estado actual.
+Sin commit/push/tag/deploy.
+Vacío confirmado: exportación/verificación/importación existen, pero no expediente
+completo de solicitud/revisión/emisión independiente. Confianza pública productiva
+vacía; OWNER no se autoautoriza. No se implementa emisión ni habilitación regulada.
+[Implementación, diagnóstico separado, pruebas y pendientes](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md).
+
+
+## Fase3C.1 — capacidad/admisión local; objetivo50,000 NO-GO (2026-10-24)
+
+Verificado producto1.4.6/HEAD5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617;
+fuente y persistente173. La base algocredito(::1:5432) se consultó solo READ ONLY.
+Readiness200/173 observado antes de detener deliberadamente el watcher local
+preexistente para evitar reinicios/escrituras de workers durante ediciones.
+**API persistente pausado al cierre**; no confundir con los APIs desechables de prueba.
+No se cambiaron .env, roles, propietarios, conexión, datos financieros ni migraciones
+persistentes. Trabajo3B/3C/sidebar preservado; sin versión nueva ni publicación.
+
+Implementado: admisión opcional antes de adquirir PoolClient, límites globales/tenant,
+cola round robin acotada, timeout/503 Retry-After, cancelación solo de espera y permiso
+hasta client.release. Observación agregada de pool/transacciones/SQL/CPU y cierre
+HTTP499 sin duplicar active. DB_ADMISSION_ENABLED=false por defecto; piloto16 activos,
+4/tenant, cola128/8 y500ms, sin incrementar pool20. No es cola monetaria durable ni
+política distribuida, y pool.query/importador conservan sus rutas existentes.
+
+Ensayo real HTTP/auth/DPoP/RLS con20 empresas y5,000 clientes adicionales, checkpoint
+idéntico antes/después:100/100 HTTP exitosas; p95 216.46→226.11ms. A500 y1,000 hubo
+ECONNRESET y503 de capacidad: NO-GO, no aceptación por contabilizar respuestas.
+Cola pico pool775→1. Sostenido5s/16 en vuelo/100ms think time:675 y695 éxitos sin
+rechazos; no es máximo de throughput. Ruido80+20: las20 solicitudes de otras19
+empresas pasaron; el gate rechazó68 de la ruidosa. Depósito/retiro/transferencia/
+pago:20/20 cada etapa;8 respuestas duplicadas con4 efectos;20 aperturas sin dinero.
+Balances exactos y conciliación en20 empresas.5,000/10,000/50,000 HTTP NOT RUN por
+límite seguro del Mac8GB; no se certificó carga monetaria500×100 ni flota multiinstancia.
+
+PostgreSQL1361 PASS/0 FAIL/0 SKIP con gate activo (política amplia de regresión);
+backend1092 PASS/215 SKIP, build/tipos/arquitectura5 PASS; runtime no dueño1 y
+config render3 PASS. Chromium integral2/WebKit1 PASS con la política piloto.
+Contratos de despliegue PASS; frontend verify:full no repetido (sin cambios UI).
+[Informe, SLO candidatos, arquitectura, riesgos y reproducción](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+GO local del mecanismo de protección; **NO-GO del objetivo y NO READY FOR PRODUCTION**.
+No Financial Core/Billing/AlgoBack/precios, nuevas dependencias, commit/push/tag/deploy.
+
+## Fase3C — endurecimiento local; NO-GO productivo (2026-10-23)
+
+Producto verificado1.4.6, HEAD5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617;
+fuente/baseline/persistente173/173, readiness HTTP200. Base local consultada solo en
+READ ONLY: runtime algocredito sin super/BYPASSRLS/CREATEDB/CREATEROLE, propietario
+de1374 objetos pg_class; no se cambiaron roles, propietarios, conexiones ni .env.
+
+Implementado: preflight canónico rechaza runtime privilegiado/propietario o con
+membresía elevada antes de ACL; salud de workers con duración, último éxito e
+incidencias atendidas por empresa, códigos seguros; sonda API independiente y
+harness de roles/carga. Reglas/SQL financieros y migraciones intactos. Trabajo previo
+3B/sidebar preservado. RED/GREEN de roles y telemetría ejecutados.
+
+PostgreSQL final **1361 PASS/0 FAIL/0 SKIP**, incluidos P0/Financial E2E.
+RED anterior1359 PASS/2 FAIL: fixture temporal de intereses y su suite, idéntico a
+HEAD (SHA256 ef5d3373…). Con autorización expresa se corrigieron solo las fechas
+de suspensión/reactivación en la zona de la empresa, conservando aserciones,
+cálculos y servicios. Repetición completa GREEN; sin cambios de reglas financieras.
+Backend1088 PASS/215 SKIP (PG se ejecuta aparte), frontend verify:full1483 PASS con
+build; arquitectura5; Chromium apertura3/integral2, WebKit apertura1/integral1.
+Roles/SECURITY DEFINER paths, backup/restore sintético, upgrade172→173, matriz/
+instalación limpia, compatibilidad11, contratos y render Nginx PASS. Último usa
+Jinja2 existente en entorno previo, sin instalar dependencias.
+
+Objetivo comunicado:500 empresas×100 operaciones simultáneas (50,000). Ensayo
+**sintético MOV**, pool20 y espera2s:876/700 completadas en dos corridas;49,124/49,300 fallidas; no certifica
+throughput monetario. **NO-GO de capacidad**. Vigilancia externa programada, revisión
+exhaustiva de privilegios, separación persistente y recuperación monetaria tras
+restore integral siguen pendientes. [Contrato 3C, evidencia, procedimientos y
+fronteras](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PRODUCTION_HARDENING_PHASE_3C.md).
+Sin producción, migraciones persistentes, operaciones monetarias de prueba en la
+persistente, versiones nuevas ni commit/push/tag/deploy. No READY FOR PRODUCTION.
+
+## Fase3B — apertura presencial: GO técnico local (2026-10-23)
+
+Producto detectado1.4.6, HEAD5534d4b, fuente/persistente173/173 y readiness200;
+no versión ni schema modificados. Cliente→producto elegible→revisión; formulario
+canónico de Clientes integrado mediante composición y protección de cambios sin
+guardar; orientación backend sin reserva/dinero, bandeja paginada con sucursal,
+solicitante y búsqueda. Activación y depósito separado por Caja intactos.
+
+PostgreSQL1360 PASS/0 FAIL/0 SKIP, focal20; backend1086 PASS/214 SKIP;
+frontend verify:full1483 PASS y build; focal UI28. Integral Chromium3 (tablet
+repetido GREEN tras espera explícita de navegación), WebKit1; presencial visual
+Chromium3/WebKit1. Arquitectura/contratos/matriz/compatibilidad11 y diff check PASS.
+Sin cambios de Préstamos, Financial Core, Billing/AlgoBack, migraciones, roles ni
+conexiones persistentes; trabajo previo del sidebar preservado. Sin producción,
+operaciones sintéticas persistentes ni commit/push/tag/deploy. El mínimo de apertura
+existente es informativo y se presenta como referencia; imponerlo para activar
+requiere otro alcance financiero. No READY FOR PRODUCTION.
+[Contrato, matriz A–J, archivos, evidencia y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPENING_PHASE_3B.md).
+
 ## Cuentas: todos los planes y cupo — GO técnico local (2026-10-23)
 
 Autorización comercial expresa: Cuentas incluido en todos los derechos vigentes,
@@ -877,7 +1080,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-23**
+**Última actualización: 2026-10-25**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -1715,7 +1918,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.6**.
+- Producto / objetivo estable: **1.4.7**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

@@ -1,3 +1,4 @@
+import {enablementFixture} from './account-enablement.testing';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -48,10 +49,12 @@ describe('Cuentas de Clientes', () => {
   const toast = { success: jasmine.createSpy('success'), error: jasmine.createSpy('error'), info: jasmine.createSpy('info') };
 
   beforeEach(() => {
-    permissions = ['accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.products.manage', 'organization.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'transfers', 'pendingTransfers', 'pendingTransferReversals', 'accountLoanPayments', 'pendingLoanPayments', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
+    permissions = ['clients.view', 'accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.products.manage', 'organization.manage'];
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['enablementOverview', 'openingContext', 'accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'transfers', 'pendingTransfers', 'pendingTransferReversals', 'accountLoanPayments', 'pendingLoanPayments', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
       'account', 'requestOpening', 'decide', 'restrict', 'createProduct', 'changeProductStatus', 'clientAccounts', 'affiliations',
       'createAffiliation', 'endAffiliation', 'approvedClients', 'compliance', 'prepareCompliance', 'reviewCompliance']);
+    api.openingContext.and.returnValue(of({clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:true,code:null,message:null}],capacity:{used:0,limit:500,remaining:500,canRequest:true}}));
+    api.productInterestTerms.and.returnValue(of({product:{id:'p-1',name:'Ahorro',accruesInterest:false},today:'2026-10-23',current:null,scheduled:[],pending:[],history:[],capabilities:{canRequest:false,canApprove:false}}));
     // 171: débitos automáticos sin mandatos ni configuración en estas pruebas.
     // 173: producto sin intereses y sin pendientes de intereses en estas pruebas.
     api.accountInterest.and.returnValue(of({ accountId: 'acc-1', currency: 'DOP', today: '2026-10-23', remunerated: false,
@@ -65,6 +68,7 @@ describe('Cuentas de Clientes', () => {
     // 172: sin alertas de débitos automáticos en estas pruebas.
     api.autoDebitAlerts.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20,
       summary: { pending: 0, critical: 0, failed: 0, exhausted: 0, technical: 0, overdue: 0, attended: 0 } }));
+    api.enablementOverview.and.returnValue(of(enablementFixture()));
     api.autoDebitSettings.and.returnValue(of({ enabled: false, windowStart: '08:00', windowEnd: '17:00', retryIntervalMinutes: 60,
       maxAttempts: 3, weekendPolicy: 'SAME_DAY', includeOverdue: true, maxCatchUpDays: 3, mandateApprovalRequired: true, overdueAlertMinutes: 60, version: 0 }));
     api.operations.and.returnValue(of({items:[]}));
@@ -103,6 +107,56 @@ describe('Cuentas de Clientes', () => {
     });
   });
   afterEach(() => TestBed.resetTestingModule());
+
+  it('3B: no ofrece productos sin autorización regulatoria', () => {
+    api.availability.and.returnValue(of(availability(true, false)));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    expect(f.componentInstance.openableProducts).toEqual([]);
+  });
+
+  it('3B: identifica al cliente antes de elegir el producto y explica la aprobación', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    f.componentInstance.startOpening(); f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    const dialog = f.nativeElement.querySelector('[aria-labelledby="opening-title"]');
+    expect(dialog.textContent).toContain('1. Identificar al cliente');
+    expect(dialog.textContent).toContain('Otra persona autorizada');
+    expect(dialog.querySelector('[data-testid="opening-new-client"]')).toBeNull();
+  });
+
+  it('3B: valida el titular y presenta sucursal, condiciones y cupo sin solicitar apertura', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page=f.componentInstance;
+    page.startOpening(); page.selectOpeningClient('c-1'); f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    expect(api.openingContext).toHaveBeenCalledWith('c-1');
+    expect(page.eligibleOpeningProducts.length).toBe(1);
+    const summary=f.nativeElement.querySelector('[data-testid="opening-conditions"]').textContent;
+    expect(summary).toContain('Principal'); expect(summary).toContain('Requisitos comprobados');
+    expect(api.requestOpening).not.toHaveBeenCalled();
+  });
+
+  it('3B: un requisito faltante no ofrece el producto para el titular', () => {
+    api.openingContext.and.returnValue(of({clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:false,code:'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED',message:'Documento vigente requerido'}],capacity:{used:0,limit:500,remaining:500,canRequest:true}}));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page=f.componentInstance;
+    page.startOpening(); page.selectOpeningClient('c-1'); f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    expect(page.opening.productId).toBe(''); expect(page.eligibleOpeningProducts).toEqual([]);
+    expect(f.nativeElement.querySelector('[data-testid="opening-submit"]').disabled).toBeTrue();
+    expect(f.nativeElement.textContent).toContain('Documento vigente requerido');
+  });
+
+  it('3B: filtra pendientes por sucursal o solicitante sin alterar sus capacidades', () => {
+    const f = TestBed.createComponent(AccountsPage);f.detectChanges(); const page=f.componentInstance;
+    page.requests=[account({requestedByName:'Laura',branchName:'Norte'})];page.requestSearch='norte';
+    expect(page.filteredRequests.length).toBe(1);page.requestSearch='laura';expect(page.filteredRequests.length).toBe(1);
+    page.requestSearch='sur';expect(page.filteredRequests).toEqual([]);
+  });
+
+  it('3B: registrar un cliente pendiente elimina la selección anterior y nunca solicita ni aprueba una cuenta', () => {
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();const page=f.componentInstance;
+    page.startOpening();page.selectOpeningClient('c-1');
+    page.openingClientCreated({id:'new',firstName:'María',lastName:'Pérez',approvalStatus:'PENDING_APPROVAL'});
+    expect(page.opening.clientId).toBe('');expect(page.openingContext).toBeNull();
+    page.submitOpening();expect(api.requestOpening).not.toHaveBeenCalled();expect(api.decide).not.toHaveBeenCalled();
+    expect(page.pendingOpeningClient?.id).toBe('new');
+  });
 
   it('muestra el cupo del tenant y no ofrece apertura cuando está agotado', () => {
     api.availability.and.returnValue(of({ ...availability(), capacity:{used:500,limit:500,remaining:0,canRequest:false} }));
@@ -153,7 +207,7 @@ describe('Cuentas de Clientes', () => {
     api.availability.and.returnValue(of(availability(true, false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
     const notice = f.nativeElement.querySelector('[data-testid="accounts-regulatory-unavailable"]').textContent as string;
-    expect(notice).toContain('Sin autorización regulatoria vigente: Ahorro a la vista.');
+    expect(notice).toContain('Habilitación institucional pendiente: Ahorro a la vista.');
     expect(notice).not.toContain('Depósito a plazo');
     expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]')).toBeNull();
   });
@@ -208,7 +262,7 @@ describe('Cuentas de Clientes', () => {
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
     const page = f.componentInstance;
     page.startOpening();
-    page.opening.clientId = 'c-1';
+    page.selectOpeningClient('c-1');
     const key = page.opening.key;
     api.requestOpening.and.returnValue(throwError(() => ({ error: { message: 'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' } })));
     page.submitOpening();
@@ -218,17 +272,52 @@ describe('Cuentas de Clientes', () => {
     expect(api.requestOpening.calls.argsFor(0)).toEqual(['p-1', 'c-1', key, null]);
   });
 
-  it('los tipos reservados se marcan y no se ofrecen para configurar', () => {
+  it('los tipos no disponibles explican su bloqueo y no se ofrecen para configurar', () => {
     const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     const types = f.nativeElement.querySelector('[data-testid="account-types"]').textContent;
-    expect(types).toContain('Reservado');
+    expect(types).toContain('Todavía no disponible');
+    expect(types).toContain('No puede activarse cambiando su nombre');
+    expect(types).not.toMatch(/DEPOSIT_TAKING|CUSTOMER_BALANCE|INTERNAL_ONLY|Reservado/);
     expect(f.componentInstance.configurableTypes.map(t => t.code)).toEqual(['SAVINGS_DEMAND']);
+  });
+
+  it('configuración explica la declaración responsable sin presentarla como licencia gubernamental', () => {
+    api.availability.and.returnValue(of(availability(true, false)));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    const text = f.nativeElement.textContent as string;
+    expect(text).toContain('Habilitación de tipos de cuenta');
+    expect(text).toContain('licencia gubernamental');
+    expect(text).toContain('respaldo documental');
+    expect(text).not.toMatch(/Plan sin el módulo|tres llaves|clave /);
+    expect(f.nativeElement.querySelector('[data-testid="enablement-edit"]')).toBeNull();
+  });
+
+  it('personalización conserva ocho campos en parejas y sin permiso no guarda', async () => {
+    const defaults = { 'client.singular': 'Cliente', 'client.plural': 'Clientes', 'account.singular': 'Cuenta', 'account.plural': 'Cuentas',
+      'holder.singular': 'Titular', 'holder.plural': 'Titulares', 'authorized.singular': 'Autorizado', 'authorized.plural': 'Autorizados' };
+    api.terminology.and.returnValue(of({ labels: defaults, defaults }));
+    permissions = ['accounts.view'];
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration';
+    f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    await f.whenStable(); f.detectChanges();
+    const form = f.nativeElement.querySelector('[data-testid="terminology-form"]') as HTMLFormElement;
+    expect(form.querySelectorAll('fieldset').length).toBe(4);
+    expect(form.querySelectorAll('input:disabled').length).toBe(8);
+    expect(form.textContent).toContain('Singular'); expect(form.textContent).toContain('Plural');
+    f.componentInstance.termDraft['account.singular'] = 'Libreta';
+    f.componentInstance.saveTerms();
+    expect(api.saveTerminology).not.toHaveBeenCalled();
+    permissions.push('organization.manage');
+    api.saveTerminology.and.returnValue(of({ labels: defaults, defaults }));
+    f.componentInstance.saveTerms();
+    expect(Object.keys(api.saveTerminology.calls.mostRecent().args[0]).sort()).toEqual(Object.keys(defaults).sort());
   });
 
   it('sin autorización legal el tipo aparece sin autorización y no se configura', () => {
     api.availability.and.returnValue(of(availability(true, false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('Sin autorización legal');
+    expect(f.nativeElement.textContent).toContain('No habilitado');
     expect(f.componentInstance.configurableTypes.length).toBe(0);
   });
 

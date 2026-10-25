@@ -11,6 +11,22 @@
  * nunca se filtra el texto crudo de la base.
  */
 export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
+  ACCOUNT_DECLARATION_IMMUTABLE: 'La declaración registrada no se modifica. Presenta una nueva versión.',
+  ACCOUNT_DECLARATION_OWNER_REQUIRED: 'Solo el propietario vigente puede gestionar esta habilitación.',
+  ACCOUNT_DECLARATION_DOCUMENT_INVALID: 'Selecciona documentación íntegra de esta institución.',
+  ACCOUNT_INSTITUTION_IDENTITY_REQUIRED: 'Completa la razón social y el RNC válido de la institución.',
+  ACCOUNT_INSTITUTION_IDENTITY_CHANGED: 'Los datos institucionales cambiaron. Revísalos antes de confirmar.',
+  ACCOUNT_DECLARATION_STALE: 'La habilitación cambió. Actualiza la información antes de continuar.',
+  ACCOUNT_DECLARATION_SCOPE_UNSUPPORTED: 'La jurisdicción o las condiciones seleccionadas no están disponibles.',
+  ACCOUNT_PLATFORM_PROHIBITION: 'Hay una suspensión o revocación explícita que requiere revisión independiente.',
+  ACCOUNT_DECLARATION_INCOMPLETE: 'Confirma el alcance institucional, la declaración y su documentación.',
+  ACCOUNT_DECLARATION_NOT_CURRENT: 'La vigencia declarada no incluye la fecha actual de la institución.',
+  ACCOUNT_DECLARATION_LEGAL_EVIDENCE_REQUIRED: 'Adjunta el documento que respalda las facultades legales.',
+  ACCOUNT_DECLARATION_TAX_EVIDENCE_REQUIRED: 'Adjunta el fundamento fiscal específico de la remuneración.',
+  ACCOUNT_DECLARATION_NOT_ENABLED: 'No existe una habilitación previa que puedas suspender.',
+  ACCOUNT_DECLARATION_DOCUMENT_IMMUTABLE: 'El respaldo ya forma parte de la historia y debe conservarse.',
+  ACCOUNT_INTEREST_FISCAL_OR_AUTHORIZATION_REQUIRED: 'La remuneración requiere habilitación y un tratamiento fiscal soportado.',
+  ACCOUNT_COOPERATIVE_MEMBERSHIP_REQUIRED: 'La apertura en esta cooperativa requiere un socio vigente.',
   INTERNAL_FULL_STORE_FORBIDDEN: 'El acceso interno no puede publicarse como producto de tienda.',
   INTERNAL_FULL_REMOTE_REQUIRED: 'El acceso interno requiere una suscripción real confirmada con AlgoBack.',
   TENANT_IDENTITY_LOCKED_133: 'La identidad legal del titular ya está vinculada a la facturación y no se cambia desde el perfil. Cambiarla requiere un trámite controlado.',

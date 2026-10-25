@@ -295,10 +295,13 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
       terms.balanceBasis ?? 'LEDGER', terms.minBalance ?? '0', terms.postingFrequency ?? 'MONTHLY', terms.suspendedPolicy ?? 'ACCRUE',
       (terms.remunerated ?? true) ? 'NO_WITHHOLDING_DECLARED' : null, (terms.remunerated ?? true) ? 'Dictamen fiscal de prueba' : null,
       effectiveFrom, w.manager, w.approver, randomUUID()]).then(() => undefined), ['account_product_interest_terms']);
-  const statusAt = (w: World, accountId: string, status: string, instant: string, previous = 'ACTIVE') => history(w, client =>
+  // El fixture fija el día civil de la empresa, no una hora UTC que puede caer en otro día.
+  const statusAt = (w: World, accountId: string, status: string, localDate: string, previous = 'ACTIVE') => history(w, client =>
     client.query(`INSERT INTO customer_account_status_events(tenant_id,account_id,event_type,previous_status,new_status,
-        previous_restriction,new_restriction,actor_id,reason,created_at) VALUES($1,$2,$7,$3,$4,'NONE','NONE',$5,'Historia de prueba',$6::timestamptz)`,
-    [w.f.tenantId, accountId, previous, status, w.f.ownerId, instant, status === 'SUSPENDED' ? 'SUSPENDED' : 'REACTIVATED'])
+        previous_restriction,new_restriction,actor_id,reason,created_at)
+      VALUES($1,$2,$7,$3,$4,'NONE','NONE',$5,'Historia de prueba',
+        (($6::date + time '16:00') AT TIME ZONE (SELECT timezone FROM organizations WHERE id=$1)))`,
+    [w.f.tenantId, accountId, previous, status, w.f.ownerId, localDate, status === 'SUSPENDED' ? 'SUSPENDED' : 'REACTIVATED'])
       .then(() => undefined), ['customer_account_status_events']);
   const daily = async (w: World, accountId: string, from: string, to: string) => (await sql(w.f,
     `SELECT day::text, eligible_balance::text AS eligible, annual_rate::text AS rate, day_count, account_status, held_balance::text AS held
@@ -409,8 +412,8 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
       WHERE tenant_id=$1 AND id=$2`, [calc.f.tenantId, hold.id, addDays(m0, 7), addDays(m0, 12), tz, calc.approver]).then(() => undefined),
     ['customer_account_holds']);
     // Suspendida (pausa) desde el día 27 y reactivada el 29 de m0.
-    await statusAt(calc, account.id, 'SUSPENDED', `${addDays(m0, 26)}T${'16'}:00:00Z`);
-    await statusAt(calc, account.id, 'ACTIVE', `${addDays(m0, 28)}T16:00:00Z`, 'SUSPENDED');
+    await statusAt(calc, account.id, 'SUSPENDED', addDays(m0, 26));
+    await statusAt(calc, account.id, 'ACTIVE', addDays(m0, 28), 'SUSPENDED');
     const days = await daily(calc, account.id, m0, monthEnd(m0));
     assert.equal(days.length, Number(monthEnd(m0).slice(8)), 'una fila por día del mes');
     const ledgerOn = (day: string) => {

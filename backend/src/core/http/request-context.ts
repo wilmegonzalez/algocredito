@@ -5,6 +5,8 @@ export interface RequestContext {
   ipAddress?: string;
   userAgent?: string;
   clientType?: 'WEB' | 'MOBILE';
+  /** Only cancels waiting for admission; never cancels an active transaction. */
+  abortSignal?: AbortSignal;
 }
 
 const requestContext = new AsyncLocalStorage<RequestContext>();

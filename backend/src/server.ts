@@ -1,4 +1,5 @@
 import { startAccountOperationsWorker } from './modules/accounts/account-operation-worker.service.js';
+import { startOperationalSnapshot } from './operations/accounts-operational-snapshot.js';
 import { requestWorkerShutdown, startWorkerLoop } from './shared/worker-lifecycle.js';
 import { createApp } from './app.js';
 import { config } from './core/config/environment.js';
@@ -42,6 +43,7 @@ const stopPortfolioRatesWorker = startPortfolioRatesWorker();
 const stopJobWorker = startJobWorker();
 const stopAlertMonitor = startAlertMonitor();
 const stopAccountOperationsWorker = startAccountOperationsWorker();
+const stopOperationalSnapshot = startOperationalSnapshot();
 
 async function runAuditRetention(): Promise<void> {
   const tasks = [
@@ -100,6 +102,7 @@ async function shutdown(signal: string): Promise<void> {
   // (el aviso de arriba hace que termine en cuanto acabe la empresa actual).
   // El pool se cierra después, no en medio de una transacción suya.
   const workersStopped = Promise.all([
+    stopOperationalSnapshot(),
     retentionLoop.stop(),
     stopNotificationWorkers(),
     stopCollectionGoalsWorker(),

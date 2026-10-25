@@ -1,10 +1,11 @@
+import { AccountEnablementComponent } from '../components/account-enablement.component';
 import { AccountOperationsComponent } from '../components/account-operations.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { debounceTime, finalize, forkJoin, Subject } from 'rxjs';
 import {
   LucideBadgeCheck as BadgeCheck, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
   LucideWallet as Wallet, LucideX as X
@@ -33,7 +34,7 @@ import {
 import type {
   AccountList, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, AccountWithdrawal,
   AccountTransfer, TransferReversal, AccountLoanPayment,
-  CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal
+  CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal, AccountOpeningContext, ProductInterestTermsView
 } from '../accounts.models';
 
 export type AccountsTab = 'accounts' | 'requests' | 'alerts' | 'products' | 'configuration' | 'conflicts';
@@ -52,15 +53,16 @@ interface ProductForm {
 }
 
 /**
- * Cuentas de Clientes, fase 1: infraestructura sin dinero.
+ * Consulta y apertura presencial de Cuentas de Clientes.
  *
  * Toda decisión (llaves técnica/comercial/legal, permisos, separación de
  * funciones, numeración) la toma el backend; la pantalla solo refleja sus
- * capacidades. No existe ninguna acción de depósito, retiro ni transferencia.
+ * capacidades. La apertura no genera operaciones monetarias.
  */
 @Component({
+  selector: 'app-accounts-page',
   standalone: true,
-  imports: [AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -84,6 +86,12 @@ export class AccountsPage implements OnInit {
   readonly tone = accountStatusTone;
   readonly holder = holderName;
   readonly money = formatMoneyText;
+  readonly termGroups = [
+    { key: 'client', title: 'Cliente', help: 'Persona o institución registrada en tu empresa.' },
+    { key: 'account', title: 'Cuenta', help: 'Cuenta que se abre para un cliente.' },
+    { key: 'holder', title: 'Titular', help: 'Persona a cuyo nombre está la cuenta.' },
+    { key: 'authorized', title: 'Persona autorizada', help: 'Persona con autorización para actuar sobre una cuenta.' }
+  ];
 
   tab: AccountsTab = 'accounts';
   /** 172: alertas de débitos automáticos pendientes, con el alcance de quien consulta. */
@@ -121,7 +129,7 @@ export class AccountsPage implements OnInit {
   productForm: ProductForm | null = null;
   productError = '';
 
-  get canOpen() { return this.session.hasPermission('accounts.open'); }
+  get canOpen() { return this.session.hasPermission('accounts.open') && this.session.hasPermission('clients.view'); }
   get canApprove() { return this.session.hasPermission('accounts.approve'); }
   get canManageProducts() { return this.session.hasPermission('accounts.products.manage'); }
   get canManageTerms() { return this.session.hasPermission('organization.manage'); }
@@ -155,11 +163,98 @@ export class AccountsPage implements OnInit {
   get unauthorizedTypes() {
     return (this.availability?.types ?? []).filter(type => type.isAvailable && !type.authorized).map(type => type.label);
   }
-  get openableProducts() { return this.products.filter(product => product.status === 'ACTIVE'); }
+  get openableProducts() {
+    return this.products.filter(product => product.status === 'ACTIVE' && this.availability?.types.some(
+      type => type.code === product.productType && type.isAvailable && type.authorized));
+  }
+  get canCreateOpeningClient() { return this.session.hasPermission('clients.create'); }
+  get selectedOpeningProduct() { return this.openableProducts.find(p => p.id === this.opening.productId); }
+  get eligibleOpeningProducts() {
+    return this.openableProducts.filter(p => this.openingContext?.items.some(i => i.productId === p.id && i.eligible));
+  }
+  get blockedOpeningProducts() { return this.openingContext?.items.filter(i => !i.eligible) ?? []; }
+  openingContext: AccountOpeningContext | null = null;
+  openingChecking = false;
+  creatingOpeningClient = false;
+  pendingOpeningClient: { id: string; firstName: string; lastName: string; documentNumber?: string | null; approvalStatus: string } | null = null;
+  openingInterest: ProductInterestTermsView | null = null;
+  openingInterestError = '';
+  requestSearch = '';
+  requestPage = 1;
+  requestsTotal = 0;
+  private readonly requestSearchChanges = new Subject<void>();
+  get requestLastPage() { return Math.max(1, Math.ceil(this.requestsTotal / 100)); }
+  filterRequests() { this.requestSearchChanges.next(); }
+  loadRequests(delta = 0) {
+    this.requestPage = Math.min(this.requestLastPage, Math.max(1, this.requestPage + delta));
+    const page = this.requestPage, search = this.requestSearch.trim();
+    this.api.accounts({status: 'PENDING_APPROVAL', search, page, pageSize: 100}).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: result => { if (page !== this.requestPage || search !== this.requestSearch.trim()) return;
+        this.requests = result.items; this.requestsTotal = result.total; this.cdr.markForCheck(); },
+      error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos consultar las solicitudes.')); this.cdr.markForCheck(); }
+    });
+  }
+  get filteredRequests() {
+    const search = this.requestSearch.trim().toLocaleLowerCase();
+    return this.requests.filter(a => !search || [holderName(a), a.productName, a.productCode, a.branchName, a.requestedByName ?? '']
+      .some(value => value.toLocaleLowerCase().includes(search)));
+  }
+  openingProductName(id: string) { return this.products.find(p => p.id === id)?.name ?? 'Producto'; }
+  selectOpeningClient(id: string) {
+    if (this.pendingOpeningClient?.id !== id) this.pendingOpeningClient = null;
+    const key = this.opening.key;
+    this.opening.clientId = id; this.openingContext = null; this.opening.error = ''; this.openingChecking = true;
+    this.api.openingContext(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: context => {
+        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id) return;
+        this.openingContext = context; this.openingChecking = false;
+        if (!this.eligibleOpeningProducts.some(p => p.id === this.opening.productId)) {
+          this.opening.productId = this.eligibleOpeningProducts.length === 1 ? this.eligibleOpeningProducts[0]!.id : '';
+        }
+        this.openingProductChanged(); this.cdr.markForCheck();
+      }, error: e => {
+        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id) return;
+        this.openingChecking = false; this.opening.error = apiErrorMessage(e, 'No pudimos validar los requisitos.'); this.cdr.markForCheck();
+      }
+    });
+  }
+  openingProductChanged() {
+    const id = this.opening.productId;
+    this.openingInterest = null; this.openingInterestError = '';
+    if (!id) return;
+    this.api.productInterestTerms(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: terms => { if (this.opening.productId === id) { this.openingInterest = terms; this.cdr.markForCheck(); } },
+      error: () => { if (this.opening.productId === id) { this.openingInterestError = 'No pudimos consultar las condiciones de remuneración. Intenta seleccionar el producto nuevamente.'; this.cdr.markForCheck(); } }
+    });
+  }
+  returnToOpening() { this.creatingOpeningClient = false; this.cdr.markForCheck(); }
+  openingClientCreated(client: { id: string; firstName: string; lastName: string; documentNumber?: string | null; approvalStatus: string }) {
+    this.returnToOpening();
+    this.opening.clientId = ''; this.opening.productId = ''; this.opening.clients = []; this.opening.error = '';
+    this.openingContext = null; this.openingInterest = null; this.openingChecking = false;
+    if (client.approvalStatus !== 'APPROVED') {
+      this.pendingOpeningClient = client; this.opening.clientSearch = client.documentNumber || `${client.firstName} ${client.lastName}`;
+      return;
+    }
+    this.opening.clients = [{id:client.id,firstName:client.firstName,lastName:client.lastName,documentNumber:client.documentNumber ?? undefined}]; this.pendingOpeningClient = null; this.selectOpeningClient(client.id);
+  }
+  refreshOpeningClient() {
+    const pending = this.pendingOpeningClient;
+    if (!pending) return;
+    this.api.approvedClients(pending.documentNumber || `${pending.firstName} ${pending.lastName}`)
+      .pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: result => {
+        if (this.pendingOpeningClient?.id !== pending.id) return;
+        const client = result.items.find(c => c.id === pending.id);
+        if (client) { this.pendingOpeningClient = null; this.opening.clients = [client]; this.selectOpeningClient(client.id); }
+        else this.opening.error = 'El cliente todavía no figura aprobado. Solicita la revisión de su expediente.';
+        this.cdr.markForCheck();
+      }, error: e => { this.opening.error = apiErrorMessage(e, 'No pudimos consultar el cliente.'); this.cdr.markForCheck(); } });
+  }
   get configurableTypes() { return this.availability?.types.filter(type => type.canConfigure) ?? []; }
   term(key: string) { return this.terms[key] ?? this.termDefaults[key] ?? ''; }
 
   ngOnInit() {
+    this.requestSearchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => { this.requestPage = 1; this.loadRequests(); });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       const tab = params.get('pestana') as AccountsTab | null;
       this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts)
@@ -180,7 +275,7 @@ export class AccountsPage implements OnInit {
       availability: this.api.availability(),
       terminology: this.api.terminology(),
       products: this.api.products(),
-      requests: this.api.accounts({ status: 'PENDING_APPROVAL', pageSize: 100 })
+      requests: this.api.accounts({ status: 'PENDING_APPROVAL', search: this.requestSearch.trim(), page: this.requestPage, pageSize: 100 })
     }).pipe(finalize(() => { this.loading = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: data => {
@@ -188,7 +283,7 @@ export class AccountsPage implements OnInit {
           this.terms = data.terminology.labels; this.termDefaults = data.terminology.defaults;
           this.termDraft = { ...data.terminology.labels };
           this.products = data.products.items;
-          this.requests = data.requests.items;
+          this.requests = data.requests.items; this.requestsTotal = data.requests.total;
           this.loadAccounts();
           this.loadPendingWithdrawals();
           this.loadPendingTransfers();
@@ -340,19 +435,25 @@ export class AccountsPage implements OnInit {
     return { open: false, productId: '', clientSearch: '', clients: [] as ApprovedClientOption[], clientId: '', reason: '', key: '', error: '' };
   }
   startOpening() {
+    if (!this.canOpen || !this.commercialAvailable || this.availability?.capacity?.canRequest === false) return;
+    this.openingContext = null; this.pendingOpeningClient = null; this.creatingOpeningClient = false;
+    this.openingInterest = null; this.openingInterestError = '';
     this.opening = { ...this.emptyOpening(), open: true, key: newIdempotencyKey(),
       productId: this.openableProducts.length === 1 ? this.openableProducts[0]!.id : '' };
   }
   closeOpening() { if (!this.busy) this.opening = this.emptyOpening(); }
   searchClients() {
     const search = this.opening.clientSearch.trim();
-    if (search.length < 2) return;
+    if (search.length < 2 || this.busy) return;
+    const key = this.opening.key; this.opening.error = '';
     this.api.approvedClients(search).pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: page => { this.opening.clients = page.items; this.cdr.markForCheck(); },
+      .subscribe({ next: page => { if (this.opening.key !== key || this.opening.clientSearch.trim() !== search) return;
+          this.opening.clients = page.items; if (!page.items.length) this.opening.error = 'No encontramos clientes aprobados con esos datos. Puedes registrar uno nuevo o revisar su expediente en Clientes.'; this.cdr.markForCheck(); },
         error: e => { this.opening.error = apiErrorMessage(e, 'No pudimos buscar clientes.'); this.cdr.markForCheck(); } });
   }
   submitOpening() {
-    if (this.busy || !this.opening.productId || !this.opening.clientId) return;
+    if (this.busy || this.openingChecking || !this.openingContext?.capacity.canRequest
+      || !this.eligibleOpeningProducts.some(p => p.id === this.opening.productId) || !this.opening.clientId) return;
     this.busy = true; this.opening.error = '';
     this.api.requestOpening(this.opening.productId, this.opening.clientId, this.opening.key, this.opening.reason.trim() || null)
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
@@ -449,17 +550,33 @@ export class AccountsPage implements OnInit {
   }
 
   // --- Nomenclatura -----------------------------------------------------------
+  productAvailabilityLabel(type: AccountsAvailability['types'][number]) {
+    if (!type.isAvailable) return 'No disponible';
+    if (!type.authorized) return 'Sin autorización legal';
+    return type.canConfigure ? 'Habilitado' : 'No habilitado';
+  }
+  productAvailabilityHelp(type: AccountsAvailability['types'][number]) {
+    if (!type.isAvailable) return 'Esta versión no permite operar este producto. No se habilita cambiando permisos o contratando otro plan.';
+    const reasons: string[] = [];
+    if (!type.authorized) reasons.push('Requiere una autorización vigente. Reúne la documentación y coordina su revisión con un administrador independiente de la plataforma.');
+    if (!this.commercialAvailable) reasons.push(this.commercialNotice);
+    if (type.canConfigure) reasons.push(this.canManageProducts
+      ? 'Puedes configurarlo en la pestaña Productos. Cada apertura conserva sus requisitos y aprobación.'
+      : 'Un administrador con permiso para gestionar productos puede configurarlo en la pestaña Productos.');
+    if (!reasons.length) reasons.push('Solicita al administrador de la plataforma revisar la disponibilidad de este producto.');
+    return reasons.join(' ');
+  }
   get termKeys() { return Object.keys(this.termDefaults); }
   get termsDirty() { return this.termKeys.some(key => (this.termDraft[key] ?? '') !== (this.terms[key] ?? '')); }
   saveTerms() {
-    if (this.busy || !this.termsDirty) return;
+    if (!this.canManageTerms || this.busy || !this.termsDirty) return;
     const labels: Record<string, string> = {};
     for (const key of this.termKeys) labels[key] = (this.termDraft[key] ?? '').trim() || this.termDefaults[key]!;
     this.busy = true;
     this.api.saveTerminology(labels).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: result => { this.terms = result.labels; this.termDraft = { ...result.labels }; this.toast.success('Nomenclatura guardada.'); },
-        error: e => this.toast.error(apiErrorMessage(e, 'No pudimos guardar la nomenclatura.'))
+        next: result => { this.terms = result.labels; this.termDraft = { ...result.labels }; this.toast.success('Nombres guardados.'); },
+        error: e => this.toast.error(apiErrorMessage(e, 'No pudimos guardar los nombres.'))
       });
   }
 

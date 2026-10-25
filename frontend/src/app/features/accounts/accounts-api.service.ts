@@ -1,5 +1,6 @@
-import { HttpParams } from '@angular/common/http';
+import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import type { EnablementView } from './account-enablement.models';
 import { ApiClient } from '../../core/http/api-client';
 import type {
   AccountOperation, AccountDeposit, AccountVoucher, DepositContext, DepositInput, DepositPage,
@@ -7,7 +8,7 @@ import type {
   AutoDebitContext, AutoDebitExecutionPage, AutoDebitMandate, AutoDebitMandateDetail, AutoDebitMandateInput, AutoDebitMandatePage,
   AutoDebitSettings, AutoDebitSettingsInput, AutoDebitAlert, AutoDebitAlertDetail, AutoDebitAlertPage, AutoDebitAlertView,
   AutoDebitAlertPriority, AccountInterestSummary, InterestTerms, InterestTermsInput, InterestVoucher, PendingInterestReversal,
-  ProductInterestTermsView,
+  ProductInterestTermsView, AccountOpeningContext,
   TransferVoucher, AccountLoanPayment, LoanPaymentContext, LoanPaymentInput, LoanPaymentPage, LoanPaymentVoucher, AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
   AccountBalance, AccountHold, AccountList, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
   AccountTerminology, ApprovedClientOption, IssuedStatement, IssuedStatementPage, StatementFilters, StatementView, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, MovementFilters, MovementPage, PartyAffiliation
@@ -16,6 +17,11 @@ import type {
 /** Cliente HTTP de Cuentas de Clientes: saldos, retenciones, depósitos (163), retiros (164), estados de cuenta (168), transferencias internas (169), pagos de préstamos desde cuentas (170), sus débitos automáticos (171) e intereses de ahorro (173). */
 @Injectable({ providedIn: 'root' })
 export class AccountsApi extends ApiClient {
+  enablementOverview(){return this.http.get<EnablementView>(`${this.base}/accounts/enablement`);}
+  saveEnablement(type:string,body:unknown){return this.http.post(`${this.base}/accounts/enablement/${encodeURIComponent(type)}`,body);}
+  uploadEnablementDocument(file:File,kind:string,reference:string,key:string){return this.http.post<{id:string}>(`${this.base}/accounts/enablement-documents`,file,{headers:new HttpHeaders({'Content-Type':file.type,'X-File-Name':encodeURIComponent(file.name),'X-Document-Kind':kind,'X-Document-Reference':encodeURIComponent(reference),'X-Upload-Key':key})});}
+  enablementDocument(id:string){return this.http.get(`${this.base}/accounts/enablement-documents/${id}/content`,{responseType:'blob'});}
+
   operations(accountId?:string,page=1){return this.http.get<{items:AccountOperation[];total?:number}>(`${this.base}/accounts/${accountId?accountId+'/':''}operations?page=${page}&pageSize=20`);}
   operation(id:string,print=false){return this.http.get<AccountOperation>(`${this.base}/accounts/operations/${id}${print?'?print=1':''}`);}
   operationContext(id:string){return this.http.get<DepositContext>(`${this.base}/accounts/${id}/operations/context`);}
@@ -26,6 +32,9 @@ export class AccountsApi extends ApiClient {
   terminology() { return this.http.get<AccountTerminology>(`${this.base}/accounts/terminology`); }
   saveTerminology(labels: Record<string, string>) {
     return this.http.put<AccountTerminology>(`${this.base}/accounts/terminology`, { labels });
+  }
+  openingContext(clientId: string) {
+    return this.http.get<AccountOpeningContext>(`${this.base}/accounts/opening-context`, { params: new HttpParams().set('clientId', clientId) });
   }
   products() { return this.http.get<{ items: AccountProduct[] }>(`${this.base}/accounts/products`); }
   product(id: string) { return this.http.get<AccountProduct>(`${this.base}/accounts/products/${id}`); }

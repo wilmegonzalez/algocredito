@@ -28,6 +28,13 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   DATABASE_URL: z.string().min(1),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
+  // Opt-in until the deployment's connection budget and load policy are approved.
+  DB_ADMISSION_ENABLED: booleanValue.default('false'),
+  DB_ADMISSION_MAX_ACTIVE: z.coerce.number().int().min(1).max(100).optional(),
+  DB_ADMISSION_MAX_PER_TENANT: z.coerce.number().int().min(1).max(100).default(4),
+  DB_ADMISSION_MAX_QUEUED: z.coerce.number().int().min(0).max(10000).default(128),
+  DB_ADMISSION_MAX_QUEUED_PER_TENANT: z.coerce.number().int().min(0).max(1000).default(8),
+  DB_ADMISSION_WAIT_MS: z.coerce.number().int().min(1).max(10000).default(500),
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).default(5000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1000).default(15000),
   /*
@@ -151,6 +158,8 @@ const envSchema = z.object({
   MFA_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
   MFA_LOCK_BASE_SECONDS: z.coerce.number().int().min(30).max(3600).default(60),
   FILE_STORAGE_ROOT: z.string().trim().min(1).default('./var/private-files'),
+  // Private, local health signal for the independent OS supervisor. Off unless configured.
+  OPERATIONAL_SNAPSHOT_PATH: z.preprocess(emptyAsUndefined, z.string().trim().refine(path.isAbsolute, 'Absolute snapshot path required').optional()),
   MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(25 * 1024 * 1024)
     .default(10 * 1024 * 1024),
   MALWARE_SCANNER: z.enum(['disabled', 'clamdscan']).default('disabled'),
@@ -223,7 +232,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(173),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().min(1).default(175),
   /**
    * 161: conexión del rol de importación de autorizaciones regulatorias
    * firmadas. Opcional: sin ella la ruta interna responde 503. Nunca el runtime.

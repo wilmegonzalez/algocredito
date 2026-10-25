@@ -1,7 +1,22 @@
 import { isDatabaseUnavailable } from '../core/database/connection.js';
 import { runWithWorkerContext } from './worker-context.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export { runWithWorkerContext, currentWorkerContext, annotateWorkerContext, type WorkerContext } from './worker-context.js';
+
+/** Telemetría de errores atendidos por empresa; nunca cambia el flujo del trabajo. */
+const issueReporter = new AsyncLocalStorage<(error: unknown) => void>();
+
+export function workerErrorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string'
+    && /^(?:[0-9A-Z]{5}|ECONNREFUSED|ECONNRESET|ETIMEDOUT)$/.test(code)
+    ? code : 'WORKER_RUN_FAILED';
+}
+
+export function reportWorkerIssue(error: unknown): void {
+  issueReporter.getStore()?.(error);
+}
 
 /**
  * Señal de apagado para los trabajos en segundo plano.
@@ -92,8 +107,14 @@ export interface WorkerLoopHealth {
   consecutiveFailures: number;
   lastRunStartedAt: string | null;
   lastRunCompletedAt: string | null;
+  /** run resolvió sin incidencias reportadas; no sustituye resultados financieros. */
+  lastSuccessfulRunAt: string | null;
+  lastDurationMs: number | null;
   lastFailureAt: string | null;
   lastFailure: string | null;
+  issues: number;
+  lastIssueAt: string | null;
+  lastIssueCode: string | null;
   nextRunInMs: number | null;
 }
 
@@ -122,7 +143,9 @@ export function startWorkerLoop(options: WorkerLoopOptions): WorkerLoop {
   const stats = {
     runs: 0, failures: 0, consecutiveFailures: 0,
     lastRunStartedAt: null as string | null, lastRunCompletedAt: null as string | null,
-    lastFailureAt: null as string | null, lastFailure: null as string | null
+    lastSuccessfulRunAt: null as string | null, lastDurationMs: null as number | null,
+    lastFailureAt: null as string | null, lastFailure: null as string | null,
+    issues: 0, lastIssueAt: null as string | null, lastIssueCode: null as string | null
   };
 
   const schedule = (delayMs: number) => {
@@ -134,17 +157,27 @@ export function startWorkerLoop(options: WorkerLoopOptions): WorkerLoop {
   };
 
   const runOnce = async (): Promise<void> => {
+    const started = performance.now();
+    let hadIssue = false;
     stats.runs += 1;
     stats.lastRunStartedAt = new Date().toISOString();
     try {
-      await runWithWorkerContext({ worker: options.name }, options.run);
+      await issueReporter.run((error) => {
+        hadIssue = true;
+        stats.issues += 1;
+        stats.lastIssueAt = new Date().toISOString();
+        stats.lastIssueCode = workerErrorCode(error);
+      }, () => runWithWorkerContext({ worker: options.name }, options.run));
+      if (!hadIssue) stats.lastSuccessfulRunAt = new Date().toISOString();
       stats.consecutiveFailures = 0;
       nextDelayMs = options.intervalMs;
     } catch (error) {
       stats.failures += 1;
       stats.consecutiveFailures += 1;
       stats.lastFailureAt = new Date().toISOString();
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      // Los errores PostgreSQL pueden contener valores de filas y SQL privado.
+      // Se conserva un código acotado, nunca el texto recibido del driver.
+      const message = workerErrorCode(error);
       stats.lastFailure = message;
       if (!isShutdownNoise(error)) {
         // La base no responde: se espera más antes de insistir. Otro error se
@@ -158,6 +191,7 @@ export function startWorkerLoop(options: WorkerLoopOptions): WorkerLoop {
         }));
       }
     } finally {
+      stats.lastDurationMs = Math.max(0, performance.now() - started);
       stats.lastRunCompletedAt = new Date().toISOString();
     }
   };

@@ -1,5 +1,19 @@
 # Cuentas de Clientes — fase 1.5: cierre de seguridad y habilitación
 
+> Actualización contractual3D: [habilitación institucional por declaración OWNER](CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md)
+> complementa el origen firmado anterior sin cambiar claves ni sobres. Este documento
+> conserva su corte histórico. La admisión fiscal y la excepción expresamente
+> autorizada de devolución de fondos existentes se describen en el contrato3D;
+> no cambian fórmulas, asientos ni controles restantes. Estado actual: PROJECT_STATE.
+
+> Diagnóstico operativo actualizado (2026-10-24): [Configuración de Cuentas — UX y
+> proceso administrativo](CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md). El CLI y la API
+> interna importan documentos ya firmados; no constituyen un expediente completo
+> de solicitud/revisión/emisión. El almacén de confianza implementado está en
+> regulatory-trust.ts y permanece vacío en el release; no confundir el archivo
+> propuesto en secciones iniciales con un artefacto existente. Sin nueva emisión
+> ni cambios de claves o contratos.
+
 Estado: **IMPLEMENTADO Y VALIDADO EN LOCAL (migración 161), 2026-10-18.** Las
 secciones 1–3 conservan el diseño aprobado; la sección 11 describe lo que se
 construyó, las diferencias con el diseño y los procedimientos operativos. No cambia

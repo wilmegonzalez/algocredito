@@ -116,6 +116,8 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
     await expect(target).not.toHaveURL(/\/acceso(?:\?|$)/);
   }
   async function navigate(target: Page, label: RegExp) {
+    // The route can change before the application shell has finished mounting.
+    await expect(target.locator('.sidebar')).toBeAttached();
     const menu = target.getByRole('button', { name: 'Abrir menú', exact: true });
     if (await menu.isVisible() && !/mobile-open/.test(await target.locator('.sidebar').getAttribute('class') ?? '')) await menu.click();
     await openSidebarLink(target, label);
@@ -191,11 +193,12 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   // Configuración autorizada: solo ahorro a la vista está habilitado.
   await page.getByRole('tab', { name: /Configuración autorizada/ }).click();
   await expect(page.getByTestId('account-types')).toContainText('Habilitado');
-  await expect(page.getByTestId('account-types')).toContainText('Reservado');
-  await expect(page.getByTestId('class-signature').first()).toContainText('Firma verificada · clave e2e-harness');
+  await expect(page.getByTestId('account-types')).toContainText('No disponible');
+  await expect(page.getByTestId('account-types')).not.toContainText(/DEPOSIT_TAKING|CUSTOMER_BALANCE|INTERNAL_ONLY/);
+  await expect(page.getByTestId('class-signature').first()).toContainText('Documento verificado');
 
   // Producto.
-  await page.getByRole('tab', { name: /Productos/ }).click();
+  await page.getByRole('tab', { name: /^Productos(?:\s|$)/ }).click();
   await page.getByTestId('product-new').click();
   const product = page.getByRole('dialog', { name: 'Nuevo producto' });
   await product.getByTestId('product-code').fill(`AHO-${info.project.name.slice(0, 3).toUpperCase()}`);
@@ -211,7 +214,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   const created = page.waitForResponse(r => r.url().endsWith('/api/accounts/products') && r.request().method() === 'POST');
   await product.getByTestId('product-save').click();
   expect((await created).status()).toBe(201);
-  await expect(page.locator('app-accounts-page, main')).toContainText('Ahorro E2E');
+  await expect(page.locator('app-accounts-page')).toContainText('Ahorro E2E');
 
   // Solicitud de apertura por el propietario.
   await page.getByTestId('accounts-open').click();
@@ -589,7 +592,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await page.locator('a.back-link').click();
   await page.locator('#accounts-tab-configuration').click();
   const settingsForm = page.getByTestId('autodebit-settings');
-  await settingsForm.getByLabel('Habilitar débitos automáticos').check();
+  await settingsForm.getByLabel('Permitir cobros automáticos de cuotas').check();
   await settingsForm.locator('input[name="windowStart"]').fill('00:00');
   await settingsForm.locator('input[name="windowEnd"]').fill('23:59');
   await settingsForm.locator('input[name="reason"]').fill('Política sintética del harness');
@@ -597,7 +600,9 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await settingsForm.getByRole('button', { name: 'Guardar configuración' }).click();
   expect((await settingsSaved).status()).toBe(200);
   await navigate(page, /^Préstamos$/);
-  await page.locator(`a[href="/prestamos/${seed.loan.loanId}"]`).first().click();
+  await expect(page).toHaveURL(/\/prestamos$/);
+  await expect(page.getByRole('main').getByRole('heading', {name:'Préstamos',exact:true})).toBeVisible();
+  await page.getByRole('main').locator(`a[href="/prestamos/${seed.loan.loanId}"]:visible`).first().click();
   await expect(page).toHaveURL(new RegExp(`/prestamos/${seed.loan.loanId}$`));
   const autodebit = page.getByTestId('autodebit-mandates');
   await expect(autodebit).toBeVisible();
@@ -700,6 +705,59 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await expect(links).toContainText('•••5673');
   await expect(links).not.toContainText('00112345673');
   expect(await noOverflow(page), 'conflictos sin desbordamiento horizontal').toBe(true);
+
+  // 3B A: registration uses the real customer form; client review and account approval remain separate.
+  await ensureBudget(page, 90);
+  await navigate(page, /^Cuentas de clientes$/);
+  await page.getByTestId('accounts-open').click();
+  const presencial = page.getByRole('dialog', {name:'Solicitar apertura'});
+  await presencial.getByTestId('opening-new-client').click();
+  const customerForm = page.getByRole('dialog', {name:'Nuevo cliente'});
+  await customerForm.locator('[name="firstName"]').fill('María');
+  await customerForm.locator('[name="lastName"]').fill('Presencial');
+  await customerForm.locator('[name="documentType"]').selectOption('PASSPORT');
+  await customerForm.locator('[name="documentNumber"]').fill('B' + Date.now().toString());
+  await customerForm.locator('[name="issuingCountry"]').fill('DO');
+  await customerForm.locator('[name="phone"]').fill('8095550133');
+  await customerForm.locator('[name="email"]').fill('presencial@example.test');
+  const createdClient = page.waitForResponse(r => r.url().endsWith('/api/clients') && r.request().method()==='POST');
+  await customerForm.getByRole('button', {name:'Guardar cliente',exact:true}).click();
+  const createdResponse = await createdClient;
+  expect(createdResponse.status()).toBe(201);
+  const newClient = await createdResponse.json() as {id:string;approvalStatus:string};
+  if (newClient.approvalStatus !== 'APPROVED') {
+    await expect(presencial.getByTestId('opening-client-pending')).toContainText('No se ha reservado cupo');
+    await expect(presencial.getByTestId('opening-submit')).toBeDisabled();
+    await navigate(approverPage, /^Clientes$/);
+    await approverPage.getByPlaceholder('Buscar por nombre, documento o teléfono…').fill('María Presencial');
+    await approverPage.getByRole('button', {name:'Acciones de María Presencial',exact:true}).click();
+    await approverPage.getByRole('menuitem', {name:'Aprobar cliente',exact:true}).click();
+    const reviewedClient = approverPage.waitForResponse(r => r.url().endsWith(`/api/clients/${newClient.id}/review`));
+    await approverPage.getByRole('alertdialog').getByRole('button', {name:'Aprobar cliente',exact:true}).click();
+    expect((await reviewedClient).status()).toBe(200);
+    await presencial.getByRole('button', {name:'Comprobar aprobación'}).click();
+  }
+  await expect(presencial.getByTestId('opening-conditions')).toContainText('Requisitos comprobados');
+  await expect(presencial.getByTestId('opening-submit')).toBeEnabled();
+  await presencial.screenshot({path:info.outputPath('apertura-presencial.png')});
+  const sent = page.waitForResponse(r=>r.url().endsWith('/api/accounts') && r.request().method()==='POST');
+  await presencial.getByTestId('opening-submit').click();expect((await sent).status()).toBe(201);
+  await expect(page.getByTestId('account-balance')).toContainText('0.00 DOP');
+  await expect(page.getByTestId('account-approve')).toHaveCount(0);
+  const presencialUrl = page.url();
+  await navigate(approverPage, /^Cuentas de clientes$/);
+  await approverPage.getByRole('tab',{name:/Solicitudes/}).click();
+  await approverPage.getByTestId('requests-search').fill('María Presencial');
+  await expect(approverPage.getByTestId('requests-table')).toContainText('María Presencial');
+  await approverPage.getByTestId('requests-table').getByRole('link',{name:'María Presencial'}).click();
+  await approverPage.getByTestId('account-approve').click();
+  await confirmWithReason(approverPage,'Aprobar y activar','Revisión independiente de apertura presencial');
+  await expect(approverPage.getByTestId('account-status')).toContainText('Activa');
+  await reopenAccount(page,presencialUrl);
+  await expect(page.getByTestId('account-balance')).toContainText('0.00 DOP');
+  await expect(page.getByTestId('movements-empty')).toBeVisible();
+  await expect(page.getByTestId('account-opening-next')).toBeVisible();
+  await expect(page.getByTestId('deposit-new')).toBeVisible();
 
   await context.close();
   expect(monetary).toEqual([]);

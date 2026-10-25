@@ -66,7 +66,7 @@ export class AutoDebitAdminComponent implements OnInit {
   get windowValid() { return !!this.draft && this.draft.windowStart < this.draft.windowEnd; }
   save() {
     const draft = this.draft;
-    if (!draft || this.busy || !this.windowValid || draft.reason.trim().length < 3) return;
+    if (!this.canConfigure || !draft || this.busy || !this.windowValid || draft.reason.trim().length < 3) return;
     this.busy = true;
     this.api.saveAutoDebitSettings({ enabled: draft.enabled, windowStart: draft.windowStart, windowEnd: draft.windowEnd,
       retryIntervalMinutes: Number(draft.retryIntervalMinutes), maxAttempts: Number(draft.maxAttempts), weekendPolicy: draft.weekendPolicy,

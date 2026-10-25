@@ -258,7 +258,7 @@ export async function changeProductStatus(req: Request) {
 
 const accountColumns = `a.id, a.account_number AS "accountNumber", a.status, a.restriction, a.currency,
   a.product_id AS "productId", a.product_version_id AS "productVersionId", a.product_type AS "productType",
-  a.branch_id AS "branchId", b.name AS "branchName", a.requested_by AS "requestedBy", a.requested_at AS "requestedAt",
+  a.branch_id AS "branchId", b.name AS "branchName", a.requested_by AS "requestedBy", (SELECT name FROM users WHERE id=a.requested_by) AS "requestedByName", a.requested_at AS "requestedAt",
   a.request_reason AS "requestReason", a.decided_by AS "decidedBy", a.decided_at AS "decidedAt",
   a.decision_reason AS "decisionReason", a.activated_at AS "activatedAt", a.closed_by AS "closedBy",
   a.closed_at AS "closedAt", a.close_reason AS "closeReason", a.version, a.updated_at AS "updatedAt",
@@ -352,7 +352,9 @@ export async function listAccounts(req: Request) {
     if (filters.clientId) add('holder.client_id=?', filters.clientId);
     if (filters.search) {
       values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
-      where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length})`);
+      where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length}
+        OR v.name ILIKE $${values.length} OR p.code ILIKE $${values.length} OR b.name ILIKE $${values.length}
+        OR (SELECT name FROM users WHERE id=a.requested_by) ILIKE $${values.length})`);
     }
     const condition = where.join(' AND ');
     const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${accountJoins} WHERE ${condition}`, values);
@@ -473,10 +475,19 @@ async function assertHolderRequirements(client: PoolClient, tenantId: string, cl
   if (row.approval_status !== 'APPROVED' || row.is_archived || row.is_anonymized) {
     fail(422, 'ACCOUNT_HOLDER_NOT_ELIGIBLE', 'El titular debe ser un cliente aprobado y vigente.');
   }
-  if (version.requires_affiliation) {
+  const declarations = await client.query<{ present: boolean }>(
+    `SELECT to_regclass('public.account_type_declarations') IS NOT NULL AS present`);
+  const cooperative = declarations.rows[0]?.present && (await client.query<{ required: boolean }>(
+    `SELECT EXISTS(SELECT 1 FROM account_current_declaration_174($1,'DEPOSIT_TAKING')
+       WHERE action='ENABLED' AND institution_kind='COOPERATIVE') AS required`, [tenantId])).rows[0]?.required;
+  // La captación cooperativa exige un socio vigente, aunque el producto omita la casilla.
+  // Solo se evalúa al solicitar/aprobar: no cambia obligaciones de cuentas existentes.
+  if (cooperative || version.requires_affiliation) {
     const affiliation = await client.query(`SELECT 1 FROM party_affiliations WHERE tenant_id=$1 AND client_id=$2
-        AND affiliation_type=$3 AND status='ACTIVE'`, [tenantId, clientId, version.affiliation_type]);
-    if (!affiliation.rowCount) fail(422, 'ACCOUNT_AFFILIATION_REQUIRED', 'El producto exige una afiliación vigente del cliente.');
+        AND affiliation_type=$3 AND status='ACTIVE'`, [tenantId, clientId, cooperative ? 'MEMBER' : version.affiliation_type]);
+    if (!affiliation.rowCount) fail(422, 'ACCOUNT_AFFILIATION_REQUIRED', cooperative
+      ? 'La apertura en esta cooperativa requiere que el cliente sea socio vigente.'
+      : 'El producto exige una afiliación vigente del cliente.');
   }
   if (version.requires_identity_document) {
     const document = await client.query(`SELECT 1 FROM client_identity_documents WHERE tenant_id=$1 AND client_id=$2
@@ -496,6 +507,56 @@ async function assertHolderRequirements(client: PoolClient, tenantId: string, cl
         'El cliente necesita un perfil de cumplimiento revisado, vigente y con el nivel de debida diligencia que exige el producto.');
     }
   }
+}
+
+/** Read-only orientation; request and approval revalidate the canonical rules. No reservation or number. */
+export async function openingContext(req: Request) {
+  const auth = authOf(req);
+  const { clientId } = accountRequestSchema.pick({ clientId: true }).parse(req.query);
+  return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId);
+    const holder = await client.query<{ branchName: string }>(`SELECT b.name AS "branchName" FROM clients c
+      JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=c.servicing_branch_id
+      WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, clientId]);
+    if (!holder.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    const today = await tenantToday(client, auth.tenantId);
+    const products = await client.query<HolderVersion & { id: string; product_type: ProductType; max_accounts_per_client: number | null }>(
+      `SELECT p.id, p.product_type, v.requires_affiliation, v.affiliation_type, v.min_due_diligence_level,
+        v.requires_identity_document, v.max_accounts_per_client FROM account_products p
+        JOIN account_product_versions v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.version=p.current_version
+        WHERE p.tenant_id=$1 AND p.status='ACTIVE' ORDER BY p.code`, [auth.tenantId]);
+    const items: Array<{ productId: string; eligible: boolean; code: string | null; message: string | null }> = [];
+    const expected = new Set(['ACCOUNT_HOLDER_NOT_ELIGIBLE', 'ACCOUNT_AFFILIATION_REQUIRED',
+      'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED', 'ACCOUNT_COMPLIANCE_REQUIRED', 'ACCOUNT_LIMIT_PER_CLIENT']);
+    for (const product of products.rows) {
+      // Do not offer a product without the institution's current signed authorization.
+      try { await assertTypeOpenable(client, auth.tenantId, product.product_type); }
+      catch (error) {
+        const e = error as { code?: string };
+        if (['ACCOUNT_AUTHORIZATION_REQUIRED', 'ACCOUNT_PRODUCT_TYPE_UNAVAILABLE'].includes(e.code ?? '')) continue;
+        throw error;
+      }
+      try {
+        await assertHolderRequirements(client, auth.tenantId, clientId, product, today);
+        if (product.max_accounts_per_client !== null) {
+          const count = await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_accounts a
+            JOIN customer_account_parties h ON h.tenant_id=a.tenant_id AND h.account_id=a.id
+              AND h.role='PRIMARY_HOLDER' AND h.valid_until IS NULL
+            WHERE a.tenant_id=$1 AND a.product_id=$2 AND h.client_id=$3 AND a.status NOT IN ('REJECTED','CLOSED')`,
+          [auth.tenantId, product.id, clientId]);
+          if (count.rows[0]!.total >= product.max_accounts_per_client) {
+            fail(409, 'ACCOUNT_LIMIT_PER_CLIENT', 'El cliente alcanzó el número máximo de cuentas de este producto.');
+          }
+        }
+        items.push({ productId: product.id, eligible: true, code: null, message: null });
+      } catch (error) {
+        const e = error as { code?: string; message?: string };
+        if (!e.code || !expected.has(e.code)) throw error;
+        items.push({ productId: product.id, eligible: false, code: e.code, message: e.message! });
+      }
+    }
+    return { clientId, branchName: holder.rows[0].branchName, items, capacity: await accountCapacity(client, auth.tenantId) };
+  });
 }
 
 export async function requestAccount(req: Request) {

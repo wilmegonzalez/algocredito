@@ -15,3 +15,5 @@ verify.sh
 verify-backup-access.sh
 production-readiness.sh
 verify-installation.sh
+
+database-role-separation.sh

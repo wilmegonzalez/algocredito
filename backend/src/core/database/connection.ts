@@ -5,6 +5,8 @@ import { currentBranchContext } from './branch-request-context.js';
 import { currentRequestContext } from '../http/request-context.js';
 import { recordSlowTransaction } from '../http/metrics.js';
 import { currentWorkerContext } from '../../shared/worker-context.js';
+import { FairDatabaseAdmission } from './admission.js';
+import { databaseTimings, observeDatabaseDuration } from './timing.js';
 
 const { Pool } = pg;
 
@@ -47,6 +49,13 @@ export const pool = new Pool({
     : undefined
 });
 
+const admissionMax = Math.min(config.DB_POOL_MAX, config.DB_ADMISSION_MAX_ACTIVE ?? config.DB_POOL_MAX);
+const admission = new FairDatabaseAdmission({
+  active: admissionMax, perTenant: Math.min(admissionMax, config.DB_ADMISSION_MAX_PER_TENANT),
+  queued: config.DB_ADMISSION_MAX_QUEUED, queuedPerTenant: config.DB_ADMISSION_MAX_QUEUED_PER_TENANT,
+  waitMs: config.DB_ADMISSION_WAIT_MS
+});
+
 /**
  * Un cliente ocioso puede fallar sin que nadie lo esté usando: PostgreSQL se
  * reinicia, un failover corta la conexión, un cortafuegos la cierra por
@@ -61,6 +70,9 @@ export const pool = new Pool({
  */
 let idleClientFailures = 0;
 let lastIdleClientFailureAt: string | null = null;
+let peakWaitingRequests = 0;
+let peakConnections = 0;
+pool.on('acquire', () => { peakConnections = Math.max(peakConnections, pool.totalCount); });
 
 pool.on('error', (error: Error) => {
   idleClientFailures += 1;
@@ -77,13 +89,21 @@ export function databaseConnectionHealth(): {
   totalConnections: number;
   idleConnections: number;
   waitingRequests: number;
+  peakWaitingRequests: number;
+  peakConnections: number;
+  admission: ReturnType<FairDatabaseAdmission['snapshot']> & { enabled: boolean };
+  timings: ReturnType<typeof databaseTimings>;
 } {
   return {
     idleClientFailures,
     lastIdleClientFailureAt,
     totalConnections: pool.totalCount,
     idleConnections: pool.idleCount,
-    waitingRequests: pool.waitingCount
+    waitingRequests: pool.waitingCount,
+    peakWaitingRequests,
+    peakConnections,
+    admission: { enabled: config.DB_ADMISSION_ENABLED, ...admission.snapshot() },
+    timings: databaseTimings()
   };
 }
 
@@ -126,8 +146,23 @@ export function isDatabaseUnavailable(error: unknown): boolean {
  *
  * Todo préstamo directo del pool pasa por aquí; `withTenant` también.
  */
-export async function acquireClient(): Promise<pg.PoolClient> {
-  const client = await pool.connect();
+export async function acquireClient(tenantId?: string): Promise<pg.PoolClient> {
+  // Tenant comes only from the server's withTenant/worker context, never a header.
+  const lease = config.DB_ADMISSION_ENABLED
+    ? await admission.acquire(tenantId ?? currentWorkerContext()?.tenantId ?? '__system__', currentRequestContext()?.abortSignal)
+    : null;
+  const started = performance.now();
+  let client: pg.PoolClient;
+  try {
+    const pending = pool.connect();
+    peakWaitingRequests = Math.max(peakWaitingRequests, pool.waitingCount);
+    client = await pending;
+    observeDatabaseDuration('poolAcquire', performance.now() - started);
+  } catch (error) {
+    observeDatabaseDuration('poolAcquire', performance.now() - started, true);
+    lease?.release();
+    throw error;
+  }
   let failure: Error | undefined;
   const onError = (error: Error) => {
     failure = error;
@@ -136,7 +171,7 @@ export async function acquireClient(): Promise<pg.PoolClient> {
   const release = client.release.bind(client);
   client.release = (error?: Error | boolean) => {
     client.removeListener('error', onError);
-    release(error || failure);
+    try { release(error || failure); } finally { lease?.release(); }
   };
   return client;
 }
@@ -148,12 +183,15 @@ export async function withTenant<T>(
 ): Promise<T> {
   assertTenantMatchesDeployment(config.DEPLOYMENT, tenantId);
   const requested = performance.now();
-  const client = await acquireClient();
+  const client = await acquireClient(tenantId);
   const connectWaitMs = performance.now() - requested;
+  const transactionStarted = performance.now();
+  let failed = false;
   let broken: Error | undefined;
   try {
     return await runTenantTransaction(client, tenantId, work, connectWaitMs, options);
   } catch (error) {
+    failed = true;
     // Si la conexión se rompió, el cliente no puede reutilizarse: se
     // devuelve al pool marcado para que lo destruya en vez de entregárselo
     // a la siguiente petición con una transacción a medias.
@@ -162,6 +200,7 @@ export async function withTenant<T>(
     }
     throw error;
   } finally {
+    observeDatabaseDuration('transaction', performance.now() - transactionStarted, failed);
     client.release(broken);
   }
 }
@@ -213,7 +252,9 @@ export async function runTenantTransaction<T>(
           try {
             return await (client.query as (...a: unknown[]) => Promise<unknown>).apply(client, args);
           } finally {
-            timing.sqlMs += performance.now() - at;
+            const elapsed = performance.now() - at;
+            timing.sqlMs += elapsed;
+            observeDatabaseDuration('sql', elapsed);
           }
         }
       }

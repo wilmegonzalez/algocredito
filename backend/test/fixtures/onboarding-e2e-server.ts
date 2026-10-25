@@ -1,7 +1,7 @@
 /** Real app/auth/RLS against the disposable onboarding cluster. No provider calls. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
@@ -25,6 +25,7 @@ const ui = createServer();
 await new Promise<void>(done => ui.listen(0, '127.0.0.1', done));
 const uiOrigin = `http://127.0.0.1:${(ui.address() as AddressInfo).port}`;
 Object.assign(process.env, {
+  FILE_STORAGE_ROOT: resolve(work, 'private-files'),
   WEB_URL: uiOrigin, PUBLIC_API_URL: `${uiOrigin}/api`, COOKIE_SECURE: 'false',
   BILLING_PROVIDER: 'NONE', SUBSCRIPTION_BILLING_AUTHORITY: 'ALGOBACK',
   ALGOBACK_BILLING_API_BASE_URL: 'https://never-contact.invalid',
@@ -43,7 +44,8 @@ if (process.env.ACCOUNTS_UI_E2E === '1') {
   const { testSigner, trustFor } = await import('../helpers/regulatory-signing.js');
   accountsSigner = testSigner('e2e-harness');
   const trustFile = resolve(work, 'regulatory-trust.json');
-  writeFileSync(trustFile, JSON.stringify(trustFor([{ signer: accountsSigner }])), { mode: 0o600 });
+  if (process.env.CAPACITY_REUSE_FIXTURES !== '1')
+    writeFileSync(trustFile, JSON.stringify(trustFor([{ signer: accountsSigner }])), { mode: 0o600 });
   process.env.REGULATORY_TRUST_FILE = trustFile;
 }
 const { createApp } = await import('../../src/app.js');
@@ -56,13 +58,22 @@ const accounts: Record<string, {
   tenantId: string;
   username: string;
   password: string;
+  capacity?: { productId: string; note100Id: string };
   cash158?: Awaited<ReturnType<typeof import('./cash158-e2e-seed.js').seedCash158Ui>>;
   accounts160?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUi>> & {
     loan?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUiLoan>>;
     integration?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsIntegrationUi>>;
   };
 }> = {};
-for(const project of ['desktop', 'tablet', 'mobile']) {
+const capacityTenants = Number(process.env.CAPACITY_FIXTURE_TENANTS ?? 0);
+assert.ok(Number.isInteger(capacityTenants) && capacityTenants >= 0 && capacityTenants <= 20);
+const capacityClients = Number(process.env.CAPACITY_CLIENTS_PER_TENANT ?? 250);
+assert.ok(Number.isInteger(capacityClients) && capacityClients >= 0 && capacityClients <= 1000);
+if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
+  assert.ok(capacityTenants > 0);
+  Object.assign(accounts, JSON.parse(readFileSync(resolve(work, 'capacity-fixtures.json'), 'utf8')));
+} else for(const project of capacityTenants
+  ? Array.from({ length: capacityTenants }, (_, i) => `tenant-${i}`) : ['desktop', 'tablet', 'mobile']) {
   const tenantId = randomUUID(), ownerId = randomUUID();
   const username = `onboarding-${randomUUID().slice(0, 8)}`;
   const password = `Onboarding-${randomUUID()}`;
@@ -98,11 +109,26 @@ for(const project of ['desktop', 'tablet', 'mobile']) {
     // 2H: validación integral de la interfaz, con su propia semilla (solo en ese harness).
     if (process.env.ACCOUNTS_INTEGRATION_UI_E2E === '1') {
       const { seedAccountsIntegrationUi } = await import('./accounts-e2e-seed.js');
-      accounts160 = { ...accounts160, integration: await seedAccountsIntegrationUi(tenantId, ownerId, accounts160) };
+      accounts160 = { ...accounts160, integration: await seedAccountsIntegrationUi(tenantId, ownerId, accounts160,
+        { deferInterestWorker: process.env.ACCOUNTS_RECOVERY_FIXTURE === '1' && project === 'desktop' }) };
     }
   }
-  accounts[project] = { tenantId, username, password, ...(cash158 ? { cash158 } : {}), ...(accounts160 ? { accounts160 } : {}) };
+  const capacity = capacityTenants && accounts160?.integration
+    ? await withTenant(tenantId, async sql => (await sql.query<{ productId: string; note100Id: string }>(
+      `SELECT product_id AS "productId", (SELECT id FROM currency_denominations WHERE currency='DOP' AND face_value=100) AS "note100Id"
+       FROM customer_accounts WHERE tenant_id=$1 AND id=$2`, [tenantId, accounts160!.integration!.accountId])).rows[0]!)
+    : undefined;
+  if (capacityTenants && capacityClients) await withTenant(tenantId, async sql => {
+    await sql.query(`INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,reviewed_by,reviewed_at,
+        approval_status,status,policy_version_id,policy_snapshot,origin_branch_id,servicing_branch_id)
+      SELECT gen_random_uuid(),o.id,'Cliente','Sintético '||g.n,'8095550100',$2,$2,now(),
+        'APPROVED','ACTIVE',o.current_policy_version_id,'{}',b.id,b.id
+      FROM organizations o JOIN branches b ON b.tenant_id=o.id AND b.is_main
+      CROSS JOIN generate_series(1,$3::int) g(n) WHERE o.id=$1`, [tenantId, ownerId, capacityClients]);
+  });
+  accounts[project] = { tenantId, username, password, ...(capacity ? { capacity } : {}), ...(cash158 ? { cash158 } : {}), ...(accounts160 ? { accounts160 } : {}) };
 }
+if (capacityTenants) writeFileSync(resolve(work, 'capacity-fixtures.json'), JSON.stringify(accounts), { mode: 0o600 });
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
 const dist = resolve('../frontend/dist/algocredito-frontend');

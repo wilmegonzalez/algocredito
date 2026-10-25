@@ -1,0 +1,11 @@
+[Unit]
+Description={{ app_display_name }} supervision every minute
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit={{ app_slug }}-supervision.service
+
+[Install]
+WantedBy=timers.target

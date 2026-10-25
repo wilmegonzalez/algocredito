@@ -5,6 +5,7 @@ import {
   currentWorkerContext,
   requestWorkerShutdown,
   resetWorkerShutdownForTests,
+  reportWorkerIssue,
   startWorkerLoop,
   workerLoopsHealth
 } from '../src/shared/worker-lifecycle.js';
@@ -49,6 +50,31 @@ test('dos pasadas nunca se solapan aunque una dure más que el intervalo', async
   assert.ok(runs >= 2, `se esperaban al menos dos pasadas, hubo ${runs}`);
 });
 
+test('3C: handled tenant failures remain visible without stopping other tenants', async () => {
+  resetWorkerShutdownForTests();
+  const loop = startWorkerLoop({
+    name: 'partial-3c', intervalMs: 60000, immediate: false,
+    run: async () => {
+      reportWorkerIssue(Object.assign(new Error('private SQL row'), { code: '40P01' }));
+      await sleep(1); // La pasada continúa, sin cambiar la ejecución financiera.
+    }
+  });
+  const healthy = startWorkerLoop({
+    name: 'healthy-3c', intervalMs: 60000, immediate: false, run: async () => { await sleep(2); }
+  });
+  try {
+    await Promise.all([loop.runNow(), healthy.runNow()]);
+    assert.equal(loop.health().issues, 1);
+    assert.equal(loop.health().lastIssueCode, '40P01');
+    assert.equal(loop.health().lastSuccessfulRunAt, null);
+    assert.ok(loop.health().lastRunCompletedAt);
+    assert.equal(healthy.health().issues, 0);
+    assert.ok(healthy.health().lastSuccessfulRunAt);
+  } finally {
+    await Promise.all([loop.stop(), healthy.stop()]);
+  }
+});
+
 test('un fallo de la pasada queda capturado y no llega al proceso', async () => {
   resetWorkerShutdownForTests();
   const restore = silence();
@@ -65,7 +91,9 @@ test('un fallo de la pasada queda capturado y no llega al proceso', async () => 
     const health = loop.health();
     await loop.stop();
     assert.ok(health.failures >= 1);
-    assert.equal(health.lastFailure, 'column x does not exist');
+    assert.equal(health.lastFailure, 'WORKER_RUN_FAILED');
+    assert.equal(health.lastSuccessfulRunAt, null);
+    assert.ok(health.lastDurationMs !== null);
     // Un error que no es de disponibilidad no frena el ritmo.
     assert.ok(health.nextRunInMs === null || health.nextRunInMs <= 5);
     await sleep(10);
@@ -180,4 +208,35 @@ test('la pasada corre con el nombre del trabajo en su contexto', async () => {
   await loop.runNow();
   await loop.stop();
   assert.equal(seen, 'test-context');
+});
+
+test('3C: telemetry never stores SQL values or credentials and distinguishes successful runs', async () => {
+  resetWorkerShutdownForTests();
+  const original = console.error;
+  const logs: unknown[][] = [];
+  let fail = true;
+  console.error = (...values: unknown[]) => { logs.push(values); };
+  const loop = startWorkerLoop({
+    name: 'privacy-3c', intervalMs: 60000, immediate: false,
+    run: async () => {
+      if (fail) throw Object.assign(new Error('customer@example.test password=private SQL values'), { code: '40P01' });
+    }
+  });
+  try {
+    await loop.runNow();
+    const state = loop.health();
+    assert.equal(state.lastFailure, '40P01');
+    assert.equal(state.lastSuccessfulRunAt, null);
+    assert.ok(state.lastDurationMs !== null);
+    assert.ok(!JSON.stringify(logs).includes('customer@example.test'));
+    assert.ok(!JSON.stringify(logs).includes('password='));
+    fail = false;
+    await loop.runNow();
+    assert.ok(loop.health().lastSuccessfulRunAt);
+    assert.equal(loop.health().consecutiveFailures, 0);
+    assert.equal(loop.health().lastFailure, '40P01'); // Conserva el incidente anterior.
+  } finally {
+    await loop.stop();
+    console.error = original;
+  }
 });

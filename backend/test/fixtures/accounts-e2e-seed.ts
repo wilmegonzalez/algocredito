@@ -59,7 +59,7 @@ export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId:
   await sql.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Aprobadora de cuentas',$2,$3,$4)`,
     [approverId, approver.username, `${approverId}@example.test`, await bcrypt.hash(approver.password, 10)]);
   await sql.query(`INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES($1,$2,'ACCOUNTS_APPROVER','Aprobación de cuentas',
-    ARRAY['dashboard.view','clients.view','accounts.view','accounts.approve','accounts.reversals.approve','accounts.deposits.approve','accounts.transfers.approve','accounts.autodebit.approve']::text[])`, [roleId, tenantId]);
+    ARRAY['dashboard.view','clients.view','clients.approve','accounts.view','accounts.approve','accounts.reversals.approve','accounts.deposits.approve','accounts.transfers.approve','accounts.autodebit.approve']::text[])`, [roleId, tenantId]);
   await sql.query(`INSERT INTO memberships(tenant_id,user_id,role,role_id) VALUES($1,$2,'CUSTOM',$3)`, [tenantId, approverId, roleId]);
   // Coincidencia objetiva: la ficha laboral del aprobador comparte cédula con otro cliente.
   await sql.query(`INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,reviewed_by,reviewed_at,approval_status,status,
@@ -157,7 +157,7 @@ export async function seedAccountsUiLoan(tenantId: string, ownerId: string, clie
  * sin cuenta con su préstamo y un usuario sin permisos de Cuentas. La UI hace el resto.
  */
 export async function seedAccountsIntegrationUi(tenantId: string, ownerId: string,
-  seed: { clientId: string; approver: { username: string; password: string } }) {
+  seed: { clientId: string; approver: { username: string; password: string } }, options: { deferInterestWorker?: boolean } = {}) {
   const accounts = await import('../../src/modules/accounts/accounts.service.js');
   const deposits = await import('../../src/modules/accounts/account-deposit.service.js');
   const identity = await import('../../src/modules/identity/identity.service.js');
@@ -245,7 +245,7 @@ export async function seedAccountsIntegrationUi(tenantId: string, ownerId: strin
   const pass = await runAutoDebits({ tenantId });
   if (pass.failed < 1) throw new Error(`La semilla 2H-03 esperaba un débito fallido: ${JSON.stringify(pass)}`);
   const interest = await seedAccountsInterestUi(tenantId, ownerId, { branchId: context.main.id, approverId: context.approverId,
-    request, run, note });
+    request, run, note }, options.deferInterestWorker);
   return { accountId: active.id, accountNumber: active.accountNumber, plainClientName: 'Carla Sincuenta', plainLoan, mandateLoan,
     viewer: context.viewer, alertLoan, alertAccount: { id: alertAccount.id, accountNumber: alertAccount.accountNumber }, interest };
 }
@@ -263,7 +263,7 @@ async function seedAccountsInterestUi(tenantId: string, ownerId: string, seed: {
   request: (userId: string, body: unknown, params?: Record<string, string>) => Request;
   run: <T>(work: () => Promise<T>) => Promise<T>;
   note: (face: string, quantity: number) => { denominationId: string; quantity: number };
-}) {
+}, deferWorker = false) {
   const adminUrl = process.env.ACCOUNTS_E2E_ADMIN_DATABASE_URL;
   if (process.env.APP_TEST_DISPOSABLE_DATABASE !== '1' || !adminUrl || new URL(adminUrl).hostname !== '127.0.0.1') {
     throw new Error('La historia de intereses solo se prepara en el harness desechable.');
@@ -333,8 +333,8 @@ async function seedAccountsInterestUi(tenantId: string, ownerId: string, seed: {
     for (const table of tables) await admin.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
     await admin.query('COMMIT');
   } catch (error) { await admin.query('ROLLBACK'); throw error; } finally { await admin.end(); }
-  const pass = await runInterest({ tenantId });
-  if (pass.postings < 2) throw new Error(`La semilla 3A esperaba dos acreditaciones: ${JSON.stringify(pass)}`);
+  const pass = deferWorker ? null : await runInterest({ tenantId });
+  if (pass && pass.postings < 2) throw new Error(`La semilla 3A esperaba dos acreditaciones: ${JSON.stringify(pass)}`);
   const postings = await withTenant(tenantId, async sql => (await sql.query<{ voucher: string; amount: string }>(
     `SELECT voucher_number AS voucher, amount::text AS amount FROM customer_account_interest_postings
       WHERE tenant_id=$1 AND account_id=$2 AND status='CREDITED' ORDER BY period_start`, [tenantId, account.id])).rows);

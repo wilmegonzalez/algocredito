@@ -1,0 +1,352 @@
+{
+  "phase": "3C.2",
+  "recordedAt": "2026-10-24T21:49:03.063192+00:00",
+  "productVersion": "1.4.6",
+  "gitHead": "5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617",
+  "workingTree": "DIRTY existing work preserved; no commit or release publication",
+  "expectedSchema": 173,
+  "testSchema": 173,
+  "persistentSchema": {
+    "lastObserved": 173,
+    "mutated": false
+  },
+  "productionSchema": "NOT QUERIED",
+  "baselineSha256": "1d3ef422dfb82725cc16fff7553a0bed41e20bbb5cfccd68a865d8111fd6230d",
+  "persistentBackend": {
+    "status": "PAUSED_BY_THIS_PHASE",
+    "reason": "Specific preexisting local watcher stopped before server edits; do not restart financial workers against persistent data without authorization",
+    "readinessBeforePause": "HTTP200 173/173"
+  },
+  "isolatedBackend": {
+    "readiness": "HTTP200 173/173",
+    "actualWorkerSignal": "PASS four canonical loops",
+    "stoppedAfterTest": true
+  },
+  "migrationChanges": {
+    "newMigrations": 0,
+    "persistentApplied": 0,
+    "rolesPersistentChanged": false,
+    "connectionsOrEnvPersistentChanged": false,
+    "historicalSqlChanged": false
+  },
+  "results": [
+    {
+      "name": "postgresql_financial_e2e",
+      "status": "PASS",
+      "pass": 1361,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/postgres-complete.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/postgres-final.log",
+      "logSha256": "3663d4f9aef8a581b6610a484fc0ae5a623cc790d454f0486d9e60b6c4b9ffe6"
+    },
+    {
+      "name": "backend",
+      "status": "PASS",
+      "pass": 1099,
+      "fail": 0,
+      "skip": 215,
+      "command": "cd backend && npm run test:build",
+      "privateLog": "/tmp/algocredito-phase3c2/backend-final.log",
+      "logSha256": "4c1b140e2d4b91f1d409a78fc0d88bf23ae6940c5b486d224b55379bbeae1cc5"
+    },
+    {
+      "name": "architecture",
+      "status": "PASS",
+      "pass": 5,
+      "fail": 0,
+      "skip": 0,
+      "command": "cd backend && npm run test:architecture",
+      "privateLog": "/tmp/algocredito-phase3c2/architecture.log",
+      "logSha256": "875c394efa0d0ed3e5010a411fe09d496abf560bacef9a4ea4a695bbac0b9cd2"
+    },
+    {
+      "name": "private_snapshot",
+      "status": "PASS",
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "command": "node --import tsx --test test/operational-snapshot.test.ts",
+      "privateLog": "/tmp/algocredito-phase3c2/snapshot.log",
+      "logSha256": "38350aab322e05487efb609ceafd353ff0cb073b2930d1452fc5a98eb49a37ea"
+    },
+    {
+      "name": "independent_probe",
+      "status": "PASS",
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "command": "python3 deployment/tests/accounts-readiness-probe.test.py",
+      "privateLog": "/tmp/algocredito-phase3c2/probe.log",
+      "logSha256": "e64c39eb84297ad5826704736ab9a3477f92fa631de1d2cce86a8fd13ac2f6ac"
+    },
+    {
+      "name": "supervision_render",
+      "status": "PASS",
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "command": "existing Jinja Python deployment/tests/accounts-supervision-config.test.py",
+      "privateLog": "/tmp/algocredito-phase3c2/supervision-render.log",
+      "logSha256": "edb4e2159c923ea45a32656078835cdf531c3d7b414c670dd786978875cb0678"
+    },
+    {
+      "name": "admission_default_false",
+      "status": "PASS",
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "command": "existing Jinja Python deployment/tests/database-admission-config.test.py",
+      "privateLog": "/tmp/algocredito-phase3c2/admission-config.log",
+      "logSha256": "7d59a8fbca92ef540f42b6883247c3844892d23f501b6cf2621d0e535813fb81"
+    },
+    {
+      "name": "role_separation",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/role-separation-local.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/roles-final.log",
+      "logSha256": "61ac43d3d395be9a08df6fa5f1f2a78c262612374dcccd0df55fb311522cfcf7"
+    },
+    {
+      "name": "runtime_security",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/accounts-hardening-local.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/hardening-final.log",
+      "logSha256": "4afe350df0118572c80342081d6fc60dab44422379b2741abf01a7f2e2f0e19a"
+    },
+    {
+      "name": "monetary_recovery",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/accounts-recovery-local.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/recovery-final.log",
+      "logSha256": "6256e9f40ad6bd8d36177d7f0fe4fbb1c25ca96723d976a468e861a9e587086b"
+    },
+    {
+      "name": "baseline_compatibility",
+      "status": "PASS",
+      "pass": 33,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/baseline-compatibility.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/compatibility.log",
+      "logSha256": "b1d156ca04a144656be7d4b336cb09cf7ce86f070e050322cda2e29f8c8877e4"
+    },
+    {
+      "name": "migration_matrix_fresh_install",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/migration-matrix.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/matrix.log",
+      "logSha256": "892aa48a16498b85abdb7c9b43c71732f951b3f6955afedb78dee9d41615902a"
+    },
+    {
+      "name": "official_restore_seal",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/backup-restore-runtime.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/backup-seal.log",
+      "logSha256": "b2e6cef4b18627f372107b7dfc36f58cea71c98358ee9189ffbc303594e40a02"
+    },
+    {
+      "name": "deployment_contracts",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/deployment-contract.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/contracts-final.log",
+      "logSha256": "a3e17ed040e6581e54c6a5ed55f526c420ba7fe745efade1835dc2cf83a741d9"
+    },
+    {
+      "name": "production_gate_contract",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "bash deployment/tests/production-readiness-contract.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/readiness-contract.log",
+      "logSha256": "c6cdc5ceeaa20753a5048fafd35b6eed16a4013e690de6025ac9fe6aed140d0f"
+    },
+    {
+      "name": "nginx_render",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "PYTHON=existing-Jinja-Python bash deployment/tests/nginx-render.test.sh",
+      "privateLog": "/tmp/algocredito-phase3c2/nginx.log",
+      "logSha256": "50402ef95f2efec248f00f3f7a3203280b46fa46943abda0c1bd844feeecbba1"
+    },
+    {
+      "name": "build_typecheck",
+      "status": "PASS",
+      "pass": null,
+      "fail": 0,
+      "skip": 0,
+      "command": "cd backend && npm run build",
+      "privateLog": "/tmp/algocredito-phase3c2/build-final.log",
+      "logSha256": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799"
+    },
+    {
+      "name": "diff_check",
+      "status": "PASS",
+      "command": "git diff --check"
+    }
+  ],
+  "fail": [],
+  "skip": [
+    {
+      "name": "backend_postgres_gated_cases",
+      "count": 215,
+      "reason": "Build-only backend run without test DB; canonical full PostgreSQL separately PASS1361/0SKIP"
+    }
+  ],
+  "notRun": [
+    {
+      "name": "frontend_verify_Chromium_WebKit",
+      "reason": "No production UI/HTTP contract changes in this phase; existing fixture defaults preserved"
+    },
+    {
+      "name": "native_Debian_systemd_activation",
+      "reason": "macOS host; unit render/contracts and actual independent-process/API failure tests executed, native installation not applied"
+    },
+    {
+      "name": "production_gate_on_real_host",
+      "reason": "No production access/deploy authorized"
+    },
+    {
+      "name": "persistent_role_and_connection_changes",
+      "reason": "Explicitly forbidden in this phase"
+    },
+    {
+      "name": "remote_alert_delivery_and_host_outage",
+      "reason": "Receiver/independent machine not configured; journal/unit failure prepared and tested locally"
+    },
+    {
+      "name": "mass_load_50000",
+      "reason": "Not required by3C.2; production capacity remains uncertified"
+    }
+  ],
+  "recovery": {
+    "sourceClusters": "two disposable loopback PG17 clusters",
+    "rolesPrecreated": true,
+    "allPublicTablesIdentical": 270,
+    "allSequenceValuesAndIsCalledIdentical": true,
+    "privateArchiveByteEqual": true,
+    "canonicalReconciliation": "PASS before/after/twice",
+    "pendingDebitSucceededExactlyOnce": 1,
+    "deferredInterestPostingsExactlyOnce": 2,
+    "secondPassAdditionalDebits": 0,
+    "secondPassAdditionalAccrualsOrCredits": 0,
+    "timeoutReplayDuplicatedFinancialFacts": false,
+    "actualApiAndWorkersRestarted": true
+  },
+  "implemented": [
+    "scoped transactional role separation without role creation/attribute changes",
+    "canonical runtime/backup/regulatory ACL hardening",
+    "private read-only operational signal",
+    "independent probe and root systemd timer templates",
+    "Ansible and official production gate integration",
+    "monetary recovery harness and deployment/recovery runbooks"
+  ],
+  "preparedNotApplied": [
+    "persistent/production role separation and credentials",
+    "systemd units and operational receiver on real server",
+    "host capacity/admission tuning"
+  ],
+  "pendingAuthorization": [
+    "real target role/connection changes",
+    "controlled production deployment",
+    "independent regulatory workflow3D"
+  ],
+  "risks": [
+    "native host smoke/alert reception still required",
+    "no complete-host coverage from same-host timer alone",
+    "off-host backup and incident RPO/RTO must be assigned",
+    "institutional signed regulatory/fiscal prerequisites not granted by commercial plan",
+    "pg8 same-client concurrent-query deprecation observed; no financial rules refactored",
+    "horizontal fleet/50000 capacity not certified"
+  ],
+  "verdict": {
+    "localPreparation": "GO",
+    "productionActivation": "NO-GO until target-specific security/monitoring/recovery and institutional prerequisites are completed; no50000 requirement"
+  },
+  "phaseFiles": [
+    "backend/src/core/config/environment.ts",
+    "backend/src/server.ts",
+    "backend/src/operations/accounts-operational-snapshot.ts",
+    "backend/.env.example",
+    "backend/test/operational-snapshot.test.ts",
+    "backend/test/fixtures/accounts-e2e-seed.ts",
+    "backend/test/fixtures/onboarding-e2e-server.ts",
+    "backend/test/fixtures/accounts-recovery.ts",
+    "deployment/ansible/roles/algocredito/tasks/main.yml",
+    "deployment/env/app.env.j2",
+    "deployment/scripts/database-role-separation.sh",
+    "deployment/scripts/lib/role-separation.sql",
+    "deployment/scripts/lib/runtime-privileges.sql",
+    "deployment/scripts/lib/accounts-readiness-probe.py",
+    "deployment/scripts/production-readiness.sh",
+    "deployment/scripts/installed-scripts.list",
+    "deployment/systemd/app-supervision.service.j2",
+    "deployment/systemd/app-supervision.timer.j2",
+    "deployment/tools/accounts-readiness-probe.py",
+    "deployment/tests/accounts-readiness-probe.test.py",
+    "deployment/tests/accounts-supervision-config.test.py",
+    "deployment/tests/role-separation-local.test.sh",
+    "deployment/tests/accounts-recovery-local.test.sh",
+    "deployment/tests/accounts-hardening-local.test.sh",
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md",
+    "docs/PROJECT_STATE.md",
+    "docs/ARCHITECTURE.md",
+    "docs/TESTING.md",
+    "docs/DECISIONS.md",
+    "docs/INVARIANTS.md",
+    "docs/FINANCIAL_CORE_SCOPE.json"
+  ],
+  "sourceSha256": {
+    "backend/src/core/config/environment.ts": "8478b5992ba0641df75d4b7b37f1fe0b09b32965a4779987a6adece17e79c647",
+    "backend/src/server.ts": "d1662dd9ee8dbac2a17c4ede3f1c9ac8a2f8b2822bf8405640be03918272d948",
+    "backend/src/operations/accounts-operational-snapshot.ts": "c9370f1015a1a04cc63b5daaaec385031ef01b6c53a60eb4d5336ebf759901bf",
+    "backend/.env.example": "9d2d203c57cf48ef84fde440ed8085ebfb54c5b7f645ace456559fa7cefd223e",
+    "backend/test/operational-snapshot.test.ts": "2667bb5d1779804af098cf57cf669352c2c5b46a7ad22e264ccb8c9b396d3b7b",
+    "backend/test/fixtures/accounts-e2e-seed.ts": "f9dd96cbd6e54e417c22650aa706d89e267c937cd5e87ec33e0c61eb2e56d7f3",
+    "backend/test/fixtures/onboarding-e2e-server.ts": "b8d5646911ab808016bea2692578e077f1a67c390f6f301f9a6ee785d8215f1b",
+    "backend/test/fixtures/accounts-recovery.ts": "3e7b687f267acc3b8cb88a9c16e04e6f52b951a46944a6d14f122d3f87cf57ba",
+    "deployment/ansible/roles/algocredito/tasks/main.yml": "4040d5f0dfb875e9f5868fd57e72304c5b8aaacf04488a1e33e89da30df11ad1",
+    "deployment/env/app.env.j2": "4fdf7ca757b7aa08d80e192f1512c1096fc5794fb8cf2bb661acecb5e41d1a50",
+    "deployment/scripts/database-role-separation.sh": "0d5791a39398feba8b9d4cb64e743910e61a38bece3eb204ca90d359c418c2a0",
+    "deployment/scripts/lib/role-separation.sql": "bd171fa9f52088a29a39c5517a23b6d2ee2b9bfd1aa5e441792ee5bf41f2bb43",
+    "deployment/scripts/lib/runtime-privileges.sql": "e88203e7da82f29a2fb95c07f75380a889f576de4735cfee3c8600ae3cf9b491",
+    "deployment/scripts/lib/accounts-readiness-probe.py": "1dd7b414823fd26963fa2616ae3a6275d77e1d558b593cae6b44e277b189ec9e",
+    "deployment/scripts/production-readiness.sh": "82e17120f1d1ac3c2e825708b13eba8a375724b7764a2848d3c7ff40454f53b5",
+    "deployment/scripts/installed-scripts.list": "b6e479a011c65fc455f34d95f499d1c0ca81ead88e4301763e9b9989e08c339f",
+    "deployment/systemd/app-supervision.service.j2": "46bb83342ec58ff9b08ae68e1c1936f7a9d59622de84b85034d70da47c773985",
+    "deployment/systemd/app-supervision.timer.j2": "9ef1fa7fe3c75b1d1f05636b2867b60d6507bdc7887a47858af363f6e8f7a495",
+    "deployment/tools/accounts-readiness-probe.py": "3c767e1b05f924b5fb53aac61a839374183a6a14380f3b3da76f01e77bbbfc4d",
+    "deployment/tests/accounts-readiness-probe.test.py": "458bbe95fdcfc116bf74a9315a8aa219b6ad4f71ee16da748cba663314fb0048",
+    "deployment/tests/accounts-supervision-config.test.py": "ac5d2b9d86c1338a99d1d1358133222d180b2d0b39b860187dbe2ce37d7773df",
+    "deployment/tests/role-separation-local.test.sh": "358608f1b24904a33ea80a9604183ee72c1367b4415770af14a3d4bb9997c184",
+    "deployment/tests/accounts-recovery-local.test.sh": "f2addacbc9a672cf5e59d65f780b80a595d23f43fe3c8bf3973853641d477b1c",
+    "deployment/tests/accounts-hardening-local.test.sh": "62a08d8dfe7d409ec64a215120954b0794395429b6d5233cc800b8de0cf61778"
+  },
+  "ownerDocument": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md",
+  "redGreen": {
+    "red": "Legacy owner can create application/temp objects; backup inherits application SECURITY DEFINER EXECUTE from PUBLIC",
+    "green": "Scoped transfer, minimum runtime privileges, blocked administrative memberships, private monitoring and canonical monetary recovery pass",
+    "financialAssertionsRelaxed": false
+  }
+}

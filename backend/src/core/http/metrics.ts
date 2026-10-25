@@ -28,6 +28,7 @@ interface RouteStats {
 const routes = new Map<string, RouteStats>();
 const totals = { count: 0, errors: 0, byClass: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 } as Record<string, number> };
 let active = 0;
+let peakActive = 0;
 let slowTransactions = 0;
 const startedAt = Date.now();
 let eventLoop: IntervalHistogram | null = null;
@@ -57,11 +58,15 @@ export function startEventLoopMonitor(): void {
 
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
   active += 1;
+  peakActive = Math.max(peakActive, active);
   const started = process.hrtime.bigint();
-  res.once('finish', () => {
+  let completed = false;
+  const finish = () => {
+    if (completed) return;
+    completed = true;
     active -= 1;
     const ms = Number(process.hrtime.bigint() - started) / 1e6;
-    const status = res.statusCode;
+    const status = res.writableFinished ? res.statusCode : 499;
     const klass = `${Math.floor(status / 100)}xx`;
     totals.count += 1;
     totals.byClass[klass] = (totals.byClass[klass] ?? 0) + 1;
@@ -77,7 +82,9 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
     if (status >= 500) stats.errors += 1;
     if (stats.samples.length < RESERVOIR) stats.samples.push(ms);
     else { stats.samples[stats.cursor] = ms; stats.cursor = (stats.cursor + 1) % RESERVOIR; }
-  });
+  };
+  res.once('finish', finish);
+  res.once('close', finish);
   next();
 }
 
@@ -100,7 +107,8 @@ export function metricsSnapshot() {
       rssMb: Math.round(memory.rss / 1024 / 1024),
       heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024),
       heapTotalMb: Math.round(memory.heapTotal / 1024 / 1024),
-      externalMb: Math.round(memory.external / 1024 / 1024)
+      externalMb: Math.round(memory.external / 1024 / 1024),
+      cpuMicroseconds: process.cpuUsage()
     },
     eventLoop: eventLoop
       ? {
@@ -115,6 +123,7 @@ export function metricsSnapshot() {
       errorRate: totals.count ? Number((totals.errors / totals.count).toFixed(4)) : 0,
       byStatusClass: totals.byClass,
       active,
+      peakActive,
       requestsPerSecondSinceStart: Number((totals.count / Math.max(1, uptimeSeconds)).toFixed(2)),
       recent: {
         p50Ms: Number(percentile(allSamples, 50).toFixed(1)),
@@ -124,10 +133,14 @@ export function metricsSnapshot() {
       routes: perRoute
     },
     database: {
+      admission: pool.admission,
+      timings: pool.timings,
       pool: {
         total: pool.totalConnections,
         idle: pool.idleConnections,
         waiting: pool.waitingRequests,
+        peakWaiting: pool.peakWaitingRequests,
+        peakConnections: pool.peakConnections,
         idleClientFailures: pool.idleClientFailures,
         lastIdleClientFailureAt: pool.lastIdleClientFailureAt
       },

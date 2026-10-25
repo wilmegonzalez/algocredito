@@ -1,0 +1,247 @@
+{
+  "phase": "3C",
+  "dateLocal": "2026-10-23",
+  "scope": "LOCAL_ONLY_DISPOSABLE_TEST_DATABASES",
+  "productVersion": "1.4.6",
+  "sourceHead": "5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617",
+  "uncommittedWorkingTree": true,
+  "expectedSchema": 173,
+  "persistentObservedSchema": 173,
+  "productionSchema": "NOT_VERIFIED_NO_ACCESS",
+  "backend": {
+    "tests": 1303,
+    "pass": 1088,
+    "fail": 0,
+    "skipped": 215
+  },
+  "postgresPrevious": {
+    "tests": 1361,
+    "pass": 1361,
+    "fail": 0,
+    "skipped": 0
+  },
+  "postgresLatest": {
+    "tests": 1361,
+    "pass": 1361,
+    "fail": 0,
+    "skipped": 0
+  },
+  "workerLoop": {
+    "tests": 9,
+    "pass": 9,
+    "fail": 0,
+    "skipped": 0
+  },
+  "frontend": {
+    "pass": 1483,
+    "fail": 0,
+    "build": "PASS"
+  },
+  "browser": {
+    "openingChromium": 3,
+    "openingWebkit": 1,
+    "integralChromium": 2,
+    "integralWebkit": 1
+  },
+  "runtime": {
+    "nonOwnerDisposable": "PASS",
+    "bypassRejected": "PASS",
+    "elevatedMembershipRejected": "PASS",
+    "unrelatedOwnershipRejected": "PASS",
+    "definers": 15,
+    "exactSafeSearchPaths": 15,
+    "persistentOwnedPgClassObjects": 1374,
+    "persistentRolesChanged": false
+  },
+  "microbenchmark": [
+    {
+      "workload": "same-tenant",
+      "operations": 80,
+      "concurrency": 8,
+      "criticalSectionMs": 2,
+      "throughput": 399.5525011986575,
+      "p50Ms": 102.90670800000001,
+      "p95Ms": 189.19750000000002,
+      "p99Ms": 198.88841699999998,
+      "acquireP95Ms": 17.06854100000001,
+      "poolQueueP95Ms": 170.07929200000004,
+      "peakConnections": 8,
+      "deadlocks": 0,
+      "errors": 0
+    },
+    {
+      "workload": "independent-tenants",
+      "operations": 80,
+      "concurrency": 8,
+      "criticalSectionMs": 2,
+      "throughput": 2757.6460044294704,
+      "p50Ms": 15.622916999999973,
+      "p95Ms": 27.35137500000002,
+      "p99Ms": 28.109833000000037,
+      "acquireP95Ms": 0.19400000000001683,
+      "poolQueueP95Ms": 24.80562500000002,
+      "peakConnections": 8,
+      "deadlocks": 0,
+      "errors": 0
+    }
+  ],
+  "burst500x100": [
+    {
+      "companies": 500,
+      "requestsPerCompany": 100,
+      "requests": 50000,
+      "poolMax": 20,
+      "acquisitionTimeoutMs": 2000,
+      "syntheticCriticalSectionMs": 2,
+      "successful": 876,
+      "failures": {
+        "POOL_ACQUISITION_FAILED": 49124
+      },
+      "p50Ms": 2819.7615,
+      "p95Ms": 3146.792125,
+      "p99Ms": 3154.848375,
+      "peakConnections": 20,
+      "successfulThroughput": 259.02894648388246
+    },
+    {
+      "companies": 500,
+      "requestsPerCompany": 100,
+      "requests": 50000,
+      "poolMax": 20,
+      "acquisitionTimeoutMs": 2000,
+      "syntheticCriticalSectionMs": 2,
+      "successful": 700,
+      "failures": {
+        "POOL_ACQUISITION_FAILED": 49300
+      },
+      "p50Ms": 2739.579542,
+      "p95Ms": 3021.962916,
+      "p99Ms": 3028.866209,
+      "peakConnections": 20,
+      "successfulThroughput": 214.39507767425394
+    }
+  ],
+  "capacityAcceptance": "FAIL",
+  "monetaryCapacity500x100": "NOT_RUN",
+  "backupRestoreSynthetic": "PASS",
+  "accounts166to167": "PASS",
+  "upgrade172to173": "PASS",
+  "matrixAndCleanInstall": "PASS",
+  "compatibilityUnit": {
+    "pass": 11,
+    "fail": 0
+  },
+  "deploymentContracts": "PASS",
+  "nginxRender": "PASS_USING_EXISTING_JINJA2_ENV",
+  "pending": [
+    "Independent scheduled API and worker vigilance not installed",
+    "Exhaustive grants/function-body review",
+    "Post-restore monetary dataset reconciliation and worker recovery",
+    "Representative monetary load with explicit latency SLO and target infrastructure",
+    "Persistent role separation requires separate authorization",
+    "Real regulatory/fiscal/deployment verification"
+  ],
+  "verdictProductionPreparation": "NO-GO",
+  "logDirectory": "/tmp/algocredito-phase3c",
+  "logs": {
+    "roles-red.log": {
+      "sha256": "66cc3b0e19762ffb1526e2151461f4342c5a674d46a7df7b50f914edafb28976"
+    },
+    "roles-final.log": {
+      "sha256": "d29633715a3515aa23e75149065c6d423b49d6bf59819302ef691993e450eba7"
+    },
+    "roles-bench-repro.log": {
+      "sha256": "4e9b33363ecc783810bb0b75ad1b38ddd346501cdff7795e0cf9355e7d532f2f"
+    },
+    "worker-issues-red.log": {
+      "sha256": "214d8c1c628519c034942ac5d4bbf77884de9d9c6951d7923fc9f51a40b210dc"
+    },
+    "worker-issues-green.log": {
+      "sha256": "40a9091ddc4844a027f7e0a56c5a8bae58a267022891d14b7f564d9c1560910d"
+    },
+    "postgres-final.log": {
+      "sha256": "2b09916abde860df157570d85314e1414a625ce4e7137a16044430879be17aa5"
+    },
+    "postgres-certified.log": {
+      "sha256": "cc4ee2bdad3ce093e165c83119dfc830bc5ddfa539e29eddb0ecf6edd14f59d3"
+    },
+    "backend-certified.log": {
+      "sha256": "f8882ebca23e033ecc7e29dc52d295d1720f7014544895b33384a9d4cec35425"
+    },
+    "backend-build-certified.log": {
+      "sha256": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799"
+    },
+    "frontend.log": {
+      "sha256": "f8981404b5a03da35a98a0666c0e5cf6b5df3adc40d4d19a779b2b033d8b7dc5"
+    },
+    "chromium.log": {
+      "sha256": "4d59951baaf5e9b2cc415301a5980da795a1b537bf66d3d7a876c2fc525363ff"
+    },
+    "webkit.log": {
+      "sha256": "01c7fbc3d90de8261ed6f2980370afb35fe0bd433478e119907d1f15ac81bdea"
+    },
+    "integral-chromium.log": {
+      "sha256": "9c0782f762438a6b3798d6a3fe90a86fc4d9ebd9f823ce80654d190b5f4af69b"
+    },
+    "integral-webkit.log": {
+      "sha256": "b959f5438a1f5e936968f3fe555c8c66c696bcc265bf25fe6da193685435d9fd"
+    },
+    "restore-final.log": {
+      "sha256": "f551ea7a62ab050f4bbab5665dc912dc9725497e48b7e896d3b4aed9091393e9"
+    },
+    "accounts-restore.log": {
+      "sha256": "400ddcbaf6426309b25e7313cc05f825df199832ae27e57c0f66c79bc026a59b"
+    },
+    "upgrade173.log": {
+      "sha256": "a85183c4e5972bdf76691840b9a81d5ce5f61e2a9f0a3ca894d95bbac4490df8"
+    },
+    "migration-matrix.log": {
+      "sha256": "44c0a7594d4246215f400efeacd9e94b4a2547972cad17b9513e9fb45464f87d"
+    },
+    "compatibility.log": {
+      "sha256": "8e7879c4edf11b4da36fceb3473f72021a6c2e8de920c8a32fb8291e78b6d893"
+    },
+    "deployment-final.log": {
+      "sha256": "a3e17ed040e6581e54c6a5ed55f526c420ba7fe745efade1835dc2cf83a741d9"
+    },
+    "nginx-final.log": {
+      "sha256": "50402ef95f2efec248f00f3f7a3203280b46fa46943abda0c1bd844feeecbba1"
+    },
+    "probe-final.log": {
+      "sha256": "1046fcaa9e620b516821c51fd4b14c0adb79eb87080b59a3ce9efbc2c97b0d2e"
+    },
+    "load-50k.log": {
+      "sha256": "d9d04b774bf0565c52966a905287b337d0ebfc98c44c03e5aaa52676bd641e94"
+    },
+    "load-50k-repro.log": {
+      "sha256": "b6565661bc6ddd06397c8e62bdffc0db83edb1ba746db887f7a23e807c8df528"
+    },
+    "postgres-final-green.log": {
+      "sha256": "632d074850c3d594f542d6721f043cf94b334752a1bea38f9d7976e5c2002037"
+    }
+  },
+  "testFixtureHeadSha256": "ef5d3373048bbe1f7c5b0e232ec5bd6199d5a8a078e9c02eeb348e7851b20644",
+  "postgresBeforeFixtureCorrection": {
+    "tests": 1361,
+    "pass": 1359,
+    "fail": 2,
+    "skipped": 0
+  },
+  "fixtureCorrection": {
+    "authorization": "Explicit owner authorization to correct only temporal fixture",
+    "file": "backend/test/postgres-customer-accounts-savings-interest.test.ts",
+    "change": "Both status events use tenant local civil dates instead of fixed UTC instants",
+    "assertions": "UNCHANGED",
+    "financialServicesAndSql": "UNCHANGED",
+    "red": {
+      "pass": 1359,
+      "fail": 2
+    },
+    "green": {
+      "tests": 1361,
+      "pass": 1361,
+      "fail": 0,
+      "skipped": 0
+    }
+  }
+}

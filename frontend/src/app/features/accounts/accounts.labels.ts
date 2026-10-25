@@ -68,7 +68,7 @@ export const RISK_LABELS: Record<string, string> = { LOW: 'Bajo', MEDIUM: 'Medio
 /** El derecho procede del estado canónico del plan; los avisos regulatorios son independientes. */
 export const COMMERCIAL_REASON_LABELS: Record<string, string> = {
   SUBSCRIPTION_INACTIVE: 'La suscripción está en modo de solo consulta. Revisa tu plan para registrar cambios.',
-  PROVIDER_CONTRACT_PENDING: 'Cuentas de Clientes no está habilitado: su habilitación comercial en las suscripciones aún está pendiente. Puedes consultar la información; las aperturas y operaciones están bloqueadas.',
+  PROVIDER_CONTRACT_PENDING: 'No pudimos confirmar el acceso de la suscripción a Cuentas de Clientes. Solicita al administrador de la plataforma revisar su sincronización. Puedes consultar la información existente.',
   ENTITLEMENT_UNAVAILABLE: 'No pudimos confirmar el estado de la suscripción. Las aperturas y operaciones de Cuentas de Clientes están bloqueadas hasta confirmarlo.'
 };
 /** Mensaje breve para formularios de operación, que solo conocen si el módulo está habilitado. */

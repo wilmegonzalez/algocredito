@@ -2,7 +2,9 @@ import {
   annotateWorkerContext,
   isShutdownNoise,
   startWorkerLoop,
-  workersAreStopping
+  workersAreStopping,
+  reportWorkerIssue,
+  workerErrorCode
 } from '../../shared/worker-lifecycle.js';
 import { isDatabaseUnavailable } from '../../core/database/connection.js';
 import { readFile } from 'node:fs/promises';
@@ -319,12 +321,10 @@ export async function runAlertMonitor(): Promise<number> {
         // pool acaba de cerrarse. Eso no es un incidente.
         if (isShutdownNoise(error)) break;
         if (isDatabaseUnavailable(error)) throw error;
-        const message = error instanceof Error
-          ? error.message
-          : 'Error desconocido';
-        console.error(
-          `No se pudo revisar el estado de ${tenant.id}: ${message}`
-        );
+        reportWorkerIssue(error);
+        console.error('No se pudo revisar el estado de una empresa.', {
+          tenantId: tenant.id, code: workerErrorCode(error)
+        });
       }
     }
     if (!config.BACKUP_ALERTS_ENABLED && tenants.rows[0] && !workersAreStopping()) {

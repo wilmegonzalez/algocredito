@@ -4,8 +4,8 @@ import { accountsRepository as repository } from './accounts.repository.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
 import { isDatabaseUnavailable } from '../../core/database/connection.js';
 import { ensureInterestExecutor, ensureInterestExecutorMembership, INTEREST_EXECUTOR_ID } from '../../shared/system-actors.js';
-import { annotateWorkerContext, isShutdownNoise, workersAreStopping } from '../../shared/worker-lifecycle.js';
-import { classAuthorized, resolveCommercialAccess } from './account-gates.js';
+import { annotateWorkerContext, isShutdownNoise, workersAreStopping, reportWorkerIssue, workerErrorCode } from '../../shared/worker-lifecycle.js';
+import { classAuthorized, interestClassAuthorized, resolveCommercialAccess } from './account-gates.js';
 import { autoDebitSchemaNotice, classifyAutoDebitSchema, type AutoDebitSchemaNotice, type AutoDebitSchemaState }
   from './account-autodebit.rules.js';
 import {
@@ -113,8 +113,9 @@ export async function runInterest(options: InterestRunOptions = {}): Promise<Int
       // Una empresa con un problema no detiene a las demás; la base caída sí detiene la pasada.
       if (isShutdownNoise(error)) break;
       if (isDatabaseUnavailable(error) || options.tenantId) throw error;
+      reportWorkerIssue(error);
       console.error('No se pudieron procesar los intereses de ahorro de una empresa.', {
-        tenantId: tenant.id, code: (error as { code?: string }).code ?? 'UNKNOWN' });
+        tenantId: tenant.id, code: workerErrorCode(error) });
     }
   }
   return summary;
@@ -152,6 +153,7 @@ async function runTenant(tenantId: string, batchSize: number, maxAccounts: numbe
     }
   } catch (error) {
     if (isShutdownNoise(error) || isDatabaseUnavailable(error)) throw error;
+    reportWorkerIssue(error);
     failure = String((error as { code?: string }).code ?? 'UNKNOWN').slice(0, 80);
   } finally {
     await inTenant(tenantId, client => client.query(`UPDATE customer_account_interest_runs SET status=$3, accounts=$4,
@@ -160,7 +162,8 @@ async function runTenant(tenantId: string, batchSize: number, maxAccounts: numbe
       counters.accruals, counters.postings, minorText(counters.credited), counters.blocked,
       JSON.stringify(counters.details.slice(0, MAX_DETAILS)), failure])).catch(error => {
       if (isShutdownNoise(error) || isDatabaseUnavailable(error)) throw error;
-      console.error('No se pudo cerrar el registro de la pasada de intereses.', { tenantId, code: (error as { code?: string }).code });
+      reportWorkerIssue(error);
+      console.error('No se pudo cerrar el registro de la pasada de intereses.', { tenantId, code: workerErrorCode(error) });
     });
   }
   return counters;
@@ -200,8 +203,9 @@ async function nextStep(client: PoolClient, tenantId: string, account: InterestA
   if (postingStart) {
     const end = await postingPeriodEnd(client, tenantId, account.product_id, postingStart);
     if (end <= yesterday && cursor && cursor > end) {
-      if (creditable(account)) return { step: { kind: 'CREDIT', start: postingStart, end }, creditBlocked };
-      creditBlocked = 'ACCOUNT_NOT_CREDITABLE';
+      if (!await interestClassAuthorized(client,tenantId,account.regulatory_class)) creditBlocked='FISCAL_TREATMENT_UNSUPPORTED';
+      else if (creditable(account)) return { step: { kind: 'CREDIT', start: postingStart, end }, creditBlocked };
+      else creditBlocked = 'ACCOUNT_NOT_CREDITABLE';
     }
   }
   if (cursor && monthEnd(cursor) <= yesterday) return { step: { kind: 'ACCRUE', start: cursor, end: monthEnd(cursor) }, creditBlocked };
@@ -279,6 +283,7 @@ async function processAccount(tenantId: string, accountId: string, counters: Run
       if (error instanceof InterestChanged) continue;
       if (error instanceof AccountBusy) { block(counters, accountId, step, 'ACCOUNT_BUSY'); return; }
       if (error instanceof InterestBlocked) { block(counters, accountId, step, error.reason); return; }
+      reportWorkerIssue(error);
       block(counters, accountId, step, 'ERROR', errorCode(error));
       return;
     }

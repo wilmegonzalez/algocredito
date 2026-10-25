@@ -1,5 +1,11 @@
 # Cuentas de Clientes — Fase 3A: intereses de ahorro (schema 173)
 
+> Actualización contractual3D: [habilitación institucional por declaración OWNER](CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md)
+> complementa el origen firmado anterior sin cambiar claves ni sobres. Este documento
+> conserva su corte histórico. La admisión fiscal y la excepción expresamente
+> autorizada de devolución de fondos existentes se describen en el contrato3D;
+> no cambian fórmulas, asientos ni controles restantes. Estado actual: PROJECT_STATE.
+
 Contrato técnico. Autorización del propietario (2026-10-23): «AUTORIZO implementar la Fase 3A:
 CÁLCULO, DEVENGO Y ACREDITACIÓN DE INTERESES EN CUENTAS DE AHORRO» y, del Financial Core,
 «únicamente las extensiones estrictamente necesarias para: registrar devengo, registrar

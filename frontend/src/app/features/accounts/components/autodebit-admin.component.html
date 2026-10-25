@@ -1,28 +1,36 @@
 @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
 @if (mode === 'settings' && draft) {
   <div class="surface-header"><div><h2>Débitos automáticos de cuotas</h2>
-    <p>Política de la empresa para cobrar cuotas desde cuentas con la autorización del titular. Sin habilitarlo no se registran autorizaciones ni se cobra.</p></div></div>
+    <p>Define cuándo y cómo se intentan cobrar las cuotas desde la cuenta del cliente. Cada cobro requiere una autorización vigente del titular y los controles del producto.</p></div></div>
   <form class="form-grid autodebit-settings" (ngSubmit)="save()" data-testid="autodebit-settings">
-    <label class="inline full"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" [disabled]="!canConfigure" /> Habilitar débitos automáticos</label>
-    <label>Desde (hora local)<input type="time" name="windowStart" [(ngModel)]="draft.windowStart" [disabled]="!canConfigure" /></label>
-    <label>Hasta (hora local)<input type="time" name="windowEnd" [(ngModel)]="draft.windowEnd" [disabled]="!canConfigure" /></label>
-    <label>Intentos por cuota (1–10)<input type="number" min="1" max="10" name="maxAttempts" [(ngModel)]="draft.maxAttempts" [disabled]="!canConfigure" /></label>
-    <label>Minutos entre intentos (15–1440)<input type="number" min="15" max="1440" name="retry" [(ngModel)]="draft.retryIntervalMinutes" [disabled]="!canConfigure" /></label>
+    @if (!canConfigure) { <p class="full settings-help">Solo lectura. Los cambios requieren permiso para configurar débitos automáticos.</p> }
+    <label class="inline full"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" [disabled]="!canConfigure" /> Permitir cobros automáticos de cuotas</label>
+    <p class="full settings-help">Activarlo permite registrar autorizaciones y procesar cobros cuando se cumplan sus condiciones. Desactivarlo detiene los nuevos intentos; no revierte pagos ya realizados.</p>
+    <h3 class="full settings-section">Horario de cobro</h3>
+    <label>Hora de inicio<input type="time" name="windowStart" [(ngModel)]="draft.windowStart" [disabled]="!canConfigure" /></label>
+    <label>Hora de fin<input type="time" name="windowEnd" [(ngModel)]="draft.windowEnd" [disabled]="!canConfigure" /></label>
+    <p class="full settings-help">Se usa la zona horaria de la empresa. El horario empieza y termina el mismo día.</p>
+    <h3 class="full settings-section">Reintentos y alertas</h3>
+    <label>Máximo de intentos por cuota<input type="number" min="1" max="10" name="maxAttempts" [(ngModel)]="draft.maxAttempts" [disabled]="!canConfigure" /><small>De 1 a 10, incluido el primer intento. Un reintento no debe duplicar un pago confirmado.</small></label>
+    <label>Espera entre intentos (minutos)<input type="number" min="15" max="1440" name="retry" [(ngModel)]="draft.retryIntervalMinutes" [disabled]="!canConfigure" /><small>De 15 a 1,440 minutos. El siguiente intento también debe respetar el horario de cobro.</small></label>
     <label>Fines de semana
       <select name="weekend" [(ngModel)]="draft.weekendPolicy" [disabled]="!canConfigure">
         @for (policy of ['SAME_DAY', 'NEXT_BUSINESS_DAY']; track policy) { <option [value]="policy">{{ weekendLabels[policy] }}</option> }
       </select>
       <small>No hay calendario de feriados: solo se tratan sábados y domingos.</small>
     </label>
-    <label>Margen de alerta por débito sin procesar, en minutos (15–1440)<input type="number" min="15" max="1440" name="overdueAlert" [(ngModel)]="draft.overdueAlertMinutes" [disabled]="!canConfigure" data-testid="autodebit-overdue-alert" />
-      <small>Dentro de la ventana, una cuota que siga sin procesarse más allá de este margen genera una alerta.</small>
+    <label>Avisar si un cobro se retrasa (minutos)<input type="number" min="15" max="1440" name="overdueAlert" [(ngModel)]="draft.overdueAlertMinutes" [disabled]="!canConfigure" data-testid="autodebit-overdue-alert" />
+      <small>De 15 a 1,440 minutos dentro del horario de cobro. Genera una alerta por retraso; no ordena un cargo adicional.</small>
     </label>
-    <label>Días de recuperación de cuotas vencidas (0–30)<input type="number" min="0" max="30" name="catchUp" [(ngModel)]="draft.maxCatchUpDays" [disabled]="!canConfigure" /></label>
-    <label class="inline"><input type="checkbox" name="overdue" [(ngModel)]="draft.includeOverdue" [disabled]="!canConfigure" /> Incluir mora y cuotas vencidas en el cobro</label>
-    <label class="inline"><input type="checkbox" name="approval" [(ngModel)]="draft.mandateApprovalRequired" [disabled]="!canConfigure" /> Cada autorización la aprueba otra persona</label>
+    <label>Buscar cuotas pendientes de los últimos (días)<input type="number" min="0" max="30" name="catchUp" [(ngModel)]="draft.maxCatchUpDays" [disabled]="!canConfigure" /><small>De 0 a 30 días desde la fecha programada de cobro. Con 0 solo se consideran las programadas para hoy.</small></label>
+    <h3 class="full settings-section">Alcance y aprobación</h3>
+    <label class="inline full"><input type="checkbox" name="overdue" [(ngModel)]="draft.includeOverdue" [disabled]="!canConfigure" /> Permitir el cobro cuando hay cuotas anteriores vencidas</label>
+    <p class="full settings-help">Si se desmarca y existen cuotas anteriores a la que se intenta cobrar, el cobro automático se detiene. El importe y la aplicación del pago siempre los determina el sistema de préstamos.</p>
+    <label class="inline full"><input type="checkbox" name="approval" [(ngModel)]="draft.mandateApprovalRequired" [disabled]="!canConfigure" /> Exigir que otra persona apruebe cada autorización del titular</label>
+    <p class="full settings-help">Al activarlo, las nuevas autorizaciones requieren revisión independiente antes de permitir cobros. Cambiar esta opción no aprueba por sí solo las que estén pendientes ni sustituye el consentimiento del titular.</p>
     @if (canConfigure) {
       <label class="full">Motivo del cambio *<input name="reason" maxlength="500" [(ngModel)]="draft.reason" /></label>
-      @if (!windowValid) { <p class="form-error full" role="alert">La ventana debe terminar después de empezar, el mismo día.</p> }
+      @if (!windowValid) { <p class="form-error full" role="alert">La hora de fin debe ser posterior a la de inicio, dentro del mismo día.</p> }
       <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !windowValid || draft.reason.trim().length < 3">Guardar configuración</button></div>
     }
   </form>

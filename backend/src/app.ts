@@ -41,8 +41,16 @@ export function createApp() {
     res.locals.requestId = requestId;
     res.locals.requestStartedAt = performance.now();
     res.setHeader('X-Request-Id', requestId);
+    const waiting = new AbortController();
+    const abort = () => waiting.abort();
+    req.once('aborted', abort);
+    res.once('close', () => {
+      req.removeListener('aborted', abort);
+      if (!res.writableFinished) waiting.abort();
+    });
     runWithRequestContext({
       requestId,
+      abortSignal: waiting.signal,
       ipAddress: req.ip,
       userAgent: req.get('user-agent')
     }, next);

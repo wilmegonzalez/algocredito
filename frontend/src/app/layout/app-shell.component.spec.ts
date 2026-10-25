@@ -390,8 +390,10 @@ describe('AppShellComponent', () => {
     const groupOf = (label: string) => definitions
       .find((group) => group.items.some((item) => item.label === label))?.label;
 
-    expect(groupOf('Clientes')).toBe('CARTERA');
-    expect(groupOf('Pagos')).toBe('CARTERA');
+    expect(groupOf('Clientes')).toBe('CLIENTES Y CUENTAS');
+    expect(groupOf('Cuentas de clientes')).toBe('CLIENTES Y CUENTAS');
+    expect(groupOf('Préstamos')).toBe('CRÉDITOS');
+    expect(groupOf('Pagos')).toBe('CRÉDITOS');
     expect(groupOf('Configuración')).toBe('CONTABILIDAD');
     const accounting = definitions.find((group) => group.label === 'CONTABILIDAD')!;
     expect(accounting.items.map((item) => item.label))
@@ -499,12 +501,12 @@ describe('AppShellComponent', () => {
       fixture.detectChanges();
       const shell = fixture.componentInstance;
 
-      shell.toggleGroup('CARTERA');
-      expect(shell.isGroupOpen('CARTERA')).toBe(true);
+      shell.toggleGroup('CRÉDITOS');
+      expect(shell.isGroupOpen('CRÉDITOS')).toBe(true);
 
       shell.toggleGroup('CAJA Y BÓVEDA');
       expect(shell.isGroupOpen('CAJA Y BÓVEDA')).toBe(true);
-      expect(shell.isGroupOpen('CARTERA')).toBe(false);
+      expect(shell.isGroupOpen('CRÉDITOS')).toBe(false);
 
       // Y nunca hay dos abiertas, sea cual sea el recorrido.
       const abiertas = shell.visibleNavGroups
@@ -517,10 +519,10 @@ describe('AppShellComponent', () => {
       fixture.detectChanges();
       const shell = fixture.componentInstance;
 
-      shell.toggleGroup('CARTERA');
-      shell.toggleGroup('CARTERA');
+      shell.toggleGroup('CRÉDITOS');
+      shell.toggleGroup('CRÉDITOS');
 
-      expect(shell.isGroupOpen('CARTERA')).toBe(false);
+      expect(shell.isGroupOpen('CRÉDITOS')).toBe(false);
     });
 
     it('no recuerda la sección abierta entre recargas', () => {
@@ -531,13 +533,13 @@ describe('AppShellComponent', () => {
        */
       const primera = TestBed.createComponent(AppShellComponent);
       primera.detectChanges();
-      primera.componentInstance.toggleGroup('CARTERA');
-      expect(primera.componentInstance.isGroupOpen('CARTERA')).toBe(true);
+      primera.componentInstance.toggleGroup('CRÉDITOS');
+      expect(primera.componentInstance.isGroupOpen('CRÉDITOS')).toBe(true);
       primera.destroy();
 
       const segunda = TestBed.createComponent(AppShellComponent);
       segunda.detectChanges();
-      expect(segunda.componentInstance.isGroupOpen('CARTERA')).toBe(false);
+      expect(segunda.componentInstance.isGroupOpen('CRÉDITOS')).toBe(false);
       expect(localStorage.getItem('algocredito.nav.open')).toBeNull();
     });
 
@@ -559,10 +561,10 @@ describe('AppShellComponent', () => {
       const fixture = TestBed.createComponent(AppShellComponent);
       fixture.detectChanges();
       const shell = fixture.componentInstance;
-      const cartera = shell.visibleNavGroups.find((grupo) => grupo.label === 'CARTERA')!;
+      const cartera = shell.visibleNavGroups.find((grupo) => grupo.label === 'CRÉDITOS')!;
 
       expect(shell.hiddenCount(cartera)).toBe(cartera.items.length);
-      shell.toggleGroup('CARTERA');
+      shell.toggleGroup('CRÉDITOS');
       expect(shell.hiddenCount(cartera)).toBe(0);
     });
 
@@ -570,7 +572,7 @@ describe('AppShellComponent', () => {
       const fixture = TestBed.createComponent(AppShellComponent);
       fixture.detectChanges();
       const shell = fixture.componentInstance;
-      const cartera = shell.visibleNavGroups.find((grupo) => grupo.label === 'CARTERA')!;
+      const cartera = shell.visibleNavGroups.find((grupo) => grupo.label === 'CRÉDITOS')!;
       const caja = shell.visibleNavGroups.find((grupo) => grupo.label === 'CAJA Y BÓVEDA')!;
 
       const router = TestBed.inject(Router);
@@ -581,7 +583,7 @@ describe('AppShellComponent', () => {
       // de quien lo usa.
       expect(shell.hasActiveItem(cartera)).toBe(true);
       expect(shell.hasActiveItem(caja)).toBe(false);
-      expect(shell.isGroupOpen('CARTERA')).toBe(false);
+      expect(shell.isGroupOpen('CRÉDITOS')).toBe(false);
     });
 
     it('marca un único grupo contable y conserva enlaces directos anteriores', async () => {

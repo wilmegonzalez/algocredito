@@ -18,6 +18,9 @@
     </div>
   </header>
 
+  @if (account.status === 'ACTIVE' && account.capabilities?.canDeposit) {
+    <p class="notice" data-testid="account-opening-next">Cuenta activa. Puedes consultar el expediente del titular y, si el cliente entrega efectivo, registrar un depósito mediante Caja. La apertura no registra depósitos automáticamente.</p>
+  }
   @if (account.capabilities?.selfApprovalBlocked) {
     <p class="notice warning" role="status" data-testid="self-approval-blocked">Solicitaste esta apertura: debe aprobarla o rechazarla otra persona autorizada.</p>
   }
@@ -65,7 +68,7 @@
   </section>
 
   <section class="surface">
-    <div class="surface-header"><div><h2>Titulares</h2><p>Fase 1: un titular principal por cuenta.</p></div></div>
+    <div class="surface-header"><div><h2>Titulares</h2><p>Consulta el expediente y los requisitos del titular.</p></div></div>
     <ul class="party-list">
       @for (party of account.parties; track party.id) {
         <li><a class="collection-title" [routerLink]="['/clientes', party.clientId]">{{ party.firstName }} {{ party.lastName }}</a>

@@ -1,5 +1,47 @@
 # Invariantes — no romper
 
+## 3D — habilitación institucional sin autoatribución regulatoria
+
+- OWNER declara responsabilidad; no genera firmas, licencias ni verificación oficial.
+- Solo el OWNER real activo presenta/suspende; wildcard no suple identidad ni MFA.
+- Declaración/evidencia son append-only, con tenant y snapshots; borrador no habilita.
+- Ninguna declaración habilita tipos reservados ni elimina cupo, suscripción o RBAC.
+- Prohibición explícita de plataforma prevalece incluso sobre devolución histórica.
+- Apertura cooperativa exige MEMBER vigente en API y PostgreSQL.
+- No presumir exención fiscal: evidencia específica más tratamiento soportado;
+  sin retenciones implementadas no acreditar lo que las requiera. Devengos intactos.
+- Suspender/vencer no altera cuentas ni saldos; excepción de devolución solo con
+  autorización histórica legítima, saldo/titularidad/restricciones/efectivo y Caja.
+- No extender esa excepción a transferencias o pagos desde cuentas sin autorización.
+
+## Operación segura y recuperación (3C.2)
+
+- Runtime no es propietario, superusuario, BYPASSRLS ni miembro de identidades
+  administrativas/propietarias. La identidad de respaldo no pertenece al API.
+- Cambiar ownership requiere mantenimiento y autorización explícita; no reasignar
+  objetos globales ni cambiar credenciales para ocultar un conflicto de privilegios.
+- Una señal de API200 no demuestra workers sanos ni conciliación completa.
+- Señal privada no contiene datos personales/importes/credenciales; productor no
+  repara ni ejecuta dinero. Señales antiguas, incompletas o ausentes fallan cerradas.
+- Repetir la lectura del mismo snapshot no equivale a tres muestras de saturación.
+- Backup DB+archivos coherente y roles preparados preceden la restauración; replay
+  conserva la clave idempotente y la intención. No deducir ausencia de COMMIT de un
+  timeout ni asumir rollback solo de código compatible con hechos financieros.
+[Contrato3C.2](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md).
+
+## Admisión de capacidad sin cambiar dinero
+
+- Esperar admisión no retiene PoolClient ni inicia una transacción.
+- El tenant procede del contexto interno del backend, nunca de cabeceras de carga.
+- Cerrar HTTP no libera el permiso de un cliente todavía prestado ni cancela su
+  transacción; solo es cancelable la espera anterior a la adquisición.
+- Cola/límites por proceso no son durabilidad monetaria ni equidad distribuida.
+- Un503 o una respuesta perdida no prueba ausencia de efecto financiero: conservar
+  la clave idempotente/intención y comprobar/reintentar la misma orden.
+- No retirar RLS, permisos, locks, validaciones ni controles para cumplir un SLO.
+- Medir éxitos y rechazos por separado; terminar un benchmark no certifica capacidad.
+[Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+
 ## Cupo comercial de cuentas
 
 Una cuenta PENDING_APPROVAL, ACTIVE o SUSPENDED consume una unidad del cupo tenant derivado de entitlements.limits.clients. Las aperturas se serializan y cuentan todas las sucursales; los clientes pueden tener varias cuentas y préstamos sin cuentas. CLOSED y REJECTED liberan capacidad, conservando historia. El cupo nunca bloquea operaciones legítimas de cuentas existentes ni sustituye los controles regulatorios.
@@ -66,9 +108,11 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
 
 ## Seguridad de Cuentas de Clientes (161)
 
-- Una clase regulada solo se habilita con un documento Ed25519 de la plataforma,
+- Para el origen firmado161 se exige documento Ed25519 de la plataforma,
   verificado por el backend en cada decisión con el almacén de claves públicas del
-  release. Una fila sin firma válida, alterada, revocada, de otra instalación,
+  release.3D añade por autorización expresa la declaración OWNER versionada como
+  origen diferente; nunca presenta esa declaración como firma o licencia oficial.
+  Una fila del origen firmado sin firma válida, alterada, revocada, de otra instalación,
   tenant o identidad legal, con secuencia no continua o vencida no habilita.
 - La clave privada nunca está en el repositorio, frontend, paquetes, instalaciones
   ON_PREMISES, bases de clientes ni configuración distribuida. No hay secreto
@@ -78,7 +122,7 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   sobre `account_signed_authorizations` ni la identidad de instalación. El rol
   regulatorio no es el runtime, no es superusuario ni BYPASSRLS y no comparte
   membresía con él.
-- Vigencia máxima 13 meses; `legalValidUntil` anterior prevalece. Vencido,
+- En el origen firmado, vigencia máxima13 meses; `legalValidUntil` anterior prevalece. Vencido,
   revocado o inválido no habilita operaciones nuevas; la historia se conserva.
 - Coincidencia documental (empleado vinculado al usuario ↔ cliente, documento
   normalizado) o vínculo PENDING/CONFIRMED bloquea al usuario aprobar, rechazar,
@@ -828,6 +872,9 @@ P0-1. Evidencia real: [P0-2](../backend/docs/cash/CASH_P0_2_AUDIT.md).
   bloquear la fila, sin modificarla. Ese derecho no se concede al runtime.
   El reconciliador canónico rechaza identidad/ownership/herencia incompatibles
   antes de aplicar ACL; no reasigna ownership automáticamente.
+  Incluye SUPERUSER/BYPASSRLS/CREATEDB/CREATEROLE, membresía en roles elevados
+  y ownership/membresía del dueño de base, esquema, relaciones, tipos y funciones
+  de aplicación; NOINHERIT por sí solo no impide SET ROLE.
   Backup oficial usa BYPASSRLS existente para leer todos los tenants con
   permisos solo lectura, no para ejecutar negocio ni saltar autorización.
 

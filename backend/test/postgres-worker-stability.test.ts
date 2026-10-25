@@ -132,7 +132,8 @@ test('PostgreSQL: los trabajos en segundo plano son estables bajo carga y fallos
       const health = loop.health();
       await loop.stop();
       assert.equal(health.failures, 1);
-      assert.match(health.lastFailure ?? '', /statement timeout/);
+      assert.equal(health.lastFailure, '57014'); // Stable SQLSTATE; never log SQL values.
+      assert.equal(health.lastSuccessfulRunAt, null);
       await sleep(20);
       assert.deepEqual(unhandled, []);
       assert.equal(pool.idleCount, pool.totalCount);

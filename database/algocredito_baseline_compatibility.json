@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 173,
-    "schemaSha256": "125afafb6c0e981a744f8925ec2a8b7eab56fddb2f374fb9bcad28079bc04d20",
-    "dataSha256": "5b1e9905e9dd25c3f01a00a865d33155429c895a4ac0bb5d997dcb078a53a19d"
+    "baselineVersion": 175,
+    "schemaSha256": "23e946140a71a61b992c7a49011cfae76d74cf43bba4f06cc07b3ef3d349a029",
+    "dataSha256": "cb60ccaa634a53ca1d79e3c9fdce91668eb2884b39029ab3b0b10e911ccbdd6b"
   },
-  "assessedAt": "2026-10-23",
+  "assessedAt": "2026-10-24",
   "validationCandidates": [
     140,
     141,
@@ -39,7 +39,8 @@
     169,
     170,
     171,
-    172
+    172,
+    173
   ],
   "baselines": {
     "91": {
@@ -233,174 +234,184 @@
       "reason": "No executed source baseline route for target159."
     },
     "140": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "141": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "142": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "143": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "144": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "145": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "146": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "147": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "148": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "149": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "150": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "151": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "152": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "153": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "154": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "155": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "156": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "157": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "158": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "159": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "160": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "161": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "162": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "163": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "164": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "165": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "166": {
-      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Executed original archive ->167 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat; not a claim of reconstruction from history."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "167": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built167 -> 168 with official migrator, synthetic two-tenant data preservation, nonowner runtime/RLS and repeat."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "168": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built 168 -> 169 PASS (battery 2026-10-21)."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "169": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Candidate: canonical history-built 169 -> 170 under test, not yet published evidence."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "170": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built 170 -> official migrate.sh 171 PASS (upgrade-170-171-customer-accounts-autodebit)."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "171": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built 171 -> official migrate.sh 172 PASS (upgrade-171-172-customer-accounts-autodebit-alerts)."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "172": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built 172 -> official migrate.sh 173 PASS (upgrade-172-173-customer-accounts-savings-interest)."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
     },
     "173": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Canonical history-built 173: fresh install, empty database and no-change official migrator PASS."
+      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+    },
+    "174": {
+      "reconstruction": "BLOCKED",
+      "upgrade": "BLOCKED",
+      "reason": "No baseline174 published; use173->175 or fresh175.175 completes global RLS InitPlan contract."
+    },
+    "175": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical full-history baseline175 generated/restored; official empty install and current-schema no-op verified in isolated PostgreSQL"
     }
   },
   "historyRoutes": {
@@ -424,16 +435,19 @@
     "170": "PASS",
     "171": "PASS",
     "172": "PASS",
-    "173": "PASS"
+    "173": "PASS",
+    "175": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v173.json",
-  "migrationInventorySha256": "8e4792e84b3232a8e9ad101e1742bd06f3c8ada0ce8aea7af6c1293bc60f6e08",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v175.json",
+  "migrationInventorySha256": "d1b7b4c9e5ea2f920a25762e51fd6fd67a7139faede3603b48dcc4ead1c5f42f",
   "evidenceTests": [
+    "deployment/tests/accounts-recovery-local.test.sh",
+    "deployment/tests/backup-restore-runtime.test.sh",
     "deployment/tests/baseline-compatibility.test.sh",
-    "deployment/tests/upgrade-001-current.test.sh",
     "deployment/tests/migrate-empty-database.test.sh",
-    "deployment/tests/upgrade-numbering-current.test.sh",
+    "deployment/tests/migration-matrix.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
     "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
     "deployment/tests/upgrade-159-160-customer-accounts.test.sh",
     "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh",
@@ -443,13 +457,14 @@
     "deployment/tests/upgrade-164-165-customer-accounts-integrity.test.sh",
     "deployment/tests/upgrade-165-166-customer-accounts-provenance.test.sh",
     "deployment/tests/upgrade-166-167-customer-accounts-restore.test.sh",
-    "deployment/tests/backup-restore-runtime.test.sh",
     "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh",
     "deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh",
     "deployment/tests/upgrade-169-170-customer-accounts-loan-payments.test.sh",
     "deployment/tests/upgrade-170-171-customer-accounts-autodebit.test.sh",
     "deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh",
-    "deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh"
+    "deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh",
+    "deployment/tests/upgrade-173-175-account-enablement.test.sh",
+    "deployment/tests/upgrade-numbering-current.test.sh"
   ],
-  "freshInstallEvidence": "deployment/tests/fresh-install.test.sh; actual172 clean restore, SHA and zero operational data; 2H-03 closure 2026-10-22"
+  "freshInstallEvidence": "Canonical history builder + migration-matrix + official migrate-empty-database:175 restored, checksums/zero operational data, restricted runtime, repeat no-op. Phase3D closure2026-10-25."
 }

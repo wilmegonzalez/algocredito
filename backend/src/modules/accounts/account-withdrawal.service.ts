@@ -10,7 +10,7 @@ import { deliverAccountWithdrawal } from '../cash/cash-account-withdrawal.servic
 import * as denominationRepository from '../cash/cash-denomination.repository.js';
 import * as accountingRepository from '../accounting/accounting.repository.js';
 import { recordExplicitAccountingEvent } from '../accounting/accounting-ledger.service.js';
-import { assertCommercialAccess, classAuthorized, fail, resolveCommercialAccess } from './account-gates.js';
+import { assertCommercialAccess, accountReturnAllowed, fail, resolveCommercialAccess } from './account-gates.js';
 import { assertDecisionAllowed } from './accounts.service.js';
 import { balanceSnapshot, postMovement, releaseReserve, reserveFunds } from './account-ledger.service.js';
 import {
@@ -101,10 +101,10 @@ async function assertWithdrawable(client: PoolClient, tenantId: string, account:
   if (!row || row.approval_status !== 'APPROVED' || row.is_archived || row.is_anonymized || !row.document_number) {
     fail(422, 'ACCOUNT_WITHDRAWAL_HOLDER_NOT_IDENTIFIED', 'El titular debe ser un cliente aprobado, vigente y con documento de identidad.');
   }
-  // Sin autorización vigente (también vencida o revocada) no hay retiro: fallo cerrado.
-  if (!await classAuthorized(client, tenantId, account.regulatory_class)) {
+  // Devoluciones históricas legítimas; prohibición explícita, saldo y Caja siguen vigentes.
+  if (!await accountReturnAllowed(client, tenantId, account.id, account.regulatory_class)) {
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-      'La empresa no tiene una autorización legal vigente para esta clase de producto. La registra la plataforma.');
+      'No se puede confirmar la habilitación para esta devolución. Solicita una revisión administrativa.');
   }
   if (account.max_withdrawal_per_operation !== null && minor(amount) > minor(account.max_withdrawal_per_operation)) {
     fail(422, 'ACCOUNT_WITHDRAWAL_LIMIT_EXCEEDED', 'El importe supera el máximo por retiro del producto.');
@@ -714,7 +714,7 @@ export async function withdrawalContext(req: Request) {
       sessions: inventories,
       accountingConfigured: Boolean(liability),
       commercialAvailable: commercial.available,
-      authorized: await classAuthorized(client, auth.tenantId, account.regulatory_class),
+      authorized: await accountReturnAllowed(client, auth.tenantId, account.id, account.regulatory_class),
       canExecute: hasPermission(auth, 'accounts.withdrawals.execute')
     };
   });

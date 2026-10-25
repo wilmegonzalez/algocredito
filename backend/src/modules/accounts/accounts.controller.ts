@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import * as service from './accounts.service.js';
+import * as enablement from './account-enablement.service.js';
 import * as compliance from '../customers/client-compliance.service.js';
 import * as ledger from './account-ledger.service.js';
 import * as deposits from './account-deposit.service.js';
@@ -37,8 +38,22 @@ const file = (action: (req: Request, res: Response) => Promise<void>): RequestHa
 };
 function upgradeAware(error: unknown, next: NextFunction) {
   const e = error as { code?: string; message?: string };
+  const declarationErrors:Record<string,string>={
+    ACCOUNT_DECLARATION_INCOMPLETE:'Completa la declaración, el alcance institucional y su respaldo.',
+    ACCOUNT_DECLARATION_DOCUMENT_INVALID:'Selecciona documentos válidos de esta institución.',
+    ACCOUNT_DECLARATION_LEGAL_EVIDENCE_REQUIRED:'Adjunta el documento que respalda las facultades legales.',
+    ACCOUNT_DECLARATION_TAX_EVIDENCE_REQUIRED:'El tratamiento sin retención requiere fundamento fiscal documental.',
+    ACCOUNT_INSTITUTION_IDENTITY_REQUIRED:'Completa primero la razón social y un RNC válido de la empresa.',
+    ACCOUNT_DECLARATION_NOT_CURRENT:'Revisa las fechas: la habilitación debe estar vigente.',
+    ACCOUNT_PRODUCT_TYPE_UNAVAILABLE:'Este tipo de cuenta todavía no está implementado.',
+    ACCOUNT_COOPERATIVE_MEMBERSHIP_REQUIRED:'La apertura de una cuenta de la cooperativa exige afiliación vigente como socio.',
+    ACCOUNT_INTEREST_FISCAL_OR_AUTHORIZATION_REQUIRED:'La habilitación o el tratamiento fiscal declarado no permite esta remuneración.',
+    ACCOUNT_PLATFORM_PROHIBITION:'Una suspensión o revocación explícita requiere revisión independiente.'
+  };
+  if(e.message&&declarationErrors[e.message]){next(Object.assign(new Error(declarationErrors[e.message]),{status:422,code:e.message}));return;}
+
   if (['42P01', '42883', '42703'].includes(e.code ?? '')
-      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|customer_account_transfer|customer_account_loan_payment|customer_account_autodebit|account_autodebit|overdue_alert_minutes|account_product_interest|customer_account_interest|account_interest|_162|_163|_164|_165|_168|_169|_170|_171|_172|_173/.test(e.message ?? '')) {
+      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|customer_account_transfer|customer_account_loan_payment|customer_account_autodebit|account_autodebit|overdue_alert_minutes|account_product_interest|customer_account_interest|account_interest|_162|_163|_164|_165|_168|_169|_170|_171|_172|_173|account_type_declaration|account_enablement|_174/.test(e.message ?? '')) {
     next(Object.assign(new Error('Cuentas de Clientes requiere actualizar la base de datos. Solicita al administrador aplicar los upgrades pendientes.'),
       { status: 503, code: 'ACCOUNTS_UPGRADE_REQUIRED' }));
   } else next(error);
@@ -55,6 +70,7 @@ export const changeProductStatus = handle(service.changeProductStatus);
 export const listAccounts = handle(service.listAccounts);
 export const accountDetail = handle(service.accountDetail);
 export const myAccounts = handle(service.myAccounts);
+export const openingContext = handle(service.openingContext);
 export const requestAccount = handle(service.requestAccount);
 export const approveAccount = handle(service.approveAccount);
 export const rejectAccount = handle(service.rejectAccount);
@@ -206,3 +222,8 @@ export const cancelInterestReversal = handle(interest.cancelInterestReversal);
 export const interestVoucher = handle(interest.interestVoucher);
 export const interestRuns = handle(interest.interestRuns);
 export const interestReconciliation = handle(interest.interestReconciliationReport);
+
+export const enablementOverview=handle(enablement.enablementOverview);
+export const saveEnablement=handle(enablement.saveEnablement);
+export const uploadEnablementDocument=handle(enablement.uploadEnablementDocument);
+export const enablementDocumentContent=file(enablement.enablementDocumentContent);

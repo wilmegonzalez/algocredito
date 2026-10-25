@@ -1,0 +1,331 @@
+{
+  "phase": "3D",
+  "startedOn": "2026-10-24",
+  "closedOn": "2026-10-25",
+  "recordedAtUtc": "2026-10-25T04:55:33.241366+00:00",
+  "scope": "LOCAL implementation and isolated certification; no persistent migration or production action",
+  "PRODUCT_VERSION": "1.4.6",
+  "GIT_HEAD": "5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617",
+  "EXPECTED_SCHEMA_VERSION": 175,
+  "TEST_DATABASE_SCHEMA_VERSION": 175,
+  "PERSISTENT_DATABASE_SCHEMA_VERSION": 173,
+  "PRODUCTION_SCHEMA_VERSION": "NOT VERIFIED; never accessed",
+  "persistentVerification": {
+    "database": "algocredito",
+    "address": "::1/128",
+    "port": 5432,
+    "role": "algocredito",
+    "schema": 173,
+    "read_only": "on"
+  },
+  "persistentApi": "Paused; no listener3000 observed, not restarted",
+  "disposableReadiness": {
+    "http": 200,
+    "schemaExpected": 175,
+    "schemaApplied": 175,
+    "workersHealthy": 4,
+    "source": "official isolated monetary backup/restore harness"
+  },
+  "authorizations": [
+    "Phase3D OWNER responsible declarations, documented legal scope, legacy compatibility, UI/API/new migrations in disposable databases only",
+    "Additional explicit authorization: limited legitimate returns of existing funds after enablement expiry/suspension; preserve explicit platform prohibition and all other financial controls",
+    "Additional explicit authorization: correct only unpublished174/175 drafts after premature freeze announcement; <=173 unchanged"
+  ],
+  "implemented": [
+    "OWNER-only administrative declarations with reauthentication/MFA",
+    "Versioned immutable institution/terms/actor/document snapshots and audit",
+    "Private validated storage; SHA256, access and tamper detection",
+    "Available savings only; membership required for declared cooperative openings",
+    "Signed Ed25519 history/verifier preserved; explicit platform prohibition prevails",
+    "Fiscal terms/credit admission requires supported documented treatment; no withholding engine or changed accrual formulas",
+    "Limited existing-funds withdrawal admission; no alternate cash path or new monetary operation"
+  ],
+  "PASS": {
+    "postgresComplete": {
+      "tests": 1379,
+      "pass": 1379,
+      "fail": 0,
+      "skipped": 0
+    },
+    "newDeclarationPostgresIncluded": 18,
+    "backendComplete": {
+      "tests": 1320,
+      "pass": 1104,
+      "fail": 0,
+      "skipped": 216
+    },
+    "newUnitScopeIncluded": 5,
+    "frontendComplete": {
+      "pass": 1488,
+      "fail": 0,
+      "skip": 0,
+      "verifyFull": true,
+      "productionBuild": true
+    },
+    "browserTests": {
+      "chromiumConfiguration": {
+        "pass": 6,
+        "fail": 0
+      },
+      "webkitConfiguration": {
+        "pass": 2,
+        "fail": 0
+      },
+      "chromiumOpening": {
+        "pass": 3,
+        "fail": 0
+      },
+      "webkitOpening": {
+        "pass": 1,
+        "fail": 0
+      },
+      "chromiumIntegration": {
+        "pass": 2,
+        "fail": 0
+      },
+      "webkitIntegration": {
+        "pass": 1,
+        "fail": 0
+      }
+    },
+    "financialRegression": "Complete canonical PostgreSQL runner covers P0-1..P0-4, Financial E2E, loan/cash/ledger/concurrency/interest/limits/isolation; no assertion relaxed",
+    "monetaryRecovery": {
+      "publicTablesIdentical": 272,
+      "allSqlSequencesIdentical": true,
+      "newDeclarationRestored": true,
+      "privateEvidenceSha256Verified": 2,
+      "pendingDebitEffects": 1,
+      "deferredInterestCredits": 2,
+      "repeatEffects": 0,
+      "reconciliation": "EXACT"
+    },
+    "migration": {
+      "officialUpgrade": "173->174->175",
+      "preflight": true,
+      "verify": true,
+      "maintenanceRefusalBeforeWrites": true,
+      "directSqlRepeat": true,
+      "migratorRepeat": true,
+      "checksumsRecorded": true,
+      "historicalRowsFingerprintUnchanged": true,
+      "baselineRoutes": 34,
+      "freshInstallAndNoop": true,
+      "canonicalHistoryAndEquivalence": true,
+      "legacyV1V2Upgrade": true
+    },
+    "deploymentContracts": true,
+    "readinessContract": true,
+    "healthContract": true,
+    "readOnlyEnforcement": {
+      "formsOfWriteBlockedByPostgres": 12,
+      "legacyCatalogTamperAndUnknownModeRejected": true
+    },
+    "compatibilityMetadataUnit": 11,
+    "nginxRender": true,
+    "backendBuildTypesArchitecture": true,
+    "frontendTypesArchitecture": true,
+    "gitDiffCheck": true,
+    "financialScopeMetadataConsistent": true,
+    "finalScopeAndMigrationChecks": 21
+  },
+  "FAIL": [],
+  "SKIP": {
+    "backendComplete": 216,
+    "explanation": "Canonical PostgreSQL roots skipped in unit-only execution, separately executed and expanded in full PostgreSQL with0 skips; remaining intentionally conditional tests remain labelled by runner"
+  },
+  "NOT_RUN": [
+    "Production deploy/native host activation",
+    "Persistent upgrade174/175",
+    "Persistent monetary tests",
+    "Massive performance/capacity tests",
+    "Independent governmental/document authenticity verification",
+    "Withholding engine or foreign jurisdiction certification"
+  ],
+  "redGreenEvidence": [
+    {
+      "case": "RLS EXPLAIN selected idx_loans_tenant_status in reused disposable cluster",
+      "red": "1375PASS/1FAIL; same unmodified RLS test",
+      "diagnosis": "Fresh173 and174 both passed unchanged; fresh final175 complete1379PASS. Planner/cost state in reused fixture, not a loss of tenant IndexCond. No RLS index test altered."
+    },
+    {
+      "case": "Global verify135 found per-row context evaluation on174 declaration policies",
+      "correction": "New175 uses InitPlan; new174/175 drafts later corrected for repeatability only with explicit human permission; <=173 never edited"
+    },
+    {
+      "case": "Backend first pass1097PASS/5FAIL",
+      "correction": "Translate new audit actions/errors; extend only admin route/table inventory; restore SQL repetition contracts of new drafts under explicit permission. Final1104PASS/0FAIL."
+    },
+    {
+      "case": "Deployment read-only test disagreed with immutable legacy catalog",
+      "red": "Same missing165/166 headers reproduced from HEAD5534d4ba; old regex also matched no_truncate trigger identifier158",
+      "correction": "Test reuses existing published catalog with exact SHA/name/mode; rejects changed/unknown files. TRUNCATE token boundaries tested; real PostgreSQL still blocks12 write forms. No historical SQL changed."
+    },
+    {
+      "case": "Catalog omitted same-schema175 history no-op",
+      "correction": "Private under-test policy proved legacy v1/v2 to175, verify-only/no-op and future preflight. Published catalog then same tests PASS."
+    }
+  ],
+  "checksums": {
+    "database/algocredito_preflight_174_account_type_owner_declarations.sql": "fd2ce0d4d103d49a64e4ea5be64fc3ac3618a66d466f6c7608c73a5cd353b20b",
+    "database/algocredito_upgrade_174_account_type_owner_declarations.sql": "c93cff4221177022475d1a37938f7be5d46b4a5ee5e7afd0e31e63b48c51e653",
+    "database/algocredito_verify_174_account_type_owner_declarations.sql": "7ea3fdf64c6d16e0c04a45556921a35dffa88097ca98fc362b141c2459d750bc",
+    "database/algocredito_preflight_175_account_declaration_rls_initplan.sql": "449609da3574cf85a39122f9c2afcccd37fdb7e99f2bfa7a42a9f803dd68d05c",
+    "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql": "cf01be8194d9be54daa5d3a32996e8535cbfcc037065754fbd479070782b15ce",
+    "database/algocredito_verify_175_account_declaration_rls_initplan.sql": "76d3329a539c457630ac042dbc990a8f12fe27a4860f6ce57d184188ef47f612",
+    "database/algocredito_baseline_v175.backup": "efd20bb3ed4668156a23b0a46fb158475350dd6814de1de243409aaefd6f8f1e"
+  },
+  "workingTree": "Preexisting3B/3C/3C.1/3C.2/sidebar edits preserved; files below identify3D responsibilities, not ownership of all preexisting diff",
+  "filesInScope": [
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md",
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_PHASE_1_5_SECURITY.md",
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md",
+    "backend/docs/accounts/CUSTOMER_ACCOUNTS_WITHDRAWALS_PHASE_2C.md",
+    "backend/src/core/config/environment.ts",
+    "backend/src/core/database/migration-check.ts",
+    "backend/src/core/http/database-guard-catalog.ts",
+    "backend/src/modules/accounts/account-enablement.rules.ts",
+    "backend/src/modules/accounts/account-enablement.service.ts",
+    "backend/src/modules/accounts/account-gates.ts",
+    "backend/src/modules/accounts/account-interest-runner.service.ts",
+    "backend/src/modules/accounts/account-interest.rules.ts",
+    "backend/src/modules/accounts/account-interest.service.ts",
+    "backend/src/modules/accounts/account-withdrawal.service.ts",
+    "backend/src/modules/accounts/accounts.controller.ts",
+    "backend/src/modules/accounts/accounts.routes.ts",
+    "backend/src/modules/accounts/accounts.service.ts",
+    "backend/src/modules/audit/audit-sections.ts",
+    "backend/test/account-enablement.test.ts",
+    "backend/test/accounts-configuration-permissions.test.ts",
+    "backend/test/customer-accounts.test.ts",
+    "backend/test/fixtures/accounts-recovery.ts",
+    "backend/test/fixtures/onboarding-e2e-server.ts",
+    "backend/test/postgres-account-enablement.test.ts",
+    "database/algocredito_baseline.json",
+    "database/algocredito_baseline_compatibility.json",
+    "database/algocredito_baseline_fingerprints.json",
+    "database/algocredito_baseline_v175.backup",
+    "database/algocredito_baseline_v175.backup.sha256",
+    "database/algocredito_baseline_v175.backup.version",
+    "database/algocredito_preflight_174_account_type_owner_declarations.sql",
+    "database/algocredito_preflight_175_account_declaration_rls_initplan.sql",
+    "database/algocredito_upgrade_174_account_type_owner_declarations.sql",
+    "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql",
+    "database/algocredito_verify_174_account_type_owner_declarations.sql",
+    "database/algocredito_verify_175_account_declaration_rls_initplan.sql",
+    "deployment/reports/accounts-phase3d-2026-10-25.json",
+    "deployment/reports/baseline-compatibility-evidence-v175.json",
+    "deployment/scripts/lib/runtime-privileges.sql",
+    "deployment/tests/accounts-recovery-local.test.sh",
+    "deployment/tests/upgrade-173-175-account-enablement.test.sh",
+    "deployment/tests/verify-readonly.test.sh",
+    "docs/ARCHITECTURE.md",
+    "docs/DECISIONS.md",
+    "docs/FINANCIAL_CORE_SCOPE.json",
+    "docs/INVARIANTS.md",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md",
+    "frontend/e2e/accounts-configuration/configuration.e2e.ts",
+    "frontend/e2e/accounts-configuration/enablement.e2e.ts",
+    "frontend/src/app/features/accounts/account-enablement.models.ts",
+    "frontend/src/app/features/accounts/account-enablement.testing.ts",
+    "frontend/src/app/features/accounts/accounts-api.service.ts",
+    "frontend/src/app/features/accounts/accounts-security.spec.ts",
+    "frontend/src/app/features/accounts/accounts.spec.ts",
+    "frontend/src/app/features/accounts/components/account-enablement.component.html",
+    "frontend/src/app/features/accounts/components/account-enablement.component.scss",
+    "frontend/src/app/features/accounts/components/account-enablement.component.spec.ts",
+    "frontend/src/app/features/accounts/components/account-enablement.component.ts",
+    "frontend/src/app/features/accounts/pages/accounts.page.html",
+    "frontend/src/app/features/accounts/pages/accounts.page.ts",
+    "frontend/src/app/shared/utils/ui-language.ts"
+  ],
+  "risks": [
+    "Runtime ownership/roles and supervision on real host still require separate authorized application",
+    "Persistent schema173 cannot run updated source expecting175; API deliberately remains paused",
+    "No withholding engine: unsupported fiscal credit remains blocked; institutional evidence is OWNER declared, not independently verified",
+    "Reserved products and foreign jurisdictions remain unavailable",
+    "Existing build warnings in my-integrity optional chain and subscription SCSS budget; no Employee edits or failure reproduced in1488 successful tests",
+    "No production capacity claim or release commit"
+  ],
+  "rollback": "Code-only rollback unsafe for changed admission semantics. Prefer reviewed forward-fix. Restore requires coherent full database+private files+roles at same cut, writers stopped and canonical reconciliation; no persistent restoration executed",
+  "verdict": {
+    "functionalLocal": "GO",
+    "postgresIsolationRuntime": "GO in disposable databases",
+    "migration175LocalCandidate": "GO; not applied to persistent173",
+    "production": "NO-GO to activate without real-host/roles/monitor/legal-fiscal checks and explicit deployment authorization"
+  },
+  "privateRawEvidence": "/tmp/algocredito-phase3d",
+  "rawLogSha256": {
+    "health-contract.log": "71189d2752d75ff74de4cb17116739325eaa4da95fef5512721d80b7ff719d1c",
+    "candidate-baseline175.log": "956a857a6ed4458654388e22fbb9b869d991a44d75b948fb932a82de0060b1f9",
+    "frontend-types.log": "079a8ef1114817174e3b65a58950d76cd7e233a64285ad53e27b24a22ed28251",
+    "postgres-final-green.log": "7ab054ee16398f2cfb5ecb302c544edf7e12a6965f39480674e153082b41d760",
+    "upgrade001-current.log": "5932e9554fba6884f153c60e6d1f8be4d52bee7dbe859ef266f5c0a26c13507b",
+    "backend-complete-final.log": "6cf4a9e70e2b76b63c61d058b90ed977f09eddc54c1724ae66768cd3d81206e6",
+    "scope-protection.log": "f776bb97ab70a710cfbeea75859c6d55a4db5a2a87f7a39c9cfd5cecc363b23c",
+    "chromium-opening.log": "8c05d153cfc0fb74f7c8c68e90d3ac42524e7bac824906c54de0c8594a268ab5",
+    "chromium-integration.log": "2214e5136a1d96c064f8c63bfb88a7768924eb37df62a41bcb75065a9117f52f",
+    "postgres-complete.log": "52fb1036cf4f1193dc08fea29e70df8c86760d43c68400d6345f89459a4ed05c",
+    "noop-policy-test.log": "2fab1e2db44bfb3b1885d64e38d930b1bfd47ac53da089dbb097abe830d2c77e",
+    "compat-published.log": "0d18f134ef33201b1c9b1cccdec1614d5b0a50eea5978c3a232298a4e460f7cf",
+    "frontend-close.log": "85cea2f6a915167f839627d0f65d05c104c141e6ff4db71bf2239954f5f0b087",
+    "backend-build.log": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799",
+    "focal.log": "2354af2883e48d2ff11e5aa7066df1a0752e6d45725e7ad1089d27ca4721e80c",
+    "webkit-opening.log": "84d44e4ce8383ab0721fb80082d8d26e12c9319b1761a6862ef75b486833ebfe",
+    "verify-readonly-green.log": "1775949ad812838d2e72b0d1ca73f6f0ee1eee2eeac8da7a5865d72d906ba602",
+    "final-scope-check.log": "1a686278285665250926802fd4fdbb229c8f21915d68dac2b0af7a3d5a5776fd",
+    "backend-final-build.log": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799",
+    "pg-fiscal-sql.log": "61a106f6e4a903aba34786f54e4508cdc9856a59079c373bb40f233745373f5c",
+    "noop-empty-test.log": "6fd2c0e9b2c7a6c2aa6f502c634c2e2e76301374175346c99114a7a48e91f19d",
+    "postgres-draft.log": "5fbdbe6e999f81e7ad76d0e3b04fdd3d6b8a0cec9a5a14d6483b11ca1807142a",
+    "candidate-integrity-final.log": "caea3f96090791b1d8c6f2cc006c4ae627a1758f885274ea7d2a1c7d2c08ae90",
+    "backend-focal-green.log": "d7ef69202c18d1fbf18bac5744ec4e9a6065c2ebc90a23efa0fb5f4a6782e5ac",
+    "candidate-integrity.log": "6f41bfe2e1c20f19fdb07383afb621d3324814bfcb5f58f4601a661d3d9b1182",
+    "verify-readonly-head.log": "fd10034ca963794f94c0c70e3775695e73f18a02f6e5af5f3c4b7e2ad1f58d4f",
+    "baseline174.log": "55f6b055a9670ef7909c1c880217cc3f3aa2df3fd1f473d204fb0f47359d576a",
+    "webkit-integration.log": "2a8ec76df43c74f192612eafbe5afca374f3e04dd4f17f3707124f9277982c2f",
+    "baseline175.log": "8076086deaa046a3e020482677505940b0424c34b821fa3ef636bbecdeb57a52",
+    "recovery-green.log": "9407baaedfe26fad3978844b6dcc0d73f4f21cd0fb86108ebd498e6401aee793",
+    "pg-focal-legacy-green.log": "4b6ec7e7d0292d6c86879380ede00efb6a54fc68de2f89fd151bb00fe2a5a264",
+    "backend-full.log": "d321e38ae173cb3bc1116d9922223a2f299fb5b17440410ed1ba1ca2c9a3b71a",
+    "clean-install.log": "45618e5763ce6075467507795d4da0f4fc1f7651e00c844aec5a30884fbd3d48",
+    "setup.log": "9757ca1cd5ab5e4aa2a908e9add9ff908f277f9b1cefc6a86433431066f52af4",
+    "pg-focal-legacy.log": "eb6c2f0f85be9eb076a9974e3469bdd6b998ed1bbd13a02c3265d466452dce81",
+    "rls-fresh173.log": "86dbd28c6a468a6b24b223f63f5ec968db4e148134f8bc4f40d960358c4bb262",
+    "empty-published.log": "6fd2c0e9b2c7a6c2aa6f502c634c2e2e76301374175346c99114a7a48e91f19d",
+    "frontend-full-green.log": "4a544f31746e23fa21164eb683c2df880aab4c23a4e8cb78df6d5a0cf67ba648",
+    "compat-under-test.log": "0d18f134ef33201b1c9b1cccdec1614d5b0a50eea5978c3a232298a4e460f7cf",
+    "nginx-render.log": "50402ef95f2efec248f00f3f7a3203280b46fa46943abda0c1bd844feeecbba1",
+    "postgres-final.log": "3b446bd915f2e74d579d2f877d79c191a8d4b79c76fae5131f36569beb32df69",
+    "migration-matrix.log": "eea77228ca4059f5721e2a6382528a1588f19ae770e921147af4ea4a4a9a70ce",
+    "history-published.log": "2fab1e2db44bfb3b1885d64e38d930b1bfd47ac53da089dbb097abe830d2c77e",
+    "rls-fresh174.log": "7637089ed221b4b129bb2604baedfd594cac6d6b8b6abaa54bb482786a427118",
+    "webkit-config.log": "45c654f5adfa65f986955d8fa59464a7e2c876f16fd56f2e7f471e2781de3664",
+    "backend-build-final.log": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799",
+    "pg-focal-final.log": "86e018b73b10046d23367052650e9727e32de4d710bc8bd2276743dcadf2960b",
+    "deployment-contract.log": "cd7c94ef517e9def05f2859919205fd09cf9d7f0c83ac83ad45e4f0a9590920f",
+    "compat-unit.log": "6106ae297770299052fb2976c87d21b43ebd88b3911ec30ae4626927afb970db",
+    "frontend-verify.log": "3cb1feebc923bc2ee92df675dffacb714789e2c5abf2f516e99c49ab79f1009c",
+    "recovery.log": "77148d4b2c437839f7ebcc4a3df9f3f6638c21d005bbb45a89a13a25ca1aa614",
+    "candidate-integrity-green.log": "2153f4eb5c0f9c3981676fbd70f0f0d39044144f978ec6c5178bcf7475d1358c",
+    "frontend-final.log": "1b70b764db702c5b38a1aee052ebd3322ba11899e616bb5fb180c07deb2b68ae",
+    "webkit-close.log": "2bc49fe850f4337bb10e666d429555e8ece091d44335275072003742305658c6",
+    "recovery-owner-declaration.log": "9cbf8226195c3dc0c2eda1da7a7534230ea7dad0532e9198b2cc987245f3664e",
+    "chromium-config.log": "2766f41f643178c429a670bb25249a93bbba365ddc72cc304126ab5b1e5220b3",
+    "verify-readonly-final.log": "b0aabc3e8c10f482aa1b722278a899879cadd03935b15f565fb434ae4d36416f",
+    "readiness-contract.log": "c6cdc5ceeaa20753a5048fafd35b6eed16a4013e690de6025ac9fe6aed140d0f",
+    "upgrade173-175.log": "f866350ca0c743711385494ce53a97b7053dfe451c8da5fb8e3a87357762f0a2",
+    "frontend-full.log": "e773280a1d08bb880b56988d0b0147d4c80ea55fbf20b006c803e6a149d4f6e8",
+    "chromium-close.log": "5f071a1ca7f3a1b62c6b147e5b3aefa7e20bb144cc2561de6bf38889565f599b",
+    "compat-final-under-test.log": "0d18f134ef33201b1c9b1cccdec1614d5b0a50eea5978c3a232298a4e460f7cf",
+    "backend-final-green.log": "1b8b89f65c33b5a11ffa75208151d5a52b28290876a7f9d3db7dfe449c98d0ad",
+    "rls-reused.log": "1dd7ec89bda7fee31b5ad5f257a9e6d486bdaa4537ae964945aa518b912ed18b",
+    "verify-readonly.log": "fd10034ca963794f94c0c70e3775695e73f18a02f6e5af5f3c4b7e2ad1f58d4f",
+    "frontend-final-green.log": "afa4b989abbba67831be832cd372817d60060ea38a23c1e5783f06ab215999d4",
+    "build.log": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799",
+    "backend-focal.log": "3bc37b295cb087825436c60a4b0e32cb33e02bcf3a9bd3f3369d7fbeb740acc3"
+  },
+  "prohibitedActionsPerformed": [],
+  "disposableProcesses": "Canonical harnesses cleaned up automatically; initial draft PostgreSQL cluster stopped explicitly. Persistent API not started."
+}

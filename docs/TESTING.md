@@ -1,5 +1,207 @@
 # Testing — validación proporcional
 
+## 3D — declaraciones, evidencia y transición regulatoria
+
+Contrato y cierre en
+`backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md`.
+Usar exclusivamente PostgreSQL desechable, sin backend/.env. El runner canónico
+`bash deployment/tests/postgres-complete.test.sh` crea propietario y runtime
+separados y ejecuta la suite completa, incluidos P0/Financial E2E y el nuevo
+`postgres-account-enablement.test.ts`. No confundir el harness
+accounts-hardening-local (ACL más una prueba de admisión) con la suite completa.
+
+Frontend: `npm run verify:full`; Chromium y WebKit mediante
+`deployment/tests/accounts-configuration-ui-local.test.sh`, que ahora cubre lectura
+sin escrituras y, por separado, OWNER con carga/activación/suspensión/historial.
+`UI_E2E_BROWSER=webkit` selecciona el motor alternativo. Repetir opening/integration
+según impacto; operaciones monetarias solo sintéticas y desechables.
+
+El inventario estático de rutas/tablas de customer-accounts incorpora las cuatro
+rutas administrativas y tres tablas documentales autorizadas; no cambia asserts
+monetarios. Un EXPLAIN falló en una base reutilizada y eligió otro índice válido;
+173 y174 recién restauradas pasaron la misma prueba sin editarla. La suite completa
+sobre copia nueva175 pasó1379 sin relajar aislamiento ni controles financieros.
+Cierre: PostgreSQL1379 PASS/0 FAIL/0 SKIP; backend1104 PASS/216 SKIP;
+frontend1488 PASS. Chromium11/WebKit4; compilación/tipos/arquitectura PASS.
+No sumar omisiones del runner unitario a los0 SKIP del PostgreSQL completo.
+
+Migraciones/restore/contratos:
+```bash
+bash deployment/tests/upgrade-173-175-account-enablement.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+bash deployment/tests/accounts-recovery-local.test.sh
+bash deployment/tests/verify-readonly.test.sh
+```
+34 rutas y repetición/instalación limpia PASS. Restore:272 tablas/secuencias,
+declaración y2 archivos privados íntegros; workers idempotentes/readiness200/175.
+La prueba read-only ahora usa el catálogo histórico165/166 existente con SHA exacto,
+rechaza alteraciones/nuevos sin modo y delimita TRUNCATE: antes confundía el nombre
+de un trigger158. HEAD reproduce el primer fallo; no se edita SQL histórico ni se
+omite la prueba real de12 formas de escritura, todas detenidas por PostgreSQL.
+Reporte de PASS/FAIL/SKIP/NOT RUN, RED/GREEN y comandos:
+`deployment/reports/accounts-phase3d-2026-10-25.json`. Producción y persistente
+NO operados. Advertencias existentes de my-integrity/SCSS de suscripción; Empleados
+sin cambios, fallo histórico no reproducido. Sin benchmarks masivos nuevos.
+
+## Fase3C.2 — seguridad y recuperación aisladas (2026-10-24)
+
+Evidencia final PASS/FAIL/SKIP/NOT RUN, comandos y huellas en
+`deployment/reports/accounts-phase3c2-2026-10-24.json` y documento propietario
+`backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md`.
+No cargar backend/.env para pruebas. Node24, PostgreSQL17 y Bash5 del entorno
+existente. Jinja2 del Python ya disponible; sin instalar dependencias.
+
+```bash
+bash deployment/tests/role-separation-local.test.sh
+bash deployment/tests/accounts-hardening-local.test.sh
+python3 deployment/tests/accounts-readiness-probe.test.py
+# Usar el Python canónico que ya contiene Jinja2:
+"$PYTHON" deployment/tests/accounts-supervision-config.test.py
+"$PYTHON" deployment/tests/database-admission-config.test.py
+PYTHON="$PYTHON" bash deployment/tests/nginx-render.test.sh
+bash deployment/tests/accounts-recovery-local.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/deployment-contract.test.sh
+bash deployment/tests/production-readiness-contract.test.sh
+# Desde backend:
+npm run test:build
+npm run test:architecture
+npm run build
+# Desde raíz:
+git diff --check
+```
+
+role-separation reproduce dueño/PUBLIC excesivos, aplica transferencia/repite,
+rechaza otra sesión y prueba runtime real, tenant/sucursal, DDL/escalación/setval/
+auditoría y respaldo sin EXECUTE. accounts-recovery usa dos clústeres sintéticos y
+backup/restore oficiales; compara270 tablas/secuencias/archivos, reintenta un depósito,
+reanuda débito e intereses pendientes exactamente una vez y reconcilia ambas pasadas.
+Arranca API normal con workers reales y verifica supervisión antes/después de pararlo.
+Snapshot unitario cubre escritura privada/atómica, symlinks y descarte de señal vieja.
+
+No se repiten benchmarks masivos ni frontend/Chromium/WebKit: esta fase no cambia UI.
+No afirmar PASS nativo de unidades Debian desde macOS; solo render/contrato y proceso
+independiente real. Ningún ensayo monetario usa PostgreSQL persistente. Se conserva
+el pendiente histórico employee-form-dialog sin modificar Empleados ni fingir una
+nueva ejecución de frontend.
+
+## Cierre3C.1 — separar transporte, HTTP y certificación
+
+El control backend/tools/capacity-transport-diagnostic.ts no usa aplicación ni PG;
+reproduce resets con nuevas conexiones y los contrasta con conexiones preparadas.
+No es un benchmark de negocio. El harness usa prepared por defecto: abre TCP en
+lotes16 y luego envía TODO el lote HTTP concurrente, sin reintentar. Preparación y
+latencia HTTP separadas. CAPACITY_TRANSPORT=fetch conserva la comparación inicial.
+CAPACITY_INCLUDE_TUNED=1 compara off/on/tuned desde el mismo checkpoint, pool20;
+tuned20/4/1024/64/2000ms es alternativa medida, no default ni activación autorizada.
+Se añadió sostenido4/30s junto al16/5s, ambos con100ms think time; no máximo throughput.
+Los rechazos de capacidad y del noisy tenant siguen contabilizados y causan exit2;
+no convertir el control de admisión en un PASS de50,000. cap local1000 intacto.
+
+RED del PG completo1359/2 al seleccionar ejecución del mandato sin payment_id.
+Diagnóstico en copia temporal conserva todos los asserts y demuestra ejecución real
+REVERSED, frente a otra NOTHING_DUE. Con autorización del propietario se limita el
+SELECT de postgres-customer-accounts-integration al pago anulado y se verifica su
+existencia; no cambiar REVERSED, recobro, balances ni conciliación. GREEN completo
+1361 PASS/0 FAIL/0 SKIP; focal14/14 tres veces, con ambos canales de pago.
+Recorrido principal accounts-ui-local: Chromium3 y WebKit1 PASS con alternativa
+20/4/1024/64/2000; apertura presencial WebKit1 adicional PASS. RED del driver de UI:
+sondeo del menú antes del shell y selectores de texto anteriores a UX. Se espera
+el montaje y se ancla Productos; se preservan las verificaciones monetarias.
+[Resultados, límites y evidencia](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+
+
+## Configuración de Cuentas — UX y permisos
+
+`accounts-configuration-ui-local.test.sh` reutiliza el harness desechable canónico
+con cuentas sintéticas, runtime no propietario y .env excluido. Chromium3/WebKit1
+verifican estados comprensibles, ocho campos, orientación independiente, ausencia
+de códigos, claro/oscuro, responsive y cero escrituras desde el recorrido de UI.
+UI_E2E_BROWSER=webkit selecciona WebKit. `npm run verify:full` valida todo frontend.
+`accounts-configuration-permissions.test.ts` prueba HTTP403 con accounts.view para
+nombres/productos/configuración de cobros, sin conexión de base. Complementar con
+regulatory-authorization, internal-platform-auth y customer-accounts existentes.
+[Diagnóstico y resultados](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md).
+
+
+## Capacidad3C.1 — HTTP y adquisición, solo entorno desechable
+
+`accounts-capacity-local.test.sh` prepara PostgreSQL propio/runtime no dueño,
+reutiliza las semillas canónicas y prueba off/on desde el mismo checkpoint.
+Login/DPoP/RBAC/RLS/rate limits reales;20 empresas y250 clientes extra por empresa.
+Ráfagas100/500/1,000; sostenido5s con think time100ms; noisy tenant80+20;
+monetarias20 por etapa y duplicados. Reconcilia y verifica que aperturas no creen
+movimientos/asientos/pagos. Captura éxito/error por separado, causas, CPU/RSS,
+pool/locks y reparto por tenant. Mac8GB: cap1000; niveles mayores NOT RUN.
+Exit2 significa criterios de capacidad fallidos aunque integridad pase; exit1 es
+fallo fatal. Nunca declarar PASS porque terminó de contar solicitudes.
+
+```bash
+# macOS: PostgreSQL17 y Bash del entorno existente, sin instalar nada
+PATH="/Library/PostgreSQL/17/bin:/opt/homebrew/bin:$PATH" /opt/homebrew/bin/bash deployment/tests/accounts-capacity-local.test.sh
+bash deployment/tests/accounts-hardening-local.test.sh
+# Regresión con admisión habilitada y presupuesto amplio para barreras deterministas:
+DB_ADMISSION_ENABLED=true DB_ADMISSION_MAX_ACTIVE=20 DB_ADMISSION_MAX_PER_TENANT=20 DB_ADMISSION_MAX_QUEUED=256 DB_ADMISSION_MAX_QUEUED_PER_TENANT=256 DB_ADMISSION_WAIT_MS=10000 bash deployment/tests/postgres-complete.test.sh
+```
+
+Unitarios database-admission:3 casos RED/GREEN, límites/cola/equidad/timeout/aborto/
+liberación idempotente. http-metrics-lifecycle:1 caso de desconexión. El harness
+hardening añade helpers/database-admission-runtime.ts con runtime real no dueño,
+socket abortado/lease vivo, timeout y contexto transaccional A/B sin fugas.
+Render de configuración3 casos usa Jinja2 existente, incluido string false y cola0.
+Política piloto de carga/navegador:16/4/128/8/500ms; no intercambiar con la política
+más amplia del PG completo. Informe y resultados vigentes en el contrato3C.1.
+No ejecutar bench:http/perf sobre la base persistente ni cargar su .env.
+
+## Endurecimiento operativo 3C
+
+`accounts-hardening-local.test.sh` restaura baseline en un clúster temporal local,
+crea dueño/runtime separados y rechaza BYPASSRLS, rol elevado heredable mediante
+SET ROLE y ownership ajeno. Verifica FORCE RLS, ausencia de DDL/membresía del dueño
+y search_path exacto de definers. No lee backend/.env ni cambia la persistente.
+`ACCOUNTS_MOV_BENCHMARK=1` agrega microbenchmark MOV; `ACCOUNTS_LOAD_50K=1` agrega
+ráfaga500×100. PASS de ese harness mide resultados, **no certifica capacidad**.
+
+`worker-loop.test.ts`: incidencias atendidas, aislamiento de bucles paralelos,
+último éxito/duración y ausencia de texto SQL/secretos; RED/GREEN real del
+reportador. `postgres-worker-stability`: espera SQLSTATE57014 en vez del texto del
+timeout, con comprobaciones de fallo/liberación intactas. La sonda se prueba con
+`python3 deployment/tests/accounts-readiness-probe.test.py` (2 casos).
+
+Repetir suites completas, backup-restore-runtime, upgrade172→173, migration-matrix,
+compatibilidad, deployment-contract, cuentas integral/apertura por Chromium/WebKit;
+backend test:build/build/architecture y frontend verify:full. Nginx render debe usar
+Python con Jinja2 existente; salida OMITIDA es SKIP, nunca PASS.
+Cierre: PostgreSQL1361 PASS/0 FAIL/0 SKIP. RED1359/2 por fechas UTC en fixture
+de intereses corregido con autorización expresa: eventos en día civil de la
+empresa, sin cambiar aserciones ni cálculos. Resultados, fuentes y límites en
+[contrato 3C](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PRODUCTION_HARDENING_PHASE_3C.md)
+y PROJECT_STATE. No relajar la aserción de suspensión ni corregir cálculos para
+hacer coincidir un fixture temporal incorrecto. No hay autorización para cambiar
+reglas financieras. No ejecutar ensayos monetarios en la base persistente.
+
+## Apertura presencial 3B
+
+Nuevos casos en accounts.spec y opening-client.component.spec; PostgreSQL
+postgres-customer-accounts comprueba contexto sin efectos, requisitos, firma,
+máximo por titular y aislamiento. Repetir accounts-ui-local.test.sh para flujo
+integral y accounts-opening-ui-local.test.sh para formulario/composición responsive;
+UI_E2E_BROWSER=webkit selecciona WebKit. Todos usan el harness canónico desechable.
+No ejecutar depósitos sintéticos en la persistente. La política de Clientes puede
+aprobar al cliente registrado por OWNER: la prueba debe respetar la respuesta real,
+sin aprobarlo desde el adaptador; la cuenta requiere aprobación independiente.
+Cierre: PostgreSQL1360 PASS/0 FAIL/0 SKIP; backend1086 PASS/214 SKIP;
+frontend verify:full1483 PASS; focal UI28 y PostgreSQL20; Chromium integral3,
+WebKit1, presencial visual3/1. Matriz, instalación limpia, compatibilidad11,
+contratos y builds PASS. Sin cambios financieros ni SQL nuevo.
+[Resultados y matriz](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPENING_PHASE_3B.md).
+
 ## Cuentas: derecho incluido y cupo (2026-10-23)
 
 Ejecutar postgres-complete.test.sh, cuentas Chromium/WebKit, backend test:build/build/architecture, frontend verify:full, deployment-contract.test.sh y upgrade-172-173-customer-accounts-savings-interest.test.sh en bases desechables. Pruebas comerciales deben usar expiración real, no asumir que retirar un simulador elimina una licencia adicional. Conservar aserciones financieras. Resultado local: PostgreSQL1359 PASS/0 FAIL/0 SKIP; backend1086 PASS/214 SKIP; frontend1473 PASS; Chromium3/WebKit1; contratos/compatibilidad/builds PASS. Evidencia en el contrato de capacidad.

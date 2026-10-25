@@ -1,5 +1,68 @@
 # Decisiones arquitectónicas vigentes
 
+## 3D — declaración responsable institucional con evidencia versionada
+
+Decisión expresa del propietario: OWNER puede declarar las facultades de su
+institución sin depender exclusivamente de una firma de plataforma. No equivale
+a permiso gubernamental ni verificación de AlgoCrédito. Solo categorías operativas
+admisibles; productos reservados, licencia comercial, cupos y segregación intactos.
+Conservar firmas históricas y su verificación; prohibiciones explícitas prevalecen.
+Los borradores nunca sustituyen una decisión efectiva. Actualizar/suspender crea
+otra revisión con términos, identidad y documentos históricos inmutables.
+
+Captación cooperativa requiere socio vigente. No hay exención fiscal automática:
+remuneración con retención no soportada permanece bloqueada, sin alterar fórmulas
+ni devengos debidos. Autorización humana adicional permite separar devolución
+legítima de fondos existentes de nuevas aperturas tras suspensión/vencimiento,
+conservando prohibiciones explícitas y todos los controles de retiro/Caja.
+[Contrato propietario](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md).
+
+## 3C.2 — separación explícita y supervisión fuera del API — 2026-10-24
+
+Separar credenciales de propietario, runtime, respaldo e importador; no corregir
+ownership automáticamente durante el arranque. La transferencia es una operación
+administrativa acotada y transaccional, con escritores aislados, backup completo y
+recuperación probada. No cambiar roles/conexiones persistentes sin autorización.
+
+La supervisión externa no recibe token humano ni bypass de métricas: HTTP público
+para readiness y señal privada agregada de solo lectura para workers/conciliación.
+Timer de sistema independiente, no un job dependiente del propio API. Una muestra
+incompleta o antigua no certifica salud. Avisos locales no equivalen a entrega remota.
+
+Recuperación se prueba con servicios monetarios, pendientes y replays, no solo con
+un pg_restore vacío o saldos agregados. pg_dump requiere preparar roles globales por
+separado. No exigir50,000/staging extenso para esta fase; sí roles, recuperación,
+checksums, migración y smoke del host. Admisión sigue desactivada hasta medir el host.
+[Decisión y procedimiento](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md).
+
+## 3C.1 — proteger la adquisición, conservar la transacción — 2026-10-24
+
+La admisión se realiza antes de pedir un PoolClient y se libera con ese cliente,
+no al cerrar HTTP. Solo la espera es cancelable; se preservan transacción,
+idempotencia, intención y respuesta síncrona. Límites por instancia y tenant de
+contexto interno, sin cola monetaria durable ni nuevos privilegios. Configuración
+opt-in apagada hasta aprobar capacidad/política por despliegue. Rechazar rápido no
+se presenta como servir más operaciones. No aumentar pools por número de usuarios.
+
+Las pruebas de carga clasifican errores de transporte,503 y negativas de negocio,
+y separan percentiles de éxito/error. Presupuesto total incluye réplicas, importador,
+workers y administración. PgBouncer no se introduce sin demostrar afinidad/locks de
+sesión y parámetros de arranque existentes. [Diseño y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+
+## 3C: telemetría segura y límites de la certificación operativa — 2026-10-23
+
+La salud de workers registra códigos técnicos acotados y duración; nunca texto de
+errores SQL con valores privados. Incidencias atendidas por empresa se reportan
+sin cambiar el flujo financiero y no cuentan como una pasada completamente sana.
+La autenticación existente protege las métricas; una sonda externa HTTP no obtiene
+privilegios de negocio ni sustituye la vigilancia independiente de workers.
+
+El objetivo500×100 simultáneas se valida con capacidad monetaria representativa;
+un microbenchmark MOV o una suite funcional no lo certifican. No retirar bloqueos
+financieros ni ampliar conexiones sin presupuesto global y evidencia. Separar la
+configuración propuesta de roles del cambio persistente, que exige autorización.
+[Contrato y pendientes](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PRODUCTION_HARDENING_PHASE_3C.md).
+
 ## Cuentas incluido y cupo independiente — 2026-10-23
 
 Por decisión expresa del propietario, Cuentas se incluye en los derechos vigentes de todos los planes. Usa limits.clients canónico como límite independiente de cuentas, sin feature ni licencia adicional. Pendientes reservan; rechazadas/cerradas liberan sin borrar historia. Se conserva on-premises ilimitado y la autorización regulatoria independiente.
@@ -1465,8 +1528,9 @@ verifica Ed25519 sin extensiones: la base valida forma, tenant, instalación,
 identidad legal, clase, cadena de secuencia y vigencia, y el backend verifica la
 firma en cada decisión; ninguna fila por sí sola es autoridad. El almacén de claves
 públicas viaja en el código del release (cubierto por SHA256SUMS y su firma) y está
-vacío hasta que la plataforma publique su clave: el resultado seguro es que nada
-regulado se habilita. CLOUD y ON_PREMISES importan el mismo documento con un rol de
+vacío hasta que la plataforma publique su clave: el origen firmado no habilita sin
+ella. La decisión posterior3D añade un origen institucional OWNER separado, sin
+convertir registros sin firma160 ni alterar el verificador161. CLOUD y ON_PREMISES importan el mismo documento con un rol de
 base dedicado; no se inventan integraciones externas. Los conflictos reutilizan
 `employees.user_id` y el documento normalizado de `clients`; no se crea otra
 identidad de persona. La separación aplica también a OWNER. Las filas sin firma de

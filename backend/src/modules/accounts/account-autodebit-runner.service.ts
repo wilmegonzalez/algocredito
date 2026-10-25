@@ -7,7 +7,7 @@ import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import { audit } from '../../shared/utils.js';
 import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import { ensureAutoDebitExecutor, ensureAutoDebitExecutorMembership } from '../../shared/system-actors.js';
-import { annotateWorkerContext, isShutdownNoise, workersAreStopping } from '../../shared/worker-lifecycle.js';
+import { annotateWorkerContext, isShutdownNoise, workersAreStopping, reportWorkerIssue, workerErrorCode } from '../../shared/worker-lifecycle.js';
 import { isDatabaseUnavailable } from '../../core/database/connection.js';
 import { computePaymentDueContext } from '../payments/payment-due-context.service.js';
 import { classAuthorized, resolveCommercialAccess } from './account-gates.js';
@@ -131,8 +131,9 @@ export async function runAutoDebits(options: AutoDebitRunOptions = {}): Promise<
       // Una empresa con un problema no detiene a las demás; la base caída sí detiene la pasada.
       if (isShutdownNoise(error)) break;
       if (isDatabaseUnavailable(error) || options.tenantId) throw error;
+      reportWorkerIssue(error);
       console.error('No se pudieron procesar los débitos automáticos de una empresa.', {
-        tenantId: tenant.id, code: (error as { code?: string }).code ?? 'UNKNOWN' });
+        tenantId: tenant.id, code: workerErrorCode(error) });
       continue;
     }
     if (!result) continue;

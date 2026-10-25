@@ -131,12 +131,17 @@ export class AppShellComponent implements OnInit {
       ]
     },
     {
-      // El negocio: prestar y cobrar. Es donde se pasa el día.
-      label: 'CARTERA',
+      label: 'CLIENTES Y CUENTAS',
       items: [
         { label: 'Clientes', path: '/clientes', icon: Users, permission: 'clients.view' },
+        { label: 'Cuentas de clientes', path: '/cuentas', icon: Wallet, permission: 'accounts.view' }
+      ]
+    },
+    {
+      // Créditos y su seguimiento operativo.
+      label: 'CRÉDITOS',
+      items: [
         { label: 'Préstamos', path: '/prestamos', icon: Landmark, permission: 'loans.view' },
-        { label: 'Cuentas de clientes', path: '/cuentas', icon: Wallet, permission: 'accounts.view' },
         { label: 'Pagos', path: '/pagos', icon: HandCoins, permission: 'payments.view' },
         { label: 'Mora y cobranza', path: '/cobranza', icon: PhoneCall, permission: 'collections.view' },
         { label: 'Condonación de mora', path: '/condonaciones', icon: BadgePercent, permission: 'collections.view' }

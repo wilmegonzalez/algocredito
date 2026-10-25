@@ -307,6 +307,18 @@
     - service
     - timer
 
+# Independent timer: no dependency on the API process lifecycle.
+- name: Instalar supervisión independiente
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../systemd/app-supervision.{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ app_slug }}-supervision.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+
 - name: Recargar systemd
   ansible.builtin.systemd:
     daemon_reload: true
@@ -314,6 +326,12 @@
 - name: Habilitar temporizador de respaldo
   ansible.builtin.service:
     name: "{{ app_backup_unit }}.timer"
+    state: started
+    enabled: true
+
+- name: Habilitar temporizador de supervisión independiente
+  ansible.builtin.service:
+    name: "{{ app_slug }}-supervision.timer"
     state: started
     enabled: true
 

@@ -24,6 +24,11 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     message?: string;
     details?: Record<string, unknown>;
   };
+  if (bodyError.status === 503 && [
+    'DATABASE_TENANT_BUSY', 'DATABASE_QUEUE_FULL', 'DATABASE_QUEUE_TIMEOUT', 'DATABASE_REQUEST_ABORTED'
+  ].includes(bodyError.code ?? '')) {
+    res.setHeader('Retry-After', '1');
+  }
   if (bodyError.status === 400 && bodyError.type === 'entity.parse.failed') {
     res.status(400).json({ message: 'El cuerpo JSON no es válido.' });
     return;

@@ -174,7 +174,7 @@ describe('Cuentas de Clientes — débitos automáticos', () => {
     expect(text).toContain('Ya estaba pagada (sin débito)');
   });
 
-  it('configuración: sin permiso es solo lectura; con permiso exige motivo y ventana válida', () => {
+  it('configuración: sin permiso es solo lectura; con permiso exige motivo y ventana válida', async () => {
     permissions = ['accounts.view'];
     configure(AutoDebitAdminComponent);
     const settings = { enabled: true, windowStart: '08:00', windowEnd: '17:00', retryIntervalMinutes: 60, maxAttempts: 3,
@@ -185,6 +185,13 @@ describe('Cuentas de Clientes — débitos automáticos', () => {
     f.componentRef.setInput('mode', 'settings');
     f.detectChanges();
     expect(f.nativeElement.querySelector('button[type="submit"]')).toBeNull();
+    await f.whenStable(); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('input:not(:disabled), select:not(:disabled)').length).toBe(0);
+    expect(f.nativeElement.textContent).toContain('Desactivarlo detiene los nuevos intentos');
+    expect(f.nativeElement.textContent).toContain('no ordena un cargo adicional');
+    f.componentInstance.draft!.reason = 'Intento sin permiso';
+    f.componentInstance.save();
+    expect(api.saveAutoDebitSettings).not.toHaveBeenCalled();
     permissions = ['accounts.view', 'accounts.autodebit.configure'];
     const c = f.componentInstance;
     c.draft!.windowEnd = '07:00';

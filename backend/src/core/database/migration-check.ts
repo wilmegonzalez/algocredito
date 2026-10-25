@@ -24,6 +24,18 @@ function migrationCoverage(requiredVersions: readonly number[]) {
 }
 
 export async function assertDatabaseMigrations(): Promise<void> {
+  const enablementCoverage = await migrationCoverage([174, 175]);
+  const enablementStructure = await pool.query<{ present: boolean }>(
+    `SELECT to_regprocedure('public.customer_accounts_schema_contract_174()') IS NOT NULL AS present`);
+  if (enablementCoverage.rowCount !== 2 || !enablementStructure.rows[0]?.present) {
+    throw new Error('Faltan las migraciones 174/175: habilitación institucional y evidencia de Cuentas.');
+  }
+  await pool.query('SELECT customer_accounts_schema_contract_174()');
+  const declarationPolicies = await pool.query<{ valid: boolean }>(
+    `SELECT count(*)=2 AS valid FROM pg_policies WHERE schemaname='public'
+       AND tablename IN ('account_type_declarations','account_enablement_documents')
+       AND policyname='tenant_isolation' AND qual LIKE '%SELECT%' AND with_check LIKE '%SELECT%'`);
+  if (!declarationPolicies.rows[0]?.valid) throw new Error('Falta el contrato RLS 175 de habilitación institucional.');
   const passwordPolicyCoverage = await migrationCoverage([123]);
   const passwordPolicyStructure = await pool.query<{ valid: boolean }>(
     `SELECT COUNT(*) = 5 AS valid

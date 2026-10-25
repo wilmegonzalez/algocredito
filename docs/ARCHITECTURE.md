@@ -1,5 +1,99 @@
 # Arquitectura — índice operativo
 
+## Habilitación institucional de Cuentas (3D)
+
+La admisión regulatoria acepta una declaración OWNER efectiva o conserva el
+contrato firmado161 anterior; una prohibición explícita de plataforma prevalece.
+Dos tablas append-only documentan revisiones y evidencia privada reutilizando
+stored_files. Backend revalida OWNER real, MFA y organización; PostgreSQL impone
+RLS/FORCE RLS, identidad, alcance, evidencia y orden de versiones. No hay emisor
+criptográfico nuevo ni control jurídico oficial automatizado.
+
+GET /accounts/enablement; POST /accounts/enablement/:productType;
+POST /accounts/enablement-documents; GET /accounts/enablement-documents/:id/content.
+Tenant exclusivamente de sesión. Gestión: organization.manage más OWNER real;
+lectura documental: OWNER/audit.view. Solo ahorro a la vista; cooperativa exige
+MEMBER vigente al abrir. Guardas fiscales admiten exclusivamente el tratamiento
+soportado, sin modificar devengos ni fórmulas. Devolución histórica limitada
+expresamente autorizada en retiro; demás controles financieros intactos.
+[Contrato y alcance](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md).
+
+## Seguridad y operación independiente de Cuentas (3C.2)
+
+El runtime se provisiona sin ownership, elevación ni membresías administrativas.
+El procedimiento database-role-separation.sh inspecciona por defecto; transferir
+requiere autorización, mantenimiento sin otras sesiones y backup completo probado.
+Solo objetos explícitos de la base/public, sin REASSIGN OWNED ni cambios de roles o
+conexiones. ACL canónicos sirven a instalación/migración/restore y retiran PUBLIC
+EXECUTE, TEMP y UPDATE de secuencias; importador y respaldo permanecen separados.
+
+OPERATIONAL_SNAPSHOT_PATH habilita un productor privado0600/atómico en server.ts:
+lecturas READ ONLY con contexto tenant interno, hasta20 empresas/min y reconciliador
+canónico; sin dinero, reparación ni endpoint HTTP nuevo. Salud de cuatro workers,
+cobertura, atrasos y pool agregados; una señal del proceso anterior se descarta.
+Python independiente comprueba readiness/schema y señal privada. Timer systemd
+sin dependencia del API, renderizado por Ansible; gate requiere timer+workers/señal,
+no solo200. Avisos con códigos permitidos a journal; receptor externo y sondeo de
+host completo requieren configuración operativa posterior. Sin credencial de DB.
+
+[Contrato, runbooks, límites y pruebas](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md).
+
+## Capacidad y admisión de conexiones (3C.1)
+
+Cierre: el harness separa establecimiento TCP y concurrencia HTTP, e incorpora
+control sin aplicación/SQL para no atribuir resets locales al motor. Alternativa
+20 activos/4 por tenant, cola1024/64 y2s medida sin activar ni cambiar defaults;
+capacidad demostrada solo hasta1,000 lecturas HTTP/20 empresas con conexiones
+preparadas. No certifica500 empresas, SLO productivo, workers combinados ni50,000.
+
+
+core/database/admission.ts ofrece backpressure opt-in antes de pool.connect;
+withTenant aporta tenant interno, nunca headers. Límites/round robin por instancia,
+cola/espera acotadas y permiso hasta client.release, incluso si el HTTP se desconecta.
+Aborto cancela solo espera previa, no transacción activa. Sin cambiar BEGIN,
+SET LOCAL/RLS, COMMIT/ROLLBACK, motores financieros ni confirmación síncrona.
+DB_ADMISSION_ENABLED=false por defecto; máximos efectivos≤DB_POOL_MAX. El gate no
+cubre pool.query directo ni pool regulatorio. No es una garantía de equidad global.
+
+503 DATABASE_QUEUE_FULL/TENANT_BUSY/QUEUE_TIMEOUT/REQUEST_ABORTED con Retry-After1s.
+Los códigos completos comienzan DATABASE_; no se reintenta dinero automáticamente.
+GET /api/operations/metrics conserva audit.view y añade admisión/picos/timing acotado,
+CPU acumulada y pico HTTP; SQL observado incluye red/bloqueos, no valores ni SQL.
+Cierre HTTP sin finish se registra499 una vez, sin liberar prematuramente un cliente.
+
+Escalar requiere presupuesto de pools por flota, rate limit compartido (actualmente
+memoria por proceso), almacenamiento coherente, workers y proxy/DPoP probados. Los
+locks de sesión de retención/AlgoBack impiden tratar PgBouncer transaction como un
+cambio transparente; sin instalarlo ni tocar Billing. [Contrato, modelo y evidencia](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md).
+
+## Endurecimiento operativo de Cuentas (3C)
+
+El reconciliador canónico de ACL prevalida identidad runtime frente a ownership y
+membresías elevadas de la aplicación antes de GRANT/REVOKE; no reasigna propietarios.
+GET `/api/operations/metrics` conserva `audit.view` y añade salud de bucles:
+`lastSuccessfulRunAt`, `lastDurationMs`, `issues`, `lastIssueAt`, `lastIssueCode`.
+Los errores atendidos por tenant se reportan en contexto AsyncLocalStorage sin
+alterar transacciones, calendarios, decisiones ni reintentos financieros. Éxito
+del bucle no sustituye resultado del runner; métricas no son auditoría durable.
+`lastFailure` expone código acotado, no texto privado del driver.
+
+Sonda externa de solo lectura en deployment/tools/accounts-readiness-probe.py:
+HTTP/schema, sin credenciales, redirecciones ni bypass de métricas autenticadas.
+Programación independiente/API-workers y validación productiva pendientes.
+[Contrato operativo, recuperación y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_PRODUCTION_HARDENING_PHASE_3C.md).
+
+## Apertura presencial de cuentas (3B)
+
+La ruta /cuentas compone Clientes y Cuentas en workflows/account-opening.page.ts;
+reutiliza formulario, payload y API de Clientes sin dependencia circular entre
+features. GET /accounts/opening-context?clientId=UUID (accounts.open + clients.view)
+orienta requisitos usando las guardas de elegibilidad existentes, autorización
+firmada y cupo canónico; no reserva ni genera dinero/numeración. Solicitud y
+aprobación revalidan en sus transacciones previas. Listado añade requestedByName y
+búsqueda por producto/código/sucursal/solicitante; bandeja paginada. Depósito permanece
+separado en la cuenta activa, con el componente de Caja existente. Sin schema nuevo.
+[Contrato y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPENING_PHASE_3B.md).
+
 ## Cuentas: capacidad incluida en el plan
 
 GET /accounts/availability añade capacity {used,limit,remaining,canRequest}. account-capacity.service reutiliza entitlements, companyWideRead y bloqueo transaccional tenant para solicitudes y aprobaciones; no hay contador persistido ni cambios de contrato externo. HTTP409 ACCOUNT_CAPACITY_REACHED solo en admisión. Sin migración ni modificación de operaciones monetarias.

@@ -1,5 +1,11 @@
 # Cuentas de Clientes — fase 2C: retiros en efectivo
 
+> Actualización contractual3D: [habilitación institucional por declaración OWNER](CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md)
+> complementa el origen firmado anterior sin cambiar claves ni sobres. Este documento
+> conserva su corte histórico. La admisión fiscal y la excepción expresamente
+> autorizada de devolución de fondos existentes se describen en el contrato3D;
+> no cambian fórmulas, asientos ni controles restantes. Estado actual: PROJECT_STATE.
+
 Estado: **IMPLEMENTADO LOCALMENTE (schema 164) — GO técnico local; no READY FOR
 PRODUCTION.** Autorización del propietario (2026-10-19): fase 2C completa
 («Autorizo ampliación» de restricciones protegidas de Caja y Contabilidad).

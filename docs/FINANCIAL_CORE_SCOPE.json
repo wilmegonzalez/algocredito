@@ -16,12 +16,12 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_DOCS": 49,
-    "FINANCIAL_CORE_PROTECTED": 586,
-    "FINANCIAL_CORE_TEST_PROTECTED": 176,
+    "FINANCIAL_CORE_DOCS": 50,
+    "FINANCIAL_CORE_PROTECTED": 589,
+    "FINANCIAL_CORE_TEST_PROTECTED": 177,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
-    "SHARED_DEPENDENCY_REVIEW": 57
+    "SHARED_DEPENDENCY_REVIEW": 60
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -792,7 +792,8 @@
       "classification": "SHARED_DEPENDENCY_REVIEW",
       "domain": "customer-accounts-commercial-capacity",
       "reasons": [
-        "Owner-authorized commercial inclusion in all valid plans; regulatory gates untouched."
+        "Owner-authorized commercial inclusion in all valid plans; regulatory gates untouched.",
+        "3D authorized institutional admission: immutable OWNER declaration or unchanged verified signed history; explicit prohibitions prevail; limited existing-funds return and fiscal-credit gate. No formulas or business calculations."
       ]
     },
     {
@@ -953,7 +954,8 @@
       "domain": "customer-accounts-withdrawals",
       "reasons": [
         "Retiro en efectivo: solicitud, aprobación, reserva, entrega atómica con Caja, Contabilidad, subledger, comprobante y auditoría.",
-        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+        "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas.",
+        "3D additional explicit human authorization: only admission of legitimate existing-funds returns after enablement suspension/expiry; holder/balance/holds/Cash/approvals/prohibitions unchanged."
       ]
     },
     {
@@ -7316,6 +7318,70 @@
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file.",
         "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
+    },
+    {
+      "path": "database/algocredito_upgrade_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-account-enablement.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "Protect the financial return/balance/Cash/reconciliation assertions and regulatory isolation; administrative fixture/UI responsibilities remain semantically separable. New tests do not replace or reduce P0."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "Owner contract, narrowly authorized financial admission changes, evidence, limits and recovery; not a new financial engine."
+      ]
     }
   ],
   "authorizedExtensions": [
@@ -7482,6 +7548,54 @@
       "protectedChanges": "No financial calculations, postings, movement rules, loan rules or SQL changes. Commercial gate derives inclusion from writable canonical entitlements. Admission quota only on requests/approvals. Existing financial tests retain assertions and use a genuinely expired subscription instead of treating valid trial access as missing accounts license. Integration B-G runs existing monetary path at exhausted capacity.",
       "remainingScope": "No migration, persistent operations, production, Billing, AlgoBack, prices, version change or deploy authorized.",
       "validation": "PostgreSQL1359 PASS/0 FAIL/0 SKIP (P0/Financial E2E); focal19 and integration37 PASS; backend1086 PASS/214 SKIP; frontend1473 PASS; Chromium3/WebKit1; build/typecheck/architecture, deployment contracts, compatibility11 and official172->173 disposable PASS. No financial assertions relaxed."
+    },
+    {
+      "recordedOn": "2026-10-23",
+      "reason": "Owner authorized phase 3C operational hardening without financial rule changes, then explicitly authorized only the temporal interest test fixture correction.",
+      "productVersion": "1.4.6",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_PRODUCTION_HARDENING_PHASE_3C.md",
+      "state": "OPERATIONAL HARDENING LOCAL / PRODUCTION NO-GO",
+      "protectedChanges": "Only telemetry added to account worker/runners and alert monitor; original transaction, retry, lock and financial decisions preserved. One protected savings-interest fixture now expresses suspension/reactivation in tenant-local civil dates rather than fixed UTC times. All financial assertions preserved; no production financial SQL, formulas or immutable migrations changed.",
+      "validation": "Temporal RED1359 PASS/2 FAIL (case and parent), owner authorization, complete PostgreSQL GREEN1361 PASS/0 FAIL/0 SKIP including P0/Financial E2E. Backend1088 PASS/215 SKIP; frontend1483 PASS; Chromium opening3/integral2; WebKit opening1/integral1. Roles/paths, backup/restore synthetic, official172->173, migration matrix, deployment contracts and Nginx PASS.",
+      "remainingScope": "No persistent roles/connections/schema changes or production authorized. Synthetic 50k MOV load saturated; real monetary capacity, independent installed supervision, exhaustive grant/body review and combined monetary recovery remain unverified."
+    },
+    {
+      "recordedOn": "2026-10-24",
+      "reason": "Explicit phase 3C.1 authorization for low-risk pool acquisition, bounded admission, instrumentation and isolated load harnesses; no financial transaction or business changes.",
+      "productVersion": "1.4.6",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_CAPACITY_PHASE_3C1.md",
+      "state": "CAPACITY PROTECTION LOCAL GO / TARGET AND PRODUCTION NO-GO",
+      "protectedChanges": "Shared connection.ts only: optional admission before pool acquisition, release-bound permit and bounded timing observations. Same BEGIN/SET LOCAL/COMMIT/ROLLBACK, PoolClient, locks and financial calls. Initial implementation did not change SQL migrations, business formulas or protected financial tests. Existing canonical fixtures extended only for isolated load volume/reuse. Closure: owner explicitly authorized only fixing the protected integration test execution selector by tenant/mandate/payment_id; original REVERSED/no-recharge/balance/reconciliation assertions retained, existence assertion added. No financial service, SQL or business change.",
+      "validation": "Closure: prepared TCP HTTP up to1000 on20 tenants, same checkpoint off/on/tuned, exact reconciliation all variants. Backend1095 PASS/215 SKIP. Full PG RED1359 PASS/2 FAIL from wrong test row, diagnosed actual payment-linked execution REVERSED; authorized selector correction, full GREEN1361 PASS/0 FAIL/0 SKIP and three focal14/14 runs including AUTO_DEBIT branch. Initial1361 PASS retained as historical evidence. Fresh main Accounts browser journey Chromium3/WebKit1 and opening WebKit1 PASS with current UI selectors; financial assertions intact.",
+      "remainingScope": "5000/10000/50000 HTTP, production financial cardinality, combined worker capacity, multi-instance ingress/rate-limit/storage/failover and PgBouncer not verified. No persistent/production changes. Preexisting local readiness200/schema173 observed, not restarted here. Local full financial regression recertified; target performance/production remain NO-GO."
+    },
+    {
+      "recordedOn": "2026-10-24",
+      "reason": "Owner authorization for phase 3C.2 infrastructure/security/monitoring/recovery; no financial semantic changes authorized.",
+      "productVersion": "1.4.6",
+      "repositorySchema": 173,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATIONAL_READINESS_PHASE_3C2.md",
+      "state": "OPERATIONAL PREPARATION / ISOLATED VALIDATION / NOT APPLIED TO PRODUCTION",
+      "protectedChanges": "No financial services, formulas, accounting guard bodies or immutable SQL changed. Shared server/config only register an optional private read-only observer. Canonical deployment ACLs narrow technical privileges, preserving prior runtime financial/regulatory grants and revocations. Existing synthetic seed supports deferring its interest worker for recovery tests, with unchanged defaults/assertions; no persistent fixture or authorization created.",
+      "validation": "PostgreSQL/P0/Financial E2E complete, real non-owner runtime, RLS/branch controls, canonical monetary backup/restore and idempotent worker recovery. Exact final results and source hashes in phase3c2 evidence report.",
+      "remainingScope": "Production/persistent role, credential, schema and deployment changes not authorized. Native Debian activation, alert delivery, host capacity and institutional regulatory/fiscal prerequisites remain separate."
+    },
+    {
+      "recordedOn": "2026-10-24",
+      "reason": "Phase3D institutional OWNER declarations; additional explicit human authorization only for legitimate existing-funds returns after enablement suspension/expiry. No formulas, postings or loan behavior authorized.",
+      "productVersion": "1.4.6",
+      "repositorySchema": 175,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
+      "state": "PHASE3D LOCAL GO / PERSISTENT UPGRADE NOT APPLIED / PRODUCTION NO-GO",
+      "protectedChanges": "New authorization wrapper preserves signed161; owner decisions and platform prohibitions determine regulatory admission. New SQL174 withdrawal actor check changes only regulatory predicate, matching account-withdrawal service/context. Fiscal terms/posting guards and nextStep credit admission only; contractual accrual planning, formulas and accounting bodies untouched. Cooperative membership on new openings only. Administrative route/write inventory extended without changing monetary assertions. No migration<=173 changed.",
+      "validation": "Final canonical PostgreSQL1379 PASS/0 FAIL/0 SKIP incl.P0/Financial E2E; new runtime-focused18. Backend1104 PASS/216 SKIP; frontend1488 PASS. Chromium11/WebKit4; upgrade173->175 with maintenance/preflight/verify/checksum/direct SQL replay,34 baselines, legacyv1/v2, matrix/fresh install, monetary backup/restore272 tables+sequences+2 legal files, exact reconciliation, readiness200/175/four workers. Shared deployment test uses preexisting legacy catalog and token boundary after HEAD RED; real PostgreSQL still rejects12 write forms. No monetary assertions relaxed.",
+      "remainingScope": "Persistent173 verified READ ONLY, API paused;175 only disposable. Real-host roles/monitor/upgrade/deployment require later permission. Unsupported withholding/foreign jurisdictions/reserved products remain blocked. No product version/commit/push/tag/deploy."
     }
   ]
 }

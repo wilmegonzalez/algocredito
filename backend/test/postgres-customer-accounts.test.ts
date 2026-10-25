@@ -216,6 +216,30 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
   const savings = await product(f, 'AHO-MAIN') as any;
   const year4 = await year(f);
 
+  await t.test('3B: orientación del titular reutiliza requisitos, respeta tenant y no crea hechos financieros', async () => {
+    const f3 = await fixture('presencial'); await authorize(f3, 'GRANTED');
+    const c = await customer(f3); const p = await product(f3, 'PRESENCIAL', {maxAccountsPerClient:1}) as any;
+    const protectedProduct = await product(f3, 'DOCUMENTO', {requiresIdentityDocument:true}) as any;
+    const context = () => call(f3, () => accounts.openingContext(req(f3, f3.ownerId, {}, {}, {clientId:c}))) as Promise<any>;
+    const before = (await sql(f3, `SELECT (SELECT count(*) FROM customer_accounts WHERE tenant_id=$1) AS accounts,
+      (SELECT count(*) FROM customer_account_movements WHERE tenant_id=$1) AS movements`, [f3.tenantId])).rows[0];
+    const preview = await context();
+    assert.ok(preview.branchName);assert.equal(preview.clientId,c);
+    assert.equal(preview.items.find((i:any)=>i.productId===p.id).eligible,true);
+    assert.equal(preview.items.find((i:any)=>i.productId===protectedProduct.id).code,'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED');
+    const after = (await sql(f3, `SELECT (SELECT count(*) FROM customer_accounts WHERE tenant_id=$1) AS accounts,
+      (SELECT count(*) FROM customer_account_movements WHERE tenant_id=$1) AS movements`, [f3.tenantId])).rows[0];
+    assert.deepEqual(after,before);assert.equal(preview.capacity.used,0);
+    await rejects(call(f, () => accounts.openingContext(req(f, f.ownerId, {}, {}, {clientId:c}))), 'CLIENT_NOT_FOUND',404);
+    const pending = await open(f3, p.id, c);
+    const search = await call(f3, () => accounts.listAccounts(req(f3, f3.ownerId, {}, {}, {status:'PENDING_APPROVAL',search:'PRESENCIAL'}))) as any;
+    assert.equal(search.total,1);assert.equal(search.items[0].id,pending.body.id);assert.ok(search.items[0].requestedByName);
+    const used = await context(); assert.equal(used.capacity.used,1);
+    assert.equal(used.items.find((i:any)=>i.productId===p.id).code,'ACCOUNT_LIMIT_PER_CLIENT');
+    await rejects(open(f3,p.id,c),'ACCOUNT_LIMIT_PER_CLIENT',409);
+    await authorize(f3,'SUSPENDED');assert.deepEqual((await context()).items,[]);
+  });
+
   await t.test('apertura: solicitud idempotente, titular elegible, aprobación independiente y número AHO', async () => {
     const holder = await customer(f);
     const key = randomUUID();

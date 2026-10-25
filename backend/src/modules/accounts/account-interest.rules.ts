@@ -140,6 +140,7 @@ export function minorText(value: bigint) {
 }
 
 export const INTEREST_BLOCK_LABELS = {
+  FISCAL_TREATMENT_UNSUPPORTED: 'La acreditación requiere un tratamiento fiscal que el sistema no soporta o cuyo respaldo no está declarado. Los intereses debidos se conservan.',
   COMMERCIAL_UNAVAILABLE: 'Cuentas de Clientes no está habilitado comercialmente para esta empresa.',
   AUTHORIZATION_REQUIRED: 'La clase regulatoria de la cuenta no tiene autorización vigente.',
   ACCOUNTING_NOT_CONFIGURED: 'Faltan las cuentas contables de intereses (gasto, por pagar o pasivo de depósitos).',

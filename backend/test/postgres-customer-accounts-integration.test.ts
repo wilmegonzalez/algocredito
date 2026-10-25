@@ -1076,14 +1076,15 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     }
     await reconcileAll('Concurrencia anulación del adelanto');
     const [target] = live;
-    const executionD4 = (await sql(f, `SELECT id, status FROM customer_account_autodebit_executions WHERE tenant_id=$1 AND mandate_id=$2`,
-      [f.tenantId, mandateD4.id])).rows[0];
+    const executionD4 = (await sql(f, `SELECT id, status FROM customer_account_autodebit_executions
+      WHERE tenant_id=$1 AND mandate_id=$2 AND payment_id=$3`, [f.tenantId, mandateD4.id, target!.id])).rows[0];
     const [voidResult] = await settle([voidPayment(target!.id), runner.runAutoDebits({ tenantId: f.tenantId, asOf: minutesLater(20) })]);
     assert.equal(voidResult!.status, 'fulfilled', String((voidResult as PromiseRejectedResult).reason?.message));
     credit(d4.id, target!.amount);
     const after = await confirmedD4();
     assert.deepEqual(after, [], 'el cobro anulado no se reemplaza por otro automático');
     if (target!.channel === 'AUTO_DEBIT') {
+      assert.ok(executionD4, 'la ejecución consultada corresponde al pago automático que se anula');
       const status = (await sql(f, 'SELECT status FROM customer_account_autodebit_executions WHERE tenant_id=$1 AND id=$2',
         [f.tenantId, executionD4.id])).rows[0].status;
       assert.equal(status, 'REVERSED', 'la ejecución revertida queda cerrada y no se vuelve a cobrar sola');

@@ -1,0 +1,4930 @@
+{
+  "phase": "3C.1",
+  "dateLocal": "2026-10-24",
+  "sourceHead": "5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617",
+  "uncommittedWorkingTree": true,
+  "productVersion": "1.4.6",
+  "sourceAndTestSchema": 173,
+  "persistentSchemaObservedReadOnly": 173,
+  "persistentApiState": "DELIBERATELY_PAUSED_BEFORE_EDITS",
+  "readinessBeforePause": {
+    "http": 200,
+    "schema": 173
+  },
+  "productionSchema": "NOT_VERIFIED",
+  "admissionEnabledByDefault": false,
+  "pilot": {
+    "pool": 20,
+    "active": 16,
+    "perTenant": 4,
+    "queued": 128,
+    "queuedPerTenant": 8,
+    "waitMs": 500
+  },
+  "regressionPolicy": {
+    "active": 20,
+    "perTenant": 20,
+    "queued": 256,
+    "queuedPerTenant": 256,
+    "waitMs": 10000
+  },
+  "results": {
+    "off": {
+      "measuredAt": "2026-10-24T09:45:15.233Z",
+      "mode": "off",
+      "hostRamBytes": 8589934592,
+      "poolMax": 20,
+      "fixtureCompanies": 20,
+      "syntheticClientsAddedPerTenant": 250,
+      "dataShape": "canonical financial fixtures plus synthetic clients; account/loan cardinality is still small",
+      "workersDuringHttp": false,
+      "safeMaxHttpConcurrency": 1000,
+      "notRun": [
+        5000,
+        10000,
+        50000
+      ],
+      "results": [
+        {
+          "name": "http-burst-100",
+          "mode": "off",
+          "elapsedMs": 250.550209,
+          "companies": 20,
+          "clientPeakInFlight": 100,
+          "thinkTimeMs": 0,
+          "successful": 100,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 399.1215988169462,
+          "successLatency": {
+            "samples": 100,
+            "p50Ms": 177.81929100000002,
+            "p95Ms": 216.46450000000004,
+            "p99Ms": 220.53429200000005
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 5,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 22,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000846,
+            "apiRssMb": 269.671875,
+            "pgSummedRssMb": 833.984375,
+            "clientRssMb": 134.75
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 156356,
+            "system": 20702
+          },
+          "pgCpuSecondsApprox": 1.160000000000001,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 1882,
+                "failures": 0,
+                "totalMs": 10685.419730000009,
+                "maxMs": 92.38770900000054,
+                "recent": {
+                  "p50": 0.006790999999793712,
+                  "p95": 85.69266699999935,
+                  "p99": 91.41016599999966,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 1882,
+                "failures": 0,
+                "totalMs": 14494.25337699996,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 4.154582999999548,
+                  "p95": 47.65274999999929,
+                  "p99": 57.65020899999945,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 18019,
+                "failures": 0,
+                "totalMs": 8844.353517999929,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 2.741083000000799,
+                  "p95": 10.4565419999999,
+                  "p99": 14.756332999999358,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 80,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "http-burst-500",
+          "mode": "off",
+          "elapsedMs": 715.9702080000002,
+          "companies": 20,
+          "clientPeakInFlight": 500,
+          "thinkTimeMs": 0,
+          "successful": 386,
+          "rejected": 114,
+          "causes": {
+            "HTTP_TRANSPORT_ECONNRESET": 114
+          },
+          "successfulThroughput": 539.1285778192602,
+          "successLatency": {
+            "samples": 386,
+            "p50Ms": 509.95237499999985,
+            "p95Ms": 644.9253750000003,
+            "p99Ms": 656.761
+          },
+          "errorLatency": {
+            "samples": 114,
+            "p50Ms": 30.861374999999953,
+            "p95Ms": 34.54858299999978,
+            "p99Ms": 34.688750000000255
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 1,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 2,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 3,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 4,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 5,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 6,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 7,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 8,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 9,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 10,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 11,
+              "successful": 18,
+              "rejected": 7
+            },
+            {
+              "tenant": 12,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 13,
+              "successful": 18,
+              "rejected": 7
+            },
+            {
+              "tenant": 14,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 15,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 16,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 17,
+              "successful": 20,
+              "rejected": 5
+            },
+            {
+              "tenant": 18,
+              "successful": 19,
+              "rejected": 6
+            },
+            {
+              "tenant": 19,
+              "successful": 19,
+              "rejected": 6
+            }
+          ],
+          "peak": {
+            "connections": 22,
+            "activeTransactions": 7,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.021442,
+            "apiRssMb": 297.609375,
+            "pgSummedRssMb": 906.78125,
+            "clientRssMb": 156.875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 668125,
+            "system": 82683
+          },
+          "pgCpuSecondsApprox": 2.3900000000000015,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2656,
+                "failures": 0,
+                "totalMs": 152424.27164999995,
+                "maxMs": 296.9865840000002,
+                "recent": {
+                  "p50": 232.46262500000012,
+                  "p95": 292.51195799999914,
+                  "p99": 295.16779099999985,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2656,
+                "failures": 0,
+                "totalMs": 26896.31705699995,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 13.877958999999464,
+                  "p95": 33.97191700000076,
+                  "p99": 46.98933399999987,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 21198,
+                "failures": 0,
+                "totalMs": 17083.258714999924,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 1.9075830000001588,
+                  "p95": 5.685250000000451,
+                  "p99": 22.760042000001704,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 361,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": false,
+          "resourceStop": false
+        },
+        {
+          "name": "http-burst-1000",
+          "mode": "off",
+          "elapsedMs": 1263.5417080000002,
+          "companies": 20,
+          "clientPeakInFlight": 1000,
+          "thinkTimeMs": 0,
+          "successful": 795,
+          "rejected": 205,
+          "causes": {
+            "HTTP_TRANSPORT_ECONNRESET": 205
+          },
+          "successfulThroughput": 629.1838211327171,
+          "successLatency": {
+            "samples": 795,
+            "p50Ms": 918.9672499999997,
+            "p95Ms": 1168.8510410000004,
+            "p99Ms": 1182.0146250000003
+          },
+          "errorLatency": {
+            "samples": 205,
+            "p50Ms": 39.532250000000204,
+            "p95Ms": 43.65258300000005,
+            "p99Ms": 43.88766600000008
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 42,
+              "rejected": 8
+            },
+            {
+              "tenant": 1,
+              "successful": 40,
+              "rejected": 10
+            },
+            {
+              "tenant": 2,
+              "successful": 40,
+              "rejected": 10
+            },
+            {
+              "tenant": 3,
+              "successful": 41,
+              "rejected": 9
+            },
+            {
+              "tenant": 4,
+              "successful": 41,
+              "rejected": 9
+            },
+            {
+              "tenant": 5,
+              "successful": 39,
+              "rejected": 11
+            },
+            {
+              "tenant": 6,
+              "successful": 39,
+              "rejected": 11
+            },
+            {
+              "tenant": 7,
+              "successful": 40,
+              "rejected": 10
+            },
+            {
+              "tenant": 8,
+              "successful": 41,
+              "rejected": 9
+            },
+            {
+              "tenant": 9,
+              "successful": 40,
+              "rejected": 10
+            },
+            {
+              "tenant": 10,
+              "successful": 39,
+              "rejected": 11
+            },
+            {
+              "tenant": 11,
+              "successful": 41,
+              "rejected": 9
+            },
+            {
+              "tenant": 12,
+              "successful": 38,
+              "rejected": 12
+            },
+            {
+              "tenant": 13,
+              "successful": 39,
+              "rejected": 11
+            },
+            {
+              "tenant": 14,
+              "successful": 41,
+              "rejected": 9
+            },
+            {
+              "tenant": 15,
+              "successful": 38,
+              "rejected": 12
+            },
+            {
+              "tenant": 16,
+              "successful": 40,
+              "rejected": 10
+            },
+            {
+              "tenant": 17,
+              "successful": 39,
+              "rejected": 11
+            },
+            {
+              "tenant": 18,
+              "successful": 37,
+              "rejected": 13
+            },
+            {
+              "tenant": 19,
+              "successful": 40,
+              "rejected": 10
+            }
+          ],
+          "peak": {
+            "connections": 22,
+            "activeTransactions": 8,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.032904,
+            "apiRssMb": 334.234375,
+            "pgSummedRssMb": 901.9375,
+            "clientRssMb": 184.3125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 982513,
+            "system": 157959
+          },
+          "pgCpuSecondsApprox": 4.879999999999997,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 4248,
+                "failures": 0,
+                "totalMs": 767506.604731,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 545.1778329999979,
+                  "p95": 593.4612910000014,
+                  "p99": 595.3782080000001,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 4248,
+                "failures": 0,
+                "totalMs": 49750.76730099993,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 11.720459000000119,
+                  "p95": 33.538791000000856,
+                  "p99": 77.00787500000297,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 27774,
+                "failures": 0,
+                "totalMs": 32311.18815300009,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 2.210750000002008,
+                  "p95": 5.765332999999373,
+                  "p99": 9.080834000000323,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": false,
+          "resourceStop": false
+        },
+        {
+          "name": "http-sustained-16-5s",
+          "mode": "off",
+          "elapsedMs": 5106.485500000001,
+          "companies": 20,
+          "clientPeakInFlight": 16,
+          "thinkTimeMs": 100,
+          "successful": 675,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 132.18484611382914,
+          "successLatency": {
+            "samples": 675,
+            "p50Ms": 17.35174999999981,
+            "p95Ms": 29.884000000000015,
+            "p99Ms": 34.87720799999988
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 33,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 33,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 33,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 33,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 33,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 22,
+            "activeTransactions": 4,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.007277,
+            "apiRssMb": 333.09375,
+            "pgSummedRssMb": 806.40625,
+            "clientRssMb": 181.84375
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 902312,
+            "system": 148783
+          },
+          "pgCpuSecondsApprox": 4.269999999999998,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 5600,
+                "failures": 0,
+                "totalMs": 767519.9476989977,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.007916999998997198,
+                  "p95": 0.01916700000219862,
+                  "p99": 0.02879199999733828,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 5600,
+                "failures": 0,
+                "totalMs": 58819.55751599979,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 3.670541999999841,
+                  "p95": 8.84270800000013,
+                  "p99": 11.94141700000182,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 33345,
+                "failures": 0,
+                "totalMs": 39266.74869400062,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 0.7897090000005846,
+                  "p95": 2.5160000000032596,
+                  "p99": 2.9059999999990396,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "http-noisy-tenant-100",
+          "mode": "off",
+          "elapsedMs": 148.69916699999885,
+          "companies": 20,
+          "clientPeakInFlight": 100,
+          "thinkTimeMs": 0,
+          "successful": 100,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 672.4987235469905,
+          "successLatency": {
+            "samples": 100,
+            "p50Ms": 93.00062500000058,
+            "p95Ms": 128.7016250000015,
+            "p99Ms": 129.41637499999888
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 80,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000692,
+            "apiRssMb": 319.65625,
+            "pgSummedRssMb": 733.890625,
+            "clientRssMb": 181.40625
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 112212,
+            "system": 14378
+          },
+          "pgCpuSecondsApprox": 0.5300000000000082,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 5802,
+                "failures": 0,
+                "totalMs": 771495.345193997,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.011916999999812106,
+                  "p95": 30.953957999998238,
+                  "p99": 36.364042000001064,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 5802,
+                "failures": 0,
+                "totalMs": 61212.063561999814,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 6.17924999999741,
+                  "p95": 14.850125000000844,
+                  "p99": 16.77862499999901,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 33953,
+                "failures": 0,
+                "totalMs": 40792.103482000646,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 2.0414999999993597,
+                  "p95": 6.133334000001923,
+                  "p99": 8.061000000001513,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-deposit-20",
+          "mode": "off",
+          "elapsedMs": 261.08070899999984,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 76.60466403896586,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 228.7117500000004,
+            "p95Ms": 244.7412920000006,
+            "p99Ms": 247.7627080000002
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000746,
+            "apiRssMb": 290.609375,
+            "pgSummedRssMb": 1180.015625,
+            "clientRssMb": 179.28125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 69822,
+            "system": 21762
+          },
+          "pgCpuSecondsApprox": 1.2999999999999972,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 5924,
+                "failures": 0,
+                "totalMs": 771496.6098589973,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.011125000000902219,
+                  "p95": 30.953957999998238,
+                  "p99": 36.364042000001064,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 5924,
+                "failures": 0,
+                "totalMs": 65489.403104999794,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 8.375625000000582,
+                  "p95": 17.3057919999992,
+                  "p99": 199.37754100000166,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 35421,
+                "failures": 0,
+                "totalMs": 44351.34082900053,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 1.3583749999997963,
+                  "p95": 10.859957999997278,
+                  "p99": 20.50470900000073,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-withdrawal-20",
+          "mode": "off",
+          "elapsedMs": 191.68575000000055,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 104.33743770728884,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 147.41300000000047,
+            "p95Ms": 176.65037500000108,
+            "p99Ms": 177.67295899999954
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000706,
+            "apiRssMb": 277.40625,
+            "pgSummedRssMb": 1296.875,
+            "clientRssMb": 179.359375
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 125730,
+            "system": 26142
+          },
+          "pgCpuSecondsApprox": 0.8600000000000065,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 6046,
+                "failures": 0,
+                "totalMs": 771497.2404049975,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.008334000001923414,
+                  "p95": 30.953957999998238,
+                  "p99": 36.364042000001064,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 6046,
+                "failures": 0,
+                "totalMs": 68363.49819199981,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 9.697124999998778,
+                  "p95": 131.9997089999997,
+                  "p99": 199.37754100000166,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 36949,
+                "failures": 0,
+                "totalMs": 46824.28470000047,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 0.7858330000017304,
+                  "p95": 6.852167000000918,
+                  "p99": 20.51341599999796,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-transfer-20",
+          "mode": "off",
+          "elapsedMs": 204.97287499999948,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 97.57388630080956,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 177.29858299999978,
+            "p95Ms": 188.85408300000017,
+            "p99Ms": 190.52358400000048
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.00093,
+            "apiRssMb": 270.0625,
+            "pgSummedRssMb": 1387.25,
+            "clientRssMb": 179.53125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 68451,
+            "system": 23492
+          },
+          "pgCpuSecondsApprox": 0.9499999999999957,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 6188,
+                "failures": 0,
+                "totalMs": 771498.0372039977,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.004832999999052845,
+                  "p95": 30.953957999998238,
+                  "p99": 36.364042000001064,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 6188,
+                "failures": 0,
+                "totalMs": 71772.1755249998,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 8.93816599999991,
+                  "p95": 146.7433749999982,
+                  "p99": 199.37754100000166,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 38217,
+                "failures": 0,
+                "totalMs": 49550.341572000536,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 1.1875829999989946,
+                  "p95": 7.389208000000508,
+                  "p99": 15.41912500000035,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-idempotent-duplicate-deposit-8",
+          "mode": "off",
+          "elapsedMs": 57.04449999999997,
+          "companies": 20,
+          "clientPeakInFlight": 8,
+          "thinkTimeMs": 0,
+          "successful": 8,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 140.2413904933868,
+          "successLatency": {
+            "samples": 8,
+            "p50Ms": 40.45579100000032,
+            "p95Ms": 43.1528330000001,
+            "p99Ms": 43.1528330000001
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 0,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000671,
+            "apiRssMb": 280.171875,
+            "pgSummedRssMb": 1397.109375,
+            "clientRssMb": 178.859375
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 26821,
+            "system": 6096
+          },
+          "pgCpuSecondsApprox": 0.129999999999999,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 6238,
+                "failures": 0,
+                "totalMs": 771498.2899479971,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.004041000000142958,
+                  "p95": 29.557667000000947,
+                  "p99": 33.24779099999796,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 6238,
+                "failures": 0,
+                "totalMs": 72078.11881499973,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 5.4794590000019525,
+                  "p95": 146.7433749999982,
+                  "p99": 199.37754100000166,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 38565,
+                "failures": 0,
+                "totalMs": 49796.22224500055,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 0.5037499999998545,
+                  "p95": 8.491666999998415,
+                  "p99": 18.400166999999783,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-loan-payment-20",
+          "mode": "off",
+          "elapsedMs": 248.62929199999962,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 80.44104473418213,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 209.34491700000035,
+            "p95Ms": 231.33366699999897,
+            "p99Ms": 234.0493750000005
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.0007,
+            "apiRssMb": 199.421875,
+            "pgSummedRssMb": 1369.59375,
+            "clientRssMb": 87.484375
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 98579,
+            "system": 35316
+          },
+          "pgCpuSecondsApprox": 1.3099999999999987,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 6420,
+                "failures": 0,
+                "totalMs": 771499.3603629974,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.00370900000052643,
+                  "p95": 0.01695800000015879,
+                  "p99": 0.04408300000068266,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 6420,
+                "failures": 0,
+                "totalMs": 76139.35584599982,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 3.211874999997235,
+                  "p95": 148.29599999999846,
+                  "p99": 203.91379199999938,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 41033,
+                "failures": 0,
+                "totalMs": 53271.47009800042,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 1.1404999999977008,
+                  "p95": 8.025541999999405,
+                  "p99": 11.988624999998137,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-opening-request-20",
+          "mode": "off",
+          "elapsedMs": 67.29170900000099,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 297.213435313401,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 51.466042000000016,
+            "p95Ms": 53.31787499999882,
+            "p99Ms": 53.38679199999933
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000655,
+            "apiRssMb": 198.15625,
+            "pgSummedRssMb": 1374.1875,
+            "clientRssMb": 86.15625
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 35442,
+            "system": 9895
+          },
+          "pgCpuSecondsApprox": 0.23000000000000398,
+          "database": {
+            "admission": {
+              "enabled": false,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "trackedTenants": 0,
+              "admitted": 0,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 0,
+                "p95": 0,
+                "p99": 0
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 6502,
+                "failures": 0,
+                "totalMs": 771499.8167369977,
+                "maxMs": 597.789249999998,
+                "recent": {
+                  "p50": 0.0035830000015266705,
+                  "p95": 0.016624999996565748,
+                  "p99": 0.03429099999993923,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 6502,
+                "failures": 0,
+                "totalMs": 77093.62143399977,
+                "maxMs": 241.128375,
+                "recent": {
+                  "p50": 3.676707999999053,
+                  "p95": 142.02783299999646,
+                  "p99": 193.3797909999994,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 41641,
+                "failures": 0,
+                "totalMs": 54023.084502000405,
+                "maxMs": 80.32329200000004,
+                "recent": {
+                  "p50": 0.7775419999998121,
+                  "p95": 2.8131670000002487,
+                  "p99": 4.318959000000177,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 775,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        }
+      ],
+      "integrity": true,
+      "capacityAccepted": false,
+      "resourceStop": false
+    },
+    "on": {
+      "measuredAt": "2026-10-24T09:45:29.228Z",
+      "mode": "on",
+      "hostRamBytes": 8589934592,
+      "poolMax": 20,
+      "fixtureCompanies": 20,
+      "syntheticClientsAddedPerTenant": 250,
+      "dataShape": "canonical financial fixtures plus synthetic clients; account/loan cardinality is still small",
+      "workersDuringHttp": false,
+      "safeMaxHttpConcurrency": 1000,
+      "notRun": [
+        5000,
+        10000,
+        50000
+      ],
+      "results": [
+        {
+          "name": "http-burst-100",
+          "mode": "on",
+          "elapsedMs": 258.5793749999998,
+          "companies": 20,
+          "clientPeakInFlight": 100,
+          "thinkTimeMs": 0,
+          "successful": 100,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 386.7284465360011,
+          "successLatency": {
+            "samples": 100,
+            "p50Ms": 179.75979099999995,
+            "p95Ms": 226.10933399999976,
+            "p99Ms": 230.57508299999995
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 5,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 5,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000854,
+            "apiRssMb": 222.546875,
+            "pgSummedRssMb": 674.640625,
+            "clientRssMb": 95.296875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 220802,
+            "system": 41747
+          },
+          "pgCpuSecondsApprox": 1.04,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 84,
+              "trackedTenants": 0,
+              "admitted": 302,
+              "rejected": {},
+              "recentWaitMs": {
+                "p50": 46.30049999999983,
+                "p95": 100.03016699999989,
+                "p99": 105.759458
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 302,
+                "failures": 0,
+                "totalMs": 34.7659589999987,
+                "maxMs": 0.9657920000004196,
+                "recent": {
+                  "p50": 0.09945900000002439,
+                  "p95": 0.3252500000003238,
+                  "p99": 0.4612090000000535,
+                  "samples": 302
+                }
+              },
+              "transaction": {
+                "count": 302,
+                "failures": 0,
+                "totalMs": 3697.8282819999995,
+                "maxMs": 56.15174999999999,
+                "recent": {
+                  "p50": 8.705915999999888,
+                  "p95": 42.47699999999986,
+                  "p99": 47.62370800000008,
+                  "samples": 302
+                }
+              },
+              "sql": {
+                "count": 1199,
+                "failures": 0,
+                "totalMs": 2860.0432800000067,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 2.297708000000057,
+                  "p95": 9.472582999999759,
+                  "p99": 15.853167000000212,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "http-burst-500",
+          "mode": "on",
+          "elapsedMs": 398.83570800000007,
+          "companies": 20,
+          "clientPeakInFlight": 500,
+          "thinkTimeMs": 0,
+          "successful": 183,
+          "rejected": 317,
+          "causes": {
+            "HTTP_TRANSPORT_ECONNRESET": 155,
+            "HTTP_503_DATABASE_QUEUE_FULL": 159,
+            "HTTP_503_DATABASE_TENANT_BUSY": 3
+          },
+          "successfulThroughput": 458.83554638994354,
+          "successLatency": {
+            "samples": 183,
+            "p50Ms": 278.49020800000017,
+            "p95Ms": 343.8512089999999,
+            "p99Ms": 353.89708299999984
+          },
+          "errorLatency": {
+            "samples": 317,
+            "p50Ms": 64.0476249999997,
+            "p95Ms": 155.8862079999999,
+            "p99Ms": 181.33412499999986
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 1,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 2,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 3,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 4,
+              "successful": 11,
+              "rejected": 14
+            },
+            {
+              "tenant": 5,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 6,
+              "successful": 8,
+              "rejected": 17
+            },
+            {
+              "tenant": 7,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 8,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 9,
+              "successful": 8,
+              "rejected": 17
+            },
+            {
+              "tenant": 10,
+              "successful": 7,
+              "rejected": 18
+            },
+            {
+              "tenant": 11,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 12,
+              "successful": 8,
+              "rejected": 17
+            },
+            {
+              "tenant": 13,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 14,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 15,
+              "successful": 8,
+              "rejected": 17
+            },
+            {
+              "tenant": 16,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 17,
+              "successful": 9,
+              "rejected": 16
+            },
+            {
+              "tenant": 18,
+              "successful": 10,
+              "rejected": 15
+            },
+            {
+              "tenant": 19,
+              "successful": 9,
+              "rejected": 16
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 2,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.025207,
+            "apiRssMb": 244.75,
+            "pgSummedRssMb": 705.921875,
+            "clientRssMb": 124.671875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 323033,
+            "system": 41885
+          },
+          "pgCpuSecondsApprox": 1.14,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 670,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 159,
+                "DATABASE_TENANT_BUSY": 3
+              },
+              "recentWaitMs": {
+                "p50": 89.01066700000001,
+                "p95": 122.30133299999989,
+                "p99": 132.7782500000003
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 670,
+                "failures": 0,
+                "totalMs": 93.960668999998,
+                "maxMs": 0.9657920000004196,
+                "recent": {
+                  "p50": 0.13966600000003382,
+                  "p95": 0.3827080000000933,
+                  "p99": 0.518833000000086,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 670,
+                "failures": 0,
+                "totalMs": 8742.572148000005,
+                "maxMs": 56.15174999999999,
+                "recent": {
+                  "p50": 11.8137499999998,
+                  "p95": 33.098541999999725,
+                  "p99": 44.25562500000024,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 2721,
+                "failures": 0,
+                "totalMs": 6111.448197000005,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 1.9360830000000533,
+                  "p95": 4.139833000000181,
+                  "p99": 5.721957999999631,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": false,
+          "resourceStop": false
+        },
+        {
+          "name": "http-burst-1000",
+          "mode": "on",
+          "elapsedMs": 458.1498330000004,
+          "companies": 20,
+          "clientPeakInFlight": 1000,
+          "thinkTimeMs": 0,
+          "successful": 173,
+          "rejected": 827,
+          "causes": {
+            "HTTP_TRANSPORT_ECONNRESET": 251,
+            "HTTP_503_DATABASE_QUEUE_FULL": 572,
+            "HTTP_503_DATABASE_TENANT_BUSY": 4
+          },
+          "successfulThroughput": 377.6057253304725,
+          "successLatency": {
+            "samples": 173,
+            "p50Ms": 342.18458299999975,
+            "p95Ms": 385.26583299999993,
+            "p99Ms": 400.09304199999997
+          },
+          "errorLatency": {
+            "samples": 827,
+            "p50Ms": 120.16958300000033,
+            "p95Ms": 196.33912499999997,
+            "p99Ms": 229.56349999999975
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 1,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 2,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 3,
+              "successful": 10,
+              "rejected": 40
+            },
+            {
+              "tenant": 4,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 5,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 6,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 7,
+              "successful": 7,
+              "rejected": 43
+            },
+            {
+              "tenant": 8,
+              "successful": 10,
+              "rejected": 40
+            },
+            {
+              "tenant": 9,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 10,
+              "successful": 9,
+              "rejected": 41
+            },
+            {
+              "tenant": 11,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 12,
+              "successful": 7,
+              "rejected": 43
+            },
+            {
+              "tenant": 13,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 14,
+              "successful": 10,
+              "rejected": 40
+            },
+            {
+              "tenant": 15,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 16,
+              "successful": 10,
+              "rejected": 40
+            },
+            {
+              "tenant": 17,
+              "successful": 7,
+              "rejected": 43
+            },
+            {
+              "tenant": 18,
+              "successful": 8,
+              "rejected": 42
+            },
+            {
+              "tenant": 19,
+              "successful": 10,
+              "rejected": 40
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 6,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.009791,
+            "apiRssMb": 268.359375,
+            "pgSummedRssMb": 676.421875,
+            "clientRssMb": 186.21875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 347718,
+            "system": 49559
+          },
+          "pgCpuSecondsApprox": 1.0799999999999996,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 1018,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 7
+              },
+              "recentWaitMs": {
+                "p50": 101.06170800000018,
+                "p95": 144.79670799999985,
+                "p99": 160.97712499999943
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 1018,
+                "failures": 0,
+                "totalMs": 142.78825899999651,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.12808399999994435,
+                  "p95": 0.3789170000000013,
+                  "p99": 0.4725419999999758,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 1018,
+                "failures": 0,
+                "totalMs": 14177.243524999996,
+                "maxMs": 94.25287499999922,
+                "recent": {
+                  "p50": 11.206750000000284,
+                  "p95": 27.805875000000015,
+                  "p99": 92.87787500000013,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 4146,
+                "failures": 0,
+                "totalMs": 9074.890974000022,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 1.8828340000000026,
+                  "p95": 4.794084000000112,
+                  "p99": 6.221332999999504,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": false,
+          "resourceStop": false
+        },
+        {
+          "name": "http-sustained-16-5s",
+          "mode": "on",
+          "elapsedMs": 5082.243334000001,
+          "companies": 20,
+          "clientPeakInFlight": 16,
+          "thinkTimeMs": 100,
+          "successful": 695,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 136.75063438038833,
+          "successLatency": {
+            "samples": 695,
+            "p50Ms": 12.057624999999462,
+            "p95Ms": 27.724500000000262,
+            "p99Ms": 35.56220799999937
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 35,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 34,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 34,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 5,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.007545,
+            "apiRssMb": 271.015625,
+            "pgSummedRssMb": 687.953125,
+            "clientRssMb": 188.125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 1166800,
+            "system": 157395
+          },
+          "pgCpuSecondsApprox": 4.060000000000002,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2410,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 7
+              },
+              "recentWaitMs": {
+                "p50": 0.0005420000015874393,
+                "p95": 0.0013330000001587905,
+                "p99": 0.0032499999997526174
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2410,
+                "failures": 0,
+                "totalMs": 149.54241200000092,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.004290999999284395,
+                  "p95": 0.009957999998732703,
+                  "p99": 0.01754099999925529,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2410,
+                "failures": 0,
+                "totalMs": 21419.493633999962,
+                "maxMs": 94.25287499999922,
+                "recent": {
+                  "p50": 3.691084000000046,
+                  "p95": 8.753124999999272,
+                  "p99": 12.39049999999952,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 9882,
+                "failures": 0,
+                "totalMs": 14858.666827000092,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 0.8795419999987644,
+                  "p95": 2.9482500000012806,
+                  "p99": 3.7344579999989946,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "http-noisy-tenant-100",
+          "mode": "on",
+          "elapsedMs": 73.32445799999914,
+          "companies": 20,
+          "clientPeakInFlight": 100,
+          "thinkTimeMs": 0,
+          "successful": 32,
+          "rejected": 68,
+          "causes": {
+            "HTTP_503_DATABASE_TENANT_BUSY": 68
+          },
+          "successfulThroughput": 436.4164546569219,
+          "successLatency": {
+            "samples": 32,
+            "p50Ms": 47.67162499999904,
+            "p95Ms": 57.16387500000019,
+            "p99Ms": 58.62916600000062
+          },
+          "errorLatency": {
+            "samples": 68,
+            "p50Ms": 13.009250000000975,
+            "p95Ms": 20.860375000000204,
+            "p99Ms": 21.07941700000083
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 12,
+              "rejected": 68
+            },
+            {
+              "tenant": 1,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000695,
+            "apiRssMb": 264.5625,
+            "pgSummedRssMb": 521.703125,
+            "clientRssMb": 176.0625
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 43665,
+            "system": 6089
+          },
+          "pgCpuSecondsApprox": 0.17999999999999883,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2476,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.0006249999987630872,
+                "p95": 6.636375000000044,
+                "p99": 17.484667000000627
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2476,
+                "failures": 0,
+                "totalMs": 156.07191700000317,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.004625000001396984,
+                  "p95": 0.10633400000006077,
+                  "p99": 0.22133300000132294,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2476,
+                "failures": 0,
+                "totalMs": 21958.12234299995,
+                "maxMs": 94.25287499999922,
+                "recent": {
+                  "p50": 3.949333000000479,
+                  "p95": 10.141875000001164,
+                  "p99": 12.246084000000337,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 10082,
+                "failures": 0,
+                "totalMs": 15227.116949000108,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 1.0185839999994641,
+                  "p95": 3.7102090000007593,
+                  "p99": 5.721499999999651,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": false,
+          "resourceStop": false
+        },
+        {
+          "name": "real-deposit-20",
+          "mode": "on",
+          "elapsedMs": 247.56070799999907,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 80.78826467082197,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 206.89870800000062,
+            "p95Ms": 232.25554199999897,
+            "p99Ms": 232.43562500000007
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000739,
+            "apiRssMb": 225.78125,
+            "pgSummedRssMb": 979.21875,
+            "clientRssMb": 162.203125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 79614,
+            "system": 23474
+          },
+          "pgCpuSecondsApprox": 1.2499999999999991,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2598,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.0007089999999152496,
+                "p95": 7.59362499999952,
+                "p99": 27.95037500000035
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2598,
+                "failures": 0,
+                "totalMs": 161.4687920000108,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.0049580000013520475,
+                  "p95": 0.1435829999991256,
+                  "p99": 0.2647919999999431,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2598,
+                "failures": 0,
+                "totalMs": 25311.045542999942,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 4.190749999999753,
+                  "p95": 12.145250000001397,
+                  "p99": 170.81837500000074,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 11590,
+                "failures": 0,
+                "totalMs": 17714.6068990001,
+                "maxMs": 30.36225000000013,
+                "recent": {
+                  "p50": 0.4533339999998134,
+                  "p95": 7.185084000000643,
+                  "p99": 10.174917000000278,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-withdrawal-20",
+          "mode": "on",
+          "elapsedMs": 183.97012499999983,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 108.71330331487256,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 120.78150000000096,
+            "p95Ms": 168.70916699999907,
+            "p99Ms": 168.99912500000028
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000735,
+            "apiRssMb": 225.171875,
+            "pgSummedRssMb": 1015.015625,
+            "clientRssMb": 158.1875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 65784,
+            "system": 27469
+          },
+          "pgCpuSecondsApprox": 0.8599999999999994,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2720,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.0013330000001587905,
+                "p95": 7.788415999999415,
+                "p99": 75.17250000000058
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2720,
+                "failures": 0,
+                "totalMs": 166.22337500001436,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.0057500000002619345,
+                  "p95": 0.15545900000142865,
+                  "p99": 0.29783300000053714,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2720,
+                "failures": 0,
+                "totalMs": 27482.532974999936,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 5.135291999999026,
+                  "p95": 85.45479199999863,
+                  "p99": 170.81837500000074,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 13158,
+                "failures": 0,
+                "totalMs": 19449.926687000116,
+                "maxMs": 50.665790999999444,
+                "recent": {
+                  "p50": 0.584208000000217,
+                  "p95": 5.911999999998443,
+                  "p99": 8.829332999999679,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-transfer-20",
+          "mode": "on",
+          "elapsedMs": 164.22750000000087,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 121.78228372227484,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 127.36699999999837,
+            "p95Ms": 149.11512500000026,
+            "p99Ms": 149.3130000000001
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.00075,
+            "apiRssMb": 202.40625,
+            "pgSummedRssMb": 1098.90625,
+            "clientRssMb": 130.953125
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 62341,
+            "system": 18850
+          },
+          "pgCpuSecondsApprox": 0.8399999999999999,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2862,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.4376249999986612,
+                "p95": 10.572333000000071,
+                "p99": 75.17250000000058
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2862,
+                "failures": 0,
+                "totalMs": 170.72611600000732,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.007874999999330612,
+                  "p95": 0.1724999999987631,
+                  "p99": 0.33075000000098953,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2862,
+                "failures": 0,
+                "totalMs": 29527.875972999933,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 5.734291999999186,
+                  "p95": 94.77116600000045,
+                  "p99": 170.81837500000074,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 14466,
+                "failures": 0,
+                "totalMs": 21073.95506200024,
+                "maxMs": 50.665790999999444,
+                "recent": {
+                  "p50": 0.8754170000011072,
+                  "p95": 5.230208000000857,
+                  "p99": 7.501625000000786,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-idempotent-duplicate-deposit-8",
+          "mode": "on",
+          "elapsedMs": 51.584249999999884,
+          "companies": 20,
+          "clientPeakInFlight": 8,
+          "thinkTimeMs": 0,
+          "successful": 8,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 155.08609701604692,
+          "successLatency": {
+            "samples": 8,
+            "p50Ms": 36.891875000001164,
+            "p95Ms": 37.80045799999971,
+            "p99Ms": 37.80045799999971
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 2,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 0,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 0,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000685,
+            "apiRssMb": 208.953125,
+            "pgSummedRssMb": 1099.625,
+            "clientRssMb": 127.765625
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 15024,
+            "system": 6403
+          },
+          "pgCpuSecondsApprox": 0.120000000000001,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 2912,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.4376249999986612,
+                "p95": 10.572333000000071,
+                "p99": 75.17250000000058
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 2912,
+                "failures": 0,
+                "totalMs": 170.90357500001141,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.008249999998952262,
+                  "p95": 0.1724999999987631,
+                  "p99": 0.33075000000098953,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 2912,
+                "failures": 0,
+                "totalMs": 29804.45864199993,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 4.596999999999753,
+                  "p95": 94.77116600000045,
+                  "p99": 170.81837500000074,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 14826,
+                "failures": 0,
+                "totalMs": 21299.349517000253,
+                "maxMs": 50.665790999999444,
+                "recent": {
+                  "p50": 0.21649999999863212,
+                  "p95": 2.243916999999783,
+                  "p99": 7.501625000000786,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-loan-payment-20",
+          "mode": "on",
+          "elapsedMs": 245.2661250000001,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 81.54407788682596,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 182.594916,
+            "p95Ms": 228.08879200000047,
+            "p99Ms": 228.37295900000026
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000701,
+            "apiRssMb": 196.984375,
+            "pgSummedRssMb": 1187.703125,
+            "clientRssMb": 92.796875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 87120,
+            "system": 25188
+          },
+          "pgCpuSecondsApprox": 1.1199999999999974,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 3094,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.31320899999991525,
+                "p95": 7.443582999998398,
+                "p99": 75.17250000000058
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 3094,
+                "failures": 0,
+                "totalMs": 174.85469700001363,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.0061659999992116354,
+                  "p95": 0.12895899999966787,
+                  "p99": 0.2826249999998254,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 3094,
+                "failures": 0,
+                "totalMs": 33001.31376399993,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 2.9419159999997646,
+                  "p95": 96.05945800000154,
+                  "p99": 150.86833300000035,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 17354,
+                "failures": 0,
+                "totalMs": 23981.09388200023,
+                "maxMs": 50.665790999999444,
+                "recent": {
+                  "p50": 0.38058300000011513,
+                  "p95": 6.257834000000003,
+                  "p99": 8.21770799999831,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        },
+        {
+          "name": "real-opening-request-20",
+          "mode": "on",
+          "elapsedMs": 73.3418330000004,
+          "companies": 20,
+          "clientPeakInFlight": 20,
+          "thinkTimeMs": 0,
+          "successful": 20,
+          "rejected": 0,
+          "causes": {},
+          "successfulThroughput": 272.69566606004906,
+          "successLatency": {
+            "samples": 20,
+            "p50Ms": 50.59429199999977,
+            "p95Ms": 57.557958000001236,
+            "p99Ms": 57.56424999999945
+          },
+          "errorLatency": {
+            "samples": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "p99Ms": null
+          },
+          "distribution": [
+            {
+              "tenant": 0,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 1,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 2,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 3,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 4,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 5,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 6,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 7,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 8,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 9,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 10,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 11,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 12,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 13,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 14,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 15,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 16,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 17,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 18,
+              "successful": 1,
+              "rejected": 0
+            },
+            {
+              "tenant": 19,
+              "successful": 1,
+              "rejected": 0
+            }
+          ],
+          "peak": {
+            "connections": 21,
+            "activeTransactions": 1,
+            "lockWaiters": 0,
+            "longestXactSeconds": 0.000707,
+            "apiRssMb": 206.15625,
+            "pgSummedRssMb": 1202.015625,
+            "clientRssMb": 94.875
+          },
+          "deadlocks": 0,
+          "apiCpuMicroseconds": {
+            "user": 36946,
+            "system": 11218
+          },
+          "pgCpuSecondsApprox": 0.2300000000000022,
+          "database": {
+            "admission": {
+              "enabled": true,
+              "limits": {
+                "active": 16,
+                "perTenant": 4,
+                "queued": 128,
+                "queuedPerTenant": 8,
+                "waitMs": 500
+              },
+              "active": 0,
+              "queued": 0,
+              "peakActive": 16,
+              "peakQueued": 128,
+              "trackedTenants": 0,
+              "admitted": 3176,
+              "rejected": {
+                "DATABASE_QUEUE_FULL": 731,
+                "DATABASE_TENANT_BUSY": 75
+              },
+              "recentWaitMs": {
+                "p50": 0.3094170000003942,
+                "p95": 7.504124999999476,
+                "p99": 75.17250000000058
+              }
+            },
+            "timings": {
+              "poolAcquire": {
+                "count": 3176,
+                "failures": 0,
+                "totalMs": 178.68858100000602,
+                "maxMs": 1.5796250000003056,
+                "recent": {
+                  "p50": 0.006540999998833286,
+                  "p95": 0.126458000000639,
+                  "p99": 0.2826249999998254,
+                  "samples": 512
+                }
+              },
+              "transaction": {
+                "count": 3176,
+                "failures": 0,
+                "totalMs": 33779.74143199995,
+                "maxMs": 182.14808300000004,
+                "recent": {
+                  "p50": 3.5232080000005226,
+                  "p95": 94.77116600000045,
+                  "p99": 149.24654200000077,
+                  "samples": 512
+                }
+              },
+              "sql": {
+                "count": 18022,
+                "failures": 0,
+                "totalMs": 24603.07959800021,
+                "maxMs": 50.665790999999444,
+                "recent": {
+                  "p50": 0.659750000000713,
+                  "p95": 2.9335829999999987,
+                  "p99": 3.5950419999990118,
+                  "samples": 512
+                }
+              }
+            },
+            "pool": {
+              "total": 20,
+              "idle": 20,
+              "waiting": 0,
+              "peakWaiting": 1,
+              "peakConnections": 20,
+              "idleClientFailures": 0,
+              "lastIdleClientFailureAt": null
+            },
+            "slowTransactions": 0
+          },
+          "candidateAcceptance": true,
+          "resourceStop": false
+        }
+      ],
+      "integrity": true,
+      "capacityAccepted": false,
+      "resourceStop": false
+    }
+  },
+  "regression": {
+    "postgres": {
+      "pass": 1361,
+      "fail": 0,
+      "skip": 0
+    },
+    "backend": {
+      "pass": 1092,
+      "fail": 0,
+      "skip": 215
+    },
+    "architecture": {
+      "pass": 5,
+      "fail": 0
+    },
+    "runtimeAdmission": {
+      "pass": 1,
+      "fail": 0
+    },
+    "envRender": {
+      "pass": 3,
+      "fail": 0
+    },
+    "chromiumIntegral": {
+      "pass": 2,
+      "fail": 0
+    },
+    "webkitIntegral": {
+      "pass": 1,
+      "fail": 0
+    },
+    "frontendVerifyFull": "NOT_RUN_THIS_PHASE",
+    "buildAndTypecheck": "PASS",
+    "deploymentContracts": "PASS"
+  },
+  "verdict": {
+    "boundedAdmissionLocal": "GO_LIMITED_OPT_IN",
+    "capacityTarget500x100": "NO-GO",
+    "production": "NO-GO"
+  },
+  "notRun": [
+    "5000/10000/50000 concurrent HTTP",
+    "500-company monetary mix",
+    "multi-instance HTTP failover/load balancer",
+    "separate load generator host",
+    "production cardinality of accounts/loans",
+    "distributed rate limiting",
+    "PgBouncer actual compatibility",
+    "long sustained soak and combined scheduled monetary workers load",
+    "persistent operations or deployment"
+  ],
+  "sourceSha256": {
+    "backend/src/core/database/admission.ts": "82495a859c86885275bfd2d94b0e4320743875880555181ccd8aff8aac5dd4bb",
+    "backend/src/core/database/connection.ts": "01f16e1d88d9d07427af7599ce16810d42f359ca6f82799e17a8a84267f5865d",
+    "backend/src/core/database/timing.ts": "e146458aac21fe0cc9ca382b25c6e4ef3a22483adae38af452c44a14242ccb29",
+    "backend/src/core/http/metrics.ts": "96983934ea259bca3d90556af2e47f26ca6be4f2c1265fc908361ebc04c7d094",
+    "backend/src/core/http/request-context.ts": "467fca9f35d6bf218c49e7672c3adc2cfffbaa1d3527b17a391980d16fa3c64b",
+    "backend/src/core/http/error.middleware.ts": "f66b1b4a2d422bb147e22bdf9fc3b92c2a47d4d7692c68f2e4500a04d0f2b032",
+    "backend/src/app.ts": "8d27dd5489d47a12049a0a0d6e7eb70f50995f7edd3ebfbf22b9ba98b956a7e2",
+    "backend/src/core/config/environment.ts": "47ca85a32df68ed0572e7f399a9b8a00cba1436b09b4685294084c4423dc7ecf",
+    "backend/tools/capacity-http.ts": "82c1c030d8cd30ad421c391942ac83d7d78663d45c8a436569f5d14f1d6bd2cd",
+    "backend/test/fixtures/onboarding-e2e-server.ts": "803ce922df4f6815fd60372729ef359456fd728529fc8e7f23d61440fc30f50b",
+    "deployment/tests/accounts-capacity-local.test.sh": "2f25ba2582747f687daa8ac6e81feaf2965444dd31632c20a76a30ef028b6a50",
+    "deployment/env/app.env.j2": "2a8768d2c02e45c22517b588feec3c59edef6cbdce08188461eaa951f1869710"
+  },
+  "logDirectory": "/tmp/algocredito-phase3c1",
+  "logSha256": {
+    "admission-red.log": "5ac32ec2727891b46d2e5f96f3f90eeac6be1e9e347e1250e5a30856e2497dcb",
+    "admission-green.log": "c2c338f271448dbf311be20f3ba2664f1a7614a40f40ea595c35612b5582dfe9",
+    "admission-transaction.log": "68b5758279ca58083b6986fa5fb62afb4b5b30cbcc0b34f1cf48a410396b8fba",
+    "runtime-gate.log": "02b0d7ec5f3f0f2b480b21fb077242a48b53ed679ba173547ed8542f27a4b235",
+    "postgres.log": "06d431c7693ce51d7afc3d4b6bd739245038472af82ed51593ae45ee7a35640f",
+    "backend-final.log": "faf0ae15fdb8bfa6ec6f5d80c5c49b3c52914ad66b48886e0ecea9a24526602a",
+    "build-final.log": "2af3a686288ad0fa66130ee6ca2ec73d881c0358b4488ea4e747b9188a6f5799",
+    "architecture.log": "cb31cb0de97ee45a967e4a8017acfbd6f7ba7d55427cb315b59ddf5397c5cd4c",
+    "deployment.log": "a3e17ed040e6581e54c6a5ed55f526c420ba7fe745efade1835dc2cf83a741d9",
+    "env-render.log": "27c4a39d34ece4cbc66cc59cb0870c7abe4cc0a5f009205bdd0ea06a93f8b3ac",
+    "chromium.log": "a4b6c2856d125bc63a6cffafe37fbc6ac68213e6f46b3e5d98683f0f1ea39ec0",
+    "webkit.log": "497528e6ffa1d7857290a083dc9e084e318792e5cee61b762cd70d9770eadc5d",
+    "volume-load.log": "5bfbad98e494d56c6c95c3f01c1f124b4b39ec17520504024e008377c8a23a4b"
+  }
+}

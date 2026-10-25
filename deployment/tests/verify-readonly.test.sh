@@ -23,13 +23,40 @@ DATABASE_DIR="$REPO_ROOT/database"
 
 fail() { printf 'FALLO verificaciones de solo lectura: %s\n' "$*" >&2; exit 1; }
 info() { printf '[verify-ro] %s\n' "$*"; }
+WRITE_PATTERN='INSERT[[:space:]]+INTO|DELETE[[:space:]]+FROM|(^|[^[:alnum:]_])TRUNCATE([^[:alnum:]_]|$)|MERGE[[:space:]]+INTO'
+# Identificadores de guardas no son sentencias; el TRUNCATE real sigue detectado.
+if printf '%s\n' 'cash_sequence_legacy_code_no_truncate_158' | grep -qiE "$WRITE_PATTERN";then fail 'falso positivo en nombre de guarda';fi
+printf '%s\n' 'TRUNCATE TABLE prestamo;' | grep -qiE "$WRITE_PATTERN"||fail 'TRUNCATE no detectado'
+
+# El mismo catálogo histórico ya usado por deployment-contract: no editar165/166.
+# Solo acepta nombre, modo y SHA publicados; archivos nuevos/alterados no se eximen.
+declared_mode() {
+  local header
+  header="$(sed -nE 's/^--[[:space:]]*verify-mode:[[:space:]]*([a-z-]+).*/\1/p' "$1" | head -n 1)"
+  if [[ -n "$header" ]];then printf '%s' "$header";return;fi
+  python3 - "$DATABASE_DIR/algocredito_verify_legacy_modes.json" "$1" <<'PYMODE'
+import hashlib,json,pathlib,sys
+catalog,file=map(pathlib.Path,sys.argv[1:])
+entry=json.loads(catalog.read_text()).get('verifications',{}).get(file.name,{})
+print(entry.get('mode','') if hashlib.sha256(file.read_bytes()).hexdigest()==entry.get('sha256') else '')
+PYMODE
+}
+
+MODE_TEST="$(mktemp -d /tmp/verify-mode-contract.XXXXXX)"
+cp "$DATABASE_DIR/algocredito_verify_165_customer_accounts_integrity.sql" "$MODE_TEST/"
+[[ "$(declared_mode "$MODE_TEST/algocredito_verify_165_customer_accounts_integrity.sql")" == read-only ]]||fail 'catálogo histórico no reconocido'
+printf '\n-- altered\n' >> "$MODE_TEST/algocredito_verify_165_customer_accounts_integrity.sql"
+[[ -z "$(declared_mode "$MODE_TEST/algocredito_verify_165_customer_accounts_integrity.sql")" ]]||fail 'catálogo aceptó bytes alterados'
+printf 'SELECT 1;\n' > "$MODE_TEST/algocredito_verify_999_unknown.sql"
+[[ -z "$(declared_mode "$MODE_TEST/algocredito_verify_999_unknown.sql")" ]]||fail 'archivo nuevo sin modo aceptado'
+rm -rf "$MODE_TEST"
 
 # ===========================================================================
 # 1. Las 58 declaran su modo, y la clasificación cuadra con lo que hacen.
 # ===========================================================================
 LECTURA=0; FIXTURES=0; SIN=0
 for archivo in "$DATABASE_DIR"/algocredito_verify_*.sql; do
-  case "$(sed -nE 's/^--[[:space:]]*verify-mode:[[:space:]]*([a-z-]+).*/\1/p' "$archivo" | head -n 1)" in
+  case "$(declared_mode "$archivo")" in
     read-only) LECTURA=$((LECTURA + 1)) ;;
     fixtures)  FIXTURES=$((FIXTURES + 1)) ;;
     *)         SIN=$((SIN + 1)); echo "  sin declarar: $(basename "$archivo")" >&2 ;;
@@ -44,9 +71,9 @@ info "$LECTURA de solo lectura, $FIXTURES de fixtures."
 # la garantía —esa la da PostgreSQL— pero una contradicción tan visible entre
 # lo que dice y lo que hace señala un archivo mal clasificado a mano.
 for archivo in "$DATABASE_DIR"/algocredito_verify_*.sql; do
-  grep -qE '^--[[:space:]]*verify-mode:[[:space:]]*read-only' "$archivo" || continue
+  [[ "$(declared_mode "$archivo")" == read-only ]] || continue
   if grep -vE '^[[:space:]]*--' "$archivo" \
-     | grep -qiE 'INSERT[[:space:]]+INTO|DELETE[[:space:]]+FROM|TRUNCATE|MERGE[[:space:]]+INTO'; then
+     | grep -qiE "$WRITE_PATTERN"; then
     fail "$(basename "$archivo") se declara de solo lectura y escribe."
   fi
 done
@@ -56,9 +83,9 @@ done
 # comprobación del esquema sin motivo, y nadie lo notaría — no falla, deja de
 # mirar.
 for archivo in "$DATABASE_DIR"/algocredito_verify_*.sql; do
-  grep -qE '^--[[:space:]]*verify-mode:[[:space:]]*fixtures' "$archivo" || continue
+  [[ "$(declared_mode "$archivo")" == fixtures ]] || continue
   grep -vE '^[[:space:]]*--' "$archivo" \
-    | grep -qiE 'INSERT[[:space:]]+INTO|DELETE[[:space:]]+FROM|UPDATE[[:space:]]+[a-z_]+[[:space:]]+SET|TRUNCATE|MERGE[[:space:]]+INTO' \
+    | grep -qiE "$WRITE_PATTERN|UPDATE[[:space:]]+[a-z_]+[[:space:]]+SET" \
     || fail "$(basename "$archivo") se declara fixtures y no escribe: se está saltando en producción sin motivo."
 done
 

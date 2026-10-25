@@ -54,25 +54,26 @@ export async function productType(client: PoolClient, code: string): Promise<Typ
 
 export interface ClassAuthorizationStatus {
   requiresAuthorization: boolean;
-  /** Vigente en la base y con firma verificada por el backend. */
+  /** Vigente por declaración OWNER o documento firmado verificado; sin confundir sus orígenes. */
   authorized: boolean;
   signatureVerified: boolean | null;
   latest: (StoredAuthorizationRow & { validFrom: string; validUntil: string; legalValidUntil: string | null;
     authority: string; licenseReference: string; importedVia: string; importedAt: string }) | null;
   legacyUnsignedRecords: number;
+  declaration?: { action:string; institution_kind:string; fiscal_mode:string; valid_until:string|null } | null;
 }
 
 /**
- * Llave legal (161): la base confirma el último documento vigente de esta
- * instalación y el backend vuelve a verificar su firma Ed25519 con las claves
- * de confianza. Las autorizaciones sin firma de la 160 quedan como evidencia y
- * no habilitan nada.
+ * Admisión legal: declaración institucional vigente o contrato firmado161.
+ * La firma de los sobres anteriores se verifica siempre; las decisiones OWNER
+ * no se presentan como firmadas. Los registros sin firma160 nunca habilitan.
  */
 export async function classAuthorizationStatus(client: PoolClient, tenantId: string, regulatoryClass: string): Promise<ClassAuthorizationStatus> {
-  const result = await client.query<{ requires: boolean | null; db_authorized: boolean; legacy: number }>(
+  const result = await client.query<{ requires: boolean | null; db_authorized: boolean; legacy: number; has_declarations:boolean }>(
     `SELECT (SELECT requires_authorization FROM account_regulatory_classes WHERE code=$2) AS requires,
             account_class_authorized_161($1,$2) AS db_authorized,
-            (SELECT count(*)::int FROM account_regulatory_authorizations WHERE tenant_id=$1 AND regulatory_class=$2) AS legacy`,
+            (SELECT count(*)::int FROM account_regulatory_authorizations WHERE tenant_id=$1 AND regulatory_class=$2) AS legacy,
+            to_regclass('public.account_type_declarations') IS NOT NULL AS has_declarations`,
     [tenantId, regulatoryClass]);
   const head = result.rows[0];
   if (!head || head.requires === null) {
@@ -86,14 +87,15 @@ export async function classAuthorizationStatus(client: PoolClient, tenantId: str
             license_reference AS "licenseReference", imported_via AS "importedVia", imported_at AS "importedAt"
        FROM account_signed_authorizations WHERE tenant_id=$1 AND regulatory_class=$2
       ORDER BY sequence DESC LIMIT 1`, [tenantId, regulatoryClass]);
+  const declaration = head.has_declarations ? (await client.query(`SELECT * FROM account_current_declaration_174($1,$2)`,[tenantId,regulatoryClass])).rows[0] ?? null : null;
   const row = latest.rows[0] ?? null;
   const signatureVerified = row ? storedAuthorizationTrusted(row) : null;
   return {
     requiresAuthorization: head.requires,
-    authorized: !head.requires || (head.db_authorized && signatureVerified === true),
+    authorized: !head.requires || (head.db_authorized && (Boolean(declaration) || signatureVerified === true)),
     signatureVerified,
     latest: row,
-    legacyUnsignedRecords: head.legacy
+    legacyUnsignedRecords: head.legacy, declaration
   };
 }
 
@@ -109,7 +111,28 @@ export async function assertTypeOpenable(client: PoolClient, tenantId: string, c
   }
   if (!await classAuthorized(client, tenantId, type.regulatoryClass)) {
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-      'La empresa no tiene una autorización legal vigente para esta clase de producto. La registra la plataforma.');
+      'La institución necesita una habilitación vigente para este tipo de cuenta. El propietario puede revisarla en Configuración.');
   }
   return type;
+}
+
+/** Administrative fiscal admission; formulas/postings remain in the canonical engine. */
+export async function interestClassAuthorized(client:PoolClient,tenantId:string,regulatoryClass:string){
+ const status=await classAuthorizationStatus(client,tenantId,regulatoryClass);
+ return status.authorized && (!status.declaration || status.declaration.fiscal_mode==='NO_WITHHOLDING_DOCUMENTED');
+}
+/** Explicitly authorized 3D separation: a return is never a new opening/deposit. */
+export async function accountReturnAllowed(client:PoolClient,tenantId:string,accountId:string,regulatoryClass:string){
+ const status=await classAuthorizationStatus(client,tenantId,regulatoryClass);
+ const ready=(await client.query("SELECT to_regprocedure('account_return_allowed_174(uuid,uuid)') IS NOT NULL AS ready")).rows[0].ready;
+ if(!ready)return status.authorized;
+ const permitted=(await client.query('SELECT account_return_allowed_174($1,$2) AS allowed',[tenantId,accountId])).rows[0].allowed;
+ if(!permitted)return false;if(status.authorized)return true;
+ const declared=(await client.query(`SELECT EXISTS(SELECT 1 FROM account_type_declarations d JOIN customer_accounts a ON a.tenant_id=d.tenant_id AND a.product_type=d.product_type JOIN organizations o ON o.id=a.tenant_id
+ WHERE a.tenant_id=$1 AND a.id=$2 AND d.action='ENABLED' AND d.created_at<=a.activated_at) AS valid`,[tenantId,accountId])).rows[0].valid;
+ if(declared)return true;
+ // The historical platform envelope is still cryptographically verified.
+ const history=(await client.query<StoredAuthorizationRow>(`SELECT s.authorization_id AS "authorizationId",s.tenant_id AS "tenantId",s.regulatory_class AS "regulatoryClass",s.action,s.sequence,s.key_id AS "keyId",s.canonical_document AS "canonicalDocument",s.document_sha256 AS "documentSha256",s.signature
+ FROM account_signed_authorizations s JOIN customer_accounts a ON a.tenant_id=s.tenant_id JOIN organizations o ON o.id=a.tenant_id WHERE a.tenant_id=$1 AND a.id=$2 AND s.regulatory_class=$3 AND s.action IN ('GRANTED','REINSTATED') AND s.imported_at<=a.activated_at AND s.valid_from<=(a.activated_at AT TIME ZONE o.timezone)::date AND least(s.valid_until,coalesce(s.legal_valid_until,s.valid_until))>=(a.activated_at AT TIME ZONE o.timezone)::date`,[tenantId,accountId,regulatoryClass])).rows;
+ return history.some(row=>storedAuthorizationTrusted(row));
 }

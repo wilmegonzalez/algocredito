@@ -1,0 +1,26 @@
+[Unit]
+Description={{ app_display_name }} independent operational supervision
+After=network.target
+# No Requires/PartOf/BindsTo API: supervision must run while API is stopped.
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 {{ app_scripts_root }}/lib/accounts-readiness-probe.py --url http://127.0.0.1:{{ app_port }}/api/health/readiness --expected-schema {{ app_expected_schema_version }} --signal {{ app_storage_root }}/ops/health.json --state /var/lib/{{ app_slug }}-supervision/state.json
+TimeoutStartSec=20s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+StateDirectory={{ app_slug }}-supervision
+StateDirectoryMode=0700
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ app_slug }}-supervision

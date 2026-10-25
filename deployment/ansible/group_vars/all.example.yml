@@ -23,6 +23,14 @@ app_ssh_port: 22
 app_internal_platform_api_enabled: false
 app_internal_platform_client_id: algocredito-control-plane
 
+# Admisión experimental por instancia: activar solo tras aprobar la política de carga.
+app_db_admission_enabled: false
+# app_db_admission_max_active: 16
+# app_db_admission_max_per_tenant: 4
+# app_db_admission_max_queued: 128
+# app_db_admission_max_queued_per_tenant: 8
+# app_db_admission_wait_ms: 500
+
 # Suscripciones móviles (solo CLOUD, después de publicar productos).
 # app_apple_iap_bundle_id: com.algocredito.algocreditoMobile
 # app_apple_iap_app_id: 1234567890

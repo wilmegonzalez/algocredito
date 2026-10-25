@@ -1,4 +1,4 @@
-import { startWorkerLoop, workersAreStopping, annotateWorkerContext, isShutdownNoise } from '../../shared/worker-lifecycle.js';
+import { startWorkerLoop, workersAreStopping, annotateWorkerContext, isShutdownNoise, reportWorkerIssue, workerErrorCode } from '../../shared/worker-lifecycle.js';
 import { isDatabaseUnavailable } from '../../core/database/connection.js';
 import { accountsRepository } from './accounts.repository.js';
 import { expireAccountOperations } from './account-operation.service.js';
@@ -24,9 +24,8 @@ export async function processAccountExpirations() {
                 break;
             if (isDatabaseUnavailable(error))
                 throw error;
-            console.error('No se pudieron registrar vencimientos de Cuentas.', { tenantId: tenant.id, code: (error as {
-                    code?: string;
-                }).code ?? 'UNKNOWN' });
+            reportWorkerIssue(error);
+            console.error('No se pudieron registrar vencimientos de Cuentas.', { tenantId: tenant.id, code: workerErrorCode(error) });
         }
     }
 }
@@ -45,9 +44,8 @@ export async function processAutoDebits() {
             return;
         if (isDatabaseUnavailable(error))
             throw error;
-        console.error('No se pudieron procesar los débitos automáticos.', { code: (error as {
-                code?: string;
-            }).code ?? 'UNKNOWN' });
+        reportWorkerIssue(error);
+        console.error('No se pudieron procesar los débitos automáticos.', { code: workerErrorCode(error) });
     }
 }
 /**
@@ -65,9 +63,8 @@ export async function processSavingsInterest() {
             return;
         if (isDatabaseUnavailable(error))
             throw error;
-        console.error('No se pudieron procesar los intereses de ahorro.', { code: (error as {
-                code?: string;
-            }).code ?? 'UNKNOWN' });
+        reportWorkerIssue(error);
+        console.error('No se pudieron procesar los intereses de ahorro.', { code: workerErrorCode(error) });
     }
 }
 export function startAccountOperationsWorker() {

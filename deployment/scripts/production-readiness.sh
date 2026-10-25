@@ -329,6 +329,23 @@ backend_health_request_is_ready "http://127.0.0.1:$PORT/api/health" \
   && pass "API health correcto" \
   || fail "API health falló"
 
+# 3C.2: independent process, separate worker/business signals, no user token.
+if systemctl is-enabled --quiet "$APP_SLUG-supervision.timer" \
+   && systemctl is-active --quiet "$APP_SLUG-supervision.timer"; then
+  pass "Temporizador de supervisión independiente activo"
+else
+  fail "Supervisión independiente no programada"
+fi
+if [[ -n "${OPERATIONAL_SNAPSHOT_PATH:-}" && "$expected_schema" =~ ^[0-9]+$ ]] \
+   && python3 "$SCRIPT_DIR/lib/accounts-readiness-probe.py" \
+      --url "http://127.0.0.1:$PORT/api/health/readiness" \
+      --expected-schema "$expected_schema" --signal "$OPERATIONAL_SNAPSHOT_PATH" \
+      --state "/var/lib/$APP_SLUG-supervision/state.json" >"$TEMP_ROOT/supervision.json"; then
+  pass "Readiness, workers y observación financiera sin incidencias"
+else
+  fail "Supervisión no saludable: consultar journal de $APP_SLUG-supervision"
+fi
+
 if curl --silent --show-error --fail \
    --dump-header "$TEMP_ROOT/frontend.headers" \
    --resolve "$APP_GATE_DOMAIN:443:127.0.0.1" \

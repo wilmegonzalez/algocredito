@@ -108,7 +108,13 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 127);
+  assert.equal(declared.length, 132);
+  //3D añade solo cuatro rutas administrativas/documentales; operaciones monetarias intactas.
+  assert.deepEqual(declared.filter(([,path])=>/enablement/.test(path)).map(([method,path])=>`${method} ${path}`).sort(),[
+    'get /accounts/enablement', 'get /accounts/enablement-documents/:documentId/content',
+    'post /accounts/enablement-documents', 'post /accounts/enablement/:productType'
+  ].sort());
+  assert.ok(declared.some(([method,path]) => method === 'get' && path === '/accounts/opening-context'));
   // 170: las únicas rutas de pagos son las de pagos de préstamos desde cuentas, con sus permisos.
   const loanPaymentRoutes = declared.filter(([, path]) => /loan-payments/.test(path));
   assert.deepEqual(loanPaymentRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
@@ -176,7 +182,8 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   // Cuentas no escribe pagos, caja, préstamos ni contabilidad: Caja y
   // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
-  const allowed = new Set(['account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
+  const allowed = new Set(['account_type_declarations', 'account_enablement_documents', 'stored_files',
+    'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',
     'customer_account_operations', 'customer_account_operation_vouchers', 'customer_account_vouchers', 'customer_account_withdrawals', 'customer_account_withdrawal_vouchers',
@@ -302,7 +309,7 @@ test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', asyn
   app.use('/api', accountsRouter);
   const id = randomUUID();
   const routes: Array<[string, string]> = [
-    ['GET', '/accounts/availability'], ['GET', '/accounts/terminology'], ['PUT', '/accounts/terminology'],
+    ['GET', '/accounts/opening-context?clientId=' + id], ['GET', '/accounts/availability'], ['GET', '/accounts/terminology'], ['PUT', '/accounts/terminology'],
     ['GET', '/accounts/products'], ['GET', `/accounts/products/${id}`], ['POST', '/accounts/products'],
     ['POST', `/accounts/products/${id}/versions`], ['POST', `/accounts/products/${id}/status`],
     ['GET', '/accounts'], ['POST', '/accounts'], ['GET', `/accounts/${id}`],

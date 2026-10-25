@@ -1,5 +1,7 @@
 :host { display: contents; }
 .autodebit-settings { padding: 14px 20px 18px; }
+.settings-help { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.6; }
+.settings-section { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--border-neutral-subtle); font-size: 13px; }
 label small { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 11px; }
 label.inline { display: flex; align-items: center; gap: 8px; }
 .segmented { display: flex; gap: 6px; flex-wrap: wrap; }

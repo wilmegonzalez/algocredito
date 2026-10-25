@@ -87,7 +87,7 @@ export interface AccountCapabilities {
 export interface CustomerAccount {
   id: string; accountNumber: string | null; status: AccountStatus; restriction: AccountRestriction; currency: string;
   productId: string; productType: AccountProductType; productCode: string; productName: string; productVersion: number;
-  requiresOpeningApproval: boolean; family: string; branchName: string; requestedBy: string; requestedAt: string;
+  requiresOpeningApproval: boolean; family: string; branchName: string; requestedByName?: string | null; requestedBy: string; requestedAt: string;
   requestReason: string | null; decidedAt: string | null; decisionReason: string | null; activatedAt: string | null;
   closedAt: string | null; closeReason: string | null; version: number;
   holderClientId: string | null; holderFirstName: string | null; holderLastName: string | null;
@@ -623,4 +623,11 @@ export interface InterestVoucher {
     rates?: Array<{ annualRate: string; dayCount: InterestDayCount; days: number }>;
     originalVoucherNumber?: string; reason?: string; operationalDate: string; postingId: string; reversalId?: string;
   };
+}
+
+/** Read-only assessment, never a reservation or authorization to execute. */
+export interface AccountOpeningContext {
+  clientId: string; branchName: string;
+  items: Array<{ productId: string; eligible: boolean; code: string | null; message: string | null }>;
+  capacity: { used: number; limit: number | null; remaining: number | null; canRequest: boolean };
 }

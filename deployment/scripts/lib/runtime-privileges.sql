@@ -16,6 +16,30 @@
 -- UPDATE al runtime ocultaría la configuración inválida y abriría escritura.
 -- No reasignamos ownership aquí: requiere una intervención administrativa
 -- explícita, acotada a la base y respaldada previamente.
+-- 3C: reject privileged runtimes and ownership/membership of ANY application
+-- object before changing ACLs. NOINHERIT is insufficient: SET ROLE also matters.
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=:'app_role'
+    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb))
+  OR EXISTS (SELECT 1 FROM pg_roles r
+    WHERE (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolname LIKE 'pg\_%' ESCAPE '\')
+      AND pg_has_role(:'app_role',r.oid,'MEMBER'))
+  OR EXISTS (SELECT 1 FROM pg_database d WHERE d.datname=current_database()
+    AND pg_has_role(:'app_role',d.datdba,'MEMBER'))
+  OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND pg_has_role(:'app_role',c.relowner,'MEMBER'))
+  OR EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+    WHERE n.nspname='public' AND pg_has_role(:'app_role',t.typowner,'MEMBER'))
+  OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND pg_has_role(:'app_role',p.proowner,'MEMBER'))
+  OR EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname='public'
+    AND pg_has_role(:'app_role',n.nspowner,'MEMBER')) AS unsafe_runtime_role
+\gset
+\if :unsafe_runtime_role
+  DO $$ BEGIN
+    RAISE EXCEPTION 'RUNTIME_OWNERSHIP_CONFLICT: runtime privilegiado, propietario o miembro del propietario; no se aplicaron privilegios.' USING ERRCODE='22023';
+  END $$;
+\endif
+
 SELECT current_user = :'app_role'
     OR EXISTS (
       SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -102,6 +126,17 @@ SELECT 'REVOKE ALL ON FUNCTION platform_installation_id_161() FROM PUBLIC'
 -- obtenía avisos, pero pg_stat_statements_reset no concede EXECUTE a PUBLIC y
 -- el GRANT fallaba con «permission denied». Los objetos de extensiones
 -- conservan sus propios privilegios.
+-- 3C.2: PUBLIC must not let read-only technical identities execute application
+-- routines. Runtime receives explicit grants below; regulated imports keep
+-- their narrower grants later. Extension-owned routines retain extension ACLs.
+SELECT format('REVOKE EXECUTE ON ROUTINE %s FROM PUBLIC', p.oid::regprocedure)
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+ WHERE n.nspname='public' AND p.prokind IN ('f','a','w')
+ AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
+ ORDER BY p.oid
+\gexec
+SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, %I',current_database(),:'app_role')
+\gexec
 SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO %I', c.oid::regclass, :'app_role')
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -113,7 +148,7 @@ SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO %I', c.oid::r
    )
  ORDER BY c.oid
 \gexec
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
 SELECT format('GRANT EXECUTE ON ROUTINE %s TO %I', p.oid::regprocedure, :'app_role')
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -128,7 +163,9 @@ SELECT format('GRANT EXECUTE ON ROUTINE %s TO %I', p.oid::regprocedure, :'app_ro
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO :"app_role";
+  GRANT USAGE, SELECT ON SEQUENCES TO :"app_role";
+ALTER DEFAULT PRIVILEGES
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT EXECUTE ON FUNCTIONS TO :"app_role";
 -- 124: el estado de los períodos contables y su rastro solo cambian por el
@@ -281,7 +318,10 @@ SELECT :'regulatory_role' <> '' AS regulatory_role_set,
             ELSE :'regulatory_role' = :'app_role' OR :'regulatory_role' = current_user
               OR pg_has_role(:'app_role', :'regulatory_role', 'MEMBER')
               OR pg_has_role(:'regulatory_role', current_user, 'MEMBER')
-              OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'regulatory_role' AND (rolsuper OR rolbypassrls))
+              OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'regulatory_role' AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole))
+              OR EXISTS(SELECT 1 FROM pg_roles r WHERE r.rolname<>:'regulatory_role' AND
+                (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolname LIKE 'pg\_%' ESCAPE '\')
+                AND pg_has_role(:'regulatory_role',r.oid,'MEMBER'))
        END AS regulatory_role_invalid
 \gset
 \if :regulatory_role_invalid
@@ -362,3 +402,11 @@ SELECT format('REVOKE DELETE, TRUNCATE ON account_product_interest_terms, custom
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_interest_vouchers FROM %I', :'app_role')
  WHERE to_regclass('public.customer_account_interest_vouchers') IS NOT NULL
 \gexec
+
+-- Existing explicit UPDATE grants do not disappear when GRANT is narrowed.
+-- 174: declaraciones responsables y evidencia legal son registros inmutables.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_type_declarations, account_enablement_documents FROM %I', :'app_role')
+ WHERE to_regclass('public.account_type_declarations') IS NOT NULL
+\gexec
+
+REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM :"app_role";
