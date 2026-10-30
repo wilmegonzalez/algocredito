@@ -122,8 +122,25 @@ grep -q 'PASS paquete' "$WORK/verify.log" && pass "paquete .tar.gz: checksum ext
 cp -R "$PKG_A" "$WORK/tampered"; printf '\n// alterado\n' >> "$WORK/tampered/backend/dist/admin/server.js"
 if deploy verify-package --package "$WORK/tampered" >/dev/null 2>&1; then fail "aceptó un paquete alterado"; fi
 pass "paquete alterado (un archivo del API) rechazado"
-if ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=0 deploy verify-package --package "$PKG_A" >/dev/null 2>&1; then fail "aceptó gitDirty fuera de ensayo"; fi
-if APP_DEPLOY_SELFTEST=0 ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=1 deploy verify-package --package "$PKG_A" >/dev/null 2>&1;then fail "override de paquete dirty fuera de selftest";fi
+if python3 - "$PKG_A/ADMIN-RELEASE.json" <<'PYCLEAN'
+import json,sys
+raise SystemExit(0 if json.load(open(sys.argv[1]))['gitDirty'] is False else 1)
+PYCLEAN
+then
+  ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=0 deploy verify-package --package "$PKG_A" >/dev/null || fail "rechazó un paquete limpio sin override"
+  APP_DEPLOY_SELFTEST=0 ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=0 deploy verify-package --package "$PKG_A" >/dev/null || fail "rechazó un paquete limpio fuera de selftest"
+  pass "paquete limpio aceptado sin excepción dirty, también fuera de selftest"
+fi
+# El negativo debe probar un input dirty, incluso cuando el paquete real ya es limpio.
+# Solo se degrada una copia temporal; nunca se modifica el archivo productivo.
+cp -R "$PKG_A" "$WORK/dirty-fixture"
+python3 - "$WORK/dirty-fixture/ADMIN-RELEASE.json" <<'PYDIRTY'
+import json,sys
+path=sys.argv[1];data=json.load(open(path));data['gitDirty']=True
+with open(path,'w') as stream:json.dump(data,stream)
+PYDIRTY
+if ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=0 deploy verify-package --package "$WORK/dirty-fixture" >/dev/null 2>&1; then fail "aceptó gitDirty fuera de ensayo"; fi
+if APP_DEPLOY_SELFTEST=0 ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=1 deploy verify-package --package "$WORK/dirty-fixture" >/dev/null 2>&1;then fail "override de paquete dirty fuera de selftest";fi
 pass "paquete gitDirty rechazado salvo en ensayo desechable explícito"
 
 deploy preflight --package "$PKG_A" > "$WORK/preflight.log" || { cat "$WORK/preflight.log"; fail "preflight"; }

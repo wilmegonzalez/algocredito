@@ -101,3 +101,14 @@ Se conserva contraseña+TOTP obligatorio, reautenticación, RBAC, auditoría, co
 dos bases y puente mínimo; correo disabled y recuperaciones bloqueadas, documentos privados
 y aprobación institucional bloqueados. WebAuthn, SMTP real y mecanismo documental quedan
 fuera. [Secuencia manual exacta](../admin/README.md#4-primer-despliegue-productivo-secuencia-manual).
+
+## Adenda: ensayo de paquete limpio
+
+El primer commit745000ed produjo dos construcciones idénticas de cada paquete. El ensayo
+posterior falló en una aserción del arnés: esperaba rechazo dirty usando el paquete real,
+que ya era limpio. Ese FAIL está conservado como RED; no se cuenta como PASS ni se cambia
+el manifiesto del archivo productivo. La corrección crea una copia temporal marcada dirty,
+mantiene ambos rechazos originales y añade aceptación del paquete limpio sin override,
+también fuera de selftest. No modifica código de aplicación ni guardas. Se registra la
+revisión suplementaria y otro commit local, sin amend/reset; se regeneran ambos paquetes
+sobre la revisión final limpia. Resultados y huellas definitivos solo en FINAL-REPORT.json.

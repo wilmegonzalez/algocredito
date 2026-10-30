@@ -20,7 +20,11 @@ bash deployment/tests/fresh-install.test.sh
 bash deployment/tests/admin-network-debian.test.sh
 ```
 
-El arnés de paquetes Admin ahora añade rechazo175 sin retirar177. Para el resultado posterior
+El arnés de paquetes Admin ahora añade rechazo175 sin retirar177. Su negativo dirty usa
+una copia temporal independiente: no presupone que el paquete recibido sea dirty ni cambia
+el archivo productivo. Cuando el paquete es limpio, prueba además aceptación sin override
+fuera de selftest; el ensayo completo limpio contiene33 comprobaciones. El fallo anterior
+se reprodujo antes de corregirlo; no se eliminan ni relajan los dos negativos originales. Para el resultado posterior
 al commit, par limpio, reproducibilidad y audit de runtimes extraídos, consultar
 `artifacts/final-release-1.4.7-2026-10-30/FINAL-REPORT.json`; nunca sustituir el respaldo o la
 VPN productivos con estos ensayos. El empaquetado oficial exige árbol limpio y pruebas;

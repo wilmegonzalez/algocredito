@@ -1,0 +1,39 @@
+{
+  "date": "2026-10-30 America/Santo_Domingo",
+  "baseCommit": "745000ed2daa39acc6dc4d0ed165eed510ea540d",
+  "scope": "Release rehearsal fixture correction only; no product, financial, commercial, database, version or security-guard changes",
+  "red": "Clean package was wrongly used as the dirty negative input; reproduced FAIL, not counted as PASS",
+  "fix": "Independent temporary copy marked gitDirty=true; preserve both negative guards; add real-clean acceptance without override and outside selftest. Original archives remain untouched.",
+  "green": "33/33 with actual clean package from baseCommit",
+  "reviewedFiles": [
+    {
+      "path": "deployment/tests/admin-deploy-local.test.sh",
+      "sha256": "4dd34419050ccfbec640ca091b91b3cd38b9ecda14fd46a282de97e8bca80212"
+    },
+    {
+      "path": "docs/PROJECT_STATE.md",
+      "sha256": "1caba09e657fccf9c62d657ad93b57cb802d59befb006e812914160f4bd0f0ca"
+    },
+    {
+      "path": "docs/TESTING.md",
+      "sha256": "8b27bd1ebb89d0daf6b999fe12d9e48c4b0470663f7ee3c5cb8511dcb865a65e"
+    },
+    {
+      "path": "deployment/reports/final-release-preparation-1.4.7-2026-10-30.md",
+      "sha256": "0e7bded19b93a008b8c4868ce8074f702d1b8c7698138bec97e17481b4f0c494"
+    }
+  ],
+  "thisReportSelfHash": "omitted",
+  "productionPackages": "Regenerate both twice from follow-up clean commit and verify final pair; do not publish first-commit artifacts",
+  "history": "Additional local commit authorized by release closure; no amend/reset/push/tag",
+  "evidence": {
+    "release147-clean-harness-red.log": {
+      "sha256": "6352179436f1da651dfcf380c7d7938f0b6be6f5f198bd1cd5c6ad71ca55d987",
+      "path": "artifacts/final-release-1.4.7-2026-10-30/release147-clean-harness-red.log"
+    },
+    "release147-clean-harness-green.log": {
+      "sha256": "cbb7bc8c3c4b93220007c194f6f3d3ad39665359949bb238c18ab37a8e2faebe",
+      "path": "artifacts/final-release-1.4.7-2026-10-30/release147-clean-harness-green.log"
+    }
+  }
+}

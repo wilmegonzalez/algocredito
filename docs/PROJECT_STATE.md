@@ -19,6 +19,13 @@ menú/acceso/recibos/responsive WebKit36/36 y Chromium36/36, incluido accesos r�
 restore oficial y fresh179 sin datos operativos PASS. El fallo de expectativa WebKit anterior
 queda RESUELTO; los validadores Zod recertificados permanecen idénticos.
 
+El primer commit local745000ed quedó limpio y produjo dos builds idénticos de cada paquete.
+El ensayo limpio reprodujo un defecto del arnés: el negativo dirty utilizaba el paquete real
+como si siempre fuese dirty. Se corrige con una copia temporal marcada true, sin alterar
+paquetes ni guardas; se añade aceptación positiva del paquete limpio sin override, también
+fuera de selftest. La corrección es solo del arnés y se registra en otro commit local, sin
+reescribir historia; ambos paquetes se regeneran desde la revisión final limpia.
+
 El commit se crea únicamente con la lista revisada y pruebas críticas aprobadas. Los paquetes
 se generan posteriormente, sin dirty ni omisión de pruebas. **GO técnico del par exige**
 verificadores, audit runtime0, mismo commit limpio y reproducibilidad; resultado/commit/SHA
