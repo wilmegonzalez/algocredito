@@ -1,3 +1,4 @@
+import {dateTimeText} from '../shared/zod-compat.js';
 import { randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, ftruncateSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -6,20 +7,20 @@ import { z } from 'zod';
 import { createCancellationRecoverySchema } from '../modules/internal-platform/cancellation-recovery.contract.js';
 import { hashInternalBody, signInternalRequest } from '../modules/internal-platform/internal-platform.signature.js';
 
-const uuid = z.string().uuid();
+const uuid = z.string().guid('Invalid uuid');
 const identifier = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{2,119}$/);
 const reason = z.string().trim().min(3).max(500);
 const bodySchema = createCancellationRecoverySchema(reason);
 const profileSchema = z.object({ origin:z.string().url(), clientId:identifier, keyId:identifier,
   actorId:uuid, secret:z.string().regex(/^[A-Za-z0-9_-]{43,86}$/) }).strict();
-const inspectionSchema = z.object({ tenantId:uuid, externalSubscriptionId:z.number().int().positive().safe(),
+const inspectionSchema = z.object({ tenantId:uuid, externalSubscriptionId:z.number().refine(Number.isInteger, 'Expected integer, received float').positive().safe(),
   currentState:z.string(), operation:z.object({id:uuid,status:z.literal('RECONCILIATION_REQUIRED'),
-    requestedAt:z.string().datetime({offset:true}),cancellationIntentConfirmed:z.boolean()}).nullable(),
+    requestedAt:dateTimeText({offset:true}),cancellationIntentConfirmed:z.boolean()}).nullable(),
   proposals:z.array(z.object({id:uuid,actor_id:uuid,evidence_reference:z.string()})) });
 const requestSchema = z.object({ version:z.literal(1), tenantId:uuid, clientId:identifier, actorId:uuid,
   idempotencyKey:uuid, correlationId:uuid, evidenceHash:z.string().regex(/^[a-f0-9]{64}$/), body:bodySchema }).strict();
 const resultSchema = z.object({ status:z.enum(['REVIEW_REQUIRED','RESOLVED']), proposalId:uuid,
-  operationId:uuid, externalSubscriptionId:z.number().int().positive().safe() });
+  operationId:uuid, externalSubscriptionId:z.number().refine(Number.isInteger, 'Expected integer, received float').positive().safe() });
 const receiptSchema = z.object({ version:z.literal(1), status:z.literal('CONFIRMED'), request:requestSchema, result:resultSchema }).strict();
 
 const usage = `Recuperación auditada de cancelación (sin cobros ni cancelaciones remotas).

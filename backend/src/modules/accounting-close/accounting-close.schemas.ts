@@ -4,7 +4,7 @@ import { dateText, reasonText, sensitiveReasonText, uuid } from '../../shared/ht
 const emptyToUndefined = (value: unknown) => (value === '' || value === null ? undefined : value);
 const money = z.string().trim().regex(/^-?\d{1,15}(\.\d{1,2})?$/);
 const currency = z.preprocess(emptyToUndefined, z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional());
-const fiscalYear = z.coerce.number().int().min(2000).max(2100);
+const fiscalYear = z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(2000).max(2100);
 
 export const yearEndSettingsSchema = z.object({
   resultAccountId: uuid,
@@ -64,7 +64,7 @@ export const supportSchema = z.object({
 }).strict();
 
 export const retentionSchema = z.object({
-  retentionYears: z.coerce.number().int().min(10).max(50),
+  retentionYears: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(50),
   legalBasis: reasonText(500)
 }).strict();
 

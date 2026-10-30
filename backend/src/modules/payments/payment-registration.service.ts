@@ -1,3 +1,4 @@
+import { financialLoanIssuer } from '../../core/policies/financial-operator.js';
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import { isLiveLoanStatus } from '../../shared/loan-status.js';
@@ -1231,6 +1232,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
     [auth.tenantId, data.loanId, collectionBranchId, cashContext.cashRegisterId, cashContext.cashSessionId, auth.userId]
   );
   const receiptExtras = receiptContext.rows[0];
+  const issuer = await financialLoanIssuer(client, auth.tenantId, data.loanId);
   const receiptSnapshot: ReceiptSnapshot = {
     receiptNumber,
     paymentDate: registeredAt,
@@ -1238,10 +1240,10 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
     status: 'CONFIRMED',
     classification,
     company: {
-      name: policy.name,
-      legalName: policy.legalName,
-      taxId: policy.taxId,
-      taxIdType: receiptExtras?.taxIdType ?? null,
+      name: issuer?.name ?? policy.name,
+      legalName: issuer ? issuer.legalName ?? issuer.name : policy.legalName,
+      taxId: issuer ? issuer.taxId : policy.taxId,
+      taxIdType: issuer ? issuer.taxIdType ?? null : receiptExtras?.taxIdType ?? null,
       phone: policy.contactPhone,
       address: policy.address
     },

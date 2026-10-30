@@ -1,0 +1,3512 @@
+{
+  "date": "2026-10-30 America/Santo_Domingo",
+  "productVersion": "1.4.7",
+  "sourceSchemas": {
+    "main": 179,
+    "admin": 1
+  },
+  "head": "6e6f0631cd81b471ac7809ac8a8121ab6ca27255",
+  "versions": {
+    "before": "3.25.76",
+    "after": "4.6.7",
+    "officialPackage": "zod",
+    "exactPin": true,
+    "newRuntimeDependencies": 0
+  },
+  "authorization": "GHSA-mrhx-c7xc-m3w5 security correction and indispensable validator compatibility; preserve all existing financial semantics. No economic/commercial logic, SQL, migrations, persistent data, production, commit or deployment authorization.",
+  "decisions": {
+    "securityCorrection": "IMPLEMENTED_AND_TESTED",
+    "financialEquivalence": "RECERTIFIED_LOCALLY; no demonstrated open financial incompatibility",
+    "technicalCorrectionGo": "GO_LOCAL",
+    "definitiveReleaseGo": "CONDITIONAL: clean authorized commit and verified definitive public/Admin pair still required; expanded WebKit navigation test has a separately documented inherited expectation failure",
+    "productionGo": "NO-GO: real schema/backup/restore/VPN/TLS/network/maintenance authorization still pending"
+  },
+  "equivalence": {
+    "cases": 159629,
+    "passing": 159629,
+    "failures": 0,
+    "originalModulesLoaded": 99,
+    "schemaBindings": 764,
+    "modulesContainingSchemaBindings": 88,
+    "acceptedByOriginal": 32079,
+    "comparison": "Same acceptance/rejection and fully encoded parsed data; does not claim identical internal issue bytes or formal coverage of every possible input",
+    "realPostgresPatchBothVersions": "PASS identical HTTP/service/SQL/RLS/business-column/audit assertions under3.25.76 and4.6.7"
+  },
+  "audits": {
+    "backend": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "frontend": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "public-package": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "admin-package": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "tests": {
+    "backend": {
+      "pass": 1128,
+      "fail": 0,
+      "skip": 221,
+      "build": "PASS"
+    },
+    "frontend": {
+      "verifyFull": 1534,
+      "build": "PASS"
+    },
+    "postgresComplete": {
+      "pass": 1403,
+      "fail": 0,
+      "skip": 1,
+      "skipReason": "Admin root executes in separate two-database harness",
+      "P0_1_2_3_4_andFinancialE2E": "PASS included"
+    },
+    "adminPostgres": {
+      "pass": 19,
+      "fail": 0,
+      "skip": 0
+    },
+    "adminChromiumWebkit": {
+      "pass": 10,
+      "mode": "disabled mail"
+    },
+    "accountsChromium": {
+      "pass": 3,
+      "viewports": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ],
+      "scope": "Real openings, deposits, withdrawals, statements, transfers, loan payments and autodebit"
+    },
+    "loansReceiptsResponsiveWebkit": {
+      "pass": 34,
+      "fail": 1,
+      "notRun": 1,
+      "failure": "Preexisting navigation heading expectation; same failure reproduced under Zod3; assertion and frontend unchanged"
+    },
+    "preexistingNavigationWithZod3": "Same FAIL; no assertion changed to hide it",
+    "deploymentRehearsal": 31,
+    "pairVerifierTests": 3,
+    "publicComponentOfficialBuild": "PASS tests/build/SHA/runtime production installation",
+    "publicFullPackageGuard": "EXPECTED_REJECTION dirty source; not bypassed",
+    "deploymentContracts": "PASS"
+  },
+  "compatibilityChanges": [
+    "PATCH optional/default semantics in products, loans, clients, cash registers, branches and agenda",
+    "Pre-parse defaults in environment flags, nested collection-goal configuration and existing payroll coercion",
+    "Official GUID matching previous UUID acceptance",
+    "Original ISO calendar/time/offset contract retained",
+    "Integer acceptance and existing min/max/explicit safe bounds retained",
+    "Partial enum records and explicit string record keys",
+    "Custom error API and safe type-only diagnostic adaptation; no commercial behavior changed"
+  ],
+  "changedBackendSources": [
+    "backend/src/admin/config.ts",
+    "backend/src/admin/services/institutions.service.ts",
+    "backend/src/admin/services/platform.service.ts",
+    "backend/src/admin/services/requests.service.ts",
+    "backend/src/admin/services/tenants.service.ts",
+    "backend/src/admin/services/users.service.ts",
+    "backend/src/core/config/environment.ts",
+    "backend/src/modules/accounting-close/accounting-close.schemas.ts",
+    "backend/src/modules/accounting/accounting.schemas.ts",
+    "backend/src/modules/accounts/account-autodebit-alerts.rules.ts",
+    "backend/src/modules/accounts/account-autodebit.rules.ts",
+    "backend/src/modules/accounts/account-deposit.rules.ts",
+    "backend/src/modules/accounts/account-enablement.rules.ts",
+    "backend/src/modules/accounts/account-interest.rules.ts",
+    "backend/src/modules/accounts/account-ledger.rules.ts",
+    "backend/src/modules/accounts/account-loan-payment.rules.ts",
+    "backend/src/modules/accounts/account-operation.rules.ts",
+    "backend/src/modules/accounts/account-statement.rules.ts",
+    "backend/src/modules/accounts/account-transfer.rules.ts",
+    "backend/src/modules/accounts/account-withdrawal.rules.ts",
+    "backend/src/modules/accounts/accounts.rules.ts",
+    "backend/src/modules/accounts/regulatory-authorization.ts",
+    "backend/src/modules/accounts/regulatory-trust.ts",
+    "backend/src/modules/auth/auth-flow.service.ts",
+    "backend/src/modules/branches/branch-access.service.ts",
+    "backend/src/modules/branches/branches.schemas.ts",
+    "backend/src/modules/cash/cash.schemas.ts",
+    "backend/src/modules/collection-goals/collection-goals.schemas.ts",
+    "backend/src/modules/collections/collections.schemas.ts",
+    "backend/src/modules/email/email.schemas.ts",
+    "backend/src/modules/employees/employees.schemas.ts",
+    "backend/src/modules/exports/exports.schemas.ts",
+    "backend/src/modules/financial-reporting/financial-reporting.schemas.ts",
+    "backend/src/modules/fiscal/fiscal.schemas.ts",
+    "backend/src/modules/geolocation/geolocation.schemas.ts",
+    "backend/src/modules/guarantees/guarantees.schemas.ts",
+    "backend/src/modules/identity/identity.rules.ts",
+    "backend/src/modules/internal-platform/cancellation-recovery.contract.ts",
+    "backend/src/modules/internal-platform/internal-platform.schemas.ts",
+    "backend/src/modules/loans/loans.schemas.ts",
+    "backend/src/modules/loans/loans.service.ts",
+    "backend/src/modules/notifications/notifications.schemas.ts",
+    "backend/src/modules/numbering/numbering.rules.ts",
+    "backend/src/modules/onboarding/onboarding.rules.ts",
+    "backend/src/modules/operations/operations.schemas.ts",
+    "backend/src/modules/operations/tasks.service.ts",
+    "backend/src/modules/passkeys/passkeys.controller.ts",
+    "backend/src/modules/passkeys/passkeys.schemas.ts",
+    "backend/src/modules/payments/payment-query.service.ts",
+    "backend/src/modules/payments/payments.schemas.ts",
+    "backend/src/modules/payroll/payroll.schemas.ts",
+    "backend/src/modules/portfolio-aging/portfolio-aging.schemas.ts",
+    "backend/src/modules/portfolio-management/portfolio-management.schemas.ts",
+    "backend/src/modules/portfolio-rates/portfolio-rates.schemas.ts",
+    "backend/src/modules/products/products.schemas.ts",
+    "backend/src/modules/reconciliation/reconciliation.schemas.ts",
+    "backend/src/modules/reports/reports.schemas.ts",
+    "backend/src/modules/search/search.schemas.ts",
+    "backend/src/modules/sessions/sessions.service.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.client.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.schemas.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.service.ts",
+    "backend/src/modules/subscriptions/billing.controller.ts",
+    "backend/src/modules/subscriptions/dev-subscription.service.ts",
+    "backend/src/modules/subscriptions/subscription-store.schemas.ts",
+    "backend/src/modules/subscriptions/subscriptions.service.ts",
+    "backend/src/modules/timeline/timeline.schemas.ts",
+    "backend/src/modules/workouts/workouts.schemas.ts",
+    "backend/src/operations/billing-cancellation-recovery.cli.ts",
+    "backend/src/operations/regulatory-authorization.cli.ts",
+    "backend/src/shared/http/pagination.ts",
+    "backend/src/shared/http/request-helpers.ts",
+    "backend/src/shared/platform-mail.ts",
+    "backend/src/shared/zod-compat.ts"
+  ],
+  "changesThisTask": [
+    "backend/docs/ZOD4_SECURITY_COMPATIBILITY.md",
+    "backend/package-lock.json",
+    "backend/package.json",
+    "backend/scripts/check-zod-equivalence.mjs",
+    "backend/src/admin/config.ts",
+    "backend/src/admin/services/institutions.service.ts",
+    "backend/src/admin/services/platform.service.ts",
+    "backend/src/admin/services/requests.service.ts",
+    "backend/src/admin/services/tenants.service.ts",
+    "backend/src/admin/services/users.service.ts",
+    "backend/src/core/config/environment.ts",
+    "backend/src/modules/accounting-close/accounting-close.schemas.ts",
+    "backend/src/modules/accounting/accounting.schemas.ts",
+    "backend/src/modules/accounts/account-autodebit-alerts.rules.ts",
+    "backend/src/modules/accounts/account-autodebit.rules.ts",
+    "backend/src/modules/accounts/account-deposit.rules.ts",
+    "backend/src/modules/accounts/account-enablement.rules.ts",
+    "backend/src/modules/accounts/account-interest.rules.ts",
+    "backend/src/modules/accounts/account-ledger.rules.ts",
+    "backend/src/modules/accounts/account-loan-payment.rules.ts",
+    "backend/src/modules/accounts/account-operation.rules.ts",
+    "backend/src/modules/accounts/account-statement.rules.ts",
+    "backend/src/modules/accounts/account-transfer.rules.ts",
+    "backend/src/modules/accounts/account-withdrawal.rules.ts",
+    "backend/src/modules/accounts/accounts.rules.ts",
+    "backend/src/modules/accounts/regulatory-authorization.ts",
+    "backend/src/modules/accounts/regulatory-trust.ts",
+    "backend/src/modules/auth/auth-flow.service.ts",
+    "backend/src/modules/branches/branch-access.service.ts",
+    "backend/src/modules/branches/branches.schemas.ts",
+    "backend/src/modules/cash/cash.schemas.ts",
+    "backend/src/modules/collection-goals/collection-goals.schemas.ts",
+    "backend/src/modules/collections/collections.schemas.ts",
+    "backend/src/modules/email/email.schemas.ts",
+    "backend/src/modules/employees/employees.schemas.ts",
+    "backend/src/modules/exports/exports.schemas.ts",
+    "backend/src/modules/financial-reporting/financial-reporting.schemas.ts",
+    "backend/src/modules/fiscal/fiscal.schemas.ts",
+    "backend/src/modules/geolocation/geolocation.schemas.ts",
+    "backend/src/modules/guarantees/guarantees.schemas.ts",
+    "backend/src/modules/identity/identity.rules.ts",
+    "backend/src/modules/internal-platform/cancellation-recovery.contract.ts",
+    "backend/src/modules/internal-platform/internal-platform.schemas.ts",
+    "backend/src/modules/loans/loans.schemas.ts",
+    "backend/src/modules/loans/loans.service.ts",
+    "backend/src/modules/notifications/notifications.schemas.ts",
+    "backend/src/modules/numbering/numbering.rules.ts",
+    "backend/src/modules/onboarding/onboarding.rules.ts",
+    "backend/src/modules/operations/operations.schemas.ts",
+    "backend/src/modules/operations/tasks.service.ts",
+    "backend/src/modules/passkeys/passkeys.controller.ts",
+    "backend/src/modules/passkeys/passkeys.schemas.ts",
+    "backend/src/modules/payments/payment-query.service.ts",
+    "backend/src/modules/payments/payments.schemas.ts",
+    "backend/src/modules/payroll/payroll.schemas.ts",
+    "backend/src/modules/portfolio-aging/portfolio-aging.schemas.ts",
+    "backend/src/modules/portfolio-management/portfolio-management.schemas.ts",
+    "backend/src/modules/portfolio-rates/portfolio-rates.schemas.ts",
+    "backend/src/modules/products/products.schemas.ts",
+    "backend/src/modules/reconciliation/reconciliation.schemas.ts",
+    "backend/src/modules/reports/reports.schemas.ts",
+    "backend/src/modules/search/search.schemas.ts",
+    "backend/src/modules/sessions/sessions.service.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.client.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.schemas.ts",
+    "backend/src/modules/subscriptions/algoback/algoback.service.ts",
+    "backend/src/modules/subscriptions/billing.controller.ts",
+    "backend/src/modules/subscriptions/dev-subscription.service.ts",
+    "backend/src/modules/subscriptions/subscription-store.schemas.ts",
+    "backend/src/modules/subscriptions/subscriptions.service.ts",
+    "backend/src/modules/timeline/timeline.schemas.ts",
+    "backend/src/modules/workouts/workouts.schemas.ts",
+    "backend/src/operations/billing-cancellation-recovery.cli.ts",
+    "backend/src/operations/regulatory-authorization.cli.ts",
+    "backend/src/shared/http/pagination.ts",
+    "backend/src/shared/http/request-helpers.ts",
+    "backend/src/shared/platform-mail.ts",
+    "backend/src/shared/zod-compat.ts",
+    "backend/test/plan-catalog-consistency.test.ts",
+    "backend/test/postgres-zod-products.test.ts",
+    "backend/test/web-billing-boundary.test.ts",
+    "backend/test/zod-compatibility.test.ts",
+    "deployment/admin/README.md",
+    "deployment/reports/mvp-production-closure-2026-10-29.json",
+    "deployment/reports/mvp-production-closure-2026-10-29.md",
+    "deployment/reports/zod-release-closure-2026-10-30.md",
+    "deployment/reports/zod-release-commit-files-2026-10-30.txt",
+    "deployment/tests/zod-products-equivalence.test.sh",
+    "docs/ADMIN_PANEL.md",
+    "docs/ARCHITECTURE.md",
+    "docs/DECISIONS.md",
+    "docs/FINANCIAL_CORE_PROTECTED_BASELINE.md",
+    "docs/FINANCIAL_CORE_SCOPE.json",
+    "docs/INVARIANTS.md",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md"
+  ],
+  "allPendingCommitFiles": [
+    {
+      "path": ".gitignore",
+      "sha256": "c6c6703f7d0e05c1e8d5a90ecb138a6ddc8d67b9846a9da2f9ab8af73f22d6c2",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/.env.admin.example",
+      "sha256": "0bb38504cc5367f245b8afd6c7cdb35a4ae5b930db749faceacd6d16f8d321f7",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/.env.example",
+      "sha256": "a39f56367c18059aade65bfc6d621c967aad0f41b22b57d0e488123ee76db80f",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/.gitignore",
+      "sha256": "3a2a9961ee206ab2306fd19f7084afde30536c8df8564993c73e21a6251b5e87",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/docs/ZOD4_SECURITY_COMPATIBILITY.md",
+      "sha256": "51791a3584912b55c8a762ebbdee4d9822395f0f3a162436d5d3f6f313c296ab",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md",
+      "sha256": "785478d88c26e46e144e06f3b8b50905472098af72c061d530216164fdc4cd38",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATING_INSTITUTION_176.md",
+      "sha256": "06b284c77893a82de21350c94998e250e89758c55a8c895df1a687f0d8f04945",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATOR_ISSUER_COHERENCE.md",
+      "sha256": "c18e210247a0bbe4c52abfd462c23a57238d1a278931191226451b6f3404780d",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
+      "sha256": "bcac33ec6995bd6b243f5503e0c0221b0660889137de270a305921c46c1e6fa9",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md",
+      "sha256": "a762f7e03e886e8a954301ba3abbe3a5246967ccb2ea217c68ad93186260a342",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/docs/onboarding/design.md",
+      "sha256": "bb8f3bdc82e221ce23e4fd87cfe21a937da396163d6234714729fb6d4a76b1ae",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/package-lock.json",
+      "sha256": "e872413c37fc30fde24725864df2293a8438a4b9fe38ae57dfab8255c72571f1",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/package.json",
+      "sha256": "9614b57cc4b2994110059f7f3a08865294dc9780b141eda29dd8ff4ee1deb337",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/scripts/check-zod-equivalence.mjs",
+      "sha256": "121754a07e7aa79279dba13180ca6461bad6cdfe097c384d05d81f3cccd2055e",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/app.ts",
+      "sha256": "dada568e92e4275b8c6b0b642d9c44bb584ffa02bcb7cbe5b89ff50d65e35480",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/auth.ts",
+      "sha256": "95113b71e285f5c9f3f5a24355e9b9bdab1702bb8da84906ef1e287972cb27c7",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/availability.ts",
+      "sha256": "405e9841bcad6380114e3329989bcf27bff24358c3f653dcd40646346f06e792",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad, disponibilidad, evidencia/commit"
+    },
+    {
+      "path": "backend/src/admin/bootstrap-env.ts",
+      "sha256": "40322f53a997cf64c248e260b16c744d8671143f14d795779c24488878489332",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/cli.ts",
+      "sha256": "c23e0879f0579869b3e476d5655066074590d7016925f8c171cee8bee9ebd66c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/config.ts",
+      "sha256": "6d250e6a02540b03103a1449953af54d24487c44053b4a88209c8d665f3d5536",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/crypto.ts",
+      "sha256": "beef4e9dc37e1d84f5acb02c42626cfe96dffb7ece590b7dcd3e785ac9ad129f",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/db.ts",
+      "sha256": "8a0711db3235770e11652aa15c329088034f11f04db7ee5d92c08c86aec23184",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/http.ts",
+      "sha256": "d284fcb176b7464ca2bdf30fbd391692256d714c02f8ce8ec78205e26906f29f",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/integration.ts",
+      "sha256": "3d1fd8d5ae605305c4e4066c122e8b7dfcdc123ca658aef819d25f9e6668a953",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/network.ts",
+      "sha256": "6cdd93301d1d70747a37933ad6f5989064a98235fbcd43410f73f15cc8a3bbed",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/rbac.ts",
+      "sha256": "dda74cd58353103ba321259935d65f47bc6dcf36e3a0afffe5edb1cab1cbd337",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/server.ts",
+      "sha256": "3a1a46062684b751894fa03faff1bedeb6bd33e99cae62d6c35b72e123613a59",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/src/admin/services/institutions.service.ts",
+      "sha256": "8bedb35edcfcfb40ade7e159dc91fef117ebd937b4f8cefa958dd0245a2634d5",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/services/platform.service.ts",
+      "sha256": "5d207c5ced6ed5afe3ebce40ca44a1df2d20509e827d3a9824036a8965b971c9",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/services/requests.service.ts",
+      "sha256": "335ad8b2b5ac27da9bad9b6780872ac7fd9d3702b27c357d7f750b4b1c38dc85",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/services/tenants.service.ts",
+      "sha256": "60d39e04057dc0ea0a7b19de5477373b52da48be33b4fe3a74ed226a6016fe5a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/admin/services/users.service.ts",
+      "sha256": "a47227575bef4f2175ea3fb12a41a90550974ff47805b31883f95b75a442d5a4",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/core/config/environment.ts",
+      "sha256": "82f8419dc4bc388bbdff12ea2f1c8d857d46de305e83c5dda2630e2a10b71e3d",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/core/config/process-role.ts",
+      "sha256": "a9e503accd1e039a34674238a824f77dece90abd4b286e62e28baa42822143ec",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad, disponibilidad, evidencia/commit"
+    },
+    {
+      "path": "backend/src/core/database/migration-check.ts",
+      "sha256": "8dda5955f31730433db5fbf83f1e4a06815ecd693cc4e5393274c1fc91f2ad0f",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/core/http/database-guard-catalog.ts",
+      "sha256": "53272d9595f77ef01b30da50a1b06b534afab246aabadebe10ad46ae6fc21b2b",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/core/http/metrics.ts",
+      "sha256": "cc74380568a2ddc0a9436ac08dcdc55c89d8dac4bb8452acf402071cd4189477",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "backend/src/core/policies/financial-operator.ts",
+      "sha256": "50e2d20c094421e326d9d4139ef2c70073749e84db6445854855b2468b3b0d7b",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounting-close/accounting-close.schemas.ts",
+      "sha256": "c829e2f313df645cd901c43e1a7d526f8d13f7792ae8497af455c01cd4f0a91e",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounting/accounting.schemas.ts",
+      "sha256": "dc06e80e1c5880b127a00e4eb7b6335a95c30398f4fd75613a587faa223a8bba",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit-alerts.rules.ts",
+      "sha256": "55d4837b9b0a36fcf32c2e2e467d69c2f7099f77e3b0d7f237c016f68fc32579",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-autodebit.rules.ts",
+      "sha256": "d9cdd4afc13fbd27ddadc6d355718b45c2bf39b75b67f36b5c5a3f58190253ee",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-deposit.rules.ts",
+      "sha256": "cf333732910a8f78991d9ab192a09d4d2fdc956226f50a1fe550a1bf01319e9a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-deposit.service.ts",
+      "sha256": "18996a3e4cda219eeecd87ac702a09fbcbbaf97bf061aa32ee7c5fa97d1c8231",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-enablement.rules.ts",
+      "sha256": "5d2d9e8f38d9b6516ca40ff446ca7fca485fb064a20202fbc65d509bf951fafb",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-enablement.service.ts",
+      "sha256": "0e04593f1b6a1b44999104f162ab6ce7af017e49ac095664e4946b2144bef34d",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-interest.rules.ts",
+      "sha256": "b1ef121d4c74905e07c2da32420a322221a7ecf1daae367af1a29fd47913645f",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-interest.service.ts",
+      "sha256": "4a7de9d557253a119c2b7c67c22f4a58dbfe3c59716cd37fb9040e49ca4f328a",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-ledger.rules.ts",
+      "sha256": "5826e013b28d4fda075177744db0a27cde2e2313d51cc457557058d06e5c5bde",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-loan-payment.rules.ts",
+      "sha256": "efeeb672913f1cd493eb297128ba10395e1b9d94abbdac08bda86beb0f43325a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-loan-payment.service.ts",
+      "sha256": "a5460c63d38be89d1dd330b214ec8282042f87bb51e7feef317888c4d93f08cf",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-operation.rules.ts",
+      "sha256": "421aaf322fb802599811b800871901dfd2bae071382b997b4d81b35837efd859",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-operation.service.ts",
+      "sha256": "b129657efdaba7c509eb0e5e7ef2b2f20739ee863cd3ba7f653fbbbfd0b8272c",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-statement.rules.ts",
+      "sha256": "0675e4ccedb6d2001960306da0f0fd709bd87dc8a96c77c589ec1922b039c335",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-statement.service.ts",
+      "sha256": "3274b3348b5205ec4753abd4509b94e4f07276750c9999445c134e089e1c4b67",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-transfer.rules.ts",
+      "sha256": "55ac594b0a92f95348d0bf41600f436f4e34abfe3e2457739abe1fc960edb2a0",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-transfer.service.ts",
+      "sha256": "c390ba65994ef9202795bfc36798076d3ed519a8bce33921a85d3d5705d8d0d9",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-withdrawal.rules.ts",
+      "sha256": "e87a1217684f54c49a6f12c8aab4f856cab4b2d956f9e5e6b7a714347b966d7b",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/account-withdrawal.service.ts",
+      "sha256": "cd52de5f2ab892e133c094b3b5d6b58ba6df4516b9ed87763f494c6b2f7a73ee",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/accounts/accounts.controller.ts",
+      "sha256": "d1bf7c7c9f80e8dc94f0d6d52fa19ee326524cce9c14944e35e7a5e22375f641",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/accounts/accounts.routes.ts",
+      "sha256": "61376fb37ca81b668c9cf20545fa12981c395e610be6b846e246f763f4b5798e",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/accounts/accounts.rules.ts",
+      "sha256": "c5f001e646bf34574652171d970cec9bacd6ce4598c3693874be66663a2ac96f",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/regulatory-authorization.ts",
+      "sha256": "7b840ed2f559828609e0dd9fa7b44087475da13e22ed5ba0f9f7095664472355",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/accounts/regulatory-trust.ts",
+      "sha256": "97394586d1a13b243a753937b2cb8e32c937d9ebbb58761f351495fcc4aee7cd",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/audit/audit-sections.ts",
+      "sha256": "0cee59fa1dcdb23e3e8d47a09603858e5a97d9f0e5b0fedbda80e2de550dd067",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/auth/auth-flow.service.ts",
+      "sha256": "8d7c7faacaf8ed996304efe78175b7a8524761512706cffdc4f7a16d948259aa",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/auth/auth.routes.ts",
+      "sha256": "ebedde888da8a011e89d215683c92a778197dc5d2f1ffc4d5a6fc2a34c3ed2d7",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/auth/password-recovery.controller.ts",
+      "sha256": "759a740c72121615ef65d546b9162d83666f57c81303c24c2a1290fafb759653",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/auth/password-recovery.service.ts",
+      "sha256": "34384c26a3d6ebeb9f58c050037e26a4070209253f2bfb52af2f71d2fc542a5b",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/branches/branch-access.service.ts",
+      "sha256": "31bed792ba8b628b5a6f6287d0f6da2b9fe79f6cd46b9bbe776337935540afeb",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/branches/branches.schemas.ts",
+      "sha256": "7fe96a0f2c705a3cec5360d1073db65366d922c5061fd71ea53232ef1ee7b865",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/cash/cash.schemas.ts",
+      "sha256": "670551c960434101284c49e8a0d92a989207b58bd3222626f6554421cac304bc",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/collection-goals/collection-goals.schemas.ts",
+      "sha256": "c6beeffa52c77db87511d71eaa8e11cb38e9f4f529817dfdcccf45e8fd412c45",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/collections/collections.schemas.ts",
+      "sha256": "9d2f75125b76cb5d7b17380516cfede9f16b77e07ccd8f9c688a88b88ca965e4",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/companies/companies.service.ts",
+      "sha256": "4fe8f50d8b94d759cf443014ef37c63227f96ab5b5a86c044227541b6be51091",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/contracts/contracts.service.ts",
+      "sha256": "51406468b6a7e6351ae4414b6ecbd582a451283ec96f1105cf3a9c159e9cbe1f",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/email/email.schemas.ts",
+      "sha256": "fd799472eb6b725becbf1b4746a58ed4e7fa8015d33beb62326f86d8726f71c3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/employees/employees.schemas.ts",
+      "sha256": "4ae6182e05cf7391552cb5bb246101e6d92fcaadd47c834ce519c582bbcc6246",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/exports/exports.schemas.ts",
+      "sha256": "2c27089b9289800e1d4c209f0dd57b6852cb86b32494d498566b95570d5abd15",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/financial-reporting/financial-reporting.repository.ts",
+      "sha256": "268c50d0b5743b91a276e854a0be635bf36c35755feffcdbbed60c75b50a81ea",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/financial-reporting/financial-reporting.schemas.ts",
+      "sha256": "1f3776695a2b41902364f3d8c22db6b276f7dc2f1d203609853922c58846bffe",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/fiscal/fiscal.schemas.ts",
+      "sha256": "b715e730c71d39d46a2f7ba9781f526533499c7e18a83c15f172ee9677c3c906",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/fiscal/fiscal.service.ts",
+      "sha256": "0ae0b3b9fcd33c2c5456efa86cd7070d681b79909fd1602f8ee4844c9d5f0aef",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/geolocation/geolocation.schemas.ts",
+      "sha256": "ac44f267c332bf89661994e8175ed66f5b7f498ddcf82cb7b5f253e491ae23c9",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/guarantees/guarantees.schemas.ts",
+      "sha256": "903fca43b982a59472c23cd6de79eab0676622dacc36d319528abf9621415012",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/identity/identity.rules.ts",
+      "sha256": "04a1bfd1fb8369be835bf26171a69c8f25e9c89c0043759c6a086d8e76e49cc3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/internal-platform/cancellation-recovery.contract.ts",
+      "sha256": "292c0dddd5b7b090a941e25f16e055a7158432007b283f938c38b2343004b678",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/internal-platform/internal-platform.controller.ts",
+      "sha256": "b7173c21fb990750616b30c1dbd75bba20f28ed2c77fa49fb68a6abe30f255a0",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/internal-platform/internal-platform.routes.ts",
+      "sha256": "b72f9efcd12b42159381e137616adfc2c2c48eb543cfbd557a40b901e006e7e7",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/internal-platform/internal-platform.schemas.ts",
+      "sha256": "0041902f167abfacae99e5501e54d3dc946dbc84c7cd9c685ffb9bff3c2c64aa",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/internal-platform/internal-platform.service.ts",
+      "sha256": "b801ae5cdcd632e48d061a9ce64540236140e8e3949572cec65a06b88b8532d8",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/loans/loans.schemas.ts",
+      "sha256": "efc3ab104283e663fbec9705da74c3405d76e445c34586f7c22b32409b585c44",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/loans/loans.service.ts",
+      "sha256": "9e434d9dc05d18747e7135e9bfb24db2adda520b93d746581e84c28b1d42aa44",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/notifications/notifications.schemas.ts",
+      "sha256": "dabe1546a795f81e1d7aaf69519fc17e17f412d6751fe5c2b96be9ffb0a8fdb1",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/numbering/numbering.rules.ts",
+      "sha256": "21f2ec2eda32a749975b2cc04e5cd847f0f58282d72fb6f8581d2b320493286d",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/onboarding/onboarding.repository.ts",
+      "sha256": "52a1dd3a26203acfba5a57e22d521ff978a80e187b8b469ba92873cdc18d8730",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/onboarding/onboarding.rules.ts",
+      "sha256": "bade1d5f0e66f620db9d6f2d45ae8041fd4f7cb57de5d3518b57edc40d3d103b",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/operations/operations.schemas.ts",
+      "sha256": "541b4ca7e7f4a95519fb69811d3f37245955affd39218fc77ecd446b724d57b2",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/operations/tasks.service.ts",
+      "sha256": "04afb33e81d81a9cfd71cd4420fb10474b82c99cedfd69ecab3d7bf32cea615a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/passkeys/passkeys.controller.ts",
+      "sha256": "0c72b45e706ca5d6d8e19c8447d3290a06878be1d82d0098a96dcf79815ef6b0",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/passkeys/passkeys.schemas.ts",
+      "sha256": "e87aea976083e28bdc36f2586968e90d77e4f308d8dc1d5d2ee02a9dfc4c63e3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/payments/payment-query.service.ts",
+      "sha256": "919a890835b9ecbefdff8d5e80bc0b2352586b8a60394fdf2561bf6d4baea8e8",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/payments/payment-registration.service.ts",
+      "sha256": "f4281a5496484035d68b2c25270b5fce63d27348ec27b07a0f5723f97b21e61b",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/payments/payments.schemas.ts",
+      "sha256": "3871858eb2fa631e45dd01493dfde85c503e0ce115c869fd1f42d9b5b27a50eb",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/payroll/payroll.schemas.ts",
+      "sha256": "f3193622020a39ce225e440a55b4bb68574288277ad5822393ae3713bd7e9cf9",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/payroll/payroll.service.ts",
+      "sha256": "6508c6a2659525319230e96082be20cbc75f7fb203ff92c27e4a1a100a756d84",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/modules/platform/platform.service.ts",
+      "sha256": "b72410ec5b3aa3f621ebde75d09782af08e0ac3b775efaecd8ec8926c45f9460",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/portfolio-aging/portfolio-aging.schemas.ts",
+      "sha256": "99887e5a7e73ce6664dd51e512671f9fa3d6a244a64dda21a7066d0509bc1160",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/portfolio-management/portfolio-management.schemas.ts",
+      "sha256": "0769cf1766a8cc9428c66eda50853dc4d0a09f3051ed26a6ff49c98ab57cf4ca",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/portfolio-rates/portfolio-rates.schemas.ts",
+      "sha256": "597a8ae0ddb609ea460d151f782866b6d0a03cdb331bfb941bc6581e406abc23",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/products/products.schemas.ts",
+      "sha256": "db8daba25e8d743f4d49575bf5e1b1c0bb27e3983110f234f11127e2af5f5c4e",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/readiness/readiness.repository.ts",
+      "sha256": "b4cc3cb217e9b6066369b158cd72ab9eb4b082344ad81bad100ee86bc0d84671",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/readiness/readiness.rules.ts",
+      "sha256": "34f781f36e8f18075ef97ce0c4fa20812dfce3c7dcb67258d1e3b9a77b6b3e47",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/src/modules/reconciliation/reconciliation.schemas.ts",
+      "sha256": "4cfbace6b786c74f5bb5a5b25f951401f30617ee0c76e0f1450d7b37e0595617",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/reports/reports.repository.ts",
+      "sha256": "3c3e0e308171c8ab9c09e2d590fffde51101bceae04ecbc4175f4f6aaeefc5bd",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/modules/reports/reports.schemas.ts",
+      "sha256": "b6bcd244189b6b45622940370b1ab894358e4419b9dcc626b7c10c0949a24bd3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/search/search.schemas.ts",
+      "sha256": "05f31c412835cf1bf35aab796907c6fae25412b56436f2202602db17de55d747",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/sessions/sessions.service.ts",
+      "sha256": "24e0f79cc74007262f5763dee9a71971f22563e85e55fdf636fb84609d68b4cb",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/algoback/algoback.client.ts",
+      "sha256": "653ad8f0d2dfc87cdd0285b90a249e0ee74568260d7a461e3a22079dfb2a04a0",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/algoback/algoback.schemas.ts",
+      "sha256": "34ffc8c3c9af5494ee941287ba2a9b121d28fb0bf57ff4012d645b558e3d1064",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/algoback/algoback.service.ts",
+      "sha256": "b9e532c1d636a7e13b4af0d89f837e1cf36e09545a79ad337d19e6e0bafdd88c",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/billing.controller.ts",
+      "sha256": "7123a49f6c927ac99036d01986f5de061557a36f78519866197c32c5f0a82752",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/dev-subscription.service.ts",
+      "sha256": "deaef0b71ebc41066db94600d1e36deb66e7255dfbd67441be12e95f7059db13",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/subscription-store.schemas.ts",
+      "sha256": "bea1d90edab3c5a58478bc478ee3e1f09765b06a22f1a603b42e7a0ae7aa8d88",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/subscriptions/subscriptions.service.ts",
+      "sha256": "e857ea6b8b0b3fe1496b0ed3c83487e97b3bacad8e5e3eb7d4908e2f64a248de",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/timeline/timeline.schemas.ts",
+      "sha256": "26e74830a8b7e42b8ea777ca99f9a489c2a8f5866ff43a931fdf8a09c309da02",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/workouts/workouts.schemas.ts",
+      "sha256": "dc12e8085c576bc743642e45f53636910ad3b03a138bd99c0093b3214efec5b3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/modules/workouts/workouts.service.ts",
+      "sha256": "da006b91943aaad52b37ae7dd74385ffb3cdc229c11203694f0cd9fd61245a72",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/src/operations/billing-cancellation-recovery.cli.ts",
+      "sha256": "d7c32e2c5b0afaa3499db3059d49cd2897ac052924fb5547f0c80a1d7be0859e",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/operations/regulatory-authorization.cli.ts",
+      "sha256": "c82b7c03f6fa07b2abdc2395ba1c273ba50f94105c4d002b499fe82a3339bdab",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/server.ts",
+      "sha256": "1020972734bf4f6274d4b1e1aaa929248bafe6eb8d807995bf6cbe970765416c",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/src/shared/http/pagination.ts",
+      "sha256": "f70a7b1b271c5fbcf92cddb1f01b7c4c84d74428349424bb24908c318bac4b21",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/shared/http/request-helpers.ts",
+      "sha256": "51969b78d67370b548a5cd2d89d181a66f97602ae24b6754db7ea56fa6afce35",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/shared/platform-mail.ts",
+      "sha256": "31678d9c037157816a1d4192781359073257c15b87227bc5d378049850ef3bb3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/src/shared/zod-compat.ts",
+      "sha256": "e5b580e14adb76de6ed78caafa86e7499c0229ee2019b6e1ca2d8bf9e16c1876",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/test/account-enablement-identity.test.ts",
+      "sha256": "c9dfa374a6f43f31c45d96ad4bbc877b19c18875a886cdc1d77c81d563b95a46",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/admin-network.test.ts",
+      "sha256": "484134d09e20873b4de2c0a657275a63bd4d1c990125d734b17284c8b52dffcf",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/test/admin-process-role.test.ts",
+      "sha256": "edf5bb5a79a05c2628221a1c8b301dbc0eeca4fb9150fd8eeb3616008ac8aa56",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/test/customer-accounts.test.ts",
+      "sha256": "daad64b77ce55e10aee385e5f4dd37f5fa95e03fb30765fb4ea9a6f6d28dd04a",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/dominican-production.test.ts",
+      "sha256": "88c7571ba6b7174b75fa33a5c27a1a203852df7faa0ca54f8dd2e9e072b74400",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/fixtures/accounts-e2e-seed.ts",
+      "sha256": "e02fd8d2d343817356c3dfefd5e1faf917afe758bcc7e0b773d983d1e3385b70",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/fixtures/admin-e2e-seed.ts",
+      "sha256": "3c3badb1b77ab63796c7bfa652897455f69ab9a02596f2c1bcebf6137720b207",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/test/fixtures/admin-transition-seed.ts",
+      "sha256": "3c85b4d9c0d83afc7698516aa8b3e8166fc72a5fa152db5dd27c8d19adc0587d",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/test/fixtures/single-operator-upgrade-fixture.ts",
+      "sha256": "521f6b19b82e56ab391c1e44ae987791b876e590b1ba26dfd08bee6662b3e4ca",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/http-metrics-lifecycle.test.ts",
+      "sha256": "8acc65a446fff95204e261725b2529f68438e856675d6f9877525c828ee07755",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "backend/test/internal-platform.test.ts",
+      "sha256": "4444cf7ec85abf64d7e5bff4132687459c868b91acd8ba0ad4611a2cc2f13192",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/mvp-public-availability.test.ts",
+      "sha256": "1f9aada3106778c58844f7e0c95fcc04bd2beaf2f7c3a4723665c56dba9aa202",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad, disponibilidad, evidencia/commit"
+    },
+    {
+      "path": "backend/test/onboarding.test.ts",
+      "sha256": "a8c836312a3c401ca7053e2672cdce6be68936bdcd59a8df656608a6c2eaed77",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "backend/test/plan-catalog-consistency.test.ts",
+      "sha256": "9ec66f290b0397b4946b3af472ae1b5028e71522295c39607802b248d751a2b3",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/test/postgres-account-configuration-presentation.test.ts",
+      "sha256": "6a338c5422564f4a2fa8ffdbba616fe4adb0009b83421b948fba4aace6097209",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/postgres-account-institution-links.test.ts",
+      "sha256": "893c47fe93862648ee74ca8fc78a8d8fa491f040b41784b51c9a991443db3a8a",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/postgres-admin-panel.test.ts",
+      "sha256": "73492f588fcf8eaa9f5257f424b57d24070390241165f998d100ea82fbaa1922",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "backend/test/postgres-single-financial-operator.test.ts",
+      "sha256": "544e250a22b1789619e0654d7768d4391f8cd7d2f8967bc2a626698913a9c3b7",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "backend/test/postgres-zod-products.test.ts",
+      "sha256": "bf1291dda841557a89ad8d418d7dcb7cd17bcc86cb50e1cc932061c003f972ab",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/test/sql-references.test.ts",
+      "sha256": "385c21615d899e7f9232c659d01358c0cde6e847c3fd6a93fb1e6e155cc4d78a",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "backend/test/web-billing-boundary.test.ts",
+      "sha256": "34a6057fb1d8c6e1f54491c1c0c393bf097e92e08fc80ebc059f2670c0897137",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/test/zod-compatibility.test.ts",
+      "sha256": "6dcc1966047aade13a37f5fa6c424c985b590d424949934102b3724c4e2b1635",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "backend/tools/metrics-snapshot-bench.ts",
+      "sha256": "507549f16ae82e34f0086607f2710cf43a739814f72b733226074ddb334e0fb3",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "database/README.md",
+      "sha256": "afe4ed997ee35460b2541905273910221fdcc106fe7fd4ac36a1cce06e0d7d6f",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/admin/001_independent_admin_database.sql",
+      "sha256": "e974738b027ab39cc7341848ab4da0f23c94166f4caa2be79c2e6e7c5d071944",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/admin/001_preflight.sql",
+      "sha256": "e8d3de9ab8d7356a8e72c53f42487c53f6385ac241b61ad8649bfce08cfc61b3",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/admin/001_verify.sql",
+      "sha256": "0c03af9ff201d1a2d6ecfdd936969f7a9e4b08492ee7fa8095d45194863ede56",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/admin/README.md",
+      "sha256": "b28631d2cec61c369fe3fb163bf501d830b41a86ca8a332e0633790b4887c7a9",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/admin/manifest.json",
+      "sha256": "a4c874aa51843cb6d931c870a95bab8757d3d123a49b7c64dc3c2b81622e0ec8",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_baseline.json",
+      "sha256": "d93c87dc90616b4e7656b74bc347a9bca373bbcae3086535f397c05216d65b06",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_compatibility.json",
+      "sha256": "a1f9f243c6f61ff3d0dba6baf308e53d3b6761fa5b320b264d8f86bf9dd713b9",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_fingerprints.json",
+      "sha256": "ffbb515699a07fd2661fc3e23b95822dbaf3ec53e9213b77738db22943b13fdb",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v176.backup.sha256",
+      "sha256": "9dd91fce535b857b37d3e806f7bcead40c6bd3e69d3e7f1af65e2fde0d1e433a",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v176.backup.version",
+      "sha256": "53b9b4635b8c55a53ce4bddfb2e54713eead42cd0445e2b94ad3baa8b3facd2b",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v177.backup.sha256",
+      "sha256": "8ab3321f0cec41c75f37e765c874b1d11ff32f2995f84639e4199ea38a821eca",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v177.backup.version",
+      "sha256": "e7a8b6dd24a039e9df717802271ddf7053d3aac12b0bad8f9902c1c5dc5d046d",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v178.backup.sha256",
+      "sha256": "a97399e6ed1a786fcd93350103281519d04afab703cad21c2c38d1a638b3513a",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v178.backup.version",
+      "sha256": "2093474895a9cef09980364d47d6a01723022d4a6617503302ea3f24274eb339",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v179.backup",
+      "sha256": "79c0091b330800675a8f4e2e975775dfe3334f1b232e08c70c4ff56b488f4c9f",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v179.backup.sha256",
+      "sha256": "440802d00fbb5a8d4e418b8b840f96bca6378349cd202b98424ee9bf2b97a44c",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_baseline_v179.backup.version",
+      "sha256": "c33566042a5306a04e70d80cba5639590fc5acc47a32ade17cb260677bdf40e8",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_preflight_176_account_operating_institution.sql",
+      "sha256": "e98e22d4769f4d7f5075c03a847ccc4ced4b8d850e5a8bd4bd6d1c1899b1a94d",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_preflight_177_single_financial_operator.sql",
+      "sha256": "f4d87f9be314f2c7ac001b4cac5c7c6c97b594b37d0e072941e826f112bef9ff",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_preflight_178_platform_admin_console.sql",
+      "sha256": "0e98c0b061a7438fe12323f647d5f63e06a57c7ddeb616ecc1feea762909118c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_preflight_179_independent_admin_database.sql",
+      "sha256": "05b9b7dc56ff15bb3dc72137e6b8fe57610cdc0022379940421a05eb8651e61b",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_upgrade_176_account_operating_institution.sql",
+      "sha256": "7f0e41dcacd122f7a15ea66844b449b98beacc8ec04defb3ef77f59bacfc79e5",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_upgrade_177_single_financial_operator.sql",
+      "sha256": "ed29420d4226308944f724a09f486ace25234aff5c8c3c68baeb70d632951b9c",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_upgrade_178_platform_admin_console.sql",
+      "sha256": "dd9d577df3fd24fad7cc43f0b6a7f64ace0528d281b0019f3979a35923bf713c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_upgrade_179_independent_admin_database.sql",
+      "sha256": "b90e47502adf575d45c8fd9719d49ccef1ead001ae83c90717c990cf9d6323c7",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_verify_176_account_operating_institution.sql",
+      "sha256": "d930b8fead3e303814b99e30b12411a553a46a7e288d3768d76fa8ef8b5ea270",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_verify_177_single_financial_operator.sql",
+      "sha256": "90cbd25174f93ccf5d11c9f2c2f1324c1e4226e4d1b4612bcc9f4aa1e718590c",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "database/algocredito_verify_178_platform_admin_console.sql",
+      "sha256": "af13d271f5f4463f53aaaf71d9ea96b1f5804af9e8835c40b49f134305dc2c0e",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/algocredito_verify_179_independent_admin_database.sql",
+      "sha256": "d2bf9bec8b711a52a3693a2003857f26ac5d4f5e2740ab41b077657fdef0979e",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "database/migrate-local.sh",
+      "sha256": "a7a8906168b891783297c0f93d934f3d1127db389d891cf6bff6b7ede83ff19c",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "deployment/README.md",
+      "sha256": "96e42ff8ebb20eeac37dd977ba99cad18796b0f6ac15415245212ce46563a8e2",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/admin/README.md",
+      "sha256": "eee5fe9466399e7eeb3734c7955e202698be93f0224b71b282041ee625cc6a6b",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/admin/env/admin.env.example",
+      "sha256": "ec7f73ac227655c4195fc10e995fdd567815cefbd800b08b225be071da5d4536",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/firewall/nftables-admin.nft.j2",
+      "sha256": "7b4eb1cb431408dd3dba9df0fc318110d2730e9b95f7180aca474f63655280bb",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/legacy/admin-privileges-178.sql",
+      "sha256": "5db5d153f7275af912478014228c7e970fd703f8a78aa07511a2e11d63fb0874",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/nginx/admin.conf.j2",
+      "sha256": "9ca459ee8d81f389fc4dd4bddf75a16a5f1cd483ac1a0686fef5ad02fceea212",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/admin-deploy.sh",
+      "sha256": "d30ca96f62fe36e4b53384f2d2a616a9943200510d8faf7ed4ef787362e1644f",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/admin-health.mjs",
+      "sha256": "992c9af30de4fb609803dab791daea0a635cf86be2279d78e7964f07777bfa54",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/apply-admin-network.sh",
+      "sha256": "fb93af0800e8a31c49010be0ab3fdfa1c4224dfc3dd252fd6dce40d3352893ab",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/check-admin-network.py",
+      "sha256": "135aaedeaad4b04c6f691c34a926b9c7277ee6e29cbe6d9a65317a0b362f7be0",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/database-connect-isolation.sql",
+      "sha256": "15cc3d08a92f4c062819bfdae317c709094a5e7289bff01ea8d3b9d809585698",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/lib/admin-common.sh",
+      "sha256": "fd7aa2717018e350e48671c71f8cb57db68b25c4b4a845895bb9109d69405cc9",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/migrate-admin.sh",
+      "sha256": "065ef6ec6a941616ddbc90afd8ff759226eac96ca49ac8faf5fa2f37604b2100",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/package-admin.sh",
+      "sha256": "7111ba8cb71e14aca5492d0cf1c07e3c615930542bb79ab6ebbcd16864f4f00a",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/prepare-admin-transition.mjs",
+      "sha256": "a65e7e03c74187b16a0821b3c6d04f9bc7cab5289a0cb2814530d2d00200fdc3",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/render-admin-network.py",
+      "sha256": "613dd4a8f1f33210097e9f9f2f9cbca41ec5ebe2868ba60c565a12de9f8280ca",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/scripts/verify-release-pair.py",
+      "sha256": "6bc6fef7276845d07ed1172526c773a357467c59278c2b89f205399569bc97bd",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/admin/systemd/algocredito-admin.service.j2",
+      "sha256": "daad8a1df9535e7258dd569727ab4b7dd4991fe3eb5dbe428d459b1e3544d288",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/reports/accounts-configuration-reorganization-2026-10-25.json",
+      "sha256": "89ad9107f6d4a2ae3858f25e24c072a7c58603085e3ee992bfa87a9f26422eb6",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "deployment/reports/accounts-issuer-coherence-2026-10-25.json",
+      "sha256": "e7d914cc3348515235497f32379b874849afa8982952976d0267718ae34d5eb0",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/admin-database-separation-2026-10-29.json",
+      "sha256": "72af333c09c0a5a08ab9122b9f780fe0162a84d267091492585979e409724f94",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/reports/admin-database-separation-2026-10-29.md",
+      "sha256": "5da9eeee3bbf004fdfe87ed53ea1157f0ca8f802d7dd93ab02aae5b0c3ec0fb2",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/reports/baseline-compatibility-evidence-v176.json",
+      "sha256": "9ceffe2bb5e9f7642ba474e0d365f8a53459e02e1737a09ef04486369dd593bf",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/baseline-compatibility-evidence-v177.json",
+      "sha256": "095f2fc2035d1c6da0462b12235df0e7ce736820be82750557bbc9f605dd2c24",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/baseline-compatibility-evidence-v178.json",
+      "sha256": "2355ea325c35a1fe408a71b90d9d00d47fb021adf6f7a9ed5fa5e4216f5a092d",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/baseline-compatibility-evidence-v179.json",
+      "sha256": "0d26101a5ec84eabba0532e9e3e53530821ae0b146fa683269bd3a1287f8bd99",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/local-schema175-applied-2026-10-25.md",
+      "sha256": "95adb3ae41d4e989dddbb257ac4188be09b39d6d16c0fb2bf49c60cc5a50a175",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/local-schema176-applied-2026-10-25.md",
+      "sha256": "ecc87465d72c12da22c566c5d974746d64ba8753b1d87c92fbe76dd2dd769432",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/local-schema177-applied-2026-10-29.md",
+      "sha256": "ad4b673bce7cc872852bff7b02276b2f861a517dea52a306db8d6ab4fa014643",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/local-schema178-applied-2026-10-29.md",
+      "sha256": "63d0d8a37a6187d48fbdb04fbe028ce0c05ac2f6439941db42f287c9ca4d25de",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/local-schema179-admin1-applied-2026-10-29.md",
+      "sha256": "d461bad1c1b82a26931ebf88723f6be7ca987941ce4e8c975201af994b04f34e",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/mvp-production-closure-2026-10-29.json",
+      "sha256": "2ae2383b73a800adfe9ac3ee3fa604528dfb729d0bb1e7b6a0a0a8e9882ac444",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/reports/mvp-production-closure-2026-10-29.md",
+      "sha256": "f19a4c05c73a08af299d7d35e7ab6155df613c52b930a6cab3bdc555187b1cf8",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/reports/mvp-release-commit-files-2026-10-29.txt",
+      "sha256": "6afb5b72330ca4fe4e97a801647e8ef3e61c0836566331d3196173cc2fa3d96c",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad, disponibilidad, evidencia/commit"
+    },
+    {
+      "path": "deployment/reports/onboarding-ux-2026-10-27.json",
+      "sha256": "469c79516e50110bfeafcbb3fb54152609fe23793714839f83ed9bf7e7fb6cfa",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "deployment/reports/production-deployment-preparation-2026-10-29.md",
+      "sha256": "47813cb8c6d3462571820855beffd637ab57e4b8b56891eb09066cad55051330",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/resource-efficiency-2026-10-26.json",
+      "sha256": "c7c9b2b32225da77e9e6e1a35d0c330ca4dae6b483c44eac864ccc640d707ea4",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "deployment/reports/single-financial-operator-2026-10-28.json",
+      "sha256": "3c4c7ff484b09a845d0e9fd514cdc1a93b13829f5da52a46b7c40f0fe0cfbdf9",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "deployment/reports/system-spacing-2026-10-28.json",
+      "sha256": "2fb49e1a3e7a4f5e18ecae7fd43ba703e25c00b99ced4a703cf755513dfb35fa",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/visual-consistency-2026-10-28.json",
+      "sha256": "2eb1142116418a87462f00f359999d145924286b95216d914f3fb92b8ec238d5",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/visual-spacing-2026-10-28.json",
+      "sha256": "86734c6d1d5e96c3dbea5cfeafb438efaab05524009cbb192ef9f490fbc0472d",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/reports/zod-release-closure-2026-10-30.json",
+      "sha256": null,
+      "changedThisTask": false,
+      "reviewGroup": "Previously authorized work preserved"
+    },
+    {
+      "path": "deployment/reports/zod-release-closure-2026-10-30.md",
+      "sha256": "ae4f945d1e54d651e544908745007c4a0aa0e77465bb6a267c087f83e9131b19",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/reports/zod-release-commit-files-2026-10-30.txt",
+      "sha256": "0fae7c9ec1a67bc81eb9f2d39cd5854e44ca0e8adf00ac45cfcbd3f61fce7aaf",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/scripts/build-artifact.sh",
+      "sha256": "852f7da143c4a64e0d618273bb223f0407c333de87772cd04d961228a04a274e",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/scripts/lib/admin-integration-privileges.sql",
+      "sha256": "cab64d0d044db63d0fcba5c1d3eb78abd38f30ce7929a398020a3070aa5a4dc9",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/scripts/lib/admin-privileges.sql",
+      "sha256": "3ebf625474c352bad26e71ea7fbff629e598b3e36619a8d0a2bc253c651e806a",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/scripts/lib/runtime-privileges.sql",
+      "sha256": "81a9f836811e093bbfd22c978a56533c5927939e76cced290c0d53f79ef70337",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/scripts/migrate.sh",
+      "sha256": "2ea7170b0f717071c0d59ac011326d4c4814752e612b447ccc54e6bfe2f13f9b",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/accounts-issuer-coherence-local.test.sh",
+      "sha256": "45df7bd4cd4d7fdb7a160a994b5cbb3cf1af1d9d19abbef658ee6411360ce417",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/admin-database-separation-local.test.sh",
+      "sha256": "9436727f80850455eb2c6a4d3da8b657ae3fed0484ba73cbfaea3dc6b517a6b7",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/admin-deploy-local.test.sh",
+      "sha256": "fb7e048c090901e075e9752224ccf0f856fae7e7dc2f818f06a8799323b304eb",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/admin-history-prefix-upgrades.test.sh",
+      "sha256": "56c365fc73056af6c7f6cd9eab923416ab9da45de621c281dbb94b234a3c6152",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/admin-network-debian.test.sh",
+      "sha256": "b9b2266a64aa1a633ef9fbaf7ff0b2d99ee9f78db26c3290d93fd2ccb5189e1e",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/admin-network-render.test.py",
+      "sha256": "554d5d53943972de58f021825313d605f28ade1750c2d2c40aaffb1b71d5fc9e",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/admin-panel-local.test.sh",
+      "sha256": "4bff7b367d304621fcffec52226f8cb91f9edac66aeddc4a371d7b141c7e144b",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/baseline-compatibility.test.sh",
+      "sha256": "71ac9e7027cc180f9a5994b210a8b3b83afd6720290d55daffa760fd8cd17c1a",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/helpers/admin-debian-guest.sh",
+      "sha256": "5cb0d0999dc0964a42774b89f37bcdd945c4facd03acc430bc449deb3adee581",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/helpers/admin-deploy-login.mjs",
+      "sha256": "1222197c83b9d8323b2fe9db2e5fcf3b910ea792c6021740fe8a8830e0c60dec",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/mvp-admin-restore-root.test.sh",
+      "sha256": "a66a9d377d74fe7fba32bc3e019052139e1a904d3140ba1ce35a3d274ec5617b",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad compatible, despliegue y evidencia autorizados"
+    },
+    {
+      "path": "deployment/tests/mvp-release-pair.test.py",
+      "sha256": "080dfc12f221ba46ae95e7f547ab0a26e4cb39791c1234f7a01b938357268445",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad, disponibilidad, evidencia/commit"
+    },
+    {
+      "path": "deployment/tests/resource-efficiency-ui-local.test.sh",
+      "sha256": "49002ecb092cb4bd52594bc50ce3719a2fcdf30ebc560fec0d37bf3f0ce5175b",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "deployment/tests/single-financial-operator-local.test.sh",
+      "sha256": "7d35f587b56594cd9b9f7ced129277d1fe426a74c69d5793f8508dbdff0d4a7a",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "deployment/tests/upgrade-173-175-account-enablement.test.sh",
+      "sha256": "081ae18ad0c3380a370cdc47580772f5b08242255872a3046f723b94049f0c0e",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/upgrade-175-176-account-operating-institution.test.sh",
+      "sha256": "96bf950df92b8f3855190f3717d4c14b3ffcd8c640d48469f718a76299cc75bb",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "deployment/tests/upgrade-176-177-single-financial-operator.test.sh",
+      "sha256": "ab1ed4c997758bac92ca2e8fa903ab03205f15e6d09b3dc549e6c1053d44d396",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "deployment/tests/upgrade-177-178-platform-admin-console.test.sh",
+      "sha256": "634885ea38a9147006d40752a8e45ff29fc4befe17da404e6d640ba455726fbe",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "deployment/tests/upgrade-177-179-independent-admin.test.sh",
+      "sha256": "df3a6e3fbe07e43e8b31f6f56c6fc8b4130bbe520f7f7780557fcd6dd996e7d1",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/upgrade-178-179-independent-admin.test.sh",
+      "sha256": "726033049115960a2539e4f55b4d1b654fe56866a54ec1ec7cc08b4d0ab1ee29",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/upgrade-numbering-current.test.sh",
+      "sha256": "349aa83850f5246ea9ed5776f1bb20c6ba8a109c6796971f5e35c87e74e5abca",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/visual-consistency-ui-local.test.sh",
+      "sha256": "ba3dd4fc832392f82fd65e8bde03ad9a7a052c9c96972621dab0c0cd8497d9d4",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tests/zod-products-equivalence.test.sh",
+      "sha256": "655ef658c9327974906c4ce2fd48cb20c0916d2fee30dda928b5aa5a738cb523",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "deployment/tools/accounts-issuer-coherence-probe.mjs",
+      "sha256": "db494ca422b440805b340ec766221206b0c7403d454702bab8158219e0b80eeb",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "deployment/tools/resource-observe-local.mjs",
+      "sha256": "420044ad935584d850565b366cebf69480eecd479b4ba1af203036e3dfb91684",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "docs/ADMIN_PANEL.md",
+      "sha256": "247ababf17ee32ef6db274d70d458f58eb24220a35a43ef0ff2cf9d5aea7ab9a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "sha256": "c2522b61de2177840191763cc4a070952ad2cc07ebe9b6a7d57d0033bfd44fe5",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/DECISIONS.md",
+      "sha256": "727a3df24cfed0899c1e6f628b39807b6d702daeff7059a0702522e55b179a7d",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/FINANCIAL_CORE_PROTECTED_BASELINE.md",
+      "sha256": "44c270c963992837a8c476e55a18eef7e7553d9681d7a9d792ddd5cc4110102a",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/FINANCIAL_CORE_SCOPE.json",
+      "sha256": "d9e2f8d1d99af2a0b03349a9d442faaf327d53ec01c8b74adb81fe54fdd6b6d7",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/INVARIANTS.md",
+      "sha256": "5bc293b0ce21b66012844de51fffe335f215a43c9c11bc39efe8289644724839",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/PROJECT_STATE.md",
+      "sha256": "65dbc8cf73f318abe04be3008b31806f2c05ef8087fa2a2b581f2ed4a23f5206",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "docs/RESOURCE_EFFICIENCY.md",
+      "sha256": "aacde89b1eabe845a0710527630d27677f5b9f9202a5bfa485e34035165818c1",
+      "changedThisTask": false,
+      "reviewGroup": "Documentación, validación e instalación del alcance autorizado"
+    },
+    {
+      "path": "docs/TESTING.md",
+      "sha256": "3c06448a744d0016f16950d03f2a212e54a0e9d26f7054eade2b336f3e8aa745",
+      "changedThisTask": true,
+      "reviewGroup": "Zod security/validator compatibility, regression tests or release evidence"
+    },
+    {
+      "path": "frontend/admin/.gitignore",
+      "sha256": "0bf126304040fc90cd14dd01b11f2d1e80227fd2e1cb95d1edec57862dc93d9b",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/angular.json",
+      "sha256": "670e91cb2d388296678ef7c7bd1ff19038966224ac7c061e5168b2f2a71e77e6",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/e2e/admin.e2e.ts",
+      "sha256": "b087db671fc83e7c3e88ecf0bc8263d41d93b2853cb27f4832250da102565f04",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/playwright.config.ts",
+      "sha256": "7fcbc0965e68bbd9aea6b823f55b3570dfd065cb2c4e1c46c8d349ffb6041e68",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/proxy.conf.json",
+      "sha256": "b73620a02e664744ac406d76e02669fa9369a00b9d6eba88817776337c8e838c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/proxy.e2e.mjs",
+      "sha256": "7809e84092b972ee0b5d56d382f6364173922b60487bc4b6cf75287a37043c7f",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/app.component.ts",
+      "sha256": "c7b6e0b3cf7b24a32d91c30d215f2202ac39d684d3c545a9a30c5b98a1c00adc",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/app.config.ts",
+      "sha256": "3fa7c8b09f2b945cd66d8d4be755eafb76d6368c83fcca20d331655afd1cf4df",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/app.routes.ts",
+      "sha256": "1ea4e9158a6b90219cda469d893c454c41ef440efc200152cde5fd41aad9031f",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/api.service.ts",
+      "sha256": "3b36c7d39f0b16663016ad9d021bb352af843fb39ee8a639895df25da81875ac",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/auth.service.ts",
+      "sha256": "af214f11490b081ecfb56b2711377fabee55271f15cea20c162abe7386e8c138",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/dialog.service.ts",
+      "sha256": "0fbc7d2f6b3e51ebd3a3387f27a3580b1af2ff2cd9e38997119677e5f36346f6",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/guards.ts",
+      "sha256": "bb4a63d9645acb5471cd317f148b61273613279b0ce7f41327bbefc5c6173a31",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/session.store.ts",
+      "sha256": "f30d2f75618c8717af2d7d333ea6c0d699aed95313135cca4ee7f060d6a5f5e0",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/core/theme.service.ts",
+      "sha256": "6589b260c290cfb18d321ca6a8eb9db9b92b347147db6e518896ff8c1e409c23",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/activation.component.ts",
+      "sha256": "0067c11710b567c3fac8ff432f2d57872b7717021cd7d475c4924afcae5306b0",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/audit.component.ts",
+      "sha256": "4d9fba8fb73f5e1973ff158c43f90467885e8dac8663ba621032b3ea1023bc48",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/dashboard.component.ts",
+      "sha256": "bce99d7bbed29f7f07fe79a07f7b2904cecf14795e4ca87ffc3eb585985e2a47",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/institution-detail.component.ts",
+      "sha256": "6d6440a71731e356e3b6e8ace207b1719ef6ec5aaa4fe6e0854f1a36ab9bd5e3",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/institutions.component.ts",
+      "sha256": "16db43f36cc89bf420398cbf3e8f2d18e86fa76d89d7a09024eef32afe0deb54",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/login.component.ts",
+      "sha256": "7b69feb7c2678d216a68a3422ebe955f6260a83934b38f7e4b6de3650beb3cb4",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/request-detail.component.ts",
+      "sha256": "96b2e304474d9aff468b27bd6268f9b3694d6240a85e2a2eb57d1bef2d270bb3",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/requests.component.ts",
+      "sha256": "56df2e6a8b01567f4124213583bf27c8ff6e0d9dff09d9da066f34d351007aa4",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/security.component.ts",
+      "sha256": "607bece78291ffc61fcfc8b234e6fd76256053a897fc664667d69a37ceaf97e9",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/settings.component.ts",
+      "sha256": "98c1ca1910241fbb9eacc684d55c6291f1e1bcad1b134a4c960f7ea5fa31da91",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/status.component.ts",
+      "sha256": "3feb6d73ee77a9843e9aa55c49149ed5ca3add7bb475cfa5c34dc97ae78b9dbf",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/subscriptions.component.ts",
+      "sha256": "313ae722db66199b3749275208f22728d8ba43f2a8243817dbeb0563c567b3a7",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/tenant-detail.component.ts",
+      "sha256": "c27428469dd2a6ef884383405bec688d74e4f965f0e021b0b2ef158bf318184c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/tenants.component.ts",
+      "sha256": "172802606b5bb253bbb0fa7a39362f2ad018112970ed10340a6c9d3c48add489",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/trials.component.ts",
+      "sha256": "abe7931bc10b5b1054cfdf1a3235874bb9a5c639c6a7996bdf5170f42186ef66",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/user-detail.component.ts",
+      "sha256": "738a12cc88ff988cc1989d2fb7ea791da30929f932e19769c40e980cb6e3bf9c",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/features/users.component.ts",
+      "sha256": "c416ef3b8504ca283023cb8eb0d7e831a7fb3b0e36c95dbf9bb15dcfdfbd1536",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/shared/format.ts",
+      "sha256": "31163482d3c2c19323a17444bdca225e0895415bec722eb5cb36d9f4736d4702",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/shared/ui.ts",
+      "sha256": "8fb9a46aaed8a52368224fe58f217b5ee4b17fcf04426663ef548767a31599a8",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/app/shell.component.ts",
+      "sha256": "cc6124d81d6ac03cf399ef557edfedffbe1ec86335befd73090e9a50f169f61b",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/index.html",
+      "sha256": "ab01766a5a6d4d4da0c4d57f0542344a46d8158dfaa5bb389f22099a99ad774a",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/main.ts",
+      "sha256": "38efae3dd91f08ca62bb1481fdcc47fe51e6c75541739b7004684ed3b61c8184",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/src/styles.scss",
+      "sha256": "d0f5f0b09ef5e528a224f8defc3f3156788ced1367e6ce99d41d98b73c7ed513",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/tsconfig.app.json",
+      "sha256": "dd8602336b0859a624c2b951d4edd83cf7f9d022f5178e5f56d22cd63141bf3e",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/admin/tsconfig.json",
+      "sha256": "181e6b173ed477ab97505ff6f966d6bee38251edcb013eab79f1823168d185e9",
+      "changedThisTask": false,
+      "reviewGroup": "Admin autorizado: plataforma, separación179/Admin1, despliegue"
+    },
+    {
+      "path": "frontend/angular.json",
+      "sha256": "7a4c9ea1b82114b2be7d1c84369a6177cbdbfce394c5db8097f7dbe6605fc8e5",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/docs/VISUAL_FOUNDATION.md",
+      "sha256": "67c34b06e07df6b1f09ac048fbc694093abfdba8e013ad7afdb0716eb60efb20",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/docs/ui-system.md",
+      "sha256": "6a68b086a892680eb15dbb726d6a28d40ff631171ac9e92f2bd55fdf6235a858",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-configuration/budget.ts",
+      "sha256": "8330023d6c0800684b84beb8ded64d48cfc5db0ef41201ea86dbeeb4eb590f95",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-configuration/configuration.e2e.ts",
+      "sha256": "7aa8208c0fa03570242cb72405a8d53c5a85106b3042c733e92e6e642e97a3d4",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-configuration/enablement.e2e.ts",
+      "sha256": "c2b584c71030598ec819025d49b6d03f939cc3b9d66d5d88cbb4a705aec1c63a",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-configuration/identity.e2e.ts",
+      "sha256": "e18c06a89a092f2cb34bb444d4c0546832c78e79c25a0919c2f9ab729e0d4daa",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-configuration/operator.e2e.ts",
+      "sha256": "692ed0ced98daa29ed4bc8dbd1af10a527f0f904d482cc88a24cd3b3a96176fc",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts-opening/opening.e2e.ts",
+      "sha256": "bbf0c06018ef061b75217738d9e7f67a7e95f95e0abb14f62e93f048539a6e40",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/accounts/accounts.e2e.ts",
+      "sha256": "fc9ca622388245ef65ac8cda219e5a095b842bc6cc22eab532a63e917100c71b",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/onboarding/onboarding.e2e.ts",
+      "sha256": "bf0cf9d04485e56a2d901b765327f6aa0e4bd8d09f33fe8cc482ed90605cc875",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/e2e/resources/resources.e2e.ts",
+      "sha256": "7f9017e2f66749e002f66af008e0ed7965ed6db4c574582cab66e12dc814309e",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/e2e/visual-consistency/empty-spacing.e2e.ts",
+      "sha256": "f4c51d1f1436684913f8d8529e5f316fbd8c4890035ae7ff3f33bd80314c0312",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/visual-consistency/system-spacing.e2e.ts",
+      "sha256": "ab1aab1c5f1dba4ff6225cdf0042bceba0a010759c09133f0212069a6857680a",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/e2e/visual-consistency/visual.e2e.ts",
+      "sha256": "fdee3f7199adde7c6552ee187ffdbb9698ca9e2a323721e23f10fd3d3f22f453",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "sha256": "2a21299df510884ce280c5a1cbfdb5df260c5da35eb107f2cc8863905237904b",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad compatible, despliegue y evidencia autorizados"
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "948ee6608f4eb1b0bf45bf071fa1790289d8a8fc96a46f314eefd6dad861006e",
+      "changedThisTask": false,
+      "reviewGroup": "Cierre MVP: seguridad compatible, despliegue y evidencia autorizados"
+    },
+    {
+      "path": "frontend/playwright.design-system.config.ts",
+      "sha256": "98b2da4fdc77a0ff0077e31fde0f604029dfaa8fece9c14d39149bbc43268a83",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/playwright.onboarding.config.ts",
+      "sha256": "723cb758f98460d52a358acf74e669b532f7c7153702eb4a794eb88f1cd9be82",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/playwright.operator.config.ts",
+      "sha256": "471badd1f658cbae603f9c6beca2e8b4cadb777cf7b923424e0415d908f29b8c",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/playwright.resources.config.ts",
+      "sha256": "d1dff34e4f36515e6ec73063bbb19b4524cb4297f271f334079d604f185152b7",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/playwright.visual-consistency.config.ts",
+      "sha256": "86e1d7e1f83d278830c5a7f2c49a31585c252c59f5ffdea43d62947767e5b007",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/scripts/audit-spacing.mjs",
+      "sha256": "00a1ec22fc08ab3716dfbb5d43b3ac0152c5ebcaa92541b016aae563a82bb4fc",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/scripts/bench-development.mjs",
+      "sha256": "3d94f07efa79ff25f6c0e3494a1156dfc3c1ac0e3139e402a70db576e6e4348d",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/scripts/bench-number-format.mjs",
+      "sha256": "59d3141f1f1f0983ee922a8641f73f86d0f2424e03e42713fcefc5484ec06b69",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/src/app/app.routes.ts",
+      "sha256": "6fc9e2d8cd559aed37df403010c5fe7776a347711c21728ea37c7a5bb3d1aeff",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounting/components/accounting-close.component.scss",
+      "sha256": "16150945a40186ab80523323cc05c3d3223c628a4f58324b9d10fdac9a27ab73",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounting/components/fiscal-layer.component.html",
+      "sha256": "3c4b8f72900134596b073a9c106295d63c0a3b56f8866da9cc362d8cc51e365c",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/account-enablement.models.ts",
+      "sha256": "cbad707361c831029514a885e659b259d6609092d96ee07590f970d63e592382",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/accounts-api.service.ts",
+      "sha256": "231c1b3a8348e68ceb039771ce01fc3ea4b4f5f1f71e58465a6d628a25dc30d7",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/accounts-security.spec.ts",
+      "sha256": "46aedf9e89af2aaa9256189b52febbb960e38772e45773175abd87c79b1485e4",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/accounts.spec.ts",
+      "sha256": "27b171a405927a751da3d823457d3db9a3d2674162c214ec597f7403baf7f774",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-enablement.component.html",
+      "sha256": "24afb795bca1a6a9d19a1bd45360117696d8cf0e62f6ecaf604f5cad6b5a42a7",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-enablement.component.scss",
+      "sha256": "f8fa5602d122ac837cc79a690d3afc610ce1632ffd94be90b2b676596e15cddb",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-enablement.component.spec.ts",
+      "sha256": "20194d0823f9fb807848ac7eefc19bae9f636347b9193213bf938fa4db5e4060",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-enablement.component.ts",
+      "sha256": "50b1ca284819d48e39e82d35bff7b4351de973dfa8ebd1954ade496ddd78528b",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-operations.component.html",
+      "sha256": "547aebbac4a16ddbac31fc07e3a467291ba2bb4847f6aa266a49c7e930987e6f",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/account-operations.component.scss",
+      "sha256": "506f5d29ddfecb64a35353754563fe626bf39a8370a9d12b5fd179b0a8f309f7",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/autodebit-admin.component.html",
+      "sha256": "8b9470ffc2294b42e9e002c2b608177473a3e77b0d43b37da1e6f5c2d58d8374",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/autodebit-admin.component.scss",
+      "sha256": "bdf8182f54e303c230e4d842436a4dd26a8c3a8486e6203c014bf57c37f8e608",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/components/autodebit-admin.component.ts",
+      "sha256": "825754365bc776deed41bce3ff5af688bafebb03cd1c22a6a927f62e633aa252",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/pages/accounts.page.html",
+      "sha256": "f513222cfe6d904558a44623f1e04d78216f742bb354875ef048c70d07581b3a",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/pages/accounts.page.scss",
+      "sha256": "c96d68246eb7d13817f8ac9d95725dcad7864c66bf5fe5eb0934e7cf0cbea2e2",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/accounts/pages/accounts.page.ts",
+      "sha256": "5f06e291f9f11bcc290116a115fbcb02dc70715a100ec49a3853bcd440a4fff2",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/auth/data-access/auth-api.service.ts",
+      "sha256": "50aa8baec743fb39b58ac2ff063636aafc7fa5458f002803cbde67a919d67e5b",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/domain/register-identity.ts",
+      "sha256": "28d32637861bf06150137c494ded8a83728c593e0e0c75f164129a65964031a7",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/auth.page.html",
+      "sha256": "bbd69297b1a4b05c659350b86059f483eb9e3d84a7ff49c69b0c01ad50fc19d9",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/auth.page.scss",
+      "sha256": "575b9446e979bb6923dc8ea5ab7e4bed18f869be81c9dd7eacb3133b8641369c",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/auth.page.ts",
+      "sha256": "2f42341205bdc567dc8468abbf5d32dca97fa0b102abb8fda8ea9a5841229c0d",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/password-recovery.page.spec.ts",
+      "sha256": "b50186ae8f755036869904c6d5f02fdac0e42d54b350d0c74d84a8f740c75635",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/password-recovery.page.ts",
+      "sha256": "4d8109fb0b504f3740d86e89fbe1532732668ff5affa8bf9c48ae9b8c7ea9de5",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/loans/pages/loan-products.page.html",
+      "sha256": "c50a5be49c7066561bbff2b173dda6b9b81ecd291bf38cdba3d6c4644d7bb45c",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/loans/pages/loan-products.page.scss",
+      "sha256": "9f0bb1b7cfa02c91dd380675ef0359196e4fba5231b285faba58e870dd5a1317",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/notifications/application/notification-state.service.spec.ts",
+      "sha256": "1fbd00adc551f9e3486d2e97b7cba65ac145c1fec8462286153387972898917b",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/src/app/features/notifications/application/notification-state.service.ts",
+      "sha256": "9d92a76fb4b5dcc92de991617962c7f4fc128db5d6c55f347c891ab2fc9f8f46",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/components/onboarding-banner.component.spec.ts",
+      "sha256": "7c6c8d8b5df162b13a41a23dec4bf555d77dc87a915b5bb4d270ef493cbf6fdd",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/components/onboarding-banner.component.ts",
+      "sha256": "82af2c755213db25c13506d0dfff879a8945072c5c27a3f20a8746fd63484b56",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/models/onboarding.models.ts",
+      "sha256": "b964198a55dbba08a983dd3ec30c55a7d5252fcdd5fee2221c8f1076aa03aeea",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/pages/onboarding.page.html",
+      "sha256": "ff1ef6ee0ac23542b652a52c33d97d0533d619cd40a65971f6285a30f2716763",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/pages/onboarding.page.scss",
+      "sha256": "523b1a1349a3786ec30e49712c6a45c37274b24b27d6ed467b24a5162d7fac08",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/pages/onboarding.page.spec.ts",
+      "sha256": "28c4439e2d153a75fa91741e2fcff6538bc1e4836454ccebb97066aad9524308",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/onboarding/pages/onboarding.page.ts",
+      "sha256": "45e822c6cc36eedf94fff6e3f7544db9aa75a7bae3d2e2500f01829ece001be3",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/organization/models/organization.models.ts",
+      "sha256": "67ebc8ac0d2edb58ee7d9d40e0b78fae9b4a443ab0bf774cef6310458b5d11bf",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/organization/pages/branches.page.html",
+      "sha256": "79f6c275cefe2b406a65e12cda97e1bc3bbb834052a4f6d00a61d839778280e1",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/organization/pages/company-settings.page.html",
+      "sha256": "22b8aceefdfa51ab1954e84cc69cb49a8b81e06b2ae13d73d9508eef3223ea7c",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/organization/pages/company-settings.page.ts",
+      "sha256": "de1a2bb2e06aca7ccab477a7d115dc034da18911ec996c186c7d09a1961fbf7a",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/organization/pages/document-templates.page.html",
+      "sha256": "55b71675abb0e4d2d37ee96989061ce5db9af8cbd96982511423e4263a7cd1a8",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/portfolio/pages/portfolio-rates.page.scss",
+      "sha256": "6e51dd7064e178e2a5e02814f307235e9f647a9aca37169f493d4e41c078dc11",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/features/readiness/pages/readiness.page.html",
+      "sha256": "aca6c5125c8f1d70eb387b04eedd89b12e9310eb9001a69f29ef16c4e1235033",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/readiness/pages/readiness.page.spec.ts",
+      "sha256": "48b947abea2da6b29b65b0cb35c394fcf2e3191dbc05a3e070329ecbc5021c18",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/readiness/pages/readiness.page.ts",
+      "sha256": "c8d9c4ae2635fc46854e1d9c5e976837cadc231d62571a227b022ef59dc82de1",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/features/reports/pages/reports.page.scss",
+      "sha256": "af985d27dfdf25a53905a375242111f9c8f1729993b85dafcf43826274194f51",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/layout/app-shell.component.spec.ts",
+      "sha256": "3fd66f32a8adaa6b768e7070f78fe64c982de178d640a0eeba135cd67a95e23d",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/layout/app-shell.component.ts",
+      "sha256": "a6d298551dd8d3ed325d0e5c516edd3bb4d3e2b01cd854566ee822e89be478fe",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/shared/format/number-format.spec.ts",
+      "sha256": "7d700052b9262151f855661e51e94e9d1c48b96c46248c6915c5fe6014da7833",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/src/app/shared/format/number-format.ts",
+      "sha256": "ae3c842ce230b89dd278dee35529ff2cc58a217a12a5942e1f47c76d9807d78d",
+      "changedThisTask": false,
+      "reviewGroup": "Eficiencia de recursos previamente autorizada"
+    },
+    {
+      "path": "frontend/src/app/shared/models/auth-session.models.ts",
+      "sha256": "8095307f5f173d89a099105d748a22c8838c0bdd75113f96741be1d8860a8d19",
+      "changedThisTask": false,
+      "reviewGroup": "Onboarding/identidad/UX previamente autorizados y cierre de recuperación"
+    },
+    {
+      "path": "frontend/src/app/shared/models/financial-operator.models.ts",
+      "sha256": "92a3b6bc04e25294e017092cab9e118e205579ac0f6b905ad8b2e8c3ae5ac6a9",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "frontend/src/app/shared/ui/api-error.component.spec.ts",
+      "sha256": "2a11dfaccf96c78af08ef3610b1721d425d37fb472fda64de60d14d49da59198",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/shared/ui/api-error.component.ts",
+      "sha256": "3f349e90b5e2a42a65cdecefb2ea22045e8893fb7100427d9e950492e1193691",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/shared/ui/empty-state.component.ts",
+      "sha256": "1c7f8cd478acf634874c08f9ceb3be9d6d2f95b656096ac1c812dd3d705d0d24",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/app/shared/ui/financial-operator-summary.component.ts",
+      "sha256": "dfb3485d0d2db9864b2d3bdac279b65a80ad199cc4b2c36e50677224eae7bddf",
+      "changedThisTask": false,
+      "reviewGroup": "Operadora176/177 y metadata179 previamente autorizadas; preservadas"
+    },
+    {
+      "path": "frontend/src/app/shared/utils/ui-language.ts",
+      "sha256": "cf9cdf09b77ba3bb60fb50ce7c4e3a4defe0bbb115e6d5608345f2fef5d9729b",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    },
+    {
+      "path": "frontend/src/styles.scss",
+      "sha256": "d562864c982ea6eddd6680f71e3aaf4d1b8e2818a03fd02840559d3b16135683",
+      "changedThisTask": false,
+      "reviewGroup": "UX/estandarización visual previamente autorizadas"
+    }
+  ],
+  "exactCommitList": "deployment/reports/zod-release-commit-files-2026-10-30.txt",
+  "unchangedDatabaseFiles": [
+    "database/DISENO_MULTITENANT.md",
+    "database/README.md",
+    "database/admin/001_independent_admin_database.sql",
+    "database/admin/001_preflight.sql",
+    "database/admin/001_verify.sql",
+    "database/admin/README.md",
+    "database/admin/manifest.json",
+    "database/algocredito_baseline.json",
+    "database/algocredito_baseline_compatibility.json",
+    "database/algocredito_baseline_fingerprints.json",
+    "database/algocredito_baseline_v091.backup.sha256",
+    "database/algocredito_baseline_v091.backup.version",
+    "database/algocredito_baseline_v092.backup.sha256",
+    "database/algocredito_baseline_v092.backup.version",
+    "database/algocredito_baseline_v093.backup.sha256",
+    "database/algocredito_baseline_v093.backup.version",
+    "database/algocredito_baseline_v094.backup.sha256",
+    "database/algocredito_baseline_v094.backup.version",
+    "database/algocredito_baseline_v095.backup.sha256",
+    "database/algocredito_baseline_v095.backup.version",
+    "database/algocredito_baseline_v096.backup.sha256",
+    "database/algocredito_baseline_v096.backup.version",
+    "database/algocredito_baseline_v097.backup.sha256",
+    "database/algocredito_baseline_v097.backup.version",
+    "database/algocredito_baseline_v098.backup.sha256",
+    "database/algocredito_baseline_v098.backup.version",
+    "database/algocredito_baseline_v099.backup.sha256",
+    "database/algocredito_baseline_v099.backup.version",
+    "database/algocredito_baseline_v100.backup.sha256",
+    "database/algocredito_baseline_v100.backup.version",
+    "database/algocredito_baseline_v101.backup.sha256",
+    "database/algocredito_baseline_v101.backup.version",
+    "database/algocredito_baseline_v102.backup.sha256",
+    "database/algocredito_baseline_v102.backup.version",
+    "database/algocredito_baseline_v103.backup.sha256",
+    "database/algocredito_baseline_v103.backup.version",
+    "database/algocredito_baseline_v104.backup.sha256",
+    "database/algocredito_baseline_v104.backup.version",
+    "database/algocredito_baseline_v105.backup.sha256",
+    "database/algocredito_baseline_v105.backup.version",
+    "database/algocredito_baseline_v106.backup.sha256",
+    "database/algocredito_baseline_v106.backup.version",
+    "database/algocredito_baseline_v107.backup.sha256",
+    "database/algocredito_baseline_v107.backup.version",
+    "database/algocredito_baseline_v108.backup.sha256",
+    "database/algocredito_baseline_v108.backup.version",
+    "database/algocredito_baseline_v109.backup.sha256",
+    "database/algocredito_baseline_v109.backup.version",
+    "database/algocredito_baseline_v110.backup.sha256",
+    "database/algocredito_baseline_v110.backup.version",
+    "database/algocredito_baseline_v111.backup.sha256",
+    "database/algocredito_baseline_v111.backup.version",
+    "database/algocredito_baseline_v112.backup.sha256",
+    "database/algocredito_baseline_v112.backup.version",
+    "database/algocredito_baseline_v116.backup.sha256",
+    "database/algocredito_baseline_v116.backup.version",
+    "database/algocredito_baseline_v117.backup.sha256",
+    "database/algocredito_baseline_v117.backup.version",
+    "database/algocredito_baseline_v118.backup.sha256",
+    "database/algocredito_baseline_v118.backup.version",
+    "database/algocredito_baseline_v119.backup.sha256",
+    "database/algocredito_baseline_v119.backup.version",
+    "database/algocredito_baseline_v120.backup.sha256",
+    "database/algocredito_baseline_v120.backup.version",
+    "database/algocredito_baseline_v121.backup.sha256",
+    "database/algocredito_baseline_v121.backup.version",
+    "database/algocredito_baseline_v122.backup.sha256",
+    "database/algocredito_baseline_v122.backup.version",
+    "database/algocredito_baseline_v123.backup.sha256",
+    "database/algocredito_baseline_v123.backup.version",
+    "database/algocredito_baseline_v124.backup.sha256",
+    "database/algocredito_baseline_v124.backup.version",
+    "database/algocredito_baseline_v125.backup.sha256",
+    "database/algocredito_baseline_v125.backup.version",
+    "database/algocredito_baseline_v126.backup.sha256",
+    "database/algocredito_baseline_v126.backup.version",
+    "database/algocredito_baseline_v127.backup.sha256",
+    "database/algocredito_baseline_v127.backup.version",
+    "database/algocredito_baseline_v128.backup.sha256",
+    "database/algocredito_baseline_v128.backup.version",
+    "database/algocredito_baseline_v129.backup.sha256",
+    "database/algocredito_baseline_v129.backup.version",
+    "database/algocredito_baseline_v130.backup.sha256",
+    "database/algocredito_baseline_v130.backup.version",
+    "database/algocredito_baseline_v131.backup.sha256",
+    "database/algocredito_baseline_v131.backup.version",
+    "database/algocredito_baseline_v132.backup.sha256",
+    "database/algocredito_baseline_v132.backup.version",
+    "database/algocredito_baseline_v133.backup.sha256",
+    "database/algocredito_baseline_v133.backup.version",
+    "database/algocredito_baseline_v134.backup.sha256",
+    "database/algocredito_baseline_v134.backup.version",
+    "database/algocredito_baseline_v135.backup.sha256",
+    "database/algocredito_baseline_v135.backup.version",
+    "database/algocredito_baseline_v136.backup.sha256",
+    "database/algocredito_baseline_v136.backup.version",
+    "database/algocredito_baseline_v137.backup.sha256",
+    "database/algocredito_baseline_v137.backup.version",
+    "database/algocredito_baseline_v140.backup.sha256",
+    "database/algocredito_baseline_v140.backup.version",
+    "database/algocredito_baseline_v141.backup.sha256",
+    "database/algocredito_baseline_v141.backup.version",
+    "database/algocredito_baseline_v142.backup.sha256",
+    "database/algocredito_baseline_v142.backup.version",
+    "database/algocredito_baseline_v143.backup.sha256",
+    "database/algocredito_baseline_v143.backup.version",
+    "database/algocredito_baseline_v144.backup.sha256",
+    "database/algocredito_baseline_v144.backup.version",
+    "database/algocredito_baseline_v145.backup.sha256",
+    "database/algocredito_baseline_v145.backup.version",
+    "database/algocredito_baseline_v146.backup.sha256",
+    "database/algocredito_baseline_v146.backup.version",
+    "database/algocredito_baseline_v147.backup.sha256",
+    "database/algocredito_baseline_v147.backup.version",
+    "database/algocredito_baseline_v148.backup.sha256",
+    "database/algocredito_baseline_v148.backup.version",
+    "database/algocredito_baseline_v149.backup.sha256",
+    "database/algocredito_baseline_v149.backup.version",
+    "database/algocredito_baseline_v150.backup.sha256",
+    "database/algocredito_baseline_v150.backup.version",
+    "database/algocredito_baseline_v151.backup.sha256",
+    "database/algocredito_baseline_v151.backup.version",
+    "database/algocredito_baseline_v152.backup.sha256",
+    "database/algocredito_baseline_v152.backup.version",
+    "database/algocredito_baseline_v153.backup",
+    "database/algocredito_baseline_v153.backup.sha256",
+    "database/algocredito_baseline_v153.backup.version",
+    "database/algocredito_baseline_v154.backup",
+    "database/algocredito_baseline_v154.backup.sha256",
+    "database/algocredito_baseline_v154.backup.version",
+    "database/algocredito_baseline_v155.backup",
+    "database/algocredito_baseline_v155.backup.sha256",
+    "database/algocredito_baseline_v155.backup.version",
+    "database/algocredito_baseline_v156.backup",
+    "database/algocredito_baseline_v156.backup.sha256",
+    "database/algocredito_baseline_v156.backup.version",
+    "database/algocredito_baseline_v157.backup",
+    "database/algocredito_baseline_v157.backup.sha256",
+    "database/algocredito_baseline_v157.backup.version",
+    "database/algocredito_baseline_v158.backup",
+    "database/algocredito_baseline_v158.backup.sha256",
+    "database/algocredito_baseline_v158.backup.version",
+    "database/algocredito_baseline_v159.backup",
+    "database/algocredito_baseline_v159.backup.sha256",
+    "database/algocredito_baseline_v159.backup.version",
+    "database/algocredito_baseline_v160.backup.sha256",
+    "database/algocredito_baseline_v160.backup.version",
+    "database/algocredito_baseline_v161.backup.sha256",
+    "database/algocredito_baseline_v161.backup.version",
+    "database/algocredito_baseline_v162.backup.sha256",
+    "database/algocredito_baseline_v162.backup.version",
+    "database/algocredito_baseline_v163.backup.sha256",
+    "database/algocredito_baseline_v163.backup.version",
+    "database/algocredito_baseline_v164.backup.sha256",
+    "database/algocredito_baseline_v164.backup.version",
+    "database/algocredito_baseline_v165.backup.sha256",
+    "database/algocredito_baseline_v165.backup.version",
+    "database/algocredito_baseline_v166.backup.sha256",
+    "database/algocredito_baseline_v166.backup.version",
+    "database/algocredito_baseline_v167.backup.sha256",
+    "database/algocredito_baseline_v167.backup.version",
+    "database/algocredito_baseline_v168.backup.sha256",
+    "database/algocredito_baseline_v168.backup.version",
+    "database/algocredito_baseline_v169.backup.sha256",
+    "database/algocredito_baseline_v169.backup.version",
+    "database/algocredito_baseline_v170.backup.sha256",
+    "database/algocredito_baseline_v170.backup.version",
+    "database/algocredito_baseline_v171.backup.sha256",
+    "database/algocredito_baseline_v171.backup.version",
+    "database/algocredito_baseline_v172.backup.sha256",
+    "database/algocredito_baseline_v172.backup.version",
+    "database/algocredito_baseline_v173.backup.sha256",
+    "database/algocredito_baseline_v173.backup.version",
+    "database/algocredito_baseline_v175.backup.sha256",
+    "database/algocredito_baseline_v175.backup.version",
+    "database/algocredito_baseline_v176.backup.sha256",
+    "database/algocredito_baseline_v176.backup.version",
+    "database/algocredito_baseline_v177.backup.sha256",
+    "database/algocredito_baseline_v177.backup.version",
+    "database/algocredito_baseline_v178.backup.sha256",
+    "database/algocredito_baseline_v178.backup.version",
+    "database/algocredito_baseline_v179.backup",
+    "database/algocredito_baseline_v179.backup.sha256",
+    "database/algocredito_baseline_v179.backup.version",
+    "database/algocredito_complete_username_024.sql",
+    "database/algocredito_diagnose_data_integrity.sql",
+    "database/algocredito_full.backup.sha256",
+    "database/algocredito_full.backup.version",
+    "database/algocredito_full.sql",
+    "database/algocredito_install.sql",
+    "database/algocredito_perf_bench.sql",
+    "database/algocredito_perf_seed.sql",
+    "database/algocredito_preflight_022_identity_clients_trial.sql",
+    "database/algocredito_preflight_023_documents_contracts_disbursement.sql",
+    "database/algocredito_preflight_024_deployment_usernames.sql",
+    "database/algocredito_preflight_037_collection_goal_attribution.sql",
+    "database/algocredito_preflight_038_strict_monthly_goals.sql",
+    "database/algocredito_preflight_041_branches.sql",
+    "database/algocredito_preflight_049_cash_reconciliation.sql",
+    "database/algocredito_preflight_110_definitive_plans.sql",
+    "database/algocredito_preflight_111_algoback_annual_price.sql",
+    "database/algocredito_preflight_112_remove_legacy_plans.sql",
+    "database/algocredito_preflight_125_cashier_assignment_lifecycle.sql",
+    "database/algocredito_preflight_126_cashier_assignment_terminal.sql",
+    "database/algocredito_preflight_132_operational_function.sql",
+    "database/algocredito_preflight_134_cash_sod.sql",
+    "database/algocredito_preflight_145_internal_full_plan.sql",
+    "database/algocredito_preflight_146_passkeys.sql",
+    "database/algocredito_preflight_147_audit_append_only.sql",
+    "database/algocredito_preflight_148_sod_controls.sql",
+    "database/algocredito_preflight_149_operational_day_serialization.sql",
+    "database/algocredito_preflight_150_notification_outbox_detach.sql",
+    "database/algocredito_preflight_151_notification_prune_push_safe.sql",
+    "database/algocredito_preflight_152_operational_closing_rounds.sql",
+    "database/algocredito_preflight_153_payroll_bonus_tax_bases.sql",
+    "database/algocredito_preflight_154_cloud_onboarding.sql",
+    "database/algocredito_preflight_155_commercial_numbering.sql",
+    "database/algocredito_preflight_156_commercial_sequence_start.sql",
+    "database/algocredito_preflight_157_contract_numbering.sql",
+    "database/algocredito_preflight_158_cashier_identity_global_cash_sequences.sql",
+    "database/algocredito_preflight_159_cash_operation_identifier_guards.sql",
+    "database/algocredito_preflight_160_customer_accounts_foundation.sql",
+    "database/algocredito_preflight_161_customer_accounts_security.sql",
+    "database/algocredito_preflight_162_customer_accounts_ledger.sql",
+    "database/algocredito_preflight_163_customer_accounts_deposits.sql",
+    "database/algocredito_preflight_164_customer_accounts_withdrawals.sql",
+    "database/algocredito_preflight_165_customer_accounts_integrity.sql",
+    "database/algocredito_preflight_166_customer_accounts_provenance_completion.sql",
+    "database/algocredito_preflight_167_customer_accounts_restore_contract.sql",
+    "database/algocredito_preflight_168_customer_accounts_statements.sql",
+    "database/algocredito_preflight_169_customer_accounts_transfers.sql",
+    "database/algocredito_preflight_170_customer_accounts_loan_payments.sql",
+    "database/algocredito_preflight_171_customer_accounts_autodebit.sql",
+    "database/algocredito_preflight_172_customer_accounts_autodebit_alerts.sql",
+    "database/algocredito_preflight_173_customer_accounts_savings_interest.sql",
+    "database/algocredito_preflight_174_account_type_owner_declarations.sql",
+    "database/algocredito_preflight_175_account_declaration_rls_initplan.sql",
+    "database/algocredito_preflight_176_account_operating_institution.sql",
+    "database/algocredito_preflight_177_single_financial_operator.sql",
+    "database/algocredito_preflight_178_platform_admin_console.sql",
+    "database/algocredito_preflight_179_independent_admin_database.sql",
+    "database/algocredito_upgrade_002.sql",
+    "database/algocredito_upgrade_003_security.sql",
+    "database/algocredito_upgrade_004_roles_permissions.sql",
+    "database/algocredito_upgrade_005_password_controls.sql",
+    "database/algocredito_upgrade_006_principal_prepayments.sql",
+    "database/algocredito_upgrade_007_audit_center.sql",
+    "database/algocredito_upgrade_008_profile_company_policies.sql",
+    "database/algocredito_upgrade_009_audit_retention.sql",
+    "database/algocredito_upgrade_010_trial_currency_history.sql",
+    "database/algocredito_upgrade_011_session_policies.sql",
+    "database/algocredito_upgrade_012_revocable_jwt_sessions.sql",
+    "database/algocredito_upgrade_013_client_approval_mobile_collections.sql",
+    "database/algocredito_upgrade_014_reusable_access_schedules.sql",
+    "database/algocredito_upgrade_015_payment_dates_and_receipts.sql",
+    "database/algocredito_upgrade_016_dpop_bound_sessions.sql",
+    "database/algocredito_upgrade_017_legacy_payment_receipts.sql",
+    "database/algocredito_upgrade_018_financial_integrity_and_payment_voids.sql",
+    "database/algocredito_upgrade_019_role_tenant_isolation.sql",
+    "database/algocredito_upgrade_020_admin_payment_void_permission.sql",
+    "database/algocredito_upgrade_021_totp_mfa.sql",
+    "database/algocredito_upgrade_022_identity_clients_trial_limits.sql",
+    "database/algocredito_upgrade_023_documents_contracts_disbursement.sql",
+    "database/algocredito_upgrade_024_deployment_usernames.sql",
+    "database/algocredito_upgrade_025_workflows_documents_search.sql",
+    "database/algocredito_upgrade_026_loan_products_guarantees_collections_workouts.sql",
+    "database/algocredito_upgrade_027_notifications_reports.sql",
+    "database/algocredito_upgrade_028_central_tenant_policies.sql",
+    "database/algocredito_upgrade_029_rejected_client_lifecycle.sql",
+    "database/algocredito_upgrade_030_notification_preferences.sql",
+    "database/algocredito_upgrade_031_amortization_schedule_views.sql",
+    "database/algocredito_upgrade_032_amortization_voided_backfill.sql",
+    "database/algocredito_upgrade_033_portfolio_aging.sql",
+    "database/algocredito_upgrade_034_portfolio_segmentation_assignments.sql",
+    "database/algocredito_upgrade_035_monthly_collection_goals.sql",
+    "database/algocredito_upgrade_036_weighted_portfolio_interest_rate.sql",
+    "database/algocredito_upgrade_037_collection_goal_attribution.sql",
+    "database/algocredito_upgrade_038_strict_monthly_goals.sql",
+    "database/algocredito_upgrade_039_secure_geolocation_foundation.sql",
+    "database/algocredito_upgrade_040_named_geolocation_records.sql",
+    "database/algocredito_upgrade_041_branches.sql",
+    "database/algocredito_upgrade_042_branch_scope_defaults.sql",
+    "database/algocredito_upgrade_043_branch_request_rls.sql",
+    "database/algocredito_upgrade_044_default_branch_for_new_tenants_and_users.sql",
+    "database/algocredito_upgrade_045_branch_audit_scope.sql",
+    "database/algocredito_upgrade_046_branch_audit_rls.sql",
+    "database/algocredito_upgrade_047_default_assignment_branch_audit.sql",
+    "database/algocredito_upgrade_048_payment_methods.sql",
+    "database/algocredito_upgrade_049_cash_reconciliation.sql",
+    "database/algocredito_upgrade_050_cash_evidence_files.sql",
+    "database/algocredito_upgrade_051_owner_direct_cash_closure.sql",
+    "database/algocredito_upgrade_052_cash_cashier_assignments.sql",
+    "database/algocredito_upgrade_053_branch_vault_and_custody.sql",
+    "database/algocredito_upgrade_054_fund_deliveries_and_denominations.sql",
+    "database/algocredito_upgrade_055_cashier_operational_profile.sql",
+    "database/algocredito_upgrade_056_operational_type_separation.sql",
+    "database/algocredito_upgrade_057_cash_operational_limits.sql",
+    "database/algocredito_upgrade_058_membership_multiple_roles.sql",
+    "database/algocredito_upgrade_059_branch_currency.sql",
+    "database/algocredito_upgrade_060_cash_transfers.sql",
+    "database/algocredito_upgrade_061_cash_surprise_audits.sql",
+    "database/algocredito_upgrade_062_cash_difference_workflow.sql",
+    "database/algocredito_upgrade_063_accounting_integration.sql",
+    "database/algocredito_upgrade_064_dominican_production_readiness.sql",
+    "database/algocredito_upgrade_065_collection_branch_scope_fix.sql",
+    "database/algocredito_upgrade_066_implicit_cash_position.sql",
+    "database/algocredito_upgrade_067_financial_reconciliation.sql",
+    "database/algocredito_upgrade_068_work_queue_and_jobs.sql",
+    "database/algocredito_upgrade_069_performance_indexes.sql",
+    "database/algocredito_upgrade_070_business_officer_and_portfolio_transfer.sql",
+    "database/algocredito_upgrade_071_internal_platform_api.sql",
+    "database/algocredito_upgrade_072_mobile_client_sessions.sql",
+    "database/algocredito_upgrade_073_receipt_paper_size.sql",
+    "database/algocredito_upgrade_074_internal_platform_tenant_catalog.sql",
+    "database/algocredito_upgrade_075_notification_retention.sql",
+    "database/algocredito_upgrade_076_reason_minimum_length.sql",
+    "database/algocredito_upgrade_077_tenant_entity_type.sql",
+    "database/algocredito_upgrade_078_performance_indexes.sql",
+    "database/algocredito_upgrade_079_mobile_push.sql",
+    "database/algocredito_upgrade_080_listing_indexes.sql",
+    "database/algocredito_upgrade_081_reason_minimum_cash.sql",
+    "database/algocredito_upgrade_082_migration_checksums.sql",
+    "database/algocredito_upgrade_083_client_code.sql",
+    "database/algocredito_upgrade_084_employees_payroll.sql",
+    "database/algocredito_upgrade_085_mobile_saas_subscriptions.sql",
+    "database/algocredito_upgrade_086_dashboard_covering_indexes.sql",
+    "database/algocredito_upgrade_087_interest_rate_range_and_changes.sql",
+    "database/algocredito_upgrade_088_payroll_progressive_scales.sql",
+    "database/algocredito_upgrade_089_late_fee_collection.sql",
+    "database/algocredito_upgrade_090_operational_agenda.sql",
+    "database/algocredito_upgrade_091_document_signature_lifecycle.sql",
+    "database/algocredito_upgrade_092_geolocation_session_retention.sql",
+    "database/algocredito_upgrade_093_trial_plan_limits.sql",
+    "database/algocredito_upgrade_094_starter_plan_matches_trial.sql",
+    "database/algocredito_upgrade_095_reserved_username_algocredito.sql",
+    "database/algocredito_upgrade_096_plan_modules.sql",
+    "database/algocredito_upgrade_097_plan_pricing_and_quotas.sql",
+    "database/algocredito_upgrade_098_clients_approval_constraint_name.sql",
+    "database/algocredito_upgrade_099_plan_branch_limit.sql",
+    "database/algocredito_upgrade_100_trial_plan.sql",
+    "database/algocredito_upgrade_101_billing_payment_methods.sql",
+    "database/algocredito_upgrade_102_card_registration_sessions.sql",
+    "database/algocredito_upgrade_103_card_verification_and_plan_lock.sql",
+    "database/algocredito_upgrade_104_audit_section_permissions.sql",
+    "database/algocredito_upgrade_105_subscription_owner_only.sql",
+    "database/algocredito_upgrade_106_algoback_billing_bridge.sql",
+    "database/algocredito_upgrade_107_algoback_catalog_entitlements.sql",
+    "database/algocredito_upgrade_108_algoback_subscription_lifecycle.sql",
+    "database/algocredito_upgrade_109_remove_legacy_web_billing.sql",
+    "database/algocredito_upgrade_110_definitive_plans.sql",
+    "database/algocredito_upgrade_111_algoback_annual_price.sql",
+    "database/algocredito_upgrade_112_remove_legacy_plans.sql",
+    "database/algocredito_upgrade_113_cash_ledger_immutability.sql",
+    "database/algocredito_upgrade_114_vault_denomination_inventory.sql",
+    "database/algocredito_upgrade_115_vault_business_day.sql",
+    "database/algocredito_upgrade_116_cash_loan_disbursement.sql",
+    "database/algocredito_upgrade_117_schema_lineage_convergence.sql",
+    "database/algocredito_upgrade_118_cash_custody_chain.sql",
+    "database/algocredito_upgrade_119_cash_custody_closed_terminal.sql",
+    "database/algocredito_upgrade_120_accounting_core.sql",
+    "database/algocredito_upgrade_121_accounting_business_events.sql",
+    "database/algocredito_upgrade_122_accounting_period_close.sql",
+    "database/algocredito_upgrade_123_tenant_password_session_policy.sql",
+    "database/algocredito_upgrade_124_accounting_audit_fixes.sql",
+    "database/algocredito_upgrade_125_cashier_assignment_lifecycle.sql",
+    "database/algocredito_upgrade_126_cashier_assignment_terminal.sql",
+    "database/algocredito_upgrade_127_accounting_source_integrity.sql",
+    "database/algocredito_upgrade_128_cash_transit_and_legacy.sql",
+    "database/algocredito_upgrade_129_legacy_and_leg_guards.sql",
+    "database/algocredito_upgrade_130_transfer_evidence_and_coverage.sql",
+    "database/algocredito_upgrade_131_physical_provenance_and_leg_integrity.sql",
+    "database/algocredito_upgrade_132_operational_function.sql",
+    "database/algocredito_upgrade_133_tenant_identity_declaration.sql",
+    "database/algocredito_upgrade_134_cash_sod.sql",
+    "database/algocredito_upgrade_135_rls_initplan_and_index_hygiene.sql",
+    "database/algocredito_upgrade_136_accounting_period_shared_lock.sql",
+    "database/algocredito_upgrade_137_algoback_annual_price_rounding.sql",
+    "database/algocredito_upgrade_138_accounting_chart_profile.sql",
+    "database/algocredito_upgrade_139_accounting_journal_periods.sql",
+    "database/algocredito_upgrade_140_loan_ledger_integration.sql",
+    "database/algocredito_upgrade_141_operational_accounting.sql",
+    "database/algocredito_upgrade_142_dominican_tax_layer.sql",
+    "database/algocredito_upgrade_143_financial_reporting.sql",
+    "database/algocredito_upgrade_144_accounting_close_adoption.sql",
+    "database/algocredito_upgrade_145_internal_full_plan.sql",
+    "database/algocredito_upgrade_146_passkeys.sql",
+    "database/algocredito_upgrade_147_audit_append_only.sql",
+    "database/algocredito_upgrade_148_sod_controls.sql",
+    "database/algocredito_upgrade_149_operational_day_serialization.sql",
+    "database/algocredito_upgrade_150_notification_outbox_detach.sql",
+    "database/algocredito_upgrade_151_notification_prune_push_safe.sql",
+    "database/algocredito_upgrade_152_operational_closing_rounds.sql",
+    "database/algocredito_upgrade_153_payroll_bonus_tax_bases.sql",
+    "database/algocredito_upgrade_154_cloud_onboarding.sql",
+    "database/algocredito_upgrade_155_commercial_numbering.sql",
+    "database/algocredito_upgrade_156_commercial_sequence_start.sql",
+    "database/algocredito_upgrade_157_contract_numbering.sql",
+    "database/algocredito_upgrade_158_cashier_identity_global_cash_sequences.sql",
+    "database/algocredito_upgrade_159_cash_operation_identifier_guards.sql",
+    "database/algocredito_upgrade_160_customer_accounts_foundation.sql",
+    "database/algocredito_upgrade_161_customer_accounts_security.sql",
+    "database/algocredito_upgrade_162_customer_accounts_ledger.sql",
+    "database/algocredito_upgrade_163_customer_accounts_deposits.sql",
+    "database/algocredito_upgrade_164_customer_accounts_withdrawals.sql",
+    "database/algocredito_upgrade_165_customer_accounts_integrity.sql",
+    "database/algocredito_upgrade_166_customer_accounts_provenance_completion.sql",
+    "database/algocredito_upgrade_167_customer_accounts_restore_contract.sql",
+    "database/algocredito_upgrade_168_customer_accounts_statements.sql",
+    "database/algocredito_upgrade_169_customer_accounts_transfers.sql",
+    "database/algocredito_upgrade_170_customer_accounts_loan_payments.sql",
+    "database/algocredito_upgrade_171_customer_accounts_autodebit.sql",
+    "database/algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql",
+    "database/algocredito_upgrade_173_customer_accounts_savings_interest.sql",
+    "database/algocredito_upgrade_174_account_type_owner_declarations.sql",
+    "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql",
+    "database/algocredito_upgrade_176_account_operating_institution.sql",
+    "database/algocredito_upgrade_177_single_financial_operator.sql",
+    "database/algocredito_upgrade_178_platform_admin_console.sql",
+    "database/algocredito_upgrade_179_independent_admin_database.sql",
+    "database/algocredito_verify_026_credit_operations.sql",
+    "database/algocredito_verify_027_notifications_reports.sql",
+    "database/algocredito_verify_029_rejected_client_lifecycle.sql",
+    "database/algocredito_verify_030_notification_preferences.sql",
+    "database/algocredito_verify_033_portfolio_aging.sql",
+    "database/algocredito_verify_034_portfolio_segmentation_assignments.sql",
+    "database/algocredito_verify_035_monthly_collection_goals.sql",
+    "database/algocredito_verify_036_weighted_portfolio_interest_rate.sql",
+    "database/algocredito_verify_037_collection_goal_attribution.sql",
+    "database/algocredito_verify_038_strict_monthly_goals.sql",
+    "database/algocredito_verify_039_geolocation.sql",
+    "database/algocredito_verify_040_named_geolocation_records.sql",
+    "database/algocredito_verify_041_branches.sql",
+    "database/algocredito_verify_042_branch_scope_defaults.sql",
+    "database/algocredito_verify_043_branch_request_rls.sql",
+    "database/algocredito_verify_044_default_branch_for_new_tenants_and_users.sql",
+    "database/algocredito_verify_045_branch_audit_scope.sql",
+    "database/algocredito_verify_046_branch_audit_rls.sql",
+    "database/algocredito_verify_047_default_assignment_branch_audit.sql",
+    "database/algocredito_verify_049_cash_reconciliation.sql",
+    "database/algocredito_verify_050_cash_evidence_files.sql",
+    "database/algocredito_verify_051_owner_direct_cash_closure.sql",
+    "database/algocredito_verify_052_cash_cashier_assignments.sql",
+    "database/algocredito_verify_053_branch_vault_and_custody.sql",
+    "database/algocredito_verify_054_fund_deliveries_and_denominations.sql",
+    "database/algocredito_verify_055_cashier_operational_profile.sql",
+    "database/algocredito_verify_056_operational_type_separation.sql",
+    "database/algocredito_verify_057_cash_operational_limits.sql",
+    "database/algocredito_verify_058_membership_multiple_roles.sql",
+    "database/algocredito_verify_059_branch_currency.sql",
+    "database/algocredito_verify_060_cash_transfers.sql",
+    "database/algocredito_verify_061_cash_surprise_audits.sql",
+    "database/algocredito_verify_062_cash_difference_workflow.sql",
+    "database/algocredito_verify_063_accounting_integration.sql",
+    "database/algocredito_verify_064_dominican_production_readiness.sql",
+    "database/algocredito_verify_065_collection_branch_scope_fix.sql",
+    "database/algocredito_verify_066_implicit_cash_position.sql",
+    "database/algocredito_verify_067_financial_reconciliation.sql",
+    "database/algocredito_verify_068_work_queue_and_jobs.sql",
+    "database/algocredito_verify_069_performance_indexes.sql",
+    "database/algocredito_verify_070_business_officer_and_portfolio_transfer.sql",
+    "database/algocredito_verify_071_internal_platform_api.sql",
+    "database/algocredito_verify_073_receipt_paper_size.sql",
+    "database/algocredito_verify_074_internal_platform_tenant_catalog.sql",
+    "database/algocredito_verify_075_notification_retention.sql",
+    "database/algocredito_verify_079_mobile_push.sql",
+    "database/algocredito_verify_080_listing_indexes.sql",
+    "database/algocredito_verify_081_reason_minimum_cash.sql",
+    "database/algocredito_verify_082_migration_checksums.sql",
+    "database/algocredito_verify_083_client_code.sql",
+    "database/algocredito_verify_084_employees_payroll.sql",
+    "database/algocredito_verify_085_mobile_saas_subscriptions.sql",
+    "database/algocredito_verify_086_dashboard_covering_indexes.sql",
+    "database/algocredito_verify_087_interest_rate_range_and_changes.sql",
+    "database/algocredito_verify_088_payroll_progressive_scales.sql",
+    "database/algocredito_verify_089_late_fee_collection.sql",
+    "database/algocredito_verify_090_operational_agenda.sql",
+    "database/algocredito_verify_091_document_signature_lifecycle.sql",
+    "database/algocredito_verify_092_geolocation_session_retention.sql",
+    "database/algocredito_verify_093_trial_plan_limits.sql",
+    "database/algocredito_verify_094_starter_plan_matches_trial.sql",
+    "database/algocredito_verify_095_reserved_username_algocredito.sql",
+    "database/algocredito_verify_096_plan_modules.sql",
+    "database/algocredito_verify_097_plan_pricing_and_quotas.sql",
+    "database/algocredito_verify_098_clients_approval_constraint_name.sql",
+    "database/algocredito_verify_099_plan_branch_limit.sql",
+    "database/algocredito_verify_100_trial_plan.sql",
+    "database/algocredito_verify_101_billing_payment_methods.sql",
+    "database/algocredito_verify_102_card_registration_sessions.sql",
+    "database/algocredito_verify_103_card_verification_and_plan_lock.sql",
+    "database/algocredito_verify_104_audit_section_permissions.sql",
+    "database/algocredito_verify_105_subscription_owner_only.sql",
+    "database/algocredito_verify_106_algoback_billing_bridge.sql",
+    "database/algocredito_verify_107_algoback_catalog_entitlements.sql",
+    "database/algocredito_verify_108_algoback_subscription_lifecycle.sql",
+    "database/algocredito_verify_109_remove_legacy_web_billing.sql",
+    "database/algocredito_verify_110_definitive_plans.sql",
+    "database/algocredito_verify_111_algoback_annual_price.sql",
+    "database/algocredito_verify_112_remove_legacy_plans.sql",
+    "database/algocredito_verify_113_cash_ledger_immutability.sql",
+    "database/algocredito_verify_114_vault_denomination_inventory.sql",
+    "database/algocredito_verify_115_vault_business_day.sql",
+    "database/algocredito_verify_116_cash_loan_disbursement.sql",
+    "database/algocredito_verify_117_schema_lineage_convergence.sql",
+    "database/algocredito_verify_118_cash_custody_chain.sql",
+    "database/algocredito_verify_119_cash_custody_closed_terminal.sql",
+    "database/algocredito_verify_120_accounting_core.sql",
+    "database/algocredito_verify_121_accounting_business_events.sql",
+    "database/algocredito_verify_122_accounting_period_close.sql",
+    "database/algocredito_verify_123_tenant_password_session_policy.sql",
+    "database/algocredito_verify_124_accounting_audit_fixes.sql",
+    "database/algocredito_verify_125_cashier_assignment_lifecycle.sql",
+    "database/algocredito_verify_126_cashier_assignment_terminal.sql",
+    "database/algocredito_verify_127_accounting_source_integrity.sql",
+    "database/algocredito_verify_128_cash_transit_and_legacy.sql",
+    "database/algocredito_verify_129_legacy_and_leg_guards.sql",
+    "database/algocredito_verify_130_transfer_evidence_and_coverage.sql",
+    "database/algocredito_verify_131_physical_provenance_and_leg_integrity.sql",
+    "database/algocredito_verify_132_operational_function.sql",
+    "database/algocredito_verify_133_tenant_identity_declaration.sql",
+    "database/algocredito_verify_134_cash_sod.sql",
+    "database/algocredito_verify_135_rls_initplan_and_index_hygiene.sql",
+    "database/algocredito_verify_136_accounting_period_shared_lock.sql",
+    "database/algocredito_verify_137_algoback_annual_price_rounding.sql",
+    "database/algocredito_verify_138_accounting_chart_profile.sql",
+    "database/algocredito_verify_139_accounting_journal_periods.sql",
+    "database/algocredito_verify_140_loan_ledger_integration.sql",
+    "database/algocredito_verify_141_operational_accounting.sql",
+    "database/algocredito_verify_142_dominican_tax_layer.sql",
+    "database/algocredito_verify_143_financial_reporting.sql",
+    "database/algocredito_verify_144_accounting_close_adoption.sql",
+    "database/algocredito_verify_145_internal_full_plan.sql",
+    "database/algocredito_verify_146_passkeys.sql",
+    "database/algocredito_verify_147_audit_append_only.sql",
+    "database/algocredito_verify_148_sod_controls.sql",
+    "database/algocredito_verify_149_operational_day_serialization.sql",
+    "database/algocredito_verify_150_notification_outbox_detach.sql",
+    "database/algocredito_verify_151_notification_prune_push_safe.sql",
+    "database/algocredito_verify_152_operational_closing_rounds.sql",
+    "database/algocredito_verify_153_payroll_bonus_tax_bases.sql",
+    "database/algocredito_verify_154_cloud_onboarding.sql",
+    "database/algocredito_verify_155_commercial_numbering.sql",
+    "database/algocredito_verify_156_commercial_sequence_start.sql",
+    "database/algocredito_verify_157_contract_numbering.sql",
+    "database/algocredito_verify_158_cashier_identity_global_cash_sequences.sql",
+    "database/algocredito_verify_159_cash_operation_identifier_guards.sql",
+    "database/algocredito_verify_160_customer_accounts_foundation.sql",
+    "database/algocredito_verify_161_customer_accounts_security.sql",
+    "database/algocredito_verify_162_customer_accounts_ledger.sql",
+    "database/algocredito_verify_163_customer_accounts_deposits.sql",
+    "database/algocredito_verify_164_customer_accounts_withdrawals.sql",
+    "database/algocredito_verify_165_customer_accounts_integrity.sql",
+    "database/algocredito_verify_166_customer_accounts_provenance_completion.sql",
+    "database/algocredito_verify_167_customer_accounts_restore_contract.sql",
+    "database/algocredito_verify_168_customer_accounts_statements.sql",
+    "database/algocredito_verify_169_customer_accounts_transfers.sql",
+    "database/algocredito_verify_170_customer_accounts_loan_payments.sql",
+    "database/algocredito_verify_171_customer_accounts_autodebit.sql",
+    "database/algocredito_verify_172_customer_accounts_autodebit_alerts.sql",
+    "database/algocredito_verify_173_customer_accounts_savings_interest.sql",
+    "database/algocredito_verify_174_account_type_owner_declarations.sql",
+    "database/algocredito_verify_175_account_declaration_rls_initplan.sql",
+    "database/algocredito_verify_176_account_operating_institution.sql",
+    "database/algocredito_verify_177_single_financial_operator.sql",
+    "database/algocredito_verify_178_platform_admin_console.sql",
+    "database/algocredito_verify_179_independent_admin_database.sql",
+    "database/algocredito_verify_legacy_modes.json",
+    "database/archive/algocredito_full_before_20260809T222158Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260809T222218Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260809T222345Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260814T004416Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260814T004416Z.backup.version",
+    "database/archive/algocredito_full_before_20260814T014019Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260814T014019Z.backup.version",
+    "database/archive/algocredito_full_before_20260814T014436Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260814T014436Z.backup.version",
+    "database/archive/algocredito_full_before_20260825T100721Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260825T100721Z.backup.version",
+    "database/archive/algocredito_full_before_20260825T163919Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260825T163919Z.backup.version",
+    "database/archive/algocredito_full_before_20260825T172932Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260825T172932Z.backup.version",
+    "database/archive/algocredito_full_before_20260825T200003Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260825T200003Z.backup.version",
+    "database/archive/algocredito_full_before_20260826T234806Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260826T234806Z.backup.version",
+    "database/archive/algocredito_full_before_20260904T042015Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260904T042015Z.backup.version",
+    "database/archive/algocredito_full_before_20260904T042932Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260904T042932Z.backup.version",
+    "database/archive/algocredito_full_before_20260908T055350Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260908T055350Z.backup.version",
+    "database/archive/algocredito_full_before_20260908T084549Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260908T084549Z.backup.version",
+    "database/archive/algocredito_full_before_20260909T183730Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260909T183730Z.backup.version",
+    "database/archive/algocredito_full_before_20260911T095140Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260911T095140Z.backup.version",
+    "database/archive/algocredito_full_before_20260911T095357Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260911T095357Z.backup.version",
+    "database/archive/algocredito_full_before_20260911T120333Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260911T120333Z.backup.version",
+    "database/archive/algocredito_full_before_20260911T131513Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260911T131513Z.backup.version",
+    "database/archive/algocredito_full_before_20260911T161611Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260911T161611Z.backup.version",
+    "database/archive/algocredito_full_before_20260912T162026Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260912T162026Z.backup.version",
+    "database/archive/algocredito_full_before_20260912T202755Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260912T202755Z.backup.version",
+    "database/archive/algocredito_full_before_20260912T223722Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260912T223722Z.backup.version",
+    "database/archive/algocredito_full_before_20260915T040314Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260915T040314Z.backup.version",
+    "database/archive/algocredito_full_before_20260915T221940Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260915T221940Z.backup.version",
+    "database/archive/algocredito_full_before_20260915T223155Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260915T223155Z.backup.version",
+    "database/archive/algocredito_full_before_20260920T052722Z.backup.sha256",
+    "database/archive/algocredito_full_before_20260920T052722Z.backup.version",
+    "database/migrate-local.sh",
+    "database/ops/bloat-and-vacuum.sql",
+    "database/ops/blocking.sql",
+    "database/ops/health.sql",
+    "database/ops/index-usage.sql",
+    "database/ops/slow-queries.sql",
+    "database/perf/README.md",
+    "database/perf/bench-after.json",
+    "database/perf/bench-before.json",
+    "database/perf/http-after.json",
+    "database/perf/http-before.json",
+    "database/restore-test-database.sh",
+    "database/test_branches.sql",
+    "database/test_cash_reconciliation.sql",
+    "database/test_collection_goals.sql",
+    "database/test_financial_integrity.sql",
+    "database/test_portfolio_weighted_rate.sql"
+  ],
+  "persistentDatabaseAccess": "NOT EXECUTED",
+  "financialCalculationsChanged": false,
+  "financialDataReassignedOrRecalculated": false,
+  "frontendSourceChangedThisTask": false,
+  "gitIndexChanged": false,
+  "packages": {
+    "adminCandidate": {
+      "releaseId": "1.4.7-admin-4f6df678ea2a",
+      "gitDirty": true,
+      "productionEligible": false
+    },
+    "publicBackendComponent": {
+      "releaseId": "1.4.7-c82144a4610b050a",
+      "gitDirty": true,
+      "productionEligible": false
+    },
+    "dependencyManifestsIdentical": true,
+    "effectiveRuntimeProof": [
+      {
+        "name": "public",
+        "zod": "4.6.7",
+        "oversizedCollectionRejected": true,
+        "issueCount": 1
+      },
+      {
+        "name": "admin",
+        "zod": "4.6.7",
+        "oversizedCollectionRejected": true,
+        "issueCount": 1
+      }
+    ],
+    "definitivePublicAdminPair": "NOT GENERATED: no clean commit authorized; must regenerate and run official verifier",
+    "existingPublic175Package": "Untouched; incompatible with Admin179 requirement, do not use"
+  },
+  "knownNonFinancialIssue": {
+    "location": "frontend/e2e/access.e2e.ts:118",
+    "expected": "CARTERA heading",
+    "actual": "CLIENTES Y CUENTAS and CRÉDITOS headings already in original working tree",
+    "reproducedBeforeUpgrade": true,
+    "action": "Documented; no unrelated navigation or assertion change authorized in this exclusive task"
+  },
+  "notExecuted": [
+    "Production access or schema discovery",
+    "Persistent PostgreSQL/role/.env modifications",
+    "Economic/commercial rule or historical document changes",
+    "Migration modifications",
+    "VPN/TLS/firewall production changes",
+    "Commit/staging/push/tag/deploy",
+    "Definitive clean-commit production packages",
+    "Real production backup restore; none supplied"
+  ],
+  "evidence": {
+    "zod-red-tests.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-red-tests.log",
+      "sha256": "fe9da0ce99abd64b74121590a929b57e19217596e608a9bd91e2605dd65bdf98"
+    },
+    "zod-baseline-tests.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-baseline-tests.log",
+      "sha256": "21f8664306206af31a1790889dddff5ee6ef8e7aa517014f87e63f096c5b99ff"
+    },
+    "zod-navigation-baseline.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-navigation-baseline.log",
+      "sha256": "b759af1edd467da9ee972d9174f255e76f6cc09d7713f64ed3db01889f33e2fd"
+    },
+    "zod-frontend-audit.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-frontend-audit.json",
+      "sha256": "3c50226f92f9723e1ad44e16db7fbcc34598476ef896d58c508b4c3f46fd3225"
+    },
+    "zod-frontend.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-frontend.log",
+      "sha256": "ea5023c2f76fcde697163eab02cb240c9544cf031859b4e6c1a4eb6397014378"
+    },
+    "REFERENCE.txt": {
+      "path": "artifacts/zod-release-2026-10-30/REFERENCE.txt",
+      "sha256": "b9b6e62548995d35d27fbeb5e4cd8fec9bd9666a40574ec94b51b9ca9da5ded6"
+    },
+    "zod-public-backend-package-final.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-public-backend-package-final.log",
+      "sha256": "b4e83075b117e9ab31b8bfeb05347166a8fc516f7ae6a6106298ce2de6ecdb64"
+    },
+    "zod-deploy.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-deploy.log",
+      "sha256": "f495b2b95563b72d49a8131907ae8f7682ce7714205256d8c5bb9b7b2505337c"
+    },
+    "zod-public-package-guard.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-public-package-guard.log",
+      "sha256": "1f0f868f80baa421547ff9e7e3f65395579d13800a1877a941285686a738acc8"
+    },
+    "zod-package-runtime-proof.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-package-runtime-proof.json",
+      "sha256": "1f7ac23151b8407f2b452716683acc5163ee83bcc5e2a9b1cf699e2919aae35c"
+    },
+    "zod-admin-package-final.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-admin-package-final.log",
+      "sha256": "4a7a8f43d0db0ac6aa521a87e4dd03f57c1ad0326653d97839c52f6017fba6ac"
+    },
+    "reference-zod3-sources.tar.gz": {
+      "path": "artifacts/zod-release-2026-10-30/reference-zod3-sources.tar.gz",
+      "sha256": "f772a8fe99c20bacbcf79a5b692814cdcee1f7b8230de276eba8538f1353b4fd"
+    },
+    "zod-deployment-contract.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-deployment-contract.log",
+      "sha256": "0961528e8efb2ed2a9ab4e184d50e16515c28938edc1349bc6f885f29b49533d"
+    },
+    "zod-package-metadata-proof.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-package-metadata-proof.json",
+      "sha256": "f5724bb364eef19c8641b5d6534cb572fe143c89f8623d121d1cc144627740d9"
+    },
+    "zod-equivalence-final.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-equivalence-final.log",
+      "sha256": "3ac7a1816557d49c358c1b968db13d2fccafe06efaf780f98cd7d6044e372404"
+    },
+    "zod-build-final.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-build-final.log",
+      "sha256": "71e8e5f6db02b7fcf5bddd022b6a551a1ed52ecaab5979b5e99de2414364f403"
+    },
+    "zod-postgres.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-postgres.log",
+      "sha256": "54c705cf22af59bb256262f6c55f030f1c3d36fd5c8d351cb4edf16a1559dbfd"
+    },
+    "zod-admin.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-admin.log",
+      "sha256": "f54f2383ee8695f7cf741e1c34ae01fd88750e0ecf74248f1c2c4a68c2d9b5eb"
+    },
+    "zod-accounts-chromium.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-accounts-chromium.log",
+      "sha256": "899e2fbe47daf75630f0ef087cb304a57b8226b192b597c535108a5cc54fc7fd"
+    },
+    "zod-public-component-verify.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-public-component-verify.log",
+      "sha256": "9a25a83955f8e1e6d7f5562b74ca3cd9c39bf3e271ea7ec90be008b1f6b4b78a"
+    },
+    "zod-release-pair.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-release-pair.log",
+      "sha256": "7d59a8fbca92ef540f42b6883247c3844892d23f501b6cf2621d0e535813fb81"
+    },
+    "zod-admin-package-audit.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-admin-package-audit.json",
+      "sha256": "92975430cf9540e2b1a5264540cfef1a64805ee9f01b749fe10f3ae5d0f88172"
+    },
+    "zod-backend-audit.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-backend-audit.json",
+      "sha256": "92975430cf9540e2b1a5264540cfef1a64805ee9f01b749fe10f3ae5d0f88172"
+    },
+    "zod-postgres-equivalence.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-postgres-equivalence.log",
+      "sha256": "1ef1316714de018b306b9c275c6353f8d33b5f699d23ac4b8d9930bc559355be"
+    },
+    "zod-backend-final.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-backend-final.log",
+      "sha256": "4bc3302045e255b27e3d4c22ef6f8e08cf2222403ecb672d287f445637884a68"
+    },
+    "zod-loans-webkit.log": {
+      "path": "artifacts/zod-release-2026-10-30/zod-loans-webkit.log",
+      "sha256": "c5bf2b737f771b98537a8632aff9807c22ea59e1bb4a84475fb8dce1878f0855"
+    },
+    "zod-public-package-audit.json": {
+      "path": "artifacts/zod-release-2026-10-30/zod-public-package-audit.json",
+      "sha256": "92975430cf9540e2b1a5264540cfef1a64805ee9f01b749fe10f3ae5d0f88172"
+    },
+    "public-components/algocredito-backend-1.4.7-c82144a4610b050a.tar.gz": {
+      "path": "artifacts/zod-release-2026-10-30/public-components/algocredito-backend-1.4.7-c82144a4610b050a.tar.gz",
+      "sha256": "d873dff7f58ae923d69ad68d9138f24351df08a4592ebe24b2f55b53fce67ace"
+    },
+    "public-components/algocredito-backend-1.4.7-c82144a4610b050a.tar.gz.sha256": {
+      "path": "artifacts/zod-release-2026-10-30/public-components/algocredito-backend-1.4.7-c82144a4610b050a.tar.gz.sha256",
+      "sha256": "4dfcd5438b728c2629a6168c50711ec4ce99094381e12103574a4f21d90c6608"
+    },
+    "equivalence/capture.json": {
+      "path": "artifacts/zod-release-2026-10-30/equivalence/capture.json",
+      "sha256": "25f20b74296dd81a993af5ef79acddedb923c9d894f046465f50455fd6566af2"
+    },
+    "equivalence/inventory.json": {
+      "path": "artifacts/zod-release-2026-10-30/equivalence/inventory.json",
+      "sha256": "8fb0276697b3645c5b63dae5ad474050d318da7d41d4d11ac440ffd457a3e0b6"
+    },
+    "equivalence/zod3-contract-fixtures.json": {
+      "path": "artifacts/zod-release-2026-10-30/equivalence/zod3-contract-fixtures.json",
+      "sha256": "e908d678342d503be98eafdcd3965b02be36edeb437cf96a4a7bbc52fd334653"
+    },
+    "equivalence/compare.json": {
+      "path": "artifacts/zod-release-2026-10-30/equivalence/compare.json",
+      "sha256": "6880d2d2500242249c105a296b9bb9c2672cabc9dab24362b41f1c42cf15777f"
+    },
+    "packages/algocredito-admin-1.4.7-admin-4f6df678ea2a.tar.gz.sha256": {
+      "path": "artifacts/zod-release-2026-10-30/packages/algocredito-admin-1.4.7-admin-4f6df678ea2a.tar.gz.sha256",
+      "sha256": "e0ce55d1f264f0df4ba96ece0928d8b2eab2b2e5cd20b541c603e54b383c1787"
+    },
+    "packages/algocredito-admin-1.4.7-admin-4f6df678ea2a.tar.gz": {
+      "path": "artifacts/zod-release-2026-10-30/packages/algocredito-admin-1.4.7-admin-4f6df678ea2a.tar.gz",
+      "sha256": "6b65416e0aa065217a6eb179e4674e354edaea15a1da12017c2524c7714684ee"
+    }
+  },
+  "selfHash": "Intentionally omitted for this JSON to avoid recursion; other proposed files and evidence have hashes."
+}

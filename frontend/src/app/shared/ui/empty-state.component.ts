@@ -37,7 +37,8 @@ import { IconComponent } from './icon.component';
     [data-tone="NEUTRAL"] .empty-icon { background: var(--bg-neutral-subtle); color: var(--text-neutral-strong); }
     [data-tone="ATTENTION"] .empty-icon { background: var(--bg-warning-subtle); color: var(--text-warning-muted); }
     .empty-actions:empty { display: none; }
-    .empty-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    :host { display: block; min-width: 0; }
+    .empty-actions { display: flex; justify-content: center; align-items: center; gap: .75rem; flex-wrap: wrap; max-width: 100%; }
     .empty-note {
       margin-top: .55rem;
       max-width: 44ch;

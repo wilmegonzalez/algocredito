@@ -2,6 +2,7 @@
 # Real historical baselines -> current migrate.sh, separate nonowner runtime.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DATABASE_DIR="${APP_TEST_DATABASE_DIR:-$ROOT/database}"
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 for tool in initdb pg_ctl createdb dropdb psql pg_restore pg_dump sha256sum python3; do
  command -v "$tool" >/dev/null || { echo "BLOCKED: missing $tool"; exit 69; }
@@ -22,8 +23,8 @@ initdb -D "$WORK/pg" --auth=trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$WORK/pg" -o "-F -p $PORT -h 127.0.0.1 -k $WORK" -l "$WORK/pg.log" -w start >/dev/null
 ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/postgres"
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE compat_migrator LOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE compat_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
-CURRENT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$ROOT/database/algocredito_baseline.json")"
-mapfile -t SOURCES < <(python3 -c 'import json,sys;print(*json.load(open(sys.argv[1]))["validationCandidates"],sep="\n")' "$ROOT/database/algocredito_baseline_compatibility.json")
+CURRENT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$DATABASE_DIR/algocredito_baseline.json")"
+SOURCES=(); while IFS= read -r version; do SOURCES+=("$version"); done < <(python3 -c 'import json,sys;print(*json.load(open(sys.argv[1]))["validationCandidates"],sep="\n")' "$DATABASE_DIR/algocredito_baseline_compatibility.json")
 OUTPUT="${BASELINE_COMPATIBILITY_EVIDENCE:-$WORK/results.json}"
 printf '[]\n' > "$OUTPUT"
 record() { python3 - "$OUTPUT" "$1" "$CURRENT" "$2" <<'PY'
@@ -39,14 +40,14 @@ run() { psql "$URL" -Xq -v ON_ERROR_STOP=1 "$@"; }
 migrate() {
  printf 'MIGRATION_DATABASE_URL=%s\n' "$URL" > "$WORK/migration.env"
  printf 'DATABASE_URL=postgresql://compat_runtime@127.0.0.1:%s/%s\nAPP_DB_ROLE=compat_runtime\n' "$PORT" "${URL##*/}" > "$WORK/app.env"
- env PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" bash "$ROOT/deployment/scripts/migrate.sh" --maintenance-window "${ACTIVE_DATABASE_DIR:-$ROOT/database}" > "$WORK/migrate.log" 2>&1
+ env PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" bash "$ROOT/deployment/scripts/migrate.sh" --maintenance-window "${ACTIVE_DATABASE_DIR:-$DATABASE_DIR}" > "$WORK/migrate.log" 2>&1
 }
 for v in "${SOURCES[@]}"; do
  artifact="$(printf 'algocredito_baseline_v%03d.backup' "$v")"
- app_baseline_artifact_verified "$ROOT/database" "$artifact" || { echo "FAIL: baseline $v integrity"; exit 1; }
+ app_baseline_artifact_verified "$DATABASE_DIR" "$artifact" || { echo "FAIL: baseline $v integrity"; exit 1; }
  create "compat_$v"
- pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$ROOT/database/$artifact"
- expected="$(python3 - "$ROOT/database/algocredito_baseline_fingerprints.json" "$v" <<'PY'
+ pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$DATABASE_DIR/$artifact"
+ expected="$(python3 - "$DATABASE_DIR/algocredito_baseline_fingerprints.json" "$v" <<'PY'
 import json,sys
 print(json.load(open(sys.argv[1]))['baselines'][sys.argv[2]]['dataSha256'])
 PY
@@ -97,15 +98,15 @@ SQL
 done
 
 # A published original without a tested route is not the same as a supported upgrade.
-BLOCKED_SOURCE="$(python3 - "$ROOT/database/algocredito_baseline_compatibility.json" <<'PY'
+BLOCKED_SOURCE="$(python3 - "$DATABASE_DIR/algocredito_baseline_compatibility.json" <<'PY'
 import json,sys
 p=json.load(open(sys.argv[1])); floor=min(p['validationCandidates']); print(max(int(v) for v in p['baselines'] if int(v)<floor))
 PY
 )"
 create blocked_origin
 artifact="$(printf 'algocredito_baseline_v%03d.backup' "$BLOCKED_SOURCE")"
-app_baseline_artifact_verified "$ROOT/database" "$artifact"
-pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$ROOT/database/$artifact"
+app_baseline_artifact_verified "$DATABASE_DIR" "$artifact"
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$DATABASE_DIR/$artifact"
 before="$(run -Atc 'SELECT max(version) FROM schema_migrations')"
 if migrate; then echo "RED: accepted NOT VERIFIED original $BLOCKED_SOURCE -> $CURRENT"; exit 1; fi
 grep -q 'baseline ledger fingerprint' "$WORK/migrate.log" || { tail -12 "$WORK/migrate.log"; exit 1; }
@@ -113,7 +114,7 @@ grep -q 'baseline ledger fingerprint' "$WORK/migrate.log" || { tail -12 "$WORK/m
 echo 'PASS: original without canonical ledger identity rejected before writes'
 # Isolate the route decision using the already verified original schema hash.
 # This changes only the disposable fixture ledger, never the original archive.
-source_fingerprint="$(python3 - "$ROOT/database/algocredito_baseline_fingerprints.json" "$BLOCKED_SOURCE" <<'PY'
+source_fingerprint="$(python3 - "$DATABASE_DIR/algocredito_baseline_fingerprints.json" "$BLOCKED_SOURCE" <<'PY'
 import json,sys
 print(json.load(open(sys.argv[1]))['baselines'][sys.argv[2]]['schemaSha256'])
 PY
@@ -126,7 +127,7 @@ grep -q 'NOT VERIFIED/BLOCKED' "$WORK/migrate.log" || { tail -12 "$WORK/migrate.
 createdb -h 127.0.0.1 -p "$PORT" -O compat_migrator negatives
 URL="postgresql://compat_migrator@127.0.0.1:$PORT/negatives"
 GOOD="$(printf 'algocredito_baseline_v%03d.backup' "${SOURCES[0]}")"
-pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$ROOT/database/$GOOD"
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$URL" "$DATABASE_DIR/$GOOD"
 run -c "UPDATE schema_migrations SET checksum=repeat('0',64)" >/dev/null
 if migrate; then echo 'FAIL: wrong historical ledger fingerprint accepted'; exit 1; fi
 grep -q 'baseline ledger fingerprint' "$WORK/migrate.log" || { tail -12 "$WORK/migrate.log"; exit 1; }
@@ -147,23 +148,23 @@ rejected_without_writes() {
  echo "PASS: $expected rejected; complete data/schema snapshot unchanged"
 }
 mkdir "$WORK/copied"
-for file in "$ROOT/database"/*.sql "$ROOT/database"/*.json; do cp "$file" "$WORK/copied/"; done
-CURRENT_ARTIFACT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["artifact"])' "$ROOT/database/algocredito_baseline.json")"
+for file in "$DATABASE_DIR"/*.sql "$DATABASE_DIR"/*.json; do cp "$file" "$WORK/copied/"; done
+CURRENT_ARTIFACT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["artifact"])' "$DATABASE_DIR/algocredito_baseline.json")"
 ACTIVE_DATABASE_DIR="$WORK/copied"
 rejected_without_writes 'Falta el artefacto'
-cp "$ROOT/database/$CURRENT_ARTIFACT" "$WORK/copied/"
+cp "$DATABASE_DIR/$CURRENT_ARTIFACT" "$WORK/copied/"
 printf 'changed byte' >> "$WORK/copied/$CURRENT_ARTIFACT"
 rejected_without_writes 'Checksum inválido'
-cp "$ROOT/database/$CURRENT_ARTIFACT" "$WORK/copied/"
+cp "$DATABASE_DIR/$CURRENT_ARTIFACT" "$WORK/copied/"
 rm "$WORK/copied/algocredito_baseline_compatibility.json"
 rejected_without_writes 'BASELINE COMPATIBILITY: BLOCKED'
-cp "$ROOT/database/algocredito_baseline_compatibility.json" "$WORK/copied/"
+cp "$DATABASE_DIR/algocredito_baseline_compatibility.json" "$WORK/copied/"
 python3 - "$WORK/copied/algocredito_baseline.json" <<'PY'
 import json,sys
 p=sys.argv[1];d=json.load(open(p));d['dataSha256']='0'*64;json.dump(d,open(p,'w'))
 PY
 rejected_without_writes 'target dataSha256'
-cp "$ROOT/database/algocredito_baseline.json" "$WORK/copied/"
+cp "$DATABASE_DIR/algocredito_baseline.json" "$WORK/copied/"
 unset ACTIVE_DATABASE_DIR
 run -c "UPDATE schema_migrations SET version=$((CURRENT+1)),name='baseline_v$(printf '%03d' "$((CURRENT+1))")'" >/dev/null
 rejected_without_writes 'incompatible source/target'

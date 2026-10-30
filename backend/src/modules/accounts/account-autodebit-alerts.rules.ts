@@ -107,17 +107,17 @@ export const ALERT_TITLES: Readonly<Record<AlertKind, string>> = {
 export const alertListSchema = z.object({
   view: z.enum(['PENDING', 'FAILED', 'EXHAUSTED', 'TECHNICAL', 'OVERDUE', 'ATTENDED', 'ALL']).default('PENDING'),
   priority: z.enum(ALERT_PRIORITIES).optional(),
-  loanId: z.string().uuid().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  loanId: z.string().guid('Invalid uuid').optional(),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
 
 export const alertAcknowledgeSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   note: z.string().trim().max(1000).nullable().default(null).transform(value => value ? value : null)
 }).strict();
 export const alertResolveSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   note: z.string().trim().min(3, 'Indica qué se hizo, con al menos 3 caracteres.').max(1000)
 }).strict();
 

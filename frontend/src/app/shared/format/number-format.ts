@@ -58,6 +58,11 @@ export function currencySymbol(currency: string | null | undefined): string {
  * `9.025,83` y cambiaría el significado del número a ojos de quien lo lee.
  * La convención la fija el producto, no el equipo de quien mira la pantalla.
  */
+// Only immutable presentation options are retained, never values, balances or
+// identity. Bound the cache even when callers supply many custom precisions.
+const formatters = new Map<string, Intl.NumberFormat>();
+const MAX_FORMATTERS = 16;
+
 function group(
   value: number,
   minimumFractionDigits: number,
@@ -65,10 +70,14 @@ function group(
 ): string {
   const numero = Number(value);
   const seguro = Number.isFinite(numero) ? numero : 0;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits,
-    maximumFractionDigits
-  }).format(seguro);
+  const key = `${minimumFractionDigits}:${maximumFractionDigits}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', { minimumFractionDigits, maximumFractionDigits });
+    if (formatters.size >= MAX_FORMATTERS) formatters.delete(formatters.keys().next().value!);
+    formatters.set(key, formatter);
+  }
+  return formatter.format(seguro);
 }
 
 /**

@@ -15,48 +15,48 @@ export const WITHDRAWAL_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 
 export type WithdrawalStatus = typeof WITHDRAWAL_STATUSES[number];
 
 const lines = z.array(z.object({
-  denominationId: z.string().uuid(),
-  quantity: z.number().int().min(1).max(100000)
+  denominationId: z.string().guid('Invalid uuid'),
+  quantity: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100000)
 }).strict()).max(40);
 
 const reason = z.string().trim().min(3, 'Indica un motivo de al menos 3 caracteres.').max(1000);
 
 /** Solicitar (o, sin aprobación, entregar directamente) un retiro. */
 export const withdrawalCreateSchema = z.object({
-  holderClientId: z.string().uuid(),
+  holderClientId: z.string().guid('Invalid uuid'),
   amount: amountText,
   /** Para el retiro directo: caja propia y billetes entregados. */
-  cashSessionId: z.string().uuid().nullable().default(null),
+  cashSessionId: z.string().guid('Invalid uuid').nullable().default(null),
   deliveredLines: lines.default([]),
   description: z.string().trim().max(300).nullable().default(null)
     .transform(value => value ? value : null),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type WithdrawalCreate = z.infer<typeof withdrawalCreateSchema>;
 
 export const withdrawalDecisionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).nullable().default(null).transform(value => value ? value : null)
 }).strict();
 
 export const withdrawalRejectSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason
 }).strict();
 
 /** Entrega del efectivo de una solicitud aprobada. */
 export const withdrawalExecuteSchema = z.object({
-  version: z.number().int().min(1),
-  cashSessionId: z.string().uuid().nullable().default(null),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
+  cashSessionId: z.string().guid('Invalid uuid').nullable().default(null),
   deliveredLines: lines.min(1, 'Indica las denominaciones entregadas.'),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type WithdrawalExecute = z.infer<typeof withdrawalExecuteSchema>;
 
 export const withdrawalListSchema = z.object({
   status: z.enum(WITHDRAWAL_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 });
 
 const sortedLines = (items: WithdrawalCreate['deliveredLines']) =>

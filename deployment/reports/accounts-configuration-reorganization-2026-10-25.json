@@ -1,0 +1,107 @@
+{
+  "date": "2026-10-25",
+  "scope": "accounts administrative navigation and enablement UX",
+  "productVersion": "1.4.7",
+  "gitHead": "6e6f0631cd81b471ac7809ac8a8121ab6ca27255",
+  "persistentDatabase": "READ ONLY identity/schema check; no migration or test writes",
+  "readiness": {
+    "status": "ready",
+    "version": "1.4.7",
+    "schemaVersion": 175,
+    "expectedSchemaVersion": 175,
+    "checks": {
+      "database": "ok",
+      "schema": "ok",
+      "scanner": "ok"
+    }
+  },
+  "tests": {
+    "postgres_complete": {
+      "pass": 1380,
+      "fail": 0,
+      "skip": 0,
+      "log": "postgres.log",
+      "sha256": "0213280ab2e4fbaf34fb36180a54f895b62b434ce3fc52d7a7d857da6aafd29e"
+    },
+    "backend_focused_permissions_rules_architecture": {
+      "pass": 30,
+      "fail": 0,
+      "skip": 0,
+      "log": "backend-green.log",
+      "sha256": "ad1038141363d1a53d84a1866eb74774e81ae0c5435d449ae01dcb87b5625a9c"
+    },
+    "frontend_verify_full": {
+      "pass": 1498,
+      "fail": 0,
+      "skip": 0,
+      "log": "frontend-complete.log",
+      "sha256": "3e24a0ee676cad10828e4ff02b77ffa60af18da4b6f544b8cce5ac0db4316490"
+    },
+    "configuration_chromium": {
+      "pass": 6,
+      "fail": 0,
+      "skip": 0,
+      "log": "chromium-closed.log",
+      "sha256": "4efe1675f50eda3e98c31ffd141c3399a1c7244ab5212963078fb10c0e57f6d4"
+    },
+    "configuration_webkit": {
+      "pass": 2,
+      "fail": 0,
+      "skip": 0,
+      "log": "webkit-guards.log",
+      "sha256": "19ba7a5aa596b6d91e814998b4c250c8eaefe9a3ccccefbe3e44c6a9ab3c0638"
+    },
+    "opening_chromium": {
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "log": "opening-chromium.log",
+      "sha256": "af95d1082b1bdc7a3456d6b751e30e4c6a61d1f18844cb97b0467cec7be3c32c"
+    },
+    "opening_webkit": {
+      "pass": 1,
+      "fail": 0,
+      "skip": 0,
+      "log": "opening-webkit.log",
+      "sha256": "c4cf3dc47e829764b2de39854b984f949f2c630df97a3e8b4682d213cfa7f4b2"
+    },
+    "financial_ui_chromium": {
+      "pass": 2,
+      "fail": 0,
+      "skip": 0,
+      "log": "integration-chromium.log",
+      "sha256": "8e1742fefed9f84f9454103056f1426ef821064c9f8328589f6e4c8cba143f4f"
+    },
+    "financial_ui_webkit": {
+      "pass": 1,
+      "fail": 0,
+      "skip": 0,
+      "log": "integration-webkit.log",
+      "sha256": "ba2ecada3fd0e0f28adbb6b5452fdb4947f89e1f9eef74ff75d0323d5cbc65a5"
+    },
+    "accounts_lifecycle_webkit": {
+      "pass": 1,
+      "fail": 0,
+      "skip": 0,
+      "log": "accounts-webkit.log",
+      "sha256": "529f3ed7976286e2bb8e1bd9aad0a2fd96c1bb664b3a6f9b1b1772e8fcb11e77"
+    }
+  },
+  "backendCompilation": "PASS; output under /tmp, existing API not restarted",
+  "migrations": "NONE; schema 175, zero pending",
+  "redGreen": "2 new UI assertions failed before implementation; final suite GREEN. Intermediate UI fixture/unique-icon expectations corrected. WebKit capture wait and theme timing fixed without reducing functional assertions.",
+  "notRun": [
+    "backend full unit suite (30 focused plus full PostgreSQL instead)",
+    "new upgrade/install/backup/restore (no schema change)",
+    "capacity benchmark",
+    "production validation"
+  ],
+  "knownWarnings": [
+    "existing my-integrity optional-chain build warning",
+    "existing subscription SCSS budget warning"
+  ],
+  "financialCoreChanged": false,
+  "persistentEnvironmentChanged": false,
+  "verdict": "GO local UX; no deployment or production certification",
+  "evidenceDirectory": "/tmp/algocredito-accounts-ux-20261025"
+}

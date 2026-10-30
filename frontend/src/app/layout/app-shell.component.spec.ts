@@ -408,6 +408,8 @@ describe('AppShellComponent', () => {
     // El centro operativo vigila trabajos y alertas: no atiende clientes.
     expect(groupOf('Centro operativo')).toBe('ADMINISTRACIÓN');
     expect(groupOf('Sucursales')).toBe('CONFIGURACIÓN');
+    expect(groupOf('Configuración de cuentas')).toBe('CONFIGURACIÓN');
+    expect(groupOf('Productos de préstamo')).toBe('CONFIGURACIÓN');
     // Ningún grupo repite icono: en una lista larga, dos entradas con el
     // mismo símbolo se confunden a simple vista.
     const icons = definitions.flatMap((group) => group.items.map((item) => item.icon));
@@ -706,4 +708,13 @@ describe('AppShellComponent', () => {
     fixture.componentInstance.toggleFavoriteScreen(new Event('click'), items[1]);
     expect(toggleFavorite).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'SCREEN', route: '/caja', label: 'Cajas' }));
   });
+  it('configuración de cuentas requiere consulta y algún permiso administrativo',()=>{
+    sessionValue={...shellSession,permissions:['accounts.view']};
+    const f=TestBed.createComponent(AppShellComponent);f.detectChanges();
+    const visible=()=>f.componentInstance.visibleNavGroups.flatMap(g=>g.items).some(i=>i.path==='/configuracion/cuentas');
+    expect(visible()).toBeFalse();
+    sessionValue={...shellSession,permissions:['accounts.view','accounts.autodebit.configure']};expect(visible()).toBeTrue();
+    sessionValue={...shellSession,permissions:['organization.manage']};expect(visible()).toBeFalse();
+  });
+
 });

@@ -17,8 +17,8 @@ import { z } from 'zod';
  * raro en la barra de direcciones no debería dejar la pantalla en un error.
  */
 export const paginationQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).catch(1),
-  limit: z.coerce.number().int().min(5).max(100).catch(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).catch(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(100).catch(25)
 });
 
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;

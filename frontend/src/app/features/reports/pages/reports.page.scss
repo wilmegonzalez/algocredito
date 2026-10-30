@@ -38,7 +38,7 @@
     .date-basis p { display:grid; grid-template-columns:minmax(150px,.4fr) 1fr; gap:12px; margin:0; padding:8px 0; border-top:1px solid var(--border); font-size:12px; }
     .date-basis p span { color:var(--text-neutral-muted); }
     .report-skeleton { height:420px; margin-top:13px; }
-    .empty { min-height:320px; display:grid; place-content:center; justify-items:center; gap:8px; text-align:center; }
+    .empty { min-height:320px; display:grid; place-content:center; justify-items:center; gap:12px; padding:28px 20px; text-align:center; }
     .empty p { margin:0; color:var(--text-neutral-muted); font-size:12px; }
     @media (max-width: 1024px) {
       .report-filters form { grid-template-columns:repeat(3,1fr); }

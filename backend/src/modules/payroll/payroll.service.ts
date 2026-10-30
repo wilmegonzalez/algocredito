@@ -751,7 +751,7 @@ export const getPayrollPeriodExport: RequestHandler = async (req, res, next) => 
       const organization = await client.query<{
         name: string; timezone: string;
       }>(
-        'SELECT name, timezone FROM organizations WHERE id = $1',
+        'SELECT name, timezone FROM financial_organizations_177 WHERE id = $1',
         [auth.tenantId]
       );
       return { detail, organization: organization.rows[0] };
@@ -913,7 +913,7 @@ export const getPayslip: RequestHandler = async (req, res, next) => {
           const result = await client.query<{
             name: string; timezone: string;
           }>(
-            'SELECT name, timezone FROM organizations WHERE id = $1',
+            'SELECT name, timezone FROM financial_organizations_177 WHERE id = $1',
             [auth.tenantId]
           );
           return result.rows[0] ?? { name: '', timezone: 'America/Santo_Domingo' };

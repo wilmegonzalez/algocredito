@@ -46,16 +46,16 @@ export const statementQuerySchema = z.object({
   type: z.string().regex(/^[A-Z][A-Z0-9_]{2,31}$/).optional(),
   direction: z.enum(MOVEMENT_DIRECTIONS).optional(),
   nature: z.enum(STATEMENT_NATURES).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(25)
 }).strict().superRefine((data, context) => { if (data.from && data.to) checkPeriod({ from: data.from, to: data.to }, context); });
 
 /** Emisión formal: siempre el período completo, sin filtros. */
-export const statementIssueSchema = z.object({ ...period, idempotencyKey: z.string().uuid() }).strict().superRefine(checkPeriod);
+export const statementIssueSchema = z.object({ ...period, idempotencyKey: z.string().guid('Invalid uuid') }).strict().superRefine(checkPeriod);
 
 export const statementListSchema = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).default(10)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(50).default(10)
 }).strict();
 
 export type MovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL'

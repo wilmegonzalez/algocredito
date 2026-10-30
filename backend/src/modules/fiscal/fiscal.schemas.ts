@@ -8,7 +8,7 @@ const rate = z.string().trim().regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => 
 const reason = reasonText(500);
 const documentType = z.enum(FISCAL_DOCUMENT_TYPE_CODES as [string, ...string[]]);
 const ncf = z.string().trim().toUpperCase().regex(/^(B[0-9]{10}|E[0-9]{12})$/);
-const fiscalYear = z.coerce.number().int().min(2000).max(2100);
+const fiscalYear = z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(2000).max(2100);
 const statementProfile = z.enum(['A1_B1', 'A2_B2']);
 const twoDigits = (pattern: RegExp) => z.string().trim().regex(pattern);
 
@@ -22,7 +22,7 @@ export const taxProfileSchema = z.object({
   fiscalIssuerMode: z.enum(['NONE', 'NCF', 'ECF', 'MIXED']),
   itbisRegistered: z.boolean(),
   consumerIdThreshold: money.default('250000.00'),
-  fiscalYearEndMonth: z.coerce.number().int().refine((value) => [3, 6, 9, 12].includes(value)),
+  fiscalYearEndMonth: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').refine((value) => [3, 6, 9, 12].includes(value)),
   changeReason: reason
 }).strict();
 
@@ -54,8 +54,8 @@ export const taxAccountSchema = z.object({
 
 export const sequenceSchema = z.object({
   documentType,
-  rangeFrom: z.coerce.number().int().min(1),
-  rangeTo: z.coerce.number().int().min(1),
+  rangeFrom: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
+  rangeTo: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   validUntil: dateText.nullable().optional(),
   authorizationReference: z.string().trim().min(3).max(80)
 }).strict().refine((value) => value.rangeTo >= value.rangeFrom, { path: ['rangeTo'], message: 'Rango inválido.' });
@@ -136,7 +136,7 @@ export const documentListSchema = z.object({
   direction: z.enum(['ISSUED', 'RECEIVED']).optional(),
   documentType: documentType.optional(),
   status: z.enum(['VALID', 'VOIDED']).optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(200)
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(500).default(200)
 }).strict();
 
 export const reportPeriodSchema = z.object({
@@ -170,7 +170,7 @@ export const ir2LineSchema = z.object({
   lineCode: z.string().trim().regex(/^[A-Za-z0-9.\-]{1,20}$/),
   description: reasonText(300),
   section: z.enum(['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'COST', 'EXPENSE']),
-  sortOrder: z.coerce.number().int().min(0).max(100000).default(0)
+  sortOrder: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(100000).default(0)
 }).strict();
 
 export const ir2MappingSchema = z.object({
@@ -196,7 +196,7 @@ export const depreciationSchema = z.object({
   fiscalYear,
   assetReference: z.string().trim().min(1).max(80),
   assetDescription: reasonText(300),
-  dgiiCategory: z.coerce.number().int().min(1).max(3),
+  dgiiCategory: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(3),
   accountId: uuid.nullable().optional(),
   bookDepreciation: money,
   fiscalDepreciation: money

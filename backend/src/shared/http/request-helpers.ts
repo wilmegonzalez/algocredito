@@ -1,3 +1,4 @@
+import {dateTimeText, partialWithoutDefaults} from '../zod-compat.js';
 import { type Request } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -75,7 +76,7 @@ export const isoInstant = z.string().superRefine((value, context) => {
   }
 }).transform((value) => normalizeIsoInstant(value));
 
-export const uuid = z.string().uuid();
+export const uuid = z.string().guid('Invalid uuid');
 
 /**
  * Longitud mínima de un motivo.
@@ -199,9 +200,7 @@ export const companySettingsSchema = z.object({
    * El modelo multimoneda sigue intacto; aquí solo se restringe la elección.
    */
   currency: z.literal('DOP', {
-    errorMap: () => ({
-      message: `${config.APP_DISPLAY_NAME} opera en pesos dominicanos (DOP).`
-    })
+    error: `${config.APP_DISPLAY_NAME} opera en pesos dominicanos (DOP).`
   }).default('DOP'),
   /**
    * La zona horaria no se muestra al usuario: el producto opera en RD y la
@@ -221,7 +220,7 @@ export const companySettingsSchema = z.object({
   requireClientAddress: z.boolean(),
   requireClientApproval: z.boolean(),
   ownerAutoApproveClients: z.boolean(),
-  rejectedClientRetentionDays: z.coerce.number().int().min(0).max(3650),
+  rejectedClientRetentionDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(3650),
   minimumLoanAmount: z.coerce.number().positive().max(999_999_999),
   maximumLoanAmount: z.coerce.number().positive().max(999_999_999),
   defaultInterestRate: z.coerce.number().min(0).max(500),
@@ -229,7 +228,7 @@ export const companySettingsSchema = z.object({
   allowPrincipalPrepayments: z.boolean(),
   requireLoanApproval: z.boolean(),
   ownerAutoApproveLoans: z.boolean(),
-  minimumLoanApprovals: z.coerce.number().int().min(1).max(5),
+  minimumLoanApprovals: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(5),
   doubleApprovalAbove: z.union([
     z.coerce.number().positive().max(999_999_999),
     z.null()
@@ -241,10 +240,10 @@ export const companySettingsSchema = z.object({
   requireIdentityDocumentForDisbursement: z.boolean(),
   requireSignedContractForDisbursement: z.boolean(),
   requireSignedContractCopyForDisbursement: z.boolean(),
-  maxSessionDurationMinutes: z.coerce.number().int().min(15).max(1440),
+  maxSessionDurationMinutes: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(15).max(1440),
   // Clientes anteriores pueden omitirlos. El servicio conserva entonces la
   // política vigente del tenant en vez de restaurar valores globales.
-  passwordMinimumLength: z.coerce.number().int().min(8).max(72).optional(),
+  passwordMinimumLength: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(8).max(72).optional(),
   passwordRequireLowercase: z.boolean().optional(),
   passwordRequireUppercase: z.boolean().optional(),
   passwordRequireNumber: z.boolean().optional(),
@@ -258,7 +257,7 @@ export const companySettingsSchema = z.object({
     /^([01]\d|2[0-3]):[0-5]\d$/,
     'La hora final debe usar el formato HH:mm.'
   ),
-  accessDays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+  accessDays: z.array(z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(7)).min(1).max(7),
   policyChangeReason: z.string().trim().min(1).max(1000)
 }).strict().superRefine((data, context) => {
   if (data.maximumLoanAmount < data.minimumLoanAmount) {
@@ -362,7 +361,7 @@ export function clientRequirementErrors(
 }
 
 export const personName = z.string({
-  required_error: 'Este campo es obligatorio.'
+  error: issue => issue.input === undefined ? 'Este campo es obligatorio.' : undefined
 }).trim()
   .min(2, 'Debe tener al menos 2 caracteres.')
   .max(80, 'No puede superar 80 caracteres.')
@@ -386,7 +385,7 @@ export const issuingCountry = z.union([
 ]).optional();
 
 export const phoneNumber = z.string({
-  required_error: 'El teléfono es obligatorio.'
+  error: issue => issue.input === undefined ? 'El teléfono es obligatorio.' : undefined
 }).trim()
   .max(40, 'El teléfono no puede superar 40 caracteres.')
   .regex(/^[0-9+() .-]+$/, 'El teléfono solo puede contener números y símbolos telefónicos.')
@@ -461,7 +460,7 @@ function validateClientDocument(
 }
 
 export const clientSchema = clientObjectSchema.superRefine(validateClientDocument);
-export const clientPatchSchema = clientObjectSchema.partial();
+export const clientPatchSchema = partialWithoutDefaults(clientObjectSchema);
 
 export const clientReviewSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT', 'RETURN']),
@@ -491,7 +490,7 @@ export const loanSchema = z.object({
    * motivo no se puede revisar después.
    */
   interestRateReason: optionalText(1000),
-  installmentCount: z.coerce.number().int().min(1).max(520),
+  installmentCount: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(520),
   frequency: z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY']),
   // Se acepta temporalmente para no romper clientes antiguos, pero el backend
   // nunca usa este valor como fecha oficial del desembolso.
@@ -549,11 +548,11 @@ export const paymentSchema = z.object({
   ]).optional(),
   receivedDenominationLines: z.array(z.object({
     denominationId: uuid,
-    quantity: z.coerce.number().int().min(1).max(1_000_000)
+    quantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1_000_000)
   }).strict()).max(30).default([]),
   changeDenominationLines: z.array(z.object({
     denominationId: uuid,
-    quantity: z.coerce.number().int().min(1).max(1_000_000)
+    quantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1_000_000)
   }).strict()).max(30).default([]),
   /**
    * Autorización previa cuando el cobro en efectivo excede un límite
@@ -637,7 +636,9 @@ export async function receiptForAuthorizedPayment(
       `SELECT logo_url AS "logoUrl",
               receipt_footer AS "receiptFooter",
               receipt_paper_size AS "paperSize",
-              tax_id_type AS "taxIdType"
+              CASE WHEN EXISTS(SELECT 1 FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id) THEN
+                (SELECT v.tax_id_type FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id ORDER BY v.version LIMIT 1)
+                ELSE tax_id_type END AS "taxIdType"
        FROM organizations
        WHERE id = $1`,
       [auth.tenantId]
@@ -660,15 +661,15 @@ export async function receiptForAuthorizedPayment(
 }
 
 export const auditQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
   action: z.string().trim().max(80).regex(/^[A-Z_]*$/).default(''),
   entityType: z.string().trim().max(80).regex(/^[a-z_]*$/).default(''),
   result: z.enum(['', 'SUCCESS', 'DENIED']).default(''),
   actorId: z.union([uuid, z.literal('')]).default(''),
   search: z.string().trim().max(120).default(''),
-  from: z.union([z.string().datetime(), z.literal('')]).default(''),
-  to: z.union([z.string().datetime(), z.literal('')]).default(''),
+  from: z.union([dateTimeText(), z.literal('')]).default(''),
+  to: z.union([dateTimeText(), z.literal('')]).default(''),
   /**
    * Atajo por familia de eventos, el mismo que resumen las tarjetas de la
    * pantalla de auditoría. Sin él, esas cifras se podían leer pero no se
@@ -732,7 +733,7 @@ export const accessTime = z.string().regex(
   'La hora debe usar el formato HH:mm.'
 );
 
-export const accessDays = z.array(z.number().int().min(1).max(7)).min(1).max(7)
+export const accessDays = z.array(z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(7)).min(1).max(7)
   .refine(
     (days) => new Set(days).size === days.length,
     'No repitas días en el horario.'

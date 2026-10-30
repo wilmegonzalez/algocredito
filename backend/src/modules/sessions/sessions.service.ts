@@ -94,7 +94,7 @@ export const postSessionsRevokeAll: RequestHandler = async (req, res, next) => {
 export const deleteSessionsBySessionId: RequestHandler = async (req, res, next) => {
   try {
     const auth = (req as AuthenticatedRequest).auth;
-    const sessionId = z.string().uuid().parse(req.params.sessionId);
+    const sessionId = z.string().guid('Invalid uuid').parse(req.params.sessionId);
     const revoked = await repository.withTenant(auth.tenantId, async (client) => {
       const changed = await revokeAuthSessionRecord(
         client,
@@ -129,7 +129,7 @@ export const deleteSessionsBySessionId: RequestHandler = async (req, res, next) 
 export const getAdminUsersByUserIdSessions: RequestHandler = async (req, res, next) => {
   try {
     const auth = (req as AuthenticatedRequest).auth;
-    const userId = z.string().uuid().parse(req.params.userId);
+    const userId = z.string().guid('Invalid uuid').parse(req.params.userId);
     const sessions = await repository.withTenant(auth.tenantId, async (client) => {
       const membership = await client.query(
         `SELECT 1
@@ -175,8 +175,8 @@ export const getAdminUsersByUserIdSessions: RequestHandler = async (req, res, ne
 export const deleteAdminUsersByUserIdSessionsBySessionId: RequestHandler = async (req, res, next) => {
   try {
     const auth = (req as AuthenticatedRequest).auth;
-    const userId = z.string().uuid().parse(req.params.userId);
-    const sessionId = z.string().uuid().parse(req.params.sessionId);
+    const userId = z.string().guid('Invalid uuid').parse(req.params.userId);
+    const sessionId = z.string().guid('Invalid uuid').parse(req.params.sessionId);
     const revoked = await repository.withTenant(auth.tenantId, async (client) => {
       const changed = await client.query(
         `UPDATE auth_sessions

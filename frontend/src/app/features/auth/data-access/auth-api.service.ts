@@ -8,6 +8,16 @@ export class AuthApiService extends ApiClient {
       return this.http.post<AuthResponse>(`${this.base}/auth/login`, body);
     }
 
+  /** 178: solicita el enlace de recuperación; la respuesta no revela si el correo existe. */
+  requestPasswordRecovery(email: string) {
+      return this.http.post<{ message: string }>(`${this.base}/auth/password-recovery`, { email });
+    }
+
+  /** 178: el titular fija su contraseña con el token de un solo uso recibido por correo. */
+  completePasswordRecovery(token: string, password: string) {
+      return this.http.post<void>(`${this.base}/auth/password-recovery/complete`, { token, password });
+    }
+
   register(body: {
       organizationName?: string;
       name: string;

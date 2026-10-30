@@ -1,5 +1,88 @@
 # Invariantes — no romper
 
+## Validación y PATCH
+
+Una actualización de biblioteca no autoriza cambiar contratos financieros. En un PATCH,
+un campo ausente no materializa defaults ni modifica valores persistidos; undefined,
+null, vacío y valores explícitos conservan sus reglas diferenciadas. Los defaults de
+creación no se reutilizan como cambios implícitos. Límites, identificadores, fechas,
+refinamientos y coerciones deben conservar equivalencia antes de certificar el cambio.
+[Adaptación de seguridad autorizada](../backend/docs/ZOD4_SECURITY_COMPATIBILITY.md).
+
+
+
+## Cierre mínimo MVP productivo —2026-10-29
+
+- Una variable APP_PROCESS_ROLE no exime al API público de AlgoBack: solo el entrypoint
+  Admin inicializa la marca interna. El panel rechaza secretos/conexiones privilegiadas
+  del público y credenciales AlgoBack; nunca hereda sus poderes financieros.
+- Sin entrega configurada no se emiten ni consumen tokens de recuperación, desde API
+  pública o Admin. La interfaz sigue la disponibilidad del backend, sin autorizarla.
+- Archivos privados y aprobación institucional bloqueados explícitamente en backend;
+  no conceder lectura del directorio público ni retirar guardas176/177.
+- El ensayo de un respaldo pareado exige ambos archivos y cotejo de recibos/intenciones;
+  no aceptar un SHA válido como prueba suficiente de consistencia entre bases.
+- Los dos paquetes productivos deben verificar su contenido y provenir del mismo commit
+  limpio. El override dirty solo pertenece a selftest, no a producción.
+
+## Panel privado de plataforma (principal179 / Admin1)
+
+- El API del panel escucha solo en loopback; en despliegue privado exige `ADMIN_ALLOWED_CIDRS` válida, HTTPS y
+  cookie `__Host-` Secure. Nunca lee `X-Forwarded-For`; `X-Real-IP` solo desde `ADMIN_TRUSTED_PROXY` local.
+- El proceso del panel no posee secretos del API público (JWT_SECRET, MFA_ENCRYPTION_KEY…): se niega a arrancar.
+  Credenciales de empresa (Bearer/DPoP) no autorizan nada en el panel; identidades del panel no son `users`.
+- Ningún administrador ACTIVE sin MFA; sin credenciales por omisión; alta inicial solo por CLI local explícita.
+- Quien solicita una operación del panel no la aprueba ni la ejecuta (CHECK + guarda); un reset de MFA exige
+  verificación de identidad registrada por otra persona; historia y bitácora del panel append-only.
+- Nadie cambia sus propios roles o estado; siempre queda un SUPERADMIN activo.
+- Runtime público solo conecta a principal; runtime administrativo solo a Admin; puente explícito solo a
+  principal con concesiones acotadas. CONNECT heredado de PUBLIC no puede anular ese aislamiento.
+  Ninguno es dueño/migrador, elevado, BYPASSRLS ni miembro de otro rol. El puente no lee finanzas,
+  hashes de contraseña ni secretos TOTP públicos. Las identidades/sesiones del panel no viven en principal.
+- Una acción entre bases tiene intención administrativa durable antes de su efecto; el efecto y recibo
+  principal son atómicos e idempotentes. Confirmación administrativa posterior recuperable, nunca se
+  cancela una acción ya aplicada ni se cambia su actor para ocultar un resultado incierto.
+-178/preflight/verify/checksums/baseline son inmutables.179 exige copia cotejada si hay historia del panel,
+  bloquea las tablas durante el cotejo final y no altera historia financiera. Importar no reactiva sesiones
+  antiguas, no mezcla historias destino ni sustituye la clave MFA original.
+- Tokens de recuperación: solo SHA-256, un uso, ≤2 h; nadie más que el titular fija la contraseña; sin
+  contraseñas temporales. Quien participa en un reset de MFA no inicia la recuperación del mismo usuario.
+- Despliegue Admin independiente: paquete propio sin secretos, `.env` ni dependencias de
+  desarrollo; producción solo desde un commit limpio (`gitDirty=false`). El instalador nunca
+  migra la base principal, exige principal179 antes de tocar Admin y no cambia nada sin root,
+  `--apply` y `--confirm <slug>-admin`. Usuario Linux `<slug>-admin` fuera del grupo público.
+  `APP_PROCESS_ROLE` solo lo fija el proceso Admin; el API público rechaza arrancar con él.
+  La salud de una activación incluye la identidad del proceso (release activo). En producción
+  el correo de plataforma nunca es `spool`. Sin DOWN: tras migrar, corregir hacia delante o
+  restaurar el par de respaldos coherente de ambas bases.
+- El panel no crea suscripciones pagadas, precios, cobros ni facturas, ni modifica saldos, préstamos, asientos,
+  obligaciones, acreedores u operadoras con historia. Aprobar una representación no habilita Ahorro.
+[Contrato](ADMIN_PANEL.md).
+
+## Institución operadora única y atribución histórica
+
+- Un tenant tiene una única entidad jurídica financiera; el suscriptor conserva su
+  identidad comercial en AlgoBack y no se convierte en acreedor por pagar la licencia.
+- Las revisiones de operadora son append-only, RLS/FORCE RLS y mantienen la misma
+  identificación/tipo/origen jurídico. Ni saldo cero ni cancelación borran historia.
+- Primer hecho y selección/aprobación no pueden competir para fijar entidades distintas.
+  Una solicitud pendiente impide comenzar operaciones propias accidentalmente.
+- Contratos, préstamos, Caja, mayor, cuentas, documentos y demás obligaciones
+  históricas impiden reasignar la operación a otra entidad. Contradicciones previas
+  exigen revisión formal; no se reparan modificando acreedores o encabezados.
+- Nombre de la misma entidad requiere evidencia y versión; representación requiere
+  OWNER real/MFA y revisión de una persona ajena a la empresa y al solicitante.
+  La aceptación176 nunca concede automáticamente el nuevo alcance global177.
+- Revocar/vencer representación mantiene operadora y obligaciones; bloquea los nuevos
+  compromisos que la requieren, conservando los mecanismos autorizados de devolución.
+- Aprobar representación no habilita Ahorro ni sustituye declaración, fiscalidad,
+  disponibilidad comercial, segregación, permisos o una licencia gubernamental.
+- El emisor de operaciones nuevas es la operadora; los documentos y acreedores
+  anteriores conservan sus snapshots originales. No trasladar fondos ni obligaciones.
+- No crear otro libro, recalcular importes o asientos, ni debilitar conciliación,
+  idempotencia, RLS o maker-checker para resolver identidad.
+[Contrato propietario](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
 ## 3D — habilitación institucional sin autoatribución regulatoria
 
 - OWNER declara responsabilidad; no genera firmas, licencias ni verificación oficial.

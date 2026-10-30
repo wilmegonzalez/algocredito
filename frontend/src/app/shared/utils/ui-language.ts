@@ -219,6 +219,7 @@ const ENTITY_LABELS: Record<string, string> = {
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   COMMERCIAL_NUMBERING_FORMAT_UPDATED: 'Formato de numeración actualizado',
   ORGANIZATION_REGISTERED: 'Empresa registrada',
+  FINANCIAL_OPERATOR_NAME_UPDATED: 'Nombre legal de la operadora actualizado',
   ORGANIZATION_SETTINGS_UPDATED: 'Configuración de empresa modificada',
   ORGANIZATION_SWITCHED: 'Empresa activa cambiada',
   LOGIN_SUCCESS: 'Inicio de sesión',
@@ -286,6 +287,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   MEMBER_ADDED: 'Usuario agregado',
   MEMBER_UPDATED: 'Acceso de usuario modificado',
   MEMBER_PASSWORD_RESET: 'Contraseña de usuario restablecida',
+  PASSWORD_RECOVERY_COMPLETED: 'Contraseña cambiada con enlace de recuperación',
   OWNERSHIP_TRANSFERRED: 'Propiedad transferida',
   ACCESS_SCHEDULE_CREATED: 'Horario de acceso creado',
   ACCESS_SCHEDULE_UPDATED: 'Horario de acceso modificado',
@@ -593,6 +595,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ACCOUNT_PRODUCT_CREATED: 'Producto de cuentas creado',
   ACCOUNT_ENABLEMENT_DOCUMENT_ADDED: 'Respaldo de habilitación incorporado',
   ACCOUNT_ENABLEMENT_DOCUMENT_READ: 'Respaldo de habilitación consultado',
+  ACCOUNT_INSTITUTION_LINK_REQUESTED: 'Institución representada registrada para revisión',
+  ACCOUNT_INSTITUTION_LINK_WITHDRAWN: 'Solicitud de institución representada retirada',
+  ACCOUNT_INSTITUTION_LINK_REVOKED: 'Representación de institución revocada',
   ACCOUNT_TYPE_DECLARATION_DRAFT: 'Declaración institucional preparada',
   ACCOUNT_TYPE_DECLARATION_ENABLED: 'Tipo de cuenta habilitado mediante declaración',
   ACCOUNT_TYPE_DECLARATION_SUSPENDED: 'Habilitación institucional suspendida',
@@ -682,7 +687,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   CONFLICT_DECLARATION_REVIEWED: 'Declaración de conflictos revisada',
   IDENTITY_LINK_CREATED: 'Vínculo usuario-cliente registrado',
   IDENTITY_LINK_RESOLVED: 'Vínculo usuario-cliente resuelto',
-  PLATFORM_ACCOUNT_AUTHORIZATION_IMPORTED: 'Autorización regulatoria firmada importada'
+  PLATFORM_ACCOUNT_AUTHORIZATION_IMPORTED: 'Autorización regulatoria firmada importada',
+  PLATFORM_ACCOUNT_INSTITUTION_LINK_APPROVED: 'Representación de institución aprobada',
+  PLATFORM_ACCOUNT_INSTITUTION_LINK_REJECTED: 'Representación de institución rechazada',
+  PLATFORM_ACCOUNT_INSTITUTION_LINK_REVOKED: 'Representación de institución revocada por la plataforma'
 };
 
 const FIELD_LABELS: Record<string, string> = {

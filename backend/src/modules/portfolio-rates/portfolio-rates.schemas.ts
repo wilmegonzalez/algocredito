@@ -52,7 +52,7 @@ export const portfolioRateQuerySchema = z.object(portfolioRateQueryObject)
 
 export const portfolioRateHistoryQuerySchema = z.object({
   ...portfolioRateQueryObject,
-  months: z.coerce.number().int().min(2).max(36).default(12)
+  months: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(2).max(36).default(12)
 }).strict().superRefine(validateDates);
 
 export type PortfolioRateFilters = z.infer<typeof portfolioRateQuerySchema> & {

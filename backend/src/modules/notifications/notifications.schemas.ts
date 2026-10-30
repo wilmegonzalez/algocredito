@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { NOTIFICATION_EVENT_TYPES } from './notification-events.js';
 
 export const notificationListSchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(5).max(50).default(15),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(50).default(15),
   unreadOnly: z.enum(['true', 'false']).default('false'),
   category: z.enum(['ACTION', 'INFO', 'SYSTEM']).optional()
 }).strict();
@@ -13,17 +13,17 @@ const simpleAudience = z.object({
 }).strict();
 const roleAudience = z.object({
   type: z.literal('ROLE'),
-  roleId: z.string().uuid()
+  roleId: z.string().guid('Invalid uuid')
 }).strict();
 const userAudience = z.object({
   type: z.literal('USER'),
-  userId: z.string().uuid()
+  userId: z.string().guid('Invalid uuid')
 }).strict();
 
 export const notificationSettingSchema = z.object({
   enabled: z.boolean(),
   mandatory: z.boolean(),
-  advanceDays: z.coerce.number().int().min(0).max(90),
+  advanceDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(90),
   audiences: z.array(
     z.discriminatedUnion('type', [simpleAudience, roleAudience, userAudience])
   ).min(1).max(30)
@@ -56,4 +56,4 @@ export const notificationPreferenceSchema = z.object({
 }).strict();
 
 export const notificationEventTypeSchema = z.enum(NOTIFICATION_EVENT_TYPES);
-export const notificationIdSchema = z.string().uuid();
+export const notificationIdSchema = z.string().guid('Invalid uuid');

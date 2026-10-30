@@ -88,7 +88,7 @@ export function sequencePattern(template: string, date: string, legacy = false):
 }
 export const commandSchema = z.object({
   module: moduleSchema, template: z.string().min(1).max(120), reset: resetSchema,
-  revision: z.number().int().min(0),
+  revision: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0),
   nextSequence: z.string().regex(/^[1-9][0-9]{0,17}$/, 'Indica un entero de 1 a 18 dígitos, sin ceros iniciales.').optional(),
   sequenceDate: z.string().date().optional()
 }).strict().refine(c => (c.nextSequence === undefined) === (c.sequenceDate === undefined),

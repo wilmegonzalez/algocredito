@@ -11,6 +11,7 @@ export interface OnboardingProgress {
 export interface OnboardingStatus {
   progress: OnboardingProgress | null;
   facts: {
+    operatorSetupReady?:boolean;
     name: string;
     legalName: string | null;
     contactEmail: string | null;

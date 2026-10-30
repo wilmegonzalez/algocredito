@@ -1,5 +1,142 @@
 # Decisiones arquitectónicas vigentes
 
+## Validadores: actualización de seguridad sin cambios económicos —2026-10-30
+
+La autorización GHSA-mrhx-c7xc-m3w5 permite adaptar validadores financieros para conservar
+contratos. Se usa Zod oficial con helpers pequeños de compatibilidad, sin monkeypatches,
+forks ni motor de validación paralelo. Un PATCH omitido no aplica defaults de creación;
+undefined explícito sigue excluido por los merges existentes y null/vacíos conservan sus
+reglas. `prefault` mantiene únicamente los defaults que antes se parseaban. Identificadores,
+fechas y rango entero conservan aceptación/rechazo previos; no se aprovecha la actualización
+para endurecer, ampliar o reinterpretar reglas. La comparación contra fuentes anteriores
+y las suites financieras recertifican la equivalencia. [Contrato](../backend/docs/ZOD4_SECURITY_COMPATIBILITY.md).
+
+
+
+## AlgoCrédito Admin: despliegue y paquete independientes — 2026-10-29
+
+**Paquete y layout.** El panel se distribuye en un paquete propio
+(`package-admin.sh` → `<slug>-admin-<releaseId>`) con su manifiesto. Se instala en un
+layout paralelo `/opt/<slug>-admin` con `current`/`previous`, usuario Linux, unidad y
+`/etc` propios. Se reutilizan:
+- el `backend/dist` compilado;
+- las convenciones de releases (huella por contenido, enlace atómico, tar reproducible,
+  confirmación explícita);
+- los SQL oficiales de privilegios y aislamiento.
+
+El paquete público no se reemplaza ni se modifica. Así Admin se actualiza o revierte sin
+reinstalar el público mientras el schema principal exigido (`requiredPrincipalSchema`) no
+cambie. La base principal la sigue migrando solo `update.sh` del público.
+
+**Primer arranque en producción.** En producción, el proceso Admin cargaba la validación
+compartida y quedaba bloqueado por la exigencia `CLOUD ⇒ SUBSCRIPTION_BILLING_AUTHORITY=ALGOBACK`.
+Cumplirla obligaría a darle las credenciales de AlgoBack. Se elige acotar esa exigencia al
+API público:
+- una marca interna de módulo, fijada únicamente por `src/admin/bootstrap-env`, acredita
+  el entrypoint; `APP_PROCESS_ROLE=admin` en el entorno por sí solo no concede la excepción;
+- el API público se niega a arrancar con cualquier `APP_PROCESS_ROLE`, para que la marca no
+  sirva de atajo.
+
+No cambia Billing, AlgoBack ni la conducta del API público, y el panel sigue sin facturar.
+En producción el correo de plataforma es SMTP real o `disabled` (el código rechaza `spool`).
+Sin entrega configurada se bloquean emisión y finalización de recuperaciones. El MVP no
+consulta archivos privados ni aprueba instituciones: bloqueo backend explícito503, sin
+flag de desbloqueo. Metadata y controles jurídicos vigentes permanecen. El proceso Admin
+rechaza credenciales AlgoBack, secretos públicos y conexiones de migración/regulación.
+El directorio privado público es InaccessiblePaths de systemd. WebAuthn queda posterior.
+
+**Salud y red.**
+- La salud de una actualización exige HTTP 200 por loopback **y** que el proceso principal
+  del servicio se ejecute desde el release activo; así un proceso anterior no valida un
+  release roto.
+- La sonda local actúa como el Nginx de confianza (`X-Real-IP`) en lugar de autorizar loopback.
+- La tabla nftables propia solo añade descartes (443 privado por CIDR; 4310 y 5432 solo
+  por loopback), sin cambiar la política ni las tablas del host.
+
+[Guía](../deployment/admin/README.md).
+
+## AlgoCrédito Admin: base independiente antes de primera publicación — 2026-10-29
+
+El propietario confirma que178 solo se aplicó a desarrollo y producción todavía no tiene
+Admin. Se sustituye la decisión preliminar de base compartida por `algocredito_admin`
+independiente; se conservan frontend/backend privados existentes y todos sus controles.
+178 permanece inmutable y registrada: ninguna edición, borrado o recálculo retroactivo de
+checksums. Nueva179 principal y ledger1 administrativo separan storage y actualización.
+Una instalación nueva usa directamente baseline179+Admin1; un upgrade sin panel previo
+recorre178→179 durante mantenimiento sin poner en servicio el modelo anterior.
+
+Tres principales de mínimo privilegio, dos dueños/migradores distintos y revocación de
+CONNECT a PUBLIC; el puente es una integración explícita del proceso Admin, solo en
+principal y sin datos financieros/hashes/TOTP públicos. No FDW, libros paralelos ni nueva
+infraestructura. La decisión institucional179 conserva las guardas176/177; su autoridad
+procede de la sesión/roles verificados y bloqueados en Admin. Se reutiliza internal-platform
+sin modificar Billing/AlgoBack ni lógica financiera.
+
+Se elige intención durable + efecto/recibo atómicos + confirmación recuperable entre bases;
+no fingir atomicidad distribuida. Una cancelación reserva la clave solo si no produjo efecto.
+Una toma de control conserva segregación mediante interlocks mínimos en principal. Importar
+178 exige copia cotejada, MFA original, corte de sesiones y preservación de historia/secuencias.
+No se habilita automáticamente producción ni se aplica a desarrollo persistente.
+[Contrato y transición posterior](ADMIN_PANEL.md).
+
+## Una empresa, una operadora jurídica estable — 2026-10-28
+
+Decisión explícita del propietario: un tenant tiene una sola responsable financiera.
+El suscriptor puede ser otra persona; no adquiere facultades financieras por pagar.
+La identidad se fija antes del primer hecho, sin libros o dimensiones monetarias
+multiinstitución. La historia, aun cerrada o sin saldo, impide cambiar de entidad;
+una entidad distinta necesita otro tenant o una transición formal no implementada.
+Se autorizó exclusivamente atribución, fijación, documentos y prevención de mezclas.
+
+El nombre de la misma entidad puede versionarse con evidencia/auditoría; cambiar
+representante requiere revisión independiente. Revocar representación conserva
+la identidad y permite resolver obligaciones por los mecanismos autorizados.
+Las aprobaciones176 deben aceptar/revisar el nuevo alcance global177 antes de
+asumirlo: nunca ampliar sus poderes por un upgrade. Configurar Ahorro sigue siendo
+opcional para Préstamos. Billing/AlgoBack y acreedores históricos permanecen intactos.
+
+Esta decisión sustituye el diagnóstico del25/10 que proponía segregación
+multiinstitución en Caja/Mayor: esa arquitectura ya no es necesaria bajo unicidad
+jurídica verificable. No basta cambiar encabezados: guardas de hechos, historia,
+representación, fiscalidad y snapshots deben coincidir.
+[Contrato propietario](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
+## Identidad de facturación no es identidad institucional — 2026-10-25
+
+La identidad del suscriptor (tipo de persona, identificación fiscal) pertenece a la
+facturación y queda bloqueada al vincular AlgoBack; la habilitación de captación no la
+modifica ni la reemplaza, ni recomienda hacerlo. Mientras la institución operadora sea la
+misma fila de la empresa, una persona física no habilita ahorro y la interfaz lo explica
+sin enlaces engañosos. Registrar una institución distinta del suscriptor exige un modelo
+propio con evidencia de representación y revisión independiente, nunca un RNC tecleado en
+el formulario. Implementado después con autorización en 176 (decisión siguiente).
+[Propuesta](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md#identidad-institucional-frente-a-identidad-de-facturación--2026-10-25).
+
+## Corte histórico: institución operadora distinta del suscriptor — 2026-10-25
+
+Autorización expresa del propietario. Quien paga AlgoCrédito no tiene que ser la institución
+jurídica que ofrece las cuentas. Se elige una vinculación revisada (no un segundo perfil
+editable): el propietario registra la institución que representa con su documento y una
+persona de la plataforma, ajena a la empresa, la aprueba; el RNC tecleado nunca prueba
+representación. La identidad de facturación no se toca para no romper Billing ni AlgoBack.
+Una sola institución viva por empresa. La empresa apta sigue operando directamente sin
+registrar nada. Comprobantes y estados de cuenta se emiten hoy con la identidad de la
+empresa en servicios del Financial Core. En ese corte se detuvo y pidió autorización.
+La autorización puntual posterior ya se recibió; en ese corte el diagnóstico mantenía el
+bloqueo por coherencia de fondos, no por falta de permiso para cambiar un encabezado.
+En ese corte la habilitación representada se bloqueaba en el servicio (borrador y
+suspensión permitidos) y la base ya acepta la declaración para no requerir otra migración.
+[Contrato 176](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATING_INSTITUTION_176.md).
+
+## Cuentas: configuración separada de operación — 2026-10-25
+
+Decisión expresa del propietario: agrupar productos, habilitación institucional,
+débitos y nombres bajo Configuración de cuentas. Reutilizar navegación de workspace
+y componentes existentes; mantener marcadores anteriores mediante redirección
+compatible y conservar bandejas/detalles operativos. No supone nuevos permisos
+financieros, otra apertura ni cambios del catálogo o tratamiento fiscal.
+[Contrato de UX](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md).
+
 ## 3D — declaración responsable institucional con evidencia versionada
 
 Decisión expresa del propietario: OWNER puede declarar las facultades de su

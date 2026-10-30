@@ -1,5 +1,116 @@
 # Arquitectura — índice operativo
 
+## Validación HTTP: compatibilidad de seguridad
+
+Zod oficial valida en backend. `shared/zod-compat.ts` preserva opcionalidad de PATCH y el
+formato ISO previamente admitido; no decide operaciones ni resultados económicos.
+Los servicios/SQL de productos conservan su merge/transacción/auditoría existentes.
+Los códigos de error de aplicación y campos se mantienen; los issues técnicos internos
+pertenecen a la biblioteca. [Contrato y pruebas](../backend/docs/ZOD4_SECURITY_COMPATIBILITY.md).
+
+
+## Alcance inicial del MVP de producción
+
+Se conserva179/Admin1 y el modelo de tres roles. La configuración pública publica
+`passwordRecoveryEnabled`; los perfiles Admin publican disponibilidad técnica separada
+de permisos. El backend bloquea recuperaciones sin entrega y acceso documental/aprobación
+institucional. No se agrega mecanismo documental, WebAuthn, SMTP ni lógica financiera.
+El entrypoint Admin establece una marca interna para configuración; la variable de entorno
+sola no relaja requisitos públicos. Ensayo pareado restaura ambas bases y coteja recibos
+contra intenciones sin exigir confirmaciones distribuidas que podrían estar pendientes.
+
+## AlgoCrédito Admin: principal179 + base administrativa1
+
+Se reutilizan API privado `backend/src/admin` y frontend `frontend/admin`. Identidades,
+roles, sesiones, solicitudes y auditoría administrativa viven en `algocredito_admin`,
+con ledger/migrador propios. El API público y los datos financieros permanecen en
+principal. Tres roles distintos: runtime público solo principal, runtime administrativo
+solo Admin y puente explícito solo principal con columnas/funciones limitadas, sin
+lectura financiera ni secretos públicos. CONNECT público se revoca en ambas bases;
+los dueños/migradores son otros roles. RLS/FORCE RLS y guardas jurídicas176/177 intactas.
+
+Pools separados, sin enrutamiento heurístico SQL. Una intención durable en Admin precede
+al efecto y recibo idempotente atómicos en principal; después se confirma EXECUTED en Admin.
+Reintentar recupera el recibo; cancelar tras producir efecto se bloquea. No hay transacción
+distribuida ni segundo motor financiero. Recuperación pública conserva sus tokens en
+principal y usa actor administrativo opaco, sin FK entre bases.
+
+178 y su baseline/checksums se conservan;179 retira las seis tablas heredadas bajo lock y
+cotejo de copia cuando contienen datos. Instalación vacía restaura179 directamente y
+AdminDDL1 genera identidad propia. Local persistente178 permanece sin transición; no se
+accede a producción. [Contrato, provisión, fallos y rutas](ADMIN_PANEL.md).
+
+## Eficiencia de presentación y observación
+
+El formato numérico web conserva Intl y sus reglas; un mapa FIFO de hasta16
+formateadores reutiliza solo opciones de precisión. No almacena importes, balances,
+permisos ni identidades; no cambia roundMoney ni cálculos del backend. El contador
+de notificaciones visible conserva la coordinación por empresa/usuario, pausa el
+temporizador al ocultarse y libera su lease; vuelve a consultar al regresar.
+Programación fuera de Angular y entrada para resultados, sin pausar sesión/MFA ni
+workers. Peticiones previas se cancelan al cambiar identidad/destruir.
+
+Métricas HTTP ordena una copia por ventana y calcula sobre ella sus percentiles;
+la captura sigue siendo actual, acotada y protegida por audit.view. No se cachean
+respuestas financieras ni se cambia el pool o SQL. Caché/prebundle de desarrollo
+no se habilitan: el ensayo aislado detectó mayor RSS en reposo.
+[Mediciones, alternativas descartadas y alcance](RESOURCE_EFFICIENCY.md).
+
+## Una institución operadora por empresa
+
+El tenant es aislamiento técnico y tiene una única identidad jurídica financiera
+estable. `organizations` conserva al suscriptor de AlgoBack; no se modifica su
+identidad comercial. `tenant_operator_versions` registra, bajo RLS/FORCE RLS,
+la operadora original y revisiones de nombre/representación de la misma entidad.
+No añade dimensiones institucionales a Caja/Mayor ni libros paralelos.
+
+El primer hecho financiero y la aprobación de representación comparten un lock
+de selección; una identidad ya fijada no serializa todas las operaciones. Las
+operaciones nuevas que necesitan representación toman SHARE de su aprobación,
+para excluir revocaciones concurrentes. La historia completa, incluidos contratos,
+préstamos cerrados, autorizaciones fiscales y obligaciones laborales, impide
+sustituir a la entidad aunque el saldo sea cero. El preflight rechaza emisores
+históricos contradictorios sin reasignarlos.
+
+`financial_organizations_177` es una vista security_invoker de identidad operativa;
+los servicios documentales y fiscales la consultan para nuevas emisiones.
+Préstamos nuevos guardan `operator_identity_snapshot`; contratos y recibos de
+préstamos anteriores conservan al acreedor original mediante sus snapshots.
+`financial_loan_issuer_177` resuelve esa precedencia histórica. No cambia importes,
+asientos, cálculos, numeraciones ni firmas.
+[Contrato, endpoints, restricciones y pruebas](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
+## Navegación administrativa de Cuentas
+
+`/cuentas` conserva la operación y `/cuentas/:id` el detalle. La misma AccountsPage,
+con dato de ruta `accountsSettings`, compone `/configuracion/cuentas` y sus cuatro
+secciones mediante `seccion=productos|habilitacion|debitos|nombres`. No se duplica
+servicio ni flujo financiero. Marcadores operativos `pestana=products|configuration`
+redirigen a la sección compatible, con autorización y sin ciclos. Guards, sidebar
+y secciones exigen consulta más el permiso administrativo correspondiente.
+GET `/accounts/enablement` añade `institution.identityIssues: string[]` como
+orientación de solo lectura usando la validación fiscal existente. No cambia
+las guardas de declaración, OWNER/MFA ni la respuesta de operaciones monetarias.
+[UX, permisos y validación](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md).
+
+## Representación y habilitación de Cuentas
+
+Se reutiliza el flujo176 OWNER/MFA/evidencias privadas/revisión independiente y
+revocación. Su aceptación histórica no concedía poderes sobre todo el tenant:
+una solicitud nueva con alcance `INSTITUTION-177-1` debe ser revisada para fijar
+una operadora representada. Se conserva el replay idempotente176 sin nuevos poderes.
+La representación incluye fecha final cuando corresponda; revocarla no elimina
+la operadora ni obligaciones. Una nueva representación solo puede mantener la
+misma entidad fiscal.
+
+La aprobación no habilita Ahorro. Sigue exigiendo declaración efectiva,
+tratamiento fiscal soportado, perfil fiscal de la operadora, controles comerciales
+y permisos. Solo esos escenarios coherentes superan el bloqueo anterior del
+emisor. Retenciones no implementadas continúan bloqueadas. La gestión de nombre
+directo usa POST `/accounts/enablement/operator-name`, OWNER real, contraseña/MFA,
+evidencia LEGAL_BASIS, revisión esperada e idempotencia; no cambia al suscriptor.
+[Modelo y compatibilidad](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
 ## Habilitación institucional de Cuentas (3D)
 
 La admisión regulatoria acepta una declaración OWNER efectiva o conserva el

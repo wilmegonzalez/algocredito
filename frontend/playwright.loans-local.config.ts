@@ -23,5 +23,5 @@ export default defineConfig({
   testIgnore: ['**/billing/**', '**/accounts/**', '**/accounts-integration/**', '**/cash158/**', '**/numbering/**',
     '**/onboarding/**', '**/design-system/**', '**/passkeys/**'],
   use: { ...base.use, baseURL: ready.uiOrigin, trace: 'off', screenshot: 'off', video: 'off' },
-  projects: [webkit ? { name: 'webkit', use: { browserName: 'webkit' } } : { name: 'chromium', use: { browserName: 'chromium', channel: 'chrome' } }]
+  projects: [webkit ? { name: 'webkit', use: { browserName: 'webkit' } } : { name: 'chromium', use: { browserName: 'chromium', channel: 'chromium' } }]
 });

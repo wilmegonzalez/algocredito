@@ -35,7 +35,7 @@ export const guarantorSchema = z.object({
 
 export const guarantorLinkSchema = z.object({
   relationshipToClient: z.string().trim().min(2).max(120),
-  conditions: z.record(z.unknown()).default({}),
+  conditions: z.record(z.string(), z.unknown()).default({}),
   requiredByProduct: z.boolean().default(false)
 }).strict();
 
@@ -51,7 +51,7 @@ export const collateralSchema = z.object({
 }).strict();
 
 export const collateralLinkSchema = z.object({
-  conditions: z.record(z.unknown()).default({}),
+  conditions: z.record(z.string(), z.unknown()).default({}),
   requiredByProduct: z.boolean().default(false)
 }).strict();
 

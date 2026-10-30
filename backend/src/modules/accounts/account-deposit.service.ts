@@ -151,7 +151,7 @@ async function voucherSnapshot(client: PoolClient, input: {
         customer_account_ledger_balance_162($1, $7)::text AS ledger_after,
         (SELECT entry_number::text FROM accounting_journal_entries WHERE tenant_id=$1 AND id=$8) AS entry_number,
         to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS recorded_at
-      FROM organizations o JOIN clients c ON c.tenant_id=o.id AND c.id=$6 WHERE o.id=$1`,
+      FROM financial_organizations_177 o JOIN clients c ON c.tenant_id=o.id AND c.id=$6 WHERE o.id=$1`,
   [input.tenantId, input.branchId, input.cashRegisterId, input.custodianUserId, input.actorId, input.depositorClientId,
     input.account.id, input.journalEntryId]);
   const row = context.rows[0]!;

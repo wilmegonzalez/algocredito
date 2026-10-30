@@ -144,6 +144,22 @@ export class ReadinessPage implements OnInit {
     });
   }
 
+  canConfigure(item: ReadinessItem): boolean {
+    if (!item.action) return false;
+    if (item.key === 'company.operator') return this.session.hasPermission('accounts.view') && (this.session.hasPermission('organization.manage') || this.session.hasPermission('audit.view'));
+    if (item.key === 'security.ownerMfa' && this.session.session()?.role !== 'OWNER') return false;
+    if (item.action === '/caja' && !this.setup?.cashModuleEnabled) return false;
+    const permissions: Record<string, string> = {
+      '/configuracion/empresa': 'organization.view', '/configuracion/sucursales': 'branches.view',
+      '/usuarios': 'team.view', '/roles': 'roles.view', '/productos-prestamo': 'loan-products.view', '/caja': 'cash.view'
+    };
+    return item.action === '/perfil' || Boolean(permissions[item.action] && this.session.hasPermission(permissions[item.action]));
+  }
+
+  itemParams(item:ReadinessItem) {
+    return {...(this.canOpenOnboarding ? {returnTo:'/configuracion-inicial'} : {}),...(item.key==='company.operator'?{seccion:'habilitacion'}:{})};
+  }
+
   stageLabel(stage: ReadinessStage): string {
     return STAGE_LABELS[stage] ?? stage;
   }

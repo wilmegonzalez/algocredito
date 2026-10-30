@@ -52,7 +52,7 @@ export const portfolioCriteriaSchema = z.object({
   nextDueTo: optionalDate,
   promiseStatus: z.enum(['ANY', 'NONE', 'ACTIVE', 'BROKEN']).default('ANY'),
   contactStatus: z.enum(['ANY', 'NONE', 'RECENT', 'STALE']).default('ANY'),
-  noManagementDays: z.coerce.number().int().min(1).max(3650).default(30),
+  noManagementDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(3650).default(30),
   branchId: z.union([uuid, z.literal(''), z.null()]).default(null),
   routeId: z.union([uuid, z.literal(''), z.null()]).default(null),
   campaignId: z.union([uuid, z.literal(''), z.null()]).default(null)
@@ -98,8 +98,8 @@ export const portfolioCriteriaSchema = z.object({
 
 export const portfolioPreviewSchema = z.object({
   criteria: portfolioCriteriaSchema,
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();
 
 export const createSegmentSchema = z.object({
@@ -204,8 +204,8 @@ export const listQuerySchema = z.object({
 }).strict();
 
 export const assignmentHistoryQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
   loanId: z.union([uuid, z.literal('')]).default(''),
   status: z.enum(['', 'SCHEDULED', 'ACTIVE', 'ENDED', 'CANCELED']).default('')
 }).strict();

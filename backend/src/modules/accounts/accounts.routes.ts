@@ -28,6 +28,10 @@ accountsRouter.get('/me/accounts/:accountId/statements', controller.myAccountSta
 accountsRouter.post('/me/accounts/:accountId/statements', controller.issueMyStatement);
 accountsRouter.get('/me/accounts/:accountId/statements/:statementId/pdf', controller.myStatementPdf);
 accountsRouter.get('/accounts/enablement',view,controller.enablementOverview);
+accountsRouter.post('/accounts/enablement/institution',allowPermission('organization.manage'),authRateLimiter,controller.requestInstitutionLink);
+accountsRouter.post('/accounts/enablement/institution/:linkId/retract',allowPermission('organization.manage'),authRateLimiter,controller.withdrawInstitutionLink);
+accountsRouter.post('/accounts/enablement/institution/:linkId/revoke',allowPermission('organization.manage'),authRateLimiter,controller.revokeInstitutionLink);
+accountsRouter.post('/accounts/enablement/operator-name',allowPermission('organization.manage'),authRateLimiter,controller.updateOperatorName);
 accountsRouter.post('/accounts/enablement/:productType',allowPermission('organization.manage'),authRateLimiter,controller.saveEnablement);
 accountsRouter.post('/accounts/enablement-documents',allowPermission('organization.manage'),express.raw({type:['application/pdf','image/jpeg','image/png'],limit:config.MAX_UPLOAD_BYTES}),controller.uploadEnablementDocument);
 accountsRouter.get('/accounts/enablement-documents/:documentId/content',view,controller.enablementDocumentContent);

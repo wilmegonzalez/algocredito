@@ -89,10 +89,10 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().or(z
 
 export const registerIdentitySchema = z.object({
   customerType: z.enum(['PERSON', 'COMPANY'], {
-    errorMap: () => ({ message: 'Selecciona el tipo de cliente.' })
+    error: 'Selecciona el tipo de cliente.'
   }),
   documentType: z.enum(['CEDULA', 'RNC'], {
-    errorMap: () => ({ message: 'Indica el tipo de documento del titular.' })
+    error: 'Indica el tipo de documento del titular.'
   }),
   documentNumber: z.string().trim().max(40).default(''),
   firstName: optionalText(80),
@@ -204,14 +204,14 @@ export const loginSchema = z.object({
 
 export const selectOrganizationSchema = z.object({
   selectionToken: z.string().min(1),
-  tenantId: z.string().uuid(),
+  tenantId: z.string().guid('Invalid uuid'),
   dpopPublicJwk: publicJwkSchema,
   deviceName: deviceNameSchema,
   clientType: clientTypeSchema
 }).strict();
 
 export const switchOrganizationSchema = z.object({
-  tenantId: z.string().uuid()
+  tenantId: z.string().guid('Invalid uuid')
 }).strict();
 
 export const changePasswordSchema = z.object({
@@ -220,7 +220,7 @@ export const changePasswordSchema = z.object({
 }).strict();
 
 export const sessionPreferenceSchema = z.object({
-  sessionDurationMinutes: z.coerce.number().int()
+  sessionDurationMinutes: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float')
     .min(MIN_SESSION_DURATION_MINUTES)
     .max(MAX_SESSION_DURATION_MINUTES)
 }).strict();

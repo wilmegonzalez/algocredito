@@ -24,6 +24,7 @@
   <!-- ============================ PERFIL ============================ -->
   @if (section() === 'PERFIL') {
     @if (overview(); as view) {
+      <p class="muted">Perfil tributario de la institución operadora: {{view.organization.legalName || 'Identidad pendiente'}} · {{view.organization.taxId}}. El titular de la suscripción se administra por separado.</p>
       @if (!view.organization.identityDeclared) {
         <p class="form-warning">Declara primero la identidad fiscal (RNC o cédula) de la empresa: el perfil tributario la usa tal cual.</p>
       }

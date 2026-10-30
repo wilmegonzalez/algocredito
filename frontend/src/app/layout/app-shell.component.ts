@@ -21,7 +21,7 @@ import {
   LucideFolderOpen as FolderOpen, LucideStore as Store,
   LucidePackage as Package, LucideBadgeDollarSign as BadgeDollarSign,
   LucideInfo as Info,
-  LucideMenu as Menu,
+  LucideMenu as Menu, LucideWalletCards as WalletCards,
   LucideX as X, LucideBell as Bell,
   LucideShieldCheck as ShieldCheck, LucideHistory as History,
   LucideBuilding2 as Building2, LucideUserRound as UserRound,
@@ -204,6 +204,7 @@ export class AppShellComponent implements OnInit {
       items: [
         { label: 'Empresa y políticas', path: '/configuracion/empresa', icon: Building2, permission: 'organization.view' },
         { label: 'Sucursales', path: '/configuracion/sucursales', icon: Store, permission: 'branches.view' },
+        { label: 'Configuración de cuentas', path: '/configuracion/cuentas', icon: WalletCards, anyPermission: ['accounts.products.manage', 'organization.manage', 'accounts.autodebit.configure', 'audit.view'] },
         { label: 'Productos de préstamo', path: '/productos-prestamo', icon: Package, permission: 'loan-products.view' },
         { label: 'Plantillas y documentos', path: '/configuracion/plantillas', icon: FileCheck2, permission: 'organization.view' },
         { label: 'Notificaciones', path: '/configuracion/notificaciones', icon: Bell, permission: 'notifications.view' },
@@ -561,6 +562,7 @@ export class AppShellComponent implements OnInit {
       ? item.anyPermission.some((permiso) => this.session.hasPermission(permiso))
       : !item.permission || this.session.hasPermission(item.permission);
     if (!permitido) return false;
+    if (item.path === '/configuracion/cuentas' && !this.session.hasPermission('accounts.view')) return false;
     /*
      * La suscripción solo existe cuando el despliegue la usa. En una
      * instalación propia no hay nada que suscribir y el enlace llevaría a

@@ -123,7 +123,7 @@ export const employeeListSchema = paginationQuerySchema.extend({
   department: z.string().trim().max(80).catch(''),
   /** Contratos que vencen dentro de N días. Vacío no filtra. */
   contractExpiringInDays: z.union([
-    z.coerce.number().int().min(1).max(365),
+    z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(365),
     z.literal('')
   ]).catch('')
 }).strict();

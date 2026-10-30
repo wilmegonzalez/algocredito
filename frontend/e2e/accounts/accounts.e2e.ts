@@ -191,14 +191,15 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await page.emulateMedia({ colorScheme: 'light' });
 
   // Configuración autorizada: solo ahorro a la vista está habilitado.
-  await page.getByRole('tab', { name: /Configuración autorizada/ }).click();
+  await page.getByRole('main').getByRole('link',{name:'Configuración de cuentas',exact:true}).click();
+  await page.getByRole('tab',{name:/Habilitación de tipos de cuenta/}).click();
   await expect(page.getByTestId('account-types')).toContainText('Habilitado');
-  await expect(page.getByTestId('account-types')).toContainText('No disponible');
+  await expect(page.getByTestId('account-types')).toContainText('Todavía no disponible');
   await expect(page.getByTestId('account-types')).not.toContainText(/DEPOSIT_TAKING|CUSTOMER_BALANCE|INTERNAL_ONLY/);
-  await expect(page.getByTestId('class-signature').first()).toContainText('Documento verificado');
+  await expect(page.getByTestId('class-signature').first()).toContainText('Documento firmado verificado');
 
   // Producto.
-  await page.getByRole('tab', { name: /^Productos(?:\s|$)/ }).click();
+  await page.getByRole('tab', { name: /^Productos de cuentas/ }).click();
   await page.getByTestId('product-new').click();
   const product = page.getByRole('dialog', { name: 'Nuevo producto' });
   await product.getByTestId('product-code').fill(`AHO-${info.project.name.slice(0, 3).toUpperCase()}`);
@@ -217,6 +218,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await expect(page.locator('app-accounts-page')).toContainText('Ahorro E2E');
 
   // Solicitud de apertura por el propietario.
+  await page.getByRole('link',{name:'Ir a Cuentas de clientes'}).click();
   await page.getByTestId('accounts-open').click();
   const opening = page.getByRole('dialog', { name: 'Solicitar apertura' });
   await opening.getByTestId('opening-client-search').fill('Lucía');
@@ -590,7 +592,8 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   // autoriza en persona (formulario archivado) desde el préstamo y otra persona aprueba.
   await ensureBudget(page, 60);
   await page.locator('a.back-link').click();
-  await page.locator('#accounts-tab-configuration').click();
+  await page.getByRole('main').getByRole('link',{name:'Configuración de cuentas',exact:true}).click();
+  await page.getByRole('tab',{name:/Débitos automáticos/}).click();
   const settingsForm = page.getByTestId('autodebit-settings');
   await settingsForm.getByLabel('Permitir cobros automáticos de cuotas').check();
   await settingsForm.locator('input[name="windowStart"]').fill('00:00');

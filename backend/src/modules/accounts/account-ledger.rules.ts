@@ -1,3 +1,4 @@
+import {dateTimeText} from '../../shared/zod-compat.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -51,8 +52,8 @@ export const movementListSchema = z.object({
   to: z.string().date().optional(),
   type: z.string().regex(/^[A-Z][A-Z0-9_]{2,31}$/).optional(),
   direction: z.enum(MOVEMENT_DIRECTIONS).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(25)
 }).strict().superRefine((data, context) => {
   if (data.from && data.to && data.from > data.to) {
     context.addIssue({ code: 'custom', path: ['to'], message: 'El final del período es anterior a su inicio.' });
@@ -71,12 +72,12 @@ export const holdListSchema = z.object({
 export const holdCreateSchema = z.object({
   amount: amountText,
   reason,
-  expiresAt: z.string().datetime({ offset: true }).optional().nullable().transform(value => value ?? null),
-  idempotencyKey: z.string().uuid()
+  expiresAt: dateTimeText({ offset: true }).optional().nullable().transform(value => value ?? null),
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 
 export const holdReleaseSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason
 }).strict();
 
@@ -86,42 +87,42 @@ export const holdReleaseSchema = z.object({
  * No hay ruta HTTP que lo invoque en 2A.
  */
 export const movementInputSchema = z.object({
-  tenantId: z.string().uuid(),
-  accountId: z.string().uuid(),
+  tenantId: z.string().guid('Invalid uuid'),
+  accountId: z.string().guid('Invalid uuid'),
   movementType: z.string().regex(/^[A-Z][A-Z0-9_]{2,31}$/),
   direction: z.enum(MOVEMENT_DIRECTIONS),
   amount: amountText,
   currency: z.string().regex(/^[A-Z]{3}$/),
   operationalDate: z.string().date(),
-  actorId: z.string().uuid(),
+  actorId: z.string().guid('Invalid uuid'),
   sourceModule: sourceToken(40),
   sourceType: sourceToken(60),
-  sourceId: z.string().uuid().nullable().default(null),
-  idempotencyKey: z.string().uuid(),
+  sourceId: z.string().guid('Invalid uuid').nullable().default(null),
+  idempotencyKey: z.string().guid('Invalid uuid'),
   documentReferences: z.array(z.object({
     kind: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/),
     reference: z.string().trim().min(1).max(80)
   }).strict()).max(20).default([]),
   description: z.string().trim().max(500).nullable().default(null),
   correlationId: z.string().trim().max(120).nullable().default(null),
-  accountingEventId: z.string().uuid().nullable().default(null),
-  reversalOf: z.string().uuid().nullable().default(null),
-  consumedHoldId: z.string().uuid().nullable().default(null)
+  accountingEventId: z.string().guid('Invalid uuid').nullable().default(null),
+  reversalOf: z.string().guid('Invalid uuid').nullable().default(null),
+  consumedHoldId: z.string().guid('Invalid uuid').nullable().default(null)
 }).strict();
 export type MovementInput = z.input<typeof movementInputSchema>;
 
 export const reserveInputSchema = z.object({
-  tenantId: z.string().uuid(),
-  accountId: z.string().uuid(),
+  tenantId: z.string().guid('Invalid uuid'),
+  accountId: z.string().guid('Invalid uuid'),
   amount: amountText,
   currency: z.string().regex(/^[A-Z]{3}$/),
-  actorId: z.string().uuid(),
+  actorId: z.string().guid('Invalid uuid'),
   reason,
   sourceModule: sourceToken(40),
   sourceType: sourceToken(60),
-  sourceId: z.string().uuid().nullable().default(null),
-  expiresAt: z.string().datetime({ offset: true }).nullable().default(null),
-  idempotencyKey: z.string().uuid()
+  sourceId: z.string().guid('Invalid uuid').nullable().default(null),
+  expiresAt: dateTimeText({ offset: true }).nullable().default(null),
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type ReserveInput = z.input<typeof reserveInputSchema>;
 

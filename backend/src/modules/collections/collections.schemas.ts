@@ -18,8 +18,8 @@ export const delinquencyQuerySchema = z.object({
    * se está buscando cuando cae en la página tres.
    */
   search: z.string().trim().max(120).default(''),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();
 
 export const collectionActionSchema = z.object({
@@ -57,7 +57,7 @@ export const paymentPromiseSchema = z.object({
 }).strict();
 
 export const paymentAgreementSchema = z.object({
-  terms: z.record(z.unknown()),
+  terms: z.record(z.string(), z.unknown()),
   signedDocumentId: z.union([uuid, z.null()]).optional()
 }).strict();
 
@@ -81,6 +81,6 @@ export const lateFeeQuerySchema = z.object({
 
 export const lateFeeWaiverListSchema = z.object({
   loanId: uuid.optional(),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(5).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(100).default(20)
 }).strict();

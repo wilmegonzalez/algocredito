@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {partialWithoutDefaults, dateTimeText} from '../../shared/zod-compat.js';
 import {
   dateText,
   money,
@@ -72,7 +73,7 @@ const emptyToUndefined = (value: unknown) => (
 
 export const denominationLineSchema = z.object({
   denominationId: uuid,
-  quantity: z.coerce.number().int().min(1).max(1_000_000)
+  quantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1_000_000)
 }).strict();
 
 function assertUniqueDenominations(
@@ -151,9 +152,7 @@ export const cashRegisterSchema = z.object({
   isDefault: z.boolean().default(false)
 }).strict();
 
-export const cashRegisterUpdateSchema = cashRegisterSchema
-  .omit({ branchId: true })
-  .partial()
+export const cashRegisterUpdateSchema = partialWithoutDefaults(cashRegisterSchema.omit({ branchId: true }))
   .extend({ reason })
   .strict();
 
@@ -389,10 +388,10 @@ export const officerAssignmentListSchema = z.object({
 }).strict();
 
 export const cashListSchema = z.object({
-  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(1)),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1)),
   limit: z.preprocess(
     emptyToUndefined,
-    z.coerce.number().int().min(1).max(100).default(25)
+    z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(25)
   ),
   status: z.preprocess(
     emptyToUndefined,
@@ -426,7 +425,7 @@ export const eligibleCashSessionQuerySchema = z.object({
 export const cashPaymentFieldsSchema = z.object({
   cashSessionId: uuid.optional().nullable(),
   paymentChannel: z.enum(paymentChannels).optional(),
-  synchronizedAt: z.string().datetime({ offset: true }).optional()
+  synchronizedAt: dateTimeText({ offset: true }).optional()
 });
 
 // --- Bóveda, custodia del oficial, denominaciones y entregas -------------
@@ -511,7 +510,7 @@ export const vaultDayCountSchema = z.object({
   currency,
   lines: z.array(z.object({
     denominationId: uuid,
-    declaredQuantity: z.coerce.number().int().min(0).max(1_000_000)
+    declaredQuantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(1_000_000)
   }).strict()).max(60).default([]),
   notes: notesText(1000),
   idempotencyKey: uuid
@@ -935,8 +934,8 @@ export const cashDifferenceTolerancePolicySchema = z.object({
   ),
   toleranceAmount: moneyText,
   additionalApprovalAmount: z.preprocess(emptyToUndefined, moneyText.optional()),
-  recurrenceWindowDays: z.coerce.number().int().min(1).max(365).default(30),
-  recurrenceAlertThreshold: z.coerce.number().int().min(1).max(100).default(3),
+  recurrenceWindowDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(365).default(30),
+  recurrenceAlertThreshold: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(3),
   shortageAccountCode: z.preprocess(
     emptyToUndefined,
     z.string().trim().max(40).optional()
@@ -974,7 +973,7 @@ export const cashVaultCountSchema = z.object({
   declaredTotal: moneyText,
   denominationLines: z.array(z.object({
     denominationId: uuid,
-    declaredQuantity: z.coerce.number().int().min(0).max(1_000_000)
+    declaredQuantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(1_000_000)
   }).strict()).max(60).default([]),
   observations: notesText(2000),
   evidenceUrls

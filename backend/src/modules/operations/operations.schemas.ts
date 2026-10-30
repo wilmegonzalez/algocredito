@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {partialWithoutDefaults} from '../../shared/zod-compat.js';
 import { booleanQueryFlag } from '../../shared/http/query-flags.js';
 import { dateText, isoInstant } from '../../shared/http/request-helpers.js';
 
@@ -7,8 +8,8 @@ const emptyToUndefined = (value: unknown) => (
 );
 
 export const jobListSchema = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
   status: z.enum([
     '', 'PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED'
   ]).default(''),
@@ -18,7 +19,7 @@ export const jobListSchema = z.object({
 export const alertListSchema = z.object({
   severity: z.enum(['', 'INFO', 'WARNING', 'CRITICAL']).default(''),
   status: z.enum(['', 'OPEN', 'ACKNOWLEDGED', 'RESOLVED']).default('OPEN'),
-  limit: z.coerce.number().int().min(1).max(200).default(50)
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(200).default(50)
 }).strict();
 
 export const alertDecisionSchema = z.object({
@@ -27,7 +28,7 @@ export const alertDecisionSchema = z.object({
 }).strict();
 
 export const workQuerySchema = z.object({
-  branchId: z.preprocess(emptyToUndefined, z.string().uuid().optional())
+  branchId: z.preprocess(emptyToUndefined, z.string().guid('Invalid uuid').optional())
 }).strict();
 
 /**
@@ -38,20 +39,20 @@ export const workQuerySchema = z.object({
  * grupo enorme no ahogue a los demás.
  */
 export const workInboxQuerySchema = z.object({
-  branchId: z.string().uuid().optional(),
+  branchId: z.string().guid('Invalid uuid').optional(),
   mine: booleanQueryFlag(false),
-  limit: z.coerce.number().int().min(5).max(100).default(25)
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(100).default(25)
 }).strict();
 
 export const agendaQuerySchema = z.object({
   view: z.enum(['TODAY', 'WEEK', 'MONTH', 'PENDING']).default('TODAY'),
   anchorDate: dateText.optional(),
-  branchId: z.string().uuid().optional(),
+  branchId: z.string().guid('Invalid uuid').optional(),
   mine: booleanQueryFlag(true),
-  limit: z.coerce.number().int().min(10).max(300).default(100)
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(300).default(100)
 }).strict();
 
-const nullableUuid = z.preprocess(emptyToUndefined, z.string().uuid().optional().nullable());
+const nullableUuid = z.preprocess(emptyToUndefined, z.string().guid('Invalid uuid').optional().nullable());
 
 export const agendaTaskCreateSchema = z.object({
   title: z.string().trim().min(3).max(160),
@@ -67,7 +68,7 @@ export const agendaTaskCreateSchema = z.object({
   branchId: nullableUuid
 }).strict();
 
-export const agendaTaskUpdateSchema = agendaTaskCreateSchema.partial().refine(
+export const agendaTaskUpdateSchema = partialWithoutDefaults(agendaTaskCreateSchema).refine(
   (value) => Object.keys(value).length > 0,
   'Envía al menos un cambio.'
 );
@@ -80,9 +81,9 @@ export const approvalCenterQuerySchema = z.object({
   kind: z.enum([
     'CLIENT', 'LOAN', 'WORKOUT', 'CASH_EXCEPTION', 'PAYROLL'
   ]).optional(),
-  branchId: z.preprocess(emptyToUndefined, z.string().uuid().optional()),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  branchId: z.preprocess(emptyToUndefined, z.string().guid('Invalid uuid').optional()),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();
 
 export const documentCenterQuerySchema = z.object({
@@ -94,7 +95,7 @@ export const documentCenterQuerySchema = z.object({
   status: z.enum([
     'PENDING_SIGNATURE', 'SIGNED', 'REJECTED', 'EXPIRED', 'NOT_APPLICABLE'
   ]).optional(),
-  branchId: z.preprocess(emptyToUndefined, z.string().uuid().optional()),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  branchId: z.preprocess(emptyToUndefined, z.string().guid('Invalid uuid').optional()),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();

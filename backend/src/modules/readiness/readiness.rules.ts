@@ -30,6 +30,7 @@ export type ReadinessStage =
   | 'LISTA_PARA_PRODUCCION';
 
 export interface TenantReadinessState {
+  operatorSetupReady?: boolean;
   name?: string | null;
   legalName?: string | null;
   taxId?: string | null;
@@ -107,6 +108,15 @@ export function setupChecklist(state: TenantReadinessState): ReadinessItem[] {
         present(state.name) && present(state.legalName) && present(state.address)
       ),
       action: '/configuracion/empresa'
+    },
+    {
+      key: 'company.operator',
+      group: 'Empresa',
+      label: 'Institución operadora',
+      detail: 'Si otra institución operará, su vinculación debe estar aprobada y vigente antes de iniciar operaciones. El propietario gestiona la solicitud; configurar Ahorro es opcional.',
+      severity: 'REQUIRED',
+      status: flag(state.operatorSetupReady !== false),
+      action: '/configuracion/cuentas'
     },
     {
       key: 'company.taxId',

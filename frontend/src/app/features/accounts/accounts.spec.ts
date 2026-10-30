@@ -1,7 +1,7 @@
 import {enablementFixture} from './account-enablement.testing';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ConfirmationService } from '../../core/confirmation.service';
 import { SessionService } from '../../core/session.service';
@@ -273,7 +273,7 @@ describe('Cuentas de Clientes', () => {
   });
 
   it('los tipos no disponibles explican su bloqueo y no se ofrecen para configurar', () => {
-    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     const types = f.nativeElement.querySelector('[data-testid="account-types"]').textContent;
     expect(types).toContain('Todavía no disponible');
     expect(types).toContain('No puede activarse cambiando su nombre');
@@ -284,7 +284,7 @@ describe('Cuentas de Clientes', () => {
   it('configuración explica la declaración responsable sin presentarla como licencia gubernamental', () => {
     api.availability.and.returnValue(of(availability(true, false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
-    f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     const text = f.nativeElement.textContent as string;
     expect(text).toContain('Habilitación de tipos de cuenta');
     expect(text).toContain('licencia gubernamental');
@@ -293,22 +293,23 @@ describe('Cuentas de Clientes', () => {
     expect(f.nativeElement.querySelector('[data-testid="enablement-edit"]')).toBeNull();
   });
 
-  it('personalización conserva ocho campos en parejas y sin permiso no guarda', async () => {
+  it('personalización conserva ocho campos y no aparece ni guarda sin permiso', async () => {
     const defaults = { 'client.singular': 'Cliente', 'client.plural': 'Clientes', 'account.singular': 'Cuenta', 'account.plural': 'Cuentas',
       'holder.singular': 'Titular', 'holder.plural': 'Titulares', 'authorized.singular': 'Autorizado', 'authorized.plural': 'Autorizados' };
     api.terminology.and.returnValue(of({ labels: defaults, defaults }));
     permissions = ['accounts.view'];
-    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration';
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration';
     f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     await f.whenStable(); f.detectChanges();
-    const form = f.nativeElement.querySelector('[data-testid="terminology-form"]') as HTMLFormElement;
-    expect(form.querySelectorAll('fieldset').length).toBe(4);
-    expect(form.querySelectorAll('input:disabled').length).toBe(8);
-    expect(form.textContent).toContain('Singular'); expect(form.textContent).toContain('Plural');
+    expect(f.nativeElement.querySelector('[data-testid="terminology-form"]')).toBeNull();
     f.componentInstance.termDraft['account.singular'] = 'Libreta';
     f.componentInstance.saveTerms();
     expect(api.saveTerminology).not.toHaveBeenCalled();
     permissions.push('organization.manage');
+    f.componentInstance.tab = 'names'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    const form = f.nativeElement.querySelector('[data-testid="terminology-form"]') as HTMLFormElement;
+    expect(form.querySelectorAll('fieldset').length).toBe(4); expect(form.querySelectorAll('input').length).toBe(8);
+    expect(form.textContent).toContain('Singular'); expect(form.textContent).toContain('Plural');
     api.saveTerminology.and.returnValue(of({ labels: defaults, defaults }));
     f.componentInstance.saveTerms();
     expect(Object.keys(api.saveTerminology.calls.mostRecent().args[0]).sort()).toEqual(Object.keys(defaults).sort());
@@ -316,7 +317,7 @@ describe('Cuentas de Clientes', () => {
 
   it('sin autorización legal el tipo aparece sin autorización y no se configura', () => {
     api.availability.and.returnValue(of(availability(true, false)));
-    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     expect(f.nativeElement.textContent).toContain('No habilitado');
     expect(f.componentInstance.configurableTypes.length).toBe(0);
   });
@@ -401,4 +402,26 @@ describe('Cuentas de Clientes', () => {
       expect(api.reviewCompliance).toHaveBeenCalledWith('c-1', 'prof-1', 'APPROVED', 'Revisado');
     });
   });
+  it('separa operación y configuración sin cargar bandejas al administrar', () => {
+    const route=TestBed.inject(ActivatedRoute) as unknown as {snapshot:{data?:Record<string,boolean>}};
+    route.snapshot.data={accountsSettings:true};
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();
+    expect(f.componentInstance.settingsMode).toBeTrue();expect(f.componentInstance.settingsSections.map(s=>s.label)).toContain('Productos de cuentas');
+    expect(api.accounts).not.toHaveBeenCalled();expect(api.pendingWithdrawals).not.toHaveBeenCalled();
+    expect(f.nativeElement.querySelector('#accounts-tab-accounts')).toBeNull();
+  });
+  it('la vista operativa no contiene pestañas administrativas',()=>{
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();
+    expect(f.nativeElement.querySelector('#accounts-tab-products')).toBeNull();
+    expect(f.nativeElement.querySelector('#accounts-tab-configuration')).toBeNull();
+    expect(f.nativeElement.querySelector('a[href="/configuracion/cuentas"]')).not.toBeNull();
+  });
+  it('los marcadores antiguos apuntan a la sección nueva sin perder la intención',()=>{
+    const route=TestBed.inject(ActivatedRoute) as unknown as {queryParamMap: unknown};
+    route.queryParamMap=of(convertToParamMap({pestana:'configuration'}));
+    const router=TestBed.inject(Router); const navigate=spyOn(router,'navigate').and.resolveTo(true);
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/configuracion/cuentas'],jasmine.objectContaining({replaceUrl:true,queryParams:jasmine.objectContaining({seccion:'habilitacion',pestana:null})}));
+  });
+
 });

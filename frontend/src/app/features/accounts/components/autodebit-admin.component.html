@@ -2,7 +2,7 @@
 @if (mode === 'settings' && draft) {
   <div class="surface-header"><div><h2>Débitos automáticos de cuotas</h2>
     <p>Define cuándo y cómo se intentan cobrar las cuotas desde la cuenta del cliente. Cada cobro requiere una autorización vigente del titular y los controles del producto.</p></div></div>
-  <form class="form-grid autodebit-settings" (ngSubmit)="save()" data-testid="autodebit-settings">
+  <form class="form-grid autodebit-settings" appUnsavedChanges (ngSubmit)="save()" data-testid="autodebit-settings">
     @if (!canConfigure) { <p class="full settings-help">Solo lectura. Los cambios requieren permiso para configurar débitos automáticos.</p> }
     <label class="inline full"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" [disabled]="!canConfigure" /> Permitir cobros automáticos de cuotas</label>
     <p class="full settings-help">Activarlo permite registrar autorizaciones y procesar cobros cuando se cumplan sus condiciones. Desactivarlo detiene los nuevos intentos; no revierte pagos ya realizados.</p>
@@ -10,7 +10,7 @@
     <label>Hora de inicio<input type="time" name="windowStart" [(ngModel)]="draft.windowStart" [disabled]="!canConfigure" /></label>
     <label>Hora de fin<input type="time" name="windowEnd" [(ngModel)]="draft.windowEnd" [disabled]="!canConfigure" /></label>
     <p class="full settings-help">Se usa la zona horaria de la empresa. El horario empieza y termina el mismo día.</p>
-    <h3 class="full settings-section">Reintentos y alertas</h3>
+    <details class="full advanced-settings"><summary>Ajustes avanzados de reintentos y alertas</summary><div class="form-grid">
     <label>Máximo de intentos por cuota<input type="number" min="1" max="10" name="maxAttempts" [(ngModel)]="draft.maxAttempts" [disabled]="!canConfigure" /><small>De 1 a 10, incluido el primer intento. Un reintento no debe duplicar un pago confirmado.</small></label>
     <label>Espera entre intentos (minutos)<input type="number" min="15" max="1440" name="retry" [(ngModel)]="draft.retryIntervalMinutes" [disabled]="!canConfigure" /><small>De 15 a 1,440 minutos. El siguiente intento también debe respetar el horario de cobro.</small></label>
     <label>Fines de semana
@@ -23,6 +23,7 @@
       <small>De 15 a 1,440 minutos dentro del horario de cobro. Genera una alerta por retraso; no ordena un cargo adicional.</small>
     </label>
     <label>Buscar cuotas pendientes de los últimos (días)<input type="number" min="0" max="30" name="catchUp" [(ngModel)]="draft.maxCatchUpDays" [disabled]="!canConfigure" /><small>De 0 a 30 días desde la fecha programada de cobro. Con 0 solo se consideran las programadas para hoy.</small></label>
+    </div></details>
     <h3 class="full settings-section">Alcance y aprobación</h3>
     <label class="inline full"><input type="checkbox" name="overdue" [(ngModel)]="draft.includeOverdue" [disabled]="!canConfigure" /> Permitir el cobro cuando hay cuotas anteriores vencidas</label>
     <p class="full settings-help">Si se desmarca y existen cuotas anteriores a la que se intenta cobrar, el cobro automático se detiene. El importe y la aplicación del pago siempre los determina el sistema de préstamos.</p>

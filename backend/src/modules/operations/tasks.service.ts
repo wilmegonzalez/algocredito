@@ -62,9 +62,9 @@ export interface UnifiedTask {
 
 export const tasksQuerySchema = z.object({
   filter: z.enum(['ALL', 'PENDING', 'URGENT', 'OVERDUE', 'COMPLETED']).default('ALL'),
-  branchId: z.string().uuid().optional(),
+  branchId: z.string().guid('Invalid uuid').optional(),
   mine: booleanQueryFlag(false),
-  limit: z.coerce.number().int().min(10).max(200).default(100)
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(200).default(100)
 }).strict();
 
 function can(req: Request, permission: string): boolean {

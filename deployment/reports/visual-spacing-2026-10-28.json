@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-28",
+  "scope": "Empty-state action composition and shared card-action spacing only",
+  "results": {
+    "verify_full": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/spacing/verify_full.log",
+      "sha256": "3ccbaac86b4b71b8b785acf59c7c537aa886036bc9815b65a84f706a56734d0a"
+    },
+    "chromium": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/spacing/chromium.log",
+      "sha256": "380e0f33752061e81f64ed3c998eecd386997547d207465ab533e0c74115d003"
+    },
+    "webkit": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/spacing/webkit.log",
+      "sha256": "e5c86474d9a959bec3813bfccc9b614b4afa8b61da283457caf586acb46ebe27"
+    }
+  },
+  "scenario": "No configurable account types; availability response patched for UI only, no persisted data changed",
+  "geometry": "CTA within card; >=16px to description and >=18px to card edges at widths1440/768/390 in light/dark; navigation and no business writes checked",
+  "screenshots": "artifacts/visual-consistency-2026-10-28/spacing",
+  "limits": "No backend/financial/API/schema/production/persistent DB changes. No commit/push/tag/deploy. Prior work preserved."
+}

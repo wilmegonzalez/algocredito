@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {partialWithoutDefaults} from '../../shared/zod-compat.js';
 import {
   dateText,
   loanSchema,
@@ -14,9 +15,9 @@ export const loanReviewSchema = z.object({
   reason: reasonText(1000)
 }).strict();
 
-export const loanUpdateSchema = loanSchema.omit({
+export const loanUpdateSchema = partialWithoutDefaults(loanSchema.omit({
   disbursementDate: true
-}).partial().extend({
+})).extend({
   reason: reasonText(1000)
 }).strict().superRefine((data, context) => {
   const changedFields = Object.keys(data).filter((key) => key !== 'reason');
@@ -44,7 +45,7 @@ export const loanDisbursementSchema = z.object({
   cashSessionId: uuid.optional(),
   denominationLines: z.array(z.object({
     denominationId: uuid,
-    quantity: z.coerce.number().int().min(1).max(1_000_000)
+    quantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1_000_000)
   }).strict()).max(30).default([])
 }).strict().superRefine((data, context) => {
   if (data.method === 'CASH' && !data.denominationLines.length) {
@@ -83,8 +84,8 @@ export const loanDisbursementSchema = z.object({
 
 export const clientLoansQuerySchema = z.object({
   status: z.string().trim().max(40).regex(/^[A-Z_]*$/).default(''),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(5).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(100).default(20)
 });
 
 export const loanSimulationSchema = z.object({
@@ -93,7 +94,7 @@ export const loanSimulationSchema = z.object({
   // Opcional: sin ella se simula con la tasa del producto, que es lo que
   // hacían todas las simulaciones antes de existir los rangos.
   annualInterestRate: z.coerce.number().min(0).max(500).optional(),
-  installmentCount: z.coerce.number().int().min(1).max(520),
+  installmentCount: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(520),
   frequency: z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY'])
 }).strict();
 

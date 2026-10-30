@@ -1,0 +1,2065 @@
+{
+  "date": "2026-10-25",
+  "gitHead": "6e6f0631cd81b471ac7809ac8a8121ab6ca27255",
+  "productVersion": "1.4.7",
+  "sourceSchema": 176,
+  "persistentDatabase": {
+    "database": "algocredito",
+    "role": "algocredito",
+    "server": "::1/128",
+    "port": 5432,
+    "schema": 175
+  },
+  "readiness": {
+    "status": "not-ready",
+    "version": "1.4.7",
+    "schemaVersion": 175,
+    "expectedSchemaVersion": 176,
+    "checks": {
+      "database": "ok",
+      "schema": "error",
+      "scanner": "ok"
+    }
+  },
+  "testSchemaEvidence": {
+    "identity": {
+      "database": "algocredito_test",
+      "role": "issuer_runtime",
+      "schema": 176,
+      "privileged": false,
+      "owned_objects": 0
+    },
+    "columns": [
+      {
+        "table_name": "account_institution_links",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "legal_name",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "tax_id",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "representative_role",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "document_ids",
+        "data_type": "ARRAY"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "document_snapshot",
+        "data_type": "jsonb"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "terms_version",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "terms_text",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "owner_confirmed",
+        "data_type": "boolean"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "requested_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "requested_by_name",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "requested_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "reviewed_by_platform",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "reviewed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "review_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "ended_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "ended_by_platform",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "ended_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "end_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "version",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_institution_links",
+        "column_name": "fingerprint",
+        "data_type": "character"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "product_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "version",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "action",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "institution_kind",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "country",
+        "data_type": "character"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "legal_name",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "tax_id",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "legal_reference",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "authority",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "fiscal_mode",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "valid_from",
+        "data_type": "date"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "valid_until",
+        "data_type": "date"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "document_ids",
+        "data_type": "ARRAY"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "document_snapshot",
+        "data_type": "jsonb"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "terms_version",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "terms_text",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "actor_name",
+        "data_type": "text"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "accepted",
+        "data_type": "boolean"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "identity_confirmed",
+        "data_type": "boolean"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "actor_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "fingerprint",
+        "data_type": "character"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "institution_source",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "account_type_declarations",
+        "column_name": "institution_link_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "role_code",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "change_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "disabled_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_account_roles",
+        "column_name": "disabled_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "operation_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "source_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "source_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "business_date",
+        "data_type": "date"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "description",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "idempotency_key",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "control_role",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "journal_entry_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "unmapped_operation_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "reversal_of_event_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "reversed_by_event_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "posted_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "reversed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_events",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "entry_kind",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "operation_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "source_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "source_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "operational_date",
+        "data_type": "date"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "period_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "description",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "idempotency_key",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "reversal_of_entry_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "reversed_by_entry_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "export_batch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "exported_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "event_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "entry_number",
+        "data_type": "bigint"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "entry_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "source_module",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "correlation_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "posted_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_entries",
+        "column_name": "posted_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "entry_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "direction",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "debit",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "credit",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "transaction_amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "exchange_rate",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "description",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "client_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "loan_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "loan_product_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "cash_register_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "bank_account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_journal_lines",
+        "column_name": "officer_user_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "period_start",
+        "data_type": "date"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "period_end",
+        "data_type": "date"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "closed_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "closed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "closed_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "closing_started_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "closing_started_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "reopened_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "reopened_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "reopened_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "reopen_count",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "fiscal_year",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "soft_closed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "soft_closed_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "accounting_periods",
+        "column_name": "soft_closed_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_branch_vaults",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "cash_session_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "movement_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "direction",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "category",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "operational_date",
+        "data_type": "date"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "evidence_urls",
+        "data_type": "ARRAY"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "authorized_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "original_movement_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "reversed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "reversed_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "reversal_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "sequence_code",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "source_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "source_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "bank_account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_movements",
+        "column_name": "cash_identifier_created_xid_159",
+        "data_type": "xid8"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "cash_register_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "opened_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "responsible_user_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "operational_date",
+        "data_type": "date"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "opening_amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "opened_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "submitted_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "reviewed_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "reviewed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "closed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "closing_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "rejection_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "reopened_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "reopened_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "reopen_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "last_activity_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "session_code",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "cash_sessions",
+        "column_name": "cash_identifier_pending_159",
+        "data_type": "boolean"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "sequence",
+        "data_type": "bigint"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "movement_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "direction",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "amount",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "operational_date",
+        "data_type": "date"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "recorded_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "created_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "source_module",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "source_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "source_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "request_fingerprint",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "document_references",
+        "data_type": "jsonb"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "description",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "correlation_id",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "accounting_event_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "reversal_of",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_movements",
+        "column_name": "consumed_hold_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "account_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "statement_number",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "period_from",
+        "data_type": "date"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "period_to",
+        "data_type": "date"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "opening_balance",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "total_credits",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "total_debits",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "closing_balance",
+        "data_type": "numeric"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "movement_count",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "last_sequence",
+        "data_type": "bigint"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "template_version",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "snapshot",
+        "data_type": "jsonb"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "snapshot_sha256",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "document_sha256",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "document_pages",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "document_bytes",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "issued_via",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "request_fingerprint",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "issued_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_statements",
+        "column_name": "issued_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "deposit_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "document_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "voucher_number",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "snapshot",
+        "data_type": "jsonb"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "snapshot_sha256",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "issued_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_account_vouchers",
+        "column_name": "issued_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "tenant_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "product_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "product_version_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "product_type",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "currency",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "branch_id",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "account_number",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "status",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "restriction",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "requested_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "requested_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "request_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "decided_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "decided_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "decision_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "activated_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "closed_by",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "closed_at",
+        "data_type": "timestamp with time zone"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "close_reason",
+        "data_type": "character varying"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "idempotency_key",
+        "data_type": "uuid"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "request_fingerprint",
+        "data_type": "character"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "version",
+        "data_type": "integer"
+      },
+      {
+        "table_name": "customer_accounts",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone"
+      }
+    ],
+    "foreignKeys": [
+      {
+        "source_table": "account_institution_links",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, ended_by) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "account_institution_links",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id)"
+      },
+      {
+        "source_table": "account_institution_links",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, requested_by) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "account_type_declarations",
+        "target_table": "account_institution_links",
+        "definition": "FOREIGN KEY (tenant_id, institution_link_id) REFERENCES account_institution_links(tenant_id, id)"
+      },
+      {
+        "source_table": "account_type_declarations",
+        "target_table": "account_product_types",
+        "definition": "FOREIGN KEY (product_type) REFERENCES account_product_types(code)"
+      },
+      {
+        "source_table": "account_type_declarations",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, actor_id) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "account_type_declarations",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id)"
+      },
+      {
+        "source_table": "accounting_account_roles",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_account_roles",
+        "target_table": "accounting_chart_of_accounts",
+        "definition": "FOREIGN KEY (tenant_id, account_id) REFERENCES accounting_chart_of_accounts(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_account_roles",
+        "target_table": "branches",
+        "definition": "FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_events",
+        "target_table": "branches",
+        "definition": "FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_events",
+        "target_table": "accounting_journal_entries",
+        "definition": "FOREIGN KEY (tenant_id, journal_entry_id) REFERENCES accounting_journal_entries(tenant_id, id) DEFERRABLE"
+      },
+      {
+        "source_table": "accounting_events",
+        "target_table": "accounting_events",
+        "definition": "FOREIGN KEY (tenant_id, reversal_of_event_id) REFERENCES accounting_events(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_events",
+        "target_table": "accounting_events",
+        "definition": "FOREIGN KEY (tenant_id, reversed_by_event_id) REFERENCES accounting_events(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_events",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "accounting_events",
+        "definition": "FOREIGN KEY (tenant_id, event_id) REFERENCES accounting_events(tenant_id, id) DEFERRABLE"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "accounting_export_batches",
+        "definition": "FOREIGN KEY (tenant_id, export_batch_id) REFERENCES accounting_export_batches(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "accounting_periods",
+        "definition": "FOREIGN KEY (tenant_id, period_id) REFERENCES accounting_periods(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "accounting_journal_entries",
+        "definition": "FOREIGN KEY (tenant_id, reversal_of_entry_id) REFERENCES accounting_journal_entries(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "accounting_journal_entries",
+        "definition": "FOREIGN KEY (tenant_id, reversed_by_entry_id) REFERENCES accounting_journal_entries(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_entries",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "accounting_chart_of_accounts",
+        "definition": "FOREIGN KEY (tenant_id, account_id) REFERENCES accounting_chart_of_accounts(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "accounting_bank_accounts",
+        "definition": "FOREIGN KEY (tenant_id, bank_account_id) REFERENCES accounting_bank_accounts(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "branches",
+        "definition": "FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "cash_registers",
+        "definition": "FOREIGN KEY (tenant_id, cash_register_id) REFERENCES cash_registers(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "clients",
+        "definition": "FOREIGN KEY (tenant_id, client_id) REFERENCES clients(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "accounting_journal_entries",
+        "definition": "FOREIGN KEY (tenant_id, entry_id) REFERENCES accounting_journal_entries(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "loans",
+        "definition": "FOREIGN KEY (tenant_id, loan_id) REFERENCES loans(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, officer_user_id) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_journal_lines",
+        "target_table": "loan_products",
+        "definition": "FOREIGN KEY (tenant_id, loan_product_id) REFERENCES loan_products(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "accounting_periods",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_branch_vaults",
+        "target_table": "branches",
+        "definition": "FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_branch_vaults",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, created_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_branch_vaults",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "accounting_bank_accounts",
+        "definition": "FOREIGN KEY (tenant_id, bank_account_id, branch_id, currency) REFERENCES accounting_bank_accounts(tenant_id, id, branch_id, currency) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, authorized_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, created_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "cash_movements",
+        "definition": "FOREIGN KEY (tenant_id, original_movement_id) REFERENCES cash_movements(tenant_id, id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, reversed_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "cash_sessions",
+        "definition": "FOREIGN KEY (tenant_id, cash_session_id, branch_id, currency) REFERENCES cash_sessions(tenant_id, id, branch_id, currency) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_movements",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, opened_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "cash_registers",
+        "definition": "FOREIGN KEY (tenant_id, cash_register_id, branch_id, currency) REFERENCES cash_registers(tenant_id, id, branch_id, currency) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, reopened_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, responsible_user_id) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, reviewed_by) REFERENCES memberships(tenant_id, user_id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "cash_sessions",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "account_movement_types",
+        "definition": "FOREIGN KEY (movement_type) REFERENCES account_movement_types(code)"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "customer_accounts",
+        "definition": "FOREIGN KEY (tenant_id, account_id) REFERENCES customer_accounts(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "accounting_events",
+        "definition": "FOREIGN KEY (tenant_id, accounting_event_id) REFERENCES accounting_events(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "customer_account_holds",
+        "definition": "FOREIGN KEY (tenant_id, consumed_hold_id) REFERENCES customer_account_holds(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, created_by) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "customer_account_movements",
+        "target_table": "customer_account_movements",
+        "definition": "FOREIGN KEY (tenant_id, reversal_of) REFERENCES customer_account_movements(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_statements",
+        "target_table": "users",
+        "definition": "FOREIGN KEY (issued_by) REFERENCES users(id)"
+      },
+      {
+        "source_table": "customer_account_statements",
+        "target_table": "customer_accounts",
+        "definition": "FOREIGN KEY (tenant_id, account_id) REFERENCES customer_accounts(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_statements",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "customer_account_vouchers",
+        "target_table": "users",
+        "definition": "FOREIGN KEY (issued_by) REFERENCES users(id)"
+      },
+      {
+        "source_table": "customer_account_vouchers",
+        "target_table": "customer_account_deposits",
+        "definition": "FOREIGN KEY (tenant_id, deposit_id) REFERENCES customer_account_deposits(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_account_vouchers",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "account_product_types",
+        "definition": "FOREIGN KEY (product_type) REFERENCES account_product_types(code)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "branches",
+        "definition": "FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, closed_by) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, decided_by) REFERENCES memberships(tenant_id, user_id)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "organizations",
+        "definition": "FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "account_products",
+        "definition": "FOREIGN KEY (tenant_id, product_id) REFERENCES account_products(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "account_product_versions",
+        "definition": "FOREIGN KEY (tenant_id, product_version_id) REFERENCES account_product_versions(tenant_id, id)"
+      },
+      {
+        "source_table": "customer_accounts",
+        "target_table": "memberships",
+        "definition": "FOREIGN KEY (tenant_id, requested_by) REFERENCES memberships(tenant_id, user_id)"
+      }
+    ],
+    "indexes": [
+      {
+        "tablename": "accounting_account_roles",
+        "indexname": "accounting_account_roles_pkey",
+        "indexdef": "CREATE UNIQUE INDEX accounting_account_roles_pkey ON public.accounting_account_roles USING btree (id)"
+      },
+      {
+        "tablename": "accounting_account_roles",
+        "indexname": "accounting_account_roles_tenant_id_id_key",
+        "indexdef": "CREATE UNIQUE INDEX accounting_account_roles_tenant_id_id_key ON public.accounting_account_roles USING btree (tenant_id, id)"
+      },
+      {
+        "tablename": "accounting_account_roles",
+        "indexname": "accounting_role_one_active_120",
+        "indexdef": "CREATE UNIQUE INDEX accounting_role_one_active_120 ON public.accounting_account_roles USING btree (tenant_id, COALESCE(branch_id, '00000000-0000-0000-0000-000000000000'::uuid), role_code, currency) WHERE ((status)::text = 'ACTIVE'::text)"
+      },
+      {
+        "tablename": "cash_branch_vaults",
+        "indexname": "cash_branch_vaults_pkey",
+        "indexdef": "CREATE UNIQUE INDEX cash_branch_vaults_pkey ON public.cash_branch_vaults USING btree (id)"
+      },
+      {
+        "tablename": "cash_branch_vaults",
+        "indexname": "cash_branch_vaults_tenant_id_id_key",
+        "indexdef": "CREATE UNIQUE INDEX cash_branch_vaults_tenant_id_id_key ON public.cash_branch_vaults USING btree (tenant_id, id)"
+      },
+      {
+        "tablename": "cash_branch_vaults",
+        "indexname": "cash_branch_vaults_unique_053",
+        "indexdef": "CREATE UNIQUE INDEX cash_branch_vaults_unique_053 ON public.cash_branch_vaults USING btree (tenant_id, branch_id, currency)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_idempotency_unique_048",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_idempotency_unique_048 ON public.cash_sessions USING btree (tenant_id, responsible_user_id, idempotency_key)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_one_active_register_048",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_one_active_register_048 ON public.cash_sessions USING btree (tenant_id, cash_register_id) WHERE ((status)::text = ANY (ARRAY[('PENDING_FUNDING'::character varying)::text, ('OPEN'::character varying)::text, ('REOPENED'::character varying)::text]))"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_one_active_user_currency_048",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_one_active_user_currency_048 ON public.cash_sessions USING btree (tenant_id, responsible_user_id, currency) WHERE ((status)::text = ANY (ARRAY[('PENDING_FUNDING'::character varying)::text, ('OPEN'::character varying)::text, ('REOPENED'::character varying)::text]))"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_pkey",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_pkey ON public.cash_sessions USING btree (id)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_scope_date_status_048",
+        "indexdef": "CREATE INDEX cash_sessions_scope_date_status_048 ON public.cash_sessions USING btree (tenant_id, branch_id, operational_date DESC, status, opened_at DESC)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_session_code_unique_052",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_session_code_unique_052 ON public.cash_sessions USING btree (tenant_id, session_code)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_tenant_id_id_branch_id_currency_key",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_tenant_id_id_branch_id_currency_key ON public.cash_sessions USING btree (tenant_id, id, branch_id, currency)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_tenant_id_id_branch_id_key",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_tenant_id_id_branch_id_key ON public.cash_sessions USING btree (tenant_id, id, branch_id)"
+      },
+      {
+        "tablename": "cash_sessions",
+        "indexname": "cash_sessions_tenant_id_id_key",
+        "indexdef": "CREATE UNIQUE INDEX cash_sessions_tenant_id_id_key ON public.cash_sessions USING btree (tenant_id, id)"
+      }
+    ],
+    "rls": [
+      {
+        "relname": "account_institution_links",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "account_type_declarations",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "accounting_account_roles",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "accounting_events",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "accounting_journal_entries",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "accounting_journal_lines",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "accounting_periods",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "cash_branch_vaults",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "cash_movements",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "cash_sessions",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "customer_account_movements",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "customer_account_statements",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "customer_account_vouchers",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "relname": "customer_accounts",
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      }
+    ],
+    "explicitInstitutionForeignKeys": [],
+    "limitation": "Schema evidence only. Economic balance and issuer/beneficiary attribution are different requirements."
+  },
+  "tests": {
+    "postgres_focused": {
+      "pass": 146,
+      "fail": 0,
+      "skip": 0,
+      "log": "postgres-final.log",
+      "sha256": "5b29d0456604e3fba9b1accbc4c9bfdf241b328a4680c2f42a8a046c4fc0953c"
+    },
+    "backend_focused": {
+      "pass": 36,
+      "fail": 0,
+      "skip": 0,
+      "log": "backend.log",
+      "sha256": "f7b09728e2556875f278f00e22a415f31b9e029f74e01d811c6512e371de6206"
+    },
+    "frontend_verify_full": {
+      "pass": 1506,
+      "fail": 0,
+      "skip": 0,
+      "log": "frontend-green.log",
+      "sha256": "ab59a7e733cf7aefc1b7d5766f7e722a970d9cf317a2dc7dea3b5df0476d8e35"
+    },
+    "configuration_chromium": {
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "log": "chromium.log",
+      "sha256": "cc331084229592f1da72d0e7cd1591c3e84dbb77f6c2b61994ae5b77a125156f"
+    },
+    "configuration_webkit": {
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "log": "webkit.log",
+      "sha256": "7b361dc89483562281e0eb09fe59f70ad5c61e67b169b126a9a9ec6e38e0225d"
+    }
+  },
+  "builds": {
+    "backendIsolated": "PASS",
+    "frontendProduction": "PASS",
+    "architecture": "PASS",
+    "bashSyntax": "PASS",
+    "nodeSyntax": "PASS"
+  },
+  "legalCoherenceVerdict": "NO-GO / not implemented: institutional attribution and custody/settlement are not provided by an issuer header change",
+  "authorizationBoundary": "Issuer and attribution metadata allowed. Redesign of books, material Cash changes or shifting obligations requires separate scope; stopped before those changes.",
+  "financialSemanticChanges": [],
+  "safeChanges": [
+    "Diagnostic message/comment updated; same blocking condition/code",
+    "Read-only disposable schema probe and focused regression harness",
+    "Shared scope and documentation"
+  ],
+  "unchanged": {
+    "migration176AndBaseline": true,
+    "persistentEnv": true,
+    "productVersion": true,
+    "financialHistoricalData": "No writes or monetary tests against persistent database; existing immutability/reprint regressions passed in disposable database"
+  },
+  "notRun": [
+    "represented institution monetary end-to-end (blocked by current issuer guard)",
+    "represented institution MOV/EDC/CJ/EG legal coherence certification (not implemented)",
+    "representation expiry separate from declaration (176 lacks typed validity fields)",
+    "complete PostgreSQL/backend rerun (focused regressions instead)",
+    "new migration/upgrade/install/restore (no new migration)",
+    "production"
+  ],
+  "evidenceDirectory": "/tmp/algocredito-issuer-20261025",
+  "warning": "146 passing regressions certify existing single-entity flows, not operation with different legal entities.",
+  "probeRejectionTests": {
+    "pass": 3,
+    "fail": 0,
+    "rejectedBeforeConnection": [
+      "missing disposable marker",
+      "external host",
+      "persistent database name"
+    ]
+  }
+}

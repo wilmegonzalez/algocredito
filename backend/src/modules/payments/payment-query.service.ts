@@ -19,8 +19,8 @@ export const getPayments: RequestHandler = async (req, res, next) => {
     const assignedOnly = assignedPortfolioOnly(req);
     const query = paginationQuerySchema.parse(req.query);
     const search = z.string().trim().max(80).catch('').parse(req.query.q ?? '');
-    const clientId = z.string().uuid().optional().parse(req.query.clientId);
-    const loanId = z.string().uuid().optional().parse(req.query.loanId);
+    const clientId = z.string().guid('Invalid uuid').optional().parse(req.query.clientId);
+    const loanId = z.string().guid('Invalid uuid').optional().parse(req.query.loanId);
     /*
      * Confirmados o anulados. La pantalla ya distingue ambos por fila, pero el
      * historial se pagina: filtrar en el navegador solo acotaría la página

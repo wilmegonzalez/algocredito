@@ -40,7 +40,7 @@ export async function settings(client: PoolClient, tenantId: string) {
   const row = (await client.query(
     `SELECT s.base_currency AS "baseCurrency", s.fiscal_year_start_month AS "fiscalYearStartMonth",
             s.initialized_at IS NOT NULL AS initialized, o.name AS "organizationName", o.timezone
-       FROM organizations o LEFT JOIN accounting_settings s ON s.tenant_id = o.id
+       FROM financial_organizations_177 o LEFT JOIN accounting_settings s ON s.tenant_id = o.id
       WHERE o.id = $1`, [tenantId])).rows[0];
   return {
     baseCurrency: (row?.baseCurrency ?? 'DOP') as string,

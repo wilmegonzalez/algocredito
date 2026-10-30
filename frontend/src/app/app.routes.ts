@@ -18,6 +18,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/pages/auth.page').then((m) => m.AuthPage)
   },
   {
+    path: 'recuperar-contrasena',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/pages/password-recovery.page').then((m) => m.PasswordRecoveryPage)
+  },
+  {
     path: 'cambiar-clave',
     canActivate: [passwordChangeGuard],
     loadComponent: () => import('./features/auth/pages/change-password.page').then((m) => m.ChangePasswordPage)
@@ -33,6 +38,9 @@ export const routes: Routes = [
       { path: 'puesta-en-marcha', canActivate: [permissionGuard('organization.view')], loadComponent: () => import('./features/readiness/pages/readiness.page').then((m) => m.ReadinessPage) },
       { path: 'clientes', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/clients.page').then((m) => m.ClientsPage) },
       { path: 'clientes/:id', canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/client-detail.page').then((m) => m.ClientDetailPage) },
+      { path: 'configuracion/cuentas', data: { accountsSettings: true }, runGuardsAndResolvers: 'paramsOrQueryParamsChange', canDeactivate: [unsavedChangesGuard],
+        canActivate: [permissionGuard('accounts.view'), anyPermissionGuard('accounts.products.manage', 'organization.manage', 'accounts.autodebit.configure', 'audit.view')],
+        loadComponent: () => import('./features/accounts/pages/accounts.page').then(m => m.AccountsPage) },
       { path: 'cuentas', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('accounts.view')], loadComponent: () => import('./workflows/account-opening.page').then((m) => m.AccountOpeningPage) },
       { path: 'cuentas/:id', canActivate: [permissionGuard('accounts.view')], loadComponent: () => import('./features/accounts/pages/account-detail.page').then((m) => m.AccountDetailPage) },
       { path: 'prestamos', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loans.page').then((m) => m.LoansPage) },

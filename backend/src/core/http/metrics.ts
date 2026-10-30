@@ -33,9 +33,8 @@ let slowTransactions = 0;
 const startedAt = Date.now();
 let eventLoop: IntervalHistogram | null = null;
 
-function percentile(samples: number[], p: number): number {
-  if (!samples.length) return 0;
-  const sorted = [...samples].sort((a, b) => a - b);
+function percentile(sorted: number[], p: number): number {
+  if (!sorted.length) return 0;
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))]!;
 }
 
@@ -93,14 +92,17 @@ export function metricsSnapshot() {
   const pool = databaseConnectionHealth();
   const uptimeSeconds = (Date.now() - startedAt) / 1000;
   const perRoute = [...routes.entries()]
-    .map(([route, stats]) => ({
-      route, count: stats.count, errors: stats.errors,
-      p50: Number(percentile(stats.samples, 50).toFixed(1)),
-      p95: Number(percentile(stats.samples, 95).toFixed(1)),
-      p99: Number(percentile(stats.samples, 99).toFixed(1))
-    }))
+    .map(([route, stats]) => {
+      const sorted = [...stats.samples].sort((a, b) => a - b);
+      return {
+        route, count: stats.count, errors: stats.errors,
+        p50: Number(percentile(sorted, 50).toFixed(1)),
+        p95: Number(percentile(sorted, 95).toFixed(1)),
+        p99: Number(percentile(sorted, 99).toFixed(1))
+      };
+    })
     .sort((a, b) => b.p95 - a.p95);
-  const allSamples = [...routes.values()].flatMap((stats) => stats.samples);
+  const allSamples = [...routes.values()].flatMap((stats) => stats.samples).sort((a, b) => a - b);
   return {
     process: {
       uptimeSeconds: Math.round(uptimeSeconds),

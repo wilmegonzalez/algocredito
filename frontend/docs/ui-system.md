@@ -37,6 +37,16 @@ contenido (.surface / tabla / tarjetas)
 `.small` reduce la altura para filas y tarjetas. Un `.button` sin variante no
 existe: se ve como texto suelto.
 
+Las acciones que navegan conservan `<a routerLink>` con la variante visual de botón
+cuando son importantes para completar la tarea. Los enlaces textuales quedan para
+referencias dentro del contenido. No asignar `role="button"` a la navegación ni
+quitarle su semántica nativa de enlace. Usar `<button type="button">` para acciones
+y `type="submit"` para enviar formularios.
+
+Las etiquetas largas se ajustan al ancho disponible. No fijar nowrap o anchos que
+recorten el texto. Mantener disabled real/aria-disabled, aria-busy y feedback existente;
+una variante ligera no debe trivializar revocaciones, suspensión o desactivación.
+
 Más de dos acciones secundarias en una fila van en `app-row-actions-menu`
 (una visible + menú «Más acciones»), nunca cuatro botones por fila.
 
@@ -118,3 +128,26 @@ nunca el `date` de Angular con un patrón escrito a mano. Importes con
 
 Cinco y solo cinco: 1024 (tableta), 900 (desaparece la barra lateral),
 760, 700 (móvil) y 520 (móvil estrecho).
+
+## Avisos y diagnóstico
+
+`.notice.info`, `.notice.warning`, `.notice.error` y `.notice.success` expresan el tipo
+de mensaje con texto, además del color. Cuando hay una acción, envolver la explicación
+en `.notice-copy` y mantener el botón como hermano para permitir ajuste responsive.
+No usar una fila flex de fragmentos de texto, títulos y enlaces independientes.
+`role="alert"` comunica errores; `role="status"` anuncia resultados y actualizaciones.
+No ocultar requisitos reales ni ofrecer acciones fuera de los permisos vigentes.
+
+`app-api-error` conserva códigos, referencia y permisos diagnósticos en «Detalles
+para soporte», plegado por defecto. La explicación y acción siguen visibles.
+Un éxito anterior no debe presentarse junto a un error nuevo o una acción en curso.
+La aplicación sigue mostrando la restricción real de ahorro representado.
+
+Validación y comparaciones locales: [VISUAL_FOUNDATION](VISUAL_FOUNDATION.md#consistencia-cotidiana--2026-10-28).
+
+## Identidad jurídica de solo lectura
+
+Usar `app-financial-operator-summary` para razón social, documento, vínculo y
+vigencia de la operadora. El titular de la suscripción se presenta aparte. No
+convertir un campo protegido en editor por un cambio visual ni presentar una
+revisión pendiente como una corrección de RNC que el usuario pueda hacer.

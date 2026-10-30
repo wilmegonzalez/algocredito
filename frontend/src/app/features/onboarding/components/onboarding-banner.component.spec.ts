@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
@@ -23,4 +23,14 @@ describe('OnboardingBannerComponent', () => {
       if(scenario === 'on-premises' || scenario === 'unauthorized')
         expect(status).not.toHaveBeenCalled();
     });
+  it('ofrece regreso explícito incluso para una guía ya completada', async () => {
+    TestBed.configureTestingModule({ imports: [OnboardingBannerComponent], providers: [provideRouter([]),
+      { provide: SessionService, useValue: { session: signal({ deployment: { deploymentMode: 'CLOUD' } }), hasPermission: () => true } },
+      { provide: OnboardingApiService, useValue: { status: () => of({ progress: { completedAt: '2026-10-27T12:00:00Z' } }), changed: new Subject<void>() } }
+    ] });
+    spyOnProperty(TestBed.inject(Router), 'url', 'get').and.returnValue('/perfil?returnTo=%2Fconfiguracion-inicial');
+    const f = TestBed.createComponent(OnboardingBannerComponent); f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Volver a primeros pasos');
+  });
+
 });

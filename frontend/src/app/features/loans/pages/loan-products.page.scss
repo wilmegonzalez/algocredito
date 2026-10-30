@@ -13,7 +13,6 @@
     .tags { display:flex; flex-wrap:wrap; gap:5px; }
     .tags span { border:1px solid var(--border); border-radius:99px; padding:5px 8px; font-size:11px; color:var(--text-neutral-muted); }
     footer { margin-top:auto; display:flex; gap:8px; }
-    .ghost-danger { color:var(--text-danger-muted); background:transparent; border:0; }
     .modal { width:min(760px,calc(100vw - 28px)); }
     fieldset { border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; gap:18px; }
     legend { font-size:12px; font-weight:700; color:var(--text-neutral-strong); }

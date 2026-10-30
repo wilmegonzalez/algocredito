@@ -34,7 +34,7 @@ const loanScope = (alias: string) => `
  */
 function tenantDayStart(dateExpr: string): string {
   return `((${dateExpr})::timestamp AT TIME ZONE (SELECT organization.timezone
-    FROM organizations organization WHERE organization.id=$1))`;
+    FROM financial_organizations_177 organization WHERE organization.id=$1))`;
 }
 
 function parameters(tenantId: string, filters: ReportFilters): unknown[] {
@@ -61,7 +61,7 @@ export async function operationalContext(
             cash_module_enabled AS "cashModuleEnabled",
             (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date::text
               AS "operationalDate"
-     FROM organizations WHERE id = $1`,
+     FROM financial_organizations_177 WHERE id = $1`,
     [tenantId]
   );
   return result.rows[0];
@@ -324,7 +324,7 @@ export async function reportData(
             COALESCE(collected.payments, 0)::int AS payments,
             ROUND(COALESCE(overdue.amount, 0), 2)::text AS overdue
      FROM active_members member
-     JOIN organizations organization ON organization.id = $1
+     JOIN financial_organizations_177 organization ON organization.id = $1
      LEFT JOIN LATERAL (
        SELECT item.currency AS value
        FROM collected item WHERE item.user_id = member.id
@@ -397,7 +397,7 @@ export async function reportData(
        FROM payments payment
        JOIN loans loan
          ON loan.tenant_id = payment.tenant_id AND loan.id = payment.loan_id
-       JOIN organizations organization ON organization.id = payment.tenant_id
+       JOIN financial_organizations_177 organization ON organization.id = payment.tenant_id
        WHERE ${loanScope('loan')}
          AND payment.status = 'VOIDED'
          AND (payment.voided_at AT TIME ZONE organization.timezone)::date
@@ -411,7 +411,7 @@ export async function reportData(
        JOIN loans loan
          ON loan.tenant_id = disbursement.tenant_id
         AND loan.id = disbursement.loan_id
-       JOIN organizations organization ON organization.id = loan.tenant_id
+       JOIN financial_organizations_177 organization ON organization.id = loan.tenant_id
        WHERE ${loanScope('loan')}
          AND disbursement.status = 'REVERSED'
          AND (disbursement.reversed_at AT TIME ZONE organization.timezone)::date
@@ -934,7 +934,7 @@ function workoutDetailQuery(): string {
       AND source.id=workout.source_loan_id
     JOIN clients client ON client.tenant_id=source.tenant_id
       AND client.id=source.client_id
-    JOIN organizations organization ON organization.id=workout.tenant_id
+    JOIN financial_organizations_177 organization ON organization.id=workout.tenant_id
     JOIN users requester ON requester.id=workout.requested_by
     LEFT JOIN loans resulting ON resulting.tenant_id=workout.tenant_id
       AND resulting.id=workout.resulting_loan_id
@@ -1224,7 +1224,7 @@ function operationalSummaryQuery(): string {
           AND ($8::uuid IS NULL OR payment.collection_branch_id=$8) GROUP BY payment.currency
       UNION ALL SELECT 'Cartera vencida',COALESCE(overdue.currency,organization.currency),
         COALESCE(overdue.amount,0)
-        FROM organizations organization LEFT JOIN overdue ON true
+        FROM financial_organizations_177 organization LEFT JOIN overdue ON true
         WHERE organization.id=$1
     ) SELECT metric,currency,ROUND(amount,2)::text AS amount,
       COUNT(*) OVER()::int AS _total FROM metrics ORDER BY metric LIMIT $13 OFFSET $14`;

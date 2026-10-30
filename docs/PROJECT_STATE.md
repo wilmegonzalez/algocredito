@@ -1,5 +1,479 @@
 # Estado actual — AlgoCrédito
 
+## Cierre productivo1.4.7 —commit local autorizado y preparación definitiva (2026-10-30)
+
+El propietario autoriza el commit LOCAL de los desarrollos revisados y dos paquetes oficiales
+reproducibles desde el mismo commit limpio. No push/tag/deploy, producción, bases persistentes,
+reglas financieras/comerciales, Billing/AlgoBack ni cambio de versión. Producto1.4.7 y fuente
+principal179/Admin1 conservados; Zod4.6.7.
+
+Inventario anterior396/396 coincide sin cambios inesperados. Scanner143 coincidencias de
+fixtures/templates,0 secretos operativos; no archivos privados/generados. Baseline179 canónico
+sin datos operativos; migraciones176–179/Admin1 y636 archivos DB íntegros. Menú actualizado
+solo en la expectativa obsoleta: shell y permisos sin cambios. Launcher Chromium alineado con
+Playwright instalado. Se añaden rechazos explícitos175 sin retirar el negativo177.
+
+Validación previa: backend1128/0 FAIL +build, frontend1534 +verify:full/build, Admin19/19 y
+Chromium/WebKit10/10; PostgreSQL1403/0 FAIL/1 SKIP (Admin aparte), P0/Financial E2E incluidos;
+menú/acceso/recibos/responsive WebKit36/36 y Chromium36/36, incluido accesos rápidos. Backup/
+restore oficial y fresh179 sin datos operativos PASS. El fallo de expectativa WebKit anterior
+queda RESUELTO; los validadores Zod recertificados permanecen idénticos.
+
+El commit se crea únicamente con la lista revisada y pruebas críticas aprobadas. Los paquetes
+se generan posteriormente, sin dirty ni omisión de pruebas. **GO técnico del par exige**
+verificadores, audit runtime0, mismo commit limpio y reproducibilidad; resultado/commit/SHA
+exactos en `artifacts/final-release-1.4.7-2026-10-30/FINAL-REPORT.json`, fuera de Git para no
+alterar la revisión empaquetada. [Preparación y límites](../deployment/reports/final-release-preparation-1.4.7-2026-10-30.md).
+**NO-GO productivo** hasta schema/backup/restore reales, VPN/TLS/red, servicios y ventana
+verificados/autorizados. [Procedimiento manual](../deployment/admin/README.md).
+
+
+## Zod corregido y contratos financieros recertificados —2026-10-30
+
+Autorización expresa para GHSA-mrhx-c7xc-m3w5 y compatibilidad exclusiva de validadores.
+Backend Zod3.25.76→4.6.7 oficial; producto1.4.7 y principal179/Admin1 conservados.
+No SQL, migraciones, bases persistentes, reglas económicas/comerciales ni producción.
+Los PATCH no materializan defaults; fechas, enteros, records, coerciones y mensajes
+personalizados conservan los contratos anteriores. Servicios de persistencia/cálculo intactos.
+
+Equivalencia:159.629/159.629 casos,764 referencias a esquemas,99 módulos originales cargados;
+misma prueba de PATCH/persistencia/auditoría en PostgreSQL con3.25.76 y4.6.7:PASS ambos.
+PostgreSQL completo1403 PASS/0 FAIL/1 SKIP (Admin aparte19/19), P0 y Financial E2E incluidos;
+backend1128 PASS/0 FAIL/221 SKIP, build PASS; frontend1534 PASS/verify:full/build.
+Admin Chromium/WebKit10/10 con correo disabled; ensayo paquete31/31. Audit omit=dev:
+0 avisos en backend/frontend y en los componentes runtime extraídos público/Admin.
+
+**GO técnico local de la corrección y equivalencia financiera.** No es GO definitivo
+para desplegar: paquetes productivos siguen pendientes del commit limpio autorizado y
+verificación del par definitivo. El candidato Admin y el componente público son dirty,
+solo de ensayo; el empaquetador público completo sigue rechazando correctamente el árbol.
+Cuentas Chromium3/3 (escritorio/tablet/móvil). WebKit préstamos/recibos/responsive:
+34 PASS/1 FAIL/1 no ejecutado; expectativa de menú heredada, con el mismo FAIL bajo
+Zod3. No es regresión ni se modifica esa aserción. Detalle en el informe de cierre.
+**NO-GO productivo:** persisten VPN/TLS/red reales, estado/schema y respaldo productivo,
+restauración de ensayo, ventana y autorización de despliegue. No se ejecutaron.
+
+[Contrato y diferencias](../backend/docs/ZOD4_SECURITY_COMPATIBILITY.md) ·
+[Informe vigente](../deployment/reports/zod-release-closure-2026-10-30.md).
+El NO-GO por Zod del corte29/10 inferior queda sustituido por esta evidencia; sus demás
+límites operacionales permanecen. Sin commit/push/tag/deploy ni cambio de versión.
+
+
+## Cierre mínimo MVP1.4.7 — NO-GO técnico por Zod3; NO-GO productivo (2026-10-29)
+
+Fuente principal179/Admin1 y producto1.4.7 conservados. No se consultó producción ni
+se modificaron bases persistentes. Se preserva el resto del working tree autorizado.
+
+- Recuperaciones sin entrega configurada: emisión/finalización bloqueadas en API pública
+  y Admin; interfaz recibe disponibilidad del backend. Correo disabled es válido para MVP.
+- Archivos privados y aprobación institucional:503 explícito también por API directa;
+  sin flag de desbloqueo. Metadata, rechazo/revocación y guardas jurídicas permanecen.
+- Excepción AlgoBack ligada al entrypoint Admin mediante marca interna, no a una variable
+  sola. Admin rechaza secretos/credenciales públicos, regulatorios, migradores y AlgoBack.
+- Directorio privado público inaccesible por systemd; cookies/CSRF/TOTP/reauth/permisos
+  vigentes. Sin WebAuthn ni SMTP nuevos. Trials existentes sin cambios a planes pagados.
+- Respaldo pareado: falta de principal o recibo sin intención compatible hacen fallar el
+  ensayo. Validador del par verifica contenido, schemas, versión y revisión limpia común.
+
+Backend1122/0, Admin19/19, frontend1534/1534 +build; Chromium/WebKit10/10 con correo
+habilitado para ensayo y10/10 con correo disabled. Respaldo/restauración públicos PASS;
+Debian12.15/13.7:15/15 por entorno para Nginx/nft/systemd-analyze; rollback público Debian13
+Node24 PASS. Ensayo de paquete31/31 y restore root Debian13 PASS; evidencia final en el informe.
+Suite financiera1402/0 anterior conservada, sin cambios financieros ni necesidad de repetirla.
+
+El paquete público local `artifacts/algocredito-1.4.7.tar.gz` corresponde a schema175:
+NO usarlo con este Admin. El candidato Admin es dirty y solo sirve para ensayo. Los
+paquetes definitivos deben regenerarse del mismo commit limpio; no se hace commit por
+instrucción expresa. **GO técnico:NO** por1 aviso HIGH de Zod3.25.76 en backend.
+Parche directo a4.6.7 cambia defaults del PATCH de productos (cargos, rangos y mora),
+reproducido sin modificar Financial Core ni DB. Solo esa actualización queda detenida
+por la política protegida; requiere autorización específica y recertificación. Parches
+body-parser2.4.0/qs6.17.1 y frontendZod4.6.7 aplicados; frontend audit0.
+GO productivo:NO, sin resolver ese bloqueo, par definitivo, VPN, diagnóstico,
+respaldo productivo/restauración, TLS/red real y mantenimiento autorizado. SMTP y passkeys
+no bloquean el MVP con las funciones dependientes cerradas.
+[Informe](../deployment/reports/mvp-production-closure-2026-10-29.md).
+El corte de preparación inferior es histórico; sus bloqueos SMTP/passkeys se sustituyen
+por el alcance MVP de este apartado. Sin commit/push/tag/deploy ni cambio de versión.
+
+## Despliegue productivo público + Admin — preparado y ensayado; NO-GO productivo (2026-10-29)
+
+**IMPLEMENTADO y PROBADO LOCALMENTE; NO EJECUTADO en producción.** Producto 1.4.7 sin cambio.
+
+**Implementado.**
+- Despliegue independiente de Admin: `package-admin.sh` (paquete propio, reproducible, sin
+  secretos ni dependencias de desarrollo) y `admin-deploy.sh` (18 órdenes, simulación por
+  omisión, root + `--apply` + `--confirm`).
+- Unidad systemd endurecida, vhost Nginx privado, tabla nftables propia con reversión,
+  respaldo y restauración Admin ensayables.
+- El público conserva sus scripts.
+
+**Defectos reales encontrados y corregidos.** El Admin no arrancaba en producción:
+- heredaba la exigencia de facturación AlgoBack del API público; se acotó con
+  `APP_PROCESS_ROLE=admin` y el público rechaza esa marca;
+- el correo `spool` está prohibido en producción;
+- la salud no distinguía qué proceso respondía;
+- `http2 on` no existe en Nginx 1.22.
+
+**Probado.**
+
+| Prueba | Resultado |
+|---|---|
+| Ensayo Admin con el paquete final | 29/29 PASS |
+| Debian 12.15 y 13.7 reales (contenedores): `nginx -t`, `nft -c`, filtro aplicado (autorizado/no autorizado, 4310/5432 ocultos), `systemd-analyze verify`, reversión | 15/15 PASS cada uno |
+| Paquete | Bytes idénticos en dos builds |
+| Backend `test:build` | 1119 PASS / 0 FAIL / 220 SKIP |
+| `admin-panel-local` | 18/18 |
+| `deployment-contract` | PASS |
+| PostgreSQL completo | 1402 PASS / 0 FAIL / 1 SKIP |
+| `update-rollback` público (Debian 13, Node 24) | PASS |
+
+**NO-GO productivo.** Siguen bloqueados:
+- VPN inexistente;
+- paquetes desde un commit limpio (sin autorización de commit);
+- estado real de producción y respaldo productivo SIN VERIFICAR;
+- firewall y Nginx del servidor no desplegados;
+- SMTP real;
+- passkeys Admin;
+- aprobación institucional, porque el Admin no puede leer los documentos privados del
+  público.
+
+Sin acceso a producción, bases persistentes, red, commit, push, tag ni deploy.
+[Guía](../deployment/admin/README.md) ·
+[Informe y GO/NO-GO](../deployment/reports/production-deployment-preparation-2026-10-29.md).
+
+## AlgoCrédito Admin independiente — estado fuente179/Admin1 (2026-10-29)
+
+**IMPLEMENTADO y PROBADO LOCALMENTE; transición persistente local APLICADA (ver abajo).** Fuente principal
+`EXPECTED_SCHEMA_VERSION=179`, baseline179, preflight/upgrade/verify179; Admin1 con ledger,
+manifest/checksum y migrador independientes. Producto1.4.7 sin cambio.178 SQL/preflight/verify,
+checksums registrados y baseline original conservados. Se reutilizan API y frontend Admin.
+
+Dos bases y tres roles: público solo principal, administrativo solo Admin, puente explícito
+solo principal con permisos de seguridad/metadatos, sin lectura financiera ni secretos públicos.
+CONNECT a PUBLIC retirado; sin propiedad/elevación/membresías runtime. Intención administrativa
+durable + efecto/recibo principal atómicos + confirmación recuperable; cancelar tras efecto
+se rechaza. Recuperación/reset MFA conservan segregación y actor histórico.
+
+**PROBADO:** PostgreSQL completo1402 PASS/0 FAIL/1 SKIP (suite Admin aparte); Admin18/18;
+backend1117 PASS/0 FAIL/220 SKIP y build; frontend verify:full1531 PASS/build; Admin build;
+Chromium/WebKit10/10 (cinco proyectos, temas/responsive). Upgrade poblado178→179 por migrador
+oficial, MFA original, bigint, sesiones antiguas, recibo alterado y fuente cambiada, checksum
+de ledger, filas/secuencias financieras históricas iguales; instalación limpia, vacío/repetición,
+historia1/2→179 y matriz PASS. 39 archivos baseline originales140–173/175–179→179 PASS; 23 prefijos de ledger históricos
+153–178→179 PASS; contratos de despliegue, checksums originales178 y diff sin errores.
+[Informe](../deployment/reports/admin-database-separation-2026-10-29.md) y
+[evidencia](../deployment/reports/admin-database-separation-2026-10-29.json).
+
+**PostgreSQL local persistente178→179 + Admin1 APLICADO (29/10, autorización expresa).**
+Respaldo completo (roles globales + principal, SHA-256) y restauración de ensayo en clúster
+desechable con285 huellas idénticas antes de cambiar nada. Tablas administrativas178 vacías:
+nada que trasladar (plan oficial sin escrituras). Dueño/migrador `algocredito_migrator`
+separado del runtime `algocredito` con `role-separation.sql` oficial; `algocredito_admin`
+(dueño `algocredito_admin_owner`, runtime `algocredito_admin_runtime`) y puente
+`algocredito_admin_integration`; claves solo en ~/.pgpass. Admin1 con `migrate-admin.sh`;
+179/179 con `migrate-local.sh`, huecos0, checksums178/179 y ledger previo iguales; privilegios
+e aislamiento CONNECT/TEMP oficiales, cruces rechazados con conexiones reales. RLS/FORCE
+251/251 y300 políticas iguales; 183 tablas financieras/comerciales idénticas tras arrancar.
+API público readiness200 179/179 con cuatro workers sanos; API Admin arranca con sus
+autocomprobaciones (Admin1, puente179, sin cruces). `.env` público sin cambios; entorno del
+panel fuera del repo. Primer SUPERADMIN creado por el propietario con la CLI local y login
+real con MFA PASS. Pruebas: backend1117/0 FAIL, Admin18/18, upgrades178/177→179 y prefijos
+históricos PASS, E2E Chromium/WebKit10/10. CONNECT de PUBLIC en la base `postgres` fuera de alcance.
+[Informe](../deployment/reports/local-schema179-admin1-applied-2026-10-29.md).
+
+**NO EJECUTADO:** acceso a producción, VPN/firewall/red privada/SMTP real/nginx/servidor Debian.
+Por instrucción del propietario,178 está solo en desarrollo y producción no tiene178; no se
+conectó para revalidarlo. Limitaciones y procedimiento: [ADMIN_PANEL](ADMIN_PANEL.md).
+Sin commit, push, tag ni deploy. El bloque siguiente es evidencia histórica, no estado fuente vigente.
+
+## Histórico: implementación compartida178 y aplicación local (2026-10-29)
+
+**IMPLEMENTADO y PROBADO LOCALMENTE en bases desechables; no desplegado.** Proceso API propio
+(`backend/src/admin`, solo loopback), frontend propio (`frontend/admin`), schema **178**
+`platform_admin_console` (fuente, baseline v178 y `EXPECTED_SCHEMA_VERSION=178`); aplicada a la PostgreSQL
+local persistente (ver abajo); producción no. Rol PostgreSQL propio (`admin-privileges.sql`); runtime público sin acceso al panel.
+Recuperación de contraseña por correo añadida al API/frontend públicos. Pruebas: PostgreSQL completo
+**1402 PASS/0 FAIL/1 SKIP** (la omitida es la suite del panel, que corre en su arnés: 16/16 PASS), P0 y
+Financial E2E incluidos; backend 1117 PASS/0 FAIL/220 SKIP (raíces PG ejecutadas aparte) y build PASS; frontend
+`verify:full` 1531 PASS y build; E2E del panel Chromium/WebKit 10/10 (escritorio/tablet/móvil, temas);
+red 4/4 unitarias y 29 render (nginx -t/nft -c OMITIDAS); upgrade oficial 177→178 desde baseline e historia,
+38 baselines 140–178→178, instalación vacía, upgrade-001, instalación limpia y matriz PASS.
+**Pendiente:** WebAuthn de administradores, SMTP real, aprobación institucional sobre vinculación real;
+VPN/firewall/despliegue NO EJECUTADOS. Sin commit/push/tag/deploy. [Documento propietario](ADMIN_PANEL.md).
+**PostgreSQL local persistente 177→178 aplicada (29/10, autorización expresa):** respaldo verificado y
+restauración/ensayo PASS, migrador local oficial, 178/178 sin pendientes ni huecos, 20.356 huellas previas
+idénticas, roles/ACL/RLS/.env sin cambios; backend `npm run dev` readiness HTTP200 178/178 y cuatro workers
+sanos. Rol del panel autorizado (29/10) pero no creado: el rol habitual no tiene CREATEROLE; el usuario debe
+crearlo como superusuario y fijar su clave y el primer administrador (pasos en ADMIN_PANEL). Entorno privado
+del panel preparado fuera del repositorio. En esa base el runtime es dueño y sí puede leer las tablas del panel.
+[Informe](../deployment/reports/local-schema178-applied-2026-10-29.md).
+
+## PostgreSQL local actualizado176→177 — 2026-10-29
+
+**GO técnico local del upgrade; API y workers operativos.** Autorización expresa
+posterior a la implementación. algocredito(::1:5432), PostgreSQL17.11, rol habitual
+algocredito;81 empresas. Aplicado/esperado177/177, cero pendientes y huecos0.
+Producto1.4.7 sin cambio. Solo177 por migrador local oficial; preflight/verify
+globales y81 contextos PASS;176 checksums coinciden (175 anteriores más177).
+Entrada inicial1 sin checksum conservada; no sellado histórico inventado.
+
+Backend/workers detenidos durante mantenimiento. Respaldo completo sin BYPASSRLS
+mediante snapshot único/porciones RLS, privado y fuera del repo; restauración real
+con20.275 huellas/22.938 filas idénticas y1.050 FK sin violaciones; ensayo177 PASS.
+Tras aplicar, todas las huellas anteriores y secuencias iguales; roles/ACL/RLS,
+ledger previo y .env conservados.22 identidades de operadora original registradas,
+cero reasignaciones. No se forzó ningún preflight ni se corrigieron datos jurídicos.
+
+Backend `npm run dev` operativo127.0.0.1:3000; readinessHTTP200/177/177. Cuatro workers
+completaron ciclos sin fallos/issues.13.536 huellas financieras/comerciales iguales
+también después de arrancar. Sin producción, modificaciones de Billing/AlgoBack,
+reglas/roles/.env, commit/push/tag/deploy. Sin pruebas monetarias sintéticas en la
+base persistente. Ownership local anterior conservado, sin certificación productiva.
+[Informe, respaldo, límites y evidencia](../deployment/reports/local-schema177-applied-2026-10-29.md).
+
+> El corte de implementación inferior describe el28/10, cuando177 todavía no se
+> había aplicado; la autorización y actualización persistente de este apartado
+> sustituyen ese pendiente, conservando los límites funcionales del modelo.
+
+
+## Operadora única — implementada y probada localmente (2026-10-28)
+
+**GO técnico local del modelo de una única entidad jurídica operadora estable por
+tenant; no READY FOR PRODUCTION.** El suscriptor de AlgoBack permanece separado.
+Producto1.4.7/HEAD6e6f063 sin cambio. Fuente, baseline y versión esperada177;
+preflight/upgrade/verify y artefacto reconstruido/restaurado desde historia.
+**177 NO aplicada a PostgreSQL persistente:** esta tarea no consulta ni modifica
+esa base, sus roles, datos, archivos .env o procesos. Su aplicación requiere
+posterior autorización. La API con estas fuentes requiere177 para estar ready.
+
+PostgreSQL completo **1402 PASS/0 FAIL/0 SKIP**, incluidos P0-1/P0-2/P0-3/P0-4,
+Financial E2E y22 casos focales de operadora (incluidos, no sumados otra vez).
+Backend1113 PASS/0 FAIL/219 SKIP (raíces PG ejecutadas aparte), build PASS.
+Frontend verify:full1531 PASS y build de producción PASS. Configuración Chromium12
+(escritorio/tablet/móvil), WebKit4 (móvil); operadora WebKit3 (tres tamaños), temas
+claro/oscuro, navegación/permisos/formularios/cambios sin guardar y sin overflow PASS.
+Sistema visual Chromium3/WebKit1 PASS; diffs y arquitectura/tipos PASS.
+
+Migrador oficial176→177 desde baseline y desde historia real, mantenimiento,
+checksum/verify/repetición/runtime no propietario/RLS PASS. Todas las filas
+históricas previas idénticas.37 baselines originales disponibles→177 y negativos
+sin escrituras PASS; instalación vacía, historias1/2 y matriz con ambos linajes v1,
+equivalencia, rollback/huecos/checksum PASS. Baseline174 original no existe localmente:
+su ruta continúa NOT VERIFIED. Solo historias1/2/176/177 se certifican para177;
+las demás no se dan por probadas por herencia de evidencia176.
+
+La representación177 aprobada permite fijar operadora solo sin historia incompatible;
+no habilita Ahorro automáticamente. Una aprobación176 requiere alcance global177
+y nueva revisión independiente, sin ampliar poderes por el upgrade. Revocar/vencer
+conserva identidad y obligaciones; nuevos compromisos que requieren autoridad se
+bloquean, preservando devoluciones y resolución autorizadas. Cambios de nombre o
+representante mantienen la misma entidad fiscal y su historia. Ahorro sigue siendo
+opcional para Préstamos. No cambian libros, importes, reglas monetarias ni acreedores.
+
+**BLOQUEADO por contrato:** sustitución de entidad con historia, contradicciones
+históricas sin revisión, representación no vigente, fiscalidad incompatible o
+retenciones representadas no soportadas. Límite heredado documental: se conservan
+snapshots/acreedores, pero no se certifican los bytes visuales de REC antiguos cuyos
+logo/pie/formato originales nunca se almacenaron. Sin producción, Billing/AlgoBack,
+commit/push/tag/deploy. Se conserva el working tree y las optimizaciones previas.
+[Contrato, detalle y límites](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md),
+[informe con logs y huellas](../deployment/reports/single-financial-operator-2026-10-28.json),
+[compatibilidad](../deployment/reports/baseline-compatibility-evidence-v177.json).
+
+> Cortes históricos inferiores: sus diagnósticos y versiones describen su fecha.
+> El NO-GO general de representación y la propuesta multiinstitución del25/10 quedan
+> sustituidos por la decisión de operadora única y sus condiciones verificables.
+
+## Eficiencia de recursos — cierre local (2026-10-26)
+
+**GO técnico local de las optimizaciones conservadas; no certificación productiva ni
+ahorro global de RAM demostrado.** Producto1.4.7/HEAD6e6f063 sin cambio; schema176/176,
+readiness200. Se reutilizan formateadores visuales acotados (240,19→5,76ms por15.000
+formatos), se pausa solo el contador de notificaciones oculto (2→0 GET/65s) y se
+ordena una vez cada ventana de métricas (16,25→5,82ms con50 rutas). Medianas de tres
+ensayos alternados; no son porcentajes de ahorro del sistema completo.
+
+Caché/prebundle Angular probados y **descartados/revertidos**: arranque más rápido,
+pero RSS CLI en reposo156,92→892,09MiB en el ensayo aislado. angular.json queda igual
+al inicio; sin límites artificiales de memoria. No se tocan workers financieros,
+pool, SQL monetario, Billing/AlgoBack, migraciones, roles ni .env.9.643 huellas
+tabla/tenant de dominios monetarios idénticas a la evidencia previa; ledger/ACL/RLS
+y roles conservados. Auditoría, sesiones y snapshots automáticos de cartera siguen
+su actividad habitual. Institución operadora/emisor representado conserva su bloqueo.
+
+Validación: PostgreSQL1392 PASS/0 FAIL/0 SKIP; backend1111 PASS/218 SKIP/0 FAIL;
+frontend verify:full1514 PASS y build; Financial E2E dentro del PostgreSQL completo;
+recursos Chromium/WebKit1/1 por ejecución; UI financiera Chromium2/WebKit1;
+Nginx render/operación real PASS; tipos/arquitectura y diff--check PASS. Fallo
+histórico employee-form-dialog no reproducido; sin modificar Empleados.
+No producción, cambios persistentes de configuración, commit/push/tag/deploy.
+[Documento propietario y límites](RESOURCE_EFFICIENCY.md).
+[Evidencia agregada](../deployment/reports/resource-efficiency-2026-10-26.json).
+
+## Upgrade local175→176 completado; API y workers operativos (2026-10-25)
+
+**GO técnico local del upgrade.** algocredito(::1:5432), PostgreSQL17.11, usuario
+habitualalgocredito; schema176/176, cero pendientes y huecos0. Producto1.4.7 sin
+cambio; fuentes176 certificadas intactas. Migrador local oficial exit0; preflight y
+verify globales y81 tenants READ ONLY PASS; checksum176 registrado/comprobado.
+Autorización expresa sin respaldo. No producción, roles/propietarios/.env, versiones,
+commit/push/tag/deploy ni escrituras monetarias sintéticas.
+
+Backend/watch y workers detenidos antes de migrar.20351 huellas anteriores idénticas;
+ledger previo, roles, propietarios/ACL/RLS y .env conservados. Nuevas tablas de
+vinculación vacías con RLS/FORCE RLS. Reiniciado npm run dev en conexión existente:
+readinessHTTP200/aplicado176/esperado176. Cuatro workers con ciclos exitosos y sin
+fallos;11426 huellas financieras iguales después de reanudar. Backend operativo
+127.0.0.1:3000, señal privada temporal, sin reconfigurar archivos de entorno.
+
+Este corte sustituye el175/176 y HTTP503 del diagnóstico inferior, preservado como
+historia. **El NO-GO de habilitación representada por coherencia financiera continúa**;
+actualizar schema no retira el bloqueo. Runtime conserva ownership local previo.
+[Informe y checksum](../deployment/reports/local-schema176-applied-2026-10-25.md).
+
+## Cuentas: emisor autorizado, coherencia jurídica-financiera bloqueada (2026-10-25)
+
+**NO-GO de habilitación representada; implementación financiera detenida por alcance.**
+Se recibió autorización expresa para emisor/atribución mínima. El límite del mismo prompt
+impide rediseñar libros, trasladar obligaciones o modificar sustancialmente Caja. El modelo
+vigente no fija institución por cuenta, custodia, rol ni hecho/asiento; un encabezado nuevo
+no acredita la titularidad del efectivo ni la liquidación entre entidades. Pagos desde cuentas
+reducen pasivo contra cartera/ingresos del préstamo en un solo circuito interno. Tampoco176
+modela vigencia independiente del poder de representación (sí vigencia de la declaración).
+No se retiró ACCOUNT_INSTITUTION_DOCUMENT_ISSUER_PENDING ni se cambiaron emisores/finanzas.
+
+Producto1.4.7/HEAD6e6f0631cd81b471ac7809ac8a8121ab6ca27255 y fuente/baseline176 intactos;
+local persistente175, algocredito(::1:5432) comprobado READ ONLY. API observada ya en HTTP503
+por aplicado175/esperado176 antes del ajuste de mensajes. No se migra ni se intenta forzar
+readiness; no se cambian .env, roles, propietarios, conexiones, historia, Billing/AlgoBack,
+préstamos o producción. No nueva migración177, versión, commit/push/tag/deploy.
+
+Único cambio runtime: explicación del bloqueo (mismo código/condición) y avisos UI, sin
+alterar aceptación, MFA, auditoría, borradores/suspensión o aprobación. Sondeo READ ONLY
+176 con runtime sin owner/super/BYPASSRLS, metadatos/FK/índices/RLS y harness desechable.
+PostgreSQL focal146 PASS/0 FAIL/0 SKIP (incluye Financial E2E y documentos históricos);
+backend focal36 PASS; frontend verify:full1506 PASS; configuración Chromium9/WebKit3 PASS;
+builds/tipos/arquitectura/sintaxis/diff PASS. Sondeo rechaza3 destinos/configuraciones
+inseguros antes de conectar. No se suman1392 históricos como una ejecución completa nueva.
+Dinero/documentos representados y vencimiento propio de representación BLOCKED/NOT RUN;
+las regresiones del circuito existente no acreditan esos requisitos.
+
+[Diagnóstico, propuesta por componente y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATOR_ISSUER_COHERENCE.md),
+[evidencia verificable](../deployment/reports/accounts-issuer-coherence-2026-10-25.json).
+Siguiente decisión: autorizar atribución/segregación institucional de Caja/Mayor, su
+conciliación/cierre y política de cruces, conservando motores e historia. No implementado.
+
+## Cuentas: institución operadora separada de la facturación — schema176 (2026-10-25)
+
+**GO técnico local del corte176; habilitación representada BLOQUEADA por coherencia financiera (diagnóstico superior).**
+Autorización expresa del propietario. Producto1.4.7 y HEAD6e6f063 sin cambios.
+Fuente/baseline/`EXPECTED_SCHEMA_VERSION` **176** (`account_operating_institution`,
+baseline v176 desde historia, catálogo y evidencia v176 publicados tras ejecutar).
+**Base persistente sigue en175: 176 NO aplicada.** Sin Billing/AlgoBack, producción,
+roles, .env ni commit/push/tag/deploy. La identidad de facturación no cambia.
+
+El OWNER registra con MFA la institución que representa (razón social, RNC válido,
+cargo, poder/acta/nombramiento por el almacenamiento seguro); queda en revisión y solo
+una persona de la plataforma, ajena a la empresa, la aprueba o rechaza por la API
+interna firmada. La habilitación usa la institución efectiva (representada aprobada o
+la empresa directa apta); revocar detiene nuevas operaciones. Aprobar no habilita
+ahorro. Comprobantes MOV y estados EDC se emiten aún con la identidad de la empresa en
+servicios del Financial Core: **no se modificaron**; habilitar con institución
+representada responde 409 `ACCOUNT_INSTITUTION_DOCUMENT_ISSUER_PENDING` (borrador y
+suspensión permitidos). Requiere autorización específica para cambiar ese emisor.
+
+PostgreSQL completo1392 PASS/0 FAIL/0 SKIP (suite nueva11+raíz); backend1110 PASS/
+218 SKIP, build y arquitectura5 PASS; frontend verify:full1506 PASS. E2E configuración
+Chromium9/WebKit3, apertura3/1, Cuentas3/1, integral2/1 PASS; WebKit configuración e
+integral FAIL una vez (pestaña y bandeja de retiros, zonas sin cambios) y PASS al
+repetir sin cambios. Upgrade175→176, 173→175, 35 rutas→176, historias153–172,
+instalación limpia/vacía, matriz, backup/restore, roles, upgrades158→172, contratos
+PASS. Arnés de historias: la repetición de SQL161/164 tras los upgrades protegidos
+por versión 174–176 revertía funciones redefinidas; ahora se hace en una copia.
+[Contrato 176](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATING_INSTITUTION_176.md) ·
+[Evidencia v176](../deployment/reports/baseline-compatibility-evidence-v176.json).
+
+## Cuentas: identidad institucional frente a facturación (2026-10-25)
+
+**GO técnico local de la corrección.** La separación estructural se implementó después en176 (corte superior).
+Producto1.4.7, HEAD6e6f063 y schema175 sin cambios; sin migración, Billing/AlgoBack,
+Financial Core, base persistente ni producción. La habilitación reutiliza la única
+identidad de `organizations` (la del suscriptor/facturación, bloqueada al vincular
+AlgoBack) y el aviso pedía corregir en otra pestaña datos inmutables. Ahora la lectura
+clasifica el problema (persona física, RNC protegido o dato editable), el aviso es
+compacto, solo enlaza lo editable por el router con regreso, y nunca propone cambiar el
+tipo de persona ni un RNC bloqueado; la guarda SQL174 sigue decidiendo. Corregido además
+«Salir sin guardar» que no cerraba el editor. Una persona física sigue sin poder habilitar
+captación: registrar una institución operadora distinta requiere migración y evidencia
+(propuesta en el contrato UX, no implementada). PostgreSQL1380 PASS/0 FAIL/0 SKIP;
+backend1108 PASS/217 SKIP, build y arquitectura PASS; frontend verify:full1503 PASS;
+configuración Chromium9/WebKit3, apertura Chromium3/WebKit1. El API compilado persistente
+no se reinició: no carga este código. Sin commit/push/tag/deploy.
+[Diagnóstico, cambio y propuesta](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md#identidad-institucional-frente-a-identidad-de-facturación--2026-10-25).
+
+## Cuentas: configuración separada y habilitación guiada (2026-10-25)
+
+**GO técnico local de UX.** Producto real1.4.7 y HEAD6e6f0631cd81b471ac7809ac8a8121ab6ca27255
+sin cambios. Persistente175/175, cero pendientes, consulta oficial solo READ ONLY;
+readinessHTTP200 antes/después. No se repiten upgrades ni se modifica .env,
+roles/propietarios/conexiones, datos financieros, Billing/AlgoBack o producción.
+API/workers locales preexistentes no reiniciados; runtime conserva su ownership.
+
+Configuración → Configuración de cuentas (`/configuracion/cuentas`) reúne productos,
+habilitación, débitos y ocho nombres. `/cuentas` conserva operaciones/bandejas y
+`/cuentas/:id` detalles; marcadores anteriores compatibles y secciones por permisos.
+Cinco pasos de declaración, documentos privados, borrador/confirmación separados,
+historia/suspensión y aceptación/MFA intactos. Motivos precisos de identidad desde
+un dato adicional de lectura; recuperar foco actualiza la empresa y exige nueva
+confirmación si cambia su identidad. El metadato nuevo se probó en API aislado;
+el proceso compilado persistente no se reinicia para cargarlo y la UI admite el
+contrato previo. No hay migraciones nuevas ni cambios de Financial Core.
+
+PostgreSQL completo1380 PASS/0 FAIL/0 SKIP; backend focal30 PASS; frontend
+verify:full1498 PASS, tipos/arquitectura/build PASS. Chromium11 y WebKit5 escenarios
+únicos PASS: configuración en ambos temas, borradores/documentos, permisos/rutas,
+apertura presencial y ciclo financiero integral, incluido préstamo sin cuentas.
+Capturas WebKit requirieron espera acotada de tema/animación; repetición final PASS,
+sin reducir asserts financieros. git diff --check PASS. Empleados intacto; avisos
+previos de build my-integrity/SCSS de Suscripción permanecen. Backend unitario
+completo, nuevo upgrade/restore y producción NOT RUN; no se atribuyen resultados.
+
+[Contrato UX, archivos, límites y reproducción](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md),
+[evidencia y SHA de logs](../deployment/reports/accounts-configuration-reorganization-2026-10-25.json).
+Trabajo previo preservado; sin commit/push/tag/deploy ni preparación de release.
+
+## Upgrade local173→175 aplicado y backend operativo (2026-10-25)
+
+**GO técnico local del upgrade.** algocredito(::1:5432), PostgreSQL17.11,
+usuarioalgocredito; schema175/175 y0 pendientes. Producto real1.4.7 ya presente
+al comenzar, sin cambio de versión; HEAD observado6e6f0631cd81b471ac7809ac8a8121ab6ca27255. SQL174/175,
+manifiestos y checksums certificados intactos. Preflight/upgrade/verify oficiales
+PASS en orden; migrador local exit0, huecos0 y sellado oficial de ambas huellas.
+No backup/restore por dispensa expresa. No producción ni commit/push/tag/deploy.
+
+Mantenimiento sin API/workers hasta validar:269 tablas anteriores/80 tenants,
+ledger previo, roles/propietarios/ACL y .env idénticos. Nuevas declaraciones y
+archivos0, RLS/FORCE RLS/InitPlan verificados. Tras reanudar:11285 huellas
+financieras sin diferencias;47 préstamos,136 cuotas,26 pagos,42 allocations,
+37 asientos/82 líneas preservados.0 cuentas/mandatos/intereses programados.
+Solo trabajo ALGOBACK_PROVISIONING FAILED no reclamable; sin jobs contables
+pendientes. No dinero ni declaraciones ficticias, ni pruebas monetarias persistentes.
+
+**API local reanudado**: servidor normal compilado,127.0.0.1:3000,
+readinessHTTP200/version1.4.7/schema175/175. Débitos/alertas/intereses READY;
+cuatro workers completaron ciclos sin errores, señal80/80 sin atrasos/conciliación
+fallida. Señal privada temporal en/tmp, sin modificar .env. Metadatos normales
+DPoP/snapshots de cartera cambiaron; datos financieros no. Se conserva el runtime
+propietario local previo, no segregación productiva; no se cambiaron roles.
+
+Único ajuste de herramienta: ROOT en database/migrate-local.sh usa el padre
+inmediato del layout vigente. RED ruta/--check GREEN,11 contratos y build PASS.
+No se editaron migraciones publicadas ni servicios financieros/Billing/AlgoBack.
+Este estado sustituye la pausa/schema173 del corte3D inferior, que se conserva
+como historia de certificación antes de este upgrade.
+[Informe, checksums y controles](../deployment/reports/local-schema175-applied-2026-10-25.md).
+
 ## Fase3D — habilitación institucional OWNER cerrada localmente (2026-10-25)
 
 Producto1.4.6/HEAD5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617 sin cambios.

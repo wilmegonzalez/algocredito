@@ -211,7 +211,7 @@ async function voucherContext(client: PoolClient, tenantId: string, actorId: str
       (SELECT name FROM branches WHERE tenant_id=$1 AND id=$4) AS branch,
       (SELECT entry_number::text FROM accounting_journal_entries WHERE tenant_id=$1 AND id=$3) AS entry_number,
       to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS recorded_at
-    FROM organizations o WHERE o.id=$1`, [tenantId, actorId, entryId, branchId])).rows[0]!;
+    FROM financial_organizations_177 o WHERE o.id=$1`, [tenantId, actorId, entryId, branchId])).rows[0]!;
   return {
     company: { name: row.company, taxIdType: row.tax_id_type, taxId: row.tax_id }, branch: { name: row.branch },
     operator: { name: row.operator, automatic: actorId === INTEREST_EXECUTOR_ID },

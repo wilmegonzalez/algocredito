@@ -69,7 +69,7 @@ test('el primer cobro web es un comando S2S a AlgoBack, sin importe ni tarjeta',
   const controller = read('src/modules/subscriptions/billing.controller.ts');
   const handler = controller.slice(controller.indexOf('export const postFirstAlgoBackCharge'),
     controller.indexOf('export const postPlanCancellation'));
-  assert.match(handler, /z\.object\(\{operationId:z\.string\(\)\.uuid\(\)\}\)\.strict\(\)/);
+  assert.match(handler, /z\.object\(\{operationId:z\.string\(\)\.guid\('Invalid uuid'\)\}\)\.strict\(\)/);
   assert.match(handler, /new AlgoBackProvisioningService\(\)\.chargeFirstSubscription/);
   assert.doesNotMatch(handler, /amount|monto|price|precio|pan|cvc|card/i);
 

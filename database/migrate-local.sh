@@ -17,8 +17,8 @@ set -Eeuo pipefail
 
 DATABASE_URL="${DATABASE_URL:-postgresql://algocredito:algocredito_dev@localhost:5432/algocredito}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-# shellcheck source=../../deployment/scripts/lib/migration-policy.sh
+ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=../deployment/scripts/lib/migration-policy.sh
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
 CHECK_ONLY=false
 [[ "${1:-}" == "--check" ]] && CHECK_ONLY=true

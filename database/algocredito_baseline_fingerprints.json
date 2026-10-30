@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "description": "Huella semántica de cada baseline publicado: schemaSha256 (esquema, RLS, funciones y restricciones) y dataSha256 (datos iniciales sin marcas de tiempo ni UUID aleatorios). regenerate-baseline.sh solo acepta un baseline reconstruido desde la historia si coincide.",
+  "description": "Huella sem\u00e1ntica de cada baseline publicado: schemaSha256 (esquema, RLS, funciones y restricciones) y dataSha256 (datos iniciales sin marcas de tiempo ni UUID aleatorios). regenerate-baseline.sh solo acepta un baseline reconstruido desde la historia si coincide.",
   "baselines": {
     "91": {
       "schemaSha256": "0f526da0a87285eab2d5e22458d6563993222f9bd3a88780f0e762d16a5eed1b",
@@ -293,6 +293,22 @@
     "175": {
       "schemaSha256": "23e946140a71a61b992c7a49011cfae76d74cf43bba4f06cc07b3ef3d349a029",
       "dataSha256": "cb60ccaa634a53ca1d79e3c9fdce91668eb2884b39029ab3b0b10e911ccbdd6b"
+    },
+    "176": {
+      "schemaSha256": "cf778a5a49d6f2a3c9bacad0ee46623086108b9b4f3997becf36e5581b32b543",
+      "dataSha256": "1a3b9ad127d15769e3c720d8c80733868060940d5160c0f6e5f01e61981cd16b"
+    },
+    "177": {
+      "schemaSha256": "ac330e0647a3000019f2847b20ca0ad636e883ce69a23f9ad8bc0f6d8e0d95ab",
+      "dataSha256": "8f258c297d9e256e19f8ace6f05e485387e8053b2e54cf633a9a18577e5e21ab"
+    },
+    "178": {
+      "schemaSha256": "172ce68b51ac05a853c226f73f68479361e8a94d793d3aa2cca1030f631d37cb",
+      "dataSha256": "266cf530190e1c8df413d7563c859d6371fc99c132d1942a7c915f077cd3cd03"
+    },
+    "179": {
+      "schemaSha256": "4adb43d656d9c529c7889bd266be426caea396ab6ba2fb633329d7a009b38819",
+      "dataSha256": "0e7e9a2d3ea130f36681ab6aacf5b604b2a4ab199fda3111eb4e68307b4ff766"
     }
   }
 }

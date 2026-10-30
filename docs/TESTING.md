@@ -1,5 +1,455 @@
 # Testing — validación proporcional
 
+## Cierre definitivo del par1.4.7 —2026-10-30
+
+Autorizados revisión, commit local controlado y empaquetado limpio. Menú vigente aprobado
+por shell y tests unitarios; solo se actualiza la expectativa histórica. WebKit36/36 y
+Chromium36/36 (incluido accesos rápidos), sin eliminar/omitir aserciones. El launcher usa
+Chromium de Playwright, sin depender de Google Chrome instalado. Backend1128/0, frontend1534,
+Admin19/19+UI10/10, PostgreSQL1403/0 FAIL/1 SKIP (Admin aparte), P0/Financial E2E incluidos.
+Backup/restore, instalación limpia179 y audit fuentes0. Detalle y logs en el informe de preparación.
+
+```bash
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+bash deployment/tests/loans-ui-local.test.sh
+python3 deployment/tests/mvp-release-pair.test.py
+bash deployment/tests/postgres-complete.test.sh
+ADMIN_UI_E2E=1 ADMIN_E2E_DISABLED_MAIL=1 bash deployment/tests/admin-panel-local.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/admin-network-debian.test.sh
+```
+
+El arnés de paquetes Admin ahora añade rechazo175 sin retirar177. Para el resultado posterior
+al commit, par limpio, reproducibilidad y audit de runtimes extraídos, consultar
+`artifacts/final-release-1.4.7-2026-10-30/FINAL-REPORT.json`; nunca sustituir el respaldo o la
+VPN productivos con estos ensayos. El empaquetado oficial exige árbol limpio y pruebas;
+no se permite allow-dirty/skip-tests para el par definitivo.
+
+
+## Compatibilidad Zod4 —2026-10-30
+
+Corrección autorizada de validadores, sin cambios económicos ni SQL. Evidencia vigente y
+límites en PROJECT_STATE y en el [informe Zod](../deployment/reports/zod-release-closure-2026-10-30.md).
+
+```bash
+(cd backend && npm run test:build -- --test-concurrency=2 && npm run build && npm audit --omit=dev)
+bash deployment/tests/postgres-complete.test.sh
+ADMIN_UI_E2E=1 ADMIN_E2E_DISABLED_MAIL=1 bash deployment/tests/admin-panel-local.test.sh
+(cd frontend && npm run verify:full && npm audit --omit=dev)
+node backend/scripts/check-zod-equivalence.mjs /tmp/algocredito-zod3-reference.<id>/backend <evidencia>
+bash deployment/tests/zod-products-equivalence.test.sh /tmp/algocredito-zod3-reference.<id>/backend
+UI_E2E_BROWSER=webkit bash deployment/tests/loans-ui-local.test.sh
+bash deployment/tests/accounts-ui-local.test.sh
+python3 deployment/tests/mvp-release-pair.test.py
+```
+
+La referencia3.25.76 se conserva fuera del producto. El corpus compara resultados y
+rechazos, no bytes internos de issues de Zod. Se mantiene el formato de errores de
+aplicación y los mensajes personalizados. La prueba PostgreSQL de PATCH verifica todas
+las columnas de negocio y los cambios habituales de versión/actor/auditoría por separado.
+No usar hooks de npm test contra bases del operador. Los empaquetadores aíslan fuentes;
+el componente público y Admin prueban Zod4.6.7 efectivo, audit0 y rechazo acotado de10.000
+entradas inválidas. Los paquetes definitivos requieren commit autorizado.
+El corte MVP inferior conserva su evidencia histórica; su bloqueo Zod está resuelto.
+
+
+## Cierre mínimo MVP1.4.7 —2026-10-29
+
+Sin nuevas migraciones ni cambios financieros. Backend1122 PASS/0 FAIL/220 SKIP;
+frontend verify:full1534 PASS y build. Admin19/19 sobre dos bases desechables, con
+bloqueos API de recuperación sin entrega, archivos privados y aprobación; login/TOTP,
+roles, trials y segregación conservados. Diez recorridos Chromium/WebKit en modo correo
+spool y diez con correo disabled; el segundo comprueba ausencia de envío en la interfaz
+mientras el reset MFA con verificación independiente sigue disponible.
+
+```bash
+(cd backend && npm run test:build -- --test-concurrency=2)
+ADMIN_UI_E2E=1 ADMIN_E2E_DISABLED_MAIL=1 bash deployment/tests/admin-panel-local.test.sh
+python3 deployment/tests/mvp-release-pair.test.py
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/mvp-admin-restore-root.test.sh
+ADMIN_DEPLOY_PACKAGE=<candidato> bash deployment/tests/admin-deploy-local.test.sh
+bash deployment/tests/admin-network-debian.test.sh
+```
+
+El ensayo de despliegue ahora restaura el par principal/Admin, coteja un recibo real
+sintético contra su intención, rechaza un par incoherente con SHA válidos y la ausencia
+del respaldo principal. Ninguna simulación sustituye el respaldo productivo pendiente.
+La prueba de paquetes dirty cubre también el override fuera de selftest. El rollback
+público debe ejecutarse en el objetivo Debian/Bash5/Node24: Bash3.2 de este Mac falla
+por un array vacío bajo nounset; el mismo test pasa en Debian13/Node24 sin cambiar aserciones.
+
+Segunda ejecución tras los parches compatibles: backend1122/0 y frontend1534/1534;
+regresión HTTP con gzip malformado400 y health posterior200. Restore como root en Debian13
+PASS con respaldos0700/0600, sin conceder lectura a postgres. Auditoría final frontend0,
+backend1 HIGH Zod3.25.76. La prueba aislada sobre `products.schemas.ts` reproduce que4.6.7
+materializa defaults omitidos del PATCH y alteraría cargos, rangos y mora en el merge.
+No se actualizó Zod3 ni se adaptaron validadores financieros: requiere autorización puntual
+bajo la política protegida y recertificación; **NO-GO técnico** hasta resolverlo.
+
+No se repite la suite financiera completa: no cambian los archivos financieros ni SQL
+respecto al snapshot de entrada; se conserva evidencia vigente1402/0 del estado anterior.
+El scanner de secretos revisa el conjunto pendiente completo y distingue fixtures/ejemplos.
+Paquetes definitivos y GO productivo siguen pendientes del commit autorizado y evidencia
+real del servidor. [Informe MVP](../deployment/reports/mvp-production-closure-2026-10-29.md).
+
+## Preparación del despliegue productivo (público + Admin) — 2026-10-29
+
+Todo en recursos desechables; nunca producción, `backend/.env` ni bases persistentes.
+Guía y GO/NO-GO: [deployment/admin/README.md](../deployment/admin/README.md) ·
+[informe](../deployment/reports/production-deployment-preparation-2026-10-29.md).
+
+```bash
+deployment/admin/scripts/package-admin.sh --output <dir>            # árbol limpio; --allow-dirty solo para ensayo
+ADMIN_DEPLOY_PACKAGE=<dir>/algocredito-admin-*.tar.gz bash deployment/tests/admin-deploy-local.test.sh
+bash deployment/tests/admin-network-debian.test.sh                   # Docker: debian:bookworm y debian:trixie
+python3 deployment/tests/admin-network-render.test.py                # con Jinja2; nginx/nft reales solo en Linux
+(cd backend && node --import tsx --test test/admin-process-role.test.ts)
+```
+
+- **`admin-deploy-local`** (29 comprobaciones) necesita PostgreSQL17, Node24, curl, `lsof` y
+  Jinja2 en `python3` (en macOS, un venv temporal en `PATH`). Prueba:
+  - principal 177→179 con `migrate.sh`;
+  - `admin-deploy.sh` real bajo `APP_DEPLOY_SELFTEST=1` y `APP_ROOT_PREFIX`; el servicio es
+    el proceso `node` real del release;
+  - roles con contraseña SCRAM real;
+  - login con TOTP, backup y restauración, update, vuelta automática, rollback, fallos y
+    deriva de permisos.
+
+  Ejecutar con un paquete construido por `package-admin.sh`; `gitDirty` se acepta solo ahí
+  (`ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=1`).
+- **`admin-network-debian`** necesita Docker e imágenes oficiales. Aplica la tabla nftables
+  solo en el espacio de red del contenedor, nunca en el host. No prueba systemd como PID 1
+  ni IPv6.
+- **`update-rollback` del público** copia `deployment/scripts` con su caché Python ignorada.
+  Si existe `deployment/scripts/lib/__pycache__`, el primer update falla; ejecutarlo en una
+  copia sin cachés (`rsync --exclude __pycache__`). Es un fallo conocido del arnés.
+- **`artifact-hygiene`** falla de antemano por `app-supervision.service.j2` sin referencia en
+  Ansible (árbol 1.4.7). Pendiente aparte.
+
+Resultados (29/10):
+
+| Suite | Resultado |
+|---|---|
+| Ensayo Admin con el paquete final | 29/29 PASS |
+| Debian 12 y 13 | 15/15 PASS cada uno |
+| Paquete | Reproducible (bytes idénticos en dos builds) |
+| Backend `test:build` | 1119 PASS / 0 FAIL / 220 SKIP |
+| `admin-panel-local` | 18/18 |
+| `deployment-contract` | PASS |
+| `admin-network-render` | PASS |
+| PostgreSQL completo | 1402 PASS / 0 FAIL / 1 SKIP |
+| `update-rollback` público (Debian 13, Node 24) | PASS |
+
+## Transición local persistente179/Admin1 — 2026-10-29
+
+Aplicación real a PostgreSQL local, no un arnés. Antes de cambiar nada: respaldo con
+SHA-256 y restauración en clúster desechable (285 huellas idénticas). Después: huellas
+tabla/secuencia (rol de respaldo, UTC, sin tablas temporales porque el aislamiento retira
+TEMP) con solo las diferencias esperadas de179; ledger≤178, RLS/FORCE y políticas
+iguales; conexiones cruzadas reales rechazadas; readiness y workers; autocomprobaciones
+del API Admin. Los arneses usan `rg`: en macOS sin Homebrew, enlazar el ripgrep de VS Code
+en un PATH temporal (sin él `upgrade-178-179` falla por `rg: command not found`, no por la
+transición). Resultados en el [informe](../deployment/reports/local-schema179-admin1-applied-2026-10-29.md).
+
+## AlgoCrédito Admin independiente — principal179/Admin1 (2026-10-29)
+
+Todo en clústeres PostgreSQL nuevos/destruidos, loopback, roles dueños/runtime/puente
+reales. Nunca backend/.env ni PostgreSQL persistente.
+
+```bash
+bash deployment/tests/admin-panel-local.test.sh
+ADMIN_UI_E2E=1 bash deployment/tests/admin-panel-local.test.sh
+bash deployment/tests/upgrade-178-179-independent-admin.test.sh
+ADMIN_TRANSITION_SOURCE_HISTORY=1 bash deployment/tests/upgrade-178-179-independent-admin.test.sh
+bash deployment/tests/upgrade-177-179-independent-admin.test.sh
+bash deployment/tests/admin-history-prefix-upgrades.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/fresh-install.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+```
+
+El arnés Admin conserva las16 pruebas previas y añade corte de sesiones ACTIVE/MFA_PENDING y fallo de confirmación entre bases:
+efecto confirmado, estado administrativo pendiente, cancelación409 y reintento sin duplicado.
+Prueba conexiones cruzadas42501, puente sin datos financieros/secrets, sesiones/MFA/CSRF,
+RBAC, revisión independiente, trials, suspensión, desbloqueo y bitácora append-only.
+El E2E usa el dueño administrativo exclusivamente para envejecer la reautenticación
+sintética; mantiene todas las aserciones y cinco proyectos Chromium/WebKit.
+
+El upgrade poblado178→179 usa el migrador oficial en mantenimiento, historia de préstamo
+cancelado, token público, MFA cifrado, sesiones antiguas, eventos e ID mayor que2^53.
+Comprueba copia exacta/repetición, rechazo de clave MFA incorrecta y recibo alterado,
+corte de sesiones incluso con destino preparado antes, ledger178 intacto y huellas de
+todas las tablas/secuencias previas no administrativas iguales. La prueba de177→178
+histórica usa el helper178 archivado, nunca los privilegios actuales contra principal.
+
+El scanner de referencias SQL ahora descubre también `database/admin/*.sql`; conserva
+sus aserciones. No se reducen pruebas financieras. Resultados vigentes: PROJECT_STATE e
+informe de separación. Red/SMTP reales y despliegue no se heredan de estos ensayos.
+
+## Upgrade persistente local176→177 — 2026-10-29
+
+Aplicación local expresamente autorizada, no una repetición de la suite financiera.
+Preflight177 READ ONLY y verify globales/81 contextos, respaldo RLS con snapshot
+único, restauración real (20.275 huellas/22.938 filas idénticas,1.050 FK sin
+violaciones), ensayo177, migrador local oficial solo177 y checksums PASS.
+177/177 sin huecos/pendientes;20.275 huellas anteriores iguales después de aplicar,
+13.536 financieras/comerciales iguales tras reiniciar. ReadinessHTTP200 y cuatro
+workers sin fallos. No cambios de roles/.env ni datos para superar preflight.
+[Informe y respaldo privado](../deployment/reports/local-schema177-applied-2026-10-29.md).
+
+
+## Operadora única — 2026-10-28
+
+Contrato y límites: [SINGLE_FINANCIAL_OPERATOR](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+Usar únicamente los arneses desechables; no cargar backend/.env ni ejecutar los
+scripts de limpieza de la base de desarrollo. En esta Mac, añadir Node24 y
+PostgreSQL17 al PATH; ChromeHeadless usa el Chromium instalado de Playwright vía
+CHROME_BIN. Ningún comando inferior aplica177 a PostgreSQL persistente.
+
+```bash
+bash deployment/tests/single-financial-operator-local.test.sh
+bash deployment/tests/upgrade-176-177-single-financial-operator.test.sh
+OPERATOR_UPGRADE_SOURCE=history bash deployment/tests/upgrade-176-177-single-financial-operator.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/migrate-empty-database.test.sh
+bash deployment/tests/upgrade-001-current.test.sh
+bash deployment/tests/migration-matrix.test.sh
+bash deployment/tests/accounts-configuration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test.sh
+ACCOUNTS_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.operator.config.ts bash deployment/tests/onboarding-local-e2e.test.sh
+ACCOUNTS_UI_E2E=1 UI_E2E_BROWSER=webkit LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.operator.config.ts bash deployment/tests/onboarding-local-e2e.test.sh
+```
+
+En backend: `npm run build` y `npm run test:build` (entorno ficticio sin .env;
+las pruebas PG se ejecutan realmente por separado). En frontend:
+`npm run verify:full` y `npm run build`. Durante certificación del candidato,
+APP_TEST_DATABASE_DIR apunta a una copia aislada de la política; solo se registran
+PASS en la política del repo después de ejecutar las rutas correspondientes.
+El174 no tiene archivo baseline original local: no fabricarlo ni dar su ruta por
+probada. Las rutas no ejecutadas permanecen NOT VERIFIED.
+
+El informe [de esta ejecución](../deployment/reports/single-financial-operator-2026-10-28.json)
+registra totales y límites. P0/Financial E2E conservan sus aserciones; el cambio
+está autorizado para identidad y atribución, nunca para importes ni asientos.
+La prueba de upgrade compara todas las filas históricas (excepto ledger de schema
+y columnas nuevas nulas), verifica checksum/mantenimiento/repetición y runtime
+sin ownership/BYPASSRLS. Las pruebas representadas reales comprueban MOV/EDC,
+retiro/transferencia/pago/contrato, revocación/devolución y conciliación.
+Los escenarios de lectura UI representados son mocks explícitos; no sustituyen
+esas pruebas financieras reales. El harness espera el límite compartido de API,
+sin aumentarlo ni saltarse restricciones. Capturas en
+`artifacts/single-financial-operator-2026-10-28/{chromium,webkit}`.
+
+Los cortes inferiores son evidencia histórica, no resultados de esta ejecución.
+
+
+## Consistencia visual — 2026-10-28
+
+Pruebas y límites en [VISUAL_FOUNDATION](../frontend/docs/VISUAL_FOUNDATION.md#consistencia-cotidiana--2026-10-28).
+La ampliación de espaciado incluye inventario de todas las plantillas y38 rutas de
+menú por navegador/viewport. Desde frontend: `node scripts/audit-spacing.mjs`.
+Desde raíz, usar `VISUAL_FOCUS=system` (y `UI_E2E_BROWSER=webkit` para WebKit) con
+`bash deployment/tests/visual-consistency-ui-local.test.sh`. Cobertura y límites en
+[revisión global](../frontend/docs/VISUAL_FOUNDATION.md#revisión-global-de-espaciado--2026-10-28).
+
+El nuevo recorrido reutiliza el arnés local existente y sus fixtures desechables:
+
+```bash
+bash deployment/tests/visual-consistency-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/visual-consistency-ui-local.test.sh
+bash deployment/tests/accounts-configuration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test.sh
+```
+
+Chromium usa el binario de Playwright instalado con `npx playwright install --no-shell chromium webkit`
+desde frontend; no exige Chrome de escritorio. `verify:full` utiliza ese ejecutable
+mediante CHROME_BIN en esta Mac. Comparación y logs conservados en artifacts/visual-consistency-2026-10-28,
+ignorados por Git. No se conecta a backend/.env ni a producción.
+
+## Onboarding contextual — 2026-10-27
+
+Validación y límites de la auditoría local en
+[documento propietario](../backend/docs/onboarding/design.md#auditoría-y-mejora-de-presentación--2026-10-27).
+El arnés existente acepta Chromium de Playwright (sin requerir Chrome instalado)
+y WebKit, en escritorio/tablet/móvil:
+
+```bash
+# PostgreSQL 17 y Node 24 deben estar en PATH.
+cd frontend
+npx playwright install --no-shell chromium webkit
+cd ..
+bash deployment/tests/onboarding-local-e2e.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/onboarding-local-e2e.test.sh
+```
+
+Restaura exclusivamente clústeres temporales, nunca la conexión de backend/.env.
+Las capturas de ambos temas quedan en /tmp/algocredito-onboarding-ux/<browser>/.
+El registro contra proveedor externo usa simulación local en sus suites existentes;
+no confundirlo con un alta real en AlgoBack.
+
+## Eficiencia de recursos — 2026-10-26
+
+RED focal frontend4 FAIL/22 PASS; GREEN26/26. Backend métricas: RED verificado
+contra copia del módulo anterior, GREEN2/2; reloj controlado, mismos percentiles,
+sin cambios en pruebas financieras. Tres pares alternados de microbenchmarks:
+formato240,19→5,76ms/15.000 llamadas; métricas16,25→5,82ms/snapshot de50 rutas.
+Ensayo Angular aislado de tres arranques por variante: caché/prebundle descartados
+por156,92→892,09MiB RSS CLI en la ventana de reposo; configuración inicial restaurada.
+
+Ejecutado realmente sobre la configuración final: frontend verify:full1514 PASS,
+tipos/arquitectura/contrato de entitlements y build producción. Backend completo
+con identidad dummy/puerto1 y concurrencia de pruebas2:1111 PASS/218 SKIP/0 FAIL;
+backend build PASS. PostgreSQL completo desechable1392 PASS/0 SKIP/0 FAIL, incluidos
+Financial E2E, Caja/contabilidad, concurrencia, idempotencia y runtime RLS no dueño.
+Sin relajar assertions ni editar pruebas P0. employee-form-dialog no falla aquí.
+
+Nuevo deployment/tests/resource-efficiency-ui-local.test.sh reutiliza el harness
+de onboarding y fixtures sintéticos: Chromium baseline/final1 PASS por ejecución y
+WebKit final1 PASS.65s reales visibles y65s ocultos mediante eventos de visibilidad
+simulados; contador oculto2→0 GET. E2E financiero existente de Cuentas Chromium
+escritorio/tablet2 PASS y WebKit tablet1 PASS. Nginx render y Nginx/TLS real en dos
+topologías PASS con Python3.11/Jinja ya instalado. Scripts nuevos comprobados y
+observador ejecutado READ ONLY sobre conexión local verificada. git diff--check PASS.
+
+FAIL de regresión final:0. SKIP backend:218 wrappers PG (suite PG ejecutada aparte).
+NOT RUN: producción, memoria durante horas, atribución SQL por consulta, carga
+monetaria persistente y benchmark masivo (fuera de alcance); no se presentan como PASS.
+[Reproducción, mediciones y límites](RESOURCE_EFFICIENCY.md).
+[Evidencia](../deployment/reports/resource-efficiency-2026-10-26.json).
+
+## Aplicación local175→176 — 2026-10-25
+
+Migrador local oficial aplicó solo176: exit0, preflight/verify/checksum PASS,
+176/176, huecos0 y cero pendientes. Preflight y verify repetidos globalmente y en
+81 tenants READ ONLY.20351 huellas anteriores y11426 financieras tras reanudar
+idénticas; roles/propietarios/ACL/RLS/.env preservados. Readiness200 y cuatro workers
+con ciclos exitosos. Sin repetir pruebas monetarias sobre persistente, sin nuevo
+SQL/código de producto ni autorización productiva. No backup por dispensa expresa.
+[Informe, límites y checksum](../deployment/reports/local-schema176-applied-2026-10-25.md).
+
+## Coherencia de emisor institucional — 2026-10-25
+
+`ISSUER_EVIDENCE_DIR=/tmp/algocredito-issuer-review bash deployment/tests/accounts-issuer-coherence-local.test.sh`
+restaura baseline verificado en un clúster nuevo, prepara runtime no propietario, ejecuta
+sondeo READ ONLY y siete suites existentes: vínculos176, depósitos, retiros, estados,
+pagos desde cuentas, integración y Financial E2E.146 PASS/0 FAIL/0 SKIP. El sondeo rechaza
+sin marca desechable, host ajeno o nombre de base persistente antes de conectar.
+
+Backend focal36 PASS, compilación aislada; frontend verify:full1506 PASS; configuración
+Chromium9/WebKit3 PASS; arquitectura/tipos/sintaxis/diff PASS. Una aserción de presentación
+falló inicialmente por TS2531 y se corrigió el tipo sin reducirla. Ningún RED/GREEN
+financiero declarado: no se implementó el nuevo modo. PostgreSQL/backend completos
+nuevos, migración/restore nuevos y operación monetaria representada NOT RUN/BLOCKED.
+No confundir146 regresiones monetarias correctas con certificación jurídica por entidad.
+
+[Alcance, reproducción y resultados](../backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATOR_ISSUER_COHERENCE.md),
+[evidencia y SHA](../deployment/reports/accounts-issuer-coherence-2026-10-25.json).
+
+## Institución operadora — schema176 (2026-10-25)
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-175-176-account-operating-institution.test.sh
+bash deployment/tests/upgrade-173-175-account-enablement.test.sh
+NUMBERING_HISTORY_SOURCE=153 bash deployment/tests/upgrade-numbering-current.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-configuration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test.sh
+```
+
+`postgres-account-institution-links.test.ts` (11+raíz, runtime no dueño): persona sin
+institución, RNC inválido, sin documento de representación, no propietario, confirmación
+y contraseña, idempotencia/conflicto, una vinculación viva, autoaprobación por el
+propietario u otro miembro (servicio y SQL directo), identidad inmutable, sin DELETE,
+versión desactualizada, otra empresa, rechazo e historia, retiro, aprobación (facturación
+intacta, no habilita), 409 del emisor, borrador representado, guarda SQL que acepta la
+declaración, revocación que la invalida, suspensión posterior, empresa directa, FORCE
+RLS e historia de solo añadir. Unitarias en `account-enablement-identity.test.ts` (6);
+specs del componente +3; `identity.e2e.ts` recorre el formulario. Inventarios de rutas
+(135 cuentas, 20 internas) y catálogo de errores actualizados sin tocar aserciones
+monetarias. `upgrade-173-175` ahora usa una ruta fija hasta175 (antes dependía del destino
+del repositorio). `upgrade-numbering-current` repite el SQL histórico en una copia de la
+base: los upgrades174–176 se protegen por versión y repetir SQL161/164 revertía sus
+funciones (RED: verify176 `Missing174 authorization contracts`); la base principal
+conserva la verificación final del destino.
+
+Resultados: PostgreSQL1392/1392 0 FAIL/0 SKIP; backend1110 PASS/218 SKIP, build y
+arquitectura5 PASS; frontend verify:full1506 PASS; E2E configuración Chromium9/WebKit3,
+apertura3/1, Cuentas3/1, integral2/1 (WebKit configuración e integral: un FAIL cada uno
+fuera del alcance —pestaña sin cargar, bandeja de retiros— y PASS al repetir sin
+cambios). Batería en raíz candidata y repetición en el repositorio PASS;
+`git diff --check` PASS. Persistente y producción NOT RUN.
+
+## Identidad institucional en la habilitación — 2026-10-25
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/accounts-configuration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test.sh
+bash deployment/tests/accounts-opening-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-opening-ui-local.test.sh
+# backend/: test/account-enablement-identity.test.ts dentro del runner unitario
+# frontend/: npm run verify:full
+```
+
+`account-enablement-identity.test.ts` (4): empresa válida bloqueada sin problemas, persona
+física nunca editable ni con indicación de RNC, RNC protegido no editable, RNC sin vincular
+y razón social editables. `postgres-account-configuration-presentation.test.ts` añade la
+lectura real con runtime no dueño: empresa válida y bloqueada (suscripción ACTIVE) y
+suscriptor persona física `SUBSCRIBER_IS_PERSON` no editable. Spec del componente (14):
+dato editable con enlace interno y `returnTo`, persona, RNC protegido, válida, API anterior
+sin enlace y cierre con cambios. E2E `identity.e2e.ts`: sustituye en tránsito solo la
+clasificación `institution` de la lectura real; aviso compacto sin `target`, navegación en
+la misma pestaña y regreso, guardia de cambios sin guardar, persona y RNC protegido sin
+enlace, temas claro/oscuro sin desbordamiento; espera la ventana del límite general al
+empezar y terminar (no se elevan límites).
+
+RED: el E2E nuevo encontró que «Salir sin guardar» no cerraba el editor (falta de
+detección de cambios); dos corridas FAIL por expectativas del propio spec (cierre y
+detalles ya abiertos) y una con 429 del límite general que afectó al spec siguiente; los
+tres corregidos en el spec o el componente. Resultados: PostgreSQL1380 PASS/0 FAIL/0 SKIP;
+backend1108 PASS/217 SKIP (raíces PG aparte y Dart), build y arquitectura5 PASS; frontend
+verify:full1503 PASS; configuración Chromium9/WebKit3, apertura Chromium3/WebKit1. Solo el
+aviso NG8107 previo de my-integrity. Sin migración: upgrade/restore NOT RUN.
+
+## Reorganización de Cuentas — 2026-10-25
+
+Frontend verify:full1498 PASS; backend focal30 PASS y compilación aislada PASS;
+PostgreSQL completo1380 PASS/0 FAIL/0 SKIP (incluye nueva comprobación del modelo
+administrativo de lectura con runtime restringido y regresión financiera existente).
+Chromium11/WebKit5 escenarios únicos PASS: configuración6/2, apertura3/1,
+integral2/1 y ciclo completo de cuentas WebKit1. Los cinco harnesses canónicos de
+Cuentas usan clústeres desechables; no cargar .env ni usar la base persistente.
+
+Nueva ruta `/configuracion/cuentas?seccion=productos|habilitacion|debitos|nombres`;
+marcadores anteriores compatibles. Probar permisos, documentos/borrador, suspensión,
+aceptaciones explícitas y guardia de cambios sin guardar también al usar Atrás.
+Query params vuelven a ejecutar la guardia Angular. Capturas WebKit usan movimiento
+reducido y espera de color acotada; no esperar indefinidamente animation.finished.
+No cambiar aserciones monetarias para adaptar navegación/etiquetas.
+
+Sin migración: upgrade/instalación/restore nuevos y backend unitario completo NOT RUN;
+se ejecutan los contratos focales y PostgreSQL completo. No benchmarks de capacidad.
+Readiness200/175 persistente conservado sin reinicio. [Comandos, archivos y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_CONFIGURATION_UX.md),
+[evidencia](../deployment/reports/accounts-configuration-reorganization-2026-10-25.json).
+
+## Upgrade local173→175 (2026-10-25)
+
+Migrador local oficial `database/migrate-local.sh`: ROOT corregido al padre de
+`database/`, sin modificar SQL ni registro de checksums. RED con URL inerte por
+ruta al layout anterior; --check real en READ ONLY GREEN;11 contratos de migración
+PASS y build backend PASS. Ejecución local real de174/175, preflight/verify,
+checksums,0 pendientes, filas/roles/.env antes/después y readiness200/175.
+No repetir este upgrade si ya aparece175. Mantenimiento previo, conexión existente
+y autorización local expresa; no tomar la dispensa de backup como regla productiva.
+[Informe y límites](../deployment/reports/local-schema175-applied-2026-10-25.md).
+
 ## 3D — declaraciones, evidencia y transición regulatoria
 
 Contrato y cierre en

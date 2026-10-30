@@ -10,3 +10,7 @@ label.inline { display: flex; align-items: center; gap: 8px; }
 .self-blocked { color: var(--text-warning, inherit); }
 .empty { margin: 0; padding: 16px 20px; color: var(--text-neutral-muted); font-size: 12px; }
 @media (max-width: 640px) { .autodebit-settings { padding: 12px 16px; } .data-table .actions { white-space: normal; } }
+
+.advanced-settings { border: 1px solid var(--border-neutral-subtle); border-radius: var(--ui-radius-control, 10px); padding: 1rem; min-width: 0; }
+.advanced-settings summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
+.advanced-settings > .form-grid { margin-top: 1rem; padding: 0; }

@@ -7,5 +7,5 @@ const emptyToUndefined = (value: unknown) => (
 export const exportRequestSchema = z.object({
   code: z.string().trim().max(60).regex(/^[A-Z_]+$/),
   format: z.enum(['csv']).default('csv'),
-  branchId: z.preprocess(emptyToUndefined, z.string().uuid().optional())
+  branchId: z.preprocess(emptyToUndefined, z.string().guid('Invalid uuid').optional())
 }).strict();

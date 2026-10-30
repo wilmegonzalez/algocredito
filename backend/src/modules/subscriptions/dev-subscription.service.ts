@@ -17,7 +17,7 @@ export const DEV_MODULE_MATRIX: Record<CommercialPlanCode, Record<ModuleKey, boo
     return [plan, Object.fromEntries(OPTIONAL_MODULE_KEYS.map(key => [key, enabled.includes(key)]))];
   })) as Record<CommercialPlanCode, Record<ModuleKey, boolean>>;
 export const DEV_PLAN_MAPPING = PLAN_EXTERNAL_MAPPING;
-const count = z.number().int().min(0).max(10_000_000);
+const count = z.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(10_000_000);
 export const simulationSchema = z.object({
   plan: z.enum(COMMERCIAL_PLAN_CODES),
   cycle: z.enum(['MONTHLY', 'YEARLY']),
@@ -80,7 +80,7 @@ export async function selectSimulation(client: PoolClient, tenantId: string, inp
       || plan.included_modules.some((key: string) => !OPTIONAL_MODULE_KEYS.includes(key as ModuleKey))) {
     throw Object.assign(new Error('La matriz DEV no coincide con el catálogo local; revisar definición de módulos.'), { status: 409 });
   }
-  const limit = (v: unknown): number | null => v === null ? null : z.number().int().nonnegative().parse(Number(v));
+  const limit = (v: unknown): number | null => v === null ? null : z.number().refine(Number.isInteger, 'Expected integer, received float').nonnegative().parse(Number(v));
   simulations.set(tenantId, { ...data, expiresAt: Date.now() + 8 * 60 * 60 * 1000,
     planId: plan.id, name: plan.name,
     priceMonthly: Number(plan.price_monthly), priceYearly: plan.price_yearly === null ? null : Number(plan.price_yearly), currency: plan.currency, features: plan.features,

@@ -69,7 +69,7 @@ export const productVersionSchema = z.object({
   minDueDiligenceLevel: z.enum(DUE_DILIGENCE_LEVELS).optional().nullable().transform(value => value ?? null),
   requiresIdentityDocument: z.boolean().default(true),
   requiresOpeningApproval: z.boolean().default(true),
-  maxAccountsPerClient: z.number().int().min(1).max(99).optional().nullable().transform(value => value ?? null),
+  maxAccountsPerClient: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(99).optional().nullable().transform(value => value ?? null),
   minOpeningAmount: optionalAmount,
   minBalance: optionalAmount,
   maxWithdrawalPerOperation: optionalAmount,
@@ -85,7 +85,7 @@ export const productVersionSchema = z.object({
   loanPaymentApprovalThreshold: optionalAmount,
   // 171: débitos automáticos de cuotas por mandato del titular; exigen pagos de préstamos habilitados.
   loanAutodebitEnabled: z.boolean().default(false),
-  dormancyDays: z.number().int().min(30).max(3650).optional().nullable().transform(value => value ?? null),
+  dormancyDays: z.number().refine(Number.isInteger, 'Expected integer, received float').min(30).max(3650).optional().nullable().transform(value => value ?? null),
   changeReason: reason
 }).strict().superRefine((data, context) => {
   if (data.requiresAffiliation !== (data.affiliationType !== null)) {
@@ -120,34 +120,34 @@ export const productStatusSchema = z.object({
 }).strict();
 
 export const accountRequestSchema = z.object({
-  productId: z.string().uuid(),
-  clientId: z.string().uuid(),
+  productId: z.string().guid('Invalid uuid'),
+  clientId: z.string().guid('Invalid uuid'),
   reason: optionalText(1000),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 
 export const accountDecisionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason
 }).strict();
 
 export const accountRestrictionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   restriction: z.enum(RESTRICTIONS),
   reason
 }).strict();
 
 export const accountListSchema = z.object({
   status: z.enum(ACCOUNT_STATUSES).optional(),
-  productId: z.string().uuid().optional(),
-  clientId: z.string().uuid().optional(),
+  productId: z.string().guid('Invalid uuid').optional(),
+  clientId: z.string().guid('Invalid uuid').optional(),
   search: z.string().trim().max(60).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(25)
 }).strict();
 
 export const terminologySchema = z.object({
-  labels: z.record(z.enum(TERM_KEYS), z.string().trim().min(1).max(40)
+  labels: z.partialRecord(z.enum(TERM_KEYS), z.string().trim().min(1).max(40)
     .refine(value => !/[<>{}]/.test(value), 'La etiqueta no admite marcado.'))
 }).strict();
 
@@ -172,7 +172,7 @@ export const complianceProfileSchema = z.object({
   expectedMonthlyBand: z.enum(['UP_TO_25K', 'UP_TO_100K', 'UP_TO_500K', 'OVER_500K']),
   riskRating: z.enum(['LOW', 'MEDIUM', 'HIGH']),
   dueDiligenceLevel: z.enum(DUE_DILIGENCE_LEVELS),
-  identityDocumentId: z.string().uuid().optional().nullable().transform(value => value ?? null),
+  identityDocumentId: z.string().guid('Invalid uuid').optional().nullable().transform(value => value ?? null),
   notes: optionalText(1000),
   nextReviewOn: z.string().date()
 }).strict().superRefine((data, context) => {

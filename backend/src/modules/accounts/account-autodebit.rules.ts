@@ -60,15 +60,15 @@ export const settingsSchema = z.object({
   enabled: z.boolean(),
   windowStart: time,
   windowEnd: time,
-  retryIntervalMinutes: z.number().int().min(15).max(1440),
-  maxAttempts: z.number().int().min(1).max(10),
+  retryIntervalMinutes: z.number().refine(Number.isInteger, 'Expected integer, received float').min(15).max(1440),
+  maxAttempts: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10),
   weekendPolicy: z.enum(['SAME_DAY', 'NEXT_BUSINESS_DAY']),
   includeOverdue: z.boolean(),
-  maxCatchUpDays: z.number().int().min(0).max(30),
+  maxCatchUpDays: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(30),
   mandateApprovalRequired: z.boolean(),
   /** 172: margen dentro de la ventana tras el cual una ejecución sin procesar levanta una alerta. */
-  overdueAlertMinutes: z.number().int().min(15).max(1440).default(60),
-  version: z.number().int().min(0),
+  overdueAlertMinutes: z.number().refine(Number.isInteger, 'Expected integer, received float').min(15).max(1440).default(60),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0),
   reason: z.string().trim().min(3, 'Indica un motivo de al menos 3 caracteres.').max(500)
 }).strict().superRefine((data, context) => {
   if (data.windowStart >= data.windowEnd) {
@@ -79,21 +79,21 @@ export type AutoDebitSettingsInput = z.infer<typeof settingsSchema>;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa una fecha AAAA-MM-DD.');
 export const mandateCreateSchema = z.object({
-  loanId: z.string().uuid(),
-  accountId: z.string().uuid(),
+  loanId: z.string().guid('Invalid uuid'),
+  accountId: z.string().guid('Invalid uuid'),
   maxAmount: amountText.nullable().default(null),
   startDate: isoDate,
   endDate: isoDate.nullable().default(null),
-  replacesMandateId: z.string().uuid().nullable().default(null),
-  idempotencyKey: z.string().uuid(),
+  replacesMandateId: z.string().guid('Invalid uuid').nullable().default(null),
+  idempotencyKey: z.string().guid('Invalid uuid'),
   consent: z.object({
     /** Quien atiende confirma que verificó la identidad del titular presente. */
-    identityVerified: z.literal(true, { errorMap: () => ({ message: 'Confirma que verificaste la identidad del titular.' }) }),
+    identityVerified: z.literal(true, { error: 'Confirma que verificaste la identidad del titular.' }),
     /** El titular leyó y entendió el alcance (cuotas, límite y vigencia) antes de firmar. */
-    informed: z.literal(true, { errorMap: () => ({ message: 'Confirma que el titular conoce el alcance de la autorización.' }) }),
+    informed: z.literal(true, { error: 'Confirma que el titular conoce el alcance de la autorización.' }),
     method: z.enum(CONSENT_METHODS),
     reference: z.string().trim().min(3, 'Indica la referencia del formulario firmado.').max(120),
-    evidenceDocumentId: z.string().uuid().nullable().default(null),
+    evidenceDocumentId: z.string().guid('Invalid uuid').nullable().default(null),
     archiveLocation: z.string().trim().max(200).nullable().default(null).transform(value => value ? value : null),
     notes: z.string().trim().max(500).nullable().default(null).transform(value => value ? value : null)
   }).strict()
@@ -117,29 +117,29 @@ export const mandateCreateSchema = z.object({
 export type MandateCreate = z.infer<typeof mandateCreateSchema>;
 
 export const mandateDecisionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).nullable().default(null).transform(value => value ? value : null)
 }).strict();
 export const mandateReasonSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().min(3, 'Indica un motivo de al menos 3 caracteres.').max(1000)
 }).strict();
 
 export const mandateListSchema = z.object({
   status: z.enum(MANDATE_STATUSES).optional(),
-  loanId: z.string().uuid().optional(),
-  accountId: z.string().uuid().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  loanId: z.string().guid('Invalid uuid').optional(),
+  accountId: z.string().guid('Invalid uuid').optional(),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
 export const executionListSchema = z.object({
   status: z.enum(EXECUTION_STATUSES).optional(),
   view: z.enum(['FAILED', 'OPEN', 'ALL']).default('ALL'),
-  mandateId: z.string().uuid().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  mandateId: z.string().guid('Invalid uuid').optional(),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
-export const autoDebitContextSchema = z.object({ loanId: z.string().uuid() }).strict();
+export const autoDebitContextSchema = z.object({ loanId: z.string().guid('Invalid uuid') }).strict();
 
 /** Huella del registro: repetirlo es un replay; otro contenido con la misma clave, un conflicto. */
 export function mandateFingerprint(actorId: string, data: MandateCreate): string {

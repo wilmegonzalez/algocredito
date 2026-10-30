@@ -146,7 +146,7 @@ export const postWorkoutDocument: RequestHandler = async (req, res, next) => {
          JOIN clients customer
            ON customer.tenant_id=loan.tenant_id
           AND customer.id=loan.client_id
-         JOIN organizations organization ON organization.id=workout.tenant_id
+         JOIN financial_organizations_177 organization ON organization.id=workout.tenant_id
          WHERE workout.tenant_id=$1 AND workout.id=$2
            AND ($3::boolean=false OR loan.assigned_to=$4)
          FOR UPDATE OF workout`,

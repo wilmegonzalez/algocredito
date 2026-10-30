@@ -1,48 +1,157 @@
-<section aria-labelledby="enablement-title" data-testid="account-enablement">
-  <h2 id="enablement-title">Habilitación de tipos de cuenta</h2>
-  <p class="muted">Declara las facultades legales de tu institución y conserva su respaldo documental. La declaración no es una licencia gubernamental ni una verificación oficial de AlgoCrédito.</p>
-  @if(error){<p class="notice error" role="alert">{{error}} <button type="button" class="button ghost small" (click)="load()">Actualizar</button></p>}
-  @if(view;as v){
+<section aria-labelledby="enablement-title" data-testid="account-enablement" [attr.aria-busy]="busy || refreshing">
+  <div class="form-header"><div><h2 id="enablement-title">Habilitación de tipos de cuenta</h2><p class="muted">Habilita los tipos que tu institución puede ofrecer y conserva su respaldo documental.</p></div><button class="button secondary small" type="button" (click)="load()" [disabled]="refreshing || busy">Actualizar estado</button></div>
+  <p class="muted legal-note">La declaración no es una licencia gubernamental ni una verificación oficial de AlgoCrédito.</p>
+  @if(error){<p class="notice error" role="alert">{{error}}</p>}
+  @if(notice && !error && !busy){<p class="notice" [class.info]="!!editor" [class.success]="!editor" role="status">{{notice}}</p>}
+  @if(busy){<p class="muted" role="status">Procesando solicitud…</p>}
+  @if(view; as v){
+    @if(identityProblem && v.canManage){
+      <div class="identity-status" role="status" data-testid="identity-status" [attr.data-code]="identityProblem.code">
+        <span class="identity-marker" aria-hidden="true">!</span>
+        <div class="identity-body">
+          <strong>{{identityTitles[identityProblem.code]}}</strong>
+          <p>{{identityProblem.message}}</p>
+          @if(otherIdentityProblems.length){<ul class="identity-more">@for(p of otherIdentityProblems;track p.message){<li>{{p.message}}</li>}</ul>}
+          @if(identityProblem.code==='SUBSCRIBER_IS_PERSON'||identityProblem.code==='PROTECTED_FISCAL_ID'){<details class="identity-details"><summary>¿Por qué no se puede cambiar aquí?</summary><p>El tipo de persona y la identificación fiscal identifican a quien paga la suscripción ante la facturación y no se modifican desde AlgoCrédito. Si ofreces las cuentas a nombre de otra institución, regístrala en «Operadora y habilitación de cuentas».</p></details>}
+        </div>
+        @if(canEditInstitution){<a class="button secondary small identity-action" routerLink="/configuracion/empresa" [queryParams]="companyReturn" data-testid="identity-edit">Completar en Empresa y políticas</a>}
+      </div>
+    }
+    <section class="operator" aria-labelledby="operator-title" data-testid="institution-operator">
+      <h3 id="operator-title">Operadora y habilitación de cuentas</h3>
+      <app-financial-operator-summary [value]="v.institution.financialOperator" />
+      @if(v.canManage && v.institution.financialOperator?.current?.source==='DIRECT' && v.institution.financialOperator?.current?.taxId && !nameOpen){<div class="actions"><button type="button" class="button secondary small" (click)="openName()" [disabled]="busy">Actualizar nombre de la misma entidad</button></div>}
+      @if(nameOpen){
+       <form class="editor" appUnsavedChanges (ngSubmit)="saveName()" data-testid="operator-name-form">
+        <h4>Actualizar nombre de la misma entidad</h4><p class="muted">El RNC o la cédula se conserva. Adjunta el respaldo legal del nuevo nombre. No cambia al titular de la suscripción ni al acreedor de préstamos anteriores.</p>
+        <div class="form-grid"><label>Nuevo nombre legal<input name="operatorLegalName" [(ngModel)]="operatorName.legalName" maxlength="200" required /></label><label>Motivo<textarea name="operatorNameReason" [(ngModel)]="operatorName.reason" maxlength="1000" required></textarea></label>
+        <label>Referencia del respaldo<input name="operatorNameReference" [(ngModel)]="operatorName.reference" maxlength="180" /></label><label>Adjuntar respaldo legal<input type="file" accept="application/pdf,image/jpeg,image/png" (change)="uploadNameEvidence($event)" [disabled]="busy||operatorName.reference.trim().length<3" /></label></div>
+        <fieldset><legend>Respaldo del cambio de nombre</legend>@for(doc of nameDocuments;track doc.id){<label class="check"><input type="checkbox" [checked]="operatorName.documentIds.includes(doc.id)" (change)="toggleNameDocument(doc.id,$any($event.target).checked)" /><span>{{doc.reference}}</span></label>}</fieldset>
+        <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="operatorNamePassword" [(ngModel)]="operatorName.password" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="operatorNameTotp" [(ngModel)]="operatorName.totpCode" autocomplete="one-time-code" maxlength="20" /></label></div>
+        <div class="actions"><button type="button" class="button secondary" (click)="closeName()" [disabled]="busy">Cancelar</button><button type="submit" class="button primary" [disabled]="busy||!canSaveName">Guardar nombre documentado</button></div>
+       </form>
+      }
+      @if(operator; as op){
+        @if(!v.institution.financialOperator?.current){<dl class="institution-summary"><div><dt>{{op.source==='DIRECT'?'Tu empresa':'Institución representada'}}</dt><dd>{{op.legalName}}</dd></div><div><dt>RNC</dt><dd>{{op.taxId}}</dd></div><div><dt>Estado</dt><dd class="positive">{{op.source==='DIRECT'?'Ofrece las cuentas directamente':'Representación aprobada'}}</dd></div></dl>}
+        @if(operatorRequirementsPending){<p class="notice warning" data-testid="issuer-pending"><span class="notice-copy">Completa el perfil tributario de la institución operadora antes de habilitar ahorro. La representación aprobada no habilita cuentas por sí sola.</span>@if(canReviewFiscal){<a class="button secondary small" routerLink="/contabilidad" [queryParams]="{tab:'FISCAL'}">Revisar Fiscalidad</a>}@else{<span>Una persona con acceso a Contabilidad y gestión fiscal debe completarlo.</span>}</p>}
+      } @else {
+        @if(!v.institution.financialOperator?.current){<p class="muted">Aún no hay una institución que pueda ofrecer cuentas. Si representas una institución distinta del suscriptor, solicita su revisión antes de comenzar a operar.</p>}
+      }
+      @if(billing){<p class="muted billing-note" data-testid="billing-identity">Quien paga la suscripción: {{billing.legalName || 'Sin nombre registrado'}}. Estos datos pertenecen a la facturación y no cambian al registrar una institución.</p>}
+      @if(links?.current; as current){
+        @if(current.status==='APPROVED'){
+         @if(current.operatorCompatible===false){<p class="notice warning">La vinculación fue revisada, pero esta institución no es la operadora de la historia financiera existente. No puede sustituir al titular original ni habilitar operaciones a su nombre en esta empresa.</p>}
+         <p class="muted">Representación registrada por {{current.requestedByName}} como {{current.representativeRole}}. Revisada el {{current.reviewedAt | date:'dd/MM/yyyy'}}. {{current.representationValidUntil ? 'Válida hasta '+(current.representationValidUntil | date:'dd/MM/yyyy':'UTC') : 'Sin fecha final declarada en el documento.'}}</p>
+         @if(v.canReadEvidence){<div class="actions">@for(doc of v.documents;track doc.id){@if(current.documentIds.includes(doc.id)){<button type="button" class="button secondary small" (click)="download(doc.id)">Ver {{doc.reference}}</button>}}</div>}
+        }
+        @if(current.status==='PENDING_REVIEW'){
+          <div class="link-status" data-testid="link-pending"><strong>{{current.legalName}} · RNC {{current.taxId}}</strong><span class="state">{{linkStatus[current.status]}}</span>
+            <p class="muted">Registrada por {{current.requestedByName}} el {{current.requestedAt | date:'dd/MM/yyyy'}} como {{current.representativeRole}}. El equipo de AlgoCrédito revisará el documento de representación; quien solicita no puede aprobarla.</p>
+            @if(current.canWithdraw){<button type="button" class="button danger small" (click)="startEnding(current,'withdraw')" [disabled]="busy">Retirar solicitud</button>}</div>
+        } @else if(current.canRevoke){
+          <details class="suspension"><summary>Revocar la representación</summary><p class="muted">Detiene nuevas operaciones que requieren representación vigente. La institución operadora, las obligaciones y su historial se conservan.</p><button type="button" class="button danger small" (click)="startEnding(current,'revoke')" [disabled]="busy" data-testid="link-revoke">Revocar representación</button></details>
+        }
+      }
+      @if(lastRejected; as r){<p class="notice warning" data-testid="link-rejected">La última solicitud ({{r.legalName}}) no fue aprobada: {{r.reviewReason}}. Puedes registrarla de nuevo con la documentación correcta.</p>}
+      @if(linkEnding; as ending){
+        <form class="editor compact" (ngSubmit)="confirmEnding()" data-testid="link-ending">
+          <h4>{{ending.kind==='withdraw'?'Retirar solicitud':'Revocar representación'}}</h4>
+          <label>Motivo<textarea name="endReason" [(ngModel)]="endReason" maxlength="1000"></textarea></label>
+          <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="endPassword" [(ngModel)]="endPassword" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="endTotp" [(ngModel)]="endTotp" autocomplete="one-time-code" maxlength="20" /></label></div>
+          <div class="actions"><button type="button" class="button ghost" (click)="linkEnding=null" [disabled]="busy">Cancelar</button><button type="submit" class="button danger" [disabled]="busy||endReason.trim().length<3||!endPassword">Confirmar</button></div>
+        </form>
+      }
+      @if(links?.canRequest && !linkOpen && v.canManage){<button type="button" class="button secondary small" (click)="openLink()" [disabled]="busy" data-testid="link-open">Registrar institución que represento</button>}
+      @if(linkOpen){
+        <form class="editor" appUnsavedChanges (ngSubmit)="submitLink()" data-testid="link-form">
+          <div class="form-header"><h4>Registrar institución que represento</h4><button class="button ghost small" type="button" (click)="closeLink()" [disabled]="busy">Cerrar</button></div>
+          <p class="muted">Indica los datos de la única institución jurídica que operará préstamos, cuentas, Caja y Contabilidad y acredita que la representas. Escribir su RNC no basta: la vinculación solo es válida cuando AlgoCrédito revisa y aprueba el documento.</p>
+          <div class="form-grid"><label>Razón social de la institución<input name="linkLegalName" [(ngModel)]="link.legalName" maxlength="200" required /></label>
+            <label>RNC de la institución<input name="linkTaxId" [(ngModel)]="link.taxId" [readonly]="!!v.institution.financialOperator?.current" maxlength="11" inputmode="numeric" required [attr.aria-invalid]="link.taxId && !linkTaxIdValid" />@if(link.taxId&&!linkTaxIdValid){<small class="field-error">El RNC no es válido.</small>}@if(v.institution.financialOperator?.current){<small>La operadora ya está fijada; renovar la representación conserva su RNC.</small>}</label>
+            <label>Representación válida hasta<input type="date" name="representationValidUntil" [(ngModel)]="link.representationValidUntil" /><small>Indica la fecha si consta en el documento. Si no tiene vencimiento, déjala vacía.</small></label><label class="full">Tu cargo o calidad en la institución<input name="linkRole" [(ngModel)]="link.representativeRole" maxlength="160" required /><small>Por ejemplo, presidente del consejo, gerente general o apoderado.</small></label></div>
+          <fieldset><legend>Documento de representación</legend>
+            <p class="muted">Adjunta el poder notarial, el acta de asamblea o consejo, o el nombramiento que te faculta para actuar en nombre de la institución. Debe identificar a la institución y a ti.</p>
+            <div class="form-grid"><label>Referencia del documento<input name="linkReference" [(ngModel)]="linkReference" maxlength="180" /></label><label>Agregar PDF, JPEG o PNG<input type="file" accept="application/pdf,image/jpeg,image/png" (change)="uploadRepresentation($event)" [disabled]="busy||linkReference.trim().length<3" /><small>Indica primero una referencia de al menos tres caracteres.</small></label></div>
+            @for(doc of representationDocuments;track doc.id){<div class="document-row"><label class="check"><input type="checkbox" [checked]="link.documentIds.includes(doc.id)" (change)="toggleLinkDocument(doc.id,$any($event.target).checked)" /><span>{{doc.reference}} · {{doc.originalName}}</span></label><button type="button" class="button ghost small" (click)="download(doc.id)">Ver</button></div>}
+          </fieldset>
+          @if(links; as l){<details class="declaration"><summary>Leer la declaración de representación</summary><p>{{l.terms}}</p></details>}
+          <label class="check"><input type="checkbox" name="ownerConfirmed" [(ngModel)]="link.ownerConfirmed" /><span>Confirmo que represento a esta institución y que los documentos son auténticos y vigentes.</span></label>
+          <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="linkPassword" [(ngModel)]="link.password" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="linkTotp" [(ngModel)]="link.totpCode" autocomplete="one-time-code" maxlength="20" /></label></div>
+          <div class="actions"><button type="submit" class="button primary" [disabled]="busy||!canSubmitLink" data-testid="link-submit">Enviar para revisión</button></div>
+        </form>
+      }
+      @if(v.canReadEvidence && (links?.history?.length ?? 0) > 0){<details class="link-history" data-testid="link-history"><summary>Historial de solicitudes y representación</summary><ul>@for(h of links!.history;track h.id){<li><strong>{{h.legalName}} · RNC {{h.taxId}}</strong> · {{linkStatus[h.status]}} · {{h.requestedAt | date:'dd/MM/yyyy'}}@if(h.reviewReason){ · {{h.reviewReason}}}@if(h.endReason){ · {{h.endReason}}}</li>}</ul></details>}
+    </section>
     <div class="type-cards" data-testid="account-types">
-      @for(type of v.types;track type.code){
-        <article class="type-card"><div><h3>{{type.label}}</h3><span class="state" [class.positive]="type.state==='DECLARED_ENABLED'">{{type.isAvailable?labels[type.state]:'Todavía no disponible'}}</span></div>
-          <p class="muted">@if(!type.isAvailable){Este tipo está reservado. No puede activarse cambiando su nombre o aportando una declaración.} @else if(type.state==='PLATFORM_BLOCKED'){Existe una suspensión o revocación explícita. Solicita su revisión independiente; el propietario no puede levantarla aquí.} @else {Solo dentro de las facultades legales y la vigencia declaradas. La apertura sigue requiriendo aprobación independiente y cupo disponible.}</p>
-          @if(type.isAvailable&&type.legacy;as legacy){<details><summary>Registro anterior de plataforma</summary><p data-testid="class-signature">{{legacy.trusted?'Documento firmado verificado':legacy.trusted===false?'Documento no verificado':'Sin documento firmado'}}</p><small>La verificación de firma no equivale a conceder una licencia gubernamental.</small>@if(legacy.unsignedRecords){<p>{{legacy.unsignedRecords}} registro(s) histórico(s) sin validación. No habilitan operaciones.</p>}@if(type.state==='NOT_ENABLED'){<p>No vigente</p>}</details>}
-          @if(type.hasDraft){<small>Hay una versión en preparación; no sustituye la declaración vigente.</small>}
-          <div class="actions">@if(v.canManage&&type.isAvailable){<button class="button secondary small" type="button" (click)="edit(type)" [disabled]="busy" data-testid="enablement-edit">{{type.current?'Actualizar o suspender':'Preparar habilitación'}}</button>}
+      @for(type of availableTypes;track type.code){
+        <article class="type-card"><div><h3>{{type.label}}</h3><span class="state" [class.positive]="type.state==='DECLARED_ENABLED'||type.state==='SIGNED_ENABLED'">{{labels[type.state] || 'Consulta el estado de habilitación'}}</span></div>
+          @if(type.state==='PLATFORM_BLOCKED'){<p class="muted">Existe una suspensión o revocación de la plataforma. Solicita su revisión; esta declaración no puede levantarla.</p>}
+          @else if(type.state==='EXPIRED'){<p class="muted">Revisa las fechas y presenta documentación vigente para volver a habilitar nuevas aperturas.</p>}
+          @else if(type.state==='REPRESENTATION_REQUIRED'){<p class="muted">Renueva la representación de la misma institución. La operadora no cambia; las obligaciones y devoluciones autorizadas se conservan.</p>}
+          @else if(type.state==='FISCAL_PROFILE_REQUIRED'){<p class="muted">Actualiza el perfil tributario con la identidad vigente de la operadora en Contabilidad, sección Fiscal DGII.</p>}
+          @else if(type.state==='DECLARATION_RENEWAL_REQUIRED'){<p class="muted">La representación ya fue revisada. Confirma una nueva declaración de habilitación; aprobar la vinculación no activa ahorro automáticamente.</p>}
+          @else if(type.state==='INSTITUTION_CHANGED'){<p class="muted">La institución de esta habilitación ya no es la que ofrece las cuentas. Las nuevas aperturas están detenidas; las cuentas existentes y su historial se conservan.</p>}
+          @else if(type.state==='SUSPENDED'){<p class="muted">Las nuevas aperturas están suspendidas. Revisa el respaldo y confirma una nueva habilitación cuando corresponda.</p>}
+          @else if(type.state==='DECLARED_ENABLED'||type.state==='SIGNED_ENABLED'){<p class="muted">Disponible para configurar productos. Cada apertura mantiene sus requisitos y aprobación independiente.</p><a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'productos'}">Configurar productos de cuentas</a>}
+          @else{<p class="muted">Completa la declaración y adjunta el documento que respalda las facultades de tu institución.</p>}
+          @if(type.legacy;as legacy){<details><summary>Registro anterior de plataforma</summary><p data-testid="class-signature">{{legacy.trusted?'Documento firmado verificado':legacy.trusted===false?'Documento no verificado':'Sin documento firmado'}}</p><small>La firma no equivale a una licencia gubernamental.</small>@if(legacy.unsignedRecords){<p>{{legacy.unsignedRecords}} registro(s) histórico(s) sin validación. No habilitan operaciones.</p>}@if(type.state==='NOT_ENABLED'){<p>No vigente</p>}</details>}
+          @if(type.hasDraft){<p class="muted">Borrador guardado. No sustituye la habilitación vigente.</p>}
+          <div class="actions">@if(v.canManage){<button class="button small" [class.primary]="!type.current && type.state!=='SIGNED_ENABLED'" [class.secondary]="type.current || type.state==='SIGNED_ENABLED'" type="button" (click)="edit(type)" [disabled]="busy" data-testid="enablement-edit">{{type.hasDraft?'Continuar borrador':type.current||type.state==='SIGNED_ENABLED'?'Revisar habilitación':'Configurar y habilitar'}}</button>}
           @if(v.canReadEvidence&&type.history.length){<button type="button" class="button ghost small" (click)="history=history===type?null:type">Historial</button>}</div>
         </article>
       }
+      <details class="upcoming" data-testid="enablement-upcoming"><summary>Próximamente <span class="state">{{upcomingTypes.length}} tipos todavía no disponibles</span></summary><p class="muted">Todavía no disponible: estos tipos no pueden habilitarse. No puede activarse cambiando su nombre ni aportando una declaración.</p><ul>@for(type of upcomingTypes;track type.code){<li>{{type.label}}</li>}</ul></details>
     </div>
-    @if(!v.canManage){<p class="muted">Solo el propietario vigente puede presentar o suspender una declaración. Esto no concede permisos financieros al resto del personal.</p>}
-    @if(editor;as t){
-      <form class="editor" (ngSubmit)="save('ENABLED')" data-testid="enablement-form">
-        <div class="form-header"><h3>{{t.label}} · declaración institucional</h3><button class="button ghost small" type="button" (click)="editor=null;draft.password='';draft.totpCode=''" [disabled]="busy">Cerrar</button></div>
-        <p><strong>{{v.institution.legalName}}</strong> · RNC {{v.institution.taxId}}</p>
-        <div class="form-grid">
-          <label>Actividad de la institución<select name="institutionKind" [(ngModel)]="draft.institutionKind"><option value="OTHER">Otra actividad / pendiente de definir</option><option value="SUPERVISED_DEPOSIT">Entidad facultada para captar depósitos</option><option value="COOPERATIVE">Cooperativa de ahorro y crédito</option><option value="CREDIT_ONLY">Financiera dedicada solo a créditos</option></select><small>Otorgar préstamos por sí solo no habilita la captación. En cooperativas se exigirá afiliación vigente de los titulares.</small></label>
-          <label>Organismo y fundamento legal<input name="authority" [(ngModel)]="draft.authority" maxlength="180" /><small>Indica quién reconoce las facultades y el alcance que consta en tus documentos.</small></label>
-          <label>Referencia de la habilitación legal<input name="legalReference" [(ngModel)]="draft.legalReference" maxlength="180" /></label>
-          <label>Jurisdicción<input value="República Dominicana" readonly /><small>Otras jurisdicciones requieren revisión antes de ofrecer estos productos.</small></label>
-          <label>Vigente desde<input type="date" name="validFrom" [(ngModel)]="draft.validFrom" required /></label>
-          <label>Vigente hasta, si corresponde<input type="date" name="validUntil" [(ngModel)]="draft.validUntil" /></label>
-          <label class="full">Condiciones fiscales de la remuneración<select name="fiscalMode" [(ngModel)]="draft.fiscalMode"><option value="NON_REMUNERATED">Solo cuentas sin remuneración</option><option value="WITHHOLDING_REQUIRED">Se requiere retención: remuneración bloqueada</option><option value="NO_WITHHOLDING_DOCUMENTED">No corresponde retención, con fundamento documental específico</option></select><small>El motor actual no practica retenciones. No se presume exención por ser cooperativa. La última opción exige evidencia fiscal; las tasas y condiciones siguen requiriendo aprobación independiente.</small></label>
-        </div>
-        <fieldset><legend>Documentación de respaldo</legend><p class="muted">Adjunta la base legal y, si corresponde, el fundamento fiscal. Conservar archivos no equivale a una revisión oficial.</p>
-          <div class="form-grid"><label>Tipo de documento<select name="documentKind" [(ngModel)]="documentKind"><option value="LEGAL_BASIS">Facultades legales</option><option value="TAX_BASIS">Fundamento fiscal</option><option value="OTHER">Otro respaldo</option></select></label><label>Referencia del documento<input name="reference" [(ngModel)]="reference" maxlength="180" /></label>
-          <label class="full">Agregar PDF, JPEG o PNG<input type="file" accept="application/pdf,image/jpeg,image/png" (change)="upload($event)" [disabled]="busy||reference.trim().length<3" /></label></div>
-          @for(doc of v.documents;track doc.id){<label class="check"><input type="checkbox" [checked]="draft.documentIds.includes(doc.id)" (change)="toggle(doc.id,$any($event.target).checked)" /> <span>{{doc.reference}} · {{doc.originalName}}</span><button type="button" class="button ghost small" (click)="download(doc.id)">Ver</button></label>}
-        </fieldset>
-        <div class="form-grid"><label class="full">Motivo o detalle de esta versión<textarea name="reason" [(ngModel)]="draft.reason" maxlength="1000" required minlength="3"></textarea></label></div>
-        <p class="declaration">{{v.terms}}</p><small>Versión {{v.termsVersion}}. Cada cambio queda registrado con su responsable, fecha y evidencia.</small>
-        <label class="check"><input type="checkbox" name="identityConfirmed" [(ngModel)]="draft.identityConfirmed" /><span>Confirmo los datos y el alcance legal de esta institución.</span></label>
-        <label class="check"><input type="checkbox" name="accepted" [(ngModel)]="draft.accepted" /><span>Acepto expresamente la declaración responsable y sus condiciones.</span></label>
-        <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="password" [(ngModel)]="draft.password" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="totpCode" [(ngModel)]="draft.totpCode" autocomplete="one-time-code" maxlength="20" /></label></div>
-        <div class="actions"><button type="button" class="button secondary" (click)="save('DRAFT')" [disabled]="busy||draft.reason.trim().length<3">Guardar preparación</button><button type="submit" class="button primary" [disabled]="busy||!canActivate" data-testid="enablement-activate">Activar mediante declaración</button>
-          @if(t.current||t.state==='SIGNED_ENABLED'){<button type="button" class="button danger" (click)="save('SUSPENDED')" [disabled]="busy||!draft.password||draft.reason.trim().length<3">Suspender habilitación</button>}</div>
-        <p class="muted">Suspender o vencer no elimina cuentas ni altera saldos. Las devoluciones de fondos existentes conservan sus controles y no levantan prohibiciones explícitas.</p>
+    @if(!v.canManage){<p class="muted">Solo el propietario vigente puede presentar o suspender una declaración.</p>}
+    @if(editor; as t){
+      <form class="editor" #editorForm appUnsavedChanges (ngSubmit)="suspending ? save('SUSPENDED') : step === 4 ? save('ENABLED') : goToStep(step + 1)" data-testid="enablement-form">
+        <div class="form-header"><h3>{{t.label}}</h3><button class="button ghost small" type="button" (click)="close()" [disabled]="busy">Cerrar</button></div>
+        @if(!suspending){<p class="muted" aria-live="polite">Paso {{step+1}} de {{steps.length}}</p><ol class="steps" aria-label="Pasos de habilitación">@for(label of steps;track label;let i=$index){<li [attr.aria-current]="step===i?'step':null" [class.current]="step===i" [class.done]="step>i"><button type="button" [disabled]="i>step||busy" (click)="goToStep(i)"><span>{{i+1}}</span>{{label}}</button></li>}</ol>}
+        <h4 id="enablement-step-title" tabindex="-1">{{suspending ? 'Suspender habilitación' : (step+1) + '. ' + steps[step]}}</h4>
+        @if(step === 0){
+          <dl class="institution-summary"><div><dt>{{v.institution.entityType==='COMPANY'?'Razón social':'Nombre del titular de la suscripción'}}</dt><dd>{{v.institution.legalName || 'Pendiente de registrar'}}</dd></div><div><dt>{{v.institution.entityType==='COMPANY'?'RNC':'Identificación del titular'}}</dt><dd>{{v.institution.taxId || 'Pendiente de registrar'}}</dd></div><div><dt>País</dt><dd>República Dominicana</dd></div></dl>
+          <p class="muted" data-testid="institution-source">@if(operator?.source==='REPRESENTED'){Institución representada aprobada por AlgoCrédito.}@else{Estos datos proceden de Empresa y políticas.}@if(canEditInstitution){ <a class="button secondary small" routerLink="/configuracion/empresa" [queryParams]="companyReturn">Completar datos de la empresa</a>}@else if(v.institution.identityLocked){ El tipo de persona y la identificación fiscal están vinculados a la facturación y no se modifican desde aquí.}</p>
+          <label>Actividad de la institución<select name="institutionKind" [(ngModel)]="draft.institutionKind"><option value="OTHER">Selecciona la actividad</option><option value="SUPERVISED_DEPOSIT">Entidad facultada para captar depósitos</option><option value="COOPERATIVE">Cooperativa de ahorro y crédito</option><option value="CREDIT_ONLY">Financiera dedicada solo a créditos</option></select><small>Otorgar préstamos no habilita por sí solo la captación de depósitos.</small></label>
+          @if(draft.institutionKind==='CREDIT_ONLY'){<p class="notice warning">Esta actividad no permite habilitar Ahorro a la vista. Puedes guardar un borrador y revisar las facultades legales de la institución.</p>}
+          @if(draft.institutionKind==='COOPERATIVE'){<p class="muted">Se comprobará la afiliación vigente de los socios al abrir sus cuentas.</p>}
+        }
+        @if(step === 1){
+          <p class="muted">Utiliza los datos del documento legal de tu institución.</p>
+          <div class="form-grid"><label>Entidad que autoriza o supervisa<input name="authority" [(ngModel)]="draft.authority" maxlength="180" /><small>Por ejemplo, el organismo supervisor o la entidad competente indicada en tus documentos.</small></label><label>Número o referencia del documento<input name="legalReference" [(ngModel)]="draft.legalReference" maxlength="180" /><small>Por ejemplo, el número de resolución, registro o certificado.</small></label><label>País donde opera la institución<input value="República Dominicana" readonly /><small>Actualmente este procedimiento admite instituciones dominicanas.</small></label><label>Fecha de inicio de la autorización<input type="date" name="validFrom" [(ngModel)]="draft.validFrom" required /></label><label>Fecha de vencimiento, si corresponde<input type="date" name="validUntil" [(ngModel)]="draft.validUntil" [min]="draft.validFrom" /></label></div>
+          @if(!datesValid){<p class="notice warning">Revisa las fechas: el vencimiento no puede ser anterior al inicio.</p>}
+        }
+        @if(step === 2){
+          <p class="muted">Adjunta el documento que acredita las facultades legales para ofrecer este tipo de cuenta. Puedes reutilizar un archivo ya cargado.</p>
+          <p role="status" [class.positive]="hasLegalEvidence">{{hasLegalEvidence ? 'Respaldo legal seleccionado' : 'Pendiente: selecciona un documento de facultades legales.'}}</p>
+          <fieldset><legend>Agregar documentación</legend><div class="form-grid"><label>Tipo de documento<select name="documentKind" [(ngModel)]="documentKind"><option value="LEGAL_BASIS">Facultades legales</option><option value="TAX_BASIS">Fundamento fiscal</option><option value="OTHER">Otro respaldo</option></select></label><label>Referencia del documento<input name="reference" [(ngModel)]="reference" maxlength="180" /></label><label class="full">Agregar PDF, JPEG o PNG<input type="file" accept="application/pdf,image/jpeg,image/png" (change)="upload($event)" [disabled]="busy||reference.trim().length<3" /><small>Indica primero una referencia de al menos tres caracteres.</small></label></div></fieldset>
+          @if(!v.documents.length){<p class="muted">Aún no hay documentos cargados.</p>}
+          @for(doc of v.documents;track doc.id){<div class="document-row"><label class="check"><input type="checkbox" [checked]="draft.documentIds.includes(doc.id)" (change)="toggle(doc.id,$any($event.target).checked)" /><span>{{doc.reference}} · {{doc.originalName}}<small>{{documentKinds[doc.kind] || 'Otro respaldo'}} · {{draft.documentIds.includes(doc.id)?'Seleccionado':'Sin seleccionar'}}</small></span></label><button type="button" class="button ghost small" (click)="download(doc.id)">Ver</button></div>}
+        }
+        @if(step === 3){
+          <label>Condiciones fiscales de las cuentas<select name="fiscalMode" [(ngModel)]="draft.fiscalMode"><option value="NON_REMUNERATED">Cuentas sin intereses</option><option value="WITHHOLDING_REQUIRED">Intereses con retención: todavía no disponible</option><option value="NO_WITHHOLDING_DOCUMENTED">Tratamiento sin retención respaldado documentalmente</option></select></label>
+          @if(draft.fiscalMode==='NON_REMUNERATED'){<p class="muted">La habilitación se utilizará para cuentas sin remuneración.</p>}
+          @else if(draft.fiscalMode==='WITHHOLDING_REQUIRED'){<p class="notice warning">El sistema todavía no practica retenciones sobre intereses. Puedes documentar esta condición, pero la remuneración permanecerá bloqueada.</p>}
+          @else{<p class="muted">Solo corresponde cuando existe fundamento fiscal específico. No se presume una exención por ser cooperativa. Las condiciones de intereses requieren su aprobación independiente.</p><p [class.positive]="hasTaxEvidence">{{hasTaxEvidence?'Fundamento fiscal seleccionado.':'Pendiente: vuelve a Documentos y selecciona el fundamento fiscal.'}}</p>}
+        }
+        @if(step === 4){
+          @if(suspending){<p>Suspender impide nuevas aperturas y conserva las cuentas, los saldos y su historial. Las devoluciones de fondos existentes mantienen sus controles.</p>}
+          @else{
+            <dl class="institution-summary"><div><dt>Institución</dt><dd>{{v.institution.legalName}} · {{v.institution.taxId}}</dd></div><div><dt>Actividad</dt><dd>{{activities[draft.institutionKind]}}</dd></div><div><dt>Respaldo legal</dt><dd>{{draft.authority}} · {{draft.legalReference}}</dd></div><div><dt>Vigencia</dt><dd>{{draft.validFrom | date:'dd/MM/yyyy':'UTC'}} — {{draft.validUntil ? (draft.validUntil | date:'dd/MM/yyyy':'UTC') : 'Sin vencimiento declarado'}}</dd></div><div><dt>Condiciones fiscales</dt><dd>{{fiscalLabels[draft.fiscalMode]}}</dd></div><div><dt>Documentos seleccionados</dt><dd>@for(doc of selectedDocuments;track doc.id){<span class="summary-document">{{doc.reference}}</span>}</dd></div></dl>
+            @if(operatorRequirementsPending){<p class="notice warning" data-testid="activation-issuer-pending">Configura el perfil tributario de la operadora en Fiscalidad. Puedes conservar este borrador y volver después.</p>}
+            <details class="declaration"><summary>Leer la declaración responsable</summary><p>{{v.terms}}</p><small>Versión {{v.termsVersion}}. Cada cambio conserva su responsable, fecha y evidencia.</small></details>
+            <label class="check"><input type="checkbox" name="identityConfirmed" [(ngModel)]="draft.identityConfirmed" /><span>Confirmo los datos y el alcance legal de esta institución.</span></label><label class="check"><input type="checkbox" name="accepted" [(ngModel)]="draft.accepted" /><span>Acepto expresamente la declaración responsable y sus condiciones.</span></label>
+          }
+          <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="password" [(ngModel)]="draft.password" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="totpCode" [(ngModel)]="draft.totpCode" autocomplete="one-time-code" maxlength="20" /></label></div>
+        }
+        <label class="change-reason">Motivo o detalle de esta versión<textarea name="reason" [(ngModel)]="draft.reason" maxlength="1000" minlength="3"></textarea><small>Necesario para guardar un borrador o confirmar un cambio.</small></label>
+        <div class="wizard-footer"><div class="actions"><button type="button" class="button secondary" (click)="save('DRAFT')" [disabled]="busy||identityIssues.length>0||draft.reason.trim().length<3||!datesValid">Guardar borrador</button>@if(step>0&&!suspending){<button type="button" class="button ghost" (click)="goToStep(step-1)" [disabled]="busy">Anterior</button>}</div><div class="actions">
+          @if(suspending){<button type="button" class="button ghost" (click)="suspending=false;step=0" [disabled]="busy">Volver a la revisión</button><button type="submit" class="button danger" [disabled]="busy||!draft.password||draft.reason.trim().length<3">Confirmar suspensión</button>}
+          @else if(step<4){<button type="submit" class="button primary" [disabled]="busy||!canContinue">Continuar</button>}
+          @else{<button type="submit" class="button primary" [disabled]="busy||!canActivate" data-testid="enablement-activate">Confirmar habilitación</button>}
+        </div></div>
+        @if(!suspending&&(t.current||t.state==='SIGNED_ENABLED')){<details class="suspension"><summary>Suspender nuevas aperturas</summary><p class="muted">Conserva las cuentas existentes y su historial. Requiere motivo, contraseña y MFA cuando corresponda.</p><button type="button" class="button danger small" (click)="suspending=true;step=4" [disabled]="busy">Suspender habilitación</button></details>}
       </form>
     }
-    @if(history;as h){<section class="history"><h3>Historial de {{h.label}}</h3>@for(r of h.history;track r.id){<article><strong>Versión {{r.version}} · {{r.action==='ENABLED'?'Declaración presentada':r.action==='DRAFT'?'Preparación':'Suspensión'}}</strong><p>{{r.actorName}} · {{r.created_at|date:'dd/MM/yyyy HH:mm'}}</p><p>{{r.reason}}</p><details><summary>Datos y condiciones declarados</summary><p>{{r.legal_name}} · RNC {{r.tax_id}}</p><p>{{r.authority}} · {{r.legal_reference}}</p><p>{{r.terms_text}}</p><p>{{r.accepted&&r.identity_confirmed?'Aceptación e identidad confirmadas expresamente':'Sin nueva aceptación de activación'}}</p></details><small>Vigencia {{r.valid_from}}@if(r.valid_until){ a {{r.valid_until}} } · Declaración {{r.terms_version}}</small><div class="actions">@for(id of r.document_ids;track id){<button type="button" class="button ghost small" (click)="download(id)">Consultar respaldo</button>}</div></article>}</section>}
-  }
+    @if(history; as h){<section class="history"><h3>Historial de {{h.label}}</h3>@for(r of h.history;track r.id){<article><strong>Versión {{r.version}} · {{r.action==='ENABLED'?'Declaración presentada':r.action==='DRAFT'?'Borrador guardado':'Suspensión'}}</strong><p>{{r.actorName}} · {{r.created_at|date:'dd/MM/yyyy HH:mm'}}</p><p>{{r.reason}}</p><details><summary>Datos y condiciones declarados</summary><p>{{r.legal_name}} · RNC {{r.tax_id}}</p><p>{{r.authority}} · {{r.legal_reference}}</p><p>{{r.terms_text}}</p><p>{{r.accepted&&r.identity_confirmed?'Aceptación e identidad confirmadas expresamente':'Sin nueva aceptación de activación'}}</p></details><small>Vigencia {{r.valid_from | date:'dd/MM/yyyy':'UTC'}}@if(r.valid_until){ a {{r.valid_until | date:'dd/MM/yyyy':'UTC'}} } · Declaración {{r.terms_version}}</small><div class="actions">@for(id of r.document_ids;track id){<button type="button" class="button ghost small" (click)="download(id)">Consultar respaldo</button>}</div></article>}</section>}
+  } @else if(refreshing){<p role="status">Consultando habilitación…</p>}
 </section>

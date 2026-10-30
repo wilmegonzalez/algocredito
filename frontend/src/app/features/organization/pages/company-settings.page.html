@@ -22,6 +22,10 @@
   <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" type="button" (click)="load()">Reintentar</button></div>
 }
 
+@if (returnUrl) {
+  <p class="company-return"><button class="button ghost small" type="button" (click)="goBack()" data-testid="company-return">Volver a la habilitación de cuentas</button></p>
+}
+
 @if (loading) {
   <div class="company-skeleton"><section class="surface skeleton" style="height: 96px"></section><section class="surface skeleton" style="height: 430px"></section></div>
 } @else if (settings) {
@@ -46,6 +50,7 @@
   <main class="company-workspace" role="tabpanel" [id]="'company-panel-' + activeSection" [attr.aria-labelledby]="'company-tab-' + activeSection">
     <form #settingsForm="ngForm" appUnsavedChanges (ngSubmit)="save()">
       <section class="company-workspace-panel" [hidden]="activeSection !== 'company'">
+  <app-financial-operator-summary [value]="settings.financialOperator" [showManagement]="canReviewOperator" />
         <div class="company-overview">
           <article class="company-overview-card identity"><span>ESPACIO DE TRABAJO</span><strong>{{ model.name }}</strong><small>{{ model.entityType === 'PERSON' ? 'Prestamista particular' : 'Empresa u organización' }}</small></article>
           <article class="company-overview-card"><span>MODALIDAD</span><strong>{{ model.cashModuleEnabled ? 'Caja habilitada' : 'Pagos manuales' }}</strong><small>{{ model.cashModuleEnabled ? 'Jornadas, fondos y conciliación activos.' : 'Sin jornadas de caja obligatorias.' }}</small></article>
@@ -54,7 +59,7 @@
 
         <div class="settings-grid company-section-grid">
           <section class="surface settings-card">
-            <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="icons.Building2" [size]="20" /></span><div><h2>Información de empresa</h2><p>Datos visibles para identificar espacio de trabajo.</p></div></div>
+            <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="icons.Building2" [size]="20" /></span><div><h2>Titular de la suscripción</h2><p>Identidad comercial de quien contrata y paga AlgoCrédito. La institución operadora se muestra por separado.</p></div></div>
             <div class="form-grid">
               <label>Nombre comercial *
                 <input #name="ngModel" name="name" [(ngModel)]="model.name" required minlength="3" maxlength="140" [disabled]="!canManage">
@@ -80,11 +85,11 @@
                 }
               }
               @if (!identityLocked) {
-              <label class="full">{{ identityDeclared ? 'Tipo de cliente' : '¿Quién opera?' }}
+              <label class="full">{{ identityDeclared ? 'Titular de la suscripción' : '¿Quién contrata la suscripción?' }}
                 <select name="entityType" [(ngModel)]="model.entityType" (ngModelChange)="syncDocumentType()" [disabled]="!canManage"><option value="PERSON">{{ identityDeclared ? 'Persona física' : 'Persona · prestamista particular' }}</option><option value="COMPANY">{{ identityDeclared ? 'Empresa' : 'Empresa u organización' }}</option></select>
                 <small class="field-hint">
                   @if (identityDeclared) { {{ model.entityType === 'PERSON' ? 'Una persona física se identifica con su cédula.' : 'Una empresa se identifica con su RNC.' }} }
-                  @else { {{ model.entityType === 'PERSON' ? 'Prestas por tu cuenta. Identificación fiscal opcional.' : 'Operas como empresa registrada. Puedes registrar tu RNC.' }} }
+                  @else { {{ model.entityType === 'PERSON' ? 'Suscripción a nombre de una persona física. La institución operadora se identifica por separado.' : 'Suscripción a nombre de una empresa. Puede operar directamente o representar otra institución.' }} }
                 </small>
               </label>
               <label>Tipo de identificación
@@ -110,6 +115,7 @@
                 <small class="field-hint">{{ identityDeclared ? (model.entityType === 'PERSON' ? 'La cédula es obligatoria para una persona física.' : 'El RNC es obligatorio para una empresa.') : 'Opcional. Se valida localmente con reglas DGII o JCE.' }}</small>
               </label>
               }
+              <div class="full"><h3>Contacto y presentación de la operación</h3><p class="field-hint">Dirección y contacto usados en los documentos nuevos de la operadora. No sustituyen la identidad jurídica fijada ni la identificación del suscriptor.</p></div>
               <label>Correo de contacto
                 <input #contactEmail="ngModel" name="contactEmail" type="email" [(ngModel)]="model.contactEmail" email maxlength="254" [disabled]="!canManage">
                 @if (contactEmail.invalid && contactEmail.touched) { <small class="field-error">Escribe correo electrónico válido.</small> }

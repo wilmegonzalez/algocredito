@@ -34,7 +34,7 @@ import { moneyToMinor, minorToMoneyText } from '../../src/shared/money.js';
 export const ACCOUNTS_E2E_RNC = '130862346';
 const CONFLICT_CEDULA = '00112345673';
 
-export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId: string) {
+export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId: string, options:{prepareCash?:boolean}={}) {
   await sql.query(`UPDATE subscriptions SET plan_id=(SELECT id FROM plans WHERE code='ADVANCED'),
     status='ACTIVE', trial_ends_at=NULL, current_period_ends_at=now()+interval '1 month' WHERE tenant_id=$1`, [tenantId]);
   await selectSimulation(sql, tenantId, { plan: 'ADVANCED', cycle: 'MONTHLY', status: 'ACTIVE',
@@ -53,7 +53,7 @@ export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId:
       FROM organizations WHERE id=$2`, [clientId, tenantId, ownerId, branch.id]);
   // 163: el titular depositante está identificado con documento.
   await sql.query(`UPDATE clients SET document_type='CEDULA', document_number='40212345678' WHERE tenant_id=$1 AND id=$2`, [tenantId, clientId]);
-  await seedCashForDeposits(sql, tenantId, ownerId, branch.id);
+  if(options.prepareCash!==false)await seedCashForDeposits(sql, tenantId, ownerId, branch.id);
   const approverId = randomUUID(), roleId = randomUUID();
   const approver = { username: `aprob-${randomUUID().slice(0, 8)}`, password: `Aprob-${randomUUID()}` };
   await sql.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Aprobadora de cuentas',$2,$3,$4)`,
@@ -86,7 +86,7 @@ export async function authorizeAccountsUi(tenantId: string, signer: TestSigner) 
 }
 
 /** 163: contabilidad, pasivo de depósitos y una jornada abierta del propietario con fondo real. */
-async function seedCashForDeposits(sql: PoolClient, tenantId: string, ownerId: string, branchId: string) {
+export async function seedCashForDeposits(sql: PoolClient, tenantId: string, ownerId: string, branchId: string) {
   await seedDefaultAccounting(sql, tenantId, ownerId);
   await sql.query('UPDATE organizations SET cash_module_enabled=true WHERE id=$1', [tenantId]);
   await sql.query(`WITH parent AS (SELECT id FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='29'),
@@ -114,7 +114,7 @@ async function seedCashForDeposits(sql: PoolClient, tenantId: string, ownerId: s
  * desembolsado por transferencia con el servicio real (después del COMMIT del
  * tenant, como cualquier desembolso). La UI paga una cuota con su cuenta.
  */
-export async function seedAccountsUiLoan(tenantId: string, ownerId: string, clientId: string, firstDue: 'NEXT_MONTH' | 'TODAY' = 'NEXT_MONTH') {
+export async function seedAccountsUiLoan(tenantId: string, ownerId: string, clientId: string, firstDue: 'NEXT_MONTH' | 'TODAY' = 'NEXT_MONTH', options:{disburse?:boolean}={}) {
   const id = randomUUID(), loanNumber = `PRE-E2E-${id.slice(0, 6).toUpperCase()}`;
   const branch = await withTenant(tenantId, async sql => {
     await sql.query(`UPDATE organizations SET require_identity_document_for_disbursement=false,
@@ -134,6 +134,7 @@ export async function seedAccountsUiLoan(tenantId: string, ownerId: string, clie
     await sql.query('UPDATE loans SET total_payable=$2 WHERE id=$1', [id, minorToMoneyText(total)]);
     return main;
   });
+  if(options.disburse===false)return {loanId:id,loanNumber};
   const key = randomUUID();
   const request = {
     auth: { tenantId, userId: ownerId, role: 'OWNER', permissions: ['*'] },

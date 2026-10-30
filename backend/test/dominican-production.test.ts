@@ -467,3 +467,10 @@ test('quien sí declara identificación fiscal la sigue teniendo validada', () =
     'flexibilizar no puede significar aceptar un RNC inventado'
   );
 });
+
+test('operator review is a real setup requirement without requiring savings or cash',()=>{
+ const pending=setupChecklist({...simpleCompany(),operatorSetupReady:false});
+ assert.equal(pending.find(item=>item.key==='company.operator')?.status,'PENDING');
+ assert.equal(readinessSummary(pending).pendingRequired,1);
+ assert.equal(readinessSummary(setupChecklist({...simpleCompany(),operatorSetupReady:true})).pendingRequired,0);
+});

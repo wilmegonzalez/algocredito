@@ -140,4 +140,10 @@ describe('ReadinessPage', () => {
     expect(fixture.componentInstance.error).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Reintentar');
   });
+  it('no dirige a Caja deshabilitada ni a perfiles ajenos para resolver requisitos', () => {
+    const f = TestBed.createComponent(ReadinessPage); f.detectChanges();
+    expect(f.componentInstance.canConfigure({ key: 'payments.methods', group: 'Pagos', label: 'Métodos', detail: '', severity: 'REQUIRED', status: 'PENDING', action: '/caja' })).toBeFalse();
+    expect(f.componentInstance.canConfigure({ key: 'unknown', group: 'Otro', label: 'Otro', detail: '', severity: 'REQUIRED', status: 'PENDING', action: '/no-existe' })).toBeFalse();
+  });
+
 });

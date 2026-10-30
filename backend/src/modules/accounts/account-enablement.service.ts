@@ -1,3 +1,4 @@
+import {financialOperatorOverview} from '../../core/policies/financial-operator.js';
 import type {Request,Response} from 'express';
 import {createHash} from 'node:crypto';
 import {accountsRepository as repository} from './accounts.repository.js';
@@ -6,7 +7,7 @@ import {hasPermission} from '../../core/security/auth.middleware.js';
 import {confirmSensitiveAction} from '../mfa/mfa.service.js';
 import {audit} from '../../shared/utils.js';
 import {readStoredFile,removeStoredFile,storeSecureFile,validateSecureUpload} from '../../shared/secure-file-storage.js';
-import {ENABLEMENT_TERMS,ENABLEMENT_TERMS_VERSION,enablementSchema,documentMetadata,declarationState} from './account-enablement.rules.js';
+import {ENABLEMENT_TERMS,ENABLEMENT_TERMS_VERSION,INSTITUTION_LINK_TERMS,INSTITUTION_LINK_TERMS_VERSION,enablementSchema,documentMetadata,declarationState,institutionIdentityProblems,institutionLinkSchema,institutionEndSchema,operatorNameSchema} from './account-enablement.rules.js';
 import {assertCommercialAccess,classAuthorizationStatus,fail} from './account-gates.js';
 import type {PoolClient} from 'pg';
 async function owner(client:PoolClient,req:Request){const a=authOf(req);return Boolean((await client.query('SELECT account_declaration_owner_174($1,$2) AS owner',[a.tenantId,a.userId])).rows[0]?.owner);}
@@ -14,7 +15,35 @@ async function assertOwner(req:Request){const a=authOf(req);if(!await repository
 async function auditAccess(req:Request){const a=authOf(req);if(!hasPermission(a,'audit.view'))await assertOwner(req);}
 export async function enablementOverview(req:Request){const a=authOf(req);return repository.withTenant(a.tenantId,async c=>{
  const canManage=await owner(c,req);const canReadEvidence=canManage||hasPermission(a,'audit.view');
- const institution=(await c.query(`SELECT legal_name AS "legalName",tax_id AS "taxId",entity_type AS "entityType",(now() AT TIME ZONE timezone)::date::text AS today FROM organizations WHERE id=$1`,[a.tenantId])).rows[0];
+ const row=(await c.query(`SELECT legal_name AS "legalName",tax_id AS "taxId",entity_type AS "entityType",tax_id_type AS "taxIdType",
+ coalesce(is_valid_dominican_rnc_064(tax_id),false) AS "rncValid",
+ -- Misma regla que Empresa y políticas: la identidad declarada queda bloqueada al vincularse con la facturación.
+ (identity_declared_at IS NOT NULL AND (
+   EXISTS (SELECT 1 FROM algoback_tenant_links link WHERE link.tenant_id=organizations.id AND link.algoback_tenant_id IS NOT NULL)
+   OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.tenant_id=organizations.id AND s.status<>'TRIALING')
+   OR EXISTS (SELECT 1 FROM algoback_subscription_links l WHERE l.tenant_id=organizations.id AND l.algoback_subscription_id IS NOT NULL))) AS "identityLocked",
+ (now() AT TIME ZONE timezone)::date::text AS today FROM organizations WHERE id=$1`,[a.tenantId])).rows[0];
+ const effective=await effectiveInstitution(c,a.tenantId);
+ const financialOperator=await financialOperatorOverview(c,a.tenantId,canReadEvidence);
+ const links=(await c.query(`SELECT id,legal_name AS "legalName",tax_id AS "taxId",representative_role AS "representativeRole",status,version,
+   terms_version AS "termsVersion",document_ids AS "documentIds",requested_by_name AS "requestedByName",requested_at AS "requestedAt",reviewed_at AS "reviewedAt",review_reason AS "reviewReason",
+   representation_valid_until::text AS "representationValidUntil",ended_at AS "endedAt",end_reason AS "endReason",terms_text AS "termsText"
+   FROM account_institution_links WHERE tenant_id=$1 ORDER BY requested_at DESC`,[a.tenantId])).rows;
+ const live=links.find(l=>l.status==='PENDING_REVIEW'||l.status==='APPROVED')??null;
+ const operatorReviewRequired=Boolean(live&&live.termsVersion!==INSTITUTION_LINK_TERMS_VERSION);
+ const identityProblems=institutionIdentityProblems({...row,effective:Boolean(effective),linkPending:live?.status==='PENDING_REVIEW'});
+ if(operatorReviewRequired&&!financialOperator.current){identityProblems.splice(0,identityProblems.length,{code:'OPERATOR_REVIEW_REQUIRED',field:'institution',editable:false,message:'La aprobación anterior correspondía a Cuentas. Confirma y solicita la revisión de la institución como única operadora de préstamos, cuentas, Caja y Contabilidad antes de iniciar operaciones. El propietario debe retirar la solicitud o revocar la vinculación anterior y registrar la solicitud actualizada.'});}
+ if(financialOperator.current&&!effective){
+  identityProblems.splice(0,identityProblems.length,{code:financialOperator.current.source==='DIRECT'?'OPERATOR_FIXED':'REPRESENTATION_REQUIRED',field:'institution',editable:false,
+   message:financialOperator.current.source==='DIRECT'?'La identidad de la operadora ya está fijada. Los préstamos propios siguen disponibles; otra institución requiere una empresa distinta en AlgoCrédito. No cambies la identidad de facturación para habilitar ahorro.':'Renueva la representación de la misma institución. Su identidad, las obligaciones y las devoluciones autorizadas se conservan.'});
+ }
+ const billing={legalName:row.legalName,taxId:row.taxId,entityType:row.entityType};
+ const institution={legalName:financialOperator.current?.legalName??effective?.legalName??row.legalName,taxId:financialOperator.current?.taxId??effective?.taxId??row.taxId,entityType:row.entityType,identityLocked:row.identityLocked,today:row.today,
+  identityIssues:identityProblems.map(p=>p.message),identityStatus:identityProblems[0]?.code??'VALID',identityProblems,billing,
+  financialOperator,operator:effective?{source:effective.source,legalName:effective.legalName,taxId:effective.taxId,linkId:effective.linkId}:null};
+
+ const institutionLinks={current:live?{...live,operatorReviewRequired,operatorCompatible:!financialOperator.current||financialOperator.current.taxId===live.taxId,canWithdraw:canManage&&live.status==='PENDING_REVIEW',canRevoke:canManage&&live.status==='APPROVED'}:null,
+  history:(canManage||hasPermission(a,'audit.view'))?links:[],canRequest:canManage&&!live&&financialOperator.current?.source!=='DIRECT',termsVersion:INSTITUTION_LINK_TERMS_VERSION,terms:INSTITUTION_LINK_TERMS};
  const types=(await c.query('SELECT code,label,is_available AS "isAvailable",regulatory_class AS "regulatoryClass" FROM account_product_types ORDER BY is_available DESC,code')).rows;
  const result=[];
  for(const type of types){
@@ -22,13 +51,13 @@ export async function enablementOverview(req:Request){const a=authOf(req);return
   const current=all.find(x=>x.action!=='DRAFT')??null;
   const prohibited=(await c.query('SELECT account_platform_prohibited_174($1,$2) AS blocked',[a.tenantId,type.regulatoryClass])).rows[0].blocked;
   const legacy=await classAuthorizationStatus(c,a.tenantId,type.regulatoryClass);
-  result.push({...type,legacy:canReadEvidence&&(legacy.latest||legacy.legacyUnsignedRecords)?{trusted:legacy.signatureVerified,action:legacy.latest?.action??null,authority:legacy.latest?.authority??null,reference:legacy.latest?.licenseReference??null,validUntil:legacy.latest?.validUntil??null,unsignedRecords:legacy.legacyUnsignedRecords}:null,state:prohibited?'PLATFORM_BLOCKED':current?declarationState(current,institution.today):legacy.authorized&&type.isAvailable?'SIGNED_ENABLED':all.length?'INCOMPLETE':'NOT_ENABLED',
+  result.push({...type,legacy:canReadEvidence&&(legacy.latest||legacy.legacyUnsignedRecords)?{trusted:legacy.signatureVerified,action:legacy.latest?.action??null,authority:legacy.latest?.authority??null,reference:legacy.latest?.licenseReference??null,validUntil:legacy.latest?.validUntil??null,unsignedRecords:legacy.legacyUnsignedRecords}:null,state:prohibited?'PLATFORM_BLOCKED':current?(current.action==='ENABLED'&&financialOperator.current?.source==='REPRESENTED'&&!financialOperator.current.active?'REPRESENTATION_REQUIRED':current.action==='ENABLED'&&effective?.source==='REPRESENTED'&&!financialOperator.current?.accountsReady?'FISCAL_PROFILE_REQUIRED':current.action==='ENABLED'&&!sameInstitution(current,effective)?(current.tax_id===effective?.taxId?'DECLARATION_RENEWAL_REQUIRED':'INSTITUTION_CHANGED'):declarationState(current,institution.today)):legacy.authorized&&type.isAvailable?'SIGNED_ENABLED':all.length?'INCOMPLETE':'NOT_ENABLED',
    version:all[0]?.version??0,current:canReadEvidence?current:null,hasDraft:all[0]?.action==='DRAFT',
    canDeclare:canManage&&type.isAvailable&&type.code==='SAVINGS_DEMAND'&&!prohibited,
    history:canReadEvidence?all:[]});
  }
  const documents=canReadEvidence?(await c.query(`SELECT d.id,d.kind,d.reference,d.sha256,d.created_at AS "createdAt",f.original_name AS "originalName" FROM account_enablement_documents d JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id WHERE d.tenant_id=$1 ORDER BY d.created_at DESC`,[a.tenantId])).rows:[];
- return {institution,identityFingerprint:createHash('sha256').update(JSON.stringify([institution.legalName,institution.taxId,institution.entityType])).digest('hex'),types:result,documents,canManage,canReadEvidence,termsVersion:ENABLEMENT_TERMS_VERSION,terms:ENABLEMENT_TERMS};
+ return {institution,institutionLinks,canReviewFiscal:hasPermission(a,'accounting.view')&&hasPermission(a,'fiscal.view'),identityFingerprint:identityFingerprint(row,effective),types:result,documents,canManage,canReadEvidence,termsVersion:ENABLEMENT_TERMS_VERSION,terms:ENABLEMENT_TERMS};
  });}
 export async function saveEnablement(req:Request){
  await assertOwner(req);const a=authOf(req);const type=String(req.params.productType);const data=enablementSchema.parse(req.body);
@@ -48,11 +77,36 @@ export async function saveEnablement(req:Request){
    if(files.length!==data.documentIds.length)fail(422,'ACCOUNT_DECLARATION_DOCUMENT_INVALID','Selecciona documentos de esta institución.');
    for(const file of files){const bytes=await readStoredFile(file.storage_key);if(createHash('sha256').update(bytes).digest('hex')!==file.sha256)fail(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo confirmar la integridad del respaldo.');}
   }
-  const identity=(await c.query('SELECT legal_name,tax_id,entity_type FROM organizations WHERE id=$1 FOR SHARE',[a.tenantId])).rows[0];
-  if(createHash('sha256').update(JSON.stringify([identity.legal_name,identity.tax_id,identity.entity_type])).digest('hex')!==data.identityFingerprint)fail(409,'ACCOUNT_INSTITUTION_IDENTITY_CHANGED','Los datos institucionales cambiaron. Revisa y confirma nuevamente.');
+  const identity=(await c.query('SELECT legal_name AS "legalName",tax_id AS "taxId",entity_type AS "entityType" FROM organizations WHERE id=$1 FOR SHARE',[a.tenantId])).rows[0];
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('account-institution:'||$1::text,176))",[a.tenantId]);
+  const effective=await effectiveInstitution(c,a.tenantId);
+  if(identityFingerprint(identity,effective)!==data.identityFingerprint)fail(409,'ACCOUNT_INSTITUTION_IDENTITY_CHANGED','Los datos institucionales cambiaron. Revisa y confirma nuevamente.');
+  //177 fija una única responsable de Caja/Mayor antes de habilitar; no reasigna historia.
+  let issuer=effective?{legalName:effective.legalName,taxId:effective.taxId}:null;
+  if(data.action==='SUSPENDED'){
+   // La suspensión se registra a nombre de la institución de la declaración vigente si ya no es la efectiva.
+   const last=(await c.query(`SELECT legal_name,tax_id,institution_link_id FROM account_type_declarations WHERE tenant_id=$1 AND product_type=$2 AND action<>'DRAFT' ORDER BY version DESC LIMIT 1`,[a.tenantId,type])).rows[0];
+   if(last&&!sameInstitution(last,effective))issuer={legalName:last.legal_name,taxId:last.tax_id};
+  }
+  if(!issuer)fail(422,'ACCOUNT_INSTITUTION_IDENTITY_REQUIRED','Registra primero la institución que ofrece las cuentas.');
+  if(data.action==='ENABLED'){
+   await c.query('SELECT financial_operator_pin_177($1)',[a.tenantId]);
+   if(effective?.source==='REPRESENTED'){
+    if(data.fiscalMode==='WITHHOLDING_REQUIRED')fail(409,'ACCOUNT_OPERATOR_FISCAL_MODE_UNSUPPORTED','El tratamiento con retención todavía no está soportado. Conserva el borrador; no habilites cuentas con esa condición.');
+    const representation=(await c.query(`SELECT d.sha256,f.storage_key FROM account_institution_links l
+     JOIN account_enablement_documents d ON d.tenant_id=l.tenant_id AND d.id=ANY(l.document_ids)
+     JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id AND f.sha256=d.sha256
+     WHERE l.tenant_id=$1 AND l.id=$2`,[a.tenantId,effective.linkId])).rows;
+    if(!representation.length)fail(409,'ACCOUNT_INSTITUTION_REPRESENTATION_EVIDENCE_REQUIRED','Revisa el respaldo de la representación.');
+    for(const file of representation){if(createHash('sha256').update(await readStoredFile(file.storage_key)).digest('hex')!==file.sha256)fail(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo confirmar la integridad del respaldo de representación.');}
+    const fiscal=(await c.query(`SELECT EXISTS(SELECT 1 FROM fiscal_tax_profiles WHERE tenant_id=$1 AND status='ACTIVE'
+     AND taxpayer_kind='COMPANY' AND taxpayer_id_type='RNC' AND taxpayer_id=$2 AND legal_name=$3) AS ready`,[a.tenantId,effective.taxId,effective.legalName])).rows[0].ready;
+    if(!fiscal)fail(409,'ACCOUNT_OPERATOR_FISCAL_PROFILE_REQUIRED','Configura el perfil tributario de la institución operadora en Fiscalidad antes de habilitar cuentas.');
+   }
+  }
   const result=(await c.query(`INSERT INTO account_type_declarations(tenant_id,product_type,version,action,institution_kind,country,legal_name,tax_id,legal_reference,authority,fiscal_mode,valid_from,valid_until,document_ids,terms_version,accepted,identity_confirmed,reason,actor_id,idempotency_key,fingerprint)
-   SELECT $1,$2,$3,$4,$5,$6,o.legal_name,o.tax_id,$7,$8,$9,$10::date,$11::date,$12::uuid[],$13,$14,$15,$16,$17,$18,$19 FROM organizations o WHERE o.id=$1 RETURNING id,version,action`,
-   [a.tenantId,type,version+1,data.action,data.institutionKind,data.country,data.legalReference,data.authority,data.fiscalMode,data.validFrom,data.validUntil,data.documentIds,data.termsVersion,data.accepted,data.identityConfirmed,data.reason,a.userId,data.idempotencyKey,fingerprint])).rows[0];
+   VALUES($1,$2,$3,$4,$5,$6,$20,$21,$7,$8,$9,$10::date,$11::date,$12::uuid[],$13,$14,$15,$16,$17,$18,$19) RETURNING id,version,action`,
+   [a.tenantId,type,version+1,data.action,data.institutionKind,data.country,data.legalReference,data.authority,data.fiscalMode,data.validFrom,data.validUntil,data.documentIds,data.termsVersion,data.accepted,data.identityConfirmed,data.reason,a.userId,data.idempotencyKey,fingerprint,issuer.legalName,issuer.taxId])).rows[0];
   await audit(c,a.tenantId,a.userId,'ACCOUNT_TYPE_DECLARATION_'+data.action,'account-type-declaration',result.id,{version:result.version,productType:type,termsVersion:data.termsVersion,documentCount:data.documentIds.length});return result;
  });}
 export async function uploadEnablementDocument(req:Request){
@@ -75,4 +129,88 @@ export async function enablementDocumentContent(req:Request,res:Response){await 
   if(!row)fail(404,'DOCUMENT_NOT_FOUND','Documento no encontrado.');await audit(c,a.tenantId,a.userId,'ACCOUNT_ENABLEMENT_DOCUMENT_READ','account-enablement-document',id,{});return row;
  });const bytes=await readStoredFile(f.storage_key);if(createHash('sha256').update(bytes).digest('hex')!==f.sha256)fail(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo confirmar la integridad del archivo.');
  res.setHeader('Content-Type',f.mime_type);res.setHeader('Content-Disposition',`attachment; filename="documento.${f.mime_type==='application/pdf'?'pdf':f.mime_type==='image/png'?'png':'jpg'}"`);res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.send(bytes);
+}
+
+type Effective={source:'DIRECT'|'REPRESENTED';legalName:string;taxId:string;linkId:string|null};
+async function effectiveInstitution(c:PoolClient,tenantId:string):Promise<Effective|null>{
+ const row=(await c.query(`SELECT source,legal_name AS "legalName",tax_id AS "taxId",link_id AS "linkId" FROM account_effective_institution_176($1)`,[tenantId])).rows[0];
+ return row??null;
+}
+/** Huella de la identidad que respalda una declaración: la institución efectiva o, sin ella, la de facturación. */
+function identityFingerprint(billing:{legalName:string|null;taxId:string|null;entityType:string|null},effective:Effective|null){
+ const parts=effective?[effective.source,effective.legalName,effective.taxId,effective.linkId]:[billing.legalName,billing.taxId,billing.entityType];
+ return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+function sameInstitution(d:{tax_id:string;institution_link_id:string|null},e:Effective|null){return Boolean(e)&&d.tax_id===e!.taxId&&(d.institution_link_id??null)===e!.linkId;}
+async function lockedLink(c:PoolClient,tenantId:string,id:string){
+ const row=(await c.query('SELECT id,status,version FROM account_institution_links WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenantId,id])).rows[0];
+ if(!row)fail(404,'ACCOUNT_INSTITUTION_LINK_NOT_FOUND','Vinculación no encontrada.');return row;
+}
+/**
+ * El propietario registra la institución que representa (176): identidad jurídica, cargo y
+ * documento de representación. Nace en revisión; solo la plataforma la aprueba o rechaza.
+ * Un RNC tecleado no prueba nada: sin aprobación no hay institución operadora.
+ */
+export async function requestInstitutionLink(req:Request){
+ await assertOwner(req);const a=authOf(req);const data=institutionLinkSchema.parse(req.body);
+ await confirmSensitiveAction(a,data.password,data.totpCode);
+ const {password:_p,totpCode:_t,...safe}=data;
+ const intent:{[key:string]:unknown}={...safe,documentIds:[...safe.documentIds].sort()};
+ if(data.representationValidUntil===null)delete intent['representationValidUntil'];
+ const fingerprint=createHash('sha256').update(JSON.stringify(intent)).digest('hex');
+ return repository.withTenant(a.tenantId,async c=>{
+  if(!await owner(c,req))fail(403,'ACCOUNT_DECLARATION_OWNER_REQUIRED','El propietario cambió.');
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('account-institution:'||$1::text,176))",[a.tenantId]);
+  const existing=(await c.query('SELECT id,status,version,fingerprint FROM account_institution_links WHERE tenant_id=$1 AND idempotency_key=$2',[a.tenantId,data.idempotencyKey])).rows[0];
+  if(existing){if(existing.fingerprint!==fingerprint)fail(409,'IDEMPOTENCY_CONFLICT','Esta solicitud ya se utilizó con otros datos.');return {id:existing.id,status:existing.status,version:existing.version,replayed:true};}
+  if(data.termsVersion!==INSTITUTION_LINK_TERMS_VERSION)fail(409,'ACCOUNT_INSTITUTION_TERMS_CHANGED','Actualiza y confirma la declaración de operadora única antes de enviar una nueva solicitud.');
+  if((await c.query("SELECT 1 FROM account_institution_links WHERE tenant_id=$1 AND status IN ('PENDING_REVIEW','APPROVED')",[a.tenantId])).rowCount)
+   fail(409,'ACCOUNT_INSTITUTION_LINK_EXISTS','Ya hay una institución vinculada o en revisión.');
+  const row=(await c.query(`INSERT INTO account_institution_links(tenant_id,legal_name,tax_id,representative_role,document_ids,terms_version,owner_confirmed,requested_by,idempotency_key,fingerprint,representation_valid_until)
+   VALUES($1,$2,$3,$4,$5::uuid[],$6,$7,$8,$9,$10,$11::date) RETURNING id,status,version`,
+   [a.tenantId,data.legalName,data.taxId,data.representativeRole,data.documentIds,data.termsVersion,data.ownerConfirmed,a.userId,data.idempotencyKey,fingerprint,data.representationValidUntil])).rows[0];
+  await audit(c,a.tenantId,a.userId,'ACCOUNT_INSTITUTION_LINK_REQUESTED','account-institution-link',row.id,{documentCount:data.documentIds.length,termsVersion:data.termsVersion});
+  return row;
+ });
+}
+/** El propietario retira una solicitud en revisión o revoca una vinculación aprobada; la historia se conserva. */
+export async function endInstitutionLink(req:Request,kind:'WITHDRAWN'|'REVOKED'){
+ await assertOwner(req);const a=authOf(req);const id=uuid.parse(req.params.linkId);const data=institutionEndSchema.parse(req.body);
+ await confirmSensitiveAction(a,data.password,data.totpCode);
+ return repository.withTenant(a.tenantId,async c=>{
+  if(!await owner(c,req))fail(403,'ACCOUNT_DECLARATION_OWNER_REQUIRED','El propietario cambió.');
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('account-institution:'||$1::text,176))",[a.tenantId]);
+  const link=await lockedLink(c,a.tenantId,id);
+  if(link.version!==data.expectedVersion)fail(409,'ACCOUNT_INSTITUTION_LINK_STALE','La vinculación cambió. Actualiza antes de continuar.');
+  if(link.status!==(kind==='WITHDRAWN'?'PENDING_REVIEW':'APPROVED'))fail(409,'ACCOUNT_INSTITUTION_LINK_TRANSITION_INVALID','La vinculación no está en un estado que permita esta acción.');
+  const row=(await c.query(`UPDATE account_institution_links SET status=$3,ended_by=$4,end_reason=$5,version=version+1 WHERE tenant_id=$1 AND id=$2 RETURNING id,status,version`,
+   [a.tenantId,id,kind,a.userId,data.reason])).rows[0];
+  await audit(c,a.tenantId,a.userId,'ACCOUNT_INSTITUTION_LINK_'+kind,'account-institution-link',id,{version:row.version});
+  return row;
+ });
+}
+
+/** Same legal person, documented new name. Representation renewals use independent review176. */
+export async function updateOperatorName(req:Request){
+ await assertOwner(req);const a=authOf(req);const data=operatorNameSchema.parse(req.body);
+ await confirmSensitiveAction(a,data.password,data.totpCode);
+ const {password:_p,totpCode:_t,...safe}=data;
+ const fingerprint=createHash('sha256').update(JSON.stringify({...safe,documentIds:[...safe.documentIds].sort()})).digest('hex');
+ return repository.withTenant(a.tenantId,async c=>{
+  if(!await owner(c,req))fail(403,'ACCOUNT_DECLARATION_OWNER_REQUIRED','El propietario cambió.');
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('financial-operator:'||$1::text,177))",[a.tenantId]);
+  const known=(await c.query('SELECT version,fingerprint FROM tenant_operator_versions WHERE tenant_id=$1 AND idempotency_key=$2',[a.tenantId,data.idempotencyKey])).rows[0];
+  if(known){if(known.fingerprint!==fingerprint)fail(409,'IDEMPOTENCY_CONFLICT','La solicitud ya se utilizó con otros datos.');return {version:known.version,replayed:true};}
+  const current=(await c.query('SELECT * FROM financial_operator_current_177($1)',[a.tenantId])).rows[0];
+  if(!current||current.source!=='DIRECT')fail(409,'FINANCIAL_OPERATOR_NAME_REVIEW_REQUIRED','La institución representada debe actualizar su razón social mediante una nueva revisión de representación de la misma entidad.');
+  if(current.version!==data.expectedVersion)fail(409,'FINANCIAL_OPERATOR_STALE','La identidad operadora cambió. Actualiza antes de continuar.');
+  const files=(await c.query(`SELECT d.sha256,f.storage_key FROM account_enablement_documents d JOIN stored_files f
+   ON f.tenant_id=d.tenant_id AND f.id=d.file_id WHERE d.tenant_id=$1 AND d.id=ANY($2::uuid[]) AND d.kind='LEGAL_BASIS'`,[a.tenantId,data.documentIds])).rows;
+  if(files.length!==data.documentIds.length)fail(422,'FINANCIAL_OPERATOR_NAME_EVIDENCE_REQUIRED','Selecciona respaldo legal del cambio de nombre de la misma entidad.');
+  for(const file of files){if(createHash('sha256').update(await readStoredFile(file.storage_key)).digest('hex')!==file.sha256)fail(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo confirmar la integridad del respaldo.');}
+  const row=(await c.query(`INSERT INTO tenant_operator_versions(tenant_id,version,source,entity_type,tax_id_type,tax_id,legal_name,origin,reason,actor_id,document_ids,idempotency_key,fingerprint)
+   VALUES($1,$2,'DIRECT',$3,$4,$5,$6,'NAME_UPDATE',$7,$8,$9::uuid[],$10,$11) RETURNING version`,
+   [a.tenantId,current.version+1,current.entity_type,current.tax_id_type,current.tax_id,data.legalName,data.reason,a.userId,data.documentIds,data.idempotencyKey,fingerprint])).rows[0];
+  await audit(c,a.tenantId,a.userId,'FINANCIAL_OPERATOR_NAME_UPDATED','organization',a.tenantId,{version:row.version,documentCount:data.documentIds.length});return row;
+ });
 }

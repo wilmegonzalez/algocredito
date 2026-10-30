@@ -155,7 +155,7 @@ async function assertPayable(client: PoolClient, tenantId: string, account: Acco
 export async function lockForPayment(client: PoolClient, tenantId: string, loanId: string, accountId: string) {
   await client.query('SELECT id FROM loans WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [tenantId, loanId]);
   const today = await client.query<{ today: string }>(
-    'SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date::text AS today FROM organizations WHERE id=$1', [tenantId]);
+    'SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date::text AS today FROM financial_organizations_177 WHERE id=$1', [tenantId]);
   const period = await accountingRepository.periodForDate(client, tenantId, today.rows[0]!.today);
   if (!period || !['OPEN', 'REOPENED'].includes(period.status)) {
     fail(409, 'ACCOUNTING_PERIOD_CLOSED', 'El período contable de hoy no admite operaciones: no se puede registrar el pago.');
@@ -303,7 +303,7 @@ async function issueVoucher(client: PoolClient, input: {
         (SELECT j.entry_number::text FROM accounting_events e JOIN accounting_journal_entries j
             ON j.tenant_id=e.tenant_id AND j.id=e.journal_entry_id
           WHERE e.tenant_id=$1 AND e.id=CASE WHEN $4 THEN r.reversal_event_id ELSE r.accounting_event_id END) AS entry_number
-      FROM organizations o
+      FROM financial_organizations_177 o
       JOIN customer_account_loan_payments r ON r.tenant_id=o.id AND r.id=$2
       JOIN loans l ON l.tenant_id=r.tenant_id AND l.id=r.loan_id
       LEFT JOIN branches cb ON cb.tenant_id=r.tenant_id AND cb.id=r.collection_branch_id
@@ -311,7 +311,7 @@ async function issueVoucher(client: PoolClient, input: {
       LEFT JOIN users ru ON ru.id=r.requested_by LEFT JOIN users du ON du.id=r.decided_by
       LEFT JOIN customer_account_autodebit_mandates md ON md.tenant_id=r.tenant_id AND md.id=r.mandate_id
      WHERE o.id=$1
-     GROUP BY o.id, r.id, l.id, ru.name, du.name, cb.name, md.consent_reference`,
+     GROUP BY o.id,o.legal_name,o.name,o.tax_id,o.tax_id_type, r.id, l.id, ru.name, du.name, cb.name, md.consent_reference`,
   [input.tenantId, input.requestId, input.actorId, input.documentType === 'ACCOUNT_LOAN_PAYMENT_REVERSAL']);
   const row = context.rows[0]!;
   const snapshot = {
@@ -515,7 +515,7 @@ async function requestApproval(client: PoolClient, auth: ReturnType<typeof authO
   // La aprobación vale para el día operativo de la empresa, como máximo 8 horas.
   const expiry = await client.query<{ expires_at: string }>(`SELECT to_char(least(CURRENT_TIMESTAMP + interval '8 hours',
         ((CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date + 1)::timestamp AT TIME ZONE o.timezone) AT TIME ZONE 'UTC',
-        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM organizations o WHERE o.id=$1`, [auth.tenantId]);
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM financial_organizations_177 o WHERE o.id=$1`, [auth.tenantId]);
   const expiresAt = expiry.rows[0]!.expires_at;
   const hold = await reserveFunds(client, {
     tenantId: auth.tenantId, accountId: account.id, amount: data.amount, currency: account.currency, actorId: auth.userId,

@@ -84,3 +84,8 @@
 .request-search input { width: 100%; height: 40px; padding: 0 12px; font: inherit; color: var(--text); background: var(--bg-neutral-surface); border: 1px solid var(--border-neutral-border); border-radius: var(--ui-radius-control, 10px); }
 .request-search input:focus { outline: 0; border-color: var(--border-accent-muted); box-shadow: var(--ui-focus-ring, 0 0 0 3px rgba(64, 182, 112, .1)); }
 @media (max-width: 600px) { .opening-body .search-row { flex-wrap: wrap; } .opening-body .search-row input { min-width: 0; flex: 1 1 180px; } }
+
+.settings-link { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: 0 0 1rem; font-size: .8125rem; color: var(--text-neutral-muted); }
+.settings-link a:not(.button) { color: var(--text-accent-strong, var(--text-neutral-strong)); font-weight: 600; }
+
+@media (max-width: 720px) { .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; } .settings-tabs button { min-width: 0; overflow-wrap: anywhere; } }

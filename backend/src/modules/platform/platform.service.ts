@@ -1,3 +1,4 @@
+import {platformMailAvailable} from '../../shared/platform-mail.js';
 import type { RequestHandler } from 'express';
 import { platformRepository as repository } from './platform.repository.js';
 import { config } from '../../core/config/environment.js';
@@ -180,6 +181,7 @@ export const getDeploymentConfig: RequestHandler = async (_req, res, next) => {
       organizationSelectionEnabled: config.DEPLOYMENT.organizationSelectionEnabled,
       subscriptionsEnabled: config.DEPLOYMENT.subscriptionsEnabled,
       initialSetupRequired,
+      passwordRecoveryEnabled: platformMailAvailable(),
       about: aboutSection()
     });
   } catch (error) {

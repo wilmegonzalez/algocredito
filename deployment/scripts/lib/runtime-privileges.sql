@@ -93,6 +93,42 @@ GRANT USAGE ON SCHEMA public TO :"app_role";
 SELECT 'REVOKE ALL ON FUNCTION internal_platform_tenant_ids_v074(text,text,text,text,text,integer,integer) FROM PUBLIC'
  WHERE to_regprocedure('internal_platform_tenant_ids_v074(text,text,text,text,text,integer,integer)') IS NOT NULL
 \gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_tenant_counts_178() FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_tenant_counts_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_pending_institution_links_178(integer,integer) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_pending_institution_links_178(integer,integer)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_append_only_178() FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_append_only_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_request_guard_178() FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_request_guard_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_request_history_178() FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_request_history_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_role_grant_guard_178() FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_role_grant_guard_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION password_recovery_token_guard_178() FROM PUBLIC'
+ WHERE to_regprocedure('password_recovery_token_guard_178()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_institution_decision_179(uuid,uuid,text,integer,uuid,text) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_institution_decision_179(uuid,uuid,text,integer,uuid,text)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION admin_integration_memberships_179() FROM PUBLIC'
+ WHERE to_regprocedure('admin_integration_memberships_179()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION admin_integration_audit_179() FROM PUBLIC'
+ WHERE to_regprocedure('admin_integration_audit_179()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION independent_admin_schema_contract_179() FROM PUBLIC'
+ WHERE to_regprocedure('independent_admin_schema_contract_179()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_institution_decision_178(uuid,uuid,text,integer,uuid,text) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_institution_decision_178(uuid,uuid,text,integer,uuid,text)') IS NOT NULL
+\gexec
 SELECT 'REVOKE ALL ON FUNCTION accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb) FROM PUBLIC'
  WHERE to_regprocedure('accounting_period_transition_124(uuid, uuid, varchar, uuid, varchar, jsonb)') IS NOT NULL
 \gexec
@@ -409,4 +445,41 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_type_declarations, acc
  WHERE to_regclass('public.account_type_declarations') IS NOT NULL
 \gexec
 
+-- 176: la vinculación de institución operadora solo avanza de estado (la guarda lo exige) y
+-- su historia es de solo añadir; ninguna se borra.
+SELECT format('REVOKE DELETE, TRUNCATE ON account_institution_links FROM %I', :'app_role')
+ WHERE to_regclass('public.account_institution_links') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_institution_link_events FROM %I', :'app_role')
+ WHERE to_regclass('public.account_institution_link_events') IS NOT NULL
+\gexec
+
 REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM :"app_role";
+
+-- Operadora única177: el runtime solo añade revisiones validadas por PostgreSQL.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON tenant_operator_versions FROM %I', :'app_role')
+ WHERE to_regclass('public.tenant_operator_versions') IS NOT NULL
+\gexec
+
+-- 178 AlgoCrédito Admin: el runtime público no lee ni escribe identidades,
+-- sesiones, solicitudes ni bitácora del panel, ni ejecuta sus contratos. Los
+-- GRANT generales de arriba los concederían; aquí se retiran. La recuperación de
+-- contraseña de autoservicio sí es del API público: inserta tokens y los consume,
+-- sin borrarlos (rastro de un solo uso).
+SELECT format('REVOKE ALL ON TABLE platform_admin_users, platform_admin_role_grants, platform_admin_sessions, platform_admin_audit_log, platform_admin_requests, platform_admin_request_events FROM %I', :'app_role')
+ WHERE to_regclass('public.platform_admin_users') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION platform_admin_tenant_counts_178(), platform_admin_pending_institution_links_178(integer,integer), platform_admin_institution_decision_178(uuid,uuid,text,integer,uuid,text) FROM %I', :'app_role')
+ WHERE to_regprocedure('platform_admin_institution_decision_178(uuid,uuid,text,integer,uuid,text)') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON password_recovery_tokens FROM %I', :'app_role')
+ WHERE to_regclass('public.password_recovery_tokens') IS NOT NULL
+\gexec
+
+--179: el runtime público nunca usa el puente administrativo.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I',oid::regclass,:'app_role') FROM pg_class
+ WHERE relnamespace='public'::regnamespace AND relname IN ('admin_integration_receipts','admin_security_interlocks','admin_security_interlock_closures')
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
+ WHERE pronamespace='public'::regnamespace AND proname IN ('platform_admin_tenant_counts_178','platform_admin_pending_institution_links_178','platform_admin_institution_decision_179','admin_integration_memberships_179','admin_integration_audit_179')
+\gexec

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import {
   accountAuthorizationSchema,
+  institutionLinkDecisionSchema,
   changePlanSchema,
   cancellationRecoverySchema,
   linkAlgoBackSubscriptionSchema,
@@ -13,6 +14,8 @@ import {
 import { internalPrincipal } from './internal-platform.middleware.js';
 import type { InternalPlatformRequest } from './internal-platform.types.js';
 import * as service from './internal-platform.service.js';
+import { createHash } from 'node:crypto';
+import { readStoredFile } from '../../shared/secure-file-storage.js';
 
 function requestMetadata(req: InternalPlatformRequest, requestId: string) {
   return {
@@ -244,4 +247,37 @@ export const postAccountAuthorization: RequestHandler = async (request, res, nex
 export const getAccountAuthorizations: RequestHandler = async (request, res, next) => {
   try { res.json(await service.getAccountAuthorizations(tenantId(request as InternalPlatformRequest))); }
   catch (error) { next(error); }
+};
+
+export const getInstitutionLinks: RequestHandler = async (request, res, next) => {
+  try { res.json(await service.getInstitutionLinks(tenantId(request as InternalPlatformRequest))); }
+  catch (error) { next(error); }
+};
+
+export const getInstitutionLinkDocument: RequestHandler = async (request, res, next) => {
+  try {
+    const req = request as InternalPlatformRequest;
+    const file = await service.getInstitutionLinkDocument(tenantId(req), tenantIdSchema.parse(req.params.documentId));
+    const bytes = await readStoredFile(file.storageKey);
+    if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) {
+      res.status(409).json({ code: 'DOCUMENT_INTEGRITY_FAILED', message: 'No se pudo confirmar la integridad del archivo.' });
+      return;
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(bytes);
+  } catch (error) { next(error); }
+};
+
+export const postInstitutionLinkDecision: RequestHandler = async (request, res, next) => {
+  try {
+    const req = request as InternalPlatformRequest;
+    const data = institutionLinkDecisionSchema.parse(req.body);
+    sendMutation(res, await service.decideInstitutionLink({
+      ...mutationInput(req, String(res.locals.requestId), data.reason),
+      linkId: tenantIdSchema.parse(req.params.linkId), data,
+      metadata: { linkId: req.params.linkId, decision: data.decision }
+    }));
+  } catch (error) { next(error); }
 };

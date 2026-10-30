@@ -22,12 +22,12 @@ export const AUTHORIZATION_METHODS = ['SIGNED_FORM', 'IN_PERSON_CONFIRMATION'] a
 const reason = z.string().trim().min(3, 'Indica un motivo de al menos 3 caracteres.').max(1000);
 
 export const loanPaymentCreateSchema = z.object({
-  loanId: z.string().uuid(),
+  loanId: z.string().guid('Invalid uuid'),
   amount: amountText,
   paymentType: z.enum(['INSTALLMENT', 'PRINCIPAL']).default('INSTALLMENT'),
   principalStrategy: z.enum(['REDUCE_TERM', 'REDUCE_PAYMENT']).nullable().default(null),
   notes: z.string().trim().max(500).nullable().default(null).transform(value => value ? value : null),
-  idempotencyKey: z.string().uuid(),
+  idempotencyKey: z.string().guid('Invalid uuid'),
   /**
    * Cierre 2H (2H-01): huella de la previsualización que se confirmó con el titular.
    * El cobro solo se registra si, con el préstamo bloqueado, el reparto sigue siendo
@@ -36,7 +36,7 @@ export const loanPaymentCreateSchema = z.object({
   expectedIntent: z.string().regex(PAYMENT_INTENT_PATTERN, 'Revisa el resumen del pago antes de confirmarlo.'),
   authorization: z.object({
     /** Quien atiende confirma que verificó la identidad del titular presente. */
-    identityVerified: z.literal(true, { errorMap: () => ({ message: 'Confirma que verificaste la identidad del titular.' }) }),
+    identityVerified: z.literal(true, { error: 'Confirma que verificaste la identidad del titular.' }),
     method: z.enum(AUTHORIZATION_METHODS),
     /** Número de formulario firmado o constancia: identifica esta autorización y no se reutiliza. */
     reference: z.string().trim().min(3, 'Indica la referencia de la autorización del titular.').max(120),
@@ -55,19 +55,19 @@ export const loanPaymentCreateSchema = z.object({
 export type LoanPaymentCreate = z.infer<typeof loanPaymentCreateSchema>;
 
 export const loanPaymentDecisionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).nullable().default(null).transform(value => value ? value : null)
 }).strict();
 
-export const loanPaymentRejectSchema = z.object({ version: z.number().int().min(1), reason }).strict();
+export const loanPaymentRejectSchema = z.object({ version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1), reason }).strict();
 
 export const loanPaymentListSchema = z.object({
   status: z.enum(LOAN_PAYMENT_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
 
-export const loanPaymentContextSchema = z.object({ loanId: z.string().uuid() }).strict();
+export const loanPaymentContextSchema = z.object({ loanId: z.string().guid('Invalid uuid') }).strict();
 
 /**
  * Huella de la solicitud: repetirla es un replay; otro contenido con la misma clave, un conflicto.

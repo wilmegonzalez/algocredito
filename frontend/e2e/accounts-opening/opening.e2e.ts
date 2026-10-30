@@ -27,7 +27,8 @@ test('3B: identificación, requisitos y registro sin navegación ni efectos mone
   await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();
   await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
   await navigate(page);
-  await page.getByRole('tab',{name:/^Productos(?:\s|$)/}).click();
+  await page.getByRole('main').getByRole('link',{name:'Configuración de cuentas',exact:true}).click();
+  await page.getByRole('tab',{name:/^Productos de cuentas/}).click();
   await page.getByTestId('product-new').click();
   const product=page.getByRole('dialog',{name:'Nuevo producto'});
   await product.getByTestId('product-code').fill('APERTURA');
@@ -35,6 +36,7 @@ test('3B: identificación, requisitos y registro sin navegación ni efectos mone
   await product.getByLabel('Exigir documento de identidad vigente').uncheck();
   const created=page.waitForResponse(r=>r.url().endsWith('/api/accounts/products')&&r.request().method()==='POST');
   await product.getByTestId('product-save').click();expect((await created).status()).toBe(201);
+  await page.getByRole('link',{name:'Ir a Cuentas de clientes'}).click();
   await page.getByTestId('accounts-open').click();
   const opening=page.getByRole('dialog',{name:'Solicitar apertura'});
   await expect(opening.getByTestId('opening-submit')).toBeDisabled();

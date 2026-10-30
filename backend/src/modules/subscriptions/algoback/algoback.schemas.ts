@@ -1,10 +1,11 @@
+import {dateTimeText} from '../../../shared/zod-compat.js';
 import { z } from 'zod';
 import { OPTIONAL_FEATURE_KEYS } from '../../../shared/entitlements.contract.js';
 import type { RequestOperation } from './algoback.types.js';
 import { EXTERNAL_PLAN_CODES, EXTERNAL_SUBSCRIPTION_PLAN_CODES, INTERNAL_FULL_PLAN } from '../plan-catalog.contract.js';
 
-export const externalIdSchema = z.number().int().positive().safe();
-export const contextSchema = z.object({ correlationId: z.string().uuid(), tenantId: z.string().uuid() }).strict();
+export const externalIdSchema = z.number().refine(Number.isInteger, 'Expected integer, received float').positive().safe();
+export const contextSchema = z.object({ correlationId: z.string().guid('Invalid uuid'), tenantId: z.string().guid('Invalid uuid') }).strict();
 export const emptyBodySchema = z.object({}).strict();
 export const createCustomerSchema = z.object({
   nombre: z.string().trim().min(1).max(200),
@@ -25,7 +26,7 @@ export const createSubscriptionSchema = z.object({
   ciclo: externalCycleSchema,
   fecha_primer_cobro: date.optional(),
   cobrar_ahora:z.boolean().optional(),
-  referencia_externa: z.string().uuid()
+  referencia_externa: z.string().guid('Invalid uuid')
 }).strict().refine(value=>!value.cobrar_ahora||value.fecha_primer_cobro===undefined,'IMMEDIATE_CHARGE_DATE_FORBIDDEN');
 export const changeSubscriptionStateSchema = z.object({
   accion: z.enum(['activar', 'suspender', 'cancelar']),
@@ -44,7 +45,7 @@ export const createPaymentSessionSchema = z.object({
   proposito: paymentSessionPurposeSchema
 }).strict();
 export const voidManualSchema = z.object({ motivo: z.string().trim().min(1).max(500) }).strict();
-const pagination = z.object({ page: z.number().int().positive(), limit: z.number().int().positive(), total: z.number().int().nonnegative() });
+const pagination = z.object({ page: z.number().refine(Number.isInteger, 'Expected integer, received float').positive(), limit: z.number().refine(Number.isInteger, 'Expected integer, received float').positive(), total: z.number().refine(Number.isInteger, 'Expected integer, received float').nonnegative() });
 const decimal = z.number().finite().nonnegative();
 const maskedCard = z.string().trim().min(8).max(40)
   .regex(/^[A-Za-z][A-Za-z0-9 ]*\*{4}\d{4}$/);
@@ -54,7 +55,7 @@ const payment = z.object({
   metodo: z.string().max(40).optional(), encf: z.string().max(40).nullable().optional(),
   monto_origen: decimal.optional(), moneda_origen: z.enum(['USD', 'DOP']).optional(), tasa: decimal.optional()
 });
-const limit = z.number().int().positive().nullable();
+const limit = z.number().refine(Number.isInteger, 'Expected integer, received float').positive().nullable();
 /*
  * GET /api/w/planes, tal como lo publica AlgoBack (contrato centralizado, no
  * se adapta a AlgoCrédito): `codigo`, `precios`, `limites` con claves en
@@ -174,7 +175,7 @@ export const responseSchemas = {
       vencida: z.boolean().nullable(),
       predeterminada: z.boolean()
     }).strict().nullable(),
-    tarjetas_activas: z.number().int().nonnegative()
+    tarjetas_activas: z.number().refine(Number.isInteger, 'Expected integer, received float').nonnegative()
   }).strict().superRefine((value, context) => {
     if (!value.tiene_tarjeta) {
       if (value.tarjeta !== null || value.tarjetas_activas !== 0 || value.apta_para_cobro) {
@@ -195,7 +196,7 @@ export const responseSchemas = {
     monto: decimal, monto_ciclo:decimal.optional(), alta_pagada:z.boolean().optional(),
     moneda: z.literal('USD'), proximo_cobro: date.nullable(),
     tarjeta_recurrente: maskedCard.nullable().optional(),
-    intentos_cobro_fallidos: z.number().int().nonnegative().optional(),
+    intentos_cobro_fallidos: z.number().refine(Number.isInteger, 'Expected integer, received float').nonnegative().optional(),
     ultimo_error_cobro: z.string().max(500).nullable().optional(),
     pagos_recientes: z.array(payment).max(20).optional()
   }).superRefine((subscription, context) => {
@@ -231,7 +232,7 @@ export const responseSchemas = {
   }) }),
   CREATE_PAYMENT_SESSION: z.object({ success: z.literal(true), data: z.object({
     token: z.string().min(16).max(2048),
-    expira_en: z.string().datetime({ offset: true })
+    expira_en: dateTimeText({ offset: true })
   }).strict() }).strict(),
   CHARGE_SUBSCRIPTION: z.object({ success: z.literal(true), data: z.object({
     pago_id: externalIdSchema, resultado: z.enum(['aprobado', 'declinado'])

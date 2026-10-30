@@ -94,7 +94,7 @@ test('schema esperado no retrocede de 112 y conserva migración 110',()=>{
   // —de cualquier módulo— en un fallo de esta prueba. Lo que le importa a
   // planes es que el esperado no baje por debajo del que introdujo su
   // catálogo definitivo.
-  const esperado=environment.match(/EXPECTED_SCHEMA_VERSION[\s\S]{0,80}default\((\d+)\)/);
+  const esperado=environment.match(/EXPECTED_SCHEMA_VERSION:[^\n]*\.default\((\d+)\)/);
   assert.ok(esperado,'environment.ts debe declarar EXPECTED_SCHEMA_VERSION.');
   assert.ok(Number(esperado[1])>=112,`El esquema esperado retrocedió a ${esperado[1]}.`);
   assert.match(migration,/VALUES\(110,'definitive_plans'\)/);

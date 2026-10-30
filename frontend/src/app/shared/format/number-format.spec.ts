@@ -17,6 +17,22 @@ import {
  * Estas pruebas fijan esa forma.
  */
 describe('formato numérico', () => {
+  it('reutiliza el formateador, sin guardar importes ni cambiar la precisión', () => {
+    const formatter = spyOn(Intl, 'NumberFormat').and.callThrough();
+    percent(12.345, 92);
+    percent(98.765, 92);
+    expect(formatter).toHaveBeenCalledTimes(1);
+  });
+
+  it('conserva Intl, errores y resultados al variar más precisiones que la caché', () => {
+    for (let digits = 0; digits <= 50; digits++) {
+      expect(percent(-1234.5678, digits)).toBe(new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: digits, maximumFractionDigits: digits
+      }).format(-1234.5678) + '%');
+    }
+    expect(() => percent(1, -1)).toThrowError(RangeError);
+    expect(() => quantity(1, -1)).toThrowError(RangeError);
+  });
   describe('importes', () => {
     it('agrupa los miles con coma y separa los decimales con punto', () => {
       expect(money(1000, 'DOP')).toBe('RD$ 1,000.00');

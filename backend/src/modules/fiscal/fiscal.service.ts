@@ -37,9 +37,14 @@ function fail(status: number, code: string, message: string, details?: unknown):
   throw { status, code, message, ...(details === undefined ? {} : { details }) } satisfies Fail;
 }
 
-async function requireProfile(client: PoolClient, tenantId: string) {
+async function requireProfile(client: PoolClient, tenantId: string, forNewDocument=false) {
   const profile = await activeProfile(client, tenantId);
   if (!profile) fail(409, 'FISCAL_PROFILE_REQUIRED', 'Configura primero el perfil tributario de la empresa.');
+  if(forNewDocument){
+    const issuer=(await client.query('SELECT tax_id,legal_name FROM financial_organizations_177 WHERE id=$1',[tenantId])).rows[0];
+    if(issuer?.tax_id!==profile.taxpayerId || issuer?.legal_name!==profile.legalName)
+      fail(409,'FISCAL_OPERATOR_PROFILE_REVIEW_REQUIRED','Actualiza el perfil tributario con la identidad vigente de la operadora antes de emitir nuevos comprobantes. Los documentos anteriores se conservan.');
+  }
   return profile;
 }
 
@@ -57,7 +62,7 @@ export async function getFiscalOverview(req: Request) {
     const organization = (await client.query(
       `SELECT entity_type AS "entityType", tax_id_type AS "taxIdType", tax_id AS "taxId", legal_name AS "legalName",
               identity_declared_at IS NOT NULL AS "identityDeclared"
-         FROM organizations WHERE id=$1`, [auth.tenantId])).rows[0];
+         FROM financial_organizations_177 WHERE id=$1`, [auth.tenantId])).rows[0];
     const profiles = await client.query(
       `SELECT ${PROFILE_COLUMNS} FROM fiscal_tax_profiles WHERE tenant_id=$1 ORDER BY version DESC`, [auth.tenantId]);
     const taxCodes = await client.query(
@@ -107,7 +112,7 @@ export async function publishTaxProfile(req: Request) {
   const data = taxProfileSchema.parse(req.body);
   return fiscalRepository.withTenant(auth.tenantId, async (client) => {
     const organization = (await client.query(
-      `SELECT entity_type, tax_id_type, tax_id, legal_name, identity_declared_at FROM organizations WHERE id=$1`,
+      `SELECT entity_type, tax_id_type, tax_id, legal_name, identity_declared_at FROM financial_organizations_177 WHERE id=$1`,
       [auth.tenantId])).rows[0];
     if (!organization?.identity_declared_at) {
       fail(409, 'FISCAL_IDENTITY_NOT_DECLARED', 'Declara primero la identidad fiscal (RNC o cédula) de la empresa.');
@@ -406,7 +411,7 @@ async function issueForPayment(
   if (type.issuer !== 'SELLER' || isNoteKind(type.kind) || type.kind === 'EXPORT') {
     fail(422, 'FISCAL_DOCUMENT_TYPE_NOT_ALLOWED', 'Un cobro se documenta con factura de crédito fiscal, consumo, régimen especial o gubernamental.');
   }
-  const profile = await requireProfile(client, input.tenantId);
+  const profile = await requireProfile(client, input.tenantId,true);
   const payment = (await client.query(
     `SELECT p.id, p.status::text AS status, p.currency, p.operational_date::text AS "operationalDate",
             p.method::text AS method, p.loan_id AS "loanId",
@@ -626,7 +631,7 @@ async function recordDocument(req: Request, direction: 'ISSUED' | 'RECEIVED', da
     let ncf = data.ncf ?? '';
     let sequenceId: string | null = null;
     if (direction === 'ISSUED') {
-      await requireProfile(client, auth.tenantId);
+      await requireProfile(client, auth.tenantId,true);
       const taken = (await client.query(`SELECT sequence_id, ncf FROM fiscal_take_ncf_142($1,$2,$3)`,
         [auth.tenantId, data.documentType, data.issueDate])).rows[0];
       ncf = taken.ncf;

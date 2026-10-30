@@ -1,5 +1,8 @@
 # Instalación de AlgoCredito en Debian
 
+> AlgoCrédito Admin (panel privado) tiene paquete, instalador y guía propios:
+> [admin/README.md](admin/README.md). Se instala después del público y no lo reinstala.
+
 Esta carpeta instala la aplicación completa sobre una VM Debian limpia:
 
 - Angular, ya compilado en el paquete, servido por Nginx.

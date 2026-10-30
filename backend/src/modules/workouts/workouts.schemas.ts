@@ -12,11 +12,11 @@ export const workoutRequestSchema = z.object({
   productId: uuid.optional().nullable(),
   proposedPrincipal: money,
   annualInterestRate: z.coerce.number().min(0).max(500),
-  installmentCount: z.coerce.number().int().min(1).max(520),
+  installmentCount: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(520),
   frequency: z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY']),
   firstPaymentDate: dateText,
   capitalizeOverdue: z.boolean().default(false),
-  gracePeriodDays: z.coerce.number().int().min(0).max(365).default(0),
+  gracePeriodDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(365).default(0),
   reason: sensitiveReasonText(1000),
   idempotencyKey: uuid
 }).strict();

@@ -47,6 +47,7 @@ export interface DeploymentCapabilities {
   organizationSelectionEnabled: boolean;
   subscriptionsEnabled: boolean;
   initialSetupRequired?: boolean;
+  passwordRecoveryEnabled?: boolean;
 }
 
 export interface AuthSession {

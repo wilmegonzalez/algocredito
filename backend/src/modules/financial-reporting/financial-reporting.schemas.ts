@@ -27,8 +27,8 @@ export const statementQuerySchema = z.object({
   bankAccountId: optionalUuid,
   accountId: optionalUuid,
   scale: z.preprocess(emptyToUndefined, z.enum(['CENTS', 'UNITS', 'THOUSANDS']).default('CENTS')),
-  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).default(1)),
-  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(1000).default(200)),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1)),
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1000).default(200)),
   format: z.preprocess(emptyToUndefined, z.enum(['pdf', 'xlsx']).optional())
 }).strict().superRefine((value, context) => {
   if (!value.periodId && !value.to) {
@@ -52,12 +52,12 @@ export const reportLineSchema = z.object({
   lineKey: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9_]{1,39}$/),
   label: z.string().trim().min(1).max(160),
   section: z.enum(['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE', 'OPERATING', 'INVESTING', 'FINANCING']),
-  sortOrder: z.coerce.number().int().min(0).max(100000).default(0)
+  sortOrder: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(100000).default(0)
 }).strict();
 
 export const reportLineUpdateSchema = z.object({
   label: z.string().trim().min(1).max(160).optional(),
-  sortOrder: z.coerce.number().int().min(0).max(100000).optional(),
+  sortOrder: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(100000).optional(),
   isActive: z.boolean().optional()
 }).strict();
 

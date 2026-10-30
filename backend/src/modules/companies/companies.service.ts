@@ -1,3 +1,5 @@
+import {hasPermission} from '../../core/security/auth.middleware.js';
+import {financialOperatorOverview} from '../../core/policies/financial-operator.js';
 import type { RequestHandler } from 'express';
 import { isValidDominicanCedula, isValidDominicanRnc } from '../../shared/dominican.js';
 import {
@@ -89,7 +91,7 @@ export const getOrganizationSettings: RequestHandler = async (req, res, next) =>
            FROM organizations WHERE id = $1`,
         [auth.tenantId]
       );
-      return result.rows[0] ?? null;
+      return result.rows[0] ? {...result.rows[0],financialOperator:await financialOperatorOverview(client,auth.tenantId,hasPermission(auth,'audit.view')||Boolean((await client.query('SELECT account_declaration_owner_174($1,$2) AS owner',[auth.tenantId,auth.userId])).rows[0]?.owner))} : null;
     });
     if (!settings) {
       res.status(404).json({ message: 'Empresa no encontrada.' });

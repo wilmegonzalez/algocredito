@@ -1,3 +1,4 @@
+import {FinancialOperatorSummaryComponent} from '../../../shared/ui/financial-operator-summary.component';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
@@ -72,7 +73,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [UnsavedChangesDirective, 
+  imports: [FinancialOperatorSummaryComponent,UnsavedChangesDirective,
     AppDatePipe, PageHeaderComponent, CommonModule, FormsModule, IconComponent,
     InputMaskDirective, AmountInputDirective
   ],
@@ -151,6 +152,12 @@ export class CompanySettingsPage implements OnInit {
   /** Identidad declarada al registrarse: tipo de cliente y documento fijos entre sí. */
   get identityDeclared(): boolean { return Boolean(this.settings?.identityDeclaredAt); }
   get identityLocked(): boolean { return Boolean(this.settings?.identityLocked); }
+  /** Regreso dentro de AlgoCrédito a la pantalla que envió aquí (solo destinos conocidos). */
+  get returnUrl(): string | null {
+    const target = this.route.snapshot.queryParamMap.get('returnTo');
+    return target && /^\/configuracion\/cuentas(\?[\w=&-]*)?$/.test(target) ? target : null;
+  }
+  goBack(): void { if (this.returnUrl) void this.router.navigateByUrl(this.returnUrl); }
   get requiresLegalName(): boolean { return this.identityDeclared || Boolean(this.model.taxId?.trim()); }
   get customerTypeLabel(): string { return this.model.entityType === 'PERSON' ? 'Persona física' : 'Empresa'; }
   get documentTypeLabel(): string { return this.model.taxIdType === 'CEDULA' ? 'Cédula' : this.model.taxIdType === 'RNC' ? 'RNC' : 'Sin identificación fiscal'; }
@@ -322,6 +329,8 @@ export class CompanySettingsPage implements OnInit {
       }
     });
   }
+
+  get canReviewOperator(): boolean { return this.canManage && this.session.hasPermission('accounts.view'); }
 
   get canManage(): boolean {
     return this.session.hasPermission('organization.manage');

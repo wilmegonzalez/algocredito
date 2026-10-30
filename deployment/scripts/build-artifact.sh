@@ -217,7 +217,7 @@ PY
 }
 
 build_deployment() {
-  rsync -a --exclude tests/ --exclude .DS_Store --exclude __pycache__ \
+  rsync -a --exclude tests/ --exclude 'admin/legacy/' --exclude .DS_Store --exclude __pycache__ \
     "$SOURCE_ROOT/deployment/" "$CONTENT/"
   VERSION="$(app_component_version "$SOURCE_ROOT/backend")"
   RELEASE_ID="$VERSION-$SHORT_HASH"

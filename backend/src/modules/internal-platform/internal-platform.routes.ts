@@ -63,3 +63,6 @@ internalPlatformRouter.get(
 );
 internalPlatformRouter.get('/tenants/:tenantId/account-authorizations', controller.getAccountAuthorizations);
 internalPlatformRouter.post('/tenants/:tenantId/account-authorizations', controller.postAccountAuthorization);
+internalPlatformRouter.get('/tenants/:tenantId/account-institution-links', controller.getInstitutionLinks);
+internalPlatformRouter.get('/tenants/:tenantId/account-institution-links/documents/:documentId', controller.getInstitutionLinkDocument);
+internalPlatformRouter.post('/tenants/:tenantId/account-institution-links/:linkId/decision', controller.postInstitutionLinkDecision);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {partialWithoutDefaults} from '../../shared/zod-compat.js';
 import { money, reasonText } from '../../shared/http/request-helpers.js';
 
 /**
@@ -42,7 +43,7 @@ const chargeSchema = z.object({
 const requirementSchema = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,60}$/),
   label: z.string().trim().min(2).max(160),
-  minimum: z.coerce.number().int().min(1).max(20).default(1),
+  minimum: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(20).default(1),
   required: z.boolean().default(true)
 }).strict();
 
@@ -66,12 +67,12 @@ const productObjectSchema = z.object({
   minimumInterestRate: z.coerce.number().min(0).max(500).nullable().default(null),
   maximumInterestRate: z.coerce.number().min(0).max(500).nullable().default(null),
   calculationMethod: z.enum(['FRENCH_AMORTIZATION', 'FLAT_INTEREST']),
-  minimumInstallments: z.coerce.number().int().min(1).max(520),
-  maximumInstallments: z.coerce.number().int().min(1).max(520),
+  minimumInstallments: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(520),
+  maximumInstallments: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(520),
   allowedFrequencies: z.array(
     z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY'])
   ).min(1).max(3),
-  gracePeriodDays: z.coerce.number().int().min(0).max(365),
+  gracePeriodDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(365),
   lateFeePercent: z.coerce.number().min(0).max(500),
   /*
    * FLAT: porcentaje del saldo vencido, una sola vez. DAILY: tasa anual
@@ -84,7 +85,7 @@ const productObjectSchema = z.object({
   requiredGuarantees: z.array(requirementSchema).max(20).default([]),
   requiredDocuments: z.array(requirementSchema).max(20).default([]),
   approvalRules: z.object({
-    minimumApprovals: z.coerce.number().int().min(1).max(5).default(1),
+    minimumApprovals: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(5).default(1),
     requireOwnerAbove: z.coerce.number().min(0).max(999_999_999).optional().nullable()
   }).strict(),
   isActive: z.boolean().default(true)
@@ -150,7 +151,7 @@ const validateProductBounds = (
 
 export const productSchema = productObjectSchema.superRefine(validateProductBounds);
 
-export const productUpdateSchema = productObjectSchema.partial().extend({
+export const productUpdateSchema = partialWithoutDefaults(productObjectSchema).extend({
   reason: reasonText(1000)
 }).strict().superRefine((data, context) => {
   if (

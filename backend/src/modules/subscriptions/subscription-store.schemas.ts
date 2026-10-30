@@ -8,7 +8,7 @@ export const createPurchaseIntentSchema = z.object({
 });
 
 export const verifyPurchaseSchema = z.object({
-  intentId: z.string().uuid().optional().nullable(),
+  intentId: z.string().guid('Invalid uuid').optional().nullable(),
   platform: storePlatformSchema,
   productId: z.string().trim().min(3).max(180),
   verificationData: z.string().trim().min(16).max(80_000),

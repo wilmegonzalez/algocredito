@@ -1,0 +1,208 @@
+{
+  "date": "2026-10-29",
+  "scope": "LOCAL_IMPLEMENTATION_AND_DISPOSABLE_POSTGRESQL_ONLY",
+  "productVersion": "1.4.7",
+  "status": {
+    "IMPLEMENTADO": [
+      "Separate algocredito_admin schema1/ledger/manifest/migrator",
+      "Main179 transition preserving immutable178",
+      "Existing admin API/frontend adapted with explicit pools",
+      "Public/admin runtime CONNECT isolation and dedicated limited integration principal",
+      "Durable admin command + atomic main effect/receipt + recoverable confirmation",
+      "Verified178 import, original MFA key, bigint/sequences, UTC fingerprints and old-session fence",
+      "Fresh179+Admin1 and historical upgrade routes documented"
+    ],
+    "PROBADO": {
+      "postgres": {
+        "pass": 1402,
+        "fail": 0,
+        "skip": 1,
+        "skipReason": "Admin suite runs independently with two databases"
+      },
+      "adminPostgres": {
+        "pass": 18,
+        "fail": 0,
+        "skip": 0
+      },
+      "backend": {
+        "pass": 1117,
+        "fail": 0,
+        "skip": 220,
+        "skipReason": "PostgreSQL roots run separately"
+      },
+      "frontendVerifyFull": {
+        "pass": 1531,
+        "build": "PASS"
+      },
+      "backendBuild": "PASS",
+      "adminBuild": "PASS",
+      "chromiumWebkit": {
+        "pass": 10,
+        "fail": 0,
+        "projects": 5
+      },
+      "originalBaselineRoutes": 39,
+      "actualHistoryPrefixes": [
+        153,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        175,
+        176,
+        177,
+        178
+      ],
+      "history1and2": "PASS",
+      "populated178FromBaselineAndHistory": "PASS",
+      "historicalRowsAndSequences": "UNCHANGED_IN_UPGRADE_FIXTURES",
+      "crossDatabaseConnections": "42501_ACTUAL_CONNECTION_DENIALS",
+      "wrongMfaKeyOrSequenceOrChecksumOrReceiptOrChangedSource": "REJECTED",
+      "confirmationFaultRecovery": "ONE_EFFECT_RECOVERED_WITHOUT_DUPLICATION",
+      "deploymentContracts": "PASS"
+    },
+    "BLOQUEADO": [
+      "Runtime cross-database connections",
+      "Unsafe role/ownership provisioning",
+      "Destructive178 removal without matching verified copy",
+      "Canceling a main effect already committed",
+      "Import of incompatible history or incoherent sequences; no automatic correction"
+    ],
+    "NO_EJECUTADO": [
+      "Persistent development transition/roles/ownership/.env/restart",
+      "Production connection or deployment",
+      "Billing/AlgoBack changes",
+      "Real SMTP, nginx/nft/VPN/Debian validation",
+      "Admin WebAuthn",
+      "Happy-path institution approval with real representation fixture",
+      "Commit/push/tag/deploy"
+    ]
+  },
+  "migration178": {
+    "policy": "UNCHANGED_AND_RECORDED; never reset/rewrite checksums",
+    "originalSqlSha256": {
+      "algocredito_upgrade_178_platform_admin_console.sql": "dd9d577df3fd24fad7cc43f0b6a7f64ace0528d281b0019f3979a35923bf713c",
+      "algocredito_verify_178_platform_admin_console.sql": "af13d271f5f4463f53aaaf71d9ea96b1f5804af9e8835c40b49f134305dc2c0e",
+      "algocredito_preflight_178_platform_admin_console.sql": "0e98c0b061a7438fe12323f647d5f63e06a57c7ddeb616ecc1feea762909118c"
+    },
+    "originalBackupSha256": "7bb91ab6f922e410ac80ef2007640f768a26f948592230c3b0b41a95a4a54691"
+  },
+  "migration179": {
+    "filesSha256": {
+      "algocredito_verify_179_independent_admin_database.sql": "d2bf9bec8b711a52a3693a2003857f26ac5d4f5e2740ab41b077657fdef0979e",
+      "algocredito_preflight_179_independent_admin_database.sql": "05b9b7dc56ff15bb3dc72137e6b8fe57610cdc0022379940421a05eb8651e61b",
+      "algocredito_upgrade_179_independent_admin_database.sql": "b90e47502adf575d45c8fd9719d49ccef1ead001ae83c90717c990cf9d6323c7"
+    },
+    "mainBaseline": {
+      "formatVersion": 1,
+      "baselineVersion": 179,
+      "artifact": "algocredito_baseline_v179.backup",
+      "sha256": "79c0091b330800675a8f4e2e975775dfe3334f1b232e08c70c4ff56b488f4c9f",
+      "schemaSha256": "4adb43d656d9c529c7889bd266be426caea396ab6ba2fb633329d7a009b38819",
+      "dataSha256": "0e7e9a2d3ea130f36681ab6aacf5b604b2a4ab199fda3111eb4e68307b4ff766"
+    }
+  },
+  "adminDatabase": {
+    "formatVersion": 1,
+    "schemaVersion": 1,
+    "database": "algocredito_admin",
+    "ledger": "admin_schema_migrations",
+    "files": {
+      "001_independent_admin_database.sql": "e974738b027ab39cc7341848ab4da0f23c94166f4caa2be79c2e6e7c5d071944",
+      "001_preflight.sql": "e8d3de9ab8d7356a8e72c53f42487c53f6385ac241b61ad8649bfce08cfc61b3",
+      "001_verify.sql": "0c03af9ff201d1a2d6ecfdd936969f7a9e4b08492ee7fa8095d45194863ede56"
+    }
+  },
+  "financialScope": "No financial data or monetary rules changed;179 only administrative storage and explicit integration authorization boundary. Existing176/177 legal guards preserved.",
+  "persistentDevelopment": "User states178 applied only locally; neither inspected nor modified in this task; pending separate authorization and runtime/owner separation.",
+  "production": "User states178 NOT deployed; no connection attempted. Fresh install directly uses179+Admin1.",
+  "limits": [
+    "Recovery email remains post-COMMIT, without exactly-once SMTP promise",
+    "Orphan security markers or an unavailable original executor require controlled reconciliation; no bypass or actor substitution"
+  ],
+  "evidence": {
+    "ac179-focal.log": {
+      "sha256": "cece8785c6e93de03754242a8bf52432e8aa94d99a8acfa20eca25638e215395",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-focal.log"
+    },
+    "ac179-admin-ui.log": {
+      "sha256": "a52b0933c04c1290b0b8d74acf645c7fbb14f16d1f1724ccb1e5a30a28b3a970",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-admin-ui.log"
+    },
+    "ac179-backend.log": {
+      "sha256": "b3bea458c507e99c52bd7e9dcbc825eac2001e7163e027687e3a26f7061dd2d6",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-backend.log"
+    },
+    "ac179-postgres.log": {
+      "sha256": "2b45e9a61d238786f91d194ad646f354528c03e635b66c969575a4e076da85f2",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-postgres.log"
+    },
+    "ac179-frontend.log": {
+      "sha256": "84a7c2c09c554e7f2d59234d3644e29f39b292f2088d7d1b6c31951b368dd1f5",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-frontend.log"
+    },
+    "ac179-admin-build.log": {
+      "sha256": "2af66db529db10ec06f894fe2dfd72705f6a15123c52b1b7f257c8366c51bd7d",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-admin-build.log"
+    },
+    "ac179-build.log": {
+      "sha256": "71e8e5f6db02b7fcf5bddd022b6a551a1ed52ecaab5979b5e99de2414364f403",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-build.log"
+    },
+    "ac179-transition.log": {
+      "sha256": "5535ff9560ea08472da0c0f85ce32e4d251bb06cbd25a041f4576b2b1fac5d0e",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-transition.log"
+    },
+    "ac179-transition-history.log": {
+      "sha256": "0cbf0648bba9a8394f09b1402825ea67cce26c14c91f213060166611bdc8e65e",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-transition-history.log"
+    },
+    "ac179-history177.log": {
+      "sha256": "dea1795ed6951085355e9477fb70545469c3e77facbfc74855ef8b3ac2b2bc2d",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-history177.log"
+    },
+    "ac179-matrix.log": {
+      "sha256": "0482998dedbde62c77100890a200b8866dcb2ebafd59e241be6e8ec80b54eb56",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-matrix.log"
+    },
+    "ac179-history.log": {
+      "sha256": "b6d132b67b7335fc8b67fdb22c2263e6b4642569565a26c82ab21de886cf8bea",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-history.log"
+    },
+    "ac179-fresh.log": {
+      "sha256": "b87b3cdb53a28717b7eae26d6a97a4234b82d865aa0156425feb152087432308",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-fresh.log"
+    },
+    "ac179-empty.log": {
+      "sha256": "9313e35fa2c627247bf6b6bb7b6977e29b1e0f7e52dc9156ebbd71e2cfde2e08",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-empty.log"
+    },
+    "ac179-compat.log": {
+      "sha256": "690ddcfa5bc0658223f422148cc4fe9ac4903f1e0848f1064e181f8dc66c50fa",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-compat.log"
+    },
+    "ac179-prefix.log": {
+      "sha256": "936cb81cd0af543edbfbedac1e8560ffe059a6c7bf4e8fb4120f2967c7caeebd",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-prefix.log"
+    },
+    "ac179-deployment.log": {
+      "sha256": "0961528e8efb2ed2a9ab4e184d50e16515c28938edc1349bc6f885f29b49533d",
+      "path": "artifacts/admin-database-separation-2026-10-29/ac179-deployment.log"
+    }
+  },
+  "guide": "docs/ADMIN_PANEL.md"
+}

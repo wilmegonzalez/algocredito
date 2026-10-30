@@ -10,6 +10,30 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
+## Recertificación local de validadores —2026-10-30
+
+Autorización expresa del propietario para GHSA-mrhx-c7xc-m3w5 y únicamente la
+compatibilidad necesaria al pasar de Zod3 a Zod4. Contratos PATCH, campos omitidos,
+undefined/null/vacíos, identificadores, enteros, fechas, coerciones y refinamientos
+conservados; ningún cambio económico, SQL, migración o dato financiero persistente.
+159.629 casos diferenciales PASS y prueba PostgreSQL de persistencia/auditoría de productos
+PASS con ambas versiones. PostgreSQL completo1403 PASS/0 FAIL/1 SKIP (raíz Admin separada19/19),
+P0-1/P0-2/P0-3/P0-4 y Financial E2E incluidos. Backend1128 PASS/build; frontend1534/build;
+audit runtime0. FINANCIAL CORE READY/PROTECTED en el alcance financiero local recertificado;
+no equivale a producción ni elimina pendientes operativos/artefactos o pruebas UI heredadas.
+[Contrato, evidencia y límites](../backend/docs/ZOD4_SECURITY_COMPATIBILITY.md).
+
+## Recertificación local de identidad operadora — 2026-10-28
+
+El propietario autorizó puntualmente fijar una única institución jurídica por tenant,
+atribuir nuevas operaciones/documentos y prevenir mezclas. No modifica resultados
+económicos, libros, historia, importes o reglas monetarias. PostgreSQL completo:
+1402 PASS/0 FAIL/0 SKIP, incluyendo P0 y Financial E2E; focal177:22 PASS.
+[Contrato y límites](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md),
+[informe](../deployment/reports/single-financial-operator-2026-10-28.json).
+Este corte amplía la evidencia local; conserva el corte histórico145 inferior,
+no declara producción ni autoriza aplicar177 a una base persistente.
+
 ## Regla semántica para personas, modelos y agentes
 
 **FINANCIAL CORE PROTECTED protege semántica financiera certificada, no paths

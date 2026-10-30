@@ -48,12 +48,21 @@ function upgradeAware(error: unknown, next: NextFunction) {
     ACCOUNT_PRODUCT_TYPE_UNAVAILABLE:'Este tipo de cuenta todavía no está implementado.',
     ACCOUNT_COOPERATIVE_MEMBERSHIP_REQUIRED:'La apertura de una cuenta de la cooperativa exige afiliación vigente como socio.',
     ACCOUNT_INTEREST_FISCAL_OR_AUTHORIZATION_REQUIRED:'La habilitación o el tratamiento fiscal declarado no permite esta remuneración.',
-    ACCOUNT_PLATFORM_PROHIBITION:'Una suspensión o revocación explícita requiere revisión independiente.'
+    ACCOUNT_PLATFORM_PROHIBITION:'Una suspensión o revocación explícita requiere revisión independiente.',
+    ACCOUNT_INSTITUTION_ALREADY_DIRECT:'Ese RNC es el de tu propia empresa: no hace falta vincularla, opera directamente.',
+    ACCOUNT_INSTITUTION_IDENTITY_CHANGED:'Los datos de la institución cambiaron. Revisa y confirma nuevamente.',
+    ACCOUNT_INSTITUTION_LINK_IMMUTABLE:'Los datos de una vinculación registrada no se modifican. Retírala y registra una nueva.',
+    ACCOUNT_INSTITUTION_LINK_INCOMPLETE:'Completa los datos de la institución, tu cargo y la confirmación.',
+    ACCOUNT_INSTITUTION_LINK_STALE:'La vinculación cambió. Actualiza antes de continuar.',
+    ACCOUNT_INSTITUTION_LINK_TRANSITION_INVALID:'La vinculación no está en un estado que permita esta acción.',
+    ACCOUNT_INSTITUTION_REPRESENTATION_EVIDENCE_REQUIRED:'Adjunta el poder, acta o nombramiento que acredita tu representación.',
+    ACCOUNT_INSTITUTION_SELF_REVIEW:'Quien solicita la vinculación, o un miembro de la empresa, no puede revisarla.',
+    ACCOUNT_INSTITUTION_TAX_ID_INVALID:'El RNC de la institución no es válido.'
   };
   if(e.message&&declarationErrors[e.message]){next(Object.assign(new Error(declarationErrors[e.message]),{status:422,code:e.message}));return;}
 
   if (['42P01', '42883', '42703'].includes(e.code ?? '')
-      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|customer_account_transfer|customer_account_loan_payment|customer_account_autodebit|account_autodebit|overdue_alert_minutes|account_product_interest|customer_account_interest|account_interest|_162|_163|_164|_165|_168|_169|_170|_171|_172|_173|account_type_declaration|account_enablement|_174/.test(e.message ?? '')) {
+      && /customer_account|account_product|account_regulatory|tenant_terminology|client_compliance|party_affiliation|account_class_authorized|account_institution|account_effective_institution|account_movement|customer_account_hold|customer_account_deposit|customer_account_voucher|customer_account_withdrawal|customer_account_operation|customer_account_statement|customer_account_transfer|customer_account_loan_payment|customer_account_autodebit|account_autodebit|overdue_alert_minutes|account_product_interest|customer_account_interest|account_interest|_162|_163|_164|_165|_168|_169|_170|_171|_172|_173|account_type_declaration|account_enablement|_174/.test(e.message ?? '')) {
     next(Object.assign(new Error('Cuentas de Clientes requiere actualizar la base de datos. Solicita al administrador aplicar los upgrades pendientes.'),
       { status: 503, code: 'ACCOUNTS_UPGRADE_REQUIRED' }));
   } else next(error);
@@ -225,5 +234,9 @@ export const interestReconciliation = handle(interest.interestReconciliationRepo
 
 export const enablementOverview=handle(enablement.enablementOverview);
 export const saveEnablement=handle(enablement.saveEnablement);
+export const updateOperatorName=handle(enablement.updateOperatorName);
+export const requestInstitutionLink=handle(enablement.requestInstitutionLink);
+export const withdrawInstitutionLink=handle(req=>enablement.endInstitutionLink(req,'WITHDRAWN'));
+export const revokeInstitutionLink=handle(req=>enablement.endInstitutionLink(req,'REVOKED'));
 export const uploadEnablementDocument=handle(enablement.uploadEnablementDocument);
 export const enablementDocumentContent=file(enablement.enablementDocumentContent);

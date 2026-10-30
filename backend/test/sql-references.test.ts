@@ -44,7 +44,7 @@ function archivosTypeScript(dir: string, acc: string[] = []): string[] {
 /** Tablas y vistas que el esquema define, leídas del SQL del repositorio. */
 function objetosDelEsquema(): Set<string> {
   const objetos = new Set<string>();
-  for (const archivo of readdirSync(DATABASE_ROOT)) {
+  for (const archivo of [...readdirSync(DATABASE_ROOT).filter(name => name.endsWith('.sql')), ...readdirSync(join(DATABASE_ROOT, 'admin')).filter(name => name.endsWith('.sql')).map(name => join('admin', name))]) {
     if (!archivo.endsWith('.sql')) continue;
     const sql = readFileSync(join(DATABASE_ROOT, archivo), 'utf8');
     const patron =

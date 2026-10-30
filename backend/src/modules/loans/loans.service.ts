@@ -98,8 +98,8 @@ const LOAN_SEARCH_PREDICATE = `
 
 const loanClientOptionsQuerySchema = z.object({
   q: z.string().trim().max(80).catch(''),
-  page: z.coerce.number().int().min(1).max(10_000).catch(1),
-  pageSize: z.coerce.number().int().min(5).max(25).catch(15),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).catch(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(5).max(25).catch(15),
   selectedId: z.union([uuid, z.literal('')]).optional()
 });
 

@@ -37,7 +37,7 @@ export const termsRequestSchema = z.object({
   taxBasis: z.string().trim().max(500).nullable().default(null),
   effectiveFrom: z.string().regex(DATE),
   reason,
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict().superRefine((value, ctx) => {
   if (!value.remunerated && !/^0+(\.0+)?$/.test(value.annualRate)) {
     ctx.addIssue({ code: 'custom', path: ['annualRate'], message: 'Sin remuneración la tasa es 0.' });
@@ -53,21 +53,21 @@ export const termsRequestSchema = z.object({
 export type TermsRequest = z.infer<typeof termsRequestSchema>;
 
 export const termsDecisionSchema = z.object({
-  version: z.coerce.number().int().min(1),
+  version: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).optional()
 }).strict();
-export const termsCancelSchema = z.object({ version: z.coerce.number().int().min(1), reason }).strict();
+export const termsCancelSchema = z.object({ version: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1), reason }).strict();
 
-export const settleSchema = z.object({ reason, idempotencyKey: z.string().uuid() }).strict();
-export const reversalRequestSchema = z.object({ reason, idempotencyKey: z.string().uuid() }).strict();
+export const settleSchema = z.object({ reason, idempotencyKey: z.string().guid('Invalid uuid') }).strict();
+export const reversalRequestSchema = z.object({ reason, idempotencyKey: z.string().guid('Invalid uuid') }).strict();
 export const reversalDecisionSchema = z.object({
-  version: z.coerce.number().int().min(1),
+  version: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).optional()
 }).strict();
-export const reversalCancelSchema = z.object({ version: z.coerce.number().int().min(1), reason }).strict();
+export const reversalCancelSchema = z.object({ version: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1), reason }).strict();
 export const historySchema = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).default(12)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(50).default(12)
 }).strict();
 
 export function fingerprint(parts: unknown[]) {

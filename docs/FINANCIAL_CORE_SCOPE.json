@@ -16,12 +16,12 @@
     "backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md"
   ],
   "counts": {
-    "FINANCIAL_CORE_DOCS": 50,
-    "FINANCIAL_CORE_PROTECTED": 589,
-    "FINANCIAL_CORE_TEST_PROTECTED": 177,
+    "FINANCIAL_CORE_DOCS": 53,
+    "FINANCIAL_CORE_PROTECTED": 594,
+    "FINANCIAL_CORE_TEST_PROTECTED": 183,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
-    "SHARED_DEPENDENCY_REVIEW": 60
+    "SHARED_DEPENDENCY_REVIEW": 64
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -120,6 +120,14 @@
       ]
     },
     {
+      "path": "backend/docs/ZOD4_SECURITY_COMPATIBILITY.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "certified-evidence",
+      "reasons": [
+        "Autorización, adaptación, equivalencia y límites de la corrección de Zod."
+      ]
+    },
+    {
       "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_PHASE_2G.md",
       "classification": "FINANCIAL_CORE_DOCS",
       "domain": "customer-accounts-autodebit",
@@ -190,6 +198,22 @@
       ]
     },
     {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATING_INSTITUTION_176.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "176 explicit scope: operating institution separated from the billing identity. Redefines account_class_authorized_161 and account_declaration_guard_174 only to require the effective institution (stricter regulatory admission; suspension keeps working). No amounts, formulas, postings, vouchers, statements or loan behavior changed; document issuer change stopped pending specific authorization."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "Owner contract, narrowly authorized financial admission changes, evidence, limits and recovery; not a new financial engine."
+      ]
+    },
+    {
       "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md",
       "classification": "FINANCIAL_CORE_DOCS",
       "domain": "customer-accounts-interest",
@@ -223,6 +247,14 @@
       "reasons": [
         "Contrato canónico del retiro en efectivo, aprobación con reserva, piezas atómicas, conciliación y límites.",
         "Autorización explícita 2026-10-19 (fase 2C, «Autorizo ampliación»): retiros en efectivo integrados con Caja (EG, CASH_OUTFLOW), Contabilidad (débito CUSTOMER_DEPOSITS_LIABILITY, crédito CASHIER_CASH_CONTROL), reservas operativas y subledger; ampliaciones aditivas de restricciones protegidas."
+      ]
+    },
+    {
+      "path": "backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md",
+      "classification": "FINANCIAL_CORE_DOCS",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -494,6 +526,14 @@
       "reasons": [
         "Importación local directa de backend/src/modules/loans/loan-amortization.repository.ts: preservar contrato transaccional, autorización, política o integración.",
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
+      ]
+    },
+    {
+      "path": "backend/src/core/policies/financial-operator.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -2279,6 +2319,14 @@
       ]
     },
     {
+      "path": "backend/src/shared/zod-compat.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "shared-financial-boundary",
+      "reasons": [
+        "Compatibilidad autorizada GHSA-mrhx-c7xc-m3w5: opcionalidad PATCH y fechas, sin cambiar contratos financieros."
+      ]
+    },
+    {
       "path": "backend/test/account-autodebit.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "customer-accounts-autodebit",
@@ -2446,6 +2494,14 @@
       "reasons": [
         "Archivo incluido por el runner focalizado certificado P0-1/P0-2/P0-3/P0-4.",
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/fixtures/single-operator-upgrade-fixture.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -2727,6 +2783,22 @@
       "domain": "financial-regression",
       "reasons": [
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-account-enablement.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "Protect the financial return/balance/Cash/reconciliation assertions and regulatory isolation; administrative fixture/UI responsibilities remain semantically separable. New tests do not replace or reduce P0."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-account-institution-links.test.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "176 explicit scope: operating institution separated from the billing identity. Redefines account_class_authorized_161 and account_declaration_guard_174 only to require the effective institution (stricter regulatory admission; suspension keeps working). No amounts, formulas, postings, vouchers, statements or loan behavior changed; document issuer change stopped pending specific authorization."
       ]
     },
     {
@@ -3259,6 +3331,14 @@
       ]
     },
     {
+      "path": "backend/test/postgres-single-financial-operator.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
+      ]
+    },
+    {
       "path": "backend/test/postgres-transfer-evidence.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-regression",
@@ -3282,6 +3362,14 @@
       "domain": "financial-regression",
       "reasons": [
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-zod-products.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "validation-contracts",
+      "reasons": [
+        "PATCH HTTP/servicio/SQL real: conservar términos financieros omitidos y auditoría."
       ]
     },
     {
@@ -3314,6 +3402,14 @@
       "domain": "financial-regression",
       "reasons": [
         "Evidencia de integridad de migraciones, aislamiento y scope exigidos por el core."
+      ]
+    },
+    {
+      "path": "backend/test/zod-compatibility.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "validation-contracts",
+      "reasons": [
+        "Regresión de campos omitidos/undefined/null/vacío, productos y defaults financieros anteriores."
       ]
     },
     {
@@ -3556,6 +3652,38 @@
       "reasons": [
         "Preflight de solo lectura de 173: requiere 172, sin identidad del ejecutor ocupada ni roles o tipos en conflicto.",
         "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_176_account_operating_institution.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "176 explicit scope: operating institution separated from the billing identity. Redefines account_class_authorized_161 and account_declaration_guard_174 only to require the effective institution (stricter regulatory admission; suspension keeps working). No amounts, formulas, postings, vouchers, statements or loan behavior changed; document issuer change stopped pending specific authorization."
+      ]
+    },
+    {
+      "path": "database/algocredito_preflight_177_single_financial_operator.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -4424,6 +4552,38 @@
       ]
     },
     {
+      "path": "database/algocredito_upgrade_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_176_account_operating_institution.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "176 explicit scope: operating institution separated from the billing identity. Redefines account_class_authorized_161 and account_declaration_guard_174 only to require the effective institution (stricter regulatory admission; suspension keeps working). No amounts, formulas, postings, vouchers, statements or loan behavior changed; document issuer change stopped pending specific authorization."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_177_single_financial_operator.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
+      ]
+    },
+    {
       "path": "database/algocredito_verify_026_credit_operations.sql",
       "classification": "FINANCIAL_CORE_PROTECTED",
       "domain": "database-financial-contract",
@@ -5049,6 +5209,38 @@
       ]
     },
     {
+      "path": "database/algocredito_verify_174_account_type_owner_declarations.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_175_account_declaration_rls_initplan.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_176_account_operating_institution.sql",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "customer-accounts-institutional-enablement",
+      "reasons": [
+        "176 explicit scope: operating institution separated from the billing identity. Redefines account_class_authorized_161 and account_declaration_guard_174 only to require the effective institution (stricter regulatory admission; suspension keeps working). No amounts, formulas, postings, vouchers, statements or loan behavior changed; document issuer change stopped pending specific authorization."
+      ]
+    },
+    {
+      "path": "database/algocredito_verify_177_single_financial_operator.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
+      ]
+    },
+    {
       "path": "database/test_branches.sql",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "database-financial-contract",
@@ -5122,6 +5314,14 @@
       "reasons": [
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
         "Runner existente PostgreSQL completo o prueba real de roles: no excluir casos financieros."
+      ]
+    },
+    {
+      "path": "deployment/tests/single-financial-operator-local.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -5200,6 +5400,14 @@
       "reasons": [
         "Upgrade 169→170 oficial, runtime no dueño y RLS.",
         "Fase 2F autorizada por el propietario 2026-10-21: pagos de préstamos desde cuentas, extensión de los componentes protegidos imprescindibles."
+      ]
+    },
+    {
+      "path": "deployment/tests/upgrade-176-177-single-financial-operator.test.sh",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "single-financial-operator",
+      "reasons": [
+        "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
       ]
     },
     {
@@ -7318,70 +7526,6 @@
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file.",
         "Fase 3A autorizada por el propietario 2026-10-23: cálculo, devengo y acreditación de intereses de ahorro; solo extensiones para devengo, acreditación, tipos contables, guardas SQL, conciliación, reversos y comprobantes."
       ]
-    },
-    {
-      "path": "database/algocredito_upgrade_174_account_type_owner_declarations.sql",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "database/algocredito_preflight_174_account_type_owner_declarations.sql",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "database/algocredito_verify_174_account_type_owner_declarations.sql",
-      "classification": "FINANCIAL_CORE_PROTECTED",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "database/algocredito_upgrade_175_account_declaration_rls_initplan.sql",
-      "classification": "SHARED_DEPENDENCY_REVIEW",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "database/algocredito_preflight_175_account_declaration_rls_initplan.sql",
-      "classification": "SHARED_DEPENDENCY_REVIEW",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "database/algocredito_verify_175_account_declaration_rls_initplan.sql",
-      "classification": "SHARED_DEPENDENCY_REVIEW",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "3D explicit scope: owner declarations/evidence; limited withdrawal authorization predicate and fiscal credit admission only.175 restores canonical RLS InitPlan. No financial amounts, formulas, history or accounting bodies changed. Immutable after final certification; draft repeatability correction specifically authorized."
-      ]
-    },
-    {
-      "path": "backend/test/postgres-account-enablement.test.ts",
-      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "Protect the financial return/balance/Cash/reconciliation assertions and regulatory isolation; administrative fixture/UI responsibilities remain semantically separable. New tests do not replace or reduce P0."
-      ]
-    },
-    {
-      "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OWNER_ENABLEMENT_PHASE_3D.md",
-      "classification": "FINANCIAL_CORE_DOCS",
-      "domain": "customer-accounts-institutional-enablement",
-      "reasons": [
-        "Owner contract, narrowly authorized financial admission changes, evidence, limits and recovery; not a new financial engine."
-      ]
     }
   ],
   "authorizedExtensions": [
@@ -7596,6 +7740,56 @@
       "protectedChanges": "New authorization wrapper preserves signed161; owner decisions and platform prohibitions determine regulatory admission. New SQL174 withdrawal actor check changes only regulatory predicate, matching account-withdrawal service/context. Fiscal terms/posting guards and nextStep credit admission only; contractual accrual planning, formulas and accounting bodies untouched. Cooperative membership on new openings only. Administrative route/write inventory extended without changing monetary assertions. No migration<=173 changed.",
       "validation": "Final canonical PostgreSQL1379 PASS/0 FAIL/0 SKIP incl.P0/Financial E2E; new runtime-focused18. Backend1104 PASS/216 SKIP; frontend1488 PASS. Chromium11/WebKit4; upgrade173->175 with maintenance/preflight/verify/checksum/direct SQL replay,34 baselines, legacyv1/v2, matrix/fresh install, monetary backup/restore272 tables+sequences+2 legal files, exact reconciliation, readiness200/175/four workers. Shared deployment test uses preexisting legacy catalog and token boundary after HEAD RED; real PostgreSQL still rejects12 write forms. No monetary assertions relaxed.",
       "remainingScope": "Persistent173 verified READ ONLY, API paused;175 only disposable. Real-host roles/monitor/upgrade/deployment require later permission. Unsupported withholding/foreign jurisdictions/reserved products remain blocked. No product version/commit/push/tag/deploy."
+    },
+    {
+      "recordedOn": "2026-10-25",
+      "reason": "Owner authorization to separate the subscriber who pays AlgoCrédito from the legal institution offering savings accounts (176). Financial Core document issuer change explicitly NOT authorized and not performed.",
+      "productVersion": "1.4.7",
+      "repositorySchema": 176,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATING_INSTITUTION_176.md",
+      "state": "176 LOCAL / PERSISTENT UPGRADE NOT APPLIED / PRODUCTION NO-GO",
+      "protectedChanges": "Regulatory admission now requires the declaration institution to remain the effective institution (approved represented link or valid direct company). Vouchers MOV, statements EDC, Cash and accounting unchanged; represented enablement blocked in the service until the issuer change is authorized.",
+      "validation": "See docs/TESTING.md section 176.",
+      "remainingScope": "Issuer of MOV/EDC for represented institutions, accounting/fiscal/loan contract identity, platform review console, persistent upgrade."
+    },
+    {
+      "recordedOn": "2026-10-25",
+      "reason": "Owner expressly authorized operator document issuer and minimum attribution metadata, excluding book redesign, obligation transfers or substantial Cash changes.",
+      "productVersion": "1.4.7",
+      "repositorySchema": 176,
+      "releaseCommit": null,
+      "evidence": "backend/docs/accounts/CUSTOMER_ACCOUNTS_OPERATOR_ISSUER_COHERENCE.md",
+      "state": "ISSUER AUTHORIZED / REPRESENTED OPERATION NO-GO / BROADER COHERENCE SCOPE REQUIRED",
+      "protectedChanges": "None to financial semantics, emitters, money, snapshots, loans or SQL. Existing enablement condition/code unchanged; only its diagnostic text/comment and UI notice updated. Read-only disposable schema probe and canonical focused regression harness added.",
+      "validation": "PostgreSQL focal146 PASS including existing Financial E2E; backend focal36 PASS; frontend verify:full1506 PASS; configuration Chromium9/WebKit3 PASS; isolated build/typecheck/architecture/syntax. No new financial mode certified.",
+      "remainingScope": "Institution pinning for accounts plus custody, ledger/roles/reconciliation and inter-entity settlement/admission contracts need additional delimited authorization. Persistent175/source176/readiness503 preexisting mismatch unchanged. No production or persistent migration authorized.",
+      "historical": true,
+      "supersededBy": "operatorIdentityAuthorization,2026-10-28; one stable operator per tenant replaces proposed multi-institution dimensions; original evidence remains historical."
+    },
+    {
+      "recordedOn": "2026-10-30",
+      "reason": "Owner explicitly authorizes GHSA-mrhx-c7xc-m3w5 remediation and validator compatibility preserving all existing financial contracts during Zod3 to Zod4 upgrade.",
+      "productVersion": "1.4.7",
+      "repositorySchema": 179,
+      "releaseCommit": null,
+      "evidence": "backend/docs/ZOD4_SECURITY_COMPATIBILITY.md",
+      "state": "RECERTIFIED / FINANCIAL CORE PROTECTED; no production certification",
+      "protectedChanges": "Validator compatibility only. No economic formulas, amounts, rates, fees, amortization, financial contracts, SQL/migrations or persistent data changes.",
+      "validation": "159629 differential cases PASS; identical PostgreSQL product PATCH assertions under3.25.76 and4.6.7 PASS. PostgreSQL1403 PASS/0 FAIL/1 SKIP (Admin19/19 separately); P0/Financial E2E included; backend1128 PASS; frontend1534 PASS; audit0."
     }
-  ]
+  ],
+  "operatorIdentityAuthorization": {
+    "recordedOn": "2026-10-28",
+    "contract": "backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md",
+    "evidence": "deployment/reports/single-financial-operator-2026-10-28.json",
+    "scope": "One stable legal financial operator per tenant, new issuer attribution, no historical reassignment or economic rule changes.",
+    "postgresFull": {
+      "pass": 1402,
+      "fail": 0,
+      "skip": 0
+    },
+    "historicalCertificationPreserved": true,
+    "status": "IMPLEMENTED_AND_LOCALLY_TESTED_NOT_PRODUCTION"
+  }
 }

@@ -149,3 +149,109 @@ de registro, pero la certificación integral registro→proveedor no forma parte
 este recorrido aislado. El smoke de una futura entrega, respaldo/upgrade controlado
 y comprobación de permisos reales siguen pendientes de autorización operativa.
 No se declara READY FOR PRODUCTION por este cambio local.
+
+## Auditoría y mejora de presentación — 2026-10-27
+
+Alcance autorizado: onboarding, registro (texto), navegación y presentación local.
+No se cambia Billing/AlgoBack, Financial Core, reglas monetarias, contratos API,
+migraciones, versión, configuración ni datos persistentes. Sin commit/push/tag/deploy.
+Los desarrollos anteriores del árbol de trabajo se conservan. El corte inicial de
+este documento es histórico; versión/schema/estado vigente viven en PROJECT_STATE.
+
+### Hallazgos y correcciones
+
+- El porcentaje contaba revisiones y omisiones como configuración, y terminar la guía
+  forzaba100%. Ahora se calcula con requisitos REQUIRED aplicables del checklist
+  existente, excluyendo opciones y la política de aprobación cuyo indicador no
+  demuestra revisión humana. Finalizar la guía no acredita operación ni producción.
+- Los checks visuales de las pantallas desaparecen: revisar no equivale a configurar.
+  El resumen distingue datos básicos completos, pendiente/en progreso, revisión
+  opcional y omisión opcional. Un requisito sin acceso se explica como bloqueo.
+- La descripción de PERSON en registro presuponía préstamos propios. Ahora describe
+  a quien paga, incluso en representación, sin cambiar campos/payload/validaciones.
+- Datos empresariales: se consulta el servicio existente para explicar persona física,
+  empresa o tipo sin verificar, y contrato protegido cuando identityLocked lo indica.
+  No se pide otro documento ni cambiar el tipo; representación no habilita ahorro.
+- Sucursal: ya no se afirma que existe cuando no hay principal activa. Añadir otra
+  sigue siendo opcional y conserva cupos y permisos originales.
+- Preferencias: se reutiliza readiness/setup para requisitos de préstamos, documentos,
+  correo y Caja, y accounts/availability para disponibilidad comercial. No se crea
+  otro checklist ni otra persistencia. Cuentas es opcional y representación conserva
+  su bloqueo. Caja deshabilitada no recibe botones que su guard rechazaría.
+- Navegación: enlaces internos con RouterLink y returnTo fijo a /configuracion-inicial.
+  El banner existente muestra regreso incluso para guías ya finalizadas o legacy.
+  Los guards de cambios sin guardar permanecen en las rutas de destino. No hay
+  window.open ni pestañas nuevas. Entrar de nuevo consulta los datos guardados;
+  foco y botón Actualizar estado permiten reconocer cambios de otra ventana.
+- Puesta en marcha: botones filtrados por permisos; verificación del OWNER no dirige
+  al perfil de otro usuario. La guía conserva la revisión optimista del servidor,
+  reintentos y auditoría. Fallar lectura no deja datos anteriores accionables.
+
+### Recorrido
+
+Bienvenida → datos del suscriptor/organización → sucursal principal → equipo
+opcional → condiciones y módulos según configuración/permisos → resumen, clientes
+ o requisitos pendientes. Los identificadores persistidos v1 y sus seis pasos no
+cambian: la guía y empresas anteriores mantienen compatibilidad sin migración.
+La guía sigue limitada al modo Cloud y organization.manage; no se amplía acceso.
+
+La persona física conserva su cédula y puede llevar préstamos propios; la empresa
+conserva su RNC y puede operar directamente. Si una persona paga en representación,
+la identidad de facturación no sustituye a la institución operadora. No se infiere
+representación por el tipo de suscriptor, ni disponibilidad por tener permisos.
+
+### Límites que requieren un alcance adicional
+
+- readiness marca política de aprobación resuelta por roles/setup_completed_at;
+  documentos recomendados se infieren de existencia de productos. Se advierte revisión
+  manual y no se acredita como completa en la guía. Acreditar una revisión humana
+  persistente exigiría definir contrato y probablemente migración, no autorizados.
+- El único destino actual para métodos de pago es Caja, incluso si está deshabilitada.
+  Se elimina el enlace imposible y se explica consultar al administrador. Crear otro
+  editor o cambiar la relación de módulos/reglas requiere alcance específico.
+- Habilitación representada sigue bloqueada por coherencia institucional de fondos.
+  Requiere la autorización financiera delimitada registrada en su documento propietario.
+- La identidad comercial bloqueada no es un pendiente editable. La guía no cambia el
+  contrato de facturación ni permite convertir persona física en institución.
+
+### Validación de esta etapa
+
+- Frontend completo: **1524 PASS / 0 FAIL**; focal onboarding/banner22 PASS.
+  Tipos app/spec, arquitectura y contrato de entitlements PASS. Builds de producción
+  PASS, incluido el ejecutado por cada arnés final. Avisos preexistentes de
+  my-integrity/SCSS Suscripción permanecen; no se editaron para silenciarlos.
+- Backend focal onboarding/dominican-production: **17 PASS / 0 FAIL / 0 SKIP**.
+- PostgreSQL onboarding: **10 PASS / 0 FAIL / 0 SKIP**, rol runtime no propietario,
+  aislamiento, idempotencia, revisión optimista, legacy y permisos. Cada ejecución
+  UI repite esta suite; no se suman repeticiones como casos nuevos.
+- Registro PERSON/COMPANY: **2 suites PASS**, proveedor simulado localmente.
+  La limpieza necesita conexión administrativa del clúster desechable. Intento
+  con runtime restringido falló por ACL de limpieza; intento paralelo administrativo
+  produjo deadlock. Repetición secuencial PASS sin cambiar código ni privilegios.
+  No demuestra registro externo real ni amplía permisos de la aplicación.
+- Chromium **3/3 PASS** y WebKit **3/3 PASS**: autenticación/DPoP y API reales locales,
+  escritorio1440/tablet768/móvil390, ambos temas, navegación ida/regreso, omisiones,
+  reingreso, avance persistente y finalización con requisitos operativos pendientes.
+  Sin overflow en bienvenida/preferencias. Capturas por navegador en
+  /tmp/algocredito-onboarding-ux; inspección visual móvil clara/oscura realizada.
+  El aviso esperado al retirar cookies para reingreso se cierra antes de las capturas.
+- Angular inicial:3 FAIL de fixtures nuevos que cambiaban campos directamente;
+  se corrigieron usando respuestas del servicio y recarga, manteniendo assertions.
+  La ejecución completa final es1524 PASS, sin skips ni casos eliminados.
+- git diff --check PASS. Base persistente/restaurada, producción y recertificación
+  financiera completa NOT RUN; no hubo cambios financieros que recertificar.
+
+[Evidencia, hashes de logs y límites](../../../deployment/reports/onboarding-ux-2026-10-27.json).
+No se atribuyen al presente los resultados históricos de las secciones anteriores.
+
+## Institución operadora única — 2026-10-28
+
+Se mantiene el mismo onboarding versión1. Sus hechos y Puesta en marcha comparten
+`financialOperatorSetupReady`: una solicitud pendiente, representación vencida o
+perfil fiscal activo de otra entidad mantienen pendiente Empresa y el porcentaje.
+Finalizar vuelve a comprobarlo en servidor. Sin solicitud, quien presta por cuenta
+propia continúa sin registrar una institución representada ni configurar Ahorro.
+Una aprobación vigente permite completar este requisito sin habilitar Ahorro.
+Los accesos vuelven a `/configuracion/cuentas?seccion=habilitacion`, respetando
+permisos y explicando que la solicitud corresponde al propietario. La información
+del titular de suscripción está separada de la operadora de solo lectura.

@@ -24,7 +24,7 @@ export const paymentVoidSchema = z.object({
  * previsualizar no registra nada y puede repetirse mientras se teclea.
  */
 export const paymentPreviewSchema = z.object({
-  loanId: z.string().uuid(),
+  loanId: z.string().guid('Invalid uuid'),
   amount: z.coerce.number().positive().max(999_999_999),
   paymentType: z.enum(['INSTALLMENT', 'PRINCIPAL']).default('INSTALLMENT')
 }).strict();

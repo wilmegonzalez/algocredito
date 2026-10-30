@@ -24,7 +24,7 @@ export function emptyRegisterIdentity(): RegisterIdentityForm {
 }
 
 export const CUSTOMER_TYPE_OPTIONS: ReadonlyArray<{ value: CustomerType; label: string; hint: string }> = [
-  { value: 'PERSON', label: 'Persona física', hint: 'Prestas por tu cuenta. Te identificas con tu cédula.' },
+  { value: 'PERSON', label: 'Persona física', hint: 'La suscripción queda a tu nombre y con tu cédula, incluso si pagas en representación de una institución.' },
   { value: 'COMPANY', label: 'Empresa', hint: 'Una sociedad u organización. Se identifica con su RNC.' }
 ];
 

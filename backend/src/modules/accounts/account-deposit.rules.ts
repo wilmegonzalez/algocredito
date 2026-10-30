@@ -9,25 +9,25 @@ import { amountText, fingerprint } from './account-ledger.rules.js';
  * por denominación y el servidor calcula lo recibido y el cambio.
  */
 const lines = z.array(z.object({
-  denominationId: z.string().uuid(),
-  quantity: z.number().int().min(1).max(100000)
+  denominationId: z.string().guid('Invalid uuid'),
+  quantity: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100000)
 }).strict()).max(40);
 
 export const depositCreateSchema = z.object({
-  depositorClientId: z.string().uuid(),
+  depositorClientId: z.string().guid('Invalid uuid'),
   amount: amountText,
-  cashSessionId: z.string().uuid().nullable().default(null),
+  cashSessionId: z.string().guid('Invalid uuid').nullable().default(null),
   receivedLines: lines.min(1, 'Indica las denominaciones recibidas.'),
   changeLines: lines.default([]),
   description: z.string().trim().max(300).nullable().default(null)
     .transform(value => value ? value : null),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type DepositCreate = z.infer<typeof depositCreateSchema>;
 
 export const depositListSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 });
 
 const sortedLines = (items: DepositCreate['receivedLines']) =>

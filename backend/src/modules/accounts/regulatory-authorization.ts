@@ -1,3 +1,4 @@
+import {dateTimeText} from '../../shared/zod-compat.js';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
 import { trustStore, trustStoreFingerprint, type TrustStore } from './regulatory-trust.js';
@@ -47,11 +48,11 @@ function addMonths(date: string, months: number): string {
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)));
 export const documentSchema = z.object({
   format: z.literal(AUTHORIZATION_FORMAT),
-  authorizationId: z.string().uuid(),
-  sequence: z.number().int().min(1).max(1_000_000),
-  previousAuthorizationId: z.string().uuid().nullable(),
-  installationId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  authorizationId: z.string().guid('Invalid uuid'),
+  sequence: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1_000_000),
+  previousAuthorizationId: z.string().guid('Invalid uuid').nullable(),
+  installationId: z.string().guid('Invalid uuid'),
+  tenantId: z.string().guid('Invalid uuid'),
   tenantLegalId: z.object({ type: z.enum(['RNC', 'CEDULA']), number: z.string().regex(/^\d{9,11}$/) }).strict(),
   regulatoryClass: z.enum(['DEPOSIT_TAKING', 'CUSTOMER_BALANCE']),
   action: z.enum(['GRANTED', 'SUSPENDED', 'REINSTATED', 'REVOKED']),
@@ -61,9 +62,9 @@ export const documentSchema = z.object({
   validFrom: date,
   validUntil: date,
   legalValidUntil: date.nullable(),
-  issuedAt: z.string().datetime({ offset: false }),
+  issuedAt: dateTimeText({ offset: false }),
   evidenceSha256: z.string().regex(/^[0-9a-f]{64}$/),
-  issuer: z.object({ keyId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/), actorId: z.string().uuid() }).strict()
+  issuer: z.object({ keyId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/), actorId: z.string().guid('Invalid uuid') }).strict()
 }).strict().superRefine((doc, context) => {
   if (doc.validUntil < doc.validFrom) context.addIssue({ code: 'custom', path: ['validUntil'], message: 'Vigencia invertida.' });
   if (doc.legalValidUntil && doc.legalValidUntil < doc.validFrom) {

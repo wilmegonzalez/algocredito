@@ -87,8 +87,10 @@
               <small>{{ item.detail }}</small>
             </span>
             <span class="readiness-action">
-              @if (item.status === 'PENDING' && item.action) {
-                <a class="button secondary small" [routerLink]="item.action">Configurar</a>
+              @if (item.status === 'PENDING' && item.action && canConfigure(item)) {
+                <a class="button secondary small" [routerLink]="item.action" [queryParams]="itemParams(item)">Configurar</a>
+              } @else if (item.status === 'PENDING' && item.action && !canConfigure(item)) {
+                <span class="cell-subtle">Consulta al propietario o administrador.</span>
               } @else if (item.status === 'NOT_APPLICABLE') {
                 <span class="cell-subtle">No aplica</span>
               } @else if (item.severity === 'RECOMMENDED' && item.status === 'PENDING') {

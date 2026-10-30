@@ -5,10 +5,10 @@ import { REPORT_CODES } from './report-catalog.js';
 const reportQueryObject = {
   from: z.union([dateText, z.literal('')]).default(''),
   to: z.union([dateText, z.literal('')]).default(''),
-  productId: z.union([z.string().uuid(), z.literal('')]).default(''),
+  productId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default(''),
   status: z.string().trim().max(40).default(''),
-  userId: z.union([z.string().uuid(), z.literal('')]).default(''),
-  clientId: z.union([z.string().uuid(), z.literal('')]).default('')
+  userId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default(''),
+  clientId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default('')
 };
 
 function validateDates(
@@ -39,14 +39,14 @@ export const reportCodeParamSchema = z.object({
 
 const detailedReportQueryObject = {
   ...reportQueryObject,
-  branchId: z.union([z.string().uuid(), z.literal('')]).default(''),
+  branchId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default(''),
   search: z.string().trim().max(120).default('')
 };
 
 export const detailedReportQuerySchema = z.object({
   ...detailedReportQueryObject,
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict().superRefine(validateDates);
 
 export const detailedReportExportQuerySchema = z.object({

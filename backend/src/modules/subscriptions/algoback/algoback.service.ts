@@ -8,9 +8,9 @@ import * as persistence from './algoback.repository.js';
 import type { AlgoBackCommand, MinimalResult, OperationRow, OperationStatus } from './algoback.types.js';
 
 const commandSchema = z.object({
-  operationId: z.string().uuid(), tenantId: z.string().uuid(), correlationId: z.string().uuid(),
+  operationId: z.string().guid('Invalid uuid'), tenantId: z.string().guid('Invalid uuid'), correlationId: z.string().guid('Invalid uuid'),
   command: z.enum(['CREATE_CUSTOMER','CHARGE_SUBSCRIPTION','MARK_PAID','VOID_MANUAL_PAYMENT','CARD_REFUND']),
-  subscriptionLinkId: z.string().uuid().optional()
+  subscriptionLinkId: z.string().guid('Invalid uuid').optional()
 }).strict();
 export type PrepareInput = z.infer<typeof commandSchema>;
 
@@ -72,7 +72,7 @@ export class AlgoBackBillingService {
 
   async execute(tenantId: string, operationId: string): Promise<MinimalResult> {
     requireAuthority();
-    if (!z.string().uuid().safeParse(tenantId).success || !z.string().uuid().safeParse(operationId).success) {
+    if (!z.string().guid('Invalid uuid').safeParse(tenantId).success || !z.string().guid('Invalid uuid').safeParse(operationId).success) {
       throw new AlgoBackError('CONTRACT', 'ALGOBACK_COMMAND_INVALID');
     }
     return persistence.algobackRepository.withOperationLock(tenantId, operationId, async () => {

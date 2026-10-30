@@ -21,11 +21,11 @@ export const postDevSimulation: RequestHandler = async (req, res, next) => {
 };
 
 const subscribeSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.string().guid('Invalid uuid'),
   billingCycle: z.enum(['MONTHLY', 'YEARLY']),
   apply: z.enum(['inmediato', 'proximo_ciclo']).default('inmediato'),
   expectedSelection:z.object({baseAmount:z.number().finite().nonnegative(),
-    firstChargeOn:z.null(),methodId:z.number().int().positive().safe()}).strict()
+    firstChargeOn:z.null(),methodId:z.number().refine(Number.isInteger, 'Expected integer, received float').positive().safe()}).strict()
 }).strict();
 
 const lifecycleSchema = z.object({
@@ -33,7 +33,7 @@ const lifecycleSchema = z.object({
 }).strict();
 
 const paymentsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
   desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
 }).strict();
@@ -62,7 +62,7 @@ export const getBilling: RequestHandler = async (req, res, next) => {
     }
     requireAlgoBackBilling();
     const query=z.object({checkPaymentMethod:z.literal('true').optional(),
-      previewPlanId:z.string().uuid().optional(),previewCycle:z.enum(['MONTHLY','YEARLY']).optional(),previewApply:z.enum(['inmediato','proximo_ciclo']).optional()
+      previewPlanId:z.string().guid('Invalid uuid').optional(),previewCycle:z.enum(['MONTHLY','YEARLY']).optional(),previewApply:z.enum(['inmediato','proximo_ciclo']).optional()
     }).strict().refine(value=>Boolean(value.previewPlanId)===Boolean(value.previewCycle)).parse(req.query);
     const service=new AlgoBackProvisioningService();
     if(query.previewPlanId && !hasPermission(authOf(req),'subscription.manage')) {
@@ -91,7 +91,7 @@ export const postPlanSubscription: RequestHandler = async (req, res, next) => {
 export const postFirstAlgoBackCharge: RequestHandler = async (req,res,next) => {
   try {
     requireAlgoBackBilling();
-    const data=z.object({operationId:z.string().uuid()}).strict().parse(req.body);
+    const data=z.object({operationId:z.string().guid('Invalid uuid')}).strict().parse(req.body);
     res.json(await new AlgoBackProvisioningService().chargeFirstSubscription({
       tenantId:authOf(req).tenantId,operationId:data.operationId
     }));

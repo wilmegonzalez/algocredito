@@ -1,0 +1,49 @@
+{
+  "date": "2026-10-27",
+  "scope": "Local onboarding presentation and navigation; no financial/business-rule/API/schema changes",
+  "results": {
+    "angular": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-angular-complete.log",
+      "sha256": "460e345202b28e375079c7f2022324b89a46ca6ed60e5aa02249fef541dd47d9"
+    },
+    "types_architecture": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-types-final.log",
+      "sha256": "a61bcceb6b12131ce3cd4ecc8a0cf14e372e881086756c62b9033782f8364780"
+    },
+    "backend_focal": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-backend-validation.log",
+      "sha256": "03c0391f8317060aed5230e425abd7ae260d2548970e647e67f515d830f59034"
+    },
+    "postgres_onboarding": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-pg-validation.log",
+      "sha256": "a9a109cc63e79fd60c65b5845a533e7b0a164be1d4c632481b1dd98e7b824d64"
+    },
+    "postgres_registration": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-registration-pg-validation-sequential.log",
+      "sha256": "6b3431c400ccd26d5a1e6484f3e7526c8e5ce7c3ba36933f4b365e9a5e2be4c3"
+    },
+    "chromium": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-chromium-verified.log",
+      "sha256": "33ce3e206c0a4fc9fbc37f21587c86ea0e2d8ed397ef097d98108f9cc9c04903"
+    },
+    "webkit": {
+      "status": "PASS",
+      "log": "/tmp/algocredito-onboarding-webkit-verified.log",
+      "sha256": "4004bfef5b546e12b9ab61a5bed852c7d29763af02ad97151707113e55547722"
+    }
+  },
+  "ui": "Chromium and WebKit: desktop, tablet, mobile; light/dark; real local auth/API and disposable PostgreSQL",
+  "limits": [
+    "Registration provider simulated locally; registration suites use disposable administrative connection for cleanup",
+    "Initial registration fixture failures: restricted cleanup ACL and parallel deadlock; sequential administrative fixture PASS without runtime grants or product changes",
+    "Initial Angular tests: 3 FAIL from direct fixture field mutations; API-driven fixtures corrected; final 1524 PASS",
+    "Production, persistent database, full financial recertification NOT RUN; no financial semantics changed",
+    "Manual policy/document review has no verifiable persisted certification; represented savings remains blocked"
+  ]
+}

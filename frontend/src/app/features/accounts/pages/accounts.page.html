@@ -1,26 +1,35 @@
-<app-page-header eyebrow="CARTERA" [title]="term('account.plural') + ' de ' + term('client.plural').toLowerCase()"
-  description="Cuentas de tus clientes, solicitudes por decidir, productos y alertas.">
-  @if (canOpen && commercialAvailable && availability?.capacity?.canRequest !== false && openableProducts.length) {
+<app-page-header [eyebrow]="settingsMode ? 'CONFIGURACIÓN' : 'CLIENTES Y CUENTAS'" [title]="settingsMode ? 'Configuración de cuentas' : term('account.plural') + ' de ' + term('client.plural').toLowerCase()"
+  [description]="settingsMode ? 'Administra productos, habilitación institucional, cobros y nombres.' : 'Consulta cuentas, atiende solicitudes y revisa alertas.'">
+  @if (!settingsMode && canOpen && commercialAvailable && availability?.capacity?.canRequest !== false && openableProducts.length) {
     <button type="button" class="button primary" (click)="startOpening()" data-testid="accounts-open">
       <lucide-icon [img]="icons.Plus" [size]="17" aria-hidden="true" /> Solicitar apertura
     </button>
   }
+  @if (settingsMode) { <a class="button secondary" routerLink="/cuentas">Ir a Cuentas de clientes</a> }
 </app-page-header>
 
 
-@if (error) { <p class="notice error" role="alert">{{ error }} <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
+@if (error) { <p class="notice error" role="alert"><span class="notice-copy">{{ error }}</span> <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
 @if (availability && !commercialAvailable) {
   <p class="notice warning" role="status" data-testid="accounts-commercial-unavailable">
     {{ commercialNotice }}
   </p>
 }
-@if (unauthorizedTypes.length) {
+@if (!settingsMode && unauthorizedTypes.length) {
   <p class="notice warning" role="status" data-testid="accounts-regulatory-unavailable">
-    Habilitación institucional pendiente: {{ unauthorizedTypes.join(', ') }}. Revisa la habilitación antes de abrir cuentas o registrar nuevas operaciones. Las devoluciones de fondos conservan sus controles.
+    <span class="notice-copy"><strong>Habilitación institucional pendiente: {{ unauthorizedTypes.join(', ') }}.</strong> Revisa la habilitación antes de abrir cuentas o registrar nuevas operaciones. Las devoluciones de fondos conservan sus controles.</span>
+    @if (canReviewEnablement) { <a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar habilitación</a> }
   </p>
 }
 
-@if (commercialAvailable && availability?.capacity; as capacity) {
+@if (!settingsMode && availability && commercialAvailable && !unauthorizedTypes.length && !openableProducts.length) {
+  <p class="notice info" role="status"><span class="notice-copy">Todavía no hay productos activos para abrir cuentas.</span>
+    @if (canManageProducts) { <a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'productos'}">Configurar un producto de cuentas</a> }
+    @else { Solicita a un administrador que revise los productos de cuentas. }
+  </p>
+}
+
+@if (!settingsMode && commercialAvailable && availability?.capacity; as capacity) {
   <p class="muted" role="status" data-testid="accounts-capacity">
     Cuentas utilizadas: {{ capacity.used }}@if (capacity.limit !== null) { de {{ capacity.limit }} }.
     @if (capacity.limit === null) { Sin límite de cuentas. }
@@ -29,6 +38,15 @@
   </p>
 }
 
+@if (settingsMode) {
+  <nav class="workspace-navigation accounts-tabs settings-tabs" role="tablist" aria-label="Configuración de cuentas">
+    @for (section of settingsSections; track section.tab) {
+      <button type="button" role="tab" [id]="'accounts-tab-' + section.tab" [attr.aria-selected]="tab === section.tab" [attr.aria-controls]="'accounts-panel-' + section.tab" [class.active]="tab === section.tab" (click)="select(section.tab)">
+        <strong>{{section.label}}</strong><small>{{section.help}}</small>
+      </button>
+    }
+  </nav>
+} @else {
 <nav class="workspace-navigation accounts-tabs" role="tablist" aria-label="Secciones de cuentas">
   <button type="button" role="tab" id="accounts-tab-accounts" [attr.aria-selected]="tab === 'accounts'" [class.active]="tab === 'accounts'" (click)="select('accounts')">
     <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
@@ -41,18 +59,15 @@
       <strong>Alertas @if (alertCount) { <span class="count" data-testid="alerts-count">{{ alertCount }}</span> }</strong><small>Débitos automáticos que requieren atención</small>
     </button>
   }
-  <button type="button" role="tab" id="accounts-tab-products" [attr.aria-selected]="tab === 'products'" [class.active]="tab === 'products'" (click)="select('products')">
-    <strong>Productos</strong><small>Reglas versionadas por empresa</small>
-  </button>
-  <button type="button" role="tab" id="accounts-tab-configuration" [attr.aria-selected]="tab === 'configuration'" [class.active]="tab === 'configuration'" (click)="select('configuration')">
-    <strong>Configuración</strong><small>Productos, nombres y cobros</small>
-  </button>
   @if (canManageConflicts) {
     <button type="button" role="tab" id="accounts-tab-conflicts" [attr.aria-selected]="tab === 'conflicts'" [class.active]="tab === 'conflicts'" (click)="select('conflicts')" data-testid="accounts-tab-conflicts">
       <strong>Conflictos de interés</strong><small>Vínculos y declaraciones</small>
     </button>
   }
 </nav>
+
+  @if (canAccessSettings) { <p class="settings-link"><a class="button secondary small" routerLink="/configuracion/cuentas">Configuración de cuentas</a><span>Productos, habilitación y ajustes administrativos</span></p> }
+}
 
 @if (loading && !availability) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando cuentas…</div> }
 
@@ -340,12 +355,12 @@
   <div role="tabpanel" aria-labelledby="accounts-tab-alerts"><app-autodebit-alerts (pendingChange)="onAlertCount($event)" /></div>
 }
 
-@if (tab === 'products' && availability) {
-  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-products">
+@if (settingsMode && tab === 'products' && canManageProducts && availability) {
+  <section class="surface" role="tabpanel" id="accounts-panel-products" aria-labelledby="accounts-tab-products">
     <div class="surface-header">
       <div><h2>Productos de cuentas</h2><p>Cada cambio publica una versión nueva; las cuentas conservan la versión con la que se abrieron.</p></div>
       @if (canManageProducts && configurableTypes.length) {
-        <button type="button" class="button secondary small" (click)="newProduct()" data-testid="product-new"><lucide-icon [img]="icons.Plus" [size]="15" aria-hidden="true" /> Nuevo producto</button>
+        <button type="button" class="button primary" (click)="newProduct()" data-testid="product-new"><lucide-icon [img]="icons.Plus" [size]="15" aria-hidden="true" /> Nuevo producto</button>
       }
     </div>
     @if (products.length) {
@@ -369,7 +384,7 @@
             <div class="collection-actions">
               <button type="button" class="button ghost small" (click)="openInterestTerms(product)" data-testid="product-interest">Intereses</button>
               @if (canManageProducts && commercialAvailable) {
-                <button type="button" class="button secondary small" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
+                <button type="button" class="button small" [class.danger]="product.status==='ACTIVE'" [class.secondary]="product.status!=='ACTIVE'" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
               }
             </div>
           </article>
@@ -377,19 +392,30 @@
       </div>
     } @else {
       <app-empty-state [icon]="icons.Wallet" title="Sin productos configurados" compact
-        [message]="configurableTypes.length ? 'Configura un producto para empezar a abrir cuentas.' : 'Ningún tipo de producto está habilitado para esta empresa.'" />
+        [message]="configurableTypes.length ? 'Configura un producto para empezar a abrir cuentas.' : 'Habilita primero un tipo de cuenta en la sección de habilitación.'">
+        @if (!configurableTypes.length && canReviewEnablement) {
+          <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar y habilitar un tipo de cuenta</a>
+        }
+      </app-empty-state>
+    }
+    @if (products.length && !configurableTypes.length && canReviewEnablement) {
+      <div class="surface-body action-row">
+        <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar y habilitar un tipo de cuenta</a>
+      </div>
     }
   </section>
-  @if (interestProductId) {
-    <app-product-interest-terms [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
-  }
+
 }
 
-@if (tab === 'configuration' && availability) {
-  <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-configuration">
+@if (settingsMode && tab === 'configuration' && canReviewEnablement && availability) {
+  <section class="surface" role="tabpanel" id="accounts-panel-configuration" aria-labelledby="accounts-tab-configuration">
     <div class="surface-body"><app-account-enablement (changed)="load()" /></div>
+  </section>
+}
+@if (settingsMode && tab === 'names' && canManageTerms && availability) {
+  <section class="surface" role="tabpanel" id="accounts-panel-names" aria-labelledby="accounts-tab-names">
     <div class="surface-header terms-header"><div><h2>Personalización de nombres</h2><p>Adapta los nombres que aparecen en pantalla al lenguaje de tu institución. Esto no cambia permisos, operaciones ni documentos ya emitidos.</p></div></div>
-    <form class="form-grid terms-grid" (ngSubmit)="saveTerms()" data-testid="terminology-form">
+    <form class="form-grid terms-grid" appUnsavedChanges (ngSubmit)="saveTerms()" data-testid="terminology-form">
       @for (group of termGroups; track group.key) {
         <fieldset class="term-pair">
           <legend>{{ group.title }}</legend>
@@ -412,8 +438,10 @@
         <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !termsDirty">Guardar nombres</button></div>
       } @else { <p class="full field-help">Solo lectura. Para cambiar estos nombres se necesita el permiso de administración de la empresa.</p> }
     </form>
-    @if (canViewAutoDebit) { <app-autodebit-admin mode="settings" /> }
   </section>
+}
+@if (settingsMode && tab === 'autodebit' && canConfigureAutoDebit && availability) {
+  <section class="surface" role="tabpanel" id="accounts-panel-autodebit" aria-labelledby="accounts-tab-autodebit"><app-autodebit-admin mode="settings" /></section>
 }
 
 @if (opening.open && !creatingOpeningClient) {
@@ -564,7 +592,7 @@
             </label>
             <label class="option full"><input type="checkbox" name="loanAutodebitEnabled" [(ngModel)]="productForm.loanAutodebitEnabled" data-testid="product-loan-autodebit" /> Permitir débitos automáticos de cuotas con la autorización firmada del titular</label>
           }
-          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. El saldo mínimo, los topes de retiro y el umbral de doble control se aplican a depósitos y retiros; los intereses se guardan para fases futuras y no tienen efecto.</p>
+          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. El saldo mínimo, los topes de retiro y el umbral de doble control se aplican a depósitos y retiros; las condiciones de intereses se administran por separado y requieren su propia aprobación.</p>
           @if (productError) { <div class="form-error full" role="alert">{{ productError }}</div> }
         </div>
         <div class="modal-actions">
@@ -580,4 +608,8 @@
   <div role="tabpanel" aria-labelledby="accounts-tab-conflicts"><app-identity-conflicts /></div>
 }
 
-<app-account-operations />
+@if (!settingsMode) { <app-account-operations /> }
+
+  @if (interestProductId) {
+    <app-product-interest-terms [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
+  }

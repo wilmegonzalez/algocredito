@@ -1,5 +1,20 @@
 # AlgoCredito PostgreSQL
 
+## Admin separado: principal179 y administrativa1 (2026-10-29)
+
+El manifest raíz identifica el baseline principal179; en una instalación vacía se
+restaura directamente, sin poner en servicio el almacenamiento administrativo178.
+178/preflight/verify y archivo original permanecen inmutables.179 es una adaptación
+nueva en mantenimiento: copia verificada o tablas administrativas vacías antes de
+retirarlas, sin cambios a datos financieros. Desarrollo persistente178 NO actualizado.
+
+`admin/manifest.json` y `admin/001_*` pertenecen exclusivamente a `algocredito_admin`;
+ledger independiente `admin_schema_migrations`, UUID propio por instalación, sin FK ni
+tablas financieras. Se instalan mediante `deployment/admin/scripts/migrate-admin.sh`,
+nunca mediante el migrador principal. Tres roles runtime/puente distintos, dos dueños
+separados y CONNECT a PUBLIC retirado en ambas bases.
+[Provisión, permisos, transición178, respaldo y rollback](../docs/ADMIN_PANEL.md).
+
 ## Onboarding Cloud154 (local, 2026-10-15)
 
 Upgrade154 añade únicamente `organizations.onboarding_state jsonb` nullable con

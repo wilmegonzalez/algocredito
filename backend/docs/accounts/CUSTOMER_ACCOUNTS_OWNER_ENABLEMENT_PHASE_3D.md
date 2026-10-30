@@ -1,5 +1,15 @@
 # Habilitación institucional de tipos de cuenta — Fase3D
 
+> Operadora única177: la declaración utiliza la identidad financiera fijada,
+> separada del suscriptor. Representación vigente y revisada con alcance global,
+> perfil fiscal coincidente y tratamiento soportado preceden a la habilitación;
+> aprobar una vinculación no habilita cuentas. El bloqueo general de emisor176 se
+> sustituye solo para escenarios seguros. Ver [contrato vigente](SINGLE_FINANCIAL_OPERATOR.md).
+
+> Posteriormente se autorizó y completó el upgrade local. El estado vigente de
+> API/base está en PROJECT_STATE y en el [informe de aplicación local](../../../deployment/reports/local-schema175-applied-2026-10-25.md).
+> El cierre de certificación aislada inferior conserva su corte previo al upgrade.
+
 Documento propietario de implementación, autorización y cierre. Estado vigente y
 resultados finales: `docs/PROJECT_STATE.md`; evidencia: informe enlazado al cierre.
 El desarrollo es local. No hay autorización para migrar una base persistente,
@@ -20,7 +30,8 @@ AlgoCrédito. No concede permisos financieros a los empleados ni modifica el pla
 
 ## Flujo OWNER implementado
 
-En Cuentas → Configuración → Habilitación de tipos de cuenta:
+En Configuración → Configuración de cuentas → Habilitación de tipos de cuenta
+(reorganización UX posterior; marcadores anteriores compatibles):
 
 1. Consultar tipos disponibles, estado y motivo de bloqueo.
 2. Revisar razón social/RNC de la empresa ya existente; no crear otro tenant.

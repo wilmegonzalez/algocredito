@@ -42,7 +42,7 @@ async function accountHead(client: PoolClient, tenantId: string, accountId: stri
       nullif(btrim(concat_ws(' ', c.first_name, c.last_name)), '') AS "holderName",
       c.document_type AS "documentType", c.document_number AS "documentNumber"
     FROM customer_accounts a
-    JOIN organizations o ON o.id = a.tenant_id
+    JOIN financial_organizations_177 o ON o.id = a.tenant_id
     JOIN account_products p ON p.tenant_id = a.tenant_id AND p.id = a.product_id
     JOIN account_product_versions v ON v.tenant_id = a.tenant_id AND v.id = a.product_version_id
     LEFT JOIN branches b ON b.tenant_id = a.tenant_id AND b.id = a.branch_id
@@ -88,7 +88,7 @@ const periodCte = `WITH opening AS (SELECT customer_account_ledger_balance_162($
       row_number() OVER (ORDER BY m.operational_date, m.sequence)::text AS position
     FROM customer_account_movements m
     JOIN account_movement_types t ON t.code = m.movement_type
-    JOIN organizations o ON o.id = m.tenant_id
+    JOIN financial_organizations_177 o ON o.id = m.tenant_id
     LEFT JOIN customer_account_movements original ON original.tenant_id = m.tenant_id AND original.id = m.reversal_of
     LEFT JOIN customer_account_movements reversal ON reversal.tenant_id = m.tenant_id AND reversal.reversal_of = m.id
     WHERE m.tenant_id = $1 AND m.account_id = $2 AND m.operational_date BETWEEN $3::date AND $4::date)`;
@@ -267,7 +267,7 @@ async function issue(client: PoolClient, input: { tenantId: string; actorId: str
       to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "issuedAt",
       to_char(CURRENT_TIMESTAMP AT TIME ZONE o.timezone, 'YYYY-MM-DD HH24:MI') AS "issuedAtLocal",
       (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date::text AS "issueDate"
-    FROM organizations o WHERE o.id = $1`, [input.tenantId])).rows[0]!;
+    FROM financial_organizations_177 o WHERE o.id = $1`, [input.tenantId])).rows[0]!;
   const statementNumber = await allocateCommercialNumber(client, input.tenantId, 'ACCOUNT_STMT', ctx.issueDate);
   const id = (await client.query<{ id: string }>('SELECT gen_random_uuid()::text AS id')).rows[0]!.id;
   const movements: StatementMovement[] = rows.rows.map(row => {

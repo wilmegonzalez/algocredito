@@ -98,7 +98,7 @@ async function readAccount(client: PoolClient, tenantId: string, accountId: stri
 
 async function companyToday(client: PoolClient, tenantId: string) {
   const result = await client.query<{ today: string }>(
-    'SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date::text AS today FROM organizations WHERE id=$1', [tenantId]);
+    'SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date::text AS today FROM financial_organizations_177 WHERE id=$1', [tenantId]);
   return result.rows[0]!.today;
 }
 
@@ -178,7 +178,7 @@ async function dailyUsage(client: PoolClient, tenantId: string, accountId: strin
     `SELECT coalesce(sum(t.amount) FILTER (WHERE t.status='EXECUTED' AND t.operational_date = d.today), 0)::numeric(20,2)::text AS executed,
             coalesce(sum(t.amount) FILTER (WHERE t.status IN ('PENDING','APPROVED')
               AND t.expires_at > CURRENT_TIMESTAMP), 0)::numeric(20,2)::text AS committed
-       FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date AS today FROM organizations o WHERE o.id=$1) d
+       FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date AS today FROM financial_organizations_177 o WHERE o.id=$1) d
        LEFT JOIN customer_account_transfers t ON t.tenant_id=$1 AND t.origin_account_id=$2
       GROUP BY d.today`, [tenantId, accountId]);
   return result.rows[0] ?? { executed: '0.00', committed: '0.00' };
@@ -338,7 +338,7 @@ async function voucherSnapshot(client: PoolClient, input: {
         du.name AS approved_by, to_char(t.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS approved_at,
         customer_account_ledger_balance_162($1, $5)::text AS origin_after,
         customer_account_ledger_balance_162($1, $6)::text AS destination_after
-      FROM organizations o JOIN customer_account_transfers t ON t.tenant_id=o.id AND t.id=$4
+      FROM financial_organizations_177 o JOIN customer_account_transfers t ON t.tenant_id=o.id AND t.id=$4
       LEFT JOIN users ru ON ru.id=t.requested_by LEFT JOIN users du ON du.id=t.decided_by
      WHERE o.id=$1`, [input.tenantId, input.actorId, input.journalEntryId, input.transferId, input.origin.id, input.destination.id]);
   const row = context.rows[0]!;
@@ -530,7 +530,7 @@ async function requestApproval(client: PoolClient, auth: ReturnType<typeof authO
   // La aprobación vale para el día operativo de la empresa, como máximo 8 horas.
   const expiry = await client.query<{ expires_at: string }>(`SELECT to_char(least(CURRENT_TIMESTAMP + interval '8 hours',
         ((CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date + 1)::timestamp AT TIME ZONE o.timezone) AT TIME ZONE 'UTC',
-        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM organizations o WHERE o.id=$1`, [auth.tenantId]);
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM financial_organizations_177 o WHERE o.id=$1`, [auth.tenantId]);
   const expiresAt = expiry.rows[0]!.expires_at;
   const hold = await reserveFunds(client, {
     tenantId: auth.tenantId, accountId: origin.id, amount: data.amount, currency: origin.currency, actorId: auth.userId,
@@ -904,7 +904,7 @@ export async function requestTransferReversal(req: Request) {
     const reversalId = randomUUID();
     const expiry = await client.query<{ expires_at: string }>(`SELECT to_char(least(CURRENT_TIMESTAMP + interval '8 hours',
           ((CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date + 1)::timestamp AT TIME ZONE o.timezone) AT TIME ZONE 'UTC',
-          'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM organizations o WHERE o.id=$1`, [auth.tenantId]);
+          'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM financial_organizations_177 o WHERE o.id=$1`, [auth.tenantId]);
     const expiresAt = expiry.rows[0]!.expires_at;
     const holdId = reviewReason ? null : (await reserveFunds(client, {
       tenantId: auth.tenantId, accountId: destination.id, amount: transfer.amount, currency: transfer.currency, actorId: auth.userId,

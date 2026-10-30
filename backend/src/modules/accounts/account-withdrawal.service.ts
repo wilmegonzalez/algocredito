@@ -121,7 +121,7 @@ async function dailyUsage(client: PoolClient, tenantId: string, accountId: strin
     `SELECT coalesce(sum(w.amount) FILTER (WHERE w.status='EXECUTED' AND w.operational_date = d.today), 0)::numeric(20,2)::text AS executed,
             coalesce(sum(w.amount) FILTER (WHERE w.status IN ('PENDING_APPROVAL','APPROVED')
               AND w.expires_at > CURRENT_TIMESTAMP), 0)::numeric(20,2)::text AS committed, d.today::text AS today
-       FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date AS today FROM organizations o WHERE o.id=$1) d
+       FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date AS today FROM financial_organizations_177 o WHERE o.id=$1) d
        LEFT JOIN customer_account_withdrawals w ON w.tenant_id=$1 AND w.account_id=$2
       GROUP BY d.today`, [tenantId, accountId]);
   return result.rows[0] ?? { executed: '0.00', committed: '0.00', today: '' };
@@ -259,7 +259,7 @@ async function voucherSnapshot(client: PoolClient, input: {
         w.requires_approval, ru.name AS requested_by,
         to_char(w.requested_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS requested_at,
         du.name AS approved_by, to_char(w.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS approved_at
-      FROM organizations o JOIN clients c ON c.tenant_id=o.id AND c.id=$5
+      FROM financial_organizations_177 o JOIN clients c ON c.tenant_id=o.id AND c.id=$5
       JOIN customer_account_withdrawals w ON w.tenant_id=o.id AND w.id=$8
       LEFT JOIN users ru ON ru.id=w.requested_by LEFT JOIN users du ON du.id=w.decided_by
      WHERE o.id=$1`,
@@ -446,7 +446,7 @@ async function requestApproval(client: PoolClient, auth: ReturnType<typeof authO
   // La aprobación vale para el día operativo de la empresa, como máximo 8 horas.
   const expiry = await client.query<{ expires_at: string }>(`SELECT to_char(least(CURRENT_TIMESTAMP + interval '8 hours',
         ((CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date + 1)::timestamp AT TIME ZONE o.timezone) AT TIME ZONE 'UTC',
-        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM organizations o WHERE o.id=$1`, [auth.tenantId]);
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expires_at FROM financial_organizations_177 o WHERE o.id=$1`, [auth.tenantId]);
   const expiresAt = expiry.rows[0]!.expires_at;
   const hold = await reserveFunds(client, {
     tenantId: auth.tenantId, accountId: account.id, amount: data.amount, currency: account.currency, actorId: auth.userId,

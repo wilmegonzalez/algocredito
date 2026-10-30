@@ -27,7 +27,7 @@ import { SubscriptionStoreError } from './subscription-store.types.js';
 import { AlgoBackEntitlementService } from './algoback/algoback-catalog.service.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 
-const idempotencyKeySchema = z.string().uuid();
+const idempotencyKeySchema = z.string().guid('Invalid uuid');
 
 function requireSaas(): void {
   if (!config.DEPLOYMENT.subscriptionsEnabled) {

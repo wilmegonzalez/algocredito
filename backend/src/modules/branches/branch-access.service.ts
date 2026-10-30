@@ -11,7 +11,7 @@ import type {
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
 import * as repository from './branches.repository.js';
 
-const branchIdSchema = z.string().uuid();
+const branchIdSchema = z.string().guid('Invalid uuid');
 
 export function canViewAllBranches(auth: SessionUser): boolean {
   return auth.role === 'OWNER' || hasPermission(auth, 'branches.view-all');

@@ -29,11 +29,15 @@ import { apiErrorPresentation, presentationForMessage, type ApiErrorPresentation
               @for (item of error.items; track item) { <li>{{ item }}</li> }
             </ul>
           }
-          @if (error.permissions.length && canSeePermissions) {
-            <small class="api-error-permission">Permiso requerido: {{ error.permissions.join(' o ') }}</small>
-          }
-          @if (error.reference) {
-            <small class="api-error-reference">Referencia: {{ error.reference }}</small>
+          @if (error.code || error.reference || (error.permissions.length && canSeePermissions)) {
+            <details class="api-error-diagnostics">
+              <summary>Detalles para soporte</summary>
+              @if (error.code) { <small>Código: {{ error.code }}</small> }
+              @if (error.reference) { <small>Referencia: {{ error.reference }}</small> }
+              @if (error.permissions.length && canSeePermissions) {
+                <small>Permiso requerido: {{ error.permissions.join(' o ') }}</small>
+              }
+            </details>
           }
         </div>
         @if (error.action) {
@@ -47,16 +51,18 @@ import { apiErrorPresentation, presentationForMessage, type ApiErrorPresentation
     .api-error {
       display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px;
       border: 1px solid var(--border-danger-border); border-left: 4px solid var(--bg-danger-muted); border-radius: 10px;
-      background: var(--bg-danger-subtle); color: var(--text-danger-muted); font-size: 12px; line-height: 1.45;
+      background: var(--bg-danger-subtle); color: var(--text-danger-muted); font-size: .8125rem; line-height: 1.5;
     }
     .api-error lucide-icon { flex: 0 0 auto; margin-top: 1px; }
     .api-error-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
     .api-error-body strong { font-size: 13px; }
-    .api-error-body p { margin: 0; }
+    .api-error-body p { margin: 0; overflow-wrap: anywhere; }
     .api-error-body ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
-    .api-error-permission { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-neutral-muted); }
-    .api-error-reference { color: var(--text-neutral-muted); }
-    .api-error .button { flex: 0 0 auto; align-self: center; }
+    .api-error-diagnostics { margin-top: 4px; color: var(--text-neutral-muted); }
+    .api-error-diagnostics summary { cursor: pointer; font-size: .75rem; }
+    .api-error-diagnostics small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+    .api-error-diagnostics summary:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 3px; }
+    .api-error .button { flex: 0 1 auto; align-self: center; }
     @media (max-width: 520px) {
       .api-error { flex-wrap: wrap; }
       .api-error .button { width: 100%; }

@@ -9,3 +9,4 @@ var/
 *.pem
 *.p12
 .DS_Store
+!.env.admin.example

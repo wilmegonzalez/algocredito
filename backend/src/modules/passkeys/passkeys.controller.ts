@@ -68,10 +68,10 @@ export const postStepUpVerify = handler(async (req,res) => {
 });
 
 export const patchPasskey = handler(async (req,res) => {
-  await service.renamePasskey(authOf(req), z.string().uuid().parse(req.params.id), schemas.renameSchema.parse(req.body).name);
+  await service.renamePasskey(authOf(req), z.string().guid('Invalid uuid').parse(req.params.id), schemas.renameSchema.parse(req.body).name);
   res.json({ renamed: true });
 });
 
 export const deletePasskey = handler(async (req,res) => {
-  await service.revokePasskey(authOf(req), z.string().uuid().parse(req.params.id)); res.json({ revoked: true, signInRequired: true });
+  await service.revokePasskey(authOf(req), z.string().guid('Invalid uuid').parse(req.params.id)); res.json({ revoked: true, signInRequired: true });
 });

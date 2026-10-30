@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {readStoredFile} from '../../shared/secure-file-storage.js';
+import {financialOperatorOverview} from '../../core/policies/financial-operator.js';
 import type { PoolClient } from 'pg';
 import { refreshSubscriptionAccess } from '../subscriptions/subscription-policy.service.js';
 import { AlgoBackEntitlementError } from '../subscriptions/algoback/algoback-catalog.service.js';
@@ -613,6 +616,94 @@ async function accountAuthorizations(client: PoolClient, tenantId: string) {
       created_at AS "createdAt"
     FROM account_regulatory_authorizations WHERE tenant_id=$1 ORDER BY regulatory_class, sequence`, [tenantId]);
   return { tenantId, items: signed.rows, legacyUnsigned: legacy.rows.map(row => ({ ...row, trusted: false })) };
+}
+
+async function institutionLinks(client: PoolClient, tenantId: string) {
+  const links = await client.query(`SELECT id, legal_name AS "legalName", tax_id AS "taxId", representative_role AS "representativeRole",
+      status, version, representation_valid_until::text AS "representationValidUntil",document_snapshot AS "documents", requested_by AS "requestedBy", requested_by_name AS "requestedByName",
+      requested_at AS "requestedAt", reviewed_by_platform AS "reviewedBy", reviewed_at AS "reviewedAt", review_reason AS "reviewReason",
+      ended_at AS "endedAt", end_reason AS "endReason", terms_version AS "termsVersion", terms_text AS "termsText"
+    FROM account_institution_links WHERE tenant_id=$1 ORDER BY requested_at DESC`, [tenantId]);
+  const company = (await client.query(`SELECT legal_name AS "legalName", tax_id AS "taxId", entity_type AS "entityType"
+    FROM organizations WHERE id=$1`, [tenantId])).rows[0] ?? null;
+  return { tenantId, subscriber: company,financialOperator:await financialOperatorOverview(client,tenantId,true), items: links.rows };
+}
+
+/** Vinculaciones de institución operadora de una empresa, con su evidencia, para la revisión de plataforma. */
+export async function getInstitutionLinks(tenantId: string) {
+  return repository.withTenant(tenantId, client => institutionLinks(client, tenantId));
+}
+
+/** Documento de representación de una vinculación; la plataforma lo revisa antes de decidir. */
+export async function getInstitutionLinkDocument(tenantId: string, documentId: string) {
+  return repository.withTenant(tenantId, async client => {
+    const row = (await client.query(`SELECT f.storage_key AS "storageKey", f.mime_type AS "mimeType", d.sha256
+      FROM account_enablement_documents d JOIN stored_files f ON f.id=d.file_id AND f.tenant_id=d.tenant_id
+      WHERE d.tenant_id=$1 AND d.id=$2
+        AND EXISTS (SELECT 1 FROM account_institution_links l WHERE l.tenant_id=d.tenant_id AND d.id=ANY(l.document_ids))`,
+      [tenantId, documentId])).rows[0];
+    if (!row) throw new InternalPlatformError(404, 'DOCUMENT_NOT_FOUND', 'Documento no encontrado.');
+    return row as { storageKey: string; mimeType: string; sha256: string };
+  });
+}
+
+/**
+ * Decisión de plataforma sobre una vinculación (176): aprobar o rechazar una solicitud en
+ * revisión, o revocar una aprobada. Revisa una persona de la plataforma identificada, que la
+ * base exige distinta de quien la solicitó y ajena a la empresa. Aprobar no habilita ningún
+ * tipo de cuenta: solo reconoce a la institución operadora.
+ */
+export function decideInstitutionLink(input: MutationInput & { linkId: string; data: import('./internal-platform.schemas.js').InstitutionLinkDecisionInput }) {
+  const action = { APPROVE: 'PLATFORM_ACCOUNT_INSTITUTION_LINK_APPROVED', REJECT: 'PLATFORM_ACCOUNT_INSTITUTION_LINK_REJECTED',
+    REVOKE: 'PLATFORM_ACCOUNT_INSTITUTION_LINK_REVOKED' }[input.data.decision];
+  return mutateTenant(input, 'ACCOUNT_INSTITUTION_LINK_DECISION', action, async (client, context) => {
+    if (!context.actorId) {
+      throw new InternalPlatformError(400, 'INTERNAL_ACTOR_REQUIRED', 'La revisión exige identificar a la persona de la plataforma.');
+    }
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('account-institution:'||$1::text,176))", [input.tenantId]);
+    const link = (await client.query('SELECT status, version FROM account_institution_links WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
+      [input.tenantId, input.linkId])).rows[0];
+    if (!link) throw new InternalPlatformError(404, 'ACCOUNT_INSTITUTION_LINK_NOT_FOUND', 'Vinculación no encontrada.');
+    if (link.version !== input.data.expectedVersion) {
+      throw new InternalPlatformError(409, 'ACCOUNT_INSTITUTION_LINK_STALE', 'La vinculación cambió. Vuelve a consultarla.');
+    }
+    const expected = input.data.decision === 'REVOKE' ? 'APPROVED' : 'PENDING_REVIEW';
+    if (link.status !== expected) {
+      throw new InternalPlatformError(409, 'ACCOUNT_INSTITUTION_LINK_TRANSITION_INVALID', 'La vinculación no admite esta decisión.');
+    }
+    if(input.data.decision==='APPROVE'){
+      const documents=(await client.query(`SELECT d.sha256,f.storage_key FROM account_institution_links l
+        JOIN account_enablement_documents d ON d.tenant_id=l.tenant_id AND d.id=ANY(l.document_ids)
+        JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id AND f.sha256=d.sha256
+        WHERE l.tenant_id=$1 AND l.id=$2`,[input.tenantId,input.linkId])).rows;
+      if(!documents.length)throw new InternalPlatformError(409,'DOCUMENT_INTEGRITY_FAILED','La representación necesita evidencia íntegra antes de aprobarse.');
+      for(const file of documents){
+        let bytes:Buffer;
+        try{bytes=await readStoredFile(file.storage_key);}catch{throw new InternalPlatformError(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo leer el respaldo privado de la representación.');}
+        if(createHash('sha256').update(bytes).digest('hex')!==file.sha256)
+          throw new InternalPlatformError(409,'DOCUMENT_INTEGRITY_FAILED','No se pudo confirmar la integridad del respaldo de representación.');
+      }
+    }
+    try {
+      if (input.data.decision === 'REVOKE') {
+        await client.query(`UPDATE account_institution_links SET status='REVOKED', ended_by_platform=$3, end_reason=$4, version=version+1
+          WHERE tenant_id=$1 AND id=$2`, [input.tenantId, input.linkId, context.actorId, input.data.reason]);
+      } else {
+        await client.query(`UPDATE account_institution_links SET status=$3, reviewed_by_platform=$4, review_reason=$5, version=version+1
+          WHERE tenant_id=$1 AND id=$2`, [input.tenantId, input.linkId, input.data.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+          context.actorId, input.data.reason]);
+      }
+    } catch (error) {
+      const message = (error as { message?: string }).message ?? '';
+      if (message === 'ACCOUNT_INSTITUTION_SELF_REVIEW') {
+        throw new InternalPlatformError(409, message, 'Quien solicitó la vinculación, o un miembro de la empresa, no puede revisarla.');
+      }
+      if (message.startsWith('FINANCIAL_OPERATOR_')) throw new InternalPlatformError(409,message,'La institución no puede sustituir a la operadora fijada o su representación no está vigente.');
+      if (message.startsWith('ACCOUNT_INSTITUTION_')) throw new InternalPlatformError(422, message, 'La vinculación no admite esta decisión.');
+      throw error;
+    }
+    return institutionLinks(client, input.tenantId);
+  });
 }
 
 export async function getAccountAuthorizations(tenantId: string) {

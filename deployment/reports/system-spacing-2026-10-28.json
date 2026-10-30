@@ -1,0 +1,91 @@
+{
+  "date": "2026-10-28",
+  "scope": "System-wide Angular spacing review; presentation changes only",
+  "inventory": {
+    "externalTemplates": 148,
+    "inlineTemplates": 31,
+    "styles": 126,
+    "parseErrors": []
+  },
+  "candidate_groups_reviewed": 85,
+  "inventory_file": "artifacts/visual-consistency-2026-10-28/system/inventory.json",
+  "coverage": [
+    {
+      "browser": "chromium",
+      "viewport": "desktop",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    },
+    {
+      "browser": "chromium",
+      "viewport": "mobile",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    },
+    {
+      "browser": "webkit",
+      "viewport": "desktop",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    },
+    {
+      "browser": "webkit",
+      "viewport": "tablet",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    },
+    {
+      "browser": "webkit",
+      "viewport": "mobile",
+      "routes": 38,
+      "themes": 2,
+      "edge_or_overflow_findings": 0
+    }
+  ],
+  "results": {
+    "verify_full": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/system/verify_full.log",
+      "sha256": "bb057a85538a0bd401f2088198bfe12b27775e8a2fbf2223800c187e7bce583e"
+    },
+    "chromium": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/system/chromium.log",
+      "sha256": "8fc4df4198a5f6ab550444d26ff814e061b1810e6228f6246f17a8b7240f740e"
+    },
+    "webkit": {
+      "status": "PASS",
+      "log": "artifacts/visual-consistency-2026-10-28/system/webkit.log",
+      "sha256": "1fcaace589c44fb82c64bd9c41e3dea7098c1dbb062c4b7fd58d22b335cbfefd"
+    }
+  },
+  "fixes": [
+    "Document templates load-error padding and retry separation",
+    "Report load-error card padding and gap",
+    "Portfolio weighted-rate error gap",
+    "Accounting close toolbar inner spacing",
+    "Account operations legacy button classes migrated to existing shared variants"
+  ],
+  "preserved": [
+    "Existing empty-state and collection-action spacing fixes",
+    "All event handlers, permissions, financial/legal conditions and reauthentication",
+    "No Billing/AlgoBack edits, persistent PostgreSQL, migration, version, commit/push/tag/deploy"
+  ],
+  "limits": [
+    "All source templates inventoried; runtime coverage is the 38 menu routes for a synthetic owner plus a forced template-load error. Does not certify every possible role, record/detail, dialog or external service.",
+    "Billing route excluded; no production accessed.",
+    "Portfolio preview POST is SELECT-only per service/repository inspection; no business mutations performed.",
+    "Initial driver fixes: flat menu groups need no toggle; native closed-details controls require effective visibility rather than layout rectangles."
+  ]
+}

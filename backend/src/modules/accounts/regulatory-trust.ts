@@ -1,3 +1,4 @@
+import {dateTimeText} from '../../shared/zod-compat.js';
 import { readFileSync, statSync } from 'node:fs';
 import { z } from 'zod';
 
@@ -23,15 +24,15 @@ const keySchema = z.object({
   algorithm: z.literal('Ed25519'),
   /** SubjectPublicKeyInfo DER en base64. */
   publicKey: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).min(40).max(200),
-  notBefore: z.string().datetime({ offset: true }),
-  notAfter: z.string().datetime({ offset: true }),
+  notBefore: dateTimeText({ offset: true }),
+  notAfter: dateTimeText({ offset: true }),
   status: z.enum(['ACTIVE', 'RETIRED', 'REVOKED'])
 }).strict();
 
 export const trustStoreSchema = z.object({
   version: z.literal(1),
   keys: z.array(keySchema).max(32),
-  revokedAuthorizations: z.array(z.string().uuid()).max(10_000)
+  revokedAuthorizations: z.array(z.string().guid('Invalid uuid')).max(10_000)
 }).strict().superRefine((store, context) => {
   const ids = new Set<string>();
   for (const key of store.keys) {

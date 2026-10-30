@@ -1,3 +1,4 @@
+import { platformMailMode } from './shared/platform-mail.js';
 import { startAccountOperationsWorker } from './modules/accounts/account-operation-worker.service.js';
 import { startOperationalSnapshot } from './operations/accounts-operational-snapshot.js';
 import { requestWorkerShutdown, startWorkerLoop } from './shared/worker-lifecycle.js';
@@ -20,6 +21,14 @@ import { startPortfolioRatesWorker } from './modules/portfolio-rates/portfolio-r
 import { startJobWorker } from './modules/operations/job-worker.service.js';
 import { startAlertMonitor } from './modules/operations/alert-monitor.service.js';
 
+// La marca del proceso administrativo nunca vale para el API público (relaja exigencias de
+// despliegue que solo no aplican al panel, que no factura).
+if (process.env.APP_PROCESS_ROLE) {
+  console.error('APP_PROCESS_ROLE no se admite en el API público.');
+  process.exit(1);
+}
+
+platformMailMode(); // Rechazar correo simulado en producción antes de escuchar.
 const app = createApp();
 
 try {

@@ -1,3 +1,4 @@
+import type {FinancialOperatorView} from '../../../shared/models/financial-operator.models';
 import type { BranchSummary } from '../../../shared/models/branch-context.models';
 import type { OrganizationPolicies } from '../../../shared/models/organization-policy.models';
 
@@ -51,12 +52,13 @@ export interface BranchMetric {
 }
 
 export interface CompanySettings extends OrganizationPolicies {
+  financialOperator?:FinancialOperatorView;
   id: string;
   name: string;
   legalName?: string;
   /** RNC para persona jurídica, cédula para persona física. */
   /**
-   * Naturaleza de quien opera: PERSON (prestamista particular) o COMPANY
+   * Naturaleza del titular de la suscripción: PERSON (prestamista particular) o COMPANY
    * (empresa u organización). Decide cómo se nombra la identificación fiscal;
    * nunca la vuelve obligatoria.
    */

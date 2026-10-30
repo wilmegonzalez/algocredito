@@ -24,7 +24,7 @@ import --file FILE --operator TEXT --execute
 Las órdenes con base usan REGULATORY_DATABASE_URL (rol regulatorio, nunca el runtime).
 Cada archivo de salida debe ser nuevo.`;
 
-const uuid = z.string().uuid();
+const uuid = z.string().guid('Invalid uuid');
 const regulatoryClass = z.enum(['DEPOSIT_TAKING', 'CUSTOMER_BALANCE']);
 const operator = z.string().trim().min(2).max(80).regex(/^[\p{L}\p{N} ._@-]+$/u);
 

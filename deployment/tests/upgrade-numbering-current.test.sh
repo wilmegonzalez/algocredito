@@ -83,6 +83,14 @@ INSERT INTO commercial_numbering_formats(tenant_id,module,template,reset,revisio
  VALUES('$TENANT','RECEIPTS','R-{SEQ:6}','NONE',1,'$TENANT',50,'ALL','$TENANT');
 COMMIT;
 SQL
+# La repetición del SQL histórico se hace en una copia: desde174 los upgrades se protegen
+# por versión y repetir SQL161/164 sin protección devuelve funciones que 174/176
+# redefinen a su forma anterior, sin forma de restaurarlas repitiendo 174/176. Así la
+# copia comprueba la repetición hasta173 (verify173) y la base principal conserva el
+# esquema que el migrador verifica al final (verify del destino).
+psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE DATABASE numbering_replay TEMPLATE numbering_test OWNER numbering_migrator'
+psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'GRANT CONNECT ON DATABASE numbering_replay TO numbering_runtime'
+MAIN_URL="$URL";URL="postgresql://numbering_migrator@127.0.0.1:$PORT/numbering_replay"
 run -f "$ROOT/database/algocredito_upgrade_156_commercial_sequence_start.sql" >/dev/null
 run -f "$ROOT/database/algocredito_verify_156_commercial_sequence_start.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_157_contract_numbering.sql" >/dev/null
@@ -114,7 +122,7 @@ run -f "$ROOT/database/algocredito_upgrade_171_customer_accounts_autodebit.sql" 
 run -f "$ROOT/database/algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_173_customer_accounts_savings_interest.sql" >/dev/null
 run -f "$ROOT/database/algocredito_verify_173_customer_accounts_savings_interest.sql" >/dev/null
-psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_test" -Xq -v ON_ERROR_STOP=1 <<SQL
+psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_replay" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT set_config('app.tenant_id','$TENANT',true);
 DO \$\$ BEGIN
@@ -129,5 +137,6 @@ SELECT set_config('app.tenant_id','22222222-2222-4222-8222-222222222156',true);
 DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM commercial_numbering_formats) OR EXISTS(SELECT 1 FROM branches) THEN RAISE EXCEPTION 'Tenant isolation failed';END IF;END \$\$;
 ROLLBACK;
 SQL
+URL="$MAIN_URL"
 migrate target
 echo "PASS: historical ledger$SOURCE_VERSION -> $latest, data preserved, nonowner runtime/RLS, SQL156/157/158/159/160/161/162/163/164 repeat and no-change upgrade."

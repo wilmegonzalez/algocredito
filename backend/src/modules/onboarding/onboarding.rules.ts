@@ -1,19 +1,21 @@
+import {dateTimeText} from '../../shared/zod-compat.js';
 import { z } from 'zod';
 export const steps = ['WELCOME', 'COMPANY', 'BRANCHES', 'TEAM', 'SETTINGS', 'SUMMARY'] as const;
 export type OnboardingStep = typeof steps[number];
 const stepSchema = z.enum(steps);
 export const progressSchema = z.object({
-  version: z.literal(1), revision: z.number().int().min(0).max(1000000000), step: stepSchema,
+  version: z.literal(1), revision: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(1000000000), step: stepSchema,
   reviewed: z.array(stepSchema).max(6), skipped: z.array(z.enum(['TEAM', 'SETTINGS'])).max(2),
-  completedAt: z.string().datetime().nullable()
+  completedAt: dateTimeText().nullable()
 }).strict();
 export type OnboardingProgress = z.infer<typeof progressSchema>;
 export const commandSchema = z.object({
   action: z.enum(['START', 'GO', 'NEXT', 'SKIP', 'COMPLETE']),
-  step: stepSchema.optional(), revision: z.number().int().min(0).max(1000000000)
+  step: stepSchema.optional(), revision: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(1000000000)
 }).strict();
 export type OnboardingCommand = z.infer<typeof commandSchema>;
 export interface OnboardingFacts {
+  operatorSetupReady?: boolean;
   name: string;
   legalName: string | null;
   contactEmail: string | null;
@@ -30,7 +32,7 @@ export const initialProgress = (): OnboardingProgress => ({ version: 1, revision
 const present = (value: string | null) => Boolean(value?.trim());
 export function requirements(facts: OnboardingFacts) {
   return {
-    company: present(facts.name) && present(facts.legalName) && present(facts.address) && present(facts.contactEmail) && present(facts.contactPhone),
+    company: facts.operatorSetupReady!==false && present(facts.name) && present(facts.legalName) && present(facts.address) && present(facts.contactEmail) && present(facts.contactPhone),
     branches: present(facts.mainBranchName), team: facts.activeOwners > 0 && facts.activeMembers > 0 && facts.roles > 0
   };
 }
@@ -55,6 +57,8 @@ export function advanceProgress(state: OnboardingProgress, command: OnboardingCo
     return result;
   }
   const ready = requirements(facts);
+  if(facts.operatorSetupReady===false&&(command.action==='COMPLETE'||command.action==='NEXT'&&command.step==='COMPANY'))
+    reject('ONBOARDING_OPERATOR_SETUP_REQUIRED','Revisa la institución operadora y los requisitos pendientes antes de continuar. No necesitas habilitar ahorro para utilizar préstamos.');
   if(command.action === 'COMPLETE') {
     if(!['WELCOME', 'COMPANY', 'BRANCHES'].every(step => state.reviewed.includes(step as OnboardingStep))
       || !ready.company || !ready.branches || !ready.team)

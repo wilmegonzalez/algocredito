@@ -3,7 +3,7 @@ import { PasskeysApiService } from '../data-access/passkeys-api.service';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, Injector } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
 import {
   LucideArrowRight as ArrowRight, LucideCheck as Check, LucideEye as Eye,
@@ -35,7 +35,7 @@ import {
 @Component({
   standalone: true,
   imports: [
-    CommonModule, FormsModule, IconComponent, ConfirmationOutletComponent, InputMaskDirective
+    CommonModule, FormsModule, IconComponent, ConfirmationOutletComponent, InputMaskDirective, RouterLink
   ],
   templateUrl: './auth.page.html',
   styleUrl: './auth.page.scss'

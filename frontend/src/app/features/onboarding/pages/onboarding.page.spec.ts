@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError, Subject } from 'rxjs';
+import { map, of, throwError, Subject } from 'rxjs';
+import { AccountsApi } from '../../accounts/accounts-api.service';
+import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
+import { ReadinessApiService } from '../../readiness/data-access/readiness-api.service';
 import { OnboardingPage } from './onboarding.page';
 import { OnboardingApiService } from '../data-access/onboarding-api.service';
 import { SessionService } from '../../../core/session.service';
@@ -15,8 +18,16 @@ describe('OnboardingPage', () => {
     api = jasmine.createSpyObj<OnboardingApiService>('OnboardingApi', ['status', 'update']);
     api.status.and.returnValue(of(initial()));
     TestBed.configureTestingModule({
-      imports: [OnboardingPage], providers: [provideRouter([]), { provide: OnboardingApiService, useValue: api },
-      { provide: SessionService, useValue: { session: () => ({ subscription: { entitlements: { limits: { branches: 1 } } } }), hasPermission: () => true } }]
+      imports: [OnboardingPage], providers: [provideRouter([]),
+      { provide: AccountsApi, useValue: { availability: () => of({ commercial: { available: false } }) } },
+      { provide: OrganizationApiService, useValue: { organizationSettings: () => of({ entityType: 'PERSON', identityLocked: true }) } },
+      { provide: ReadinessApiService, useValue: { setupStatus: () => of({ cashModuleEnabled: false, items: [
+        { key: 'loans.products', group: 'Préstamos', label: 'Productos', detail: 'Condiciones', severity: 'REQUIRED', status: 'PENDING', action: '/productos-prestamo' },
+        { key: 'branch.main', group: 'Sucursales', label: 'Principal', severity: 'REQUIRED', status: 'OK' },
+        { key: 'cash.registers', group: 'Caja', label: 'Caja', severity: 'REQUIRED', status: 'NOT_APPLICABLE', action: '/caja' },
+        { key: 'company.taxId', group: 'Empresa', label: 'Documento', severity: 'RECOMMENDED', status: 'PENDING' }
+      ] }) } }, { provide: OnboardingApiService, useValue: api },
+      { provide: SessionService, useValue: { session: () => ({ subscription: { entitlements: { limits: { branches: 1 } } } }), moduleExcludedByPlan: () => false, hasPermission: () => true } }]
     });
   });
   afterEach(() => TestBed.resetTestingModule());
@@ -31,7 +42,7 @@ describe('OnboardingPage', () => {
     f.detectChanges();
     expect(api.update).toHaveBeenCalledWith({ action: 'NEXT', step: 'WELCOME', revision: 0 });
     expect(f.nativeElement.textContent).toContain('Completa únicamente lo que falta');
-    expect(f.componentInstance.percent).toBe(20);
+    expect(f.componentInstance.percent).toBe(50);
   });
   it('reanuda lo guardado en otra sesión y no pide volver a crear sucursal', () => {
     const state = initial();
@@ -97,4 +108,77 @@ describe('OnboardingPage', () => {
     expect(f.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
     expect(api.update).not.toHaveBeenCalled();
   });
+  it('finalizar u omitir pantallas no acredita requisitos operativos pendientes', () => {
+    const state = initial();
+    state.progress = { ...state.progress!, step: 'SUMMARY', reviewed: ['WELCOME','COMPANY','BRANCHES'], skipped: ['TEAM','SETTINGS'], completedAt: '2026-10-27T12:00:00Z' };
+    api.status.and.returnValue(of(state));
+    const f = mount();
+    expect(f.componentInstance.percent).toBe(50);
+    expect(f.componentInstance.stepStatus('TEAM')).toContain('Opcional');
+    expect(f.componentInstance.canOpen('/caja')).toBeFalse();
+  });
+  it('persona física con identidad protegida no recibe instrucciones para convertirla en empresa', () => {
+    const state = initial(); state.progress!.step = 'COMPANY'; api.status.and.returnValue(of(state));
+    const f = mount();
+    expect(f.nativeElement.textContent).toContain('Suscriptor: persona física');
+    expect(f.nativeElement.textContent).toContain('identidad de facturación está protegida');
+    expect(f.nativeElement.textContent).toContain('El ahorro sigue siendo opcional y requiere su propia habilitación');
+    expect(f.nativeElement.querySelector('a[href^="/configuracion/empresa"]')?.getAttribute('href')).toContain('returnTo=');
+  });
+  it('empresa jurídica conserva la identidad directa sin solicitar otra institución', () => {
+    const state = initial(); state.progress!.step = 'COMPANY'; api.status.and.returnValue(of(state));
+    const organization = TestBed.inject(OrganizationApiService);
+    const company = organization.organizationSettings().pipe(map(data => ({ ...data, entityType: 'COMPANY' as const })));
+    spyOn(organization, 'organizationSettings').and.returnValue(company);
+    const f = mount();
+    expect(f.nativeElement.textContent).toContain('Suscriptor: empresa');
+    expect(f.nativeElement.textContent).toContain('opera directamente');
+  });
+  it('volver a consultar reconoce datos persistidos sin escribir ni reiniciar la guía', () => {
+    const f = mount(); const state = initial(); state.requirements.company = false;
+    api.status.and.returnValue(of(state)); f.componentInstance.refreshOnReturn();
+    expect(f.componentInstance.data?.requirements.company).toBeFalse();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+  it('sin permisos no ofrece acciones de módulos aunque el requisito esté pendiente', () => {
+    const f = mount(); spyOn(f.componentInstance, 'has').and.returnValue(false);
+    expect(f.componentInstance.canOpen('/productos-prestamo')).toBeFalse();
+    expect(f.componentInstance.canOpen('/ruta-desconocida')).toBeFalse();
+  });
+  it('fallo de verificación operativa no se muestra como configuración completada', () => {
+    spyOn(TestBed.inject(ReadinessApiService), 'setupStatus').and.returnValue(throwError(() => new Error('offline')));
+    const f = mount();
+    expect(f.nativeElement.textContent).toContain('Sin verificar');
+    expect(f.nativeElement.querySelector('[role="progressbar"]')).toBeNull();
+  });
+
+  it('disponibilidad comercial de Cuentas no se infiere de los permisos', () => {
+    const state = initial(); state.progress!.step = 'SETTINGS'; api.status.and.returnValue(of(state));
+    const f = mount();
+    expect(f.nativeElement.querySelector('a[href^="/configuracion/cuentas"]')).toBeNull();
+    const accounts = TestBed.inject(AccountsApi);
+    const available = accounts.availability().pipe(map(data => ({ ...data, commercial: { ...data.commercial, available: true } })));
+    spyOn(accounts, 'availability').and.returnValue(available);
+    f.componentInstance.load(); f.detectChanges();
+    expect(f.nativeElement.querySelector('a[href^="/configuracion/cuentas"]')).not.toBeNull();
+    expect(f.nativeElement.textContent).toContain('opcional');
+  });
+  it('una lectura fallida descarta el estado anterior en lugar de permitir avanzar con datos viejos', () => {
+    const f = mount(); api.status.and.returnValue(throwError(() => new Error('offline')));
+    f.componentInstance.load(); f.detectChanges();
+    expect(f.componentInstance.data).toBeNull();
+    expect(f.nativeElement.querySelector('.step-card')).toBeNull();
+  });
+
+  it('operadora pendiente reduce progreso y conserva la sección de regreso',()=>{
+    const f=mount();const page=f.componentInstance;
+    const item={key:'company.operator',group:'Empresa',label:'Institución operadora',detail:'Requiere revisión',severity:'REQUIRED' as const,status:'PENDING' as const,action:'/configuracion/cuentas'};
+    page.readiness!.items.push(item);
+    expect(page.percent).toBe(33);
+    expect(page.canOpenItem(item)).toBeTrue();
+    expect(page.itemParams(item)).toEqual({returnTo:'/configuracion-inicial',seccion:'habilitacion'});
+    page.data!.facts.operatorSetupReady=false;
+    expect(page.stepStatus('COMPANY')).toContain('institución operadora');
+  });
+
 });

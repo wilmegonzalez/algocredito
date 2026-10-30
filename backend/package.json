@@ -10,9 +10,12 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:admin": "DOTENV_CONFIG_PATH=${ADMIN_ENV_FILE:-.env.admin} tsx watch src/admin/server.ts",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "start:admin": "node dist/admin/server.js",
+    "admin": "DOTENV_CONFIG_PATH=${ADMIN_ENV_FILE:-.env.admin} tsx src/admin/cli.ts",
     "test": "node --import tsx --test test/*.test.ts",
     "test:build": "DOTENV_CONFIG_PATH=/dev/null DATABASE_URL='postgresql://build:build@127.0.0.1:1/build' JWT_SECRET='solo-para-compilar-no-es-un-secreto-real-0001' node --import tsx --test test/*.test.ts",
     "test:postgres": "node --import dotenv/config scripts/run-postgres-tests.mjs",
@@ -45,7 +48,7 @@
     "otpauth": "^9.5.1",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
-    "zod": "^3.23.8"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

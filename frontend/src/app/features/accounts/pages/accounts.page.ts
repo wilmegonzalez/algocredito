@@ -5,11 +5,13 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { debounceTime, finalize, forkJoin, Subject } from 'rxjs';
+import { debounceTime, finalize, forkJoin, of, Subject } from 'rxjs';
 import {
   LucideBadgeCheck as BadgeCheck, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
   LucideWallet as Wallet, LucideX as X
 } from '@lucide/angular';
+import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
+import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { AutoDebitAdminComponent } from '../components/autodebit-admin.component';
 import { AutoDebitAlertsComponent } from '../components/autodebit-alerts.component';
@@ -37,8 +39,8 @@ import type {
   CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal, AccountOpeningContext, ProductInterestTermsView
 } from '../accounts.models';
 
-export type AccountsTab = 'accounts' | 'requests' | 'alerts' | 'products' | 'configuration' | 'conflicts';
-const TABS: AccountsTab[] = ['accounts', 'requests', 'alerts', 'products', 'configuration', 'conflicts'];
+export type AccountsTab = 'accounts' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
+const TABS: AccountsTab[] = ['accounts', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
 
 interface ProductForm {
   code: string; productType: string; name: string; description: string; requiresAffiliation: boolean;
@@ -62,7 +64,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -70,6 +72,7 @@ interface ProductForm {
 export class AccountsPage implements OnInit {
   private readonly api = inject(AccountsApi);
   private readonly session = inject(SessionService);
+  private readonly unsaved = inject(UnsavedChangesService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
@@ -93,7 +96,20 @@ export class AccountsPage implements OnInit {
     { key: 'authorized', title: 'Persona autorizada', help: 'Persona con autorización para actuar sobre una cuenta.' }
   ];
 
+  settingsMode = this.route.snapshot?.data?.['accountsSettings'] === true;
   tab: AccountsTab = 'accounts';
+  get canConfigureAutoDebit() { return this.session.hasPermission('accounts.autodebit.configure'); }
+  get canReviewEnablement() { return this.canManageTerms || this.session.hasPermission('audit.view'); }
+  get settingsSections(): { tab: AccountsTab; section: string; label: string; help: string }[] {
+    return [
+      ...(this.canManageProducts ? [{tab: 'products' as const, section: 'productos', label: 'Productos de cuentas', help: 'Condiciones y versiones'}] : []),
+      ...(this.canReviewEnablement ? [{tab: 'configuration' as const, section: 'habilitacion', label: 'Habilitación de tipos de cuenta', help: 'Declaraciones y respaldo legal'}] : []),
+      ...(this.canConfigureAutoDebit ? [{tab: 'autodebit' as const, section: 'debitos', label: 'Débitos automáticos', help: 'Horario y reglas de cobro'}] : []),
+      ...(this.canManageTerms ? [{tab: 'names' as const, section: 'nombres', label: 'Personalización de nombres', help: 'El lenguaje de tu institución'}] : [])
+    ];
+  }
+  get canAccessSettings() { return this.settingsSections.length > 0; }
+
   /** 172: alertas de débitos automáticos pendientes, con el alcance de quien consulta. */
   alertCount = 0;
   availability: AccountsAvailability | null = null;
@@ -257,14 +273,33 @@ export class AccountsPage implements OnInit {
     this.requestSearchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => { this.requestPage = 1; this.loadRequests(); });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       const tab = params.get('pestana') as AccountsTab | null;
-      this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts)
-        && (tab !== 'alerts' || this.canViewAutoDebit) ? tab : 'accounts';
+      if (this.settingsMode) {
+        const section = params.get('seccion');
+        this.tab = (this.settingsSections.find(s => s.section === section) ?? this.settingsSections.find(s => s.tab === tab))?.tab
+          ?? this.settingsSections[0]?.tab ?? 'accounts';
+      } else if (tab && ['configuration', 'products', 'names', 'autodebit'].includes(tab)) {
+        const target = this.settingsSections.find(s => s.tab === tab);
+        void this.router.navigate(target ? ['/configuracion/cuentas'] : ['/cuentas'], {
+          queryParams: {...params.keys.reduce((query, key) => ({...query, [key]: params.get(key)}), {}),
+            pestana: null, seccion: target?.section ?? null}, replaceUrl: true
+        });
+        this.tab = 'accounts';
+      } else {
+        this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts)
+          && (tab !== 'alerts' || this.canViewAutoDebit) ? tab : 'accounts';
+      }
       this.cdr.markForCheck();
     });
     this.load();
   }
 
   select(tab: AccountsTab) {
+    if (this.settingsMode) {
+      const section = this.settingsSections.find(s => s.tab === tab);
+      if (section) void this.router.navigate([], {relativeTo: this.route,
+        queryParams: {seccion: section.section, pestana: null}, queryParamsHandling: 'merge'});
+      return;
+    }
     void this.router.navigate([], { relativeTo: this.route, queryParams: { pestana: tab === 'accounts' ? null : tab },
       queryParamsHandling: 'merge' });
   }
@@ -275,7 +310,7 @@ export class AccountsPage implements OnInit {
       availability: this.api.availability(),
       terminology: this.api.terminology(),
       products: this.api.products(),
-      requests: this.api.accounts({ status: 'PENDING_APPROVAL', search: this.requestSearch.trim(), page: this.requestPage, pageSize: 100 })
+      requests: this.settingsMode ? of({items: [] as CustomerAccount[], total: 0}) : this.api.accounts({ status: 'PENDING_APPROVAL', search: this.requestSearch.trim(), page: this.requestPage, pageSize: 100 })
     }).pipe(finalize(() => { this.loading = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: data => {
@@ -284,6 +319,7 @@ export class AccountsPage implements OnInit {
           this.termDraft = { ...data.terminology.labels };
           this.products = data.products.items;
           this.requests = data.requests.items; this.requestsTotal = data.requests.total;
+          if (this.settingsMode) return;
           this.loadAccounts();
           this.loadPendingWithdrawals();
           this.loadPendingTransfers();
@@ -342,7 +378,7 @@ export class AccountsPage implements OnInit {
   /** Las condiciones se revisan con su producto: tasa vigente, programadas e historia. */
   reviewInterestTerms(terms: InterestTerms) {
     this.interestProductId = terms.productId;
-    this.select('products');
+
   }
   openInterestTerms(product: AccountProduct) { this.interestProductId = product.id; }
   /** Decidir un reverso de intereses: otra persona lo aprueba (debita la cuenta y revierte los asientos) o lo rechaza. */
@@ -575,7 +611,7 @@ export class AccountsPage implements OnInit {
     this.busy = true;
     this.api.saveTerminology(labels).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: result => { this.terms = result.labels; this.termDraft = { ...result.labels }; this.toast.success('Nombres guardados.'); },
+        next: result => { this.unsaved.markAllSaved(); this.terms = result.labels; this.termDraft = { ...result.labels }; this.toast.success('Nombres guardados.'); },
         error: e => this.toast.error(apiErrorMessage(e, 'No pudimos guardar los nombres.'))
       });
   }

@@ -62,7 +62,7 @@ const geographySchema = z.object({
   province: z.string().trim().max(120).default(''),
   municipality: z.string().trim().max(120).default(''),
   sector: z.string().trim().max(160).default('')
-}).strict().default({}).transform((geography) =>
+}).strict().prefault({}).transform((geography) =>
   Object.fromEntries(
     Object.entries(geography).filter(([, value]) => value.length > 0)
   )
@@ -72,7 +72,7 @@ const metricConfigSchema = z.object({
   agingBucketCodes: z.array(
     z.string().trim().min(1).max(60)
   ).max(20).default([])
-}).strict().default({});
+}).strict().prefault({});
 
 const goalFields = {
   name: z.string().trim().min(2).max(140),
@@ -201,8 +201,8 @@ export const updateGoalSchema = z.object(goalFields)
 export const listGoalsQuerySchema = z.object({
   month: z.union([monthText, z.literal('')]).default(''),
   status: z.enum(['', 'DRAFT', 'ACTIVE', 'CLOSED', 'CANCELED']).default(''),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();
 
 export const cancelGoalSchema = z.object({
@@ -259,11 +259,11 @@ export const goalDetailQuerySchema = z.object({
   unassignedOnly: optionalQueryBoolean,
   page: z.preprocess(
     blankToUndefined,
-    z.coerce.number().int().min(1).max(100_000).optional()
+    z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).optional()
   ).transform((value) => value ?? 1),
   limit: z.preprocess(
     blankToUndefined,
-    z.coerce.number().int().min(10).max(100).optional()
+    z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).optional()
   ).transform((value) => value ?? 25)
 }).strict().superRefine((data, context) => {
   if (data.from && data.to && data.from > data.to) {

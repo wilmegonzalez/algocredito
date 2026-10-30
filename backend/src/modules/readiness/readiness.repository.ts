@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { financialOperatorSetupReady } from '../../core/policies/financial-operator.js';
 import { repository } from '../../core/database/repository.js';
 
 export const readinessRepository = repository;
@@ -122,7 +123,7 @@ export async function tenantState(client: PoolClient, tenantId: string) {
      WHERE organization.id = $1`,
     [tenantId]
   );
-  return result.rows[0];
+  return result.rows[0] ? {...result.rows[0],operatorSetupReady:await financialOperatorSetupReady(client,tenantId)} : undefined;
 }
 
 /** Versión del esquema aplicada: el checklist la compara con la esperada. */

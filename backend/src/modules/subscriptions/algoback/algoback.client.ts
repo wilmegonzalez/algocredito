@@ -43,13 +43,20 @@ const MAX_RESPONSE_BYTES = 1_048_576;
 // unknown object keys, response bodies or raw headers supplied by the provider.
 const DIAGNOSTIC_FIELDS = new Set(['success','data','suscripcion_id','tenant_id','estado',
   'plan','ciclo','monto','moneda','proximo_cobro','pago_id','resultado','token','expira_en']);
-function schemaDiagnosticIssues(error:z.ZodError):NonNullable<NonNullable<SafeRequestLog['responseDiagnostic']>['issues']> {
+// Zod4 omits `received`; retain only its type for the existing safe diagnostic.
+function receivedType(payload:unknown,path:PropertyKey[]):string {
+  let value=payload;
+  for(const key of path) value=value!==null&&typeof value==='object'
+    ? (value as Record<PropertyKey,unknown>)[key] : undefined;
+  return value===null?'null':Array.isArray(value)?'array':typeof value;
+}
+function schemaDiagnosticIssues(error:z.ZodError, payload:unknown):NonNullable<NonNullable<SafeRequestLog['responseDiagnostic']>['issues']> {
   return error.issues.slice(0,8).map(issue=>({
     path:issue.path.slice(0,6).map(part=>typeof part==='number'?'[item]'
-      :DIAGNOSTIC_FIELDS.has(part)?part:'[field]').join('.') || '[root]',
+      :typeof part==='string'&&DIAGNOSTIC_FIELDS.has(part)?part:'[field]').join('.') || '[root]',
     code:issue.code,
     expected:issue.code==='invalid_type'?issue.expected:'contract',
-    received:issue.code==='invalid_type'?issue.received:'invalid'
+    received:issue.code==='invalid_type'?receivedType(payload,issue.path):'invalid'
   }));
 }
 function diagnosticContentType(response:Response):NonNullable<SafeRequestLog['responseDiagnostic']>['contentType'] {
@@ -80,8 +87,8 @@ export class AlgoBackClient {
   constructor(options: AlgoBackClientOptions, dependencies: Dependencies = {}) {
     const parsed = z.object({
       baseUrl: z.string().url(), apiKey: z.string().min(16).max(256).regex(/^[A-Za-z0-9_-]+$/),
-      secret: z.string().min(32).max(512), timeoutMs: z.number().int().min(1).max(180_000),
-      maxRetries: z.number().int().min(0).max(5), backoffMs: z.number().int().min(1).max(30_000),
+      secret: z.string().min(32).max(512), timeoutMs: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(180_000),
+      maxRetries: z.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(5), backoffMs: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(30_000),
       allowLocalHttp: z.boolean().optional()
     }).safeParse(options);
     if (!parsed.success) throw new AlgoBackError('CONTRACT', 'ALGOBACK_CONFIGURATION_INVALID');
@@ -170,7 +177,7 @@ export class AlgoBackClient {
         const validated = responseSchemas[operation].safeParse(payload);
         if (!validated.success) {
           responseDiagnostic={reason:'SCHEMA_MISMATCH',contentType:diagnosticContentType(response),
-            issues:schemaDiagnosticIssues(validated.error)};
+            issues:schemaDiagnosticIssues(validated.error,payload)};
           throw new AlgoBackError('INVALID_RESPONSE', 'ALGOBACK_RESPONSE_INVALID', response.status,
             false, request.method === 'POST');
         }
@@ -208,7 +215,7 @@ export class AlgoBackClient {
       'CHANGE_SUBSCRIPTION_PLAN', 'CHARGE_SUBSCRIPTION', 'VOID_MANUAL_PAYMENT'].includes(input.operation);
     const money = ['CHARGE_SUBSCRIPTION', 'VOID_MANUAL_PAYMENT'].includes(input.operation);
     const keyedCreate=input.operation==='CREATE_SUBSCRIPTION'&&input.idempotencyKey!==undefined;
-    if (money || keyedCreate ? !z.string().uuid().safeParse(input.idempotencyKey).success : input.idempotencyKey !== undefined) {
+    if (money || keyedCreate ? !z.string().guid('Invalid uuid').safeParse(input.idempotencyKey).success : input.idempotencyKey !== undefined) {
       throw new AlgoBackError('CONTRACT', 'ALGOBACK_IDEMPOTENCY_REQUIRED');
     }
     if ((money || keyedCreate) && typeof input.beforeAttempt !== 'function') {
@@ -235,7 +242,7 @@ export class AlgoBackClient {
     if (!path) throw new AlgoBackError('CONTRACT', 'ALGOBACK_OPERATION_BLOCKED');
     if (input.query !== undefined) {
       const query = z.object({ desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), page: z.number().int().positive().optional()
+        hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), page: z.number().refine(Number.isInteger, 'Expected integer, received float').positive().optional()
       }).strict().safeParse(input.query);
       if (input.operation !== 'GET_PAYMENTS' || !query.success) throw new AlgoBackError('CONTRACT', 'ALGOBACK_QUERY_INVALID');
       const values = new URLSearchParams();

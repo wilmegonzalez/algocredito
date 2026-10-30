@@ -53,7 +53,7 @@
                   <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
                 </button>
                 @if (product.isActive) {
-                  <button class="button ghost-danger" type="button" (click)="deactivate(product)">
+                  <button class="button danger" type="button" (click)="deactivate(product)">
                     Desactivar
                   </button>
                 }

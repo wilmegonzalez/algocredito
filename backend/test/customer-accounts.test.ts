@@ -108,11 +108,13 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 132);
-  //3D añade solo cuatro rutas administrativas/documentales; operaciones monetarias intactas.
+  assert.equal(declared.length, 136);
+  //3D añade cuatro rutas administrativas/documentales,176 tres de representación y177 una de nombre documentado. Ninguna es una operación monetaria nueva.
   assert.deepEqual(declared.filter(([,path])=>/enablement/.test(path)).map(([method,path])=>`${method} ${path}`).sort(),[
     'get /accounts/enablement', 'get /accounts/enablement-documents/:documentId/content',
-    'post /accounts/enablement-documents', 'post /accounts/enablement/:productType'
+    'post /accounts/enablement-documents', 'post /accounts/enablement/:productType', 'post /accounts/enablement/operator-name',
+    'post /accounts/enablement/institution', 'post /accounts/enablement/institution/:linkId/retract',
+    'post /accounts/enablement/institution/:linkId/revoke'
   ].sort());
   assert.ok(declared.some(([method,path]) => method === 'get' && path === '/accounts/opening-context'));
   // 170: las únicas rutas de pagos son las de pagos de préstamos desde cuentas, con sus permisos.
@@ -182,7 +184,8 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   // Cuentas no escribe pagos, caja, préstamos ni contabilidad: Caja y
   // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
-  const allowed = new Set(['account_type_declarations', 'account_enablement_documents', 'stored_files',
+  //177 permite únicamente la revisión de identidad legal; conserva la prohibición de DML monetario directo.
+  const allowed = new Set(['tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
     'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',

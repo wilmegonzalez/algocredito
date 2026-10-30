@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {partialWithoutDefaults} from '../../shared/zod-compat.js';
 import { reasonText } from '../../shared/http/request-helpers.js';
 
 const optionalText = (max: number) => z.union([
@@ -66,7 +67,7 @@ export const createBranchSchema = z.object(branchShape).strict()
     }
   });
 
-export const updateBranchSchema = z.object(branchShape).partial().strict()
+export const updateBranchSchema = partialWithoutDefaults(z.object(branchShape)).strict()
   .superRefine((data, context) => {
     if (
       ('latitude' in data || 'longitude' in data)
@@ -101,9 +102,9 @@ export const branchMainSchema = z.object({
 }).strict();
 
 export const branchAssignmentsSchema = z.object({
-  branchIds: z.array(z.string().uuid()).min(1).max(100)
+  branchIds: z.array(z.string().guid('Invalid uuid')).min(1).max(100)
     .transform((ids) => [...new Set(ids)]),
-  primaryBranchId: z.string().uuid(),
+  primaryBranchId: z.string().guid('Invalid uuid'),
   reason: reasonText(1000)
 }).strict().superRefine((data, context) => {
   if (!data.branchIds.includes(data.primaryBranchId)) {
@@ -116,13 +117,13 @@ export const branchAssignmentsSchema = z.object({
 });
 
 export const branchTransferSchema = z.object({
-  newBranchId: z.string().uuid(),
+  newBranchId: z.string().guid('Invalid uuid'),
   reason: reasonText(1000)
 }).strict();
 
 export const branchListSchema = z.object({
   includeArchived: z.enum(['true', 'false']).catch('false')
     .transform((value) => value === 'true'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(50)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(50)
 });

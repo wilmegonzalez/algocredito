@@ -1,6 +1,7 @@
 import {
   DestroyRef,
   Injectable,
+  NgZone,
   effect,
   inject,
   signal
@@ -12,8 +13,11 @@ import {
   auditTime,
   catchError,
   exhaustMap,
+  filter,
   fromEvent,
   merge,
+  startWith,
+  switchMap,
   timer
 } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
@@ -28,6 +32,7 @@ export class NotificationStateService {
   private readonly notificationsApi = inject(NotificationsApiService);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
   private readonly refreshRequests = new Subject<void>();
   private readonly tabId = crypto.randomUUID();
   private polling?: Subscription;
@@ -60,7 +65,7 @@ export class NotificationStateService {
   }
 
   refreshNow(): void {
-    if (!this.identity) return;
+    if (!this.identity || document.visibilityState !== 'visible') return;
     if (this.isPollingLeader()) {
       this.refreshRequests.next();
     } else {
@@ -101,7 +106,7 @@ export class NotificationStateService {
       ) => {
         if (event.data?.type === 'COUNT') {
           this.setCount(event.data.count, false);
-        } else if (event.data?.type === 'REFRESH' && this.isPollingLeader()) {
+        } else if (event.data?.type === 'REFRESH' && document.visibilityState === 'visible' && this.isPollingLeader()) {
           this.refreshRequests.next();
         }
       };
@@ -109,26 +114,38 @@ export class NotificationStateService {
 
     const visibility = fromEvent(document, 'visibilitychange');
     const online = fromEvent(window, 'online');
-    const triggers = merge(timer(0, 30_000), visibility, online);
     this.polling = new Subscription();
-    this.polling.add(triggers.subscribe(() => {
-      if (document.visibilityState === 'visible' || this.isPollingLeader()) {
-        this.refreshNow();
-      }
-    }));
-    this.polling.add(this.refreshRequests.pipe(
-      auditTime(250),
-      exhaustMap(() => this.notificationsApi.unreadNotificationCount().pipe(
-        catchError(() => {
-          this.onlineState.set(false);
-          return EMPTY;
+    // Polling is advisory UI work, independent of session/security/worker jobs.
+    // Hidden tabs release leadership and have no polling timer. Re-enter Angular
+    // only for a server result, not for ticks or another tab's live lease.
+    this.zone.runOutsideAngular(() => {
+      this.polling!.add(visibility.pipe(
+        startWith(null),
+        switchMap(() => {
+          if (document.visibilityState !== 'visible') {
+            this.releaseLease();
+            return EMPTY;
+          }
+          return merge(timer(0, 30_000), online);
         })
-      ))
-    ).subscribe((response) => {
-      this.onlineState.set(true);
-      this.setCount(response.unreadCount, true);
-      this.actionState.set(Math.max(0, Math.trunc(response.actionCount ?? 0)));
-    }));
+      ).subscribe(() => this.refreshNow()));
+      this.polling!.add(this.refreshRequests.pipe(
+        auditTime(250),
+        filter(() => document.visibilityState === 'visible'),
+        exhaustMap(() => this.notificationsApi.unreadNotificationCount().pipe(
+          catchError(() => {
+            this.zone.run(() => this.onlineState.set(false));
+            return EMPTY;
+          })
+        ))
+      ).subscribe((response) => {
+        this.zone.run(() => {
+          this.onlineState.set(true);
+          this.setCount(response.unreadCount, true);
+          this.actionState.set(Math.max(0, Math.trunc(response.actionCount ?? 0)));
+        });
+      }));
+    });
   }
 
   private stopPolling(): void {

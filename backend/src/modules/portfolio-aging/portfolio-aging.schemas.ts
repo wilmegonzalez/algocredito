@@ -25,8 +25,8 @@ export const agingLoansQuerySchema = z.object({
   dueFrom: optionalDate,
   dueTo: optionalDate,
   promiseStatus: z.enum(['', 'NONE', 'ACTIVE', 'BROKEN']).default(''),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict().superRefine((data, context) => {
   if (
     data.minimumBalance !== undefined
@@ -53,18 +53,18 @@ export const agingHistoryQuerySchema = z.object({
     z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
     z.literal('')
   ]).default(''),
-  months: z.coerce.number().int().min(2).max(36).default(12)
+  months: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(2).max(36).default(12)
 }).strict();
 
 const bucketSchema = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,40}$/),
   name: z.string().trim().min(2).max(100),
-  minDays: z.coerce.number().int().min(0).max(10_000),
+  minDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(10_000),
   maxDays: z.union([
     z.null(),
-    z.coerce.number().int().min(0).max(10_000)
+    z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(10_000)
   ]),
-  sortOrder: z.coerce.number().int().min(1).max(100)
+  sortOrder: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100)
 }).strict();
 
 export const updateAgingBucketsSchema = z.object({

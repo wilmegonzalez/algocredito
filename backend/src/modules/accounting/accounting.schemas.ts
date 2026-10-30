@@ -102,9 +102,9 @@ export const accountingFrameworks = ['IFRS_FOR_SMES', 'IFRS', 'OTHER'] as const;
 
 /* Solo el peso dominicano está habilitado en esta fase (064). */
 const baseCurrency = z.literal('DOP', {
-  errorMap: () => ({ message: 'Por ahora la moneda base contable es el peso dominicano (DOP).' })
+  error: 'Por ahora la moneda base contable es el peso dominicano (DOP).'
 });
-const fiscalYearStartMonth = z.coerce.number().int().min(1).max(12);
+const fiscalYearStartMonth = z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(12);
 const frameworkEdition = z.string().trim().min(1).max(40);
 const timezone = z.string().trim().min(1).max(80).refine((value) => {
   try {
@@ -210,7 +210,7 @@ export const ledgerSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),
   from: dateText,
   to: dateText,
-  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(2000).optional())
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(2000).optional())
 }).strict().superRefine((data, context) => {
   if (data.from > data.to) {
     context.addIssue({
@@ -259,8 +259,8 @@ export const journalBookSchema = z.object({
   to: dateText,
   entryType: z.preprocess(emptyToUndefined, z.enum(journalEntryTypes).optional()),
   sourceModule: z.preprocess(emptyToUndefined, z.enum(journalSourceModules).optional()),
-  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).default(1)),
-  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(500).default(100))
+  page: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1)),
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(500).default(100))
 }).strict().superRefine(dateRange);
 
 const manualLineAmount = z.preprocess(
@@ -302,7 +302,7 @@ export const createManualEntrySchema = z.object({
 }).strict();
 
 export const updateManualEntrySchema = z.object({
-  expectedVersion: z.coerce.number().int().min(1),
+  expectedVersion: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   ...manualEntryBody
 }).strict();
 
@@ -350,7 +350,7 @@ export const loanPolicySchema = z.object({
   recognitionBasis: z.enum(['ACCRUAL', 'CASH']),
   interestAccrualMethod: z.enum(['DAILY', 'DUE_DATE']),
   accrualSuspensionDays: z.preprocess(
-    emptyToUndefined, z.coerce.number().int().min(1).max(3650).nullable().optional()
+    emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(3650).nullable().optional()
   ),
   feeTreatments: z.array(z.object({
     category: z.enum(productChargeCategories),
@@ -374,7 +374,7 @@ export const loanPolicySchema = z.object({
 export const creditLossPolicySchema = z.object({
   exposureBase: z.enum(['PRINCIPAL', 'PRINCIPAL_AND_ACCRUED']),
   buckets: z.array(z.object({
-    minDaysPastDue: z.coerce.number().int().min(0).max(36500),
+    minDaysPastDue: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(36500),
     ratePercent: z.coerce.number().min(0).max(100)
   }).strict()).min(1).max(30),
   changeReason: reason
@@ -418,7 +418,7 @@ export const portfolioReconciliationLoansSchema = z.object({
     z.boolean()
   ),
   currency: z.preprocess(emptyToUndefined, currency.optional()),
-  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(2000).default(500))
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(2000).default(500))
 }).strict();
 
 export const unmappedListSchema = z.object({

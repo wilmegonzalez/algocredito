@@ -1,0 +1,84 @@
+{
+  "date": "2026-10-28",
+  "scope": "Visual presentation only; previous work preserved",
+  "results": {
+    "frontend_verify_full": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/frontend_verify_full.log",
+      "sha256": "5668396b5229b05cfa30ae91a453206c64f79202df27c11e5d696fc9326bc32a"
+    },
+    "visual_before_chromium": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/visual_before_chromium.log",
+      "sha256": "ade8c016aa4e0daaf3b4872117bc642c74d5ebb98db984ba36fd993e074b3c6e"
+    },
+    "visual_chromium": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/visual_chromium.log",
+      "sha256": "ee4830ecf9e1cc32d3ddc442d28425e88af94a4ed45f71e7038975b1bc1d43aa"
+    },
+    "visual_webkit": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/visual_webkit.log",
+      "sha256": "3f3c83feccc61160a72a1a7400a5c0300b3ea292f6010db960f35abb812787b8"
+    },
+    "accounts_chromium": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/accounts_chromium.log",
+      "sha256": "b77124c601f33ea78db87ac3e7b27ae215b047f79dfe975f8ec2231aea2b712b"
+    },
+    "accounts_webkit": {
+      "status": "PASS",
+      "evidence": "artifacts/visual-consistency-2026-10-28/logs/accounts_webkit.log",
+      "sha256": "e648f929764de6339d05634ac3d6420e4d0ca907ffcfd0faa7843ed815a893c5"
+    }
+  },
+  "coverage": {
+    "visual_routes": 13,
+    "viewports": [
+      1440,
+      768,
+      390
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "visual_cases": {
+      "chromium": 3,
+      "webkit": 3
+    },
+    "accounts_regression": {
+      "chromium": 9,
+      "webkit_mobile": 3
+    },
+    "frontend_tests": 1527
+  },
+  "bundle": {
+    "previous_recorded_initial_kB": 429.25,
+    "final_initial_kB": 429.69,
+    "previous_recorded_css_kB": 44.87,
+    "final_css_kB": 45.31,
+    "reference": "Prior local onboarding production build log; no dependency changes"
+  },
+  "comparison": "artifacts/visual-consistency-2026-10-28/comparacion.md",
+  "corrections_during_validation": [
+    "Preserved exact regulatory notice punctuation after restructuring; original assertion unchanged",
+    "Native details visibility test uses checkVisibility rather than layout rectangles",
+    "Contrast snapshots captured atomically to avoid waiting for replaced controls",
+    "Keyboard focus asserts the focused link explicitly for macOS WebKit tab settings",
+    "Conflicting stale success/error/busy notices corrected without changing operation state"
+  ],
+  "not_run": [
+    "Production/persistent PostgreSQL",
+    "Full financial regression (presentation only)",
+    "Manual VoiceOver, physical mobile devices, full WCAG certification"
+  ],
+  "security_preserved": [
+    "OWNER/MFA/reauthentication/double approval",
+    "Protected fiscal identity",
+    "Represented savings block",
+    "No migrations/version/commit/push/tag/deploy",
+    "No Billing/AlgoBack/Financial Core logic changes"
+  ]
+}

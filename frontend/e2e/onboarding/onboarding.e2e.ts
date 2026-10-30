@@ -34,7 +34,7 @@ test('existing data, persistent resume, optional steps and completion on real au
   await page.goto(`${ready.uiOrigin}/configuracion-inicial`);
   const heading = page.locator('#onboarding-step-title');
   await expect(heading).toBeVisible();
-  const screenshots = '/tmp/algocredito-onboarding-ux';
+  const screenshots = `/tmp/algocredito-onboarding-ux/${info.project.use.browserName}`;
   mkdirSync(screenshots, { recursive: true });
   await page.screenshot({ path: `${screenshots}/${info.project.name}.png`, fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -45,9 +45,18 @@ test('existing data, persistent resume, optional steps and completion on real au
   await page.getByRole('button', { name: 'Guardar y continuar', exact: true }).click();
   await expect(heading).toHaveText('Tu empresa');
   await expect(page.getByText('Empresa de prueba SRL', { exact: true })).toBeVisible();
+  // Internal navigation preserves the server step; return link uses the router.
+  await page.getByRole('link', { name: 'Revisar datos de empresa', exact: true }).click();
+  await expect(page).toHaveURL(/configuracion\/empresa\?returnTo=/);
+  await page.getByRole('link', { name: 'Volver a primeros pasos', exact: true }).click();
+  await expect(heading).toHaveText('Tu empresa');
+
+  await page.goto('about:blank');
   await page.context().clearCookies();
-  await page.evaluate(() => sessionStorage.clear());
   await login(page, info.project.name);
+  // Cookie removal intentionally triggers the session-expired notice on bootstrap.
+  const expiredNotice = page.getByRole('button', { name: 'Cerrar mensaje: Tu sesión ha expirado. Inicia sesión nuevamente.', exact: true });
+  if (await expiredNotice.count()) await expiredNotice.click();
   await expect(page.getByRole('link', { name: 'Continuar configuración', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Continuar configuración', exact: true }).click();
   await expect(heading).toHaveText('Tu empresa');
@@ -61,10 +70,19 @@ test('existing data, persistent resume, optional steps and completion on real au
   await expect(heading).toHaveText('Tu equipo');
   await page.getByRole('button', { name: 'Hacerlo después', exact: true }).click();
   await expect(heading).toHaveText('Preferencias iniciales');
+  await expect(page.getByText('Cuentas de ahorro es opcional', { exact: false }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${screenshots}/${info.project.name}-settings.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.screenshot({ path: `${screenshots}/${info.project.name}-settings-dark.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.getByRole('button', { name: 'Hacerlo después', exact: true }).click();
   await expect(heading).toHaveText('Todo a tu alcance');
+  await expect(page.getByText('Opcional · para después', { exact: true })).toHaveCount(2);
   await page.getByRole('button', { name: 'Finalizar guía', exact: true }).click();
   await expect(heading).toHaveText('Tu guía está completada');
+  await expect(page.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '100');
   await page.reload();
   await expect(heading).toHaveText('Tu guía está completada');
   await page.goto(`${ready.uiOrigin}/inicio`);

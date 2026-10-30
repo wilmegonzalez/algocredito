@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 175,
-    "schemaSha256": "23e946140a71a61b992c7a49011cfae76d74cf43bba4f06cc07b3ef3d349a029",
-    "dataSha256": "cb60ccaa634a53ca1d79e3c9fdce91668eb2884b39029ab3b0b10e911ccbdd6b"
+    "baselineVersion": 179,
+    "schemaSha256": "4adb43d656d9c529c7889bd266be426caea396ab6ba2fb633329d7a009b38819",
+    "dataSha256": "0e7e9a2d3ea130f36681ab6aacf5b604b2a4ab199fda3111eb4e68307b4ff766"
   },
-  "assessedAt": "2026-10-24",
+  "assessedAt": "2026-10-29",
   "validationCandidates": [
     140,
     141,
@@ -40,392 +40,417 @@
     170,
     171,
     172,
-    173
+    173,
+    175,
+    176,
+    177,
+    178,
+    179
   ],
   "baselines": {
     "91": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "92": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "93": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "94": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "95": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "96": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "103": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "104": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "105": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "106": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "107": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "108": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "109": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "110": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "111": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "112": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "116": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "117": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "118": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "119": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "120": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "121": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "122": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "123": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "124": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "125": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "126": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "127": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "128": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "129": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "130": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "131": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "132": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "133": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "134": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "135": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "136": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "137": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "No executed source baseline route for target159."
+      "reason": "Target179: awaiting current executed evidence."
     },
     "140": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "141": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "142": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "143": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "144": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "145": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "146": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "147": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "148": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "149": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "150": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "151": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "152": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "153": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "154": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "155": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "156": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "157": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "158": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "159": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "160": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "161": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "162": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "163": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "164": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "165": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "166": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "167": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "168": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "169": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "170": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "171": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "172": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "173": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed official disposable upgrade to175 with unchanged synthetic data, restricted runtime/RLS and replay; deployment/reports/accounts-phase3d-2026-10-25.json"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     },
     "174": {
-      "reconstruction": "BLOCKED",
-      "upgrade": "BLOCKED",
-      "reason": "No baseline174 published; use173->175 or fresh175.175 completes global RLS InitPlan contract."
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
     },
     "175": {
-      "reconstruction": "REPRODUCIBLE",
+      "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Canonical full-history baseline175 generated/restored; official empty install and current-schema no-op verified in isolated PostgreSQL"
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
+    },
+    "176": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
+    },
+    "177": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
+    },
+    "178": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
+    },
+    "179": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192179 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-29."
     }
   },
   "historyRoutes": {
     "1": "PASS",
     "2": "PASS",
-    "153": "NOT VERIFIED",
-    "156": "NOT VERIFIED",
-    "157": "NOT VERIFIED",
-    "158": "NOT VERIFIED",
-    "159": "NOT VERIFIED",
-    "160": "NOT VERIFIED",
-    "161": "NOT VERIFIED",
-    "162": "NOT VERIFIED",
-    "163": "NOT VERIFIED",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS",
+    "159": "PASS",
+    "160": "PASS",
+    "161": "PASS",
+    "162": "PASS",
+    "163": "PASS",
     "164": "PASS",
     "167": "PASS",
     "168": "PASS",
@@ -436,35 +461,24 @@
     "171": "PASS",
     "172": "PASS",
     "173": "PASS",
-    "175": "PASS"
+    "175": "PASS",
+    "176": "PASS",
+    "177": "PASS",
+    "178": "PASS",
+    "179": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v175.json",
-  "migrationInventorySha256": "d1b7b4c9e5ea2f920a25762e51fd6fd67a7139faede3603b48dcc4ead1c5f42f",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v179.json",
+  "migrationInventorySha256": "befcaad400604d6e583acb878608ebb264d35b55e30d8e83e9f58dea7a43ffaa",
   "evidenceTests": [
-    "deployment/tests/accounts-recovery-local.test.sh",
-    "deployment/tests/backup-restore-runtime.test.sh",
     "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/fresh-install.test.sh",
     "deployment/tests/migrate-empty-database.test.sh",
     "deployment/tests/migration-matrix.test.sh",
     "deployment/tests/upgrade-001-current.test.sh",
-    "deployment/tests/upgrade-158-159-cash-identifiers.test.sh",
-    "deployment/tests/upgrade-159-160-customer-accounts.test.sh",
-    "deployment/tests/upgrade-160-161-customer-accounts-security.test.sh",
-    "deployment/tests/upgrade-161-162-customer-accounts-ledger.test.sh",
-    "deployment/tests/upgrade-162-163-customer-accounts-deposits.test.sh",
-    "deployment/tests/upgrade-163-164-customer-accounts-withdrawals.test.sh",
-    "deployment/tests/upgrade-164-165-customer-accounts-integrity.test.sh",
-    "deployment/tests/upgrade-165-166-customer-accounts-provenance.test.sh",
-    "deployment/tests/upgrade-166-167-customer-accounts-restore.test.sh",
-    "deployment/tests/upgrade-167-168-customer-accounts-statements.test.sh",
-    "deployment/tests/upgrade-168-169-customer-accounts-transfers.test.sh",
-    "deployment/tests/upgrade-169-170-customer-accounts-loan-payments.test.sh",
-    "deployment/tests/upgrade-170-171-customer-accounts-autodebit.test.sh",
-    "deployment/tests/upgrade-171-172-customer-accounts-autodebit-alerts.test.sh",
-    "deployment/tests/upgrade-172-173-customer-accounts-savings-interest.test.sh",
-    "deployment/tests/upgrade-173-175-account-enablement.test.sh",
-    "deployment/tests/upgrade-numbering-current.test.sh"
+    "deployment/tests/upgrade-177-179-independent-admin.test.sh",
+    "deployment/tests/upgrade-178-179-independent-admin.test.sh",
+    "deployment/tests/admin-history-prefix-upgrades.test.sh"
   ],
-  "freshInstallEvidence": "Canonical history builder + migration-matrix + official migrate-empty-database:175 restored, checksums/zero operational data, restricted runtime, repeat no-op. Phase3D closure2026-10-25."
+  "freshInstallEvidence": "Canonical history rebuild/restore, fresh-install, official migrate-empty/repetition, full migration matrix,2026-10-29; disposable PostgreSQL only."
 }

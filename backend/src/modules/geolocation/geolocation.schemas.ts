@@ -1,8 +1,9 @@
+import {dateTimeText} from '../../shared/zod-compat.js';
 import { z } from 'zod';
 import { notesText, reasonText } from '../../shared/http/request-helpers.js';
 import { booleanQueryFlag } from '../../shared/http/query-flags.js';
 
-const uuid = z.string().uuid();
+const uuid = z.string().guid('Invalid uuid');
 const optionalUuid = z.preprocess(
   (value) => value === '' || value == null ? undefined : value,
   uuid.optional()
@@ -44,7 +45,7 @@ export const verificationStatuses = [
 export const geolocationSettingsSchema = z.object({
   isEnabled: z.boolean(),
   purpose: z.string().trim().min(10).max(1000),
-  retentionDays: z.coerce.number().int().min(1).max(3650),
+  retentionDays: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(3650),
   warnAccuracyMeters: z.coerce.number().positive().max(100_000),
   rejectAccuracyMeters: z.coerce.number().positive().max(100_000),
   requireConsent: z.boolean(),
@@ -71,7 +72,7 @@ const captureFields = z.object({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
   accuracyMeters: z.coerce.number().positive().max(100_000),
-  capturedAt: z.string().datetime({ offset: true }),
+  capturedAt: dateTimeText({ offset: true }),
   source: z.enum(locationSources),
   writtenAddress: optionalText(500),
   province: optionalText(160),
@@ -195,8 +196,8 @@ export const geolocationListSchema = z.object({
   municipality: optionalText(160),
   sector: optionalText(160),
   currentOnly: booleanQueryFlag(true),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict();
 
 export type GeolocationCaptureInput = z.infer<typeof geolocationCaptureSchema>;

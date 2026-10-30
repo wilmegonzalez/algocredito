@@ -92,7 +92,7 @@ export const payrollCalculationSchema = z.object({
     employeeId: uuid,
     workedDays: z.union([
       z.coerce.number().min(0).max(366), z.literal('')
-    ]).default(''),
+    ]).prefault(''),
     overtimeHours: z.coerce.number().min(0).max(400).default(0),
     manualLines: z.array(manualLineSchema).max(40).default([]),
     /** Los adelantos se descuentan salvo que se pida lo contrario. */
@@ -141,7 +141,7 @@ export const payrollConceptSchema = z.object({
   bracketPeriod: z.enum(['ANNUAL', 'MONTHLY']).default('ANNUAL'),
   appliesByDefault: z.boolean().default(false),
   isActive: z.boolean().default(true),
-  sortOrder: z.coerce.number().int().min(0).max(9999).default(100),
+  sortOrder: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(9999).default(100),
   notes: z.union([z.string().trim().max(1000), z.literal('')]).default('')
 }).strict().superRefine((data, context) => {
   if (data.code === 'BASE_SALARY') {
@@ -216,7 +216,7 @@ export const employeeAdvanceSchema = z.object({
   grantedOn: dateText,
   amount: money,
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).default('DOP'),
-  installments: z.coerce.number().int().min(1).max(60),
+  installments: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(60),
   reason: reasonText(1000)
 }).strict();
 

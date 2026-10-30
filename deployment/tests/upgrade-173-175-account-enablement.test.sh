@@ -27,7 +27,26 @@ SELECT format('SELECT %L||'':''||md5(coalesce(string_agg(to_jsonb(t)::text,''|''
 SQL
 fingerprint(){ psql "$ADMIN" -XAtq -v ON_ERROR_STOP=1 -f "$WORK/fingerprint.sql" | sha256sum | cut -d' ' -f1; }
 BEFORE="$(fingerprint)"
-mkdir "$WORK/bin" "$WORK/log"
+mkdir "$WORK/bin" "$WORK/log" "$WORK/database"
+# Ruta aislada hasta175 (fija aunque el repositorio avance): allowlist de la ruta EN PRUEBA,
+# nunca publicación de evidencia PASS.
+python3 - "$ROOT" "$WORK/database" <<'PY'
+import hashlib,importlib.util,json,pathlib,re,sys
+root,target=map(pathlib.Path,sys.argv[1:]);db=root/'database'
+for p in db.iterdir():
+ if p.name in ('algocredito_baseline.json','algocredito_baseline_compatibility.json'):continue
+ m=re.match(r'algocredito_(?:upgrade|preflight|verify)_(\d+)',p.name)
+ if p.is_file() and (not m or int(m[1])<=175):(target/p.name).symlink_to(p)
+reg=json.loads((db/'algocredito_baseline_fingerprints.json').read_text())['baselines']['175']
+artifact=db/'algocredito_baseline_v175.backup'
+manifest={'formatVersion':1,'baselineVersion':175,'artifact':artifact.name,'sha256':hashlib.sha256(artifact.read_bytes()).hexdigest(),**reg}
+(target/'algocredito_baseline.json').write_text(json.dumps(manifest))
+spec=importlib.util.spec_from_file_location('compat',root/'deployment/scripts/lib/baseline-compatibility.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+policy=json.loads((db/'algocredito_baseline_compatibility.json').read_text());policy['target']={k:manifest[k] for k in ['baselineVersion','schemaSha256','dataSha256']}
+policy['baselines']['173']={'reconstruction':'REPRODUCIBLE','upgrade':'PASS','reason':'Disposable route under test, not release certification'}
+policy['migrationInventorySha256']=m.migration_inventory_digest(target)
+(target/'algocredito_baseline_compatibility.json').write_text(json.dumps(policy));m.context(target)
+PY
 cat > "$WORK/bin/systemctl" <<'SH'
 #!/usr/bin/env bash
 [[ "$1" != show ]]||{ echo loaded;exit 0; };[[ "$1" != is-active ]]||exit 3;exit 1
@@ -36,7 +55,7 @@ chmod +x "$WORK/bin/systemctl"
 printf 'MIGRATION_DATABASE_URL=%s\n' "$URL" > "$WORK/migration.env"
 printf 'DATABASE_URL=%s\nAPP_DB_ROLE=declaration_runtime\n' "$RUNTIME" > "$WORK/app.env"
 chmod 600 "$WORK"/*.env
-migrate(){ env -u DATABASE_URL -u MIGRATION_DATABASE_URL -u APP_DB_REGULATORY_ROLE PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" bash "$ROOT/deployment/scripts/migrate.sh" "$@" "$ROOT/database" > "$WORK/migrate.log" 2>&1; }
+migrate(){ env -u DATABASE_URL -u MIGRATION_DATABASE_URL -u APP_DB_REGULATORY_ROLE PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" bash "$ROOT/deployment/scripts/migrate.sh" "$@" "$WORK/database" > "$WORK/migrate.log" 2>&1; }
 if migrate;then echo 'FAIL: maintenance requirement bypassed';exit 1;fi
 grep -q 'necesita ventana de mantenimiento' "$WORK/migrate.log"||{ tail -20 "$WORK/migrate.log";exit 1; }
 [[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == 173 ]]

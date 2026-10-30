@@ -21,26 +21,26 @@ const reason = z.string().trim().min(3, 'Indica un motivo de al menos 3 caracter
 /** Solicitar (o, bajo el umbral, ejecutar directamente) una transferencia. */
 export const transferCreateSchema = z.object({
   /** Titular vigente de la cuenta de origen: quien dispone de los fondos. */
-  holderClientId: z.string().uuid(),
-  destinationAccountId: z.string().uuid(),
+  holderClientId: z.string().guid('Invalid uuid'),
+  destinationAccountId: z.string().guid('Invalid uuid'),
   amount: amountText,
   concept: z.string().trim().min(3, 'Indica el concepto de la transferencia.').max(300),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type TransferCreate = z.infer<typeof transferCreateSchema>;
 
 export const transferDecisionSchema = z.object({
-  version: z.number().int().min(1),
+  version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1),
   reason: z.string().trim().max(1000).nullable().default(null).transform(value => value ? value : null)
 }).strict();
 
-export const transferRejectSchema = z.object({ version: z.number().int().min(1), reason }).strict();
+export const transferRejectSchema = z.object({ version: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1), reason }).strict();
 
 export const transferListSchema = z.object({
   status: z.enum(TRANSFER_STATUSES).optional(),
   direction: z.enum(['OUTGOING', 'INCOMING']).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
 
 /** Búsqueda del destino por número exacto: no enumera cuentas ni expone documentos. */
@@ -51,14 +51,14 @@ export const destinationLookupSchema = z.object({
 export const transferReversalRequestSchema = z.object({
   reason,
   evidence: z.string().trim().min(10, 'Describe la evidencia del reverso (al menos 10 caracteres).').max(2000),
-  idempotencyKey: z.string().uuid()
+  idempotencyKey: z.string().guid('Invalid uuid')
 }).strict();
 export type TransferReversalRequest = z.infer<typeof transferReversalRequestSchema>;
 
 export const transferReversalListSchema = z.object({
   status: z.enum(TRANSFER_REVERSAL_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
+  pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(20)
 }).strict();
 
 /** Huella de la solicitud: repetirla es un replay; otro contenido con la misma clave, un conflicto. */

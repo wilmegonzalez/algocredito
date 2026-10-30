@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, Input, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -25,7 +26,7 @@ import type { AutoDebitExecution, AutoDebitMandate, AutoDebitSettings } from '..
   selector: 'app-autodebit-admin',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent, UnsavedChangesDirective],
   templateUrl: './autodebit-admin.component.html',
   styleUrl: './autodebit-admin.component.scss'
 })
@@ -36,6 +37,7 @@ export class AutoDebitAdminComponent implements OnInit {
   private readonly confirmation = inject(ConfirmationService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
+  @ViewChild(UnsavedChangesDirective) private formChanges?: UnsavedChangesDirective;
   @Input() mode: 'inbox' | 'settings' = 'inbox';
   readonly money = formatMoneyText;
   readonly executionLabels = AUTODEBIT_EXECUTION_STATUS_LABELS;
@@ -75,7 +77,7 @@ export class AutoDebitAdminComponent implements OnInit {
       version: draft.version, reason: draft.reason.trim() })
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: settings => { this.settings = settings; this.draft = { ...settings, reason: '' }; this.toast.success('Configuración guardada.'); },
+        next: settings => { this.formChanges?.markSaved(); this.settings = settings; this.draft = { ...settings, reason: '' }; this.toast.success('Configuración guardada.'); },
         error: e => this.error = apiErrorMessage(e, 'No pudimos guardar la configuración.')
       });
   }

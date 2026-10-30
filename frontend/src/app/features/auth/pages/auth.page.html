@@ -199,6 +199,11 @@
               </span>
             </label>
 
+            @if (!setupMode && !registerMode) {
+              @if (deployment.passwordRecoveryEnabled === true) {
+                <a class="recovery-link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
+              }
+            }
             @if (notice) { <div class="form-notice" role="status">{{ notice }}</div> }
             @if (error) { <div class="form-error">{{ error }}</div> }
 

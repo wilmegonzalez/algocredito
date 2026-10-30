@@ -120,7 +120,7 @@ export async function requestOperation(req: Request) {
         }
         const id = randomUUID();
         const expiry = (await c.query(`SELECT to_char(least(now()+interval '8 hours',((now() AT TIME ZONE timezone)::date+1)::timestamp AT TIME ZONE timezone)
- AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS value FROM organizations WHERE id=$1`, [a.tenantId])).rows[0].value;
+ AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS value FROM financial_organizations_177 WHERE id=$1`, [a.tenantId])).rows[0].value;
         let holdId: string | null = null, status = data.reviewOnly ? 'REVIEW_REQUIRED' : 'PENDING';
         if (data.kind === 'DEPOSIT_REVERSAL' && !data.reviewOnly) {
             await c.query('SELECT id FROM customer_accounts WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [a.tenantId, accountId]);
@@ -232,7 +232,7 @@ export async function executeOperation(req: Request) {
  (SELECT code FROM cash_registers WHERE tenant_id=$1 AND id=$4) AS register,
  (SELECT first_name||' '||last_name FROM clients WHERE tenant_id=$1 AND id=$5) AS holder,
  to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS recorded_at
- FROM organizations org WHERE org.id=$1`, [a.tenantId, cash.branchId, a.userId, cash.cashRegisterId, o.client_id])).rows[0];
+ FROM financial_organizations_177 org WHERE org.id=$1`, [a.tenantId, cash.branchId, a.userId, cash.cashRegisterId, o.client_id])).rows[0];
             await c.query(`INSERT INTO customer_account_operation_vouchers(tenant_id,operation_id,voucher_number,snapshot,snapshot_sha256,issued_by)
  VALUES($1,$2,$3,$4::jsonb,repeat('0',64),$5)`, [a.tenantId, id, voucher, JSON.stringify({ documentType: o.kind, voucherNumber: voucher,
                     companyName: voucherContext.company, companyTaxId: voucherContext.tax_id, branchName: voucherContext.branch, cashierName: voucherContext.cashier, registerCode: voucherContext.register, holderName: voucherContext.holder, recordedAt: voucherContext.recorded_at,

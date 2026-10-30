@@ -74,3 +74,8 @@ __pycache__/
 !/database/algocredito_baseline_v159.backup
 !/database/algocredito_baseline_v159.backup.sha256
 !/database/algocredito_baseline_v159.backup.version
+
+# Canonical principal179 for the independent Admin architecture.
+!/database/algocredito_baseline_v179.backup
+!/database/algocredito_baseline_v179.backup.sha256
+!/database/algocredito_baseline_v179.backup.version

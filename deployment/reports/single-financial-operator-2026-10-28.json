@@ -1,0 +1,271 @@
+{
+  "formatVersion": 1,
+  "assessedAt": "2026-10-28",
+  "status": "IMPLEMENTED_AND_LOCALLY_TESTED",
+  "productVersion": "1.4.7",
+  "sourceHead": "6e6f063",
+  "workingTreePreserved": true,
+  "schemaPrepared": 177,
+  "baseline": {
+    "formatVersion": 1,
+    "baselineVersion": 177,
+    "artifact": "algocredito_baseline_v177.backup",
+    "sha256": "6472dcd2eee5b9ee84549da1819b502925b0864b9af801ea18b99a7c53f90b08",
+    "schemaSha256": "ac330e0647a3000019f2847b20ca0ad636e883ce69a23f9ad8bc0f6d8e0d95ab",
+    "dataSha256": "8f258c297d9e256e19f8ace6f05e485387e8053b2e54cf633a9a18577e5e21ab"
+  },
+  "migrationSha256": "ed29420d4226308944f724a09f486ace25234aff5c8c3c68baeb70d632951b9c",
+  "persistentDatabaseAccessed": false,
+  "persistentMigrationApplied": false,
+  "productionAccessed": false,
+  "billingOrAlgoBackModified": false,
+  "committed": false,
+  "pushed": false,
+  "tagged": false,
+  "deployed": false,
+  "authorization": "One stable legal financial operator per tenant; attribution, issuers and prevention of mixed obligations only. No economic rule, historical creditor, funds, ledger or monetary calculation changes.",
+  "contract": "backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md",
+  "implemented": [
+    "Stable append-only legal operator per tenant, RLS/FORCE RLS, selection serialized against first financial fact and independent representation approval.",
+    "History includes closed and zero-balance obligations, accounts and their authority, contracts, cash, journals, tax documents and employment obligations; no current-balance shortcut.",
+    "Direct lenders preserve original operator; clean represented institutions require newly reviewed global177 scope. Approved176 links do not automatically acquire new powers.",
+    "Versioned documented direct name update with OWNER, reauthentication/MFA, checked private evidence, audit, expected revision and idempotency. Same-RNC representation changes independently reviewed.",
+    "Revocation/expiry retains operator and obligations, blocks new commitments that require active authority, preserves existing authorized settlements and refunds.",
+    "New document issuer from operator, immutable new loan issuer snapshot, old loan creditor and document snapshots preserved. No new ledger or financial dimension.",
+    "Savings only with effective declaration, reviewed active representation, compatible fiscal profile and supported tax treatment, plus all existing commercial/RBAC/segregation controls.",
+    "Read-only operator separate from subscription holder; protected RNC read-only on renewal; scoped fiscal navigation, history/evidence permissions and existing visual tokens.",
+    "Existing onboarding/readiness share real operator setup requirement without making savings or cash mandatory for lending.",
+    "Migration177 with preflight/verify/clean baseline, deterministic view columns across both historical installation lineages; official migrator Bash3 numeric inventory compatibility."
+  ],
+  "tests": {
+    "postgresFull": {
+      "status": "PASS",
+      "pass": 1402,
+      "fail": 0,
+      "skip": 0,
+      "includes": "P0-1/P0-2/P0-3/P0-4, Financial E2E, operator177, RLS, concurrency and reconciliation; counts not added twice"
+    },
+    "operatorPostgresWithinFull": {
+      "status": "PASS",
+      "pass": 22,
+      "note": "Included in1402, actual represented opening/deposit/withdrawal/transfer/account-loan payment, contracts/MOV/EDC, immutable histories, expiry, tampering, MFA and refunds after revoke"
+    },
+    "backend": {
+      "status": "PASS",
+      "pass": 1113,
+      "fail": 0,
+      "skip": 219,
+      "skipReason": "PostgreSQL-dependent roots excluded with dummy connection and no .env; executed for real in postgresFull"
+    },
+    "backendBuild": "PASS",
+    "frontendVerifyFull": {
+      "status": "PASS",
+      "pass": 1531,
+      "fail": 0,
+      "skip": 0
+    },
+    "frontendProductionBuild": "PASS",
+    "baselineBuildAndRestore": "PASS",
+    "baselineRoutes": {
+      "status": "PASS",
+      "count": 37,
+      "sources": [
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        175,
+        176,
+        177
+      ],
+      "negativeCases": "PASS"
+    },
+    "upgrade176Baseline": "PASS",
+    "upgrade176History": "PASS",
+    "allHistoricalRowsFingerprintUnchanged": "PASS",
+    "runtimeNonOwnerRls": "PASS",
+    "migrationRepeated": "PASS",
+    "maintenanceRequired": "PASS",
+    "emptyInstall": "PASS",
+    "history1And2": "PASS",
+    "bothV1LineagesAndBaselineEquivalent": "PASS",
+    "migrationMatrix": "PASS",
+    "accountsUiChromium": {
+      "status": "PASS",
+      "tests": 12,
+      "sizes": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ]
+    },
+    "accountsUiWebKit": {
+      "status": "PASS",
+      "tests": 4,
+      "sizes": [
+        "mobile"
+      ]
+    },
+    "operatorUiWebKit": {
+      "status": "PASS",
+      "tests": 3,
+      "sizes": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ]
+    },
+    "designSystemChromium": {
+      "status": "PASS",
+      "tests": 3
+    },
+    "designSystemWebKit": {
+      "status": "PASS",
+      "tests": 1
+    },
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "navigationFormsAndUnsavedChanges": "PASS",
+    "horizontalOverflow": "PASS",
+    "uiScenarioLimit": "Represented visual states use explicit GET-only mocks; real financial behavior is independently exercised through actual services/PostgreSQL. No external legal/provider verification.",
+    "diffCheck": "PASS",
+    "finalPublishedPolicyAndArtifactGuards": "PASS: empty0, history1/2/176/177, baselines176/177, migration inventory/registry/archive hashes and unchanged package versions"
+  },
+  "regressionsCorrected": [
+    "Initial177 global lock caused9 concurrency/cash closure failures (1391PASS/9FAIL). First-identity lock plus compatible SHARE for represented authority resolves them; financial assertions unchanged.",
+    "View-backed voucher GROUP BY now explicitly includes legal header columns.",
+    "New audit action assigned proper section and Spanish description; exact administrative route/metadata table contract updated without allowing monetary DML.",
+    "Deterministic operator view ordering converges physical column order differences of historical schemas; historical SQL unchanged.",
+    "Onboarding percentage/complete endpoint cannot ignore pending operator review or incompatible active fiscal identity.",
+    "UI fixture explicitly models an unfixed operator before first financial fact, clears unrelated signed enablement for represented visual scenarios, and waits NgModel stabilization.",
+    "Expanded UI suite respects shared API budget and uses existing update-state action instead of artificial repeated session refresh; no rate/security limit raised."
+  ],
+  "blocked": [
+    "Ordinary substitution of legal operator after financial history; requires another tenant or a separately authorized formal transition.",
+    "Existing contradictory historical issuer/authority/financial identity: preflight stops without automatic reassignment.",
+    "Legacy176 approval cannot authorize global operation without renewed current scope and independent review.",
+    "Revoked/expired representation blocks new commitments requiring active authority.",
+    "Represented WITHHOLDING_REQUIRED remains unsupported; no tax calculation introduced.",
+    "Original baseline174 archive absent locally; its baseline route remains NOT VERIFIED."
+  ],
+  "notExecuted": [
+    "Applying177 or querying schema/data on persistent PostgreSQL; requires later explicit authorization.",
+    "Production/provider/government legal validation, deployment, commit, push, tag or product version change.",
+    "Reconstruction/certification of byte-identical historical REC visual assets never captured; stored legal snapshots and creditors preserved.",
+    "Historical migration routes other than explicitly certified1,2,176,177 for target177 remain NOT VERIFIED."
+  ],
+  "warningsUnchanged": [
+    "my-integrity optional chaining template warning",
+    "subscription SCSS budget warning (13.67kB vs12kB)"
+  ],
+  "screenshots": {
+    "directory": "artifacts/single-financial-operator-2026-10-28",
+    "engines": [
+      "chromium",
+      "webkit"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "note": "Current representative visual read scenarios; synthetic data only, not production."
+  },
+  "evidence": {
+    "postgres": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/postgres.log",
+      "sha256": "70cf4b488ccf9c87b1fb783a081c5795f6688a810feec3a256dd3b3e3e1aca21"
+    },
+    "backend": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/backend.log",
+      "sha256": "c28827d5932d232b78928db0d290c82632d2d786676cb9cba046e466d28588a0"
+    },
+    "backend-build": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/backend-build.log",
+      "sha256": "71e8e5f6db02b7fcf5bddd022b6a551a1ed52ecaab5979b5e99de2414364f403"
+    },
+    "frontend": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/frontend.log",
+      "sha256": "58cad2c2c07a9988083275d305ba091cb47cb018943bd208b0a18c8b40fdda4a"
+    },
+    "baseline-build": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/baseline-build.log",
+      "sha256": "88ede3afe497bd52417fd7a5304e224646abe0c60b41a764136c28ca184c9764"
+    },
+    "compatibility": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/compatibility.log",
+      "sha256": "f793f155aa866097e5f69d8410ce580f333a4c0c5389a3f036ded1a8cac9a913"
+    },
+    "upgrade176-baseline": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/upgrade176-baseline.log",
+      "sha256": "480a43ec25594e4afb0b343e15acd0c56fd6cce1534f15aad9a2f8c17e629704"
+    },
+    "upgrade176-history": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/upgrade176-history.log",
+      "sha256": "276e1e752876619f088608b608d3f4ac7af7766e327d1a227a3b59b691b09d6e"
+    },
+    "install-empty": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/install-empty.log",
+      "sha256": "6d67248a635024c9cc21c1b5154839942c947021a13fb1fccc5d146d1ab966e0"
+    },
+    "history1-2": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/history1-2.log",
+      "sha256": "b04d95a21abbf97a5d8922495b522dd7df64d71c4cf116094228d37cf00fb6c2"
+    },
+    "migration-matrix": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/migration-matrix.log",
+      "sha256": "51e5e771897c36ea86bde6e8ada899972b36d1ca6094bcce7547b6fe764f150f"
+    },
+    "accounts-chromium": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/accounts-chromium.log",
+      "sha256": "5ff7896f8df498ca4f008ed043604a272dcfbec2daaacaa778c2e325fdc2541a"
+    },
+    "accounts-webkit": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/accounts-webkit.log",
+      "sha256": "26f8148a2702c8f227be52923b095fe5f9eebc217eef9e3bbd21a3ef97f9ab88"
+    },
+    "operator-webkit-three-sizes": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/operator-webkit-three-sizes.log",
+      "sha256": "ef82b05bf9afc7ef45af5a23a7d70305909e14ae5e012de90ecd82c0bb938e19"
+    },
+    "design-system-chromium": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/design-system-chromium.log",
+      "sha256": "cc74d1430a5c365dcb56a3b24a3b3befcb9793a9581270a3ac44616b12e675e9"
+    },
+    "design-system-webkit": {
+      "path": "artifacts/single-financial-operator-2026-10-28/validation/design-system-webkit.log",
+      "sha256": "0440e7b89be4a9868e836899cc500fd847b99829cc6f8d5e7d64015388348a7e"
+    }
+  }
+}

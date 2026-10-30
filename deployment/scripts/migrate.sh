@@ -188,7 +188,8 @@ MIGRATION_AFTER_VERSION="$MIGRATION_BEFORE_VERSION"
 
 load_migration_inventory() {
   local file name version next=2
-  local -A by_version=()
+  # Claves exclusivamente numéricas: array indexado, también en Bash3 de macOS.
+  local -a by_version=()
   MIGRATION_FILES=()
   MIGRATION_PREFLIGHTS=()
   shopt -s nullglob

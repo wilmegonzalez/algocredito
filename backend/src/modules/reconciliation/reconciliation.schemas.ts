@@ -17,8 +17,8 @@ const emptyToUndefined = (value: unknown) => (
 const findingNotes = notesText(1000);
 
 export const findingListSchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(10).max(100).default(25),
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),
   severity: z.enum(['', 'INFO', 'WARNING', 'CRITICAL']).default(''),
   reviewStatus: z.enum([
@@ -71,10 +71,10 @@ export const dayReopenSchema = z.object({
 }).strict();
 
 export const dayHistorySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(90).default(30),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(90).default(30),
   rounds: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   operationalDate: dateText.optional(),
   roundId: uuid.optional(),
-  beforeRound: z.coerce.number().int().min(0).optional()
+  beforeRound: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).optional()
 }).strict().refine(value => value.beforeRound === undefined || (value.rounds && !!value.operationalDate),
   { message: 'El cursor de rondas requiere fecha operativa y consulta histórica.' });

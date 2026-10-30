@@ -1,14 +1,16 @@
-<app-page-header eyebrow="PRIMEROS PASOS" title="Bienvenido a tu empresa" description="Una guía breve para preparar AlgoCrédito, sin empezar de cero." />
+<app-page-header eyebrow="PRIMEROS PASOS" title="Prepara tu espacio de trabajo" description="Una guía breve para preparar AlgoCrédito, sin empezar de cero." />
 @if (error) { <div class="notice warning" role="alert"><p>{{ error }}</p><button type="button" class="button secondary small" [disabled]="busy" (click)="load()">Volver a consultar</button></div> }
 @if (loading) { <p role="status">Consultando la configuración guardada…</p> }
 @else if (data; as view) {
  <div class="onboarding-layout">
   <nav class="steps" aria-label="Pasos de configuración">
-   <p class="progress-copy">{{ completed ? 'Guía completada' : 'A tu ritmo' }} <strong>{{ percent }}%</strong></p>
-   <div class="progress-track" role="progressbar" aria-label="Avance de configuración" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="percent"><span [style.width.%]="percent"></span></div>
+   <p class="progress-copy">Configuración verificada <strong>{{ readiness ? percent + '%' : 'Sin verificar' }}</strong></p>
+   @if(readiness){<div class="progress-track" role="progressbar" aria-label="Avance de configuración" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="percent"><span [style.width.%]="percent"></span></div>}
+   <p>El avance usa datos guardados. Excluye opciones y revisiones manuales. No acredita que puedas operar todos los módulos.</p>
+   <button class="button secondary small" type="button" [disabled]="busy" (click)="load()">Actualizar estado</button>
    <ol>@for (item of steps; track item) {
     <li><button type="button" [disabled]="busy || !view.progress || completed" [attr.aria-current]="item === step ? 'step' : null" [class.active]="item === step" (click)="act('GO',item)">
-     <span class="step-number">{{ reviewed(item) || completed ? '✓' : $index + 1 }}</span>{{ labels[item] }}
+     <span class="step-number">{{ $index + 1 }}</span>{{ labels[item] }}
     </button></li>
    }</ol>
    <a routerLink="/inicio" class="leave-link">Ir al panel y continuar después</a>
@@ -19,36 +21,51 @@
     @case ('WELCOME') {
      <p class="intro">Hola, {{ view.facts.name }}. Ya hemos preparado tu espacio. Revisemos juntos lo necesario para comenzar.</p>
      <ul class="welcome-list"><li>Comprueba los datos de tu empresa y tu sucursal principal.</li><li>Añade colaboradores solo si los necesitas.</li><li>Revisa tus preferencias con las pantallas que ya conoces.</li></ul>
-     <div class="soft-note">No necesitas completar todo ahora. Cada avance se guarda en tu empresa y podrás retomarlo desde otro dispositivo.</div>
+     <div class="soft-note">Puedes administrar préstamos propios como persona física o trabajar como empresa. No necesitas activar Cuentas de ahorro para usar Préstamos. No necesitas completar todo ahora. Cada avance se guarda en tu empresa y podrás retomarlo desde otro dispositivo.</div>
      @if(!view.progress){<p>Esta empresa ya existe. Abrir la guía no reemplaza su configuración.</p>}
     }
     @case ('COMPANY') {
+     @if(view.facts.operatorSetupReady===false){<p class="notice warning" role="status">La institución operadora tiene una revisión o un requisito pendiente. Revisa su configuración antes de iniciar nuevas operaciones. El ahorro es opcional.</p>}
+     @if(has('organization.manage')&&has('accounts.view')){<div class="actions"><a class="button secondary" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'habilitacion',returnTo:'/configuracion-inicial'}">Revisar institución operadora</a></div>}
+     @if(organizationData){<div class="soft-note"><strong>{{ isPerson ? 'Suscriptor: persona física' : organizationData.entityType === 'COMPANY' ? 'Suscriptor: empresa' : 'Tipo de suscriptor sin verificar' }}</strong>
+      <p>{{ isPerson ? 'Puedes administrar tus propios préstamos. Si pagas en representación de una institución, tu identidad de facturación sigue siendo personal.' : organizationData.entityType === 'COMPANY' ? 'Si esta empresa opera directamente, conserva su identidad registrada.' : 'Revisa la identidad registrada en Empresa y políticas.' }}</p>
+      @if(organizationData.identityLocked){<p>La identidad de facturación está protegida por el contrato vigente. No cambies el documento ni el tipo de persona para configurar otra institución.</p>}
+      <p>La institución operadora se configura por separado. Antes de registrar préstamos, contratos de personal o movimientos de Caja, confirma quién operará. Si es una institución distinta del suscriptor, solicita su revisión primero. Al comenzar operaciones, su identidad queda fijada. El ahorro sigue siendo opcional y requiere su propia habilitación.</p></div>}
+     @else {<p role="status">No pudimos verificar el tipo de suscriptor. Consulta Empresa y políticas; no cambies la identidad para completar la guía.</p>}
      <p>Estos son los datos que ya registraste. Completa únicamente lo que falta.</p>
      <dl class="facts"><div><dt>Nombre</dt><dd>{{ view.facts.name }}</dd></div><div><dt>Razón social o titular</dt><dd>{{ view.facts.legalName || 'Pendiente' }}</dd></div><div><dt>Identificación registrada</dt><dd>{{ view.facts.taxId || 'No registrada' }}</dd></div><div><dt>Correo de contacto</dt><dd>{{ view.facts.contactEmail || 'Pendiente' }}</dd></div><div><dt>Teléfono</dt><dd>{{ view.facts.contactPhone || 'Pendiente' }}</dd></div><div><dt>Dirección</dt><dd>{{ view.facts.address || 'Pendiente' }}</dd></div></dl>
-     <a class="button secondary" routerLink="/configuracion/empresa">{{ view.requirements.company ? 'Revisar datos de empresa' : 'Completar datos de empresa' }}</a>
-     @if(!view.requirements.company){<p class="pending" role="status">Faltan datos de contacto o dirección. Guárdalos en Empresa y vuelve a esta guía.</p>}
+     @if(has('organization.view')){<a class="button secondary" routerLink="/configuracion/empresa" [queryParams]="returnParams">{{ view.requirements.company ? 'Revisar datos de empresa' : 'Completar datos de empresa' }}</a>}
+     @if(!view.requirements.company && view.facts.operatorSetupReady!==false){<p class="pending" role="status">Faltan datos básicos: revisa nombre, titular, contacto y dirección. Guárdalos en Empresa y vuelve a esta guía.</p>}
     }
     @case ('BRANCHES') {
-     <p>Tu sucursal principal ya se creó durante el registro. Revísala antes de añadir otra.</p>
+     <p>{{ view.facts.mainBranchName ? 'Tu sucursal principal ya se creó durante el registro. Revísala antes de añadir otra.' : 'No hay una sucursal principal activa. Una persona con permiso para administrar sucursales debe configurarla.' }}</p>
      <dl class="facts"><div><dt>Sucursal principal</dt><dd>{{ view.facts.mainBranchName || 'Pendiente de configurar' }}</dd></div><div><dt>Sucursales activas</dt><dd>{{ view.facts.activeBranches }}</dd></div><div><dt>Límite del plan</dt><dd>{{ branchLimit === null ? 'Sin límite' : branchLimit === undefined ? 'Se comprueba al crear una sucursal' : branchLimit }}</dd></div></dl>
-     @if(has('branches.view')){<a class="button secondary" routerLink="/configuracion/sucursales">Revisar sucursales</a>}@else{<p>Solicita a una persona con permisos de sucursales que revise esta configuración.</p>}
+     @if(has('branches.view')){<a class="button secondary" routerLink="/configuracion/sucursales" [queryParams]="returnParams">Revisar sucursales</a>}@else{<p>Solicita a una persona con permisos de sucursales que revise esta configuración.</p>}
      <div class="soft-note">Añadir sucursales es opcional. La pantalla de sucursales verifica tu plan antes de crearlas.</div>
     }
     @case ('TEAM') {
      <p>Puedes trabajar por tu cuenta o incorporar colaboradores cuando los necesites.</p>
      <dl class="facts"><div><dt>Personas activas</dt><dd>{{ view.facts.activeMembers }}</dd></div><div><dt>Roles disponibles</dt><dd>{{ view.facts.roles }}</dd></div></dl>
      <div class="soft-note">Asigna a cada persona solo lo que necesita. Revisa los permisos de cada rol; no hace falta dar acceso administrativo para colaborar.</div>
-     <div class="links">@if(has('team.view')){<a class="button secondary" routerLink="/usuarios">Añadir o revisar colaboradores</a>}@if(has('roles.view')){<a class="button ghost" routerLink="/roles">Consultar roles y permisos</a>}</div>
+     <div class="links">@if(has('team.view')){<a class="button secondary" routerLink="/usuarios" [queryParams]="returnParams">{{ has('team.manage') ? 'Añadir o revisar colaboradores' : 'Consultar colaboradores' }}</a>}@if(has('roles.view')){<a class="button ghost" routerLink="/roles" [queryParams]="returnParams">Consultar roles y permisos</a>}</div>
     }
     @case ('SETTINGS') {
-     <p>Revisa las preferencias que te resulten útiles. Las opciones de operación tienen sus propias validaciones y confirmaciones.</p>
-     <div class="option-list"><a routerLink="/configuracion/empresa"><strong>Datos y preferencias de empresa</strong><span>Contacto, horarios y seguridad, desde su configuración habitual.</span></a><a routerLink="/perfil"><strong>Protege tu cuenta</strong><span>Revisa tu perfil y activa un segundo factor de acceso.</span></a><a routerLink="/puesta-en-marcha"><strong>Revisa los requisitos para operar</strong><span>El checklist existente mantiene separados los requisitos de cada módulo.</span></a></div>
-     <div class="soft-note">Esta guía no cambia tasas, políticas de aprobación ni parámetros financieros. Puedes revisar esas opciones después, con los permisos correspondientes.</div>
+     <p>Prepara las condiciones de tus préstamos y revisa los requisitos de los módulos que vas a utilizar. Puedes dejar esta revisión para después; cada operación comprobará sus propios requisitos.</p>
+     @if(readiness){<ul class="summary-list">@for(item of operationalItems;track item.key){<li><div><strong>{{ itemLabel(item) }}</strong><p>{{ itemDetail(item) }}</p><span>{{ itemStatus(item) }}</span></div>@if(item.action && canOpenItem(item)){<a class="button secondary small" [routerLink]="item.action" [queryParams]="itemParams(item)">Revisar</a>}@else if(item.status === 'PENDING'){<span>Consulta al propietario o a una persona con permisos para esta configuración.</span>}</li>}</ul>}
+     @else {<p role="status">No pudimos verificar los requisitos operativos. Actualiza el estado antes de darlos por completos.</p>}
+     <div class="option-list">
+      <a routerLink="/perfil" [queryParams]="returnParams"><strong>Protege tu cuenta</strong><span>Revisa tu perfil y la verificación de acceso.</span></a>
+      @if(has('accounts.view') && has('organization.manage') && accountsAvailable){<a routerLink="/configuracion/cuentas" [queryParams]="returnParams"><strong>Cuentas de ahorro · opcional</strong><span>Solo si tu institución lo necesita y tiene disponibilidad y habilitación. El propietario debe completar los requisitos. La institución representada mantiene bloqueada su habilitación de ahorro.</span></a>}
+      @if(has('subscription.view')){<a routerLink="/suscripcion" [queryParams]="returnParams"><strong>Suscripción y límites</strong><span>Consulta las funciones y cupos de tu plan. Esta guía no los modifica.</span></a>}
+     </div>
+     @if(!accountsAvailable){<p>Cuentas de ahorro es opcional. Consulta su disponibilidad en tu suscripción; no necesitas activarla para administrar préstamos.</p>}
+     <div class="soft-note">Caja se configura cuando está habilitada. Si trabajas con Caja deshabilitada, puedes usar los pagos manuales permitidos por tu configuración. Cuentas de ahorro es opcional y no es un requisito para prestar.</div>
     }
     @case ('SUMMARY') {
+     @if(!view.requirements.team){<p role="alert">Falta un propietario, usuario o rol activo. Solicita al propietario que revise los accesos; no se resuelve visitando esta guía.</p>}
      <p>{{ completed ? 'Tus avances quedaron guardados. Ya no te mostraremos el aviso de configuración pendiente.' : 'Este es el resumen de tu recorrido. Finalizar la guía no reemplaza los requisitos de operación de cada módulo.' }}</p>
-     <ul class="summary-list">@for(item of steps.slice(0,5);track item){<li><strong>{{ labels[item] }}</strong><span>{{ skipped(item) ? 'Para después' : reviewed(item) ? 'Revisado' : 'Pendiente' }}</span></li>}</ul>
-     <div class="links">@if(has('dashboard.view')){<a class="button primary" routerLink="/inicio">Ir al panel principal</a>}<a class="button secondary" routerLink="/puesta-en-marcha">Ver requisitos pendientes</a>@if(has('clients.view')){<a class="button ghost" routerLink="/clientes">Ver clientes</a>}</div>
+     <ul class="summary-list">@for(item of steps.slice(0,5);track item){<li><strong>{{ labels[item] }}</strong><span>{{ stepStatus(item) }}</span></li>}</ul>
+     <div class="links">@if(has('dashboard.view')){<a class="button primary" routerLink="/inicio">Ir al panel principal</a>}<a class="button secondary" routerLink="/puesta-en-marcha" [queryParams]="returnParams">Ver requisitos pendientes</a>@if(has('clients.view')){<a class="button ghost" routerLink="/clientes" [queryParams]="returnParams">Comenzar con clientes</a>}</div>
     }
    }
    <footer>
@@ -56,7 +73,7 @@
     @if(!completed){<div class="next-actions">
      @if(optional){<button type="button" class="button secondary" [disabled]="busy" (click)="act('SKIP',step)">Hacerlo después</button>}
      @if(!view.progress){<button type="button" class="button primary" [disabled]="busy" (click)="act('START')">Comenzar la guía</button>}
-     @else if(step==='SUMMARY'){<button type="button" class="button primary" [disabled]="busy" (click)="act('COMPLETE')">Finalizar guía</button>}
+     @else if(step==='SUMMARY'){<button type="button" class="button primary" [disabled]="busy || !view.requirements.company || !view.requirements.branches || !view.requirements.team" (click)="act('COMPLETE')">Finalizar guía</button>}
      @else{<button type="button" class="button primary" [disabled]="busy || !canContinue" (click)="act('NEXT',step)">{{ busy ? 'Guardando…' : 'Guardar y continuar' }}</button>}
     </div>}
    </footer>

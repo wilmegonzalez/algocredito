@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "database": "algocredito_admin",
+  "ledger": "admin_schema_migrations",
+  "files": {
+    "001_independent_admin_database.sql": "e974738b027ab39cc7341848ab4da0f23c94166f4caa2be79c2e6e7c5d071944",
+    "001_preflight.sql": "e8d3de9ab8d7356a8e72c53f42487c53f6385ac241b61ad8649bfce08cfc61b3",
+    "001_verify.sql": "0c03af9ff201d1a2d6ecfdd936969f7a9e4b08492ee7fa8095d45194863ede56"
+  }
+}

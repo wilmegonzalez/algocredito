@@ -31,6 +31,8 @@ export async function assertDatabaseMigrations(): Promise<void> {
     throw new Error('Faltan las migraciones 174/175: habilitación institucional y evidencia de Cuentas.');
   }
   await pool.query('SELECT customer_accounts_schema_contract_174()');
+  await pool.query('SELECT single_financial_operator_schema_contract_177()');
+  await pool.query('SELECT independent_admin_schema_contract_179()');
   const declarationPolicies = await pool.query<{ valid: boolean }>(
     `SELECT count(*)=2 AS valid FROM pg_policies WHERE schemaname='public'
        AND tablename IN ('account_type_declarations','account_enablement_documents')

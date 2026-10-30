@@ -18,7 +18,10 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class AccountsApi extends ApiClient {
   enablementOverview(){return this.http.get<EnablementView>(`${this.base}/accounts/enablement`);}
+  updateOperatorName(body:unknown){return this.http.post<{version:number}>(`${this.base}/accounts/enablement/operator-name`,body);}
   saveEnablement(type:string,body:unknown){return this.http.post(`${this.base}/accounts/enablement/${encodeURIComponent(type)}`,body);}
+  requestInstitutionLink(body:unknown){return this.http.post<{id:string;status:string;version:number}>(`${this.base}/accounts/enablement/institution`,body);}
+  endInstitutionLink(id:string,kind:'withdraw'|'revoke',body:unknown){return this.http.post(`${this.base}/accounts/enablement/institution/${encodeURIComponent(id)}/${kind==='withdraw'?'retract':'revoke'}`,body);}
   uploadEnablementDocument(file:File,kind:string,reference:string,key:string){return this.http.post<{id:string}>(`${this.base}/accounts/enablement-documents`,file,{headers:new HttpHeaders({'Content-Type':file.type,'X-File-Name':encodeURIComponent(file.name),'X-Document-Kind':kind,'X-Document-Reference':encodeURIComponent(reference),'X-Upload-Key':key})});}
   enablementDocument(id:string){return this.http.get(`${this.base}/accounts/enablement-documents/${id}/content`,{responseType:'blob'});}
 

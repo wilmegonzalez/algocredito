@@ -110,7 +110,7 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
   });
 
   it('la autorización sin firma verificada se presenta como no vigente con el histórico sin firma', () => {
-    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.tab = 'configuration'; refresh(f);
+    permissions.push('audit.view'); const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration'; refresh(f);
     const text: string = f.nativeElement.textContent;
     expect(f.nativeElement.querySelector('[data-testid="class-signature"]').textContent).toContain('Documento no verificado');
     expect(text).toContain('2 registro(s) histórico(s) sin validación');

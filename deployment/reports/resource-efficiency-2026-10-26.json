@@ -1,0 +1,430 @@
+{
+  "measuredAtUtc": "2026-10-26T09:27:26.538503+00:00",
+  "productVersion": "1.4.7",
+  "gitHead": "6e6f0631cd81b471ac7809ac8a8121ab6ca27255",
+  "schema": 176,
+  "sourceExpectedSchema": 176,
+  "verdict": "GO LOCAL for retained changes; not production readiness or global RAM reduction",
+  "retained": [
+    "Bounded Intl formatter reuse: 16 option sets; no amounts or identities",
+    "Visible-only notification polling outside Angular; release lease while hidden",
+    "Single sort per HTTP metrics window; same percentiles"
+  ],
+  "formatMicrobenchmark": {
+    "before": {
+      "runMediansMs": [
+        240.48104100000012,
+        240.18525,
+        237.74687500000005
+      ],
+      "medianMs": 240.18525,
+      "roundsPerRun": 7
+    },
+    "after": {
+      "runMediansMs": [
+        5.760709000000006,
+        5.704624999999993,
+        6.460458000000003
+      ],
+      "medianMs": 5.760709000000006,
+      "roundsPerRun": 7
+    },
+    "reductionPercent": 97.60155588238662,
+    "identicalOutputChecksums": true
+  },
+  "metricsMicrobenchmark": {
+    "before": {
+      "runMediansMs": [
+        16.629025000000002,
+        16.249354199999992,
+        16.1661875
+      ],
+      "medianMs": 16.249354199999992,
+      "roundsPerRun": 7
+    },
+    "after": {
+      "runMediansMs": [
+        5.822445799999997,
+        5.699879200000003,
+        5.990154100000001
+      ],
+      "medianMs": 5.822445799999997,
+      "roundsPerRun": 7
+    },
+    "reductionPercent": 64.16814029446168
+  },
+  "developmentCacheCandidate": {
+    "decision": "REJECTED AND REVERTED; angular.json unchanged",
+    "measurements": {
+      "scope": "temporary Angular workspace; HTTP entry only, no API; RSS of CLI parent, not entire tree",
+      "results": [
+        {
+          "mode": "off",
+          "round": 0,
+          "startupMs": 13405.850208,
+          "peakParentRssMb": 1061.015625,
+          "jsBytes": 124164,
+          "cacheKb": 0,
+          "idleParentRssMb": 97.71875,
+          "idleParentCpuPercent": 0.09999999999998009,
+          "sourceMaps": true
+        },
+        {
+          "mode": "off",
+          "round": 1,
+          "startupMs": 12285.368917000003,
+          "peakParentRssMb": 1509.8125,
+          "jsBytes": 124164,
+          "cacheKb": 0,
+          "idleParentRssMb": 268.421875,
+          "idleParentCpuPercent": 0.09999999999998009,
+          "sourceMaps": true
+        },
+        {
+          "mode": "off",
+          "round": 2,
+          "startupMs": 12067.498250000004,
+          "peakParentRssMb": 1485.9375,
+          "jsBytes": 124164,
+          "cacheKb": 0,
+          "idleParentRssMb": 156.921875,
+          "idleParentCpuPercent": 0.10000000000001563,
+          "sourceMaps": true
+        },
+        {
+          "mode": "on",
+          "round": 0,
+          "startupMs": 10222.08312499999,
+          "peakParentRssMb": 1326.984375,
+          "jsBytes": 121802,
+          "cacheKb": 37624,
+          "idleParentRssMb": 781.375,
+          "idleParentCpuPercent": 30.30000000000001,
+          "sourceMaps": true
+        },
+        {
+          "mode": "on",
+          "round": 1,
+          "startupMs": 8941.709499999997,
+          "peakParentRssMb": 1303.9375,
+          "jsBytes": 121802,
+          "cacheKb": 37624,
+          "idleParentRssMb": 955.671875,
+          "idleParentCpuPercent": 0.09999999999999788,
+          "sourceMaps": true
+        },
+        {
+          "mode": "on",
+          "round": 2,
+          "startupMs": 9469.615208000003,
+          "peakParentRssMb": 1103.171875,
+          "jsBytes": 121802,
+          "cacheKb": 37624,
+          "idleParentRssMb": 892.09375,
+          "idleParentCpuPercent": 0.09999999999999788,
+          "sourceMaps": true
+        }
+      ]
+    },
+    "reason": "Median 10-second idle CLI RSS 156.92 to 892.09 MiB despite faster startup; not hours-long retention diagnosis."
+  },
+  "bundle": {
+    "initialRawKbBefore": 429.24,
+    "initialRawKbAfter": 429.25,
+    "estimatedTransferKbBefore": 116.56,
+    "estimatedTransferKbAfter": 116.67,
+    "conclusion": "No relevant reduction claimed; lazy loading preserved."
+  },
+  "idle": {
+    "before": {
+      "seconds": 60,
+      "processes": [
+        {
+          "scope": "api-and-watch",
+          "medianSummedRssMiB": 77.515625,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 1.5166666666667084
+        },
+        {
+          "scope": "angular-and-children",
+          "medianSummedRssMiB": 24.84375,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 0.23333333333333425
+        },
+        {
+          "scope": "persistent-pg-cluster",
+          "medianSummedRssMiB": 40.46875,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 2.3666666666666933
+        }
+      ],
+      "medianTotalSummedRssMiB": 150.03125,
+      "pgObservedCommitsDelta": 3447,
+      "deadlocksDelta": 0,
+      "tempBytesDelta": 0,
+      "caution": "Shared host/cluster. RSS is not heap/PSS. No causal global RAM or CPU savings inferred."
+    },
+    "final": {
+      "seconds": 60,
+      "processes": [
+        {
+          "scope": "api-and-watch",
+          "medianSummedRssMiB": 102.078125,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 2.0499999999999354
+        },
+        {
+          "scope": "angular-and-children",
+          "medianSummedRssMiB": 23.3125,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 0.1333333333333068
+        },
+        {
+          "scope": "persistent-pg-cluster",
+          "medianSummedRssMiB": 47.015625,
+          "stableProcessMembership": false,
+          "averageCpuPercent": null
+        }
+      ],
+      "medianTotalSummedRssMiB": 154.921875,
+      "pgObservedCommitsDelta": 3541,
+      "deadlocksDelta": 0,
+      "tempBytesDelta": 0,
+      "caution": "Shared host/cluster. RSS is not heap/PSS. No causal global RAM or CPU savings inferred."
+    },
+    "candidateWindowNotFinal": {
+      "seconds": 60,
+      "processes": [
+        {
+          "scope": "api-and-watch",
+          "medianSummedRssMiB": 109.53125,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 2.183333333333325
+        },
+        {
+          "scope": "angular-and-children",
+          "medianSummedRssMiB": 284.21875,
+          "stableProcessMembership": true,
+          "averageCpuPercent": 0.1333333333333068
+        },
+        {
+          "scope": "persistent-pg-cluster",
+          "medianSummedRssMiB": 54.203125,
+          "stableProcessMembership": false,
+          "averageCpuPercent": null
+        }
+      ],
+      "medianTotalSummedRssMiB": 439.1875,
+      "pgObservedCommitsDelta": 3686,
+      "deadlocksDelta": 0,
+      "tempBytesDelta": 0,
+      "caution": "Shared host/cluster. RSS is not heap/PSS. No causal global RAM or CPU savings inferred."
+    },
+    "noGlobalSavingDemonstrated": true
+  },
+  "browser": {
+    "before-chromium": {
+      "visibleUnreadGETs": 2,
+      "hiddenUnreadGETs": 2,
+      "hiddenSeconds": 65,
+      "visibility": "simulated document events; real timers; not OS power measurement",
+      "pageErrors": 0,
+      "http5xx": 0,
+      "apiResponses": 61,
+      "authenticatedMs": 483.3491670000003,
+      "routeMedianMs": {
+        "Clientes": 109.01200000000063,
+        "Préstamos": 244.81483399999888,
+        "Cuentas de clientes": 104.714958999999
+      },
+      "caution": "Small samples/shared host; no end-to-end latency improvement or p95/p99 SLO demonstrated."
+    },
+    "after-chromium": {
+      "visibleUnreadGETs": 2,
+      "hiddenUnreadGETs": 0,
+      "hiddenSeconds": 65,
+      "visibility": "simulated document events; real timers; not OS power measurement",
+      "pageErrors": 0,
+      "http5xx": 0,
+      "apiResponses": 66,
+      "authenticatedMs": 719.4965000000002,
+      "routeMedianMs": {
+        "Clientes": 157.104875,
+        "Préstamos": 198.48358400000052,
+        "Cuentas de clientes": 115.11766700000044
+      },
+      "caution": "Small samples/shared host; no end-to-end latency improvement or p95/p99 SLO demonstrated."
+    },
+    "after-webkit": {
+      "visibleUnreadGETs": 2,
+      "hiddenUnreadGETs": 0,
+      "hiddenSeconds": 65,
+      "visibility": "simulated document events; real timers; not OS power measurement",
+      "pageErrors": 0,
+      "http5xx": 0,
+      "apiResponses": 59,
+      "authenticatedMs": 723.6905830000001,
+      "routeMedianMs": {
+        "Clientes": 219.90041599999995,
+        "Préstamos": 220.6061669999999,
+        "Cuentas de clientes": 145.68612500000017
+      },
+      "caution": "Small samples/shared host; no end-to-end latency improvement or p95/p99 SLO demonstrated."
+    }
+  },
+  "workerObservation": {
+    "capturedAt": "2026-10-26T09:27:02.376Z",
+    "pool": {
+      "max": 20,
+      "waiting": 0,
+      "connections": 2,
+      "admissionQueued": 0
+    },
+    "business": {
+      "collectionError": false,
+      "totalTenants": 81,
+      "checkedTenants": 81,
+      "oldestCheckAt": "2026-10-26T09:23:01.455Z",
+      "pendingDebits": 0,
+      "interestBacklog": 0,
+      "technicalAlerts": 0,
+      "reconciliationFailures": 0
+    },
+    "workers": [
+      {
+        "name": "alert-monitor",
+        "consecutiveFailures": 0,
+        "lastSuccessfulRunAt": "2026-10-26T09:27:00.510Z",
+        "lastDurationMs": 430.701333001256
+      },
+      {
+        "name": "account-operations-expiry",
+        "consecutiveFailures": 0,
+        "lastSuccessfulRunAt": "2026-10-26T09:26:16.101Z",
+        "lastDurationMs": 105.52037499845028
+      },
+      {
+        "name": "account-autodebit",
+        "consecutiveFailures": 0,
+        "lastSuccessfulRunAt": "2026-10-26T09:26:55.359Z",
+        "lastDurationMs": 48.35520799830556
+      },
+      {
+        "name": "account-interest",
+        "consecutiveFailures": 0,
+        "lastSuccessfulRunAt": "2026-10-26T09:26:50.942Z",
+        "lastDurationMs": 23.60004200041294
+      }
+    ]
+  },
+  "persistentIntegrity": {
+    "reference": "Prior local176 final evidence versus new read-only snapshot",
+    "monetaryTableTenantFingerprints": 9643,
+    "changed": 0,
+    "rolesUnchanged": true,
+    "tableOwnershipAclRlsUnchanged": true,
+    "environmentUnchanged": true,
+    "migrationLedgerUnchanged": true,
+    "nonMonetaryChanges": "Existing audit/session/DPoP and scheduled portfolio snapshots continue normally."
+  },
+  "migration176ChecksumsUnchanged": {
+    "algocredito_preflight_176_account_operating_institution.sql": "e98e22d4769f4d7f5075c03a847ccc4ced4b8d850e5a8bd4bd6d1c1899b1a94d",
+    "algocredito_verify_176_account_operating_institution.sql": "d930b8fead3e303814b99e30b12411a553a46a7e288d3768d76fa8ef8b5ea270",
+    "algocredito_upgrade_176_account_operating_institution.sql": "7f0e41dcacd122f7a15ea66844b449b98beacc8ec04defb3ef77f59bacfc79e5"
+  },
+  "readiness": {
+    "status": "ready",
+    "version": "1.4.7",
+    "schemaVersion": 176,
+    "expectedSchemaVersion": 176,
+    "checks": {
+      "database": "ok",
+      "schema": "ok",
+      "scanner": "ok"
+    }
+  },
+  "tests": {
+    "frontendFinal": {
+      "PASS": 1514,
+      "FAIL": 0,
+      "SKIP": 0,
+      "verifyAndBuild": "PASS"
+    },
+    "backend": {
+      "PASS": 1111,
+      "FAIL": 0,
+      "SKIP": 218,
+      "build": "PASS"
+    },
+    "postgresDisposable": {
+      "PASS": 1392,
+      "FAIL": 0,
+      "SKIP": 0,
+      "FinancialE2eAndP0Regressions": "PASS"
+    },
+    "focusedFrontend": {
+      "PASS": 26,
+      "FAIL": 0
+    },
+    "focusedMetrics": {
+      "PASS": 2,
+      "FAIL": 0
+    },
+    "redEvidence": {
+      "frontendExpectedFailures": 4,
+      "metricsExpectedFailuresAgainstOldCopy": 1
+    },
+    "resourcesChromiumBefore": {
+      "PASS": 1
+    },
+    "resourcesChromiumAfter": {
+      "PASS": 1
+    },
+    "resourcesWebkitAfter": {
+      "PASS": 1
+    },
+    "accountsIntegrationChromium": {
+      "PASS": 2
+    },
+    "accountsIntegrationWebkit": {
+      "PASS": 1
+    },
+    "nginxRender": "PASS",
+    "nginxOperationalTopologies": {
+      "PASS": 2
+    },
+    "diffCheck": "PASS",
+    "NOT_RUN": [
+      "Production profiling/deployment",
+      "Hours-long memory retention",
+      "SQL statement attribution (pg_stat_statements absent)",
+      "Isolated per-operation RAM/CPU for monetary writes",
+      "Mass capacity benchmark (not required)"
+    ]
+  },
+  "preservedBlockers": [
+    "Persistent runtime retains existing ownership",
+    "Represented institution financial/document issuer coherence remains blocked"
+  ],
+  "rawPrivateEvidenceDirectory": "/tmp/algocredito-resource-20261025",
+  "filesChangedByThisTask": [
+    "backend/src/core/http/metrics.ts",
+    "backend/test/http-metrics-lifecycle.test.ts",
+    "backend/tools/metrics-snapshot-bench.ts",
+    "frontend/src/app/shared/format/number-format.ts",
+    "frontend/src/app/shared/format/number-format.spec.ts",
+    "frontend/src/app/features/notifications/application/notification-state.service.ts",
+    "frontend/src/app/features/notifications/application/notification-state.service.spec.ts",
+    "frontend/scripts/bench-number-format.mjs",
+    "frontend/scripts/bench-development.mjs",
+    "frontend/e2e/resources/resources.e2e.ts",
+    "frontend/playwright.resources.config.ts",
+    "deployment/tests/resource-efficiency-ui-local.test.sh",
+    "deployment/tools/resource-observe-local.mjs",
+    "docs/RESOURCE_EFFICIENCY.md",
+    "docs/PROJECT_STATE.md",
+    "docs/TESTING.md",
+    "docs/ARCHITECTURE.md",
+    "deployment/reports/resource-efficiency-2026-10-26.json"
+  ]
+}
