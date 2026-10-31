@@ -7,6 +7,35 @@ cargos, asientos, acreedores, operadoras e historia financiera intactos. **No fo
 [parche de seguridad 1.4.8](../deployment/reports/security-patch-1.4.8-2026-10-31.md), cuyo
 artefacto no se modificó.
 
+## 0. Inmutabilidad de 180 y orden de verificación (cierre seguro, 2026-10-31)
+
+**Qué ocurrió.** Tras certificar 180 en una primera ronda (instalación, upgrades, compatibilidad
+de 40 rutas, matriz), la prueba de respaldo/restauración falló: `verify_180` exige que PUBLIC no
+ejecute los contratos de plataforma, y el arnés `deployment/tests/restore-runtime-check.py`
+ejecutaba ese verify **antes** de reponer `runtime-privileges.sql` sobre una base restaurada con
+`--no-privileges` (que devuelve EXECUTE a PUBLIC por omisión). Se editó entonces la función de
+contrato de 180 y se reconstruyó su baseline. **Esa edición fue indebida** y se revirtió.
+
+**Restauración.** SQL, preflight, verify, baseline (`sha256 81a89873…`, schema `3494e67f…`,
+datos `d1e696de…`), manifiesto, registro de huellas, objetivo del catálogo y digest de inventario
+(`92b5b8e8…`) se restauraron byte a byte desde la copia certificada de la primera ronda; la
+evidencia `baseline-compatibility-evidence-v180.json` ya era de esa ronda. Se eliminó la copia de
+archivo que la reconstrucción había creado (idéntica al baseline certificado). Admin 003 no se
+tocó. No hizo falta181: 180 no tiene defecto de esquema.
+
+**Corrección real (sin editar 180).** El migrador oficial verificaba lo aplicado antes de reponer
+privilegios. Con una base cuyo ledger registra 180 como migración, restaurada con
+`--no-privileges` y pasada por `migrate.sh`, el verify certificado fallaba aunque el esquema era
+correcto (RED reproducido con una copia del orden anterior). Ahora `migrate.sh` repone los
+privilegios oficiales y **después** verifica; reponer primero reduce, no amplía, la exposición.
+Instalación desde baseline no cambia (el verify de migración no se reejecuta sobre un baseline) y
+en el upgrade 179→180 el propio SQL retira PUBLIC antes de su verify inmediato.
+`lib/effective-privileges-check.sql` (solo lectura) comprueba después, en `migrate.sh` y en
+`restore.sh`, que ningún SECURITY DEFINER sea ejecutable por PUBLIC, que el runtime no sea dueño
+y que no pueda escribir decisiones ni ejecutar contratos de plataforma. El arnés de restauración
+sigue el orden oficial. La ventana inherente a `pg_restore --no-privileges` (mantenimiento,
+servicios detenidos, CONNECT de PUBLIC retirado por 179) se cierra con la reposición inmediata.
+
 ## 1. Inventario de rutas
 
 - **API pública de Cuentas** (`backend/src/modules/accounts/accounts.routes.ts`): 136 rutas, 66 de
@@ -128,11 +157,34 @@ cuentas existentes, sin aperturas nuevas; (b) solo resolver obligaciones (retiro
 pagos), sin depósitos nuevos; (c) congelar toda operación salvo devoluciones hasta revisar.
 Ninguna altera saldos ni historia; cambian qué operaciones nuevas se admiten durante la revisión.
 
-Suspensión/revocación (también vencimiento): bloquean aperturas, depósitos, transferencias,
-pagos de préstamos desde cuentas, débitos automáticos y acreditación de intereses (los devengos
-quedan pendientes); **conservan** saldos, historia y retiros/devoluciones. Decisión pendiente del
-propietario: si pagos de préstamos desde cuentas y la acreditación de intereses deben seguir
-permitidos durante una suspensión.
+La transición no se convierte en aprobación: el estado sigue `LEGACY_TRANSITION`, visible en la
+cola Admin, y solo una decisión `GRANTED` posterior lo sustituye. No tiene plazo automático
+(fijarlo exigiría181 y decisión del propietario).
+
+### Suspensión administrativa: implementado frente a propuesto
+
+**Implementado (vigente).** Suspender, revocar o vencer la elegibilidad bloquea: aperturas,
+depósitos, transferencias, pagos de préstamos desde cuentas, mandatos y débitos automáticos, y
+devengo y acreditación de intereses. Los intereses no se pierden: el ejecutor no salta períodos y
+los pendientes se devengan y acreditan al recuperar la elegibilidad. **Conserva** cuentas, saldos,
+contratos, movimientos, obligaciones e historia, y los retiros/devoluciones legítimos de fondos
+disponibles (rama de devolución 174, con titularidad, restricciones, retenciones y Caja).
+
+**Propuesto (NO implementado, requiere autorización del Financial Core).**
+| Punto | Estado | Impacto concreto |
+|---|---|---|
+| Bloquear nuevas cuentas y captación voluntaria | Ya vigente | — |
+| Mantener retiros legítimos | Ya vigente | — |
+| Permitir pagos de préstamos desde cuentas con autorización del titular | **No** | Redefinir `customer_account_loan_payment_actor_check_170` (y el débito automático171) en una181 con una rama tipo «obligación existente», y su gate TS; cambia qué cobros admite el contrato2F/2G |
+| Mantener devengo y acreditación de intereses contractuales | **No** (se difieren) | Redefinir `account_interest_authorized_174`/`account_declaration_posting_guard_174` en una181 y el gate del ejecutor de intereses; altera la oportunidad del derecho económico del depositante y el gasto contable del período |
+| Bloquear nuevas obligaciones no autorizadas | Ya vigente | — |
+
+**Distinción de bloqueos.** La suspensión administrativa (elegibilidad de plataforma) no es una
+inmovilización legal ni un bloqueo por fraude: la inmovilización de una cuenta concreta usa las
+retenciones y restricciones del subledger (162, liberación por otra persona); el bloqueo
+regulatorio es la prohibición firmada (161/174), que impide incluso devoluciones; el fraude se
+gestiona con la restricción de débitos y retenciones de la cuenta afectada. Ninguno se infiere
+de la suspensión de elegibilidad.
 
 ## 10. Pruebas adversariales
 

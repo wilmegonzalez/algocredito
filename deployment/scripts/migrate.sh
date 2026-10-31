@@ -1100,15 +1100,6 @@ if ! assert_no_version_gaps; then
   exit 65
 fi
 
-# Y se verifica lo aplicado en esta pasada, antes de tocar privilegios: si el
-# esquema no quedó como describe la migración, no tiene sentido seguir.
-MIGRATION_FAILED_STAGE="verification_failed"
-if ! run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"; then
-  MIGRATION_OUTCOME="verification_failed"
-  exit 65
-fi
-MIGRATION_FAILED_STAGE=""
-
 if [[ "$applied_any" != "true" ]]; then
   echo "No existen migraciones nuevas; se renovarán y verificarán privilegios runtime."
 fi
@@ -1129,6 +1120,28 @@ if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
   echo "Falló aplicación de privilegios runtime. Release no activado." >&2
   exit 70
 fi
+
+# Lo aplicado se verifica DESPUÉS de reponer los privilegios oficiales. Una base
+# restaurada con --no-privileges (o un baseline) recupera EXECUTE de PUBLIC hasta
+# que lib/runtime-privileges.sql lo retira; verificar antes rechazaba un esquema
+# correcto. Reponer primero acorta, no amplía, la exposición. Cada migración
+# aplicada en esta pasada ya pasó su verify inmediatamente después de su SQL.
+MIGRATION_FAILED_STAGE="verification_failed"
+if ! run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"; then
+  MIGRATION_OUTCOME="verification_failed"
+  exit 65
+fi
+# Privilegios efectivos, no solo los GRANT emitidos: ningún SECURITY DEFINER para
+# PUBLIC y el runtime sin vías de decisión de plataforma.
+MIGRATION_FAILED_STAGE="effective_privileges_failed"
+EFFECTIVE_PRIVILEGES_SQL="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/effective-privileges-check.sql"
+if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \
+  "${PSQL[@]}" -v app_role="$APP_DB_ROLE" -f "$EFFECTIVE_PRIVILEGES_SQL"; then
+  MIGRATION_OUTCOME="privileges_failed"
+  echo "Los privilegios efectivos no cumplen el contrato. Release no activado." >&2
+  exit 70
+fi
+MIGRATION_FAILED_STAGE=""
 
 MIGRATION_FAILED_STAGE="runtime_privileges_verification_failed"
 if ! app_migration_run_logged "$MIGRATION_DETAIL_LOG" \

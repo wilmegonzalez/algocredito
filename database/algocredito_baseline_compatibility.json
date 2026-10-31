@@ -2,8 +2,8 @@
   "formatVersion": 1,
   "target": {
     "baselineVersion": 180,
-    "schemaSha256": "e16e3618e402def867896757da9c7a4d43a4b87181d432545dc737769307f869",
-    "dataSha256": "e06f60f655a655e0cacdb85ae6030887f3485c2b0ef2ea66ac46da10b3f57eff"
+    "schemaSha256": "3494e67f7ba4a6392b4ac9b08f74e6d70414560eab40bc423bf2f47ddeb231dc",
+    "dataSha256": "d1e696def29bfea79eea2714c53ca864c840e3629f4405d662882de2daf1e228"
   },
   "assessedAt": "2026-10-31",
   "validationCandidates": [
@@ -476,7 +476,7 @@
   },
   "freshInstall": "PASS",
   "evidence": "deployment/reports/baseline-compatibility-evidence-v180.json",
-  "migrationInventorySha256": "21a18767508ea108accba0eec7ea286e556983d25a8cabaefc22ed0ce1a7e920",
+  "migrationInventorySha256": "92b5b8e82ac4253243c9d59d39afc31ade446daf9b5e3ae4037e19a69df3a4a0",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/fresh-install.test.sh",

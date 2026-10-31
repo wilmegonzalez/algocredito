@@ -62,15 +62,19 @@ assert sql(target, "SELECT count(*) FROM loans l LEFT JOIN loan_workouts w ON w.
 # de su época (026 antecede policy_version_id NOT NULL). La equivalencia del
 # catálogo/constraints/RLS se verifica arriba; aquí se ejecuta el verify del
 # schema restaurado y se conserva la prueba previa del plan interno.
+# Orden oficial (restore.sh): restaurar sin privilegios, reponer los privilegios
+# canónicos y solo entonces verificar; antes, PUBLIC conserva EXECUTE por omisión.
+assert sql(target, "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tableowner <> 'restore_tester'") == '0'
+subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1', '-v', 'app_role=restore_runtime',
+                '-f', str(root / 'deployment/scripts/lib/runtime-privileges.sql')], check=True, stdout=subprocess.DEVNULL)
+subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1', '-v', 'app_role=restore_runtime',
+                '-f', str(root / 'deployment/scripts/lib/effective-privileges-check.sql')], check=True, stdout=subprocess.DEVNULL)
 current_verifiers = sorted((root / 'database').glob(f'algocredito_verify_{expected_schema:03d}_*.sql'))
 assert len(current_verifiers) == 1, current_verifiers
 verifiers = {root / 'database/algocredito_verify_145_internal_full_plan.sql', *current_verifiers}
 for verifier in sorted(verifiers):
     subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1',
                     '-f', str(verifier)], check=True, stdout=subprocess.DEVNULL)
-assert sql(target, "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tableowner <> 'restore_tester'") == '0'
-subprocess.run(['psql', target, '-Xq', '-v', 'ON_ERROR_STOP=1', '-v', 'app_role=restore_runtime',
-                '-f', str(root / 'deployment/scripts/lib/runtime-privileges.sql')], check=True, stdout=subprocess.DEVNULL)
 runtime = f'postgresql://restore_runtime@127.0.0.1:{port}{parsed.path}'
 assert sql(runtime, "SELECT rolsuper::int||'|'||rolbypassrls::int||'|'||rolcreatedb::int||'|'||rolcreaterole::int FROM pg_roles WHERE rolname=current_user") == '0|0|0|0'
 assert sql(runtime, 'SELECT count(*) FROM branches') == '0'

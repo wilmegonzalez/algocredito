@@ -22,6 +22,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 
 STATUS_PATH="${BACKUP_STATUS_PATH:-$APP_BACKUP_STATUS_FILE}"
 RUNTIME_PRIVILEGES_SQL="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/runtime-privileges.sql"
+EFFECTIVE_PRIVILEGES_SQL="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/effective-privileges-check.sql"
 
 log() { printf '[restore] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -584,7 +585,12 @@ restaurar_en_destino() {
     psql "$TARGET_SIN_CLAVE" -X -v ON_ERROR_STOP=1 -q -v app_role="$RUNTIME_ROLE" \
       -v regulatory_role="$REGULATORY_ROLE" -f "$RUNTIME_PRIVILEGES_SQL" \
       || fail "No se pudieron reponer los privilegios de $RUNTIME_ROLE."
-    log "Privilegios repuestos."
+    # Privilegios efectivos tras --no-privileges: ningún SECURITY DEFINER queda
+    # ejecutable por PUBLIC ni el runtime con vías de decisión de plataforma.
+    psql "$TARGET_SIN_CLAVE" -X -v ON_ERROR_STOP=1 -q -v app_role="$RUNTIME_ROLE" \
+      -f "$EFFECTIVE_PRIVILEGES_SQL" \
+      || fail "Los privilegios efectivos de la base restaurada no cumplen el contrato. No reabras el servicio."
+    log "Privilegios repuestos y verificados."
   fi
 
   # ------------------------------------------------------------------------

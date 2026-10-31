@@ -50,6 +50,13 @@ UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test
   «pendiente de aprobación de AlgoCrédito».
 - Defecto encontrado y corregido durante la implementación: `expectedSequence` nulo omitía la
   comprobación de concurrencia (RED con la prueba de secuencia nula).
+- Orden de privilegios: `deployment/tests/restore-privileges-order.test.sh` crea una base con180
+  aplicada por migración, la vuelca y restaura con `--no-privileges` (PUBLIC recupera EXECUTE),
+  comprueba que `lib/effective-privileges-check.sql` lo rechaza, pasa `migrate.sh` (repone
+  privilegios y luego verifica: verify180 certificado PASS) y detecta concesiones indebidas al
+  runtime. RED con una copia del migrador en el orden anterior (verify180 falla sobre un esquema
+  correcto); GREEN 4/4. El arnés de restauración repone privilegios antes de verificar, como
+  `restore.sh`. **180 y Admin003 no se modificaron** para obtener estos resultados.
 - Backend 1140 PASS/0 FAIL/228 SKIP (raíces PG aparte), typecheck, build, arquitectura 5/5;
   frontend `verify:full` 1547/1547 + spec180 nueva (habilitación 22/22); Admin tipos/build PASS;
   E2E configuración de cuentas Chromium 12/12 y WebKit 4/4; compatibilidad 40 rutas

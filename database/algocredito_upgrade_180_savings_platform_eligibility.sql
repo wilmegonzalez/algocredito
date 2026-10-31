@@ -296,8 +296,9 @@ BEGIN
   OR (SELECT count(*) FROM pg_proc WHERE proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180')
    AND prosecdef AND array_to_string(proconfig,',') LIKE '%search_path=pg_catalog, public%')<>3
  THEN RAISE EXCEPTION 'Eligibility definer contract invalid';END IF;
- -- EXECUTE de PUBLIC/runtime: un baseline restaurado con --no-privileges lo recupera y
- -- lib/runtime-privileges.sql lo retira después (deployment-contract y upgrade179-180), como161/147.
+ IF EXISTS(SELECT 1 FROM pg_proc p WHERE p.proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180')
+   AND has_function_privilege('public',p.oid,'EXECUTE'))
+ THEN RAISE EXCEPTION 'Eligibility contract executable by PUBLIC';END IF;
 END $f$;
 
 REVOKE ALL ON account_platform_eligibility_decisions FROM PUBLIC;
