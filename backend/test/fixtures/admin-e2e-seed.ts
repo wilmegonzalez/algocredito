@@ -43,13 +43,13 @@ const projects: Record<string, Record<string, { email: string; secret: string }>
 const hash = await bcrypt.hash(PASSWORD, 4);
 for (const project of PROJECTS) {
   projects[project] = {};
-  for (const [label, role] of [['super', 'SUPERADMIN'], ['support', 'SUPPORT_OPERATOR'], ['security', 'SECURITY_ADMIN']] as const) {
+  for (const [label, role] of [['super', 'SUPERADMIN'], ['support', 'SUPPORT_OPERATOR'], ['security', 'SECURITY_ADMIN'], ['passkey', 'SUPERADMIN']] as const) {
     const secret = base32(randomBytes(20));
     const sealed = sealSecret(config.mfaKey, secret);
     const email = `${label}.${project}.${randomUUID().slice(0, 6)}@platform.test`;
     const id = (await adminOwner.query(`INSERT INTO platform_admin_users(email,display_name,status,password_hash,password_changed_at,mfa_secret_ciphertext,
         mfa_secret_iv,mfa_secret_auth_tag,mfa_key_version,mfa_enabled_at,created_via) VALUES($1,$2,'ACTIVE',$3,now(),$4,$5,$6,1,now(),'LOCAL_CLI') RETURNING id`,
-      [email, `${label === 'super' ? 'Superadmin' : label === 'support' ? 'Soporte' : 'Seguridad'} ${project}`, hash, sealed.ciphertext, sealed.iv, sealed.authTag])).rows[0].id;
+      [email, `${label === 'super' ? 'Superadmin' : label === 'support' ? 'Soporte' : label === 'passkey' ? 'Acceso con llave' : 'Seguridad'} ${project}`, hash, sealed.ciphertext, sealed.iv, sealed.authTag])).rows[0].id;
     await adminOwner.query(`INSERT INTO platform_admin_role_grants(admin_user_id,role,granted_via,grant_reason) VALUES($1,$2,'LOCAL_CLI','Fixture E2E 178')`, [id, role]);
     projects[project]![label] = { email, secret };
   }

@@ -8,7 +8,7 @@ import {confirmSensitiveAction} from '../mfa/mfa.service.js';
 import {audit} from '../../shared/utils.js';
 import {readStoredFile,removeStoredFile,storeSecureFile,validateSecureUpload} from '../../shared/secure-file-storage.js';
 import {ENABLEMENT_TERMS,ENABLEMENT_TERMS_VERSION,INSTITUTION_LINK_TERMS,INSTITUTION_LINK_TERMS_VERSION,enablementSchema,documentMetadata,declarationState,institutionIdentityProblems,institutionLinkSchema,institutionEndSchema,operatorNameSchema} from './account-enablement.rules.js';
-import {assertCommercialAccess,classAuthorizationStatus,fail} from './account-gates.js';
+import {assertCommercialAccess,classAuthorizationStatus,fail,type PlatformEligibility} from './account-gates.js';
 import type {PoolClient} from 'pg';
 async function owner(client:PoolClient,req:Request){const a=authOf(req);return Boolean((await client.query('SELECT account_declaration_owner_174($1,$2) AS owner',[a.tenantId,a.userId])).rows[0]?.owner);}
 async function assertOwner(req:Request){const a=authOf(req);if(!await repository.withTenant(a.tenantId,c=>owner(c,req)))fail(403,'ACCOUNT_DECLARATION_OWNER_REQUIRED','Solo el propietario vigente puede gestionar esta declaración.');}
@@ -51,7 +51,8 @@ export async function enablementOverview(req:Request){const a=authOf(req);return
   const current=all.find(x=>x.action!=='DRAFT')??null;
   const prohibited=(await c.query('SELECT account_platform_prohibited_174($1,$2) AS blocked',[a.tenantId,type.regulatoryClass])).rows[0].blocked;
   const legacy=await classAuthorizationStatus(c,a.tenantId,type.regulatoryClass);
-  result.push({...type,legacy:canReadEvidence&&(legacy.latest||legacy.legacyUnsignedRecords)?{trusted:legacy.signatureVerified,action:legacy.latest?.action??null,authority:legacy.latest?.authority??null,reference:legacy.latest?.licenseReference??null,validUntil:legacy.latest?.validUntil??null,unsignedRecords:legacy.legacyUnsignedRecords}:null,state:prohibited?'PLATFORM_BLOCKED':current?(current.action==='ENABLED'&&financialOperator.current?.source==='REPRESENTED'&&!financialOperator.current.active?'REPRESENTATION_REQUIRED':current.action==='ENABLED'&&effective?.source==='REPRESENTED'&&!financialOperator.current?.accountsReady?'FISCAL_PROFILE_REQUIRED':current.action==='ENABLED'&&!sameInstitution(current,effective)?(current.tax_id===effective?.taxId?'DECLARATION_RENEWAL_REQUIRED':'INSTITUTION_CHANGED'):declarationState(current,institution.today)):legacy.authorized&&type.isAvailable?'SIGNED_ENABLED':all.length?'INCOMPLETE':'NOT_ENABLED',
+  result.push({...type,legacy:canReadEvidence&&(legacy.latest||legacy.legacyUnsignedRecords)?{trusted:legacy.signatureVerified,action:legacy.latest?.action??null,authority:legacy.latest?.authority??null,reference:legacy.latest?.licenseReference??null,validUntil:legacy.latest?.validUntil??null,unsignedRecords:legacy.legacyUnsignedRecords}:null,state:platformState(prohibited?'PLATFORM_BLOCKED':current?(current.action==='ENABLED'&&financialOperator.current?.source==='REPRESENTED'&&!financialOperator.current.active?'REPRESENTATION_REQUIRED':current.action==='ENABLED'&&effective?.source==='REPRESENTED'&&!financialOperator.current?.accountsReady?'FISCAL_PROFILE_REQUIRED':current.action==='ENABLED'&&!sameInstitution(current,effective)?(current.tax_id===effective?.taxId?'DECLARATION_RENEWAL_REQUIRED':'INSTITUTION_CHANGED'):declarationState(current,institution.today)):legacy.signatureVerified===true&&legacy.platformEligibility?.legalBasisValid&&type.isAvailable?'SIGNED_ENABLED':all.length?'INCOMPLETE':'NOT_ENABLED',legacy.platformEligibility),
+   eligibility:legacy.platformEligibility??null,
    version:all[0]?.version??0,current:canReadEvidence?current:null,hasDraft:all[0]?.action==='DRAFT',
    canDeclare:canManage&&type.isAvailable&&type.code==='SAVINGS_DEMAND'&&!prohibited,
    history:canReadEvidence?all:[]});
@@ -131,6 +132,15 @@ export async function enablementDocumentContent(req:Request,res:Response){await 
  res.setHeader('Content-Type',f.mime_type);res.setHeader('Content-Disposition',`attachment; filename="documento.${f.mime_type==='application/pdf'?'pdf':f.mime_type==='image/png'?'png':'jpg'}"`);res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.send(bytes);
 }
 
+/**
+ * La declaración o la firma solo solicitan: sin la elegibilidad que decide AlgoCrédito
+ * Admin (180) el tipo no está habilitado, aunque el expediente jurídico esté completo.
+ */
+function platformState(state:string,eligibility:PlatformEligibility|undefined){
+ if(!eligibility||(state!=='DECLARED_ENABLED'&&state!=='SIGNED_ENABLED'))return state;
+ if(eligibility.eligible)return eligibility.state==='LEGACY_TRANSITION'?'LEGACY_TRANSITION':state;
+ return ({SUSPENDED:'PLATFORM_SUSPENDED',REVOKED:'PLATFORM_REVOKED',EXPIRED:'PLATFORM_EXPIRED'} as Record<string,string>)[eligibility.state]??'PLATFORM_REVIEW_PENDING';
+}
 type Effective={source:'DIRECT'|'REPRESENTED';legalName:string;taxId:string;linkId:string|null};
 async function effectiveInstitution(c:PoolClient,tenantId:string):Promise<Effective|null>{
  const row=(await c.query(`SELECT source,legal_name AS "legalName",tax_id AS "taxId",link_id AS "linkId" FROM account_effective_institution_176($1)`,[tenantId])).rows[0];

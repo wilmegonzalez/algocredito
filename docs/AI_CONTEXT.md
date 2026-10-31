@@ -9,6 +9,16 @@ para una migration exclusivamente no financiera— pueden continuar sin
 autorización financiera especial. Es protección documental; no certifica
 producción ni añade bloqueos técnicos.
 
+## Baselines y upgrades inmutables desde desarrollo local
+
+Todo baseline/upgrade ya creado y probado satisfactoriamente es inmutable,
+incluso sin publicación ni commit. Incluye SQL, preflight, verify, manifiestos,
+checksums y artefactos de principal y Admin, con historiales independientes.
+Antes de editar, aplicar el [control obligatorio](DATABASE_HISTORY_IMMUTABILITY.md):
+comprobar evidencia, conservar la versión y crear la siguiente si corresponde.
+No reescribir ledger, huellas ni baselines históricos. Trabajo solo local;
+ninguna migración ni modificación en producción por agentes.
+
 ## Producto y repositorio
 
 AlgoCrédito administra crédito, cartera, cobranza, caja y contabilidad para

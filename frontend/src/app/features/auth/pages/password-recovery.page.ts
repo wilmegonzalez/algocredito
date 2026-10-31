@@ -1,107 +1,177 @@
-import { ChangeDetectionStrategy, Component, inject, signal, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Meta } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import {
+  LucideCheckCircle2 as CheckCircle2,
+  LucideClock as Clock,
+  LucideEye as Eye,
+  LucideEyeOff as EyeOff,
+  LucideKeyRound as KeyRound,
+  LucideLandmark as Landmark,
+  LucideMail as Mail,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert
+} from '@lucide/angular';
 import { BrandService } from '../../../core/brand.service';
+import { IconComponent } from '../../../shared/ui/icon.component';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import {
+  DEFAULT_PASSWORD_POLICY,
+  passwordMeetsPolicy,
+  passwordPattern,
+  passwordPolicyLabel,
+  type PasswordPolicy
+} from '../../../shared/security/password-policy';
 import { AuthApiService } from '../data-access/auth-api.service';
 
+/** Pantallas del flujo. La disponibilidad y la validez del enlace las decide el backend. */
+export type RecoveryView =
+  | 'checking' | 'unavailable' | 'request' | 'sent'
+  | 'verifying' | 'verify-error' | 'expired' | 'used' | 'invalid' | 'reset' | 'done';
+
+const TOKEN_VIEWS: Record<string, RecoveryView> = {
+  RECOVERY_TOKEN_EXPIRED: 'expired',
+  RECOVERY_TOKEN_USED: 'used',
+  RECOVERY_TOKEN_INVALID: 'invalid'
+};
+
 /**
- * 178: recuperación de contraseña por correo. Sin token pide el correo y responde
+ * Recuperación de contraseña por correo. Sin token pide el correo y responde
  * igual exista o no la cuenta. Con el token del enlace (en el fragmento, que no
- * viaja al servidor ni a los registros de acceso) el titular elige su contraseña.
+ * viaja al servidor ni a los registros de acceso) se comprueba el enlace y el
+ * titular elige su contraseña con la política más estricta de sus empresas.
  */
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <main class="recovery-shell">
-      <section class="recovery-card" aria-labelledby="recovery-title">
-        <h1 id="recovery-title">{{ token ? 'Elige una contraseña nueva' : 'Recupera tu contraseña' }}</h1>
-        @if (!checked()) { <p role="status">Comprobando disponibilidad…</p> }
-        @else if (!available()) {
-          <p role="status">La recuperación por correo no está disponible. Contacta al responsable de tu empresa para recibir ayuda.</p>
-        } @else if (done()) {
-          <p role="status">{{ token ? 'Tu contraseña se cambió y se cerraron tus sesiones. Ya puedes ingresar.' : sentMessage }}</p>
-          <a class="button primary" routerLink="/acceso">Ir al inicio de sesión</a>
-        } @else if (token) {
-          <form (submit)="complete($event)">
-            <label>Contraseña nueva
-              <input type="password" name="password" autocomplete="new-password" [(ngModel)]="password" required minlength="12"></label>
-            <label>Confirma la contraseña
-              <input type="password" name="confirm" autocomplete="new-password" [(ngModel)]="confirm" required minlength="12"></label>
-            <p class="hint">Mínimo 12 caracteres con mayúscula, minúscula, número y símbolo (o la política más estricta de tus empresas).</p>
-            @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
-            <button class="button primary" type="submit" [disabled]="busy() || password.length < 12 || password !== confirm">Guardar contraseña</button>
-          </form>
-        } @else {
-          <form (submit)="request($event)">
-            <p class="hint">Te enviaremos un enlace de un solo uso a tu correo registrado. Nadie de {{ appName() }} te pedirá tu contraseña.</p>
-            <label>Correo electrónico
-              <input type="email" name="email" autocomplete="email" [(ngModel)]="email" required></label>
-            @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
-            <button class="button primary" type="submit" [disabled]="busy() || !email">Enviar enlace</button>
-          </form>
-        }
-        <a class="back" routerLink="/acceso">Volver al inicio de sesión</a>
-      </section>
-    </main>`,
-  styles: [`
-    .recovery-shell { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg-neutral-subtle); }
-    .recovery-card { width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px;
-      background: var(--bg-neutral-surface); border: 1px solid var(--bg-neutral-border); }
-    h1 { margin: 0; font-size: 22px; }
-    form { display: flex; flex-direction: column; gap: 12px; }
-    label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-    input { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--bg-neutral-border); font: inherit; }
-    .hint { margin: 0; font-size: 14px; opacity: .8; }
-    .back { font-size: 14px; }
-  `]
+  templateUrl: './password-recovery.page.html',
+  styleUrls: ['./change-password.page.scss', './password-recovery.page.scss']
 })
-export class PasswordRecoveryPage implements OnInit {
+export class PasswordRecoveryPage implements OnInit, OnDestroy {
   private readonly api = inject(AuthApiService);
+  private readonly meta = inject(Meta);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly appName = inject(BrandService).appName;
-  protected readonly token = this.readToken();
-  protected readonly available = signal(false);
-  protected readonly checked = signal(false);
-  ngOnInit(): void {
-    this.api.deploymentConfig().subscribe({
-      next: config => { this.available.set(config.passwordRecoveryEnabled === true); this.checked.set(true); },
-      error: () => this.checked.set(true)
-    });
-  }
+  protected readonly icons = { CheckCircle2, Clock, Eye, EyeOff, KeyRound, Landmark, Mail, ShieldCheck, TriangleAlert };
+  protected token = '';
+  protected readonly view = signal<RecoveryView>('checking');
   protected readonly busy = signal(false);
-  protected readonly done = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly sentMessage = 'Si el correo corresponde a una cuenta activa, recibirás un enlace en unos minutos. Revisa también la carpeta de correo no deseado.';
+  protected readonly policy = signal<PasswordPolicy>(DEFAULT_PASSWORD_POLICY);
+  protected readonly expiresAt = signal<string | null>(null);
   protected email = '';
   protected password = '';
   protected confirm = '';
+  protected showPassword = false;
+  private available = false;
 
-  private readToken(): string {
-    const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? '';
-    // El token no se conserva en el historial ni en la barra de direcciones.
-    if (token) history.replaceState(null, '', '/recuperar-contrasena');
-    return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
+  ngOnInit(): void {
+    // Defensa adicional: el documento no envía Referer a ningún destino.
+    this.meta.updateTag({ name: 'referrer', content: 'no-referrer' });
+    // Abrir el enlace o pegarlo en esta misma pestaña (solo cambia el fragmento).
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => this.readFragment(fragment));
+    this.api.deploymentConfig().subscribe({
+      next: config => {
+        if (config.passwordRecoveryEnabled !== true) { this.view.set('unavailable'); return; }
+        this.available = true;
+        if (this.token) void this.verify(); else this.view.set('request');
+      },
+      error: () => this.view.set('unavailable')
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.meta.removeTag('name="referrer"');
+    this.password = ''; this.confirm = '';
+  }
+
+  protected get policyLabel(): string { return passwordPolicyLabel(this.policy()); }
+  protected get policyPattern(): string { return passwordPattern(this.policy()); }
+  protected get passwordReady(): boolean { return passwordMeetsPolicy(this.password, this.policy()); }
+  protected get passwordsMatch(): boolean { return this.passwordReady && this.password === this.confirm; }
+  protected get expiresLabel(): string {
+    const value = this.expiresAt();
+    if (!value) return '';
+    return new Intl.DateTimeFormat('es-DO', { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+  }
+
+  /**
+   * El token llega en el fragmento, que no viaja al servidor. Se retira de la
+   * barra de direcciones y del historial mediante el router (que, si no, lo
+   * volvería a escribir al procesar el cambio de fragmento).
+   */
+  private readFragment(fragment: string | null): void {
+    if (!fragment) return;
+    const params = new URLSearchParams(fragment);
+    void this.router.navigate([], { relativeTo: this.route, replaceUrl: true });
+    if (!params.has('token') || this.busy()) return;
+    const token = params.get('token') ?? '';
+    this.token = /^[A-Za-z0-9_-]{43}$/.test(token) ? token : 'malformed';
+    this.password = ''; this.confirm = ''; this.error.set(null);
+    if (this.available) void this.verify();
+  }
+
+  protected async verify(): Promise<void> {
+    if (this.token === 'malformed') { this.view.set('invalid'); return; }
+    this.view.set('verifying');
+    try {
+      const result = await firstValueFrom(this.api.verifyPasswordRecovery(this.token));
+      this.policy.set(result.passwordPolicy ?? DEFAULT_PASSWORD_POLICY);
+      this.expiresAt.set(result.expiresAt);
+      this.view.set('reset');
+    } catch (error) {
+      this.view.set(this.tokenView(error) ?? 'verify-error');
+    }
+  }
+
+  /** Abandona el enlace actual y vuelve a pedir uno nuevo. */
+  protected requestNewLink(): void {
+    this.token = ''; this.password = ''; this.confirm = ''; this.error.set(null);
+    this.view.set('request');
   }
 
   async request(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.available()) return;
-    await this.run(() => firstValueFrom(this.api.requestPasswordRecovery(this.email.trim())), 'No se pudo enviar la solicitud.');
+    if (this.view() !== 'request' || this.busy() || !this.email.trim()) return;
+    if (await this.run(() => firstValueFrom(this.api.requestPasswordRecovery(this.email.trim())),
+      'No pudimos enviar la solicitud. Revisa tu conexión e inténtalo de nuevo.')) this.view.set('sent');
   }
 
   async complete(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.available()) return;
-    await this.run(() => firstValueFrom(this.api.completePasswordRecovery(this.token, this.password)), 'No se pudo cambiar la contraseña.');
+    if (this.view() !== 'reset' || this.busy() || !this.passwordsMatch) return;
+    if (await this.run(() => firstValueFrom(this.api.completePasswordRecovery(this.token, this.password)),
+      'No pudimos cambiar la contraseña. Inténtalo de nuevo.')) {
+      this.token = '';
+      this.view.set('done');
+    }
   }
 
-  private async run(work: () => Promise<unknown>, fallback: string): Promise<void> {
+  private tokenView(error: unknown): RecoveryView | null {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 400) return null;
+    return TOKEN_VIEWS[(error.error as { code?: string } | null)?.code ?? ''] ?? null;
+  }
+
+  private async run(work: () => Promise<unknown>, fallback: string): Promise<boolean> {
     this.busy.set(true); this.error.set(null);
-    try { await work(); this.done.set(true); this.password = ''; this.confirm = ''; }
-    catch (error) { this.error.set(apiErrorMessage(error, fallback)); }
-    finally { this.busy.set(false); }
+    try {
+      await work();
+      this.password = ''; this.confirm = '';
+      return true;
+    } catch (error) {
+      const tokenView = this.tokenView(error);
+      if (tokenView) { this.password = ''; this.confirm = ''; this.view.set(tokenView); }
+      else this.error.set(apiErrorMessage(error, fallback));
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

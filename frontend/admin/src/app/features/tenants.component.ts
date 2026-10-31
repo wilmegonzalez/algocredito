@@ -1,3 +1,4 @@
+import { FriendlyPipe } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,11 +15,11 @@ export interface TenantRow {
 
 @Component({
   selector: 'adm-tenants',
-  imports: [FormsModule, RouterLink, PagerComponent, StatusBadgeComponent],
+  imports: [FriendlyPipe, FormsModule, RouterLink, PagerComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header"><div><h1>Empresas</h1><p>Titular de la suscripción, estado de acceso y prueba. Solo consulta; los cambios pasan por solicitudes.</p></div></header>
-    <form class="filters" (submit)="search($event)" role="search">
+    <form class="filters filters--two" (submit)="search($event)" role="search">
       <label class="field">Buscar <input name="search" [(ngModel)]="query" placeholder="Nombre, razón social, RNC o ID"></label>
       <label class="field">Estado <select name="status" [(ngModel)]="status"><option value="">Todos</option>
         <option value="ACTIVE">Activas</option><option value="SUSPENDED">Suspendidas</option><option value="INACTIVE">Inactivas</option><option value="EXPIRED">Vencidas</option></select></label>
@@ -31,7 +32,7 @@ export interface TenantRow {
         @for (tenant of rows(); track tenant.tenantId) {
           <tr><td><a [routerLink]="['/empresas', tenant.tenantId]">{{ tenant.name }}</a><br><small class="muted">{{ tenant.legalName }} {{ tenant.rnc ? '· RNC ' + tenant.rnc : '' }}</small></td>
             <td><adm-status [status]="tenant.status" /></td>
-            <td>{{ tenant.subscription?.plan?.name ?? '—' }}<br><small class="muted">{{ tenant.subscription?.status ?? 'NONE' }} · {{ tenant.subscription?.billingAuthority ?? '—' }}</small></td>
+            <td>{{ tenant.subscription?.plan?.name ?? '—' }}<br><small class="muted">{{ (tenant.subscription?.status ?? 'NONE') | friendly }} · {{ tenant.subscription?.billingAuthority | friendly }}</small></td>
             <td>{{ tenant.trial ? (tenant.trial.active ? tenant.trial.daysRemaining + ' días' : 'Vencida') : '—' }}</td>
             <td>{{ tenant.userCount }}</td><td>{{ date(tenant.createdAt) }}</td></tr>
         } @empty { <tr><td colspan="6" class="muted">{{ loading() ? 'Cargando…' : 'Sin resultados.' }}</td></tr> }

@@ -15,6 +15,7 @@
  * desembolsado por el servicio real; el pago con la cuenta lo registra la UI.
  */
 import { randomUUID } from 'node:crypto';
+import { grantPlatformEligibility } from '../helpers/platform-eligibility.js';
 import type { PoolClient } from 'pg';
 import bcrypt from 'bcryptjs';
 import { selectSimulation } from '../../src/modules/subscriptions/dev-subscription.service.js';
@@ -83,6 +84,10 @@ export async function authorizeAccountsUi(tenantId: string, signer: TestSigner) 
     licenseReference: 'LIC-E2E-161' });
   await importVerifiedAuthorization({ tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
     via: 'PLATFORM_API', importedBy: 'platform:e2e-harness' });
+  // 180: la firma es la base jurídica; la elegibilidad la decide AlgoCrédito Admin (contrato del puente).
+  const platformUrl = process.env.ACCOUNTS_E2E_PLATFORM_DATABASE_URL;
+  if (!platformUrl) throw new Error('ACCOUNTS_E2E_PLATFORM_DATABASE_URL es obligatoria para simular la decisión de Admin.');
+  await grantPlatformEligibility(tenantId, platformUrl);
 }
 
 /** 163: contabilidad, pasivo de depósitos y una jornada abierta del propietario con fondo real. */

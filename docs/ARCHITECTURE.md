@@ -1,5 +1,33 @@
 # Arquitectura — índice operativo
 
+## Canal jurídico Admin/público
+
+El público incorpora un listener Unix privado en su proceso existente; nunca se monta
+en el API TCP. Admin autentica sesión/MFA/reauth/RBAC y firma un alcance exacto de
+empresa, vínculo, documento, versión y propósito. Custodio verifica HMAC dedicado,
+nonce durable, RLS/snapshot y bytes confinados. No hay permisos Linux documentales
+compartidos ni grants SQL nuevos. Constancias e invalidaciones en audit Admin append-only;
+intención → función oficial179/guardas176–177 + auditoría/recibo principal → confirmación
+Admin recuperable. Sin2PC; sin constancia vigente no hay nueva aprobación.
+
+Contratos administrativos nuevos (POST, cookie/CSRF y reauth):
+`/institutions/:tenantId/links/:linkId/documents/:documentId/download` recibe
+`{expectedVersion}`; `/review` recibe `{expectedVersion,observations,outcome}` y devuelve
+`{reviewId,result}`. `/decision` conserva contrato y añade `reviewId` para APPROVE.
+Capacidades derivadas de handshake firmado, nunca de un flag. El GET legado sigue503.
+[Contrato, seguridad, actualización y límites](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md).
+
+## Presentación y Passkeys del Admin
+
+El panel conserva su API, sus sesiones por cookie HttpOnly/CSRF y sus dos conexiones
+separadas. `admin/passkeys.ts` usa SimpleWebAuthn instalado sobre tablas exclusivas de
+Admin; no integra repositorios ni credenciales WebAuthn del público. Proporciona login
+con verificación del dispositivo, reautenticación y gestión propia desde «Mi acceso».
+RP/origin se derivan de la configuración propia, nunca del navegador. Contraseña+TOTP
+se conserva para activación, alternativa de acceso y primera inscripción de llave.
+Catálogo de presentación en `frontend/admin/src/app/shared/labels.ts`, sin traducir el
+contrato HTTP ni cambiar permisos o decisiones del servidor. [Contrato](ADMIN_PANEL.md).
+
 ## Validación HTTP: compatibilidad de seguridad
 
 Zod oficial valida en backend. `shared/zod-compat.ts` preserva opcionalidad de PATCH y el
@@ -11,15 +39,16 @@ pertenecen a la biblioteca. [Contrato y pruebas](../backend/docs/ZOD4_SECURITY_C
 
 ## Alcance inicial del MVP de producción
 
-Se conserva179/Admin1 y el modelo de tres roles. La configuración pública publica
+El corte inicial conservaba179/Admin1 y el modelo de tres roles. La configuración pública publica
 `passwordRecoveryEnabled`; los perfiles Admin publican disponibilidad técnica separada
-de permisos. El backend bloquea recuperaciones sin entrega y acceso documental/aprobación
-institucional. No se agrega mecanismo documental, WebAuthn, SMTP ni lógica financiera.
+de permisos. El backend bloquea recuperaciones sin entrega; el bloqueo documental inicial fue
+sustituido por el canal acotado descrito arriba. Ese cierre no agregó mecanismo documental, WebAuthn, SMTP ni lógica financiera;
+la extensión WebAuthn posterior está descrita arriba.
 El entrypoint Admin establece una marca interna para configuración; la variable de entorno
 sola no relaja requisitos públicos. Ensayo pareado restaura ambas bases y coteja recibos
 contra intenciones sin exigir confirmaciones distribuidas que podrían estar pendientes.
 
-## AlgoCrédito Admin: principal179 + base administrativa1
+## AlgoCrédito Admin: base administrativa independiente
 
 Se reutilizan API privado `backend/src/admin` y frontend `frontend/admin`. Identidades,
 roles, sesiones, solicitudes y auditoría administrativa viven en `algocredito_admin`,
@@ -37,8 +66,8 @@ principal y usa actor administrativo opaco, sin FK entre bases.
 
 178 y su baseline/checksums se conservan;179 retira las seis tablas heredadas bajo lock y
 cotejo de copia cuando contienen datos. Instalación vacía restaura179 directamente y
-AdminDDL1 genera identidad propia. Local persistente178 permanece sin transición; no se
-accede a producción. [Contrato, provisión, fallos y rutas](ADMIN_PANEL.md).
+AdminDDL1 genera identidad propia; las extensiones usan su ledger independiente.
+El estado aplicado y los límites de acceso a producción se consultan en PROJECT_STATE. [Contrato, provisión, fallos y rutas](ADMIN_PANEL.md).
 
 ## Eficiencia de presentación y observación
 

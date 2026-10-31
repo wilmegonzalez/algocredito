@@ -17,3 +17,4 @@ production-readiness.sh
 verify-installation.sh
 
 database-role-separation.sh
+configure-institution-evidence.sh

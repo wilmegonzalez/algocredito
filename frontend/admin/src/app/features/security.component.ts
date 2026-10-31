@@ -1,3 +1,4 @@
+import { FriendlyPipe, label } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
@@ -12,7 +13,7 @@ interface SessionRow { id: string; adminId: string; displayName: string; stage: 
 
 @Component({
   selector: 'adm-security',
-  imports: [FormsModule, StatusBadgeComponent],
+  imports: [FriendlyPipe, FormsModule, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header"><div><h1>Seguridad</h1><p>Administradores de la plataforma, roles y sesiones del panel. Nadie modifica sus propios roles.</p></div></header>
@@ -23,29 +24,30 @@ interface SessionRow { id: string; adminId: string; displayName: string; stage: 
     }
     <section class="card"><h2>Administradores</h2><div class="table-wrap"><table><thead><tr><th>Persona</th><th>Roles</th><th>Estado</th><th>Último ingreso</th><th class="actions">Acciones</th></tr></thead><tbody>
       @for (a of admins(); track a.id) {
-        <tr><td>{{ a.displayName }}<br><small class="muted">{{ a.email }}</small></td><td>{{ a.roles.join(', ') }}</td>
+        <tr><td>{{ a.displayName }}<br><small class="muted">{{ a.email }}</small></td><td>{{ roleNames(a.roles) }}</td>
           <td><adm-status [status]="a.status" />{{ a.locked ? ' · bloqueado' : '' }}</td><td>{{ fmt(a.lastLoginAt) }}</td>
           <td class="actions">@if (manage && a.id !== me) {
-            <select [attr.aria-label]="'Rol para ' + a.displayName" #role><option value="" disabled selected>Rol…</option>@for (r of roles; track r) { <option [value]="r">{{ r }}</option> }</select>
+            <div class="admin-actions"><select [attr.aria-label]="'Rol para ' + a.displayName" #role><option value="" disabled selected>Rol…</option>@for (r of roles; track r) { <option [value]="r">{{ r | friendly }}</option> }</select>
             <button type="button" class="btn btn-sm" (click)="changeRole(a, role.value, 'grant')">Conceder</button>
             <button type="button" class="btn btn-sm" (click)="changeRole(a, role.value, 'revoke')">Retirar</button>
-            <button type="button" class="btn btn-sm" (click)="toggle(a)">{{ a.status === 'DISABLED' ? 'Habilitar' : 'Desactivar' }}</button> }</td></tr>
+            <button type="button" class="btn btn-sm" (click)="toggle(a)">{{ a.status === 'DISABLED' ? 'Habilitar' : 'Desactivar' }}</button></div> }</td></tr>
       }
     </tbody></table></div>
     @if (manage) {
       <form class="filters" style="margin-top:16px" (submit)="create($event)">
         <label class="field">Correo <input type="email" name="email" [(ngModel)]="email" required></label>
         <label class="field">Nombre <input name="name" [(ngModel)]="name" required minlength="2"></label>
-        <label class="field">Rol inicial <select name="newRole" [(ngModel)]="newRole">@for (r of roles; track r) { <option [value]="r">{{ r }}</option> }</select></label>
+        <label class="field">Rol inicial <select name="newRole" [(ngModel)]="newRole">@for (r of roles; track r) { <option [value]="r">{{ r | friendly }}</option> }</select></label>
         <button type="submit" class="btn btn-primary" [disabled]="!email || name.length < 2">Crear administrador</button>
       </form>
     }</section>
     <section class="card"><h2>Sesiones activas del panel</h2><div class="table-wrap"><table><thead><tr><th>Persona</th><th>Etapa</th><th>Última actividad</th><th>Origen</th><th></th></tr></thead><tbody>
-      @for (s of sessions(); track s.id) { <tr><td>{{ s.displayName }}</td><td>{{ s.stage }}</td><td>{{ fmt(s.lastSeenAt) }}</td><td>{{ s.ip ?? '—' }}</td>
+      @for (s of sessions(); track s.id) { <tr><td>{{ s.displayName }}</td><td>{{ s.stage | friendly }}</td><td>{{ fmt(s.lastSeenAt) }}</td><td>{{ s.ip ?? '—' }}</td>
         <td class="actions"><button type="button" class="btn btn-sm" (click)="revoke(s)">Revocar</button></td></tr> }
     </tbody></table></div></section>`
 })
 export class SecurityComponent implements OnInit {
+  protected roleNames(values: string[]): string { return values.map(label).join(' · '); }
   private readonly api = inject(ApiService);
   private readonly dialogs = inject(DialogService);
   private readonly session = inject(SessionStore);
@@ -75,7 +77,7 @@ export class SecurityComponent implements OnInit {
   }
   async changeRole(admin: AdminRow, role: string, action: 'grant' | 'revoke'): Promise<void> {
     if (!role) { this.dialogs.notify('error', 'Elige un rol.'); return; }
-    const reason = await this.dialogs.askReason({ title: `${action === 'grant' ? 'Conceder' : 'Retirar'} ${role} a ${admin.displayName}`, confirmLabel: 'Confirmar', danger: action === 'revoke' });
+    const reason = await this.dialogs.askReason({ title: `${action === 'grant' ? 'Conceder' : 'Retirar'} ${label(role)} a ${admin.displayName}`, confirmLabel: 'Confirmar', danger: action === 'revoke' });
     if (!reason) return;
     try { await this.api.post(`/security/admins/${admin.id}/roles/${action}`, { role, reason }); this.dialogs.notify('success', 'Rol actualizado.'); await this.load(); }
     catch (error) { this.dialogs.notify('error', (error as Error).message); }

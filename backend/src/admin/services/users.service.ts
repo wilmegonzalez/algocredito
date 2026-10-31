@@ -13,6 +13,7 @@ import { AdminError, ctx, principal, writeAudit } from '../http.js';
 import {prepareCommand,deliverCommand,lockAdminAuthority} from '../integration.js';
 import {canonicalFingerprint} from '../crypto.js';
 import {adminTx} from '../db.js';
+import { assertIdentityStable, assertNotSelfTarget } from '../safeguards.js';
 import { pageSchema } from './tenants.service.js';
 
 export const userSearchSchema = pageSchema.extend({
@@ -73,7 +74,7 @@ export async function userDetail(idRaw: string) {
       accessEvents.push(...(await client.query(`SELECT action,created_at AS "createdAt",tenant_id AS "tenantId",host(ip_address) AS ip
         FROM audit_logs WHERE tenant_id=$1 AND user_id=$2
           AND action IN ('LOGIN_SUCCESS','LOGIN_FAILED','LOGOUT','MFA_RESET','MFA_FACTOR_REPLACED','MEMBER_PASSWORD_RESET',
-            'PASSWORD_CHANGED','PASSWORD_RECOVERY_COMPLETED','PASSKEY_LOGIN_SUCCESS')
+            'PASSWORD_CHANGED','PASSWORD_RECOVERY_REQUESTED','PASSWORD_RECOVERY_COMPLETED','PASSKEY_LOGIN_SUCCESS')
         ORDER BY created_at DESC LIMIT 15`, [membership.tenantId, userId])).rows);
     }, { readOnlySnapshot: true });
   }
@@ -130,12 +131,14 @@ export async function initiatePasswordRecovery(req: Request, config: AdminConfig
     'La recuperación por correo no está disponible. No se generó ningún enlace.');
   const userId = uuid.parse(idRaw);
   const admin = principal(req);
+  await assertIdentityStable(userId, config.ADMIN_IDENTITY_CHANGE_COOLDOWN_HOURS);
   await prepareCommand(req,{key:`recovery:${ctx(req).requestId}`,operation:'USER_PASSWORD_RECOVERY',fingerprint:canonicalFingerprint({userId,reason})});
   const issued = await adminTx(async local=>{
    await lockAdminAuthority(local,req);
    const issued=await integrationTx(async (client) => {
     const user = (await client.query(`SELECT id,name,email,is_active FROM users WHERE id=$1 FOR UPDATE`, [userId])).rows[0];
     if (!user) throw new AdminError(404, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+    assertNotSelfTarget(req, user.email);
     if (!user.is_active) throw new AdminError(409, 'USER_INACTIVE', 'La cuenta está desactivada; no se puede recuperar.');
     const terminal=(await local.query(`SELECT id,updated_at FROM platform_admin_requests WHERE target_user_id=$1 AND request_type='USER_MFA_RESET' AND status IN ('EXECUTED','REJECTED','CANCELED')`,[userId])).rows;
     for(const row of terminal)await client.query('INSERT INTO admin_security_interlock_closures(request_id,closed_at) VALUES($1,$2) ON CONFLICT DO NOTHING',[row.id,row.updated_at]);

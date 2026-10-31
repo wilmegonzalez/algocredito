@@ -8,7 +8,7 @@ export const ADMIN_ROLES = ['SUPERADMIN', 'SECURITY_ADMIN', 'SUPPORT_OPERATOR', 
 export type AdminRole = typeof ADMIN_ROLES[number];
 
 export const REQUEST_TYPES = ['USER_MFA_RESET', 'USER_ACCESS_UNLOCK', 'TENANT_SUSPEND', 'TENANT_REACTIVATE',
-  'TRIAL_EXTEND', 'TRIAL_GRANT_14_DAYS'] as const;
+  'TRIAL_EXTEND', 'TRIAL_GRANT_14_DAYS', 'SAVINGS_ELIGIBILITY_GRANT', 'SAVINGS_ELIGIBILITY_SUSPEND', 'SAVINGS_ELIGIBILITY_REVOKE'] as const;
 export type AdminRequestType = typeof REQUEST_TYPES[number];
 
 const ALL: readonly AdminRole[] = ADMIN_ROLES;
@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   'subscriptions.view': ['SUPERADMIN', 'SUPPORT_OPERATOR', 'COMMERCIAL_ADMIN', 'AUDITOR'],
   'institutions.view': ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN', 'AUDITOR'],
   'institutions.decide': SEC,
+  'savings.view': ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN', 'AUDITOR'],
   'requests.view': ALL,
   'requests.identity.verify': SEC,
   'audit.view': ['SUPERADMIN', 'SECURITY_ADMIN', 'AUDITOR'],
@@ -44,12 +45,17 @@ export const REQUEST_POLICY: Record<AdminRequestType, {
   TENANT_SUSPEND: { request: ['COMMERCIAL_ADMIN', 'SECURITY_ADMIN'], approve: ['SUPERADMIN'], execute: ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN'] },
   TENANT_REACTIVATE: { request: ['COMMERCIAL_ADMIN', 'SECURITY_ADMIN'], approve: ['SUPERADMIN'], execute: ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN'] },
   TRIAL_EXTEND: { request: ['COMMERCIAL_ADMIN', 'SUPPORT_OPERATOR'], approve: ['COMMERCIAL_ADMIN', 'SUPERADMIN'], execute: ['COMMERCIAL_ADMIN', 'SUPERADMIN'] },
-  TRIAL_GRANT_14_DAYS: { request: ['COMMERCIAL_ADMIN', 'SUPPORT_OPERATOR'], approve: ['COMMERCIAL_ADMIN', 'SUPERADMIN'], execute: ['COMMERCIAL_ADMIN', 'SUPERADMIN'] }
+  TRIAL_GRANT_14_DAYS: { request: ['COMMERCIAL_ADMIN', 'SUPPORT_OPERATOR'], approve: ['COMMERCIAL_ADMIN', 'SUPERADMIN'], execute: ['COMMERCIAL_ADMIN', 'SUPERADMIN'] },
+  // Elegibilidad de ahorro (180): conceder la aprueba solo SUPERADMIN; la base exige además
+  // un ejecutor con rol de seguridad distinto del solicitante.
+  SAVINGS_ELIGIBILITY_GRANT: { request: ['SECURITY_ADMIN', 'COMMERCIAL_ADMIN'], approve: ['SUPERADMIN'], execute: SEC },
+  SAVINGS_ELIGIBILITY_SUSPEND: { request: ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN'], approve: SEC, execute: SEC },
+  SAVINGS_ELIGIBILITY_REVOKE: { request: ['SUPERADMIN', 'SECURITY_ADMIN', 'COMMERCIAL_ADMIN'], approve: SEC, execute: SEC }
 };
 
 /** Tipos cuya ejecución exige reautenticación reciente. */
 export const CRITICAL_REQUEST_TYPES: ReadonlySet<AdminRequestType> = new Set(['USER_MFA_RESET', 'USER_ACCESS_UNLOCK',
-  'TENANT_SUSPEND', 'TENANT_REACTIVATE']);
+  'TENANT_SUSPEND', 'TENANT_REACTIVATE', 'SAVINGS_ELIGIBILITY_GRANT', 'SAVINGS_ELIGIBILITY_SUSPEND', 'SAVINGS_ELIGIBILITY_REVOKE']);
 
 export function hasPermission(roles: readonly string[], permission: AdminPermission): boolean {
   return (PERMISSIONS[permission] as readonly string[]).some((role) => roles.includes(role));

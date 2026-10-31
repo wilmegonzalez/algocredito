@@ -37,6 +37,10 @@ export class ApiService {
     })), true);
   }
 
+  postDownload(path: string, body: unknown): Promise<Blob> {
+    return this.run(() => firstValueFrom(this.http.post(`/admin-api${path}`, body, {responseType:'blob',headers:this.session.csrf()?{'X-CSRF-Token':this.session.csrf()!}:{}})),true);
+  }
+
   async download(path: string): Promise<Blob> {
     return this.run(() => firstValueFrom(this.http.get(`/admin-api${path}`, { responseType: 'blob' })));
   }
@@ -47,7 +51,7 @@ export class ApiService {
     } catch (error) {
       const failure = this.toError(error);
       if (failure.status === 428 && retryOnReauth && await this.dialogs.reauthenticate()) return this.run(call, false);
-      if (failure.status === 401 && !['ADMIN_REAUTH_FAILED', 'ADMIN_MFA_INVALID', 'ADMIN_LOGIN_FAILED'].includes(failure.code)) {
+      if (failure.status === 401 && !['ADMIN_REAUTH_FAILED', 'ADMIN_MFA_INVALID', 'ADMIN_LOGIN_FAILED', 'ADMIN_PASSKEY_INVALID'].includes(failure.code)) {
         this.session.clear();
         void this.router.navigate(['/login'], { queryParams: { expired: failure.code === 'ADMIN_SESSION_EXPIRED' ? 1 : null } });
       }

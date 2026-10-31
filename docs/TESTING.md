@@ -1,5 +1,359 @@
 # Testing — validación proporcional
 
+## Control de inmutabilidad desde la validación local
+
+Antes de editar baselines/upgrades o aprobar otra versión, aplicar el
+[control obligatorio](DATABASE_HISTORY_IMMUTABILITY.md). Una versión probada
+localmente y todos sus componentes quedan congelados, con o sin commit.
+Registrar evidencia de instalación limpia, rutas de upgrade e idempotencia de
+la versión **nueva**, sin recalcular referencias históricas para obtener PASS.
+Principal y Admin mantienen historias independientes. Esta obligación reutiliza
+las suites y verificadores oficiales; no autoriza conectarse a producción.
+
+Validación de esta regla documental (2026-10-31): integridad/política SQL
+**13/13 PASS**, sin PostgreSQL. Instalaciones y upgrades **NO EJECUTADOS** en
+esta tarea: no hay nueva migración ni cambio de ejecutores. No se certifican
+los cambios paralelos existentes mediante esta revisión documental.
+
+
+## Elegibilidad de ahorro decidida por Admin —2026-10-31
+
+Solo clústeres desechables y datos sintéticos; sin `.env`, bases persistentes ni producción.
+[Contrato, matriz y riesgos](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+```bash
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/admin-panel-local.test.sh
+bash deployment/tests/upgrade-179-180-savings-eligibility.test.sh
+bash deployment/tests/admin-passkeys-migration.test.sh
+bash deployment/tests/admin-history-prefix-upgrades.test.sh
+bash deployment/tests/baseline-compatibility.test.sh
+bash deployment/tests/accounts-configuration-ui-local.test.sh
+UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test.sh
+```
+
+- `postgres-savings-platform-eligibility.test.ts` (12, runtime no dueño): ver el contrato §10.
+  Focal con las suites de habilitación, seguridad161 e instituciones: 60/60.
+- `postgres-admin-savings-eligibility.test.ts` (8) dentro del arnés Admin: **46/46**.
+- `upgrade-179-180-savings-eligibility.test.sh`: siembra un estado179 con los servicios reales
+  del commit `35ca74f` (`git archive`, `node_modules` enlazado; helper
+  `backend/test/helpers/savings-eligibility-legacy-seed-179.ts`), inventario READ ONLY antes y
+  después, rechazo sin ventana, upgrade oficial, huella de todas las tablas anteriores idéntica,
+  clasificación A (transición) / B (pendiente) / C (sin solicitud), repetición idempotente,
+  transición cerrada y runtime sin privilegios de decisión. PASS.
+- Ajustes de pruebas existentes, sin relajar aserciones: las suites de cuentas conceden la
+  elegibilidad con `test/helpers/platform-eligibility.ts` justo después de importar la firma o
+  declarar; las de habilitación/seguridad/instituciones comprueban además que **antes** de la
+  decisión no hay admisión (`PLATFORM_REVIEW_PENDING`). `admin-passkeys-migration` verifica
+  ledger 1,2,3 y usa la versión futura 4 para el negativo de downgrade. El test de prefijos
+  históricos deriva el destino del manifiesto en vez de fijar 179. El E2E de habilitación espera
+  «pendiente de aprobación de AlgoCrédito».
+- Defecto encontrado y corregido durante la implementación: `expectedSequence` nulo omitía la
+  comprobación de concurrencia (RED con la prueba de secuencia nula).
+- Backend 1140 PASS/0 FAIL/228 SKIP (raíces PG aparte), typecheck, build, arquitectura 5/5;
+  frontend `verify:full` 1547/1547 + spec180 nueva (habilitación 22/22); Admin tipos/build PASS;
+  E2E configuración de cuentas Chromium 12/12 y WebKit 4/4; compatibilidad 40 rutas
+  140–180 + negativos PASS (catálogo candidato, publicado después).
+
+## Parche de seguridad sobre 1.4.8 —2026-10-31
+
+Patch aplicado sobre HEAD `35ca74f` en un worktree desacoplado (sin commits; `node_modules`
+enlazados porque los lockfiles coinciden; baselines no versionados copiados del repositorio).
+PostgreSQL completo 1414 PASS/0 FAIL/1 SKIP; Admin 25/25; backend 1130/0/223, typecheck,
+build y arquitectura; frontend `verify:full` 1534/1534. `package-admin.sh --allow-dirty` (con
+pruebas) + `admin-deploy-local` 32/32 con `ADMIN_DEPLOY_ACCEPT_DIRTY_PACKAGE=1`; `update-rollback`,
+`install-flow` y `failure-paths` en el contenedor Debian sobre una copia sin `.git`;
+`mvp-release-pair` y `deployment-contract` PASS. `package-release.sh` público no se ejecutó:
+rechaza árboles con cambios y no se permite commit. Árbol principal: Admin 38/38 tras añadir el
+caso de cambio de roles. [Informe](../deployment/reports/security-patch-1.4.8-2026-10-31.md).
+
+## Auditoría de autoridad administrativa —2026-10-31
+
+Solo clústeres desechables, roles reales separados y datos sintéticos; sin `.env`, bases
+persistentes ni producción. [Informe, matriz y riesgos](ADMIN_SECURITY_AUTHORITY_AUDIT.md).
+
+- `backend/test/postgres-platform-authority-boundary.test.ts` (runtime real del arnés): sin
+  dueño/BYPASSRLS/membresías, sin EXECUTE del contrato179 aun con GUC falsificados, sin UPDATE de
+  columnas de revisión de plataforma, sin escritura de autorizaciones firmadas/catálogos/
+  instalación, sin puente Admin, inventario de SECURITY DEFINER con `search_path` fijo y ninguno
+  ejecutable por PUBLIC. 7/7; RED con los privilegios anteriores (`reviewed_by_platform`).
+- `backend/test/postgres-member-identity-takeover.test.ts`: membresía desactivada en otra
+  empresa bloquea correo/usuario/contraseña (409); cambio legítimo invalida enlaces y deja
+  `MEMBER_LOGIN_IDENTITY_CHANGED` sin correos; cambio de nombre no. 3/3; RED 3/3 con el servicio
+  anterior. RED previo en SQL: el runtime aprobó una institución (`APPROVED|2`).
+- `postgres-admin-panel.test.ts`: cinco escenarios nuevos (cabeceras/cookies/asignación masiva,
+  borrado de solicitudes y auditoría, cuenta propia, enfriamiento, caducidad + aprobador
+  desactivado + enlaces invalidados + huella financiera intacta + repetición sin efecto, rol
+  concedido por el solicitante). Usan un servidor Admin propio con límite de ingresos 200 y
+  administradores nuevos: pruebas anteriores revocan roles/sesiones y el límite real (20) ya
+  está consumido; el límite real no cambia. Admin + passkeys **37/37**. RED con salvaguardas
+  neutralizadas: 4 fallos (cuenta propia, enfriamiento, segregación, raíz) y 2 (caducidad, raíz).
+- `internal-platform.test.ts` 11/11 (rutas institucionales 410 sin efecto, servicio sin
+  escrituras). `postgres-account-institution-links.test.ts` decide por el contrato179 con la
+  comprobación de integridad del custodio; las aserciones de SQL directo exigen el error de
+  privilegio y conservan la de la guarda con más privilegios.
+  `upgrade-175-176-account-operating-institution.test.sh` exige UPDATE por columnas y que el
+  runtime no escriba la revisión de plataforma: PASS.
+
+```bash
+bash deployment/tests/admin-panel-local.test.sh
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/upgrade-175-176-account-operating-institution.test.sh
+bash deployment/tests/backup-restore-runtime.test.sh
+bash deployment/tests/role-separation-local.test.sh   # bash 4+: se ejecutó en el contenedor Debian local
+```
+
+Resultados: PostgreSQL completo **1425 PASS/0 FAIL/3 SKIP** (raíces Admin y Linux, ejecutadas
+aparte), P0-2/P0-3/P0-4 y 176 incluidos. Una primera corrida dio 1424/1 FAIL en
+`postgres-frequency-regression` MONTHLY (fixture dependiente de la fecha, corregido abajo). Backend 1140 PASS/0 FAIL/226 SKIP, typecheck/build y
+arquitectura 5/5 PASS; frontend utilidades 63/63 y typecheck PASS; backup/restore runtime PASS;
+separación de roles PASS en Debian. `institution-evidence-integrated` (Linux) y E2E del panel no
+se repitieron: el camino de aprobación no cambió y el arnés Admin lo cubre. Producción NOT RUN.
+
+### Fixture MONTHLY dependiente del día —2026-10-31
+
+`postgres-frequency-regression` exige que la cuota #3 venza hoy (UTC-12). Con la regla MONTHLY
+vigente, que conserva el día ya ajustado (31 ago → 30 sep → 30 oct), ninguna cadena de dos
+cuotas mensuales llega a ciertos días: 73 entre 2024 y 2030 (p. ej. 31 oct, 29–31 mar, 31 dic).
+El fixture lanzaba antes de tocar la base. Corrección autorizada por el propietario, solo en
+la prueba: esos días el reloj de la prueba (`postgres-test-clock`: JS y `CURRENT_TIMESTAMP`
+de pg.Client, como la prueba semanal) se fija en el día alcanzable anterior más cercano (≤3
+días) a las 11:00 de UTC-12. Aserciones, importes, regla de calendario y servicios intactos;
+WEEKLY/BIWEEKLY y los días alcanzables siguen usando la fecha real. RED: FAIL el 31/10/2026.
+GREEN: 3/3 ese día; MONTHLY también 1/1 simulando como hoy 31/03/2027 y 31/12/2026 (reloj fijado
+a meses de la fecha real, lo que confirma que los servicios del flujo lo respetan); cobertura
+2024–2030 sin días sin fecha alcanzable a ≤7 días; PostgreSQL completo 1425/0/3.
+
+## Revisión documental y aprobación institucional integrada —2026-10-31
+
+Entorno nuevo/desechable Linux Node24/PostgreSQL17 con procesos reales bajo UIDs distintos,
+roles SCRAM y dos bases segregadas. No .env/expedientes/bases persistentes. El E2E aprueba
+una representación176/177 válida por la función179; no invoca un sustituto ni relaja P0.
+
+```bash
+EVIDENCE_BROWSER_TEST=1 bash deployment/tests/institution-evidence-integrated.test.sh
+bash deployment/tests/institution-evidence-primitives.test.sh
+bash deployment/tests/admin-panel-local.test.sh
+```
+
+Integrado12/12, sin skips; Chromium2/2 y WebKit2/2 descargan bytes, registran constancia
+y confirman APPROVED/version2 en PostgreSQL. Casos: otro tenant/documento/institución,
+archivo ausente/alterado/symlink, solicitud obsoleta, RBAC, sesión revocada, actor inactivo,
+reauth vencida, conflicto, HMAC incorrecto/alterado/vencido, replay antes/después de reinicio,
+SIGKILL/socket obsoleto, caída/recuperación, constancias obsoletas/correcciones, invalidación
+persistente aun restaurando bytes, nuevas descargas obligatorias, auditoría fallida con
+rollback, aprobación concurrente sin doble transición, rechazo/revocación, audit append-only,
+CONNECT cruzado/SELECT financiero denegados y TCP público404. Transporte: clave vencida y
+rotación, concurrencia limitada, respuesta parcial/MAC incorrecta rechazadas. Lector Linux
+5/5 y protocolo3/3 complementarios; no sustituyen el E2E integrado.
+
+Backend1138 PASS/0 FAIL/224 SKIP, build PASS; regresión principal1414 PASS/0 FAIL/3 SKIP
+(raíces Admin/Linux separadas), P0 y Financial E2E
+incluidos; Admin32/32 y UI existente16/16. Ensayo oficial de paquete/release37/37 sobre clúster
+nuevo: preflight, schemas, backup/restore, update/rollback, identidad y permisos. Sin cambios
+de asserts financieros ni migraciones. El preparador real se prueba en contenedor con
+systemctl simulado; no acredita un reboot real. Producción/VPN/Internet reales NOT RUN.
+[Componentes, resultados detallados y contrato de compatibilidad](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md).
+
+## Recuperación pública de contraseña —2026-10-31
+
+Solo recursos desechables: PostgreSQL de clúster nuevo, SMTP local con TLS y certificado
+efímero (openssl, `tls.setDefaultCACertificates` solo en el proceso de prueba), sin `.env`,
+sin cuentas ni correo reales. [Contrato](../backend/docs/PASSWORD_RECOVERY.md).
+
+- `backend/test/platform-mail-recovery.test.ts` (5, sin base): multipart/alternative y RFC 2047,
+  texto anterior intacto, plantillas sin datos sensibles/recursos remotos y con nombre escapado,
+  origen canónico del enlace, entrega TLS real, un reintento ante saludo rechazado, `FAILED`
+  sin reintento ante certificado no confiable y con puerto cerrado.
+- `backend/test/postgres-password-recovery.test.ts` (10+raíz, API real/DPoP): respuesta idéntica
+  y sin esperar al SMTP (retraso 800 ms) para correo existente/inexistente, solo hash, auditoría
+  sin token, `no-store`/`no-referrer`; enlace válido/manipulado/reemplazado/vencido/usado; dos
+  `complete` simultáneos → un 204 y un `USED`; sesión anterior 401, contraseña anterior 401,
+  nueva 200; usuario en dos empresas (política más estricta, sesiones/auditoría en ambas,
+  aislamiento); MFA exigido tras recuperar; cuenta desactivada; solicitudes simultáneas y tope
+  3/h; fallo SMTP → `FAILED`; tope 10/h por IP; 429 del limitador; ningún token en registros.
+  Ejecutado focal 11/11 y dentro de la suite completa.
+- `mvp-public-availability`: `/verify` también 503 con correo deshabilitado.
+- Frontend: `password-recovery.page.spec.ts` (15, con `RouterTestingHarness` y ubicación
+  simulada) y `auth.interceptor.spec.ts` (+1). RED reproducido del interceptor (rutas tratadas
+  como protegidas: sin sesión no se enviaba la petición) y del token mal formado.
+- E2E `frontend/e2e/password-recovery/recovery.e2e.ts` con el arnés local
+  (`RECOVERY_UI_E2E=1`, correo en `spool` privado del arnés): enlace desde el acceso, respuesta
+  genérica, enlace manipulado, token retirado de la URL, política, mostrar/ocultar, enlace usado,
+  contraseña anterior rechazada y acceso con la nueva. Chromium 3/3 y WebKit 3/3 (escritorio,
+  tableta, móvil); capturas claro/oscuro en `/tmp/algocredito-recovery-ux/`. Los primeros
+  intentos fallaron por el defecto del interceptor y por el fragmento reescrito por el router;
+  ambos corregidos en el producto, no en la prueba.
+- Admin `admin-panel-local` 32/32 (recuperación iniciada por soporte, segregación con reset MFA).
+
+```bash
+(cd backend && npm run test:build && npm run build && npm run test:architecture)
+bash deployment/tests/postgres-complete.test.sh
+bash deployment/tests/admin-panel-local.test.sh
+(cd frontend && npm run verify:full)
+RECOVERY_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.recovery.config.ts bash deployment/tests/onboarding-local-e2e.test.sh
+UI_E2E_BROWSER=webkit RECOVERY_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.recovery.config.ts bash deployment/tests/onboarding-local-e2e.test.sh
+```
+
+Resultados: backend 1137 PASS/0 FAIL/223 SKIP (raíces PostgreSQL ejecutadas aparte), build y
+arquitectura 5/5 PASS; frontend `verify:full` 1547/1547 y build PASS; PostgreSQL completo
+1414 PASS/0 FAIL/2 SKIP (raíces Admin, ejecutadas aparte 32/32), P0 y Financial E2E incluidos. Entregabilidad SMTP real y producción: NOT RUN.
+
+Instalador (`PLATFORM_*`): `deployment/tests/platform-mail-install.test.sh` ejecuta `install.sh
+--dry-run` real y renderiza la sección de correo de `app.env.j2` con el filtro `quote` de Ansible.
+Cubre disabled por omisión, SMTP con y sin autenticación, contraseña ausente en no interactivo
+(64), modo/servidor/puerto/TLS/remitente inválidos y `spool` (65), contraseña rechazada en
+`install.answers`, conservación del SMTP y su contraseña al reinstalar, `disabled` que lo apaga,
+contraseña nunca impresa y valores con `;&$` leídos con `source`. Necesita bash ≥4 (este Mac
+solo tiene 3.2): se ejecutó en el contenedor Debian local `algocredito-evidence-test-tools`
+con Jinja2 añadido por `PYTHONPATH`, todo PASS. Mutaciones (sin conservar el `.env`, contraseña
+sin comillas) dan FAIL. Regresiones en el mismo contenedor: `about-links`,
+`install-state-machine`, `rebranding-contract`, `nginx-render`, `production-readiness-contract`
+PASS; `install-flow` 9 escenarios PASS como uid1000 (como root falla su caso «Ejecuta con sudo»,
+igual con los archivos de HEAD); `install-layout` PASS sobre copia sin `__pycache__` (con la
+caché local falla, defecto de arnés ya conocido). `deployment-contract` PASS en macOS (45 OK,
+Jinja2 en venv temporal); en el contenedor se detiene en `pg_stat_statements` también con HEAD.
+`artifact-hygiene` conserva su FAIL previo (`app-supervision.service.j2`).
+
+```bash
+bash deployment/tests/platform-mail-install.test.sh   # bash 4+ y, opcional, JINJA_PYTHON con jinja2
+```
+
+## Admin: presentación y Passkeys —2026-10-31
+
+Todo PostgreSQL se ejecutó en clústeres nuevos/desechables; sin `.env` público ni bases
+persistentes. `postgres-admin-passkeys.test.ts`:11 casos + raíz, firmas ES256 reales con
+fixture criptográfica desechable. Junto con la suite Admin previa:32 PASS/0 FAIL/0 SKIP.
+Incluye inscripción inicial reciente, CSRF/origen, lista sin claves, desafíos de un uso,
+otra cuenta/sesión, vencimiento/versiones, UV/RP/origen/handle/contador inválidos,
+login passwordless/permisos, reauth propia, renombre/revocación, límite concurrente,
+llaves sincronizadas, cuenta bloqueada/desactivada y sesiones invalidadas. Fallo de
+auditoría inducido revierte inscripción, contador y creación de sesión, conservando
+el consumo del desafío. Las excepciones sintéticas de auditoría son esperadas.
+
+`admin-passkeys-migration.test.sh`:Admin1 poblado→2 conserva byte a byte usuarios,
+campos de sesiones anteriores y ledger1; añade provenance PASSWORD_TOTP, repite sin
+cambios y rechaza checksum2/DDL alterados y downgrade. Historia178→179 ensayada con
+migrador oficial, copia Admin2 por columnas históricas, bigint y huellas financieras
+conservados, MFA original y negativos de recibo/clave PASS. Archivos SQL1 y migraciones
+principales sin modificaciones. Admin baseline es su manifiesto DDL/ledger propio.
+
+E2E real:11 PASS, sin mocks del API/DB; Chromium escritorio/tablet/móvil y WebKit
+escritorio/móvil. Navegación de todos los módulos, temas, ausencia de desbordamiento,
+TOTP, verificación/segregación de solicitudes y reauth preservados. Chromium escritorio
+usa CTAP2.1 virtual discoverable+UV para registro, renombre, reauth, nuevo login y
+revocación. Una cancelación del navegador se simula con NotAllowedError y se comprueba
+que conserva la sesión; el resto de ceremonias usa el autenticador del navegador.
+Capturas finales con transiciones desactivadas para inspección clara/oscura.
+
+Ajustes del arnés necesarios: selectores exactos separan «Confirmar» de «Confirmar con
+llave de acceso»; auxiliares/fixture compartidos con cuenta Passkey independiente;
+solo el servidor E2E usa límite200 para la matriz que supera20 ingresos desde una IP
+(el default real sigue20). El test de red espera hasta2s la persistencia de auditoría
+asíncrona, manteniendo su assertion original ≥3; se reprodujo su carrera de lectura en
+runs iniciales. El intento inicial sobre127.0.0.1 produjo SecurityError real y se
+corrigió a localhost/RP configurado, rechazando IP en backend/interfaz. No se relajaron
+controles ni pruebas financieras. Los fallos de importación/selectores de los auxiliares
+nuevos se corrigieron antes de la matriz final. ChromeHeadless público requirió señalar
+CHROME_BIN al Chromium instalado; no hubo cambios de configuración productiva por ello.
+
+Regresiones: backend1129 PASS/0 FAIL/222 SKIP; PG completo1403 PASS/0 FAIL/2 SKIP
+(raíces Admin, ejecutadas aparte), incluyendo P0/Financial E2E. Público verify:full,
+1534 pruebas y build PASS; Admin tipos/build PASS dentro de su presupuesto. Warnings
+CSS previos del frontend público conservados. Paquete oficial generado dirty solo de
+ensayo, con pruebas backend, build, manifiesto/checksums y scanner sin secretos.
+Ensayo de instalación/backup/restore/update/rollback37/37, huella principal idéntica y
+readiness público200; verificadores seleccionan schema1/2 según respaldo. Control de
+flujo6/6 y empaquetado/compatibilidad5/5. No se reejecutó red Debian por no cambiar sus
+reglas/plantillas. Dispositivo físico y smoke en dominio real: NOT RUN.
+
+```bash
+bash deployment/tests/admin-passkeys-migration.test.sh
+bash deployment/tests/admin-panel-local.test.sh
+ADMIN_UI_E2E=1 ADMIN_E2E_OUTPUT="$PWD/artifacts/admin-visual-passkeys-2026-10-31/browser" bash deployment/tests/admin-panel-local.test.sh
+bash deployment/tests/upgrade-178-179-independent-admin.test.sh
+bash deployment/tests/postgres-complete.test.sh
+# backend: npm run test:build && npm run build
+# frontend: CHROME_BIN=<Chromium instalado> npm run verify:full
+# frontend/admin: ../node_modules/.bin/ng build
+# frontend/admin: ../node_modules/.bin/tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters
+# paquete trial: bash deployment/admin/scripts/package-admin.sh --allow-dirty --output <temporal>
+# ADMIN_DEPLOY_PACKAGE=<paquete-trial> bash deployment/tests/admin-deploy-local.test.sh
+```
+
+Logs/capturas locales ignorados por Git: `artifacts/admin-visual-passkeys-2026-10-31/`.
+Contrato y límites de autorización: [ADMIN_PANEL](ADMIN_PANEL.md). No equivale a
+certificación productiva ni aplica migraciones a una instalación existente.
+
+## Instalación integrada y conservación de upgrades Admin —cierre2026-10-31
+
+Pruebas de control de flujo6/6: instalación completa tras salud del API, pendiente sin
+publicación, reanudación sin provisión/migración, rechazo de URL insegura antes de
+escrituras, fallo de red sin declarar éxito y opciones de red rechazadas por update.
+Ensayo oficial de paquete en PostgreSQL desechable37/37: respaldo/restore, update A→B,
+NO_CHANGE, update roto recuperado a B, rollback A/B, login/TOTP y segregación reales.
+Se comparan contenidos y permisos de env, TLS, Nginx, redes y unidad persistente antes y
+después; se verifican los archivos TLS en backups0600/checksums y el bloqueo si faltan.
+La huella de todas las tablas principales se conserva; readiness público200 sin rutas Admin.
+También se prueba el respaldo TLS de vhosts manuales anteriores, sin crear registros ni
+cambiar configuración. Empaquetado/compatibilidad5/5. Red Debian12.15 y13.7:25/25 por
+versión,0 fallos. El cierre se ejecutó sobre copia fija de los scripts; un intento previo
+del arnés se descartó por editarlo durante su ejecución, sin declararlo PASS.
+Logs finales en `artifacts/admin-installation-2026-10-31/` (ignorados por Git).
+
+```bash
+python3 deployment/tests/admin-install-flow.test.py
+python3 deployment/tests/admin-package-layout.test.py
+ADMIN_DEPLOY_PACKAGE=<paquete-de-ensayo> bash deployment/tests/admin-deploy-local.test.sh
+bash deployment/tests/admin-network-debian.test.sh
+```
+
+El arnés Debian usa Nginx/nft/HTTPS reales en redes de contenedores desechables. Las
+llamadas systemctl se sustituyen porque Docker no ejecuta systemd como PID1; las
+unidades pasan `systemd-analyze verify`. El backend HTTP de esa prueba es sintético;
+el backend Node24 real, PostgreSQL y el upgrade se verifican en el ensayo anterior.
+Incluye simulación sin archivos, configuración local con SAN, varias redes sin reemitir
+TLS, recuperación ante recarga Nginx o reinicio API fallidos, IP/certificado incompatibles,
+frontend esperado, clientes autorizados/denegados y puertos API/PG bloqueados.
+No certifica VPN, NAT, IPv6 ni arranque del servidor real.
+
+Los paquetes generados en esta tarea son dirty y únicamente de ensayo, sin saltar las
+guardas productivas. No se modifican reglas financieras ni datos persistentes. No se
+repite la suite financiera porque el cambio afecta exclusivamente a despliegue Admin.
+
+## Instalador Admin y recuperación local TOTP —2026-10-30
+
+Autorización específica del propietario; solo pruebas locales y bases desechables.
+Regresión del SQL temporal privado en Debian13: denegación original reproducida y
+lectura por stdin aprobada, manteniendo0700. PostgreSQL Admin20/20 PASS, incluida CLI
+interactiva por pseudoterminal con datos sintéticos: factor nuevo, revocación de
+ACTIVE/MFA_PENDING, rechazo del factor anterior y anti-replay. Contraseña, roles y
+estado conservados. Negativos: contraseña/código incorrectos, bloqueo/deshabilitación,
+rollback total al fallar auditoría. CLI sin terminal rechazada antes de emitir secretos.
+Backend1129 PASS/0 FAIL/221 SKIP y compilación PASS. Sin modificaciones financieras,
+migraciones nuevas ni pruebas sobre bases persistentes. No se repite la batería
+financiera porque el cambio está limitado a la herramienta local de seguridad Admin.
+
+```bash
+bash deployment/tests/admin-private-sql-input.test.sh
+bash deployment/tests/admin-panel-local.test.sh
+(cd backend && npm run test:build && npm run build)
+python3 deployment/tests/admin-package-layout.test.py
+```
+
+El helper `admin-mfa-recovery-pty.py` solo admite
+`APP_TEST_DISPOSABLE_DATABASE=1`; su factor sintético se mantiene en memoria.
+No utilizar secretos reales ni grabar la recuperación operativa.
+
+Nombres de paquetes: extractor real3/3 PASS (versión sola, formato anterior, negativos
+de path traversal/raíz múltiple/sufijo inválido). Ensayo oficial de empaquetado Admin
+en `/tmp/algocredito-admin-recovery-packaging`: nombre y carpeta
+`algocredito-admin-1.4.8`, SHA externo coherente, `releaseId` interno conservado.
+Primer build ejecutó pruebas; regeneración por adaptación del extractor omite repetir
+esa suite sin cambios (`--skip-tests` solo en este ensayo). Ambos usan `--allow-dirty`:
+**NO son paquetes para desplegar**. La entrega definitiva requiere commit revisado,
+árbol limpio y empaquetadores normales sin esas opciones; no se hace commit en esta tarea.
+
 ## Cierre definitivo del par1.4.7 —2026-10-30
 
 Autorizados revisión, commit local controlado y empaquetado limpio. Menú vigente aprobado

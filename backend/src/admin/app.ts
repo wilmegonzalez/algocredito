@@ -1,5 +1,7 @@
+import { downloadInstitutionEvidence, reviewInstitutionEvidence, evidenceVersionSchema, evidenceReviewSchema } from './services/institution-evidence.service.js';
+import { adminPasskeyLoginRouter, adminPasskeySessionRouter } from './passkeys.js';
 import { randomUUID } from 'node:crypto';
-import express, { Router, type Express, type Request, type RequestHandler } from 'express';
+import express, { Router, type Express, type Request, type RequestHandler, type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import { rateLimit } from '../core/security/http-security.middleware.js';
 import { adminAuthRouter, adminSessionRouter, authenticate, requireCsrf, requirePermission, requireRecentReauth } from './auth.js';
@@ -9,6 +11,7 @@ import { addressAllowed, clientAddress } from './network.js';
 import * as institutions from './services/institutions.service.js';
 import * as platform from './services/platform.service.js';
 import * as requests from './services/requests.service.js';
+import * as savings from './services/savings.service.js';
 import * as tenants from './services/tenants.service.js';
 import * as users from './services/users.service.js';
 
@@ -82,11 +85,13 @@ export function createAdminApp(config: AdminConfig): Express {
   const api = Router();
   api.use(sameOrigin(config));
   api.use(adminAuthRouter(config, authLimiter));
+  api.use(adminPasskeyLoginRouter(config, authLimiter));
 
   const secured = Router();
   secured.use(authenticate(config));
   secured.use(requireCsrf());
   secured.use(adminSessionRouter(config, authLimiter));
+  secured.use(adminPasskeySessionRouter(config, authLimiter));
 
   secured.get('/dashboard', requirePermission('dashboard.view'), handler(() => platform.dashboard()));
   secured.get('/platform/status', requirePermission('platform.status.view'), handler(() => platform.platformStatus()));
@@ -117,11 +122,21 @@ export function createAdminApp(config: AdminConfig): Express {
   secured.post('/requests/:requestId/execute', requirePermission('requests.view'),
     handler((req) => requests.executeRequest(req, config, idOf(req, 'requestId'), requests.executeSchema.parse(req.body).expectedVersion)));
 
+  secured.get('/savings', requirePermission('savings.view'),
+    handler((req) => savings.savingsQueue(tenants.pageSchema.strict().parse(req.query))));
+  secured.get('/savings/:tenantId', requirePermission('savings.view'), handler((req) => savings.savingsTenant(idOf(req, 'tenantId'))));
   secured.get('/institutions/pending', requirePermission('institutions.view'),
     handler((req) => institutions.pendingLinks(tenants.pageSchema.strict().parse(req.query))));
   secured.get('/institutions/:tenantId', requirePermission('institutions.view'), handler((req) => institutions.tenantLinks(idOf(req, 'tenantId'))));
   secured.get('/institutions/:tenantId/documents/:documentId', requirePermission('institutions.view'),
     handler((req) => institutions.linkDocument(req, idOf(req, 'tenantId'), idOf(req, 'documentId'))));
+  secured.post('/institutions/:tenantId/links/:linkId/documents/:documentId/download', requirePermission('institutions.view'), reauth(config), handler(async(req,res)=>{
+    const data=evidenceVersionSchema.parse(req.body);
+    const result=await downloadInstitutionEvidence(req,idOf(req,'tenantId'),idOf(req,'linkId'),idOf(req,'documentId'),data.expectedVersion);
+    res.set({'Content-Type':result.mimeType,'Content-Disposition':`attachment; filename="evidencia.${result.extension}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Referrer-Policy':'no-referrer'});
+    res.send(result.bytes);
+  }));
+  secured.post('/institutions/:tenantId/links/:linkId/review', requirePermission('institutions.decide'), reauth(config), handler(req=>reviewInstitutionEvidence(req,idOf(req,'tenantId'),idOf(req,'linkId'),evidenceReviewSchema.parse(req.body))));
   secured.post('/institutions/:tenantId/links/:linkId/decision', requirePermission('institutions.decide'), reauth(config),
     handler((req) => institutions.decide(req, idOf(req, 'tenantId'), idOf(req, 'linkId'), institutions.decisionSchema.parse(req.body))));
 
@@ -143,6 +158,15 @@ export function createAdminApp(config: AdminConfig): Express {
   api.use(secured);
   app.use('/admin-api', api);
   app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND', message: 'Ruta no encontrada.' }); });
+  // Includes denials in session/CSRF/RBAC/reauth middleware, before the service runs.
+  const evidenceDenial:ErrorRequestHandler=(error,req,res,next)=>{
+    const match=/^\/admin-api\/institutions\/([0-9a-f-]{36})\/links\/([0-9a-f-]{36})(?:\/documents\/([0-9a-f-]{36})\/download|\/(review|decision))$/.exec(req.path);
+    if(!match){next(error);return;}
+    const valid=(v:string|undefined)=>v&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)?v:null;
+    writeAudit(req,{action:'INSTITUTION_OPERATION_DENIED',outcome:'DENIED',tenantId:valid(match[1]),targetType:'institution_link',targetId:valid(match[2]),metadata:{documentId:valid(match[3]),operation:match[4]??'download',code:error instanceof AdminError?error.code:'OPERATION_FAILED'}})
+      .then(()=>next(error),()=>errorHandler(new AdminError(503,'INSTITUTION_AUDIT_UNAVAILABLE','No se pudo registrar la auditoría obligatoria. La operación permanece bloqueada.'),req,res,next));
+  };
+  app.use(evidenceDenial);
   app.use(errorHandler);
   return app;
 }

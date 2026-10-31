@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test, { after } from 'node:test';
 import pg, { type PoolClient } from 'pg';
 import type { Request, Response } from 'express';
+import { postgresTestClock } from './helpers/postgres-test-clock.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { closeDatabase } from '../src/core/database/database.js';
 import { recordTenantPolicyVersion } from '../src/core/policies/tenant-policy.service.js';
@@ -172,9 +173,8 @@ function lateFee(balanceDaysMinor: bigint): bigint {
   return (balanceDaysMinor * 360000n + 365_000_000n / 2n) / 365_000_000n;
 }
 
-/** Primera fecha tal que dos períodos después cae exactamente en `today`. */
-function firstDueFor(frequency: PaymentFrequency, today: string): string {
-  if (frequency !== 'MONTHLY') return shift(today, frequency === 'WEEKLY' ? -14 : -28);
+/** Primera fecha mensual cuya segunda cuota posterior cae exactamente en `today`, o null. */
+function monthlyFirstDue(today: string): string | null {
   const [y, m, d] = today.split('-').map(Number);
   for (let day = d!; day <= d! + 3; day += 1) {
     const monthIndex = m! - 3;
@@ -184,7 +184,41 @@ function firstDueFor(frequency: PaymentFrequency, today: string): string {
     const candidate = `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
     if (addCalendarPeriod(addCalendarPeriod(candidate, 'MONTHLY'), 'MONTHLY') === today) return candidate;
   }
-  throw new Error(`sin primera fecha mensual que caiga en ${today}`);
+  return null;
+}
+
+/** Primera fecha tal que dos períodos después cae exactamente en `today`. */
+function firstDueFor(frequency: PaymentFrequency, today: string): string {
+  if (frequency !== 'MONTHLY') return shift(today, frequency === 'WEEKLY' ? -14 : -28);
+  const first = monthlyFirstDue(today);
+  if (!first) throw new Error(`sin primera fecha mensual que caiga en ${today}`);
+  return first;
+}
+
+/** Fecha de hoy en UTC-12, la zona que usa la prueba. */
+function todayAtUtcMinus12(): string {
+  return new Date(Date.now() - 12 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * La regla MONTHLY conserva el día ya ajustado (31 ago → 30 sep → 30 oct): algunos días
+ * (p. ej. 31 oct, 29–31 mar) ninguna cuota mensual con dos anteriores puede vencer. Para
+ * que «la #3 vence hoy» siga siendo verdad, esos días el reloj de la prueba (JS y
+ * CURRENT_TIMESTAMP enviado por pg.Client) se fija en el día alcanzable anterior más
+ * cercano, a las 11:00 de UTC-12. Las aserciones no cambian.
+ */
+function pinMonthlyClockIfNeeded(t: import('node:test').TestContext, frequency: PaymentFrequency) {
+  if (frequency !== 'MONTHLY') return;
+  const today = todayAtUtcMinus12();
+  if (monthlyFirstDue(today)) return;
+  for (let back = 1; back <= 7; back += 1) {
+    const candidate = shift(today, -back);
+    if (monthlyFirstDue(candidate)) {
+      postgresTestClock(t, `${candidate}T23:00:00Z`);
+      return;
+    }
+  }
+  throw new Error(`sin fecha mensual alcanzable cerca de ${today}`);
 }
 
 async function createLoan(client: PoolClient, fixture: Fixture, frequency: PaymentFrequency) {
@@ -290,6 +324,7 @@ function assertConsistent(label: string, s: Awaited<ReturnType<typeof screens>>,
 for (const frequency of FREQUENCIES) {
   test(`PostgreSQL: cuotas, mora y pagos con frecuencia ${frequency}`, async (t) => {
     if (!enabled) return t.skip('RUN_POSTGRES_TESTS=1 para ejecutar');
+    pinMonthlyClockIfNeeded(t, frequency);
     const pool = new Pool(poolOptions);
     const client = await pool.connect();
     let fixture: Fixture | null = null;

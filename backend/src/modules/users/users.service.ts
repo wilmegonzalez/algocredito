@@ -389,13 +389,18 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
         data.roleId !== undefined || data.additionalRoleIds !== undefined
       );
       if (identityChanged) {
-        const activeMemberships = await client.query(
+        /*
+         * La identidad es global. Una membresía en otra empresa, aunque esté
+         * desactivada, puede reactivarse: cambiar correo o usuario aquí
+         * entregaría esa cuenta a quien controle el nuevo correo.
+         */
+        const otherMemberships = await client.query(
           `SELECT COUNT(*)::int AS count
            FROM memberships
-           WHERE user_id = $1 AND is_active = true`,
-          [current.user_id]
+           WHERE user_id = $1 AND tenant_id <> $2`,
+          [current.user_id, auth.tenantId]
         );
-        if (activeMemberships.rows[0].count > 1) {
+        if (otherMemberships.rows[0].count > 0) {
           return { error: 'MULTI_TENANT_USER' } as const;
         }
       }
@@ -457,6 +462,20 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
           primaryRoleId: roleId,
           roleIds: data.additionalRoleIds,
           actorId: auth.userId
+        });
+      }
+      if (identityChanged) {
+        // Un enlace de recuperación emitido al correo anterior deja de servir, y el
+        // cambio queda señalado para que la plataforma aplique su enfriamiento.
+        await client.query(
+          `UPDATE password_recovery_tokens
+              SET invalidated_at = now(), invalidated_reason = 'LOGIN_IDENTITY_CHANGED'
+            WHERE user_id = $1 AND used_at IS NULL AND invalidated_at IS NULL`,
+          [current.user_id]
+        );
+        await audit(client, auth.tenantId, auth.userId, 'MEMBER_LOGIN_IDENTITY_CHANGED', 'membership', membershipId, {
+          emailChanged: email !== current.email,
+          usernameChanged: username !== current.username
         });
       }
       if ((current.is_active && !isActive) || identityChanged || roleAssignmentsChanged) {
@@ -589,13 +608,14 @@ export const postTeamByMembershipIdResetPassword: RequestHandler = async (req, r
         return { error: 'TARGET_HIGHER' } as const;
       }
 
-      const membershipCount = await client.query(
+      // También las membresías desactivadas: reactivarlas no debe entregar una contraseña ajena.
+      const otherMemberships = await client.query(
         `SELECT COUNT(*)::int AS count
            FROM memberships
-           WHERE user_id = $1 AND is_active = true`,
-        [target.user_id]
+           WHERE user_id = $1 AND tenant_id <> $2`,
+        [target.user_id, auth.tenantId]
       );
-      if (membershipCount.rows[0].count > 1) {
+      if (otherMemberships.rows[0].count > 0) {
         return { error: 'MULTI_TENANT_USER' } as const;
       }
 

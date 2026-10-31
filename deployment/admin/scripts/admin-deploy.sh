@@ -8,7 +8,7 @@ set -Eeuo pipefail
 # Órdenes de solo lectura (seguras en cualquier momento):
 #   verify-package --package P    integridad, manifiesto, secretos y procedencia
 #   preflight [--package P]       servidor, versiones, schemas, entorno, puerto
-#   check-schemas [--package P]   principal 179 y Admin1 (ledger y checksum)
+#   check-schemas [--package P]   principal 180 y Admin3 (ledger y checksums)
 #   check-isolation               conexiones reales permitidas/denegadas y roles
 #   verify                        release instalado, permisos, servicio y salud
 #   status                        release activo/anterior e historial
@@ -18,13 +18,15 @@ set -Eeuo pipefail
 # Órdenes con efectos (simulación por omisión; exigen root, --apply y
 # --confirm <slug>-admin). Nunca se ejecutan al arrancar la aplicación:
 #   provision-db                  roles y base Admin (contraseñas solo en /etc)
-#   migrate-db                    schema Admin1 + privilegios + aislamiento CONNECT
+#   migrate-db                    schema Admin3 + privilegios + aislamiento CONNECT
 #   install --package P           primera instalación completa del panel
+#   configure-network             completa/actualiza el acceso privado (sin reinstalar DB)
 #   update --package P            actualización independiente del panel
 #   rollback                      vuelve al release Admin anterior si es compatible
 #   backup                        base Admin, roles, configuración y manifiesto
 #   restore-rehearsal --from D    restaura un respaldo en un clúster desechable
 #   bootstrap-admin --email E --name N   primer SUPERADMIN (interactivo)
+#   recover-admin-mfa --email E    reemplaza TOTP y revoca sesiones (local, interactivo)
 #   apply-network --dir D --vpn-validated   instala vhost/tabla validados
 #   revert-network --from D       restaura vhost/tabla anteriores
 #
@@ -41,6 +43,7 @@ PACKAGE="" APPLY=false ADMIN_CONFIRM="" FROM_DIR="" OUT_DIR="" NET_DIR="" EMAIL=
 PUBLIC_ORIGIN="" ALLOWED_CIDRS="" PUBLIC_WEB_URL="" SERVER_NAME="" TLS_CERT="" TLS_KEY=""
 ROTATE=false SKIP_PROVISION=false VPN_VALIDATED=false POSTGRES_GUARD=true PRINCIPAL_BACKUP=""
 LISTEN_ARGS="" EGRESS_ARGS="" SMTP_HOST=""
+CONFIGURE_NETWORK=false DEFER_NETWORK=false CREATE_LOCAL_CERT=false
 while (($#)); do
   case "$1" in
     --package) PACKAGE="$2"; shift 2 ;;
@@ -60,6 +63,9 @@ while (($#)); do
     --listen) LISTEN_ARGS="$LISTEN_ARGS $2"; shift 2 ;;
     --egress) EGRESS_ARGS="$EGRESS_ARGS $2"; shift 2 ;;
     --smtp-host) SMTP_HOST="$2"; shift 2 ;;
+    --configure-network) CONFIGURE_NETWORK=true; shift ;;
+    --defer-network) DEFER_NETWORK=true; shift ;;
+    --create-local-cert) CREATE_LOCAL_CERT=true; shift ;;
     --principal-backup) PRINCIPAL_BACKUP="$2"; shift 2 ;;
     --rotate-passwords) ROTATE=true; shift ;;
     --skip-db-provision) SKIP_PROVISION=true; shift ;;
@@ -187,7 +193,7 @@ with tarfile.open(archive, "r:gz") as tar:
     if len(tops) != 1 or total > 2 * 1024**3:
         raise SystemExit("Paquete con varias raíces o demasiado grande.")
     top = tops.pop()
-    if not re.fullmatch(r"[a-z][a-z0-9]{1,30}-admin-\d+\.\d+\.\d+-admin-[0-9a-f]{12}", top):
+    if not re.fullmatch(r"[a-z][a-z0-9]{1,30}-admin-\d+\.\d+\.\d+(?:-admin-[0-9a-f]{12})?", top):
         raise SystemExit(f"Carpeta raíz inesperada: {top}")
     os.makedirs(destination, mode=0o700)
     try:
@@ -283,8 +289,8 @@ check_schemas() {
   elif [[ "$schema" == "$ADMIN_REQUIRED_PRINCIPAL_SCHEMA" ]]; then
     check PASS "principal: schema" "$schema (exigido $ADMIN_REQUIRED_PRINCIPAL_SCHEMA)"
     pending="$(psql_url "$(principal_migration_url)" -Atqc "SELECT to_regclass('public.platform_admin_users') IS NULL AND to_regclass('public.admin_integration_receipts') IS NOT NULL" 2>/dev/null || true)"
-    [[ "$pending" == t ]] && check PASS "principal: estructura 179" "puente presente; sin tablas del panel 178" \
-      || check FAIL "principal: estructura 179" "tablas del puente ausentes o panel 178 presente"
+    [[ "$pending" == t ]] && check PASS "principal: estructura puente" "puente presente; sin tablas del panel 178" \
+      || check FAIL "principal: estructura puente" "tablas del puente ausentes o panel 178 presente"
   else
     check FAIL "principal: schema" "$schema; el panel exige $ADMIN_REQUIRED_PRINCIPAL_SCHEMA. Actualiza primero el paquete público (update.sh)."
   fi
@@ -297,10 +303,22 @@ check_schemas() {
     check INFO "admin: schema" "base $ADMIN_DB_NAME sin credenciales o aún no provisionada"
   else
     local version="${admin%% *}" checksum="${admin#* }"
-    if [[ "$version" == 1 ]]; then check PASS "admin: schema" "1"; else check FAIL "admin: schema" "$version (se espera 1)"; fi
+    local expected="${package_schema:-$ADMIN_SCHEMA_TARGET}"
+    if [[ "$version" == "$expected" ]]; then check PASS "admin: schema" "$version";
+    elif [[ "$version" =~ ^[0-9]+$ && "$version" -lt "$expected" && ( "$COMMAND" == update || "$COMMAND" == migrate-db ) ]]; then check INFO "admin: schema" "$version; se actualizará a $expected";
+    else check FAIL "admin: schema" "$version (se espera $expected)"; fi
     if [[ -n "$package_checksum" ]]; then
       [[ "$checksum" == "$package_checksum" ]] && check PASS "admin: checksum ledger" "coincide con el paquete" \
         || check FAIL "admin: checksum ledger" "difiere del paquete: no se reescribe un ledger registrado"
+    fi
+    if [[ "$version" =~ ^[0-9]+$ && "$version" -ge 2 && -n "$PKG" ]]; then
+      local n recorded file_expected
+      for ((n=2;n<=version;n++)); do
+        recorded="$(psql_url "$(admin_owner_url)" -Atqc "SELECT checksum FROM admin_schema_migrations WHERE version=$n" 2>/dev/null || true)"
+        file_expected="$(python3 -c 'import json,sys;f=json.load(open(sys.argv[1]))["files"];print(next((v for k,v in f.items() if k.startswith("%03d_"%int(sys.argv[2])) and not k.endswith(("_preflight.sql","_verify.sql"))),""))' "$PKG/database-admin/manifest.json" "$n")"
+        [[ -n "$file_expected" && "$recorded" == "$file_expected" ]] && check PASS "admin: checksum migración $n" "coincide con el paquete" \
+          || check FAIL "admin: checksum migración $n" "no coincide con el paquete"
+      done
     fi
     if [[ -n "$package_schema" && "$package_schema" -lt "$version" ]]; then
       check FAIL "admin: compatibilidad" "el paquete (schema$package_schema) es anterior a la base (schema$version)"
@@ -500,9 +518,10 @@ migrate_db() {
   psql_url "$principal_url" -q -v integration_role="$ADMIN_DB_INTEGRATION" -v admin_role="$ADMIN_DB_RUNTIME" -v app_role="$app_role" \
     -f "$source/deployment/scripts/lib/admin-integration-privileges.sql" >/dev/null
   echo "  admin-integration-privileges.sql aplicado en $principal_db (puente limitado)"
+  # Root abre el SQL: postgres no puede atravesar el temporal0700 del paquete.
   admin_superuser_psql postgres -q -v main_database="$principal_db" -v admin_database="$ADMIN_DB_NAME" \
     -v app_role="$app_role" -v admin_role="$ADMIN_DB_RUNTIME" -v integration_role="$ADMIN_DB_INTEGRATION" \
-    -f "$source/deployment/admin/scripts/database-connect-isolation.sql" >/dev/null
+    < "$source/deployment/admin/scripts/database-connect-isolation.sql" >/dev/null
   # El migrador/dueño conserva CONNECT por ser dueño; el rol de respaldo público lo recibe explícito.
   if [[ "$(admin_superuser_psql postgres -Atqc "SELECT 1 FROM pg_roles WHERE rolname='${APP_SLUG}_backup'")" == 1 ]]; then
     admin_superuser_psql postgres -qc "GRANT CONNECT ON DATABASE \"$principal_db\" TO \"${APP_SLUG}_backup\"" >/dev/null
@@ -650,8 +669,35 @@ ensure_user() {
 
 cmd_install() {
   load_package
+  if [[ "$APPLY" == true ]]; then admin_require_root; admin_require_confirmation; fi
+  if [[ "$APPLY" == true && "$DEFER_NETWORK" != true && -t 0 ]] && ! admin_network_requested; then
+    local choice
+    read -r -p '¿Completar ahora HTTPS y acceso por VPN? [S/n]: ' choice
+    case "$choice" in n|N|no|NO) DEFER_NETWORK=true ;; *) CONFIGURE_NETWORK=true ;; esac
+  fi
   echo "Instalación inicial de $ADMIN_NAME con $(admin_json_field "$PKG/ADMIN-RELEASE.json" releaseId)"
-  [[ -z "$(admin_current_release)" ]] || admin_fail "Ya hay un release Admin activo: usa update."
+  local current; current="$(admin_current_release)"
+  if [[ -n "$current" ]]; then
+    [[ "$(basename "$current")" == "$(admin_json_field "$PKG/ADMIN-RELEASE.json" releaseId)" ]] \
+      || admin_fail "Ya hay otro release Admin activo: usa update."
+    if admin_network_requested; then
+      echo "Release ya instalado: se retoma solo el acceso privado, sin provisión ni migración."
+      cmd_configure_network; return
+    fi
+    echo "NO_CHANGE: API ya instalado. Para completar acceso privado: admin-deploy.sh configure-network --listen <IP VPN> --vpn-validated --apply --confirm $ADMIN_NAME."
+    return
+  fi
+  if [[ "$DEFER_NETWORK" == true ]] && admin_network_requested; then admin_fail "No combines --defer-network con opciones de red."; fi
+  if admin_network_requested; then
+    admin_network_options
+    [[ -n "$PUBLIC_WEB_URL" ]] || PUBLIC_WEB_URL="$(admin_env_value "$ADMIN_ENV_FILE" ADMIN_PUBLIC_WEB_URL)"
+    [[ -n "$PUBLIC_WEB_URL" ]] || admin_network_prompt PUBLIC_WEB_URL 'URL HTTPS de AlgoCredito público'
+    python3 - "$PUBLIC_WEB_URL" <<'PYWEB' || admin_fail "La URL pública debe ser HTTPS y no contener credenciales."
+import sys,urllib.parse
+u=urllib.parse.urlsplit(sys.argv[1])
+if u.scheme!='https' or not u.hostname or u.username or u.password: raise SystemExit(1)
+PYWEB
+  fi
   if [[ "$APPLY" != true ]]; then
     preflight || true
     cat <<EOF
@@ -662,7 +708,7 @@ Plan (simulación; nada cambió):
   4. migrate-db: schema Admin1, privilegios, puente y aislamiento CONNECT
   5. release en $ADMIN_RELEASES_DIR, unidad $ADMIN_UNIT, arranque y salud HTTP 200
   6. habilitar inicio automático solo si la salud pasa
-  No toca Nginx ni nftables (render-network / apply-network tras validar la VPN).
+  Acceso privado solicitado: $CONFIGURE_NETWORK. Sin red: API local y pendiente explícito.
 Repite con --apply --confirm $ADMIN_NAME.
 EOF
     return 0
@@ -679,16 +725,28 @@ EOF
   service restart || true
   if health 40; then
     service enable
-    record install PASS "$(basename "$RELEASE_DIR")"
-    echo "INSTALADO: $ADMIN_UNIT activo y sano. Siguiente: bootstrap-admin, render-network y VPN."
+    if admin_network_requested; then
+      record install API_READY "$(basename "$RELEASE_DIR")"
+      echo "API instalado. Completando certificado, Nginx y firewall privados..."
+      cmd_configure_network
+      record install PASS "$(basename "$RELEASE_DIR")"
+      echo "INSTALADO: API y acceso privado configurados. Comprueba confianza TLS y acceso desde la VPN."
+    else
+      record install NETWORK_PENDING "$(basename "$RELEASE_DIR")"
+      echo "INSTALADO: API local activo y sano. ACCESO PRIVADO PENDIENTE (no se publicó el panel)."
+      echo "Continúa con: admin-deploy.sh configure-network --listen <IP VPN> --vpn-validated --apply --confirm $ADMIN_NAME"
+    fi
   else
     service stop || true
     record install FAIL "$(basename "$RELEASE_DIR")"
-    admin_fail "El API Admin no quedó sano: servicio detenido (journalctl -u $ADMIN_UNIT). La base Admin queda en schema1."
+    admin_fail "El API Admin no quedó sano: servicio detenido (journalctl -u $ADMIN_UNIT). La base Admin conserva el schema alcanzado; verifica el respaldo antes de recuperar."
   fi
 }
 
 cmd_update() {
+  if admin_network_requested || [[ "$DEFER_NETWORK" == true || "$VPN_VALIDATED" == true || -n "$ALLOWED_CIDRS$PUBLIC_ORIGIN$PUBLIC_WEB_URL$SERVER_NAME" ]]; then
+    admin_fail "update conserva la configuración existente. Cambia redes/dominio/certificados mediante configure-network."
+  fi
   load_package
   local current id target db_before package_schema
   current="$(admin_current_release)"; [[ -n "$current" ]] || admin_fail "No hay release Admin activo: usa install."
@@ -823,6 +881,13 @@ cmd_status() {
   echo "$ADMIN_NAME"
   echo "  activo:   $(basename "$(admin_current_release)" 2>/dev/null)"
   echo "  anterior: $(basename "$(admin_previous_release)" 2>/dev/null)"
+  if [[ -f "$ADMIN_ETC_DIR/network-settings.json" ]]; then
+    echo "  acceso privado configurado: https://$(admin_json_field "$ADMIN_ETC_DIR/network-settings.json" serverName)"
+    echo "  redes autorizadas: $(admin_env_value "$ADMIN_ENV_FILE" ADMIN_ALLOWED_CIDRS)"
+    echo "  verificar desde clientes: confianza TLS, acceso VPN y denegación exterior"
+  else
+    echo "  acceso privado: sin registro del flujo integrado; usa configure-network para completarlo o registrar tu configuración manual"
+  fi
   [[ -f "$ADMIN_OPT_DIR/history.jsonl" ]] && { echo "  historial:"; tail -5 "$ADMIN_OPT_DIR/history.jsonl" | sed 's/^/    /'; }
   admin_selftest || systemctl --no-pager --lines=0 status "$ADMIN_UNIT" 2>/dev/null | sed -n '1,3p' | sed 's/^/  /' || true
 }
@@ -840,8 +905,9 @@ SQL
 cmd_backup_inner() { # cmd_backup_inner ETIQUETA -> deja BACKUP_PATH
   local label="${1:-manual}" stamp owner dir
   owner="$(admin_owner_url)"; [[ -n "$owner" ]] || admin_fail "Sin credencial del dueño Admin."
-  stamp="$(date -u +%Y%m%dT%H%M%SZ)"; dir="$ADMIN_BACKUP_DIR/$stamp-$label"
-  install -d -m 0700 "$ADMIN_BACKUP_DIR"; install -d -m 0700 "$dir"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  install -d -m 0700 "$ADMIN_BACKUP_DIR"
+  dir="$(mktemp -d "$ADMIN_BACKUP_DIR/$stamp-$label.XXXXXX")"
   local password; password="$(admin_url_part "$owner" password)"
   PGPASSWORD="$password" pg_dump -h "$(admin_url_part "$owner" host)" -p "$(admin_url_part "$owner" port)" \
     -U "$(admin_url_part "$owner" user)" -d "$ADMIN_DB_NAME" -Fc --no-owner --no-privileges -f "$dir/admin.dump"
@@ -850,10 +916,47 @@ cmd_backup_inner() { # cmd_backup_inner ETIQUETA -> deja BACKUP_PATH
   admin_superuser_psql postgres -Atqc "SELECT 1" >/dev/null 2>&1 && \
     if [[ -n "${ADMIN_SUPERUSER_URL:-}" ]]; then pg_dumpall -d "${ADMIN_SUPERUSER_URL%/}/postgres" --roles-only --no-role-passwords > "$dir/roles.sql"
     else runuser -u postgres -- pg_dumpall --roles-only --no-role-passwords > "$dir/roles.sql"; fi
-  for file in "$ADMIN_ENV_FILE" "$ADMIN_DB_ENV_FILE" "$ADMIN_SYSTEMD_DIR/$ADMIN_UNIT"; do
+  for file in "$ADMIN_ENV_FILE" "$ADMIN_DB_ENV_FILE" "$ADMIN_SYSTEMD_DIR/$ADMIN_UNIT" \
+    "$ADMIN_SYSTEMD_DIR/$ADMIN_UNIT.d/institution-evidence.conf" \
+    "$ADMIN_ETC_DIR/network-settings.json" "$ADMIN_SYSTEMD_DIR/$ADMIN_NAME-network.service"; do
     [[ -f "$file" ]] && install -m 0600 "$file" "$dir/config-$(basename "$file")"
   done
-  for file in "${ADMIN_NGINX_TARGET:-/etc/nginx/sites-available/$ADMIN_NAME.conf}" "${ADMIN_NFT_TARGET:-/etc/nftables.d/$ADMIN_NAME.nft}"; do
+  local evidence_key
+  evidence_key="$(admin_env_value "$ADMIN_ENV_FILE" INSTITUTION_EVIDENCE_KEY_FILE)"
+  if [[ -n "$evidence_key" ]]; then
+    [[ "$evidence_key" = /* && -f "$evidence_key" && ! -L "$evidence_key" ]] || admin_fail 'Respaldo incompleto: clave del canal documental ausente o insegura.'
+    install -m 0600 "$evidence_key" "$dir/institution-evidence.json"
+  fi
+  local tls_cert='' tls_key='' private_site
+  private_site="${ADMIN_NGINX_TARGET:-${APP_ROOT_PREFIX:-}/etc/nginx/sites-available/$ADMIN_NAME.conf}"
+  if [[ -f "$ADMIN_ETC_DIR/network-settings.json" ]]; then
+    tls_cert="$(admin_json_field "$ADMIN_ETC_DIR/network-settings.json" tlsCert)"
+    tls_key="$(admin_json_field "$ADMIN_ETC_DIR/network-settings.json" tlsKey)"
+  elif [[ -f "$private_site" ]]; then
+    # Compatibilidad con instalaciones manuales anteriores: solo se lee Nginx.
+    local legacy_tls
+    legacy_tls="$(python3 - "$private_site" <<'PYTLS'
+import json,re,sys
+text='\n'.join(line.split('#',1)[0] for line in open(sys.argv[1]))
+result={}
+for directive in ('ssl_certificate','ssl_certificate_key'):
+ values=re.findall(r'^\s*'+directive+r'\s+([^;]+);',text,re.M)
+ if len(set(values))!=1: raise SystemExit('No se puede respaldar TLS del vhost Admin: rutas no unívocas.')
+ path=values[0].strip().strip(chr(34)+chr(39))
+ if not path.startswith('/') or '$' in path: raise SystemExit('Ruta TLS dinámica/no absoluta: requiere revisión antes del upgrade.')
+ result[directive]=path
+print(json.dumps(result))
+PYTLS
+)" || admin_fail "Respaldo incompleto: no se pudo identificar TLS de la instalación Admin anterior."
+    tls_cert="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["ssl_certificate"])' "$legacy_tls")"
+    tls_key="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["ssl_certificate_key"])' "$legacy_tls")"
+  fi
+  if [[ -f "$ADMIN_ETC_DIR/network-settings.json" || -f "$private_site" ]]; then
+    [[ -f "$tls_cert" && -f "$tls_key" ]] || admin_fail "Respaldo incompleto: faltan archivos TLS registrados. No se actualiza."
+    install -m 0600 "$tls_cert" "$dir/tls-cert.pem"
+    install -m 0600 "$tls_key" "$dir/tls-key.pem"
+  fi
+  for file in "$private_site" "${ADMIN_NFT_TARGET:-${APP_ROOT_PREFIX:-}/etc/nftables.d/$ADMIN_NAME.nft}"; do
     [[ -f "$file" ]] && install -m 0600 "$file" "$dir/config-$(basename "$file")"
   done
   local principal_schema_now admin_now release
@@ -925,11 +1028,14 @@ PY
     -c "CREATE DATABASE \"$ADMIN_DB_NAME\" OWNER rehearsal_owner TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'" || status=1
   pg_restore "${super[@]}" -d "$ADMIN_DB_NAME" --exit-on-error --no-owner --no-privileges --role=rehearsal_owner "$FROM_DIR/admin.dump" || status=1
   if [[ "$status" == 0 ]]; then
-    local verify_sql="$SCRIPT_DIR/../../../database-admin/001_verify.sql"
-    [[ -f "$verify_sql" ]] || verify_sql="$ADMIN_SOURCE_ROOT/database/admin/001_verify.sql"
+    local restored_schema verify_name
+    restored_schema="$(psql "${super[@]}" -d "$ADMIN_DB_NAME" -XAtqc 'SELECT max(version) FROM admin_schema_migrations')"
+    case "$restored_schema" in 1) verify_name=001_verify.sql;; 2) verify_name=002_verify.sql;; *) admin_fail "Schema Admin del respaldo no admitido: $restored_schema";; esac
+    local verify_sql="$SCRIPT_DIR/../../../database-admin/$verify_name"
+    [[ -f "$verify_sql" ]] || verify_sql="$ADMIN_SOURCE_ROOT/database/admin/$verify_name"
     if psql "${super[@]}" -d "$ADMIN_DB_NAME" -Xq -v ON_ERROR_STOP=1 -f "$verify_sql" >/dev/null; then
-      echo "  PASS 001_verify.sql sobre la copia restaurada"
-    else echo "  FAIL 001_verify.sql"; status=1; fi
+      echo "  PASS $verify_name sobre la copia restaurada"
+    else echo "  FAIL $verify_name"; status=1; fi
     psql "${super[@]}" -d "$ADMIN_DB_NAME" -Atq <<'SQL' > "$WORK/restored-fingerprint.tsv"
 SET TIME ZONE 'UTC';
 SELECT format('SELECT %L||E''\t''||count(*)||E''\t''||md5(coalesce(string_agg(t::text,E''\n'' ORDER BY t::text COLLATE "C"),'''')) FROM %I t', c.relname, c.relname)
@@ -964,6 +1070,29 @@ PYPAIR
   rm -rf -- "$cluster"
   [[ "$status" == 0 ]] && echo "RESTAURACIÓN ENSAYADA: PASS" || admin_fail "RESTAURACIÓN ENSAYADA: FAIL"
 }
+
+cmd_recover_mfa() (
+  [[ -n "$EMAIL" ]] || admin_fail "Indica --email del administrador."
+  admin_require_root
+  if [[ "$APPLY" != true ]]; then
+    echo "Simulación: reemplazar TOTP y revocar sesiones de $EMAIL; exige contraseña actual y código nuevo."
+    return 0
+  fi
+  admin_require_confirmation
+  [[ -t 0 && -t 2 ]] || admin_fail "Usa una terminal interactiva sin redirigir ni grabar la salida."
+  local current tty_state
+  current="$(admin_current_release)"; [[ -n "$current" ]] || admin_fail "Instala primero el panel."
+  tty_state="$(stty -g)"
+  trap 'stty "$tty_state" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  echo "Recuperación LOCAL auditada. No copies ni grabes el nuevo factor. Entrada oculta."
+  stty -echo
+  local runas=(); admin_selftest || runas=(runuser -u "$ADMIN_USER" --)
+  cd "$current/backend"
+  ${runas[@]+"${runas[@]}"} env DOTENV_CONFIG_PATH="$ADMIN_ENV_FILE" NODE_ENV=production \
+    node dist/admin/cli.js recover-mfa --email "$EMAIL" --confirm-email "$EMAIL"
+)
 
 cmd_bootstrap() {
   [[ -n "$EMAIL" && -n "$FULL_NAME" ]] || admin_fail "Indica --email y --name del primer superadministrador."
@@ -1000,14 +1129,14 @@ cmd_render_network() {
 cmd_check_network() {
   [[ -n "$NET_DIR" && -f "$NET_DIR/nginx-admin.conf" && -f "$NET_DIR/nftables-admin.nft" ]] || admin_fail "Indica --dir con los archivos generados."
   echo "Validación de la red privada ($NET_DIR)"
-  local public_site="${ADMIN_PUBLIC_NGINX_SITE:-/etc/nginx/sites-available/$APP_NGINX_SITE}"
+  local public_site="${ADMIN_PUBLIC_NGINX_SITE:-${APP_ROOT_PREFIX:-}/etc/nginx/sites-available/$APP_NGINX_SITE}"
   python3 "$SCRIPT_DIR/check-admin-network.py" --dir "$NET_DIR" --api-port "$ADMIN_API_PORT" --public-site "$public_site" \
     && check PASS "contratos vhost/tabla" "ver detalle arriba" || check FAIL "contratos vhost/tabla" "ver detalle arriba"
   if command -v nft >/dev/null 2>&1; then
     nft -c -f "$NET_DIR/nftables-admin.nft" && check PASS "nft -c" "sintaxis y semántica aceptadas por el kernel" || check FAIL "nft -c" "rechazada"
   else check WARN "nft -c" "nft no disponible aquí: validar en el servidor"; fi
   if command -v nginx >/dev/null 2>&1 && [[ -r "${ADMIN_NGINX_MAIN_CONF:-/etc/nginx/nginx.conf}" ]]; then
-    bash "$ADMIN_SOURCE_ROOT/deployment/scripts/platform/validate-nginx-site.sh" "$NET_DIR/nginx-admin.conf" "$ADMIN_NAME.conf" >/dev/null 2>&1 \
+    bash "$ADMIN_SOURCE_ROOT/deployment/scripts/platform/validate-nginx-site.sh" "$NET_DIR/nginx-admin.conf" "$ADMIN_NAME.conf" \
       && check PASS "nginx -t" "vhost aceptado junto a la configuración activa" || check FAIL "nginx -t" "rechazado"
   else check WARN "nginx -t" "Nginx no disponible aquí: validar en el servidor"; fi
   echo "Resultado: $CHECK_FAILS FAIL, $CHECK_WARNS WARN"
@@ -1015,9 +1144,11 @@ cmd_check_network() {
 }
 
 network_env() {
-  ADMIN_NGINX_TARGET="${ADMIN_NGINX_TARGET:-/etc/nginx/sites-available/$ADMIN_NAME.conf}" \
-  ADMIN_NGINX_LINK="${ADMIN_NGINX_LINK:-/etc/nginx/sites-enabled/$ADMIN_NAME.conf}" \
-  ADMIN_NFT_TARGET="${ADMIN_NFT_TARGET:-/etc/nftables.d/$ADMIN_NAME.nft}" \
+  ADMIN_NGINX_TARGET="${ADMIN_NGINX_TARGET:-${APP_ROOT_PREFIX:-}/etc/nginx/sites-available/$ADMIN_NAME.conf}" \
+  ADMIN_NGINX_LINK="${ADMIN_NGINX_LINK:-${APP_ROOT_PREFIX:-}/etc/nginx/sites-enabled/$ADMIN_NAME.conf}" \
+  ADMIN_NFT_TARGET="${ADMIN_NFT_TARGET:-${APP_ROOT_PREFIX:-}/etc/nftables.d/$ADMIN_NAME.nft}" \
+  ADMIN_NETWORK_UNIT="${ADMIN_NETWORK_UNIT:-$ADMIN_NAME-network.service}" \
+  ADMIN_NETWORK_UNIT_FILE="${ADMIN_NETWORK_UNIT_FILE:-$ADMIN_SYSTEMD_DIR/$ADMIN_NAME-network.service}" \
   ADMIN_NETWORK_BACKUP_ROOT="$ADMIN_BACKUP_DIR" "$@"
 }
 
@@ -1037,6 +1168,8 @@ cmd_revert_network() {
   network_env bash "$SCRIPT_DIR/apply-admin-network.sh" --revert "$FROM_DIR"
 }
 
+source "$SCRIPT_DIR/lib/admin-network-install.sh"
+
 case "$COMMAND" in
   verify-package) load_package ;;
   preflight) preflight ;;
@@ -1045,6 +1178,7 @@ case "$COMMAND" in
   provision-db) provision_db ;;
   migrate-db) [[ -n "$PACKAGE" ]] && load_package; migrate_db ;;
   install) cmd_install ;;
+  configure-network) cmd_configure_network ;;
   update) cmd_update ;;
   rollback) cmd_rollback ;;
   verify) cmd_verify ;;
@@ -1052,6 +1186,7 @@ case "$COMMAND" in
   backup) cmd_backup ;;
   restore-rehearsal) cmd_restore_rehearsal ;;
   bootstrap-admin) cmd_bootstrap ;;
+  recover-admin-mfa) cmd_recover_mfa ;;
   render-network) cmd_render_network ;;
   check-network) cmd_check_network ;;
   apply-network) cmd_apply_network ;;

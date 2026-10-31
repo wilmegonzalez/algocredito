@@ -1,5 +1,68 @@
 # Invariantes — no romper
 
+## Elegibilidad de ahorro (180)
+
+Captar ahorro exige dos llaves distintas: base jurídica (declaración OWNER174 o firma161) y
+decisión de plataforma de AlgoCrédito Admin en `account_platform_eligibility_decisions`.
+La empresa solicita; nunca se concede, suspende ni revoca a sí misma. Solo el contrato definer
+`platform_admin_savings_eligibility_decision_180`, desde el puente y con actor/roles Admin,
+solicitante ≠ aprobador ≠ ejecutor y secuencia esperada exacta, escribe decisiones; el runtime
+público solo las lee y no ejecuta funciones de plataforma. Decisiones append-only también para
+el dueño; `LEGACY_TRANSITION` solo la escribe la migración180. Una concesión se liga a la
+declaración vigente exacta: renovarla exige otra revisión. Suspender, revocar o vencer bloquean
+operaciones nuevas en la misma admisión SQL y conservan saldos, historia y devoluciones; nunca
+modifican movimientos, asientos ni acreedores. La prohibición firmada sigue prevaleciendo.
+[Contrato](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+## Autoridad de plataforma y recuperación de cuentas
+
+Aprobar, rechazar o revocar una institución como plataforma solo ocurre por el contrato179 del
+puente Admin; el runtime público no tiene privilegio sobre `reviewed_by_platform`,
+`review_reason` ni `ended_by_platform`, y la API interna HMAC no decide ni sirve evidencia.
+Una cuenta de empresa nunca equivale a un administrador de plataforma. La identidad de acceso
+es global: ninguna empresa cambia correo, usuario o contraseña de quien pertenece (activo o no)
+a otra. Un cambio de correo invalida los enlaces de recuperación vivos y abre un enfriamiento de
+soporte. Una operación crítica de Admin exige aprobación vigente, aprobadores activos y una
+autoridad no concedida por otro participante; nadie la usa sobre su propia cuenta. Soporte nunca
+conoce tokens, contraseñas ni secretos de factor; no hay suplantación ni bypass permanente.
+[Informe](ADMIN_SECURITY_AUTHORITY_AUDIT.md).
+
+## Evidencia institucional privada
+
+Admin no lee el directorio documental ni recibe sus grupos o montajes. Solo el proceso
+público custodio resuelve rutas registradas, con alcance firmado, nonce durable y
+snapshot tenant/vínculo/documento/versión vigentes. Ningún hash sustituye examen jurídico.
+La constancia es append-only y pertenece a actor/sesión y conjunto exactos; verificación
+fallida invalida constancias anteriores aun si se restauran bytes y exige nuevas descargas.
+Aprobar exige autoridad y reauth actuales, independencia, integridad, constancia vigente,
+auditoría e intención/recibo, y ejecuta solo las guardas176/177/179. No hay permisos
+financieros adicionales, activación de Ahorro, ni equivalencia a licencia regulatoria.
+Canal, credencial o protocolo inválidos bloquean; no existe flag de bypass.
+[Contrato](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md).
+
+## Recuperación pública de contraseña
+
+Solo el hash SHA-256 del token se guarda; el token viaja en el fragmento del enlace y en el
+cuerpo JSON, nunca en URL de servidor, registros, auditoría ni respuestas. Un uso, vigencia breve,
+el último enlace reemplaza a los anteriores y el consumo es `FOR UPDATE`. La solicitud responde
+igual exista o no la cuenta y emite/envía después del COMMIT; topes por cuenta e IP no cambian la
+respuesta. El enlace usa el origen configurado (`WEB_URL`), nunca `Host`. Completar incrementa
+`auth_version` (todas las sesiones) y no toca MFA, passkeys, estado de cuenta ni membresías.
+Sin entrega de plataforma configurada no se emiten ni consumen enlaces. Un fallo SMTP nunca se
+registra como enviado; solo se reintenta antes de que el servidor pudiera aceptar el mensaje.
+Las rutas son públicas en el interceptor: sin credenciales, DPoP ni redirección al acceso.
+[Contrato](../backend/docs/PASSWORD_RECOVERY.md).
+
+## Passkeys del panel administrativo
+
+Las credenciales del panel viven en Admin; una llave pública/de empresa no autentica
+administradores. RP y origen configurados, firma, verificación del dispositivo,
+challenge ligado y de un solo uso, estado/versión/corte de sesión se verifican en
+backend. Primera inscripción exige contraseña+TOTP reciente; no hay alta anónima ni
+recuperación por omisión. Gestionar una llave es una operación propia, con CSRF e
+identidad reciente; revocarla invalida todas las sesiones del administrador y conserva
+el historial. La alternativa contraseña+TOTP sigue vigente. [Contrato](ADMIN_PANEL.md).
+
 ## Validación y PATCH
 
 Una actualización de biblioteca no autoriza cambiar contratos financieros. En un PATCH,
@@ -26,6 +89,11 @@ refinamientos y coerciones deben conservar equivalencia antes de certificar el c
   limpio. El override dirty solo pertenece a selftest, no a producción.
 
 ## Panel privado de plataforma (principal179 / Admin1)
+
+- El upgrade Admin no cambia automáticamente dominio, redes permitidas, certificados ni
+  credenciales. La instalación/configuración privada es explícita, se valida y respalda;
+  si no está lista, el API queda en loopback y el pendiente se informa. No se sustituye
+  la verificación de VPN/TLS real por un resultado local ni se publican accesos provisionales.
 
 - El API del panel escucha solo en loopback; en despliegue privado exige `ADMIN_ALLOWED_CIDRS` válida, HTTPS y
   cookie `__Host-` Secure. Nunca lee `X-Forwarded-For`; `X-Real-IP` solo desde `ADMIN_TRUSTED_PROXY` local.
@@ -877,6 +945,24 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   fallos históricos. Validación local no sustituye servicios Debian reales.
 
 ## Migraciones
+
+- Regla permanente del propietario (2026-10-31): todo baseline o upgrade creado
+  y probado satisfactoriamente en desarrollo local queda **INMUTABLE**, aun sin
+  publicación, commit o despliegue. Abarca SQL, preflight, verify, artefactos,
+  manifiestos, checksums y todos los componentes de esa versión; principal y
+  Admin conservan historiales independientes. La protección anterior de una
+  versión lista para aplicar sigue vigente.
+- Cualquier corrección posterior usa el siguiente upgrade secuencial de la base
+  afectada. No reescribir historia, recalcular huellas para encubrir cambios,
+  rebaselinear retroactivamente ni reiniciar registros. Los manifiestos y
+  catálogos acumulativos pueden incorporar la versión siguiente, sin cambiar
+  entradas ni huellas ya probadas; un manifiesto emitido de release no se edita.
+- Antes de editar, comprobar evidencia local y estado compartido; sin evidencia
+  suficiente no dar por editable una versión existente. Aplicar el
+  [control obligatorio](DATABASE_HISTORY_IMMUTABILITY.md), incluyendo instalación
+  limpia, actualización, integridad e idempotencia en PostgreSQL desechable.
+- Los agentes trabajan exclusivamente en local: no ejecutan migraciones ni
+  realizan cambios en producción.
 
 - Nunca editar migration publicada. Crear siguiente migration.
 - Una versión de schema (`algocredito_upgrade_NNN_*.sql`, su preflight y su

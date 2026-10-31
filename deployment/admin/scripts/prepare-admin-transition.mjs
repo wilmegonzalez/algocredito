@@ -12,7 +12,7 @@ const sourceUrl=new URL(process.env.ADMIN_TRANSITION_SOURCE_URL),targetUrl=new U
 if(sourceUrl.pathname===targetUrl.pathname||!/^\/algocredito_admin(?:_|$)/.test(targetUrl.pathname))throw Error('Destino administrativo dedicado y distinto del origen obligatorio.');
 fs.mkdirSync(out,{recursive:true,mode:0o700});if((fs.statSync(out).mode&0o077)!==0)throw Error('El directorio de transición debe ser0700.');
 const src=new Client({connectionString:sourceUrl.href}),dst=new Client({connectionString:targetUrl.href});await src.connect();await dst.connect();
-async function manifest(client){const result={};for(const t of tables)result[t]=(await client.query(`SELECT count(*)::int AS count,md5(coalesce(string_agg(to_jsonb(t)::text,E'\n' ORDER BY to_jsonb(t)::text COLLATE "C"),'')) AS hash FROM ${qi(t)} t`)).rows[0];return result;}
+async function manifest(client){const result={};for(const t of tables)result[t]=(await client.query(`SELECT count(*)::int AS count,md5(coalesce(string_agg((to_jsonb(t)-'strong_auth_method')::text,E'\n' ORDER BY (to_jsonb(t)-'strong_auth_method')::text COLLATE "C"),'')) AS hash FROM ${qi(t)} t`)).rows[0];return result;}
 try{
  // Huellas independientes de las zonas horarias configuradas en cada base/rol.
  await src.query("SET TIME ZONE 'UTC'");await dst.query("SET TIME ZONE 'UTC'");
@@ -20,7 +20,7 @@ try{
  const before=(await src.query('SELECT max(version)::int AS v FROM schema_migrations')).rows[0].v;if(before!==178)throw Error('La transición preparada es178→179; no adoptar ni reescribir otro ledger.');
  if(execute)await src.query('LOCK TABLE '+tables.map(qi).join(',')+' IN ACCESS EXCLUSIVE MODE');
  await dst.query('BEGIN');
- if((await dst.query('SELECT max(version)::int AS v FROM admin_schema_migrations')).rows[0].v!==1)throw Error('Instala y verifica primero el ledger administrativo1.');
+ if(![1,2,3].includes((await dst.query('SELECT max(version)::int AS v FROM admin_schema_migrations')).rows[0].v))throw Error('Instala y verifica primero el ledger administrativo admitido.');
  if(execute)await dst.query('LOCK TABLE '+tables.map(qi).join(',')+' IN ACCESS EXCLUSIVE MODE');
  const sourceManifest=await manifest(src),targetManifest=await manifest(dst);
  const payload={};for(const t of tables)payload[t]=(await src.query(`SELECT to_jsonb(t)::text AS value FROM ${qi(t)} t ORDER BY to_jsonb(t)::text COLLATE "C"`)).rows.map(r=>r.value);

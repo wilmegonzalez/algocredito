@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {grantPlatformEligibility} from './helpers/platform-eligibility.js';
 import test from 'node:test';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -39,7 +40,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
  const {purgeTenant}=await import('./helpers/purge-tenant.js');
  const {default:bcrypt}=await import('bcryptjs');
  const service=await import('../src/modules/accounts/account-enablement.service.js');
- const platform=await import('../src/modules/internal-platform/internal-platform.service.js');
+ const {readStoredFile}=await import('../src/shared/secure-file-storage.js');
  const gates=await import('../src/modules/accounts/account-gates.js');
  const {ENABLEMENT_TERMS_VERSION,INSTITUTION_LINK_TERMS_VERSION}=await import('../src/modules/accounts/account-enablement.rules.js');
  const fixtures:Array<Awaited<ReturnType<typeof seedCashTenant>>>=[];const extraActors:string[]=[];
@@ -69,10 +70,30 @@ test('PostgreSQL176: institución operadora representada, revisión independient
  const overview=(target=f)=>call(target,()=>service.enablementOverview(req(target)));
  const upload=(target:typeof f,kind:string)=>call(target,()=>service.uploadEnablementDocument(req(target,Buffer.from('%PDF-1.4\n%%EOF'),{},target.ownerId,{'X-Document-Kind':kind,'X-Document-Reference':`Synthetic ${kind}`,'X-Upload-Key':randomUUID(),'X-File-Name':'doc.pdf','Content-Type':'application/pdf'})));
  const linkBody=(documentIds:string[],extra:Record<string,unknown>={})=>({legalName:'Cooperativa Sintética 176',taxId:institutionRnc,representativeRole:'Presidente del consejo',documentIds,ownerConfirmed:true,termsVersion:INSTITUTION_LINK_TERMS_VERSION,idempotencyKey:randomUUID(),password,...extra});
- const decide=(tenantId:string,linkId:string,decision:'APPROVE'|'REJECT'|'REVOKE',expectedVersion:number,actorId:string=randomUUID())=>platform.decideInstitutionLink({
-  tenantId,linkId,reason:'Revisión sintética de representación',requestId:randomUUID(),ipAddress:null,userAgent:null,
-  principal:{clientId:'platform-176-test',keyId:'test-key',correlationId:randomUUID(),actorId,idempotencyKey:randomUUID(),bodyHash:randomUUID()},
-  data:{decision,expectedVersion,reason:'Revisión sintética de representación'}} as never);
+ // Auditoría 2026-10-31: la decisión de plataforma ya no existe en la API interna del proceso
+ // público. Se reproduce el camino de AlgoCrédito Admin: el custodio comprueba la integridad del
+ // respaldo y el puente invoca el contrato definer179 con la identidad y roles administrativos.
+ const decide=async(tenantId:string,linkId:string,decision:'APPROVE'|'REJECT'|'REVOKE',expectedVersion:number,actorId:string=randomUUID())=>{
+  await admin.query('BEGIN');
+  try{
+   await admin.query("SELECT set_config('app.tenant_id',$1,true),set_config('app.admin_actor_id',$2,true),set_config('app.admin_actor_roles','[\"SECURITY_ADMIN\"]',true)",[tenantId,actorId]);
+   if(decision==='APPROVE'){
+    const documents=(await admin.query(`SELECT d.sha256,f.storage_key FROM account_institution_links l
+      JOIN account_enablement_documents d ON d.tenant_id=l.tenant_id AND d.id=ANY(l.document_ids)
+      JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id AND f.sha256=d.sha256
+      WHERE l.tenant_id=$1 AND l.id=$2`,[tenantId,linkId])).rows;
+    for(const file of documents){
+     const bytes=await readStoredFile(file.storage_key).catch(()=>Buffer.alloc(0));
+     if(createHash('sha256').update(bytes).digest('hex')!==file.sha256)throw Object.assign(new Error('DOCUMENT_INTEGRITY_FAILED'),{code:'DOCUMENT_INTEGRITY_FAILED'});
+    }
+   }
+   await admin.query('SELECT platform_admin_institution_decision_179($1,$2,$3,$4,$5,$6)',[tenantId,linkId,decision,expectedVersion,actorId,'Revisión sintética de representación']);
+   await admin.query('COMMIT');return {status:200};
+  }catch(error){
+   await admin.query('ROLLBACK');const message=(error as Error).message;
+   throw Object.assign(new Error(message),{code:message});
+  }
+ };
  const classAuthorized=(target=f)=>call(target,()=>withTenant(target.tenantId,c=>gates.classAuthorized(c,target.tenantId,'DEPOSIT_TAKING')));
  const declaration=(v:Awaited<ReturnType<typeof overview>>,documentIds:string[],extra:Record<string,unknown>={})=>({identityFingerprint:v.identityFingerprint,action:'ENABLED',expectedVersion:v.types.find(x=>x.code==='SAVINGS_DEMAND')!.version,institutionKind:'COOPERATIVE',country:'DO',legalReference:'Resolución sintética 176',authority:'Autoridad sintética',fiscalMode:'NON_REMUNERATED',validFrom:v.institution.today,validUntil:null,documentIds,termsVersion:ENABLEMENT_TERMS_VERSION,accepted:true,identityConfirmed:true,reason:'Declaración sintética 176',idempotencyKey:randomUUID(),password,...extra});
 
@@ -107,8 +128,12 @@ test('PostgreSQL176: institución operadora representada, revisión independient
  });
  await t.test('el RNC tecleado no basta: un miembro de la empresa no puede aprobar ni vía SQL',async()=>{
   for(const actor of [f.ownerId,approver])await assert.rejects(decide(f.tenantId,firstLink.id,'APPROVE',1,actor),{code:'ACCOUNT_INSTITUTION_SELF_REVIEW'});
-  await assert.rejects(withTenant(f.tenantId,c=>c.query(`UPDATE account_institution_links SET status='APPROVED',reviewed_by_platform=$2,review_reason='self',version=version+1 WHERE id=$1`,[firstLink.id,f.ownerId])),{message:/ACCOUNT_INSTITUTION_SELF_REVIEW/});
-  await assert.rejects(withTenant(f.tenantId,c=>c.query(`UPDATE account_institution_links SET tax_id=$2,version=version+1 WHERE id=$1`,[firstLink.id,syntheticRnc(2176)])),{message:/ACCOUNT_INSTITUTION_LINK_IMMUTABLE/});
+  // El runtime público ni siquiera tiene privilegio sobre las columnas de revisión de plataforma ni de identidad.
+  await assert.rejects(withTenant(f.tenantId,c=>c.query(`UPDATE account_institution_links SET status='APPROVED',reviewed_by_platform=$2,review_reason='self',version=version+1 WHERE id=$1`,[firstLink.id,randomUUID()])),{message:/permission denied for table account_institution_links/});
+  await assert.rejects(withTenant(f.tenantId,c=>c.query(`UPDATE account_institution_links SET tax_id=$2,version=version+1 WHERE id=$1`,[firstLink.id,syntheticRnc(2176)])),{message:/permission denied for table account_institution_links/});
+  // Y la guarda de la base sigue rechazando a un miembro aunque escriba con más privilegios.
+  await assert.rejects(adminQ(f.tenantId,`UPDATE account_institution_links SET status='APPROVED',reviewed_by_platform=$2,review_reason='self',version=version+1 WHERE id=$1`,[firstLink.id,f.ownerId]),{message:/ACCOUNT_INSTITUTION_SELF_REVIEW/});
+  await assert.rejects(adminQ(f.tenantId,`UPDATE account_institution_links SET tax_id=$2,version=version+1 WHERE id=$1`,[firstLink.id,syntheticRnc(2176)]),{message:/ACCOUNT_INSTITUTION_LINK_IMMUTABLE/});
   await assert.rejects(withTenant(f.tenantId,c=>c.query('DELETE FROM account_institution_links WHERE id=$1',[firstLink.id])));
   await assert.rejects(decide(f.tenantId,firstLink.id,'APPROVE',7),{code:'ACCOUNT_INSTITUTION_LINK_STALE'});
  });
@@ -173,6 +198,9 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   await withTenant(f.tenantId,c=>c.query(`INSERT INTO account_type_declarations(tenant_id,product_type,version,action,institution_kind,country,legal_name,tax_id,legal_reference,authority,fiscal_mode,valid_from,valid_until,document_ids,terms_version,accepted,identity_confirmed,reason,actor_id,idempotency_key,fingerprint)
    SELECT $1,'SAVINGS_DEMAND',$2,'ENABLED','COOPERATIVE','DO',e.legal_name,e.tax_id,'Resolución sintética','Autoridad sintética','NON_REMUNERATED',$3::date,NULL,$4::uuid[],$5,true,true,'Guarda SQL',$6,$7,$8 FROM account_effective_institution_176($1) e`,
    [f.tenantId,version+1,v.institution.today,[legalDoc],ENABLEMENT_TERMS_VERSION,f.ownerId,randomUUID(),randomUUID().replace(/-/g,'').repeat(2)]));
+  assert.equal(await classAuthorized(),false,'180: la declaración solicita; AlgoCrédito Admin decide');
+  assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')!.state,'PLATFORM_REVIEW_PENDING');
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(),true);
   assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')!.state,'DECLARED_ENABLED');
   const accounts=await import('../src/modules/accounts/accounts.service.js');
@@ -245,6 +273,8 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   const previousTerms=(await adminQ(f.tenantId,'SELECT terms_snapshot,pdf_sha256 FROM loan_contracts WHERE id=$1',[contract.body.id])).rows[0];assert.deepEqual(previousTerms,historicalContract);
   await call(f,()=>fiscal.publishTaxProfile(req(f,{effectiveFrom:today,economicActivity:'Intermediación sintética',sector:'FINANCIAL_NON_BANK',taxRegime:'ORDINARY',fiscalIssuerMode:'NONE',itbisRegistered:false,fiscalYearEndMonth:12,changeReason:'Actualización del nombre de la misma entidad'})));
   const renewedFiscal=await overview();await call(f,()=>service.saveEnablement(req(f,declaration(renewedFiscal,[legalDoc]),{productType:'SAVINGS_DEMAND'})));
+  assert.equal(await classAuthorized(),false,'180: la renovación necesita otra revisión de Admin');
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(),true);
   const loanAfter=await seedAccountsUiLoan(f.tenantId,f.ownerId,seed.clientId,'NEXT_MONTH',{disburse:false});
   const newSnapshot=(await adminQ(f.tenantId,'SELECT operator_identity_snapshot FROM loans WHERE id=$1',[loanAfter.loanId])).rows[0].operator_identity_snapshot;
@@ -260,6 +290,8 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   const legal=(await upload(other.f,'LEGAL_BASIS')).id;
   const saved=await call(other.f,()=>service.saveEnablement(req(other.f,declaration(v,[legal],{institutionKind:'SUPERVISED_DEPOSIT'}),{productType:'SAVINGS_DEMAND'})));
   assert.equal((await adminQ(other.f.tenantId,'SELECT institution_source FROM account_type_declarations WHERE id=$1',[saved.id])).rows[0].institution_source,'DIRECT');
+  assert.equal(await classAuthorized(other.f),false);
+  await grantPlatformEligibility(other.f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(other.f),true);
  });
  await t.test('177: nombre directo documentado y versionado, sin cambiar suscripción ni acreedores anteriores',async()=>{

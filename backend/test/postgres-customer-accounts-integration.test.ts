@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import test from 'node:test';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -131,6 +132,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       sequence: 1, previousAuthorizationId: null, action: 'GRANTED' });
     await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'ON_PREMISES_IMPORT', importedBy: 'operator:test-2h', url: process.env.DATABASE_URL });
+    await grantPlatformEligibility(f.tenantId);
   }
   async function member(f: Fixture, label: string, membershipRole: 'ADMIN' | 'CUSTOM' = 'ADMIN') {
     const id = randomUUID();

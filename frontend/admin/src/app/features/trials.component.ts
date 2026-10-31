@@ -1,3 +1,4 @@
+import { FriendlyPipe } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -15,11 +16,11 @@ import type { TenantRow } from './tenants.component';
  */
 @Component({
   selector: 'adm-trials',
-  imports: [FormsModule, RouterLink, PagerComponent],
+  imports: [FriendlyPipe, FormsModule, RouterLink, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="page-header"><div><h1>Trials</h1><p>Pruebas locales de AlgoCrédito. Los planes pagados, precios y cobros pertenecen exclusivamente a AlgoBack.</p></div></header>
-    <form class="filters" (submit)="search($event)">
+    <header class="page-header"><div><h1>Períodos de prueba</h1><p>Pruebas locales de AlgoCrédito. Los planes pagados, precios y cobros pertenecen exclusivamente a AlgoBack.</p></div></header>
+    <form class="filters filters--two" (submit)="search($event)">
       <label class="field">Prueba <select name="trial" [(ngModel)]="trial"><option value="ACTIVE">Activas</option><option value="EXPIRED">Vencidas</option><option value="">Todas</option></select></label>
       <label class="field">Buscar <input name="search" [(ngModel)]="query"></label>
       <button type="submit" class="btn btn-primary">Filtrar</button>
@@ -29,7 +30,7 @@ import type { TenantRow } from './tenants.component';
       @for (t of rows(); track t.tenantId) {
         <tr><td><a [routerLink]="['/empresas', t.tenantId]">{{ t.name }}</a></td>
           <td>{{ t.trial ? (t.trial.active ? 'Activa · ' + t.trial.daysRemaining + ' días · vence ' + fmt(t.trial.endsAt) : 'Vencida ' + fmt(t.trial.endsAt)) : 'Sin prueba' }}</td>
-          <td>{{ t.subscription?.status ?? 'NONE' }} · {{ t.subscription?.billingAuthority ?? '—' }}</td>
+          <td>{{ (t.subscription?.status ?? 'NONE') | friendly }} · {{ t.subscription?.billingAuthority | friendly }}</td>
           <td class="actions">@if (canRequest) {
             <button type="button" class="btn btn-sm" (click)="extend(t, extendDialog)" [disabled]="!t.trial?.active">Extender</button>
             <button type="button" class="btn btn-sm" (click)="grant(t)" [disabled]="!!t.trial?.active">Nueva prueba 14 días</button> }</td></tr>

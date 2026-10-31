@@ -1,3 +1,4 @@
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -112,10 +113,12 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
       sequence: state.sequence + 1, previousAuthorizationId: state.last, ...overrides });
     return { envelope: signEnvelope(document, signer), document, advance: () => chain.set(key, { sequence: Number(document.sequence), last: String(document.authorizationId) }) };
   }
-  async function importSigned(f: Fixture, item: ReturnType<typeof signed>) {
+  async function importSigned(f: Fixture, item: ReturnType<typeof signed>, options: { platformGrant?: boolean } = {}) {
     const id = await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(item.envelope),
       via: 'ON_PREMISES_IMPORT', importedBy: 'operator:test', url: process.env.DATABASE_URL });
     item.advance();
+    // 180: la firma es la base jurídica; la elegibilidad la decide AlgoCrédito Admin.
+    if (options.platformGrant !== false) await grantPlatformEligibility(f.tenantId);
     return id;
   }
   const authorized = (f: Fixture) => withTenant(f.tenantId, c => gates.classAuthorized(c, f.tenantId, 'DEPOSIT_TAKING'));
@@ -139,7 +142,10 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
   await t.test('firma válida habilita; una fila escrita sin pasar por la verificación no', async () => {
     const f = await fixture('firma');
     const item = signed(f);
-    const first = await importSigned(f, item);
+    const first = await importSigned(f, item, { platformGrant: false });
+    assert.equal(await authorized(f), false, '180: sin la decisión de AlgoCrédito Admin la firma no habilita');
+    assert.equal(await dbAuthorized(f), false);
+    await grantPlatformEligibility(f.tenantId);
     assert.equal(await authorized(f), true);
     // Reintento del mismo documento: idempotente, mismo identificador.
     const again = await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(item.envelope),

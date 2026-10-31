@@ -37,7 +37,15 @@ const INITIAL_SESSION_PATHS = [
   '/auth/mfa/preauth/setup',
   '/auth/mfa/preauth/verify'
 ];
-const PUBLIC_PATHS = ['/platform/config', '/plans'];
+/*
+ * Sin sesión, credenciales ni DPoP. La recuperación de contraseña la usa quien
+ * no puede iniciar sesión: tratarla como ruta protegida no enviaba la petición
+ * (ACCESS_TOKEN_MISSING) y devolvía al usuario a la pantalla de acceso.
+ */
+const PUBLIC_PATHS = [
+  '/platform/config', '/plans',
+  '/auth/password-recovery', '/auth/password-recovery/verify', '/auth/password-recovery/complete'
+];
 /** Confirmaciones de identidad que pueden rechazar una credencial con 401. */
 const REJECTED_CREDENTIAL_CODES: Record<string, readonly string[]> = {
   '/auth/passkeys/reauthenticate': ['PASSKEY_STRONG_AUTH_REQUIRED', 'REAUTHENTICATION_FAILED'],

@@ -159,7 +159,7 @@ deploy install --package "$PKG_A" --apply --confirm algocredito-admin --public-o
 grep -q 'INSTALADO' "$WORK/install.log" && [[ -f "$WORK/enabled" ]] || fail "install no terminó sano/habilitado"
 [[ "$(stat -f '%Lp' "$ENVF" 2>/dev/null || stat -c '%a' "$ENVF")" == 640 && "$(stat -f '%Lp' "$PREFIX/etc/algocredito-admin/admin-db.env" 2>/dev/null || stat -c '%a' "$PREFIX/etc/algocredito-admin/admin-db.env")" == 600 ]] || fail "permisos de entornos"
 ! grep -qE '^(JWT_SECRET|DATABASE_URL|MFA_ENCRYPTION_KEY|REFRESH_TOKEN_PEPPER|INTERNAL_PLATFORM_[A-Z_]*)=' "$ENVF" || fail "secretos públicos en el entorno Admin"
-pass "install: roles/base Admin, schema1, privilegios, aislamiento, release, unidad, salud 200 y habilitado"
+pass "install: roles/base Admin, schema2, privilegios, aislamiento, release, unidad, salud 200 y habilitado"
 super postgres -Atc "SELECT rolname||':'||rolsuper||rolbypassrls||rolcreatedb||rolcreaterole||rolinherit FROM pg_roles WHERE rolname LIKE 'algocredito_admin%' ORDER BY 1" > "$WORK/roles.txt"
 grep -q 'algocredito_admin_runtime:falsefalsefalsefalsefalse' "$WORK/roles.txt" && grep -q 'algocredito_admin_integration:falsefalsefalsefalsefalse' "$WORK/roles.txt" \
   && grep -q 'algocredito_admin_owner:falsefalsefalsefalsefalse' "$WORK/roles.txt" || { cat "$WORK/roles.txt"; fail "atributos de roles"; }
@@ -267,6 +267,48 @@ PY
 }
 mkdir -p "$WORK/b" "$WORK/c"
 PKG_B="$(reseal "$PKG_A" "$WORK/b" frontend)"; PKG_C="$(reseal "$PKG_A" "$WORK/c" backend)"
+# Configuración de red previa: el upgrade no debe reemitir TLS ni tocar estas rutas.
+mkdir -p "$PREFIX/etc/algocredito-admin/tls" "$PREFIX/etc/nginx/sites-available" "$PREFIX/etc/nftables.d"
+printf 'synthetic certificate retained\n' > "$PREFIX/etc/algocredito-admin/tls/server.crt"
+printf 'synthetic private key retained\n' > "$PREFIX/etc/algocredito-admin/tls/server.key"
+chmod 600 "$PREFIX/etc/algocredito-admin/tls/server.key"
+python3 - "$PREFIX/etc/algocredito-admin" <<'PYNETSETTINGS'
+import json,pathlib,sys
+root=pathlib.Path(sys.argv[1]);(root/'network-settings.json').write_text(json.dumps({'listen':['10.32.200.1'],'serverName':'admin.algocredito.internal','tlsCert':str(root/'tls/server.crt'),'tlsKey':str(root/'tls/server.key')}))
+PYNETSETTINGS
+printf 'synthetic private vhost retained\n' > "$PREFIX/etc/nginx/sites-available/algocredito-admin.conf"
+printf 'synthetic nftables retained\n' > "$PREFIX/etc/nftables.d/algocredito-admin.nft"
+printf 'synthetic network service retained\n' > "$PREFIX/etc/systemd/system/algocredito-admin-network.service"
+# Optional channel configuration survives release changes and is included in private backups.
+node -e 'const c=require("node:crypto");process.stdout.write(JSON.stringify({secret:c.randomBytes(32).toString("base64url"),expiresAt:new Date(Date.now()+3600000).toISOString()}))' > "$PREFIX/etc/algocredito-admin/institution-evidence.json"
+chmod 600 "$PREFIX/etc/algocredito-admin/institution-evidence.json"
+printf '\nINSTITUTION_EVIDENCE_SOCKET=%s\nINSTITUTION_EVIDENCE_KEY_FILE=%s\n' "$WORK/absent-custodian.sock" "$PREFIX/etc/algocredito-admin/institution-evidence.json" >> "$ENVF"
+mkdir -p "$PREFIX/etc/systemd/system/algocredito-admin.service.d"
+printf '[Service]\nSupplementaryGroups=algocredito-evidence\n' > "$PREFIX/etc/systemd/system/algocredito-admin.service.d/institution-evidence.conf"
+network_fingerprint() {
+  python3 - "$PREFIX/etc" <<'PYNET'
+import hashlib,os,pathlib,sys
+root=pathlib.Path(sys.argv[1]);digest=hashlib.sha256()
+for path in sorted(root.rglob('*')):
+ if path.is_file() and (str(path.relative_to(root)).startswith(('algocredito-admin/','nginx/','nftables.d/')) or path.name=='algocredito-admin-network.service'):
+  digest.update(str(path.relative_to(root)).encode());digest.update(str(path.stat().st_mode & 0o777).encode());digest.update(path.read_bytes())
+print(digest.hexdigest())
+PYNET
+}
+NETWORK_BEFORE="$(network_fingerprint)"
+mv "$PREFIX/etc/algocredito-admin/network-settings.json" "$WORK/network-settings-held"
+cp -p "$PREFIX/etc/nginx/sites-available/algocredito-admin.conf" "$WORK/private-site-held"
+printf 'ssl_certificate %s;\nssl_certificate_key %s;\n' "$PREFIX/etc/algocredito-admin/tls/server.crt" "$PREFIX/etc/algocredito-admin/tls/server.key" > "$PREFIX/etc/nginx/sites-available/algocredito-admin.conf"
+deploy backup --apply --confirm algocredito-admin > "$WORK/legacy-network-backup.log" || { cat "$WORK/legacy-network-backup.log"; fail "respaldo de instalación manual anterior"; }
+LEGACY_BACKUP="$(sed -nE 's/.*respaldo Admin: ([^ ]+) .*/\1/p' "$WORK/legacy-network-backup.log")"
+cmp "$PREFIX/etc/algocredito-admin/tls/server.key" "$LEGACY_BACKUP/tls-key.pem" || fail "no respaldó clave del vhost anterior"
+mv "$WORK/network-settings-held" "$PREFIX/etc/algocredito-admin/network-settings.json"
+cp -p "$WORK/private-site-held" "$PREFIX/etc/nginx/sites-available/algocredito-admin.conf"
+[[ "$(network_fingerprint)" == "$NETWORK_BEFORE" ]] || fail "respaldo de red anterior cambió configuración"
+pass "instalación manual anterior: TLS se respalda leyendo el vhost, sin exigir ni crear nueva configuración"
+if deploy update --package "$PKG_B" --apply --confirm algocredito-admin --allowed-cidrs 10.50.0.0/24 > "$WORK/update-network-rejected.log" 2>&1; then fail "update aceptó cambiar redes"; fi
+[[ "$(network_fingerprint)" == "$NETWORK_BEFORE" ]] || fail "rechazo de cambio de red dejó efectos"
+pass "update rechaza cambios de red antes de modificar archivos o credenciales"
 ID_A="$(basename "$CURRENT")"
 deploy update --package "$PKG_B" > "$WORK/update-dry.log"
 [[ "$(basename "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$PREFIX/opt/algocredito-admin/current")")" == "$ID_A" ]] || fail "update simulado cambió current"
@@ -288,6 +330,27 @@ deploy rollback --apply --confirm algocredito-admin > /dev/null 2>&1 || fail "se
 CUR="$(basename "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$PREFIX/opt/algocredito-admin/current")")"
 [[ "$CUR" == "$ID_B" ]] || fail "repetir rollback debía volver a B"
 pass "rollback de artefactos compatible (Admin1/principal179) B→A y repetido A→B, salud en cada paso"
+[[ "$(network_fingerprint)" == "$NETWORK_BEFORE" ]] || fail "upgrade/recuperación/rollback modificó entorno, TLS, red o credenciales"
+pass "upgrade, NO_CHANGE, fallo con recuperación y rollback conservan bytes/permisos de env, TLS, Nginx, redes y servicio de filtro"
+python3 - "$PREFIX/var/backups/algocredito-admin" <<'PYTLSBACKUP' || fail "el respaldo del upgrade omitió TLS/configuración de red"
+import hashlib,json,pathlib,sys
+backups=list(pathlib.Path(sys.argv[1]).glob('*pre-update*'))
+assert backups
+for backup in backups:
+ manifest=json.loads((backup/'manifest.json').read_text())
+ for name in ('tls-cert.pem','tls-key.pem','config-network-settings.json','config-algocredito-admin-network.service','institution-evidence.json','config-institution-evidence.conf'):
+  path=backup/name
+  assert path.is_file() and (path.stat().st_mode & 0o777)==0o600,name
+  assert manifest['files'][name]==hashlib.sha256(path.read_bytes()).hexdigest(),name
+PYTLSBACKUP
+pass "respaldo de upgrade incluye TLS, red, unidad y clave/drop-in documental, con modo0600 y checksums"
+mv "$PREFIX/etc/algocredito-admin/tls/server.key" "$WORK/tls-key-held"
+if deploy update --package "$PKG_C" --apply --confirm algocredito-admin > "$WORK/update-missing-tls.log" 2>&1; then fail "upgrade sin respaldo de clave TLS"; fi
+mv "$WORK/tls-key-held" "$PREFIX/etc/algocredito-admin/tls/server.key"
+grep -q 'Respaldo incompleto' "$WORK/update-missing-tls.log" || { cat "$WORK/update-missing-tls.log"; fail "no verificó respaldo TLS"; }
+[[ "$(network_fingerprint)" == "$NETWORK_BEFORE" ]] || fail "backup fallido cambió la configuración"
+[[ "$(basename "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$PREFIX/opt/algocredito-admin/current")")" == "$ID_B" ]] || fail "backup incompleto cambió el release"
+pass "si falta TLS registrado, el upgrade se detiene antes de cambiar release, credenciales o configuración"
 
 # --- Fallos y deriva.
 super postgres -c "CREATE DATABASE algocredito_viejo OWNER algocredito_migrator" >/dev/null
@@ -324,7 +387,7 @@ if psql "postgresql://algocredito_backup:$BACKUP_PW@127.0.0.1:$PORT/algocredito_
 pass "repetir el migrador público (privilegios runtime) conserva puente, aislamiento y CONNECT; respaldo público ↛ Admin"
 deploy migrate-db --apply --confirm algocredito-admin > "$WORK/remigrate.log" 2>&1 || { cat "$WORK/remigrate.log"; fail "migrate-db repetido"; }
 grep -q 'no migraciones pendientes' "$WORK/remigrate.log" || fail "repetición de migrate-db"
-pass "migrate-db repetido: schema1/checksum sin cambios, privilegios idempotentes"
+pass "migrate-db repetido: schema2/checksums sin cambios, privilegios idempotentes"
 deploy provision-db --apply --confirm algocredito-admin > "$WORK/reprovision.log" 2>&1 || fail "provision-db repetido"
 grep -q 'credencial conservada' "$WORK/reprovision.log" && deploy check-isolation >/dev/null || fail "provision-db repetido cambió credenciales"
 pass "provision-db repetido: atributos reafirmados, credenciales conservadas"

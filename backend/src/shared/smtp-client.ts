@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { config } from '../core/config/environment.js';
@@ -31,6 +32,12 @@ export interface SmtpMessage {
   to: string;
   subject: string;
   text: string;
+  /**
+   * Alternativa HTML opcional. Si existe, el mensaje viaja como
+   * multipart/alternative con la versión de texto primero; el texto sigue
+   * siendo obligatorio para clientes que no muestran HTML.
+   */
+  html?: string;
 }
 
 export class SmtpError extends Error {
@@ -225,6 +232,17 @@ function headerValue(value: string): string {
 }
 
 /**
+ * Texto de cabecera fuera de ASCII (tildes, eñes) se codifica según RFC 2047;
+ * sin esto algunos servidores lo rechazan o lo muestran corrupto.
+ */
+function encodedHeaderText(value: string): string {
+  const clean = headerValue(value);
+  return /^[\x20-\x7e]*$/.test(clean)
+    ? clean
+    : `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+/**
  * El punto solitario cierra el cuerpo en SMTP, así que una línea del mensaje
  * que empiece con punto debe duplicarlo (RFC 5321 §4.5.2).
  */
@@ -233,6 +251,11 @@ function dotStuff(body: string): string {
     .split(/\r?\n/)
     .map((line) => (line.startsWith('.') ? `.${line}` : line))
     .join('\r\n');
+}
+
+/** Base64 en líneas de 76 caracteres (RFC 2045): sin líneas largas ni puntos. */
+function base64Lines(value: string): string {
+  return (Buffer.from(value, 'utf8').toString('base64').match(/.{1,76}/g) ?? []).join('\r\n');
 }
 
 /**
@@ -244,15 +267,22 @@ export function buildMessage(
   message: SmtpMessage
 ): string {
   const headers = [
-    `From: ${headerValue(configuration.fromName)} <${headerValue(configuration.fromEmail)}>`,
+    `From: ${encodedHeaderText(configuration.fromName)} <${headerValue(configuration.fromEmail)}>`,
     `To: ${headerValue(message.to)}`,
-    `Subject: ${headerValue(message.subject)}`,
+    `Subject: ${encodedHeaderText(message.subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: 8bit'
+    'MIME-Version: 1.0'
   ];
-  return `${headers.join('\r\n')}\r\n\r\n${dotStuff(message.text)}`;
+  if (message.html === undefined) {
+    headers.push('Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit');
+    return `${headers.join('\r\n')}\r\n\r\n${dotStuff(message.text)}`;
+  }
+  const boundary = `=_alt_${randomBytes(12).toString('hex')}`;
+  headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+  const part = (type: string, body: string) => [
+    `--${boundary}`, `Content-Type: ${type}; charset=utf-8`, 'Content-Transfer-Encoding: base64', '', base64Lines(body)
+  ].join('\r\n');
+  return `${headers.join('\r\n')}\r\n\r\n${part('text/plain', message.text)}\r\n${part('text/html', message.html)}\r\n--${boundary}--`;
 }
 
 /**

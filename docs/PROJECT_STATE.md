@@ -1,5 +1,258 @@
 # Estado actual — AlgoCrédito
 
+## Elegibilidad de ahorro exclusiva de AlgoCrédito Admin —2026-10-31
+
+**IMPLEMENTADO Y PROBADO LOCALMENTE; NO-GO productivo.** Solicitud expresa del propietario.
+Fuente principal/baseline/`EXPECTED_SCHEMA_VERSION` **180** (`savings_platform_eligibility`,
+ventana de mantenimiento) y Admin **3** (tipos de solicitud); producto **1.4.8** sin cambio.
+Ninguna base persistente actualizada, sin producción, commit/push/tag/despliegue ni cambios de
+Billing/AlgoBack, fórmulas, saldos, asientos, acreedores o historia. No forma parte del parche de
+seguridad 1.4.8 (su artefacto no cambió).
+
+La declaración del OWNER (174) o la firma (161) pasan a ser **base jurídica que se solicita
+revisar**; la captación exige además una decisión de plataforma en una tabla append-only que solo
+escribe el contrato definer180 desde el puente Admin, con la máquina de solicitudes existente
+(segregación, reauth, caducidad, aprobador activo, recibo y auditoría). La admisión SQL161
+añade esa condición, así que aperturas, depósitos, transferencias, pagos desde cuentas, débitos e
+intereses la heredan; devoluciones, saldos e historia se conservan al suspender/revocar/vencer.
+Empresas existentes: solo quienes tienen base vigente y cuentas vivas reciben `LEGACY_TRANSITION`
+y quedan en la cola Admin; las alternativas más estrictas esperan decisión del propietario.
+Inventario READ ONLY para operadores: `deployment/scripts/lib/savings-eligibility-inventory.sql`.
+
+Validación: PostgreSQL completo **1438 PASS/0 FAIL/4 SKIP** (3 raíces Admin y 1 Linux, aparte),
+P0/Financial E2E incluidos; focal180 60/60; Admin **46/46**; backend 1140/0/228, typecheck, build,
+arquitectura 5/5; frontend `verify:full` **1548/1548**; Admin tipos/build; E2E configuración
+Chromium 12/12, WebKit 4/4; upgrade 179→180 sembrado con el código179 real, compatibilidad,
+prefijos históricos 153–179→180, instalación limpia/vacía, matriz y contratos: ver
+[TESTING](TESTING.md#elegibilidad-de-ahorro-decidida-por-admin--2026-10-31). Pendientes:
+decisión de política de transición y de pagos/intereses en suspensión, commit y paquetes limpios,
+inventario/respaldo reales y ventana. Orden: público primero, Admin después.
+[Contrato, 14 entregables, matriz y riesgos](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+## Regla permanente de baselines y upgrades —2026-10-31
+
+Solicitud expresa del propietario: todo baseline/upgrade creado y probado
+satisfactoriamente en desarrollo local queda inmutable, incluyendo SQL,
+preflight, verify, artefactos, manifiestos y checksums, aunque no tenga commit
+ni despliegue. Principal y Admin conservan historias independientes; toda
+corrección posterior requiere la siguiente versión secuencial. Sin rebaseline
+retroactivo, reescritura de huellas ni reinicio del ledger. La protección previa
+de versiones listas para aplicar se conserva.
+
+Instrucciones permanentes en AGENTS/CLAUDE y AI_CONTEXT; regla canónica en
+INVARIANTS, decisión D-007 y [control obligatorio de revisión y validación](DATABASE_HISTORY_IMMUTABILITY.md).
+Se reutilizan verificadores existentes, sin nuevo ledger, cambios de migraciones
+ni guardas de Financial Core. Agentes exclusivamente locales: nunca migran ni
+modifican producción. Validación focal de integridad/política **13/13 PASS**;
+no se ejecutaron instalaciones ni upgrades en esta tarea documental. El trabajo
+paralelo preexistente, incluidas sus modificaciones de baseline/manifiesto,
+se conserva sin editarlo ni certificarlo. Sin commit/push/deploy ni cambios de bases.
+
+
+## Parche de seguridad de autorización preparado sobre 1.4.8 —2026-10-31
+
+**GO técnico del parche; NO-GO productivo.** Las ocho correcciones se aislaron del trabajo
+paralelo sin commit y se aplicaron sobre HEAD `35ca74f` (1.4.8, principal 179, Admin 1) en un
+worktree sin commits: 23 archivos, sin migraciones, patch exportado y verificado con
+`git apply --check` en `artifacts/security-patch-1.4.8-2026-10-31/`. Sobre esa base: PostgreSQL
+1414/0/1 (P0, Financial E2E), Admin 25/25 (incluye el caso nuevo de cambio de roles),
+backend 1130/0, frontend 1534/1534, paquete Admin de ensayo + despliegue 32/32, update/rollback,
+instalación, rutas de fallo, par de paquetes y contratos PASS. Rollback de código compatible
+con el privilegio nuevo. Hasta publicar la revisión documental, la aprobación institucional no
+tendrá vía (Admin 1.4.8 responde 503). Pendientes: commit revisado, paquetes limpios, decidir
+versión (1.4.9 recomendado) y verificar servidor.
+[Informe y procedimiento](../deployment/reports/security-patch-1.4.8-2026-10-31.md).
+
+## Auditoría de autoridad administrativa y recuperación excepcional —2026-10-31
+
+**IMPLEMENTADO Y PROBADO LOCALMENTE.** Solicitud expresa del propietario. Producto **1.4.8**,
+principal/baseline **179** y Admin **2** sin migraciones; Financial Core, Billing/AlgoBack,
+reglas económicas, operadoras jurídicas y permisos financieros intactos. Sin producción, bases
+persistentes, commit/push/tag/despliegue.
+
+Corregidos con RED/GREEN: **H-01 (alta)** el runtime público podía autoaprobar su institución con
+UPDATE directo (ahora solo columnas `status, ended_by, end_reason, version`, por
+`runtime-privileges.sql`); **H-02 (alta)** la API interna HMAC del público decidía instituciones
+y entregaba su evidencia sin Admin (410 `INTERNAL_INSTITUTION_REVIEW_RETIRED`); H-03 cambio de
+correo/contraseña de personas con membresía desactivada en otra empresa; H-04 cambio de correo
+sin invalidar enlaces ni enfriamiento (`MEMBER_LOGIN_IDENTITY_CHANGED`, 72 h en Admin); H-05
+aprobación crítica sin caducidad ni comprobación de aprobadores activos (24 h); H-06 cómplice con
+rol concedido por el solicitante (parcial); H-07 soporte sobre su propia cuenta; H-08 reset MFA
+sin invalidar enlaces. Recuperación excepcional reutiliza la máquina de solicitudes existente.
+
+Validación: Admin PostgreSQL **37/37**; boundary público 7/7 e identidad 3/3 (RED previos);
+backend 1140 PASS/0 FAIL/226 SKIP, build/arquitectura PASS; PostgreSQL completo 1425 PASS/0 FAIL/
+3 SKIP (fixture MONTHLY dependiente del día corregido en la prueba, sin cambiar aserciones); upgrade 175→176, backup/restore y
+separación de roles PASS; detalle en
+[TESTING](TESTING.md#auditoría-de-autoridad-administrativa--2026-10-31). Pendientes R-01…R-04
+(API HMAC de suscripción/trials, confianza del puente, alta de administradores por un solo
+SUPERADMIN, reemplazo de correo del OWNER): requieren autorización. **GO técnico local; NO-GO
+productivo.** [Matriz, inventario, procedimiento y riesgos](ADMIN_SECURITY_AUTHORITY_AUDIT.md).
+
+## Recuperación pública de contraseña por correo —2026-10-31
+
+**IMPLEMENTADO Y PROBADO LOCALMENTE; deshabilitado por omisión.** Solicitud expresa del
+propietario. Producto **1.4.8** y principal/baseline **179** conservados, sin migración: la tabla
+178 de tokens se reutiliza. Financial Core, Billing/AlgoBack, permisos e identidades jurídicas
+intactos. No se accedió a producción ni a bases persistentes; sin commit/push/tag/despliegue.
+
+Auditoría: tokens (256 bits, hash, un uso, 30 min, supersede), solicitud genérica tras COMMIT,
+consumo atómico, `auth_version` y avisos ya existían. **Defecto real corregido:** el interceptor
+Angular trataba `/auth/password-recovery*` como rutas protegidas; sin sesión no enviaba la
+petición y volvía a `/acceso`, por lo que la recuperación nunca funcionó desde el navegador.
+Añadidos: `POST /api/auth/password-recovery/verify` (vencido/usado/inválido y política real sin
+consumir), tope 10/h por IP además de 3/h por cuenta, auditoría `PASSWORD_RECOVERY_REQUESTED`,
+correo texto+HTML en español con asunto RFC 2047, reintento SMTP único solo antes de que el
+servidor pudiera aceptar el mensaje, y pantalla rediseñada con todos los estados (token retirado
+de la URL vía router, enlace pegado en la misma pestaña, `no-referrer`). MFA, passkeys, cuentas
+desactivadas y recuperación iniciada por Admin conservan su comportamiento.
+
+Validación: backend 1137 PASS/0 FAIL/223 SKIP, build y arquitectura PASS; PostgreSQL completo
+1414 PASS/0 FAIL/2 SKIP (raíces Admin, ejecutadas aparte 32/32), P0 y Financial E2E incluidos; recuperación focal 11/11 con SMTP TLS local; Admin 32/32; frontend
+`verify:full` 1547/1547 y build; E2E Chromium 3/3 y WebKit 3/3. Detalle en
+[TESTING](TESTING.md#recuperación-pública-de-contraseña--2026-10-31).
+
+Instalador: `install.sh`, `app.env.j2` y Ansible configuran `PLATFORM_MAIL_MODE`/`PLATFORM_SMTP_*`
+(disabled por omisión, `spool` rechazado, validación previa; contraseña solo por entorno o
+prompt oculto, nunca en `install.answers` ni en la salida; una reinstalación conserva el SMTP
+instalado). Sustituye el pendiente anterior de la plantilla sin esas variables.
+
+Pendientes: activación productiva autorizada (claves `PLATFORM_*` y remitente con
+SPF/DKIM/DMARC); entregabilidad real no verificada; Admin sigue con su propio entorno SMTP.
+[Contrato, configuración y procedimiento](../backend/docs/PASSWORD_RECOVERY.md).
+
+## Revisión documental institucional integrada —2026-10-31
+
+**IMPLEMENTADO Y PROBADO LOCALMENTE.** Público custodio y Admin consumidor conectados
+por socket Unix firmado, dentro de los procesos existentes. Sin nuevo servicio/puerto
+ni lectura directa de almacenamiento por Admin. Nonces durables en PostgreSQL resisten
+reinicios; sesión/MFA/reauth/RBAC actuales y pertenencia/versiones se verifican en servidor.
+Constancias e invalidaciones append-only ligadas a sesión, documentos/hashes y solicitud;
+aprobar exige revisión humana explícita y nueva comprobación. Una verificación fallida
+invalida revisiones previas y exige nuevas descargas, aunque se restauren los bytes.
+La transición sigue usando exclusivamente la función oficial179 y las guardas176/177.
+
+**GO técnico local del flujo integrado**: Linux12/12, E2E real Chromium2/2 y WebKit2/2
+(descarga → constancia → APPROVED v2 en PostgreSQL), aprobación concurrente/idempotente,
+rechazo/revocación, alteraciones, auditoría fallida con rollback y aislamiento UID/PG.
+Regresión principal1414 PASS/0 FAIL/3 SKIP (raíces Admin/Linux separadas), P0 y Financial
+E2E incluidos; Admin32/32 y UI existente16/16; releases locales37/37. Detalle y límites
+en [informe canónico](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md) y [TESTING](TESTING.md).
+
+Producto1.4.8, principal/baseline179 y Admin2 existentes; ninguna migración/grant nuevo,
+Financial Core sin cambio semántico. Actualizar público primero y Admin después; un
+custodio ausente/incompatible conserva503 sin flag de bypass. Configuración/rotación y
+respaldo preparados, no ejecutados en instalaciones reales. El GET legado no acotado
+continúa bloqueado; el flujo operativo usa POST con vinculación y versión exactas.
+**Sin producción, bases persistentes, expedientes reales, commit/push/tag ni despliegue.**
+El trabajo paralelo de recuperación/SMTP y los cambios previos se preservan.
+
+## Admin: presentación general y Passkeys —2026-10-31
+
+**IMPLEMENTADO Y PROBADO LOCALMENTE.** Solicitud expresa del propietario: mejorar toda
+la presentación del panel, convertir claves/textos internos en etiquetas agradables en
+español y aplicar Passkeys siguiendo AlgoCrédito, con decisiones autónomas. Producto
+**1.4.8** y principal/baseline **179** conservados; fuente administrativa **2**, con
+nueva migración exclusivamente de autenticación y manifiesto propio. SQL/Admin1 y
+migraciones/baselines principales intactos; Financial Core sin cambio semántico.
+La base persistente anteriormente registrada en Admin1 **no fue actualizada en esta
+tarea**: requiere el upgrade oficial antes de arrancar este nuevo API. No se accedió a
+producción ni a bases persistentes; sin commit/push/tag/despliegue.
+
+Navegación, tarjetas, tablas, login y vistas responsive renovados; roles, eventos,
+estados, resultados y claves de suscripción se presentan en español sin cambiar el
+contrato HTTP. Estado de plataforma usa fichas; auditoría filtra acciones con etiquetas.
+«Mi acceso» permite a todo administrador gestionar sus propias llaves (máximo4), con
+registro inicial contraseña+TOTP reciente, ingreso con verificación del dispositivo,
+reauth para acciones sensibles y revocación auditada que cierra todas sus sesiones.
+Cookies/CSRF, red, permisos, segregación y alternativa contraseña+TOTP conservados.
+RP del origen propio configurado, con dominio HTTPS; desarrollo `localhost`, sin IP
+numérica. Desafíos ligados/de un uso, expiración, cuenta/sesión/versiones, firma/UV,
+contadores, límite concurrente y atomicidad de auditoría probados.
+
+Validación: Admin PostgreSQL **32/32**, incluidos11 casos Passkeys; ambas raíces contabilizadas;
+backend **1129 PASS/0 FAIL/222 SKIP** condicionales; PostgreSQL completo **1403 PASS/
+0 FAIL/2 SKIP** (las dos raíces Admin ejecutadas aparte), P0/Financial E2E incluidos.
+Frontend público **1534/1534**, verify:full/build PASS; Admin tipos/build PASS y E2E
+**11/11** Chromium/WebKit (escritorio/tablet/móvil, temas, TOTP/segregación) con ceremonia
+Passkey real mediante autenticador virtual Chromium. Upgrade pobladoAdmin1→2,
+instalación limpia/repetición, ledger/artefacto alterados y downgrade rechazados;
+transición histórica178→179 con destinoAdmin2 e historia/huellas preservadas PASS.
+Ensayo oficial de instalación/backup/restore/update/rollback Admin **37/37**; control
+de flujo **6/6**, empaquetado/compatibilidad **5/5**. Paquetes dirty solo de ensayo en
+`/tmp`; no son un release productivo. Detalles y evidencia en
+[TESTING](TESTING.md#admin-presentación-y-passkeys--2026-10-31) y [contrato Admin](ADMIN_PANEL.md).
+
+Pendientes: paquete definitivo desde commit limpio y upgrade autorizado sobre la base
+real; smoke del RP/HTTPS con dispositivo físico. No se verificaron red/servidor reales
+ni se resolvieron SMTP/aprobación documental por esta tarea. Los bloqueos de Passkeys
+«no implementado» de cortes históricos inferiores quedan sustituidos por este alcance
+local; los pendientes operacionales anteriores siguen vigentes.
+
+## Instalación Admin integrada y upgrade conservador —cierre2026-10-31
+
+Autorización del propietario: mejorar instalación/upgrade Admin y cerrar sus defectos,
+solo local, preservando el trabajo previo. Sin producción, bases persistentes, cambio
+de versión/schema, reglas financieras/Billing, commit/push/tag ni despliegue.
+`install` guiado integra certificado (opcional local), Nginx y filtro privado, o informa
+acceso pendiente con `--defer-network`. `configure-network` retoma esa fase y sincroniza
+dominio/CIDR de API y Nginx sin reprovisionar DB; valida IP local, TLS y VPN explícita.
+Respaldo y recuperación ante fallo, filtro propio persistente mediante systemd, sin
+editar la política global. `update` rechaza cambios de red y conserva configuración,
+claves y credenciales; respaldo incluye TLS/red registrados y falla antes de activar
+release si están incompletos. Paquetes siguen usando solo versión en nombre descargable.
+
+PROBADO: control de flujo6/6, empaquetado/compatibilidad5/5, ensayo de instalación y
+upgrade37/37 en PostgreSQL desechable, red Debian12.15 y13.7 con25/25 comprobaciones
+cada uno. Incluye cliente autorizado/denegado, frontend Admin esperado y HTTPS con
+certificado verificado, varias redes sin reemitir TLS, fallos de recarga Nginx/reinicio
+API recuperados, respaldo de TLS manual anterior sin exigir nueva configuración,
+TLS registrado ausente bloqueando upgrade y huellas/permisos preservados tras rollback.
+La huella de todas las tablas principales no cambió; readiness público200.
+Evidencia local ignorada por Git: `artifacts/admin-installation-2026-10-31/`.
+
+Validación y límites en [TESTING](TESTING.md) y [guía del operador](../deployment/admin/README.md).
+Artefactos generados solo de ensayo dirty en `/tmp`, no para desplegar. Pendientes:
+commit revisado/paquetes definitivos, aplicar el upgrade autorizado por el propietario,
+recuperar el TOTP real expuesto y verificar en el servidor VPN/TLS/firewall y orden de
+arranque VPN antes de Nginx. Ninguna infraestructura real se da por verificada aquí.
+
+## Corrección local del instalador Admin y recuperación TOTP —2026-10-30
+
+Incidencia posterior de red reportada por el operador: `check-network` ocultaba que
+faltaba `deployment/scripts/platform/validate-nginx-site.sh` en el paquete Admin.
+Corregidos empaquetador (incluye dependencia oficial) y salida del comprobador
+(muestra diagnóstico real). No atribuir ese fallo a sintaxis Nginx sin ejecutar el
+validador. Los paquetes anteriores siguen sin ese archivo; no se modifican releases
+activos ni se omiten comprobaciones para aplicar red. Regresión de empaquetado4/4.
+
+Fuente actual1.4.8 (cambio de versión previo del propietario), principal179/Admin1 sin
+migraciones nuevas. Autorización específica para corregir lectura del SQL privado y
+preparar recuperación local auditada de un factor administrativo expuesto. No acceso al
+servidor, bases persistentes, secretos reales, commit ni despliegue. Paquetes de ensayo
+locales fuera del repositorio, marcados dirty; no equivalen a artefactos productivos.
+
+El instalador abre el SQL de aislamiento como root y lo entrega por stdin al proceso
+PostgreSQL; conserva temporal0700 y verificadores del archivo original. Recuperación por
+CLI local interactiva con root/confirmación, contraseña actual y prueba del NUEVO TOTP.
+Cambio de factor cifrado, auth_version, revocación de sesiones y auditoría son atómicos;
+no cambia contraseña, roles, estados ni datos financieros. Rechaza cuentas bloqueadas o
+deshabilitadas; no añade ruta HTTP ni omite MFA. Los artefactos anteriores no contienen
+esta nueva orden: reemplazo del factor real y entrega del release corregido PENDIENTES.
+Contrato operativo en [guía Admin](../deployment/admin/README.md#recuperación-local-de-un-factor-totp-administrativo-expuesto).
+
+A petición expresa, nombre descargable Admin pasa a `algocredito-admin-<versión>.tar.gz`
+y su `.sha256`; carpeta extraída también sin identificador. Público ya usa la versión.
+`releaseId`, commit, huellas y verificadores internos se conservan; archivos antiguos
+siguen siendo compatibles. No se renombran ni se alteran paquetes ya emitidos.
+
+Validación local: backend1129 PASS/0 FAIL/221 SKIP, build PASS; Admin PostgreSQL20/20,
+incluida recuperación por terminal simulada, rollback ante fallo de auditoría y sesiones
+anteriores rechazadas. Regresión SQL privado Debian PASS y extractor de paquetes3/3.
+Empaquetado de ensayo con nuevo nombre e integridad oficial PASS; comprobación normal
+mantiene rechazo de paquetes dirty. No es entrega productiva. [Pruebas](TESTING.md#instalador-admin-y-recuperación-local-totp-2026-10-30).
+
+
 ## Cierre productivo1.4.7 —commit local autorizado y preparación definitiva (2026-10-30)
 
 El propietario autoriza el commit LOCAL de los desarrollos revisados y dos paquetes oficiales
@@ -1561,7 +1814,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-10-30**
+**Última actualización: 2026-10-31**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -2399,7 +2652,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.4.8**.
+- Producto / objetivo estable: **1.4.9**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

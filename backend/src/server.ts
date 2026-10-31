@@ -1,3 +1,4 @@
+import { startPublicEvidenceCustodian } from './institution-evidence/custodian.js';
 import { platformMailMode } from './shared/platform-mail.js';
 import { startAccountOperationsWorker } from './modules/accounts/account-operation-worker.service.js';
 import { startOperationalSnapshot } from './operations/accounts-operational-snapshot.js';
@@ -41,6 +42,11 @@ try {
   process.exit(1);
 }
 
+// Failure of the optional legal channel closes approvals, without taking down SaaS.
+const evidenceCustodian = await startPublicEvidenceCustodian().catch(()=>{
+  console.error(JSON.stringify({level:'error',event:'institution_evidence.unavailable'}));
+  return null;
+});
 const server = app.listen(config.PORT, config.HOST, () => {
   console.log(`${config.APP_DISPLAY_NAME} API lista en http://${config.HOST}:${config.PORT}`);
 });
@@ -106,6 +112,8 @@ async function shutdown(signal: string): Promise<void> {
   // Primero se avisa a los trabajos: `clearInterval` impide la próxima pasada
   // pero no detiene la que ya recorre empresas, y esa seguía pidiéndole
   // consultas al pool después de cerrarlo.
+  evidenceCustodian?.close();
+  evidenceCustodian?.closeAllConnections();
   requestWorkerShutdown();
   // Cada `stop()` resuelve cuando la pasada en vuelo de ese trabajo termina
   // (el aviso de arriba hace que termine en cuanto acabe la empresa actual).

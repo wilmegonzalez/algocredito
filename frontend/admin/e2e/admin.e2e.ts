@@ -1,60 +1,6 @@
-import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import pg from 'pg';
-
-/**
- * AlgoCrédito Admin E2E: navegador real contra el API real y PostgreSQL
- * desechable (admin-panel-local.test.sh con ADMIN_UI_E2E=1). Sin mocks.
- */
-interface Fixture { password: string; tenantId: string; userId: string; projects: Record<string, Record<'super' | 'support' | 'security', { email: string; secret: string }>> }
-const fixture: Fixture = JSON.parse(readFileSync(process.env.ADMIN_E2E_FIXTURE ?? '', 'utf8'));
-const usedSteps = new Map<string, number>();
-
-function decodeBase32(value: string): Buffer {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = 0; let acc = 0; const out: number[] = [];
-  for (const char of value) { acc = (acc << 5) | alphabet.indexOf(char); bits += 5; if (bits >= 8) { out.push((acc >>> (bits - 8)) & 255); bits -= 8; } }
-  return Buffer.from(out);
-}
-function totp(secret: string, step: number): string {
-  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(step));
-  const digest = createHmac('sha1', decodeBase32(secret)).update(counter).digest();
-  const offset = digest[digest.length - 1]! & 15;
-  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
-/** Un paso TOTP nuevo por uso (el servidor rechaza la repetición). */
-async function nextCode(account: { email: string; secret: string }): Promise<string> {
-  for (;;) {
-    const step = Math.floor(Date.now() / 30_000);
-    const next = Math.max(step, (usedSteps.get(account.email) ?? step - 1) + 1);
-    if (next <= step + 1) { usedSteps.set(account.email, next); return totp(account.secret, next); }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-}
-function accounts(info: TestInfo) { return fixture.projects[info.project.name]!; }
-
-async function login(page: Page, account: { email: string; secret: string }) {
-  await page.goto('/login');
-  const form = page.locator('main');
-  await form.getByLabel('Correo').fill(account.email);
-  await form.getByLabel('Contraseña').fill(fixture.password);
-  await form.getByRole('button', { name: 'Continuar' }).click();
-  await form.getByLabel('Código MFA').fill(await nextCode(account));
-  await form.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard', exact: true })).toBeVisible();
-}
-
-async function noHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, 'sin desbordamiento horizontal de la página').toBeLessThanOrEqual(1);
-}
-
-async function openNav(page: Page, label: string) {
-  const menu = page.getByRole('button', { name: 'Menú' });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: label, exact: true }).click();
-}
+import { accounts, fixture, login, nextCode, noHorizontalOverflow, openNav } from './helpers';
 
 test('superadministrador: login con MFA, módulos reales, temas y responsive', async ({ page }, info) => {
   await page.goto('/login');
@@ -65,7 +11,7 @@ test('superadministrador: login con MFA, módulos reales, temas y responsive', a
   await login(page, accounts(info).super);
   await expect(page.locator('main').getByText('Empresas', { exact: true }).first()).toBeVisible();
   await noHorizontalOverflow(page);
-  const modules: Array<[string, string]> = [['Empresas', 'Empresas'], ['Usuarios', 'Usuarios'], ['Trials', 'Trials'],
+  const modules: Array<[string, string]> = [['Empresas', 'Empresas'], ['Usuarios', 'Usuarios'], ['Períodos de prueba', 'Períodos de prueba'],
     ['Suscripciones', 'Suscripciones y planes'], ['Solicitudes', 'Solicitudes administrativas'], ['Instituciones representadas', 'Instituciones representadas'],
     ['Seguridad', 'Seguridad'], ['Auditoría', 'Auditoría'], ['Estado de plataforma', 'Estado de plataforma'], ['Configuración', 'Configuración']];
   for (const [link, heading] of modules) {
@@ -73,6 +19,31 @@ test('superadministrador: login con MFA, módulos reales, temas y responsive', a
     await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await noHorizontalOverflow(page);
+    const filters=page.locator('main form.filters');
+    if (await filters.count()) {
+      const positions=await filters.first().evaluate(form=>[...form.querySelectorAll('input:not([type="checkbox"]),select,button[type="submit"]')].map(el=>{
+        const r=el.getBoundingClientRect();return {left:r.left,top:r.top,bottom:r.bottom,height:r.height};
+      }));
+      expect(positions.every(p=>Math.abs(p.height-42)<1), 'controles con altura uniforme').toBeTruthy();
+      if (info.project.name.endsWith('desktop')) {
+        expect(Math.max(...positions.map(p=>p.bottom))-Math.min(...positions.map(p=>p.bottom)), 'filtros y botón alineados').toBeLessThanOrEqual(1);
+      }
+      await filters.first().screenshot({path:info.outputPath(`filters-${link}.png`),animations:'disabled'});
+    }
+    if(link==='Solicitudes') {
+      const check=await page.getByRole('checkbox',{name:'Solo mías'}).boundingBox();
+      expect(check!.width).toBeLessThanOrEqual(20);expect(check!.height).toBeLessThanOrEqual(20);
+      await page.getByRole('checkbox',{name:'Solo mías'}).check();
+      await expect(page.getByRole('checkbox',{name:'Solo mías'})).toBeChecked();
+    }
+    if(link==='Seguridad') {
+      const actions=page.locator('.admin-actions').first();
+      const layout=await actions.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,heights:[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect().top)}));
+      expect(layout.scroll).toBeLessThanOrEqual(layout.width+1);
+      expect(Math.max(...layout.heights)-Math.min(...layout.heights)).toBeLessThanOrEqual(1);
+      await actions.screenshot({path:info.outputPath('security-actions.png'),animations:'disabled'});
+    }
+    await page.screenshot({path:info.outputPath(`module-${link}.png`),fullPage:true,animations:'disabled'});
   }
   await openNav(page, 'Empresas');
   await page.getByRole('link', { name: 'Empresa E2E Admin' }).click();
@@ -83,7 +54,7 @@ test('superadministrador: login con MFA, módulos reales, temas y responsive', a
     await expect(page.getByRole('button', { name: `Tema: ${theme}` })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'claro' ? 'light' : 'dark');
     await noHorizontalOverflow(page);
-    await page.screenshot({ path: info.outputPath(`tenant-${theme}.png`), fullPage: true });
+    await page.screenshot({ path: info.outputPath(`tenant-${theme}.png`), fullPage: true, animations: 'disabled' });
   }
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'AlgoCrédito Admin' })).toBeVisible();
@@ -101,10 +72,10 @@ test('reset MFA con segregación: soporte solicita, seguridad verifica identidad
     await expect(supportPage.getByRole('button',{name:'Enviar recuperación de contraseña'})).toHaveCount(0);
     await expect(supportPage.getByRole('status')).toContainText('La recuperación por correo no está disponible');
   }
-  await supportPage.getByRole('button', { name: 'Solicitar reset de MFA' }).click();
+  await supportPage.getByRole('button', { name: 'Solicitar restablecimiento del autenticador' }).click();
   await supportPage.getByLabel('Motivo (queda en la auditoría)').fill(`Usuaria perdió su teléfono; ticket E2E ${info.project.name}`);
   await supportPage.getByRole('button', { name: 'Crear solicitud' }).click();
-  await expect(supportPage.getByRole('heading', { level: 1, name: 'Reset de MFA', exact: true })).toBeVisible();
+  await expect(supportPage.getByRole('heading', { level: 1, name: 'Restablecimiento del autenticador', exact: true })).toBeVisible();
   await expect(supportPage).toHaveURL(/\/solicitudes\//);
   await expect(supportPage.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
   const requestUrl = supportPage.url();
@@ -116,7 +87,7 @@ test('reset MFA con segregación: soporte solicita, seguridad verifica identidad
   await securityPage.goto(new URL(requestUrl).pathname);
   await securityPage.getByLabel('Referencia').fill('Videollamada con cédula E2E');
   await securityPage.getByRole('button', { name: 'Registrar verificación de identidad' }).click();
-  await expect(securityPage.getByText('VIDEO_CALL_WITH_ID')).toBeVisible();
+  await expect(securityPage.getByText('Videollamada con documento', { exact: false })).toBeVisible();
   await securityPage.getByRole('button', { name: 'Aprobar' }).click();
   await securityPage.getByLabel('Motivo (queda en la auditoría)').fill('Identidad verificada por videollamada');
   await securityPage.getByRole('dialog').getByRole('button', { name: 'Aprobar' }).click();
@@ -133,9 +104,72 @@ test('reset MFA con segregación: soporte solicita, seguridad verifica identidad
   await expect(reauth).toBeVisible();
   await reauth.getByLabel('Contraseña').fill(fixture.password);
   await reauth.getByLabel('Código MFA').fill(await nextCode(accounts(info).security));
-  await reauth.getByRole('button', { name: 'Confirmar' }).click();
+  await reauth.getByRole('button', { name: 'Confirmar', exact: true }).click();
   await expect(securityPage.locator('adm-status').first()).toContainText('Ejecutada');
-  await expect(securityPage.getByText('passkeysRevoked')).toBeVisible();
+  await expect(securityPage.getByText('Llaves de acceso revocadas', { exact: false })).toBeVisible();
   await noHorizontalOverflow(securityPage);
-  await securityPage.screenshot({ path: info.outputPath('request-executed.png'), fullPage: true });
+  await securityPage.screenshot({ path: info.outputPath('request-executed.png'), fullPage: true, animations: 'disabled' });
+});
+
+// Casos de presentación poco frecuentes: transporte simulado solo para llenar los
+// campos; la navegación, login y matriz operativa superior siguen contra el API real.
+test('presentación: códigos poblados, textos libres y detalles legibles', async ({ page }, info) => {
+  await login(page, accounts(info).super);
+  await page.route(`**/admin-api/users/${fixture.userId}`, async route => {
+    const response = await route.fetch();
+    const user = await response.json();
+    await route.fulfill({json:{...user,
+      sessions:['LEGACY','PASSWORD','PASSWORD_TOTP','PASSWORD_RECOVERY_CODE','PASSKEY'].map((authMethod,i)=>({id:`sesion-${i}`,issuedAt:'2026-10-31T12:00:00Z',authMethod,revokedAt:'2026-10-31T13:00:00Z',revokedReason:'MFA_FACTOR_REPLACED',deviceName:'Equipo de oficina',ip:'127.0.0.1'})),
+      accessEvents:[{action:'PASSKEY_LOGIN_SUCCESS',createdAt:'2026-10-31T12:00:00Z',ip:null}],
+      recoveries:[{id:'recuperacion-presentacion',initiatedBy:'PLATFORM_ADMIN',createdAt:'2026-10-31T12:00:00Z',deliveryStatus:'SPOOLED',usedAt:null,invalidatedReason:null,expiresAt:'2026-10-31T13:00:00Z'}]
+    }});
+  });
+  await page.goto(`/usuarios/${fixture.userId}`);
+  await expect(page.getByRole('cell',{name:'Contraseña y código de recuperación',exact:true})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'Revocada · Autenticador reemplazado',exact:true}).first()).toBeVisible();
+  await expect(page.getByText('Guardado en el buzón de pruebas',{exact:false})).toBeVisible();
+  for(const method of ['Acceso anterior','Contraseña','Contraseña y código autenticador','Llave de acceso']) await expect(page.getByRole('cell',{name:method,exact:true})).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('PASSWORD_RECOVERY_CODE');
+  await expect(page.locator('main')).not.toContainText('MFA_FACTOR_REPLACED');
+  await expect(page.locator('main')).not.toContainText('SPOOLED');
+  await noHorizontalOverflow(page);
+  await page.screenshot({path:info.outputPath('user-codes-translated.png'),fullPage:true,animations:'disabled'});
+
+  const requestId='f3780ba2-ce2f-40d6-8106-42f149932574';
+  const note='REVISIÓN MANUAL Solicitada por María';
+  await page.route(`**/admin-api/requests/${requestId}`, route=>route.fulfill({json:{
+    id:requestId,type:'TRIAL_EXTEND',status:'EXECUTED',tenantName:'Empresa de presentación',tenantId:fixture.tenantId,
+    requestedByName:'Persona solicitante',requestedAt:'2026-10-31T12:00:00Z',reason:note,version:2,
+    payload:{days:7},executionResult:{tenantStatus:'ACTIVE',trialEndsAt:'2026-11-07T12:00:00Z',suspendedAt:null},
+    events:[],capabilities:{canReview:false,canVerifyIdentity:false,canProvideInfo:false,canCancel:false,canExecute:false}
+  }}));
+  await page.goto(`/solicitudes/${requestId}`);
+  await expect(page.locator('adm-record-fields dt').filter({hasText:/^Estado de la empresa$/})).toBeVisible();
+  await expect(page.locator('adm-record-fields dt').filter({hasText:/^Fin de la prueba$/})).toBeVisible();
+  await expect(page.getByText(note,{exact:true})).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('tenantStatus');
+  await expect(page.locator('main')).not.toContainText('trialEndsAt');
+  const layout=await page.locator('adm-record-fields').evaluateAll(nodes=>nodes.map(n=>{
+    const terms=[...n.querySelectorAll('dt')].map(el=>el.getBoundingClientRect());
+    const values=[...n.querySelectorAll('dd')].map(el=>el.getBoundingClientRect());
+    return terms.every((r,i)=>r.right<=values[i]!.left || r.bottom<=values[i]!.top+1);
+  }));
+  expect(layout.every(Boolean),'campos de detalle sin solaparse').toBeTruthy();
+  const detailWidths=await page.locator('adm-record-fields').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
+  expect(detailWidths.every(width=>width>=250),'datos con espacio legible, sin columnas comprimidas').toBeTruthy();
+  await noHorizontalOverflow(page);
+  await page.screenshot({path:info.outputPath('request-fields-aligned.png'),fullPage:true,animations:'disabled'});
+
+  await page.route(`**/admin-api/tenants/${fixture.tenantId}/subscription`, route=>route.fulfill({json:{
+    tenantId:fixture.tenantId,notice:'Consulta de presentación',authority:'ALGOBACK',
+    subscription:{status:'TRIALING',billingAuthority:'LOCAL_LEGACY',billingCycle:'MONTHLY',autoRenew:false},
+    entitlement:{planName:'PLAN_PREFERENTE_PERSONALIZADO',currency:'DOP',enabledModules:['loans','cash'],futureField:'FUTURE_INTERNAL_CODE'}
+  }}));
+  await page.goto(`/suscripciones?tenant=${fixture.tenantId}`);
+  await expect(page.getByText('PLAN_PREFERENTE_PERSONALIZADO',{exact:true})).toBeVisible();
+  await expect(page.getByRole('definition').filter({hasText:'Sin descripción disponible'})).toBeVisible();
+  await expect(page.getByText('FUTURE_INTERNAL_CODE',{exact:false})).not.toBeVisible();
+  await page.getByText('Ver referencia técnica',{exact:true}).click();
+  await expect(page.getByText('futureField: FUTURE_INTERNAL_CODE',{exact:true})).toBeVisible();
+  await noHorizontalOverflow(page);
 });

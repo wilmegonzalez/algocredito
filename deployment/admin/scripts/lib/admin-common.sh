@@ -52,7 +52,8 @@ ADMIN_DB_PORT="${ADMIN_DB_PORT:-5432}"
 ADMIN_API_PORT="${ADMIN_API_PORT:-4310}"
 ADMIN_KEEP_RELEASES="${ADMIN_KEEP_RELEASES:-3}"
 # Esquema principal que exige el puente del panel (backend/src/admin/server.ts).
-ADMIN_REQUIRED_PRINCIPAL_SCHEMA=179
+ADMIN_REQUIRED_PRINCIPAL_SCHEMA=180
+ADMIN_SCHEMA_TARGET=3
 unset __admin_prefix
 
 admin_info() { printf '[%s] %s\n' "$ADMIN_NAME" "$*"; }

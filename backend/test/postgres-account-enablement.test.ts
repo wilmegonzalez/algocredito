@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {Request} from 'express';
+import {grantPlatformEligibility} from './helpers/platform-eligibility.js';
 const enabled=process.env.RUN_POSTGRES_TESTS==='1';
 const files=enabled?mkdtempSync(join(tmpdir(),'account-enable-files-')):join(tmpdir(),'account-enable-files-unused');
 process.env.FILE_STORAGE_ROOT=files;
@@ -60,10 +61,14 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
   await assert.rejects(call(()=>service.uploadEnablementDocument(req(Buffer.from('not a pdf'),{},f.ownerId,{...headers,'X-Upload-Key':randomUUID()}))));
   body.documentIds=[docId];
  });
- await t.test('OWNER enables savings without any platform envelope and replay has one revision',async()=>{
+ await t.test('OWNER requests savings without any platform envelope; Admin decides; replay has one revision',async()=>{
   const result=await call(()=>service.saveEnablement(req(body,{productType:'SAVINGS_DEMAND'})));assert.equal(result.version,1);
   assert.equal((await call(()=>service.saveEnablement(req(body,{productType:'SAVINGS_DEMAND'})))).id,result.id);
   assert.equal((await admin.query('SELECT count(*)::int AS n FROM account_signed_authorizations WHERE tenant_id=$1',[f.tenantId])).rows[0].n,0);
+  // 180: la declaración es una solicitud; sin la decisión de AlgoCrédito Admin no habilita.
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
+  assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')?.state,'PLATFORM_REVIEW_PENDING');
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
  });
  await t.test('reserved current/term/internal products never become available',async()=>{
@@ -137,6 +142,7 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
  });
  await t.test('cooperative admission requires membership even when the product does not request it',async()=>{
   await call(()=>service.saveEnablement(req({...body,expectedVersion:4,institutionKind:'COOPERATIVE',idempotencyKey:randomUUID()},{productType:'SAVINGS_DEMAND'})));
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   await assert.rejects(call(()=>accounts.requestAccount(req({productId:product.id,clientId:seed.clientId,idempotencyKey:randomUUID()}))),{code:'ACCOUNT_AFFILIATION_REQUIRED'});
   await call(()=>accounts.createAffiliation(req({memberReference:'SYNTHETIC-MEMBER',startedOn:v.institution.today},{clientId:seed.clientId})));
   const request=await call(()=>accounts.requestAccount(req({productId:product.id,clientId:seed.clientId,idempotencyKey:randomUUID()}))) as any;
@@ -150,6 +156,8 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
   const headers={'X-Document-Kind':'TAX_BASIS','X-Document-Reference':'Synthetic individual fiscal basis','X-Upload-Key':randomUUID(),'X-File-Name':'tax.pdf','Content-Type':'application/pdf'};
   const tax=await call(()=>service.uploadEnablementDocument(req(Buffer.from('%PDF-1.4\n%%EOF'),{},f.ownerId,headers)));
   await call(()=>service.saveEnablement(req({...body,expectedVersion:5,fiscalMode:'NO_WITHHOLDING_DOCUMENTED',documentIds:[docId,tax.id],idempotencyKey:randomUUID()},{productType:'SAVINGS_DEMAND'})));
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.interestClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false,'180: renovación pendiente de Admin');
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.interestClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
   const pending=await call(()=>interest.requestInterestTerms(req({...terms,idempotencyKey:randomUUID()},{productId:product.id})));
   await assert.rejects(call(()=>interest.decideInterestTerms(req({version:1},{termsId:pending.id}),'APPROVED')),{code:'ACCOUNT_INTEREST_SELF_DECISION'});

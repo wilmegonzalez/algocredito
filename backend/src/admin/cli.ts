@@ -7,6 +7,8 @@ import { adminPasswordProblem, hashAdminPassword, totpUri } from './auth.js';
 import { loadAdminConfig } from './config.js';
 import { sealSecret } from './crypto.js';
 import { adminQuery, adminTx,closeAdminDatabase } from './db.js';
+import { recoverAdminTotp } from './local-mfa-recovery.js';
+import { evidenceCapability } from '../institution-evidence/channel.js';
 
 /**
  * Operaciones locales explícitas del panel. No hay administrador por omisión ni
@@ -26,13 +28,20 @@ const option = (name: string) => {
 function lines() {
   const reader = createInterface({ input: process.stdin, terminal: false });
   const queue: string[] = [];
-  const waiting: Array<(line: string) => void> = [];
-  reader.on('line', (line) => { const next = waiting.shift(); if (next) next(line); else queue.push(line); });
+  const waiting: Array<{ resolve: (line: string) => void; reject: (error: Error) => void }> = [];
+  let closed = false;
+  reader.on('line', (line) => { const next = waiting.shift(); if (next) next.resolve(line); else queue.push(line); });
+  reader.on('close', () => {
+    closed = true;
+    for (const next of waiting.splice(0)) next.reject(new Error('Entrada cerrada; operación cancelada.'));
+  });
   return {
     next(prompt: string): Promise<string> {
       process.stderr.write(prompt);
       const line = queue.shift();
-      return line !== undefined ? Promise.resolve(line) : new Promise((resolve) => waiting.push(resolve));
+      if (line !== undefined) return Promise.resolve(line);
+      if (closed) return Promise.reject(new Error('Entrada cerrada; operación cancelada.'));
+      return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
     },
     close: () => reader.close()
   };
@@ -100,15 +109,37 @@ async function unlock() {
 
 async function main() {
   switch (command) {
+    case 'check-institution-evidence':
+      if (!await evidenceCapability()) throw new Error('Custodio documental no disponible o incompatible. Las aprobaciones permanecen bloqueadas.');
+      console.log('Custodio documental: protocolo, credencial, socket, almacenamiento, schema y auditoría verificados.');
+      return;
+    case 'recover-mfa': {
+      const email = (option('email') ?? '').trim().toLowerCase();
+      if (!process.stdin.isTTY || !process.stderr.isTTY || option('confirm-email') !== email || !email) {
+        throw new Error('Recuperación solo en terminal interactiva; confirma --confirm-email con el correo exacto.');
+      }
+      const config = loadAdminConfig();
+      const input = lines();
+      try {
+        const password = await input.next('Contraseña ACTUAL del administrador: ');
+        const reason = await input.next('Motivo de recuperación (10–500 caracteres, sin secretos): ');
+        const secret = await generateTotpSecret();
+        process.stderr.write(`\nNO copies ni compartas esta pantalla. Inscribe un NUEVO factor:\n${totpUri(config.ADMIN_MFA_ISSUER, email, secret)}\n\n`);
+        const code = (await input.next('Código de 6 dígitos del NUEVO factor: ')).trim();
+        console.log(JSON.stringify(await recoverAdminTotp(config, { email, password, reason, secret, code })));
+      } finally { input.close(); }
+      return;
+    }
     case 'bootstrap': await bootstrap(); return;
     case 'list': await list(); return;
     case 'unlock': await unlock(); return;
-    default: throw new Error('Uso: admin <bootstrap|list|unlock> [opciones]');
+    default: throw new Error('Uso: admin <bootstrap|list|unlock|recover-mfa|check-institution-evidence> [opciones]');
   }
 }
 
-main().then(() => closeDatabase()).then(() => process.exit(0)).catch(async (error: unknown) => {
+main().then(() => closeAdminDatabase()).then(() => closeDatabase()).then(() => process.exit(0)).catch(async (error: unknown) => {
   console.error(`Error: ${(error as Error).message}`);
   await closeDatabase().catch(() => undefined);
+  await closeAdminDatabase().catch(() => undefined);
   process.exit(1);
 });

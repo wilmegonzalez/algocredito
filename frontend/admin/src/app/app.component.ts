@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterOutlet } from '@angular/router';
+import { PasskeysService, passkeyMessage } from './core/passkeys.service';
 import { AuthService } from './core/auth.service';
 import { DialogService } from './core/dialog.service';
 import { ThemeService } from './core/theme.service';
@@ -31,6 +32,8 @@ import { ThemeService } from './core/theme.service';
     <dialog class="modal" #reauthDialog (cancel)="cancelReauth($event)" aria-labelledby="reauth-title">
       <form (submit)="confirmReauth($event)">
         <h2 id="reauth-title">Confirma tu identidad</h2>
+        @if(passkeys.supported){<button type="button" class="btn" [disabled]="busy()" (click)="confirmPasskey()">Confirmar con llave de acceso</button>}
+        <p class="muted">También puedes usar tu contraseña y código autenticador.</p>
         <p class="muted">Esta acción es crítica. Escribe tu contraseña y un código nuevo de tu aplicación autenticadora.</p>
         <label class="field">Contraseña <input type="password" name="password" autocomplete="current-password" [(ngModel)]="password" required></label>
         <label class="field">Código MFA <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" [(ngModel)]="code" required></label>
@@ -50,6 +53,7 @@ import { ThemeService } from './core/theme.service';
 })
 export class AppComponent {
   protected readonly dialogs = inject(DialogService);
+  protected readonly passkeys = inject(PasskeysService);
   private readonly auth = inject(AuthService);
   private readonly reasonDialog = viewChild.required<ElementRef<HTMLDialogElement>>('reasonDialog');
   private readonly reauthDialog = viewChild.required<ElementRef<HTMLDialogElement>>('reauthDialog');
@@ -76,6 +80,10 @@ export class AppComponent {
   closeReason(value: string | null): void { this.dialogs.reasonRequest()?.resolve(value); }
   cancelReason(event: Event): void { event.preventDefault(); this.closeReason(null); }
 
+  async confirmPasskey(): Promise<void> {
+    this.busy.set(true);this.reauthError.set(null);
+    try{await this.passkeys.reauth();this.finishReauth(true);}catch(e){this.reauthError.set(passkeyMessage(e));}finally{this.busy.set(false);}
+  }
   async confirmReauth(event: Event): Promise<void> {
     event.preventDefault();
     this.busy.set(true); this.reauthError.set(null);

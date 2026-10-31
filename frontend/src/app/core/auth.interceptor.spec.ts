@@ -286,6 +286,27 @@ describe('authInterceptor', () => {
     expect(dpop.rotateKey).not.toHaveBeenCalled();
   });
 
+  it('envía la recuperación de contraseña sin sesión, credenciales ni redirección al acceso', async () => {
+    session.accessToken.and.returnValue(null);
+    for (const path of ['/api/auth/password-recovery', '/api/auth/password-recovery/verify', '/api/auth/password-recovery/complete']) {
+      let captured: HttpRequest<unknown> | undefined;
+      const next: HttpHandlerFn = (request) => {
+        captured = request;
+        return of(new HttpResponse({ status: 202 }));
+      };
+      await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(
+        new HttpRequest('POST', path, { email: 'persona@example.test' }),
+        next
+      )));
+      expect(captured).withContext(path).toBeDefined();
+      expect(captured?.headers.has('Authorization')).toBeFalse();
+      expect(captured?.headers.has('DPoP')).toBeFalse();
+      expect(captured?.headers.has('X-Branch-Id')).toBeFalse();
+    }
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(session.clear).not.toHaveBeenCalled();
+  });
+
   it('no clasifica como pública una ruta cuyo pathname solo contiene el nombre público', async () => {
     let captured: HttpRequest<unknown> | undefined;
     const next: HttpHandlerFn = (request) => {

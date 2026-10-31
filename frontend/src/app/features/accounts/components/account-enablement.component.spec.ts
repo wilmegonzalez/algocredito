@@ -104,4 +104,24 @@ describe('3D habilitación responsable',()=>{
   expect(f.componentInstance.link.legalName).toBe('Operadora estable');
  });
 
+ it('180: declarar solo solicita; la elegibilidad la decide AlgoCrédito y la interfaz no ofrece productos antes',()=>{
+  const states:Array<[string,string,string|null]>=[
+   ['PLATFORM_REVIEW_PENDING','pendiente de aprobación de AlgoCrédito','eligibility-pending'],
+   ['PLATFORM_SUSPENDED','Suspendido por AlgoCrédito','eligibility-stopped'],
+   ['PLATFORM_REVOKED','Elegibilidad revocada por AlgoCrédito','eligibility-stopped'],
+   ['PLATFORM_EXPIRED','Elegibilidad vencida',null],
+   ['LEGACY_TRANSITION','revisión de AlgoCrédito pendiente','eligibility-legacy']];
+  for(const [state,label,testid] of states){
+   const data=view();data.types[0]!.state=state;api.enablementOverview.and.returnValue(of(data));
+   const f=TestBed.createComponent(AccountEnablementComponent);f.detectChanges();const el:HTMLElement=f.nativeElement;
+   expect(el.textContent).withContext(state).toContain(label);
+   if(testid)expect(el.querySelector(`[data-testid="${testid}"]`)).withContext(state).not.toBeNull();
+   expect(el.textContent).withContext(state).not.toContain('Habilitado mediante declaración');
+   const products=el.querySelector('a[href="/configuracion/cuentas?seccion=productos"]');
+   if(state==='LEGACY_TRANSITION')expect(products).withContext(state).not.toBeNull();else expect(products).withContext(state).toBeNull();
+   expect(el.textContent).withContext(state).not.toMatch(/Aprobar elegibilidad|Conceder|GRANTED|DEPOSIT_TAKING/);
+   f.destroy();
+  }
+ });
+
 });

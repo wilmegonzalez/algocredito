@@ -39,6 +39,9 @@ pg_restore --exit-on-error --no-owner --no-privileges --role=adm_owner --dbname=
 for step in preflight upgrade verify;do
  psql "$OWNER_URL" -Xq -v ON_ERROR_STOP=1 -f "$ROOT/database/algocredito_${step}_179_independent_admin_database.sql"
 done
+for step in preflight upgrade verify;do
+ psql "$OWNER_URL" -Xq -v ON_ERROR_STOP=1 -f "$ROOT/database/algocredito_${step}_180_savings_platform_eligibility.sql"
+done
 createdb -h 127.0.0.1 -p "$PORT" -O adm_admin_owner algocredito_admin_test
 ADMIN_OWNER_URL="postgresql://adm_admin_owner@127.0.0.1:$PORT/algocredito_admin_test"
 ADMIN_MIGRATION_DATABASE_URL="$ADMIN_OWNER_URL" bash "$ROOT/deployment/admin/scripts/migrate-admin.sh"
@@ -63,16 +66,18 @@ export ADMIN_DATABASE_URL="postgresql://adm_panel@127.0.0.1:$PORT/algocredito_ad
 export ADMIN_INTEGRATION_DATABASE_URL="postgresql://adm_bridge@127.0.0.1:$PORT/algocredito_main_test"
 export ADMIN_TEST_ADMIN_OWNER_URL="$ADMIN_OWNER_URL"
 export ADMIN_TEST_OWNER_URL="$OWNER_URL" ADMIN_TEST_RUNTIME_URL="postgresql://adm_runtime@127.0.0.1:$PORT/algocredito_main_test"
-export ADMIN_MFA_ENCRYPTION_KEY="$KEY" ADMIN_PUBLIC_ORIGIN=http://127.0.0.1:4320 ADMIN_PUBLIC_WEB_URL=http://127.0.0.1:4200
+export ADMIN_MFA_ENCRYPTION_KEY="$KEY" ADMIN_PUBLIC_ORIGIN=http://localhost:4320 ADMIN_PUBLIC_WEB_URL=http://127.0.0.1:4200
 export PLATFORM_MAIL_MODE=spool PLATFORM_MAIL_SPOOL_DIR="$WORK/mail" FILE_STORAGE_ROOT="$WORK/files"
 export ALGOBACK_BILLING_MODAL_BASE_URL=https://never-contact.invalid
 cd "$ROOT/backend"
-node --import tsx --test --test-concurrency=1 test/postgres-admin-panel.test.ts
+node --import tsx --test --test-concurrency=1 test/postgres-admin-panel.test.ts test/postgres-admin-passkeys.test.ts test/postgres-admin-savings-eligibility.test.ts
 
 if [[ "${ADMIN_UI_E2E:-0}" == "1" ]]; then
   if [[ "${ADMIN_E2E_DISABLED_MAIL:-0}" == 1 ]];then export PLATFORM_MAIL_MODE=disabled;fi
   ADMIN_E2E_PORT="${ADMIN_E2E_API_PORT:-4391}"
-  export ADMIN_PORT="$ADMIN_E2E_PORT" ADMIN_PUBLIC_ORIGIN="http://127.0.0.1:${ADMIN_E2E_UI_PORT:-4392}"
+  # La matriz ampliada supera veinte ingresos desde la misma IP; no cambia el límite real.
+  export ADMIN_AUTH_RATE_LIMIT_MAX=200
+  export ADMIN_PORT="$ADMIN_E2E_PORT" ADMIN_PUBLIC_ORIGIN="http://localhost:${ADMIN_E2E_UI_PORT:-4392}"
   node --import tsx test/fixtures/admin-e2e-seed.ts > "$WORK/admin-e2e.json"
   node --import tsx src/admin/server.ts > "$WORK/admin-api.log" 2>&1 &
   ADMIN_PID=$!

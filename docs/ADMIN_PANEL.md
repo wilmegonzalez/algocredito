@@ -1,4 +1,136 @@
-# Cierre mínimo MVP — actualización29/10/2026
+# Elegibilidad de ahorro (Admin3 / principal180) —2026-10-31
+
+Sección «Ahorro»: cola de empresas con base jurídica o transición (`savings.view`: SUPERADMIN,
+SECURITY_ADMIN, COMMERCIAL_ADMIN, AUDITOR) y expediente por empresa con declaración, documentos
+por huella, historia de decisiones y conteos sin importes. Las decisiones son solicitudes
+CRITICAL de la máquina existente: `SAVINGS_ELIGIBILITY_GRANT` (solicitan SECURITY/COMMERCIAL,
+aprueba solo SUPERADMIN), `…_SUSPEND` y `…_REVOKE` (aprueban y ejecutan SUPERADMIN/SECURITY);
+reautenticación reciente, caducidad24h, aprobador activo, ejecutor ≠ solicitante, sin miembros de
+la empresa (`ADMIN_TENANT_CONFLICT`). El efecto lo produce el contrato180 en la base principal y
+queda auditado; Admin exige principal180 y su schema3. Actualizar el público primero.
+[Contrato y matriz](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+# Presentación y llaves de acceso del panel —2026-10-31
+
+La solicitud del propietario autoriza mejorar la presentación general del Admin y añadir
+Passkeys siguiendo la experiencia de AlgoCrédito. Implementación local con pruebas en
+bases desechables; la versión fuente/aplicada y evidencia vigente están en
+[PROJECT_STATE](PROJECT_STATE.md). No se aplican cambios a bases persistentes ni se despliega.
+
+## Experiencia de uso
+
+Navegación con iconos, jerarquía de títulos, tarjetas y tablas coherentes en temas claro/
+oscuro y móvil. «Inicio» y «Períodos de prueba» reemplazan Dashboard/Trials. Roles,
+estados, eventos, métodos de identidad, resultados de solicitudes y claves de suscripción
+se presentan mediante un catálogo común en español. Estado de plataforma usa fichas,
+no JSON. Los valores y contratos del API no se traducen ni cambian; los textos libres y
+referencias del operador se conservan. La consulta de auditoría usa acciones con etiquetas.
+
+«Mi acceso» está disponible para toda sesión administrativa, sin conceder permisos de
+Seguridad sobre terceros. Permite listar, registrar (máximo cuatro), renombrar y revocar
+las propias llaves; muestra fechas y mensajes de cancelación comprensibles. La revocación
+requiere motivo auditado y confirmación reciente, cierra todas las sesiones propias y
+conserva credenciales/historia. Contraseña+TOTP permanece como alternativa y bootstrap.
+
+## Corrección de alineación y etiquetas — seguimiento31/10/2026
+
+Reporte del propietario: controles a distintas alturas y códigos internos todavía poco
+legibles. Se reprodujo la casilla «Solo mías» agrandada/desplazada por las reglas de
+inputs generales, la mezcla de alturas en acciones de administradores y la exposición
+de métodos de sesión/estados de entrega sin traducir. El arreglo anterior no cubría
+estos casos; esta sección amplía su validación visual, sin dar por corregido un deploy.
+
+- Filtros con cuadrícula explícita: campos/botones de42px, alineados abajo en escritorio,
+  dos columnas cuando falta espacio y una en móvil. Checkbox independiente de18px,
+  con texto al lado. Alta de administradores, filtros y edición de llaves comparten
+  estos criterios; acciones de tabla agrupadas en selector y botones de igual altura.
+- Parámetros y resultados se renderizan como pares etiqueta/valor, con ancho completo
+  en su sección; las solicitudes pasan a una columna en tablet y no comprimen fechas
+  entre columnas anidadas. Los valores originales del contrato HTTP no se modifican.
+- Catálogo explícito para los cinco métodos de autenticación públicos, revocaciones,
+  eventos de acceso, entrega de recuperación, DIRECT, COLLECTOR/CUSTOM, eventos de la
+  API interna y claves reales de ejecución como tenantStatus/trialEndsAt/suspendedAt.
+  La entrega usa traducción contextual: DISABLED en correo no describe una cuenta.
+- Se elimina la conversión automática de códigos desconocidos a palabras inglesas
+  separadas por espacios. Un enum sin catálogo indica «Sin descripción disponible»;
+  las fichas dinámicas conservan el original bajo «Ver referencia técnica». Nombres,
+  motivos, cargos declarados y nombres de planes son textos libres y se conservan,
+  incluso si contienen mayúsculas/guiones bajos. No se inventa una traducción.
+
+Validación local final: Admin build producción y tipos estrictos PASS, sin warnings de
+presupuesto; E2E16/16 PASS en Chromium escritorio/tablet/móvil y WebKit escritorio/móvil.
+Se comprueban posiciones/alturas de filtros, tamaño y uso del checkbox, grupos de
+acciones sin desbordamiento, textos libres intactos, códigos traducidos y referencias
+solo desplegables. Inspección visual de capturas desktop/tablet/móvil, incluidos filtros,
+acciones, sesiones y solicitud con resultado poblado. La matriz operativa anterior
+(login, segregación, temas y Passkeys virtuales) sigue pasando.
+
+Los cinco casos adicionales de presentación usan respuestas de transporte sintéticas
+para llenar estados raros, después del login real; no modifican API ni reglas. Los
+otros once escenarios conservan API/DB reales. El arnés también reejecutó Admin32/32
+en PostgreSQL desechable. Una primera aserción de los casos nuevos usaba nombre
+accesible de dt (no definido por ese rol); se corrigió el selector textual antes del
+resultado final. No se reejecutaron suites financieras/globales para esta corrección
+exclusivamente frontend. Sin cambios backend/schema, bases persistentes, commit o deploy.
+
+Evidencia ignorada por Git: `artifacts/admin-layout-labels-2026-10-31/`. Repetir:
+
+```bash
+ADMIN_UI_E2E=1 ADMIN_E2E_OUTPUT="$PWD/artifacts/admin-layout-labels-2026-10-31/browser" bash deployment/tests/admin-panel-local.test.sh
+# frontend/admin: ../node_modules/.bin/ng build
+# frontend/admin: ../node_modules/.bin/tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters
+```
+
+Los paquetes de ensayo anteriores a esta corrección no incluyen estos ajustes visuales;
+regenerarlos mediante el empaquetador oficial cuando se prepare el siguiente release.
+
+## Autenticación WebAuthn administrativa
+
+Se reutilizan las bibliotecas SimpleWebAuthn instaladas y la infraestructura de sesión,
+CSRF, auditoría, rate limiting y red del panel. El servicio propio es
+`backend/src/admin/passkeys.ts`; nunca consulta ni usa credenciales Passkey públicas.
+Las nuevas tablas y provenance de sesión viven exclusivamente en la base administrativa.
+La migración publicada anterior no se modifica; el migrador verifica todos los checksums
+del ledger y del manifiesto, aplica la siguiente versión y rechaza downgrade/huecos.
+
+- RP y origen vienen exclusivamente de `ADMIN_PUBLIC_ORIGIN`, con nombre DNS y HTTPS.
+  En desarrollo se utiliza `http://localhost:4320`; una IP numérica no es RP admitido.
+  La API puede seguir escuchando en127.0.0.1. No se toma RP de cabeceras del cliente.
+- Registro discoverable y verificación del usuario obligatorios; claves ES256/RS256,
+  sin solicitar attestation identificable. Primer registro exige contraseña+TOTP reciente;
+  registros posteriores y gestión exigen identidad reciente.
+- Challenges de cinco minutos ligados a cookie opaca del navegador para login y a
+  cuenta/sesión/auth_version para registro y reautenticación. Se consumen fuera de la
+  transacción criptográfica: una firma inválida tampoco se puede repetir. Se rechazan
+  crossOrigin/topOrigin, origen/RP/handle incorrectos y falta de verificación del usuario.
+- Se bloquean cuenta/sesión/credencial y se vuelven a validar estado, versión, corte de
+  sesiones, revocación y vencimiento. El límite se comprueba bajo lock del usuario.
+  Contador estricto para llaves de dispositivo; anomalía de contador de llaves
+  sincronizadas se audita, preservando su elegibilidad de respaldo.
+- Login con llave+verificación del dispositivo emite sesión ACTIVE nueva y CSRF nuevo,
+  con permisos vigentes y los mismos límites de inactividad/duración. Reautenticación
+  verifica una llave propia y renueva provenance en la sesión actual. Fallar o cancelar
+  una ceremonia no cierra una sesión válida. Auditoría y efecto son atómicos.
+
+| Rutas bajo `/admin-api` | Protección |
+| --- | --- |
+| `POST /auth/passkeys/options`, `/auth/passkeys/verify` | Red/origen/tasa, cookie de ceremonia y firma+UV |
+| `GET /passkeys` | Sesión activa; solo llaves propias, sin material de clave |
+| `POST /passkeys/register/options`, `/passkeys/register/verify` | Sesión, CSRF, identidad reciente; primer registro contraseña+TOTP |
+| `POST /passkeys/reauth/options`, `/passkeys/reauth/verify` | Sesión/CSRF; llave propia, firma+UV |
+| `POST /passkeys/:id/rename`, `/passkeys/:id/revoke` | Sesión/CSRF, identidad reciente y pertenencia |
+
+Aplicación/actualización: usar el paquete Admin verificado y el flujo `update` de la
+[guía](../deployment/admin/README.md), con respaldo y mantenimiento. Un upgrade con
+migración no permite rollback de código hacia un schema anterior: requiere la recuperación
+verificada del respaldo según la guía. No cambiar el origen de un panel ya instalado como
+parte de update; si hace falta, usar `configure-network` primero y verificar dominio/TLS.
+Llaves anteriores quedan ligadas al RP original. Dispositivos físicos y smoke del dominio
+real son validaciones posteriores; el autenticador virtual no los sustituye.
+
+---
+
+# Histórico: cierre mínimo MVP — actualización29/10/2026
 
 Fuente179/Admin1 sin cambios de schema ni producto. Solo se cierran impedimentos de
 seguridad/release. Recuperaciones sin entrega, consulta de archivos privados y aprobación
@@ -11,7 +143,7 @@ los paquetes definitivos pendientes y las salvedades están en PROJECT_STATE y e
 
 # AlgoCrédito Admin — base administrativa independiente
 
-Estado fuente: **principal179 + Admin1**, producto1.4.7. La autorización del29/10/2026
+Estado del corte histórico: **principal179 + Admin1**, producto1.4.7. La autorización del29/10/2026
 permite implementación y pruebas desechables, NO aplicar a desarrollo persistente
 ni conectarse a producción. Según el propietario,178 existe únicamente en desarrollo;
 producción no tiene178. [Estado y evidencia](PROJECT_STATE.md).
@@ -127,7 +259,7 @@ la base independiente. No se requiere desplegar ni operar el modelo compartido17
 Guía del operador, órdenes y recuperación: [deployment/admin/README.md](../deployment/admin/README.md).
 Resultados y GO/NO-GO: [informe](../deployment/reports/production-deployment-preparation-2026-10-29.md).
 
-- **Paquete y herramienta.** Paquete propio `<slug>-admin-<releaseId>.tar.gz`
+- **Paquete y herramienta.** Paquete propio `<slug>-admin-<versión>.tar.gz`
   (`package-admin.sh`): reproducible, sin secretos ni dependencias de desarrollo, con
   manifiesto de schemas exigidos (Admin1, principal179). Lo instala `admin-deploy.sh` en
   `/opt/<slug>-admin` con `current`/`previous`, unidad `<slug>-admin.service` y usuario
@@ -140,8 +272,8 @@ Resultados y GO/NO-GO: [informe](../deployment/reports/production-deployment-pre
   - en producción el correo es SMTP real o `disabled`, nunca `spool`;
   - la salud exige además que responda el proceso del release activo.
 - **Límite.** El panel no lee los documentos privados del API público (0700 de otro usuario):
-  el MVP bloquea consulta de archivos y aprobación con503 explícito en backend, sin
-  opción para retirar el bloqueo. Las consultas de metadatos continúan disponibles.
+  el MVP inicial bloqueaba consulta/aprobación con503. El canal jurídico posterior
+  permite revisión acotada sin ampliar ese acceso Linux (ver «Instituciones representadas»).
 
 ## Desarrollo local ya en178: transición EJECUTADA (29/10)
 
@@ -212,9 +344,9 @@ con escritores detenidos. Nunca volver a apuntar el panel nuevo al almacenamient
   de administradores, revocar sesiones (usuarios y panel), decisiones de
   instituciones y ejecución de solicitudes críticas (MFA, desbloqueo, suspensión).
 - Cambiar roles o estado incrementa `auth_version`: las sesiones del afectado caducan.
-- **Limitación:** MFA resistente a phishing (WebAuthn/passkeys para administradores)
-  NO implementado; el código existente de passkeys es de empresas. Mejora posterior;
-  contraseña+TOTP obligatorio con los controles vigentes es el mecanismo inicial del MVP.
+- El mecanismo inicial contraseña+TOTP se conserva. Las llaves resistentes a phishing
+  del panel están implementadas en el alcance de la sección vigente superior; las
+  credenciales públicas permanecen separadas.
 
 ## Roles y segregación
 
@@ -251,7 +383,7 @@ EXECUTED se confirma después en Admin; una interrupción permite recuperar el r
 | Trials | IMPLEMENTADO · PROBADO | Prueba local; límite de días y de pruebas por empresa; empresas que comparten RNC se señalan |
 | Suscripciones y planes | IMPLEMENTADO (solo consulta) | Proyección confirmada; AlgoBack es la autoridad |
 | Solicitudes | IMPLEMENTADO · PROBADO | Incluye concurrencia e idempotencia |
-| Instituciones representadas | IMPLEMENTADO · PROBADO PARCIAL | Lista transversal, evidencia con SHA-256, conflicto de interés por correo, contrato definer; **aprobación feliz sobre una vinculación real NO EJECUTADA** en estas pruebas (requiere la siembra de 176/177 en un proceso con el rol runtime) |
+| Instituciones representadas | IMPLEMENTADO · PROBADO LOCAL | Lista transversal, evidencia con SHA-256, conflicto de interés por correo, contrato definer; **corte inicial parcial**; E2E posterior de descarga/constancia/aprobación oficial PASS en Linux y Chromium/WebKit (informe documental) |
 | Seguridad | IMPLEMENTADO · PROBADO | Administradores, activación, roles, sesiones del panel |
 | Auditoría | IMPLEMENTADO · PROBADO | `platform_admin_audit_log` (append-only) y `internal_platform_audit_log` |
 | Estado de plataforma | IMPLEMENTADO | Base, schema aplicado/esperado, pool, proceso; no sondea API público/AlgoBack |
@@ -295,15 +427,29 @@ siguiente petición de la empresa.
   de identidad (videollamada, presencial, devolución de llamada, confirmación del
   propietario) la registra otra persona. Sin bypass permanente.
 
+Auditoría de seguridad 2026-10-31 ([informe](ADMIN_SECURITY_AUTHORITY_AUDIT.md)): una aprobación
+crítica caduca a las `ADMIN_APPROVAL_TTL_HOURS` (24) y exige aprobador/verificador todavía activos;
+el rol de quien revisa, verifica o ejecuta no puede haberlo concedido otro participante; nadie usa
+el panel sobre una cuenta de empresa con su propio correo; tras un cambio de correo/usuario
+(`MEMBER_LOGIN_IDENTITY_CHANGED`) soporte espera `ADMIN_IDENTITY_CHANGE_COOLDOWN_HOURS` (72) antes
+de recuperar o restablecer MFA; el reset MFA invalida enlaces de recuperación vivos.
+
 ## Instituciones representadas
+
+Flujo local integrado y validado: [revisión segura, pruebas y actualización](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md). **GO técnico local; sin despliegue.**
 
 Integradas con la operadora jurídica única (177, alcance `INSTITUTION-177-1`).
 La decisión pasa por `platform_admin_institution_decision_179` (única función
 SECURITY DEFINER del panel): exige el contexto de la misma empresa, la identidad y roles de un
 administrador activo SUPERADMIN/SECURITY_ADMIN verificado y bloqueado en Admin, versión esperada y transición
 válida; las guardas existentes deciden autorrevisión, operadora fijada con
-historia, vigencia de representación y alcance. Antes de aprobar se comprueba el
-SHA-256 de cada evidencia. Aprobar no habilita Ahorro ni equivale a licencia; no
+historia, vigencia de representación y alcance. Antes de aprobar se comprueban los bytes, el SHA-256 y la constancia humana
+append-only de esa misma sesión y manifest. Una verificación fallida invalida revisiones
+previas y exige nueva descarga/revisión; no basta restaurar el archivo. Descarga y revisión
+usando POST acotados por tenant/link/documento/versión, sesión, CSRF, RBAC y reauth.
+Sin custodio/credencial/protocolo/auditoría válidos, APPROVE conserva503. Desde la auditoría
+2026-10-31 es el único camino: la API interna HMAC del público responde 410 y el runtime público ya
+no tiene privilegio sobre las columnas de revisión de plataforma. Aprobar no habilita Ahorro ni equivale a licencia; no
 se amplían aprobaciones176, no se sustituye una operadora con historia ni se
 tocan acreedores históricos. Conflicto de interés: el correo del administrador no
 puede pertenecer a un usuario de la empresa revisada.
@@ -351,8 +497,10 @@ Arneses actuales: `admin-database-separation-local.test.sh` (alias vigente
 loopback nuevos que se destruyen al terminar; nunca se carga backend/.env.
 Resultados y rutas certificadas en PROJECT_STATE, TESTING y el informe de separación.
 
-WebAuthn administrativo, SMTP real, aprobación feliz institucional sobre vinculación
-real, nginx/nft/VPN/Debian y producción continúan fuera de la evidencia ejecutada.
+Los cortes posteriores validan WebAuthn administrativo y la aprobación institucional
+real con evidencia sintética (descarga/constancia/aprobación Chromium y WebKit). Este
+flujo no acredita SMTP externo, VPN/Internet productivos ni reboot con systemd. Ver
+el informe documental para separar pruebas ejecutadas de límites operativos.
 La transición de la base local persistente y la provisión local de roles/ownership están
 **EJECUTADAS** (29/10, informe enlazado arriba); producción y red privada siguen
 **NO EJECUTADAS**. No commit, push, tag ni deploy.

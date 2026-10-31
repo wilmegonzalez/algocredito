@@ -28,10 +28,10 @@ async function assertDatabaseRole(): Promise<void> {
   if (row.rolsuper || row.rolbypassrls || row.rolcreaterole || row.rolcreatedb || row.owns_objects || row.owns_database || row.memberships) {
     throw new Error('El rol PostgreSQL del panel debe ser técnico y sin privilegios elevados ni propiedad de objetos.');
   }
-  if(row.schema!==1)throw new Error('El panel requiere la base administrativa independiente, schema1.');
+  if(row.schema!==3)throw new Error('El panel requiere la base administrativa independiente, schema3.');
   if(!process.env.ADMIN_INTEGRATION_DATABASE_URL)throw new Error('Falta ADMIN_INTEGRATION_DATABASE_URL para el puente limitado.');
   const integration=(await integrationQuery(`SELECT current_user AS role,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,EXISTS(SELECT 1 FROM pg_database WHERE datname=current_database() AND pg_has_role(current_user,datdba,'MEMBER')) AS owns_database,(SELECT max(version) FROM schema_migrations)::int AS schema,EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace AND pg_has_role(current_user,relowner,'MEMBER')) AS owns_objects,EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS memberships,has_database_privilege(current_user,$1,'CONNECT') AS cross_connect FROM pg_roles r WHERE rolname=current_user`,[new URL(process.env.ADMIN_DATABASE_URL!).pathname.slice(1)])).rows[0];
-  if(!integration||integration.schema!==179||integration.rolsuper||integration.rolbypassrls||integration.rolcreaterole||integration.rolcreatedb||integration.owns_objects||integration.owns_database||integration.memberships||integration.cross_connect)throw new Error('El puente requiere schema179, rol limitado y sin CONNECT a la base administrativa.');
+  if(!integration||integration.schema!==180||integration.rolsuper||integration.rolbypassrls||integration.rolcreaterole||integration.rolcreatedb||integration.owns_objects||integration.owns_database||integration.memberships||integration.cross_connect)throw new Error('El puente requiere schema180, rol limitado y sin CONNECT a la base administrativa.');
   const reverse=(await adminQuery("SELECT has_database_privilege(current_user,$1,'CONNECT') AS allowed",[new URL(process.env.ADMIN_INTEGRATION_DATABASE_URL).pathname.slice(1)])).rows[0];
   if(!reverse||reverse.allowed)throw new Error('El runtime administrativo no debe poder conectarse a la base principal.');
   if (!row.can_read_admins) throw new Error('El rol del panel no tiene los privilegios de admin-privileges.sql.');

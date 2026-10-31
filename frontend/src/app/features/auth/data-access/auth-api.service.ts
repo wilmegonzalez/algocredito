@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
+import type { PasswordPolicy } from '../../../shared/security/password-policy';
 import type { AuthResponse, AuthSession, DeploymentCapabilities, MfaChallenge, MfaEnrollmentView, MfaStatus, OrganizationOption, Session } from '../models/auth.models';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +12,12 @@ export class AuthApiService extends ApiClient {
   /** 178: solicita el enlace de recuperación; la respuesta no revela si el correo existe. */
   requestPasswordRecovery(email: string) {
       return this.http.post<{ message: string }>(`${this.base}/auth/password-recovery`, { email });
+    }
+
+  /** Comprueba el enlace sin consumirlo; devuelve su vencimiento y la política aplicable. */
+  verifyPasswordRecovery(token: string) {
+      return this.http.post<{ expiresAt: string; passwordPolicy: PasswordPolicy }>(
+        `${this.base}/auth/password-recovery/verify`, { token });
     }
 
   /** 178: el titular fija su contraseña con el token de un solo uso recibido por correo. */

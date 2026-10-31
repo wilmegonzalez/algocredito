@@ -83,18 +83,18 @@ async function verifyAdminTotp(config: AdminConfig, client: PoolClient, admin: A
   return Boolean(updated.rowCount);
 }
 
-function cookieOptions(config: AdminConfig, maxAgeMs?: number) {
+export function cookieOptions(config: AdminConfig, maxAgeMs?: number) {
   return { httpOnly: true, secure: config.cookieSecure, sameSite: 'strict' as const, path: '/',
     ...(maxAgeMs === undefined ? {} : { maxAge: maxAgeMs }) };
 }
 
-async function loadRoles(client: Pick<PoolClient, 'query'>, adminId: string): Promise<AdminRole[]> {
+export async function loadRoles(client: Pick<PoolClient, 'query'>, adminId: string): Promise<AdminRole[]> {
   const result = await client.query(`SELECT role FROM platform_admin_role_grants WHERE admin_user_id=$1 AND revoked_at IS NULL ORDER BY role`, [adminId]);
   return result.rows.map((row) => row.role as AdminRole);
 }
 
-function profile(admin: { id: string; email: string; display_name: string }, roles: AdminRole[]) {
-  return { id: admin.id, email: admin.email, displayName: admin.display_name, roles, permissions: permissionsFor(roles), features: adminFeatures() };
+export async function profile(admin: { id: string; email: string; display_name: string }, roles: AdminRole[]) {
+  return { id: admin.id, email: admin.email, displayName: admin.display_name, roles, permissions: permissionsFor(roles), features: await adminFeatures() };
 }
 
 /**
@@ -266,14 +266,14 @@ export function adminAuthRouter(config: AdminConfig, authLimiter: RequestHandler
       const fresh = newOpaqueToken();
       const csrf = newOpaqueToken();
       await client.query(`UPDATE platform_admin_sessions SET token_hash=$2,csrf_token_hash=$3,stage='ACTIVE',
-          mfa_verified_at=now(),reauthenticated_at=now(),last_seen_at=now(),
+          mfa_verified_at=now(),reauthenticated_at=now(),strong_auth_method='PASSWORD_TOTP',last_seen_at=now(),
           absolute_expires_at=now()+make_interval(hours=>$4::int),
           idle_expires_at=now()+make_interval(mins=>$5::int) WHERE id=$1`,
         [session.id, sha256Hex(fresh), sha256Hex(csrf), config.ADMIN_SESSION_ABSOLUTE_HOURS, config.ADMIN_SESSION_IDLE_MINUTES]);
       await client.query(`UPDATE platform_admin_users SET failed_attempts=0,locked_until=NULL,last_login_at=now(),updated_at=now()
         WHERE id=$1`, [admin.id]);
       await writeAudit(req, { action: 'ADMIN_LOGIN', outcome: 'SUCCESS', adminId: admin.id, sessionId: session.id }, client);
-      return { token: fresh, csrf, admin: profile(admin, await loadRoles(client, admin.id)) };
+      return { token: fresh, csrf, admin: await profile(admin, await loadRoles(client, admin.id)) };
     });
     if ('error' in result) {
       if (result.error === 'EXPIRED') res.clearCookie(config.cookieName, cookieOptions(config));
@@ -339,7 +339,7 @@ export function adminSessionRouter(config: AdminConfig, authLimiter: RequestHand
     const csrf = newOpaqueToken();
     await adminQuery('UPDATE platform_admin_sessions SET csrf_token_hash=$2 WHERE id=$1', [admin.sessionId, sha256Hex(csrf)]);
     return { csrfToken: csrf, admin: { id: admin.adminId, email: admin.email, displayName: admin.displayName,
-      roles: admin.roles, permissions: admin.permissions, features: adminFeatures() },
+      roles: admin.roles, permissions: admin.permissions, features: await adminFeatures() },
       reauthenticatedAt: admin.reauthenticatedAt, reauthWindowMinutes: config.ADMIN_REAUTH_MINUTES,
       idleMinutes: config.ADMIN_SESSION_IDLE_MINUTES };
   }));
@@ -351,7 +351,7 @@ export function adminSessionRouter(config: AdminConfig, authLimiter: RequestHand
       const row = (await client.query<AdminRow>('SELECT * FROM platform_admin_users WHERE id=$1 FOR UPDATE', [admin.adminId])).rows[0];
       const passwordOk = Boolean(row?.password_hash) && await bcrypt.compare(data.password, row!.password_hash!);
       const valid = Boolean(row) && passwordOk && await verifyAdminTotp(config, client, row!, data.code);
-      if (valid) await client.query('UPDATE platform_admin_sessions SET reauthenticated_at=now() WHERE id=$1', [admin.sessionId]);
+      if (valid) await client.query("UPDATE platform_admin_sessions SET reauthenticated_at=now(),strong_auth_method='PASSWORD_TOTP' WHERE id=$1", [admin.sessionId]);
       await writeAudit(req, { action: 'ADMIN_REAUTHENTICATION', outcome: valid ? 'SUCCESS' : 'DENIED' }, client);
       return valid;
     });

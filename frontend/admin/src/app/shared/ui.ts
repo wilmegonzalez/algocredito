@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { STATUS_LABELS, statusTone } from './format';
+import { label, LABELS, fieldLabel, displayValue, isUntranslatedCode } from './labels';
+import { statusTone } from './format';
 
 @Component({
   selector: 'adm-status',
@@ -9,7 +10,7 @@ import { STATUS_LABELS, statusTone } from './format';
 export class StatusBadgeComponent {
   readonly status = input.required<string>();
   readonly tone = computed(() => statusTone(this.status()));
-  readonly label = computed(() => STATUS_LABELS[this.status()] ?? this.status());
+  readonly label = computed(() => label(this.status()));
 }
 
 @Component({
@@ -32,4 +33,24 @@ export class PagerComponent {
   readonly from = computed(() => (this.total() === 0 ? 0 : this.offset() + 1));
   readonly to = computed(() => Math.min(this.total(), this.offset() + this.limit()));
   go(direction: number): void { this.page.emit(Math.max(0, this.offset() + direction * this.limit())); }
+}
+
+
+@Component({
+  selector: 'adm-record-fields',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<dl class="record-fields">
+    @for (row of rows(); track row.key) {
+      <dt>{{ row.label }}</dt><dd>{{ row.value }}
+        @if (row.reference) { <details class="technical-reference"><summary>Ver referencia técnica</summary><code>{{ row.key }}: {{ row.reference }}</code></details> }
+      </dd>
+    } @empty { <dd>Sin detalles adicionales.</dd> }
+  </dl>`
+})
+export class RecordFieldsComponent {
+  readonly value = input.required<Record<string, unknown>>();
+  readonly rows = computed(() => Object.entries(this.value()).map(([key, value]) => ({
+    key, label: fieldLabel(key), value: displayValue(value, key),
+    reference: !LABELS[key] || isUntranslatedCode(value,key) ? (typeof value === 'object' ? JSON.stringify(value,null,2) : String(value ?? '—')) : null
+  })));
 }

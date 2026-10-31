@@ -134,6 +134,8 @@ server {
         proxy_request_buffering on;
     }
 
+    location ^~ /institution-evidence/ { return 404; }
+
     location /api/ {
 {{ api_security_headers() }}
         proxy_pass http://127.0.0.1:{{ app_port }};
@@ -246,6 +248,8 @@ server {
         proxy_read_timeout 150s;
         proxy_request_buffering on;
     }
+
+    location ^~ /institution-evidence/ { return 404; }
 
     location /api/ {
 {{ api_security_headers() }}

@@ -30,7 +30,9 @@ export class AccountEnablementComponent implements OnInit {
     SIGNED_ENABLED: 'Habilitado mediante documento firmado', NOT_ENABLED: 'No habilitado', INCOMPLETE: 'Documentación incompleta',
     DECLARED_ENABLED: 'Habilitado mediante declaración', SUSPENDED: 'Suspendido', EXPIRED: 'Vencido', PLATFORM_BLOCKED: 'Revisión independiente requerida',
     REPRESENTATION_REQUIRED:'Representación no vigente', FISCAL_PROFILE_REQUIRED:'Perfil tributario pendiente', DECLARATION_RENEWAL_REQUIRED:'Confirma la nueva representación',
-    INSTITUTION_CHANGED: 'Habilitación de otra entidad: nuevas aperturas detenidas'
+    INSTITUTION_CHANGED: 'Habilitación de otra entidad: nuevas aperturas detenidas',
+    PLATFORM_REVIEW_PENDING: 'Solicitud enviada: pendiente de aprobación de AlgoCrédito', PLATFORM_SUSPENDED: 'Suspendido por AlgoCrédito',
+    PLATFORM_REVOKED: 'Elegibilidad revocada por AlgoCrédito', PLATFORM_EXPIRED: 'Elegibilidad vencida', LEGACY_TRANSITION: 'Habilitado en transición: revisión de AlgoCrédito pendiente'
   };
   readonly activities: Record<string, string> = {OTHER: 'Pendiente de indicar', SUPERVISED_DEPOSIT: 'Entidad facultada para captar depósitos',
     COOPERATIVE: 'Cooperativa de ahorro y crédito', CREDIT_ONLY: 'Financiera dedicada solo a créditos'};
@@ -162,7 +164,7 @@ export class AccountEnablementComponent implements OnInit {
     if (payload !== this.submission?.payload) this.submission = {payload, key: newIdempotencyKey()};
     this.api.saveEnablement(this.editor.code, {...body, idempotencyKey: this.submission!.key})
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => {this.busy = false; this.cdr.markForCheck();})).subscribe({
-        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? 'Habilitación suspendida. El historial se conserva.' : 'Habilitación registrada. Ya puedes configurar un producto de ahorro.'; this.load(); this.changed.emit();},
+        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? 'Habilitación suspendida. El historial se conserva.' : 'Solicitud registrada. AlgoCrédito revisará la elegibilidad antes de que puedas abrir cuentas de ahorro.'; this.load(); this.changed.emit();},
         error: e => {this.draft.password = ''; this.draft.totpCode = ''; this.error = apiErrorMessage(e, 'No se pudo registrar la declaración.');}
       });
   }

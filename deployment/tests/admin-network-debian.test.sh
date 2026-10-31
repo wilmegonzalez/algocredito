@@ -22,15 +22,21 @@ docker network create --subnet 10.32.200.0/24 "$NET" >/dev/null
 for image in ${ADMIN_DEBIAN_IMAGES:-debian:bookworm debian:trixie}; do
   echo "== $image"
   rm -f "$WORK"/ready-*
+  rm -f "$WORK/clients-done"
   docker run -d --name "acadmin-srv-$$" --network "$NET" --ip 10.32.200.10 --cap-add NET_ADMIN \
-    -e GUEST_HOLD_SECONDS=150 -v "$ROOT/deployment:/src/deployment:ro" -v "$WORK:/work" "$image" \
+    -e GUEST_HOLD_SECONDS=600 -v "$ROOT/deployment:/src/deployment:ro" -v "$WORK:/work" "$image" \
     bash /src/deployment/tests/helpers/admin-debian-guest.sh server >/dev/null
-  for _ in $(seq 1 240); do ls "$WORK"/ready-* >/dev/null 2>&1 && break; sleep 1; done
+  for _ in $(seq 1 240); do
+    ls "$WORK"/ready-* >/dev/null 2>&1 && break
+    [[ "$(docker inspect -f '{{.State.Running}}' "acadmin-srv-$$")" == true ]] || break
+    sleep 1
+  done
   ls "$WORK"/ready-* >/dev/null 2>&1 || { docker logs "acadmin-srv-$$" | tail -30; echo "FAIL $image: el servidor no quedó listo"; exit 1; }
   docker run --rm --network "$NET" --ip 10.32.200.20 -v "$ROOT/deployment:/src/deployment:ro" "$image" \
     bash /src/deployment/tests/helpers/admin-debian-guest.sh client 10.32.200.10 > "$WORK/allowed.txt"
   docker run --rm --network "$NET" --ip 10.32.200.200 -v "$ROOT/deployment:/src/deployment:ro" "$image" \
     bash /src/deployment/tests/helpers/admin-debian-guest.sh client 10.32.200.10 > "$WORK/denied.txt"
+  touch "$WORK/clients-done"
   docker wait "acadmin-srv-$$" >/dev/null
   docker logs "acadmin-srv-$$" > "$WORK/server.txt" 2>&1
   docker rm "acadmin-srv-$$" >/dev/null
@@ -40,6 +46,11 @@ for image in ${ADMIN_DEBIAN_IMAGES:-debian:bookworm debian:trixie}; do
   expect "plantillas (nginx -t, nft -c reales)" "$(grep -E '^Resultado:' "$WORK/server.txt" | head -1 | awk '{print $2}')" PASS
   expect "validate-nginx-site.sh con nginx.conf de Debian" "$(value server.txt validate_nginx_site)" PASS
   expect "nft -c de la tabla generada" "$(value server.txt nft_check)" PASS
+  for item in configure_simulation configure_network configure_multiple_networks configure_rollback configure_nginx_rollback configure_bad_ip configure_bad_tls network_persistence; do
+    expect "$item" "$(value server.txt "$item")" PASS
+  done
+  expect "HTTPS con certificado verificado (sin -k)" "$(value server.txt trusted_https)" 200
+  expect "se entrega el frontend Admin esperado" "$(value server.txt private_frontend)" PASS
   expect "API local por loopback" "$(value server.txt local_api)" 200
   expect "autorizado: SPA por HTTPS" "$(value allowed.txt https_root)" 200
   expect "autorizado: API por el proxy" "$(value allowed.txt https_api)" 200

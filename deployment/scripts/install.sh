@@ -49,6 +49,7 @@ cleanup() {
   unset JWT_SECRET REFRESH_TOKEN_PEPPER
   unset MFA_ENCRYPTION_KEY ON_PREMISES_SETUP_TOKEN
   unset INTERNAL_PLATFORM_CURRENT_SECRET INTERNAL_PLATFORM_PREVIOUS_SECRET
+  unset PLATFORM_SMTP_PASSWORD
   exit "$status"
 }
 trap cleanup EXIT INT TERM
@@ -416,7 +417,9 @@ if [[ -n "$ANSWERS_FILE" ]]; then
       CERTBOT_ENABLED|CERTBOT_EMAIL|CERTBOT_STAGING|TLS_CERTIFICATE_PATH|TLS_PRIVATE_KEY_PATH|\
       SINGLE_TENANT_ID|SINGLE_TENANT_NAME|MANAGE_FIREWALL|MANAGE_SWAP|SSH_PORT|\
       VENDOR_URL|SUPPORT_HELP_URL|SUPPORT_EMAIL|SUPPORT_ISSUE_URL|LEGAL_PRIVACY_URL|\
-      LEGAL_TERMS_URL|LEGAL_COOKIES_URL|LEGAL_LICENSES_URL)
+      LEGAL_TERMS_URL|LEGAL_COOKIES_URL|LEGAL_LICENSES_URL|\
+      PLATFORM_MAIL_MODE|PLATFORM_SMTP_HOST|PLATFORM_SMTP_PORT|PLATFORM_SMTP_SECURE|\
+      PLATFORM_SMTP_USERNAME|PLATFORM_SMTP_FROM_EMAIL|PLATFORM_SMTP_FROM_NAME)
         ;;
       *)
         echo "Clave '$answer_key' no permitida en install.answers. Los secretos y variables internas van por entorno seguro." >&2
@@ -528,6 +531,7 @@ INSTALL_RESUME_SECRET_NAMES=(
   DB_APP_PASSWORD DB_MIGRATION_PASSWORD DB_BACKUP_PASSWORD APP_DATABASE_URL
   APP_MIGRATION_DATABASE_URL APP_BACKUP_DATABASE_URL
   ALGOBACK_BILLING_API_KEY ALGOBACK_BILLING_HMAC_SECRET
+  PLATFORM_SMTP_PASSWORD
 )
 if [[ -d "$APP_INSTALL_SECRET_DIR" ]]; then
   for resume_name in "${INSTALL_RESUME_SECRET_NAMES[@]}"; do
@@ -698,6 +702,89 @@ for about_key in "${ABOUT_URL_KEYS[@]}"; do
 done
 [[ -z "$SUPPORT_EMAIL" ]] || valid_email "$SUPPORT_EMAIL" \
   || { echo "SUPPORT_EMAIL inválido: $SUPPORT_EMAIL" >&2; exit 65; }
+
+# ---------------------------------------------------------------------------
+# Correo de plataforma: recuperación de contraseña y avisos de seguridad de la
+# cuenta. Sin pregunta: por omisión queda `disabled` y la recuperación por
+# correo no se ofrece. `spool` no se acepta: es solo de desarrollo y el API se
+# niega a arrancar con él en producción.
+#
+# Misma precedencia que los enlaces de «Acerca de»: archivo de respuestas,
+# install.conf o, si la clave no aparece en ninguno, lo que ya tenga el .env
+# instalado. Así repetir la instalación no apaga un SMTP ya configurado.
+#
+# La contraseña SMTP es un secreto: nunca va en el archivo de respuestas. Se
+# toma de la variable PLATFORM_SMTP_PASSWORD, del .env instalado o se pide
+# oculta; en modo no interactivo, sin ella, la instalación se detiene.
+# ---------------------------------------------------------------------------
+PLATFORM_MAIL_KEYS=(PLATFORM_MAIL_MODE PLATFORM_SMTP_HOST PLATFORM_SMTP_PORT
+  PLATFORM_SMTP_SECURE PLATFORM_SMTP_USERNAME PLATFORM_SMTP_FROM_EMAIL
+  PLATFORM_SMTP_FROM_NAME)
+for mail_key in "${PLATFORM_MAIL_KEYS[@]}"; do
+  if [[ -n "${!mail_key+definida}" ]]; then
+    mail_value="${!mail_key}"
+  elif [[ -n "$CONFIG_FILE" && -r "$CONFIG_FILE" ]] \
+       && grep -qE "^[[:space:]]*${mail_key}[[:space:]]*=" "$CONFIG_FILE"; then
+    mail_value="$(config_value "$mail_key" '')"
+  elif [[ -r "$APP_ENV_FILE" ]]; then
+    mail_value="$(env_value "$APP_ENV_FILE" "$mail_key")"
+  else
+    mail_value=""
+  fi
+  mail_value="${mail_value#"${mail_value%%[![:space:]]*}"}"
+  mail_value="${mail_value%"${mail_value##*[![:space:]]}"}"
+  printf -v "$mail_key" '%s' "$mail_value"
+done
+PLATFORM_MAIL_MODE="${PLATFORM_MAIL_MODE:-disabled}"
+PLATFORM_MAIL_MODE="${PLATFORM_MAIL_MODE,,}"
+case "$PLATFORM_MAIL_MODE" in
+  disabled) ;;
+  smtp)
+    PLATFORM_SMTP_HOST="${PLATFORM_SMTP_HOST,,}"
+    PLATFORM_SMTP_PORT="${PLATFORM_SMTP_PORT:-587}"
+    PLATFORM_SMTP_SECURE="${PLATFORM_SMTP_SECURE:-false}"
+    PLATFORM_SMTP_SECURE="${PLATFORM_SMTP_SECURE,,}"
+    PLATFORM_SMTP_FROM_NAME="${PLATFORM_SMTP_FROM_NAME:-$APP_DISPLAY_NAME}"
+    [[ ${#PLATFORM_SMTP_HOST} -le 253 && "$PLATFORM_SMTP_HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] \
+      || { echo "PLATFORM_SMTP_HOST inválido: '$PLATFORM_SMTP_HOST' (solo el nombre del servidor)." >&2; exit 65; }
+    [[ "$PLATFORM_SMTP_PORT" =~ ^[0-9]+$ ]] && (( PLATFORM_SMTP_PORT >= 1 && PLATFORM_SMTP_PORT <= 65535 )) \
+      || { echo "PLATFORM_SMTP_PORT inválido: $PLATFORM_SMTP_PORT" >&2; exit 65; }
+    [[ "$PLATFORM_SMTP_SECURE" == true || "$PLATFORM_SMTP_SECURE" == false ]] \
+      || { echo "PLATFORM_SMTP_SECURE inválido: debe ser true (TLS directo, 465) o false (STARTTLS, 587)." >&2; exit 65; }
+    valid_email "$PLATFORM_SMTP_FROM_EMAIL" 2>/dev/null \
+      || { echo "PLATFORM_SMTP_FROM_EMAIL inválido: '$PLATFORM_SMTP_FROM_EMAIL'" >&2; exit 65; }
+    [[ "$PLATFORM_SMTP_FROM_NAME" != *[$'\r\n']* && ${#PLATFORM_SMTP_FROM_NAME} -le 120 ]] \
+      || { echo "PLATFORM_SMTP_FROM_NAME inválido: una sola línea de hasta 120 caracteres." >&2; exit 65; }
+    [[ "$PLATFORM_SMTP_USERNAME" != *[$'\r\n']* ]] \
+      || { echo "PLATFORM_SMTP_USERNAME inválido." >&2; exit 65; }
+    if [[ -n "$PLATFORM_SMTP_USERNAME" ]]; then
+      if [[ -z "${PLATFORM_SMTP_PASSWORD:-}" && -r "$APP_ENV_FILE" ]]; then
+        PLATFORM_SMTP_PASSWORD="$(env_value "$APP_ENV_FILE" PLATFORM_SMTP_PASSWORD)"
+      fi
+      PLATFORM_SMTP_PASSWORD="${PLATFORM_SMTP_PASSWORD:-}"
+      prompt_secret PLATFORM_SMTP_PASSWORD "Contraseña SMTP de $PLATFORM_SMTP_USERNAME: "
+      [[ -n "$PLATFORM_SMTP_PASSWORD" && "$PLATFORM_SMTP_PASSWORD" != *[$'\r\n']* ]] \
+        || { echo "PLATFORM_SMTP_PASSWORD vacía o inválida." >&2; exit 65; }
+    else
+      PLATFORM_SMTP_PASSWORD=""
+    fi
+    ;;
+  spool)
+    echo "PLATFORM_MAIL_MODE=spool solo sirve para desarrollo; usa disabled o smtp." >&2
+    exit 65
+    ;;
+  *)
+    echo "PLATFORM_MAIL_MODE inválido: '$PLATFORM_MAIL_MODE' (disabled o smtp)." >&2
+    exit 65
+    ;;
+esac
+if [[ "$PLATFORM_MAIL_MODE" != smtp ]]; then
+  # Sin SMTP no se escribe nada más: un valor viejo inválido haría fallar
+  # la lectura de la configuración de correo en el API.
+  PLATFORM_SMTP_HOST="" PLATFORM_SMTP_PORT="" PLATFORM_SMTP_SECURE=""
+  PLATFORM_SMTP_USERNAME="" PLATFORM_SMTP_PASSWORD=""
+  PLATFORM_SMTP_FROM_EMAIL="" PLATFORM_SMTP_FROM_NAME=""
+fi
 
 case "$MODE" in
   CLOUD) TENANCY_MODE=MULTI_TENANT ;;
@@ -1000,6 +1087,7 @@ export DB_BACKUP_PASSWORD
 export JWT_SECRET REFRESH_TOKEN_PEPPER MFA_ENCRYPTION_KEY
 export INTERNAL_PLATFORM_API_ENABLED INTERNAL_PLATFORM_CLIENT_ID
 export "${ABOUT_KEYS[@]}"
+export "${PLATFORM_MAIL_KEYS[@]}" PLATFORM_SMTP_PASSWORD
 export INTERNAL_PLATFORM_CURRENT_KEY_ID INTERNAL_PLATFORM_CURRENT_SECRET
 export INTERNAL_PLATFORM_CURRENT_SECRET_EXPIRES_AT
 export INTERNAL_PLATFORM_PREVIOUS_KEY_ID INTERNAL_PLATFORM_PREVIOUS_SECRET
@@ -1074,6 +1162,15 @@ printf '  %-26s %s\n' "Swap gestionado:"     "$MANAGE_SWAP (4 GB si RAM < 8 GB)"
 for about_key in "${ABOUT_KEYS[@]}"; do
   printf '  %-26s %s\n' "$about_key:" "${!about_key:-(no se muestra)}"
 done
+if [[ "$PLATFORM_MAIL_MODE" == smtp ]]; then
+  printf '  %-26s %s\n' "Correo de plataforma:" \
+    "smtp $PLATFORM_SMTP_HOST:$PLATFORM_SMTP_PORT ($([[ "$PLATFORM_SMTP_SECURE" == true ]] && echo 'TLS directo' || echo 'STARTTLS'))"
+  printf '  %-26s %s\n' "Remitente:" "$PLATFORM_SMTP_FROM_NAME <$PLATFORM_SMTP_FROM_EMAIL>"
+  printf '  %-26s %s\n' "Autenticación SMTP:" \
+    "$([[ -n "$PLATFORM_SMTP_USERNAME" ]] && echo "$PLATFORM_SMTP_USERNAME (contraseña configurada)" || echo 'sin autenticación')"
+else
+  printf '  %-26s %s\n' "Correo de plataforma:" "disabled (sin recuperación de contraseña por correo)"
+fi
 printf '  %-26s %s\n' "Release:"          "$RELEASE_ID"
 printf '  %-26s %s\n' "Esquema del paquete:" "v$LATEST_SCHEMA_VERSION"
 printf '  %-26s %s\n' "Respuestas:"       "${ANSWERS_FILE:-ninguna}"
@@ -1262,6 +1359,15 @@ payload = {
     "app_legal_terms_url": value("LEGAL_TERMS_URL"),
     "app_legal_cookies_url": value("LEGAL_COOKIES_URL"),
     "app_legal_licenses_url": value("LEGAL_LICENSES_URL"),
+    # Correo de plataforma. Con disabled la plantilla solo escribe el modo.
+    "app_platform_mail_mode": value("PLATFORM_MAIL_MODE", "disabled"),
+    "app_platform_smtp_host": value("PLATFORM_SMTP_HOST"),
+    "app_platform_smtp_port": int(value("PLATFORM_SMTP_PORT") or 587),
+    "app_platform_smtp_secure": value("PLATFORM_SMTP_SECURE") == "true",
+    "app_platform_smtp_username": value("PLATFORM_SMTP_USERNAME"),
+    "app_platform_smtp_password": value("PLATFORM_SMTP_PASSWORD"),
+    "app_platform_smtp_from_email": value("PLATFORM_SMTP_FROM_EMAIL"),
+    "app_platform_smtp_from_name": value("PLATFORM_SMTP_FROM_NAME"),
     # La version de esquema que traera esta instalacion, leida de la propia
     # cadena de migraciones del paquete. No se escribe a mano en ningun sitio:
     # anadir una migracion nueva la sube sola.
@@ -1325,6 +1431,10 @@ if [[ -n "$SAVE_ANSWERS_FILE" ]]; then
     printf 'INTERNAL_PLATFORM_CLIENT_ID=%s\n' "$INTERNAL_PLATFORM_CLIENT_ID"
     for about_key in "${ABOUT_KEYS[@]}"; do
       printf '%s=%s\n' "$about_key" "${!about_key}"
+    done
+    # Sin PLATFORM_SMTP_PASSWORD: se pasa por entorno o se conserva del .env.
+    for mail_key in "${PLATFORM_MAIL_KEYS[@]}"; do
+      printf '%s=%s\n' "$mail_key" "${!mail_key}"
     done
   } >"$answers_temporary"
   chmod 0600 "$answers_temporary"

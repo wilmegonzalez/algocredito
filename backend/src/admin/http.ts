@@ -87,7 +87,7 @@ export async function writeAudit(req: Request, entry: AuditEntry, client?: Pick<
   const context = req.admin;
   const statement = `INSERT INTO platform_admin_audit_log(admin_user_id,session_id,action,outcome,target_type,target_id,
       subject_tenant_id,reason,request_id,ip_address,user_agent,metadata)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::inet,$11,$12)`;
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::inet,$11,$12) RETURNING id::text`;
   const values = [
     entry.adminId ?? context?.principal?.adminId ?? null,
     entry.sessionId ?? context?.principal?.sessionId ?? null,
@@ -95,8 +95,8 @@ export async function writeAudit(req: Request, entry: AuditEntry, client?: Pick<
     entry.reason?.slice(0, 1000) ?? null, context?.requestId ?? randomUUID(),
     (context?.ip ?? '').replace(/^::ffff:/, ''), context?.userAgent?.slice(0, 300) ?? null, entry.metadata ?? {}
   ];
-  if (client) await client.query(statement, values);
-  else await adminQuery(statement, values);
+  const result = client ? await client.query(statement, values) : await adminQuery(statement, values);
+  return result.rows[0].id as string;
 }
 
 const POSTGRES_MESSAGES: Record<string, [number, string]> = {

@@ -64,8 +64,13 @@ DO $$ BEGIN
   OR has_table_privilege('account_institution_link_events','UPDATE') OR has_table_privilege('account_institution_link_events','DELETE')
   OR has_schema_privilege('public','CREATE')
  THEN RAISE EXCEPTION 'Runtime elevated';END IF;
- IF NOT has_table_privilege('account_institution_links','INSERT') OR NOT has_table_privilege('account_institution_links','UPDATE')
+ IF NOT has_table_privilege('account_institution_links','INSERT') OR NOT has_column_privilege('account_institution_links','status','UPDATE')
+  OR NOT has_column_privilege('account_institution_links','ended_by','UPDATE')
  THEN RAISE EXCEPTION 'Runtime cannot request or end a link';END IF;
+ -- Auditoría 2026-10-31: la revisión de plataforma solo la escribe el contrato del puente Admin.
+ IF has_column_privilege('account_institution_links','reviewed_by_platform','UPDATE')
+  OR has_column_privilege('account_institution_links','ended_by_platform','UPDATE')
+ THEN RAISE EXCEPTION 'Runtime can write platform review';END IF;
  IF EXISTS(SELECT 1 FROM account_institution_links) OR EXISTS(SELECT 1 FROM account_institution_link_events)
  THEN RAISE EXCEPTION 'No-context link leak';END IF;
  -- Sin vinculación, la empresa existente sigue siendo su propia institución (camino directo intacto).

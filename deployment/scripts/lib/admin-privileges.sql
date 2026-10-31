@@ -21,3 +21,6 @@ GRANT SELECT,INSERT,UPDATE ON platform_admin_users,platform_admin_sessions,platf
 GRANT SELECT,INSERT ON platform_admin_audit_log,platform_admin_request_events,platform_admin_integration_commands,platform_admin_command_cancellations TO :"admin_role";
 GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO :"admin_role";
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"admin_role";
+
+GRANT SELECT,INSERT,UPDATE ON platform_admin_passkeys TO :"admin_role";
+GRANT SELECT,INSERT,UPDATE,DELETE ON platform_admin_webauthn_challenges TO :"admin_role";

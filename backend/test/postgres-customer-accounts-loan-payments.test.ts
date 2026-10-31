@@ -1,4 +1,5 @@
 import { expiredAccountSubscription } from './helpers/expired-account-subscription.js';
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -103,6 +104,7 @@ test('PostgreSQL 170: pagos de préstamos desde cuentas de clientes', { skip: !e
       sequence: state.sequence + 1, previousAuthorizationId: state.last, action });
     await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'ON_PREMISES_IMPORT', importedBy: 'operator:test', url: process.env.DATABASE_URL });
+    await grantPlatformEligibility(f.tenantId);
     chain.set(f.tenantId, { sequence: Number(document.sequence), last: String(document.authorizationId) });
   }
   async function member(f: Fixture, label: string) {

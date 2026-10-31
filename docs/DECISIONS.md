@@ -1,5 +1,74 @@
 # Decisiones arquitectónicas vigentes
 
+## Elegibilidad de ahorro como decisión de plataforma —2026-10-31
+
+Solicitud expresa del propietario: la captación deja de depender solo de la declaración de la
+empresa. Se añade una condición a la admisión existente (`account_class_authorized_161`) en vez
+de un motor paralelo: todas las guardas financieras la heredan sin cambiar su semántica. La
+decisión vive en una tabla append-only con su propia secuencia y se escribe solo mediante un
+contrato definer invocado por el puente Admin; no es un booleano del tenant. Se reutiliza la
+máquina de solicitudes Admin (segregación, reautenticación, caducidad, recibo y auditoría) y no se
+crea otra vía de aprobación. Ligar la concesión al id de la declaración obliga a revisar cada
+renovación; la base firmada queda ligada a la cadena de la plataforma. Para empresas existentes
+se eligió la transición menos disruptiva que no concede a nadie nuevo: continúan solo quienes ya
+operaban con base vigente y cuentas vivas, y quedan en la cola de revisión; las alternativas más
+estrictas no se activan hasta que el propietario decida. La migración exige mantenimiento para
+clasificar sin aperturas concurrentes. [Contrato](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+## Autoridad de plataforma por privilegio y recuperación sin vía rápida —2026-10-31
+
+Se elige restringir columnas en `runtime-privileges.sql` en lugar de una migración nueva: el
+reconciliador canónico se reaplica en cada migrate/restore, no cambia la semántica de la guarda
+176 y deja las transiciones de plataforma sin privilegio para el runtime. La decisión de
+instituciones por la API interna HMAC se retira (410) en vez de endurecerla: un secreto
+compartido con el proceso público y el integrador no es una autoridad humana. La detección del
+enfriamiento usa una acción de auditoría nueva y no una columna de `users`, para no tocar el
+schema. La recuperación excepcional reutiliza la máquina de solicitudes y su segregación; no se
+crea un botón genérico ni una vía de urgencia. El reemplazo de correo por la plataforma y el
+doble control de alta de administradores quedan fuera: exigen migración Admin y autorización.
+
+## Revisión jurídica por socket del custodio existente —2026-10-31
+
+Se termina la arquitectura iniciada: Unix Domain Socket en el proceso público, sin
+servicio ni TCP nuevo. HMAC dedicado y nonce durable reutilizan primitivas/repositorio
+existentes; loopback o pertenencia al grupo nunca sustituyen la firma. El runtime Admin
+sigue sin lectura directa del almacenamiento ni CONNECT a principal; el puente conserva
+solo sus privilegios179. Se reutiliza audit Admin append-only para constancias e
+invalidaciones, sin otra tabla/modelo ni migración. La aprobación conserva la autoridad
+oficial y el recibo transaccional; la intención incluye la constancia para que una nueva
+revisión válida pueda sustituir un intento fallido sin editarlo. Verificación fallida
+invalida revisiones previas de ese vínculo y obliga a descargar/revisar de nuevo.
+Actualizar público primero; capacidad solo por handshake autenticado. Fallo del canal
+bloquea aprobaciones sin derribar SaaS. [Informe](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md).
+
+## Recuperación pública de contraseña: completar lo existente —2026-10-31
+
+Solicitud del propietario de habilitar la recuperación por correo. Se reutilizan tokens178,
+política centralizada, `auth_version`, auditoría y el SMTP de plataforma; sin migración ni
+proveedor externo. Se añade `/verify` para informar vencido/usado/inválido antes de pedir la
+contraseña (sin consumir), porque la pantalla no podía distinguir esos estados ni mostrar la
+política real. Distinguir vencido/usado solo informa a quien posee el token; cuenta desactivada
+o sin empresas se presenta como inválida. El correo no usa el outbox de notificaciones: es por
+empresa y exigiría guardar el enlace en claro; se envía tras el COMMIT y su resultado queda en
+`delivery_status`. Reintento único y solo antes de que el servidor pudiera aceptar el mensaje,
+para no duplicar correos ni insistir con credenciales o certificados rechazados. Tope adicional
+por IP (10/h) contra abuso automatizado del correo; no sustituye un antispam global.
+El interceptor trataba las rutas como protegidas y la pantalla nunca enviaba la petición: se
+declaran públicas. Activación productiva y variables del instalador quedan pendientes.
+[Contrato](../backend/docs/PASSWORD_RECOVERY.md).
+
+## Passkeys y presentación del Admin —2026-10-31
+
+Por solicitud del propietario, se añade acceso con llave al panel reutilizando
+SimpleWebAuthn y las sesiones/auditoría propias. Se conserva la separación de bases:
+no se adapta el repositorio WebAuthn público para acceder a identidades administrativas.
+Una nueva migración exclusivamente Admin añade credenciales, desafíos y provenance;
+ninguna migración publicada se edita. Registro inicial y alternativa mantienen
+contraseña+TOTP; una llave con verificación del dispositivo permite login y reauth.
+La experiencia común usa etiquetas españolas sin traducir valores del contrato HTTP.
+La red, TLS y el RP se configuran antes de inscribir llaves; cambiar RP no traslada
+credenciales. [Contrato y continuación](ADMIN_PANEL.md).
+
 ## Validadores: actualización de seguridad sin cambios económicos —2026-10-30
 
 La autorización GHSA-mrhx-c7xc-m3w5 permite adaptar validadores financieros para conservar
@@ -15,8 +84,21 @@ y las suites financieras recertifican la equivalencia. [Contrato](../backend/doc
 
 ## AlgoCrédito Admin: despliegue y paquete independientes — 2026-10-29
 
+**Instalación guiada y conservación del upgrade (30/10).** `install` puede completar
+API y acceso privado en una sola ejecución, con datos/validación de VPN explícitos.
+Si la red se difiere, el resultado es API local con pendiente visible. `configure-network`
+retoma/cambia esa fase sin migrar ni provisionar; puede crear certificado privado solo
+por solicitud y sin sobrescribir claves. Reutiliza render/check/apply, con respaldo y
+recuperación de entorno/vhost/filtro. El filtro tiene unidad de persistencia propia,
+sin editar la política global. `update` conserva configuración, TLS, redes y credenciales
+y rechaza opciones de red; respaldo incluye los archivos registrados y falla si faltan.
+No se instalan VPN ni confianza TLS en clientes, ni se presume validada infraestructura
+productiva desde pruebas locales. [Flujo del operador](../deployment/admin/README.md).
+
 **Paquete y layout.** El panel se distribuye en un paquete propio
-(`package-admin.sh` → `<slug>-admin-<releaseId>`) con su manifiesto. Se instala en un
+(`package-admin.sh` → `<slug>-admin-<versión>.tar.gz`) con su manifiesto. Por petición
+del propietario del30/10, el nombre descargable y carpeta extraída usan solo versión;
+`releaseId` conserva la huella dentro del manifiesto y del layout instalado. Se instala en un
 layout paralelo `/opt/<slug>-admin` con `current`/`previous`, usuario Linux, unidad y
 `/etc` propios. Se reutilizan:
 - el `backend/dist` compilado;
@@ -39,9 +121,8 @@ API público:
 
 No cambia Billing, AlgoBack ni la conducta del API público, y el panel sigue sin facturar.
 En producción el correo de plataforma es SMTP real o `disabled` (el código rechaza `spool`).
-Sin entrega configurada se bloquean emisión y finalización de recuperaciones. El MVP no
-consulta archivos privados ni aprueba instituciones: bloqueo backend explícito503, sin
-flag de desbloqueo. Metadata y controles jurídicos vigentes permanecen. El proceso Admin
+Sin entrega configurada se bloquean emisión y finalización de recuperaciones. El MVP inicial bloqueaba archivos/aprobación con503; el canal jurídico acotado
+posterior, descrito arriba, completa ese flujo sin flag de desbloqueo. Metadata y controles jurídicos vigentes permanecen. El proceso Admin
 rechaza credenciales AlgoBack, secretos públicos y conexiones de migración/regulación.
 El directorio privado público es InaccessiblePaths de systemd. WebAuthn queda posterior.
 
@@ -292,6 +373,21 @@ Tenant se resuelve en backend. RLS/FORCE RLS y claves tenant-scoped son parte
 del modelo; modo local no los elimina.
 
 ## D-007 Migraciones y baseline canónico
+
+**Ampliación obligatoria del propietario, 2026-10-31:** la validación satisfactoria
+local congela todo baseline/upgrade y sus componentes, no solamente el SQL ni
+las versiones publicadas. No depende de commit ni despliegue. Principal y Admin
+mantienen secuencias e historiales independientes; toda corrección posterior
+requiere el siguiente upgrade. Se prohíben la reescritura de historia, el
+rebaseline retroactivo, el reinicio del ledger y el recálculo de huellas para
+ocultar modificaciones. Los catálogos acumulativos incorporan versiones nuevas
+sin alterar las referencias históricas. Motivo: una prueba local aprobada ya
+establece un contrato reproducible de instalación y actualización.
+
+El [control obligatorio de cambios](DATABASE_HISTORY_IMMUTABILITY.md) reutiliza
+las comprobaciones oficiales existentes; no introduce otro ledger, hashes
+paralelos ni cambios en migraciones. Los agentes actúan solo localmente y nunca
+migran ni modifican producción.
 
 Toda versión de schema es inmutable desde que se crea y queda lista para
 aplicar, aunque todavía no se haya publicado. Esto incluye su migration,

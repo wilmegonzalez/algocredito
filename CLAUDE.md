@@ -49,11 +49,24 @@ Esta regla es documental, sin bloqueo técnico.
 
 ## Versiones de schema inmutables
 
-Una versión de schema es inmutable desde que se crea y queda lista para
-aplicar. Prohibido editar una existente (por ejemplo, tocar la 100 o la 144
-para un cambio nuevo): crea la siguiente versión (`NNN+1`) con su preflight y
-verify, y aplícala en el próximo upgrade. Sin excepciones por comodidad,
-limpieza o idempotencia; ver [docs/INVARIANTS.md](docs/INVARIANTS.md).
+Todo baseline o upgrade creado y probado satisfactoriamente en desarrollo
+local queda **INMUTABLE**, aunque no esté publicado, desplegado ni registrado
+en Git. Se conserva también la protección de versiones listas para aplicar.
+La regla cubre SQL, preflight, verify, artefactos, manifiestos, checksums y
+cualquier componente de esa versión, tanto en PostgreSQL principal como en
+AlgoCrédito Admin, con historiales independientes.
+
+Antes de editar, comprobar evidencia local, estado compartido e historial:
+si ya fue probado, crear el siguiente upgrade secuencial de la base afectada.
+Ante evidencia insuficiente, no asumir que es un borrador editable. Prohibido
+reescribir historia, recalcular checksums para encubrir cambios, rebaselinear
+retroactivamente o reiniciar el ledger. Los catálogos acumulativos solo se
+extienden para la versión nueva, conservando todas las entradas históricas.
+
+Aplicar el [control obligatorio de cambios](docs/DATABASE_HISTORY_IMMUTABILITY.md)
+y las pruebas de instalación limpia, upgrade e idempotencia pertinentes.
+Los agentes trabajan exclusivamente en local: nunca ejecutan migraciones ni
+realizan cambios en producción. Ver [INVARIANTS](docs/INVARIANTS.md).
 
 ## Cierre obligatorio
 

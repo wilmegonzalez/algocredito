@@ -22,7 +22,7 @@ test('MVP público: no rutas Admin ni recuperaciones incompletas cuando el corre
  const compressed=await fetch(base+'/api/auth/password-recovery',{method:'POST',headers:{'content-type':'application/json','content-encoding':'gzip'},body:malformedGzip});
  assert.equal(compressed.status,400);
  assert.equal((await fetch(base+'/api/platform/config')).status,200);
- for(const path of ['/api/auth/password-recovery','/api/auth/password-recovery/complete']){
+ for(const path of ['/api/auth/password-recovery','/api/auth/password-recovery/verify','/api/auth/password-recovery/complete']){
   const response=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'synthetic@example.test',token:'x'.repeat(43),password:'Synthetic-Password-123!'})});
   assert.equal(response.status,503,path);assert.equal((await response.json()).code,'PASSWORD_RECOVERY_UNAVAILABLE');
  }

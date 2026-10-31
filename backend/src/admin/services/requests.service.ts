@@ -12,11 +12,15 @@ import {cancelCommand,claimCommand,deliverCommand,lockAdminAuthority,type Integr
 import { requireRecentReauth } from '../auth.js';
 import {
   CRITICAL_REQUEST_TYPES,
+  PERMISSIONS,
+  REQUEST_POLICY,
   REQUEST_TYPES,
   requestCapability,
   type AdminRequestType
 } from '../rbac.js';
+import { assertDecisionStillValid, assertIdentityStable, assertIndependentGrant, assertNotSelfTarget } from '../safeguards.js';
 import { pageSchema } from './tenants.service.js';
+import { executeSavingsDecision, isSavingsRequest, savingsPayloadSchemas, validateSavingsRequest } from './savings.service.js';
 import { TAKEOVER_WINDOW_HOURS } from './users.service.js';
 
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{11,79}$/);
@@ -28,7 +32,8 @@ const payloadSchemas: Record<AdminRequestType, z.ZodTypeAny> = {
   TENANT_SUSPEND: z.object({}).strict(),
   TENANT_REACTIVATE: z.object({}).strict(),
   TRIAL_EXTEND: z.object({ days: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(90) }).strict(),
-  TRIAL_GRANT_14_DAYS: z.object({}).strict()
+  TRIAL_GRANT_14_DAYS: z.object({}).strict(),
+  ...savingsPayloadSchemas
 };
 
 export const createRequestSchema = z.object({
@@ -143,8 +148,10 @@ export async function createRequest(req: Request, config: AdminConfig, input: z.
       return { id: prior.id, replayed: true };
     }
     if (userType) {
-      const user = (await integrationQuery('SELECT id FROM users WHERE id=$1', [input.targetUserId])).rows[0];
+      const user = (await integrationQuery('SELECT id,email FROM users WHERE id=$1', [input.targetUserId])).rows[0];
       if (!user) throw new AdminError(404, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+      assertNotSelfTarget(req, user.email);
+      if (input.type === 'USER_MFA_RESET') await assertIdentityStable(input.targetUserId!, config.ADMIN_IDENTITY_CHANGE_COOLDOWN_HOURS);
       if (tenantId && !(await integrationQuery('SELECT 1 FROM admin_integration_memberships_179() WHERE user_id=$1 AND tenant_id=$2', [input.targetUserId, tenantId])).rowCount) {
         throw new AdminError(404, 'MEMBERSHIP_NOT_FOUND', 'El usuario no pertenece a esa empresa.');
       }
@@ -153,6 +160,8 @@ export async function createRequest(req: Request, config: AdminConfig, input: z.
       }
     } else if (!(await integrationQuery('SELECT 1 FROM organizations WHERE id=$1', [tenantId])).rowCount) {
       throw new AdminError(404, 'TENANT_NOT_FOUND', 'Empresa no encontrada.');
+    } else if (isSavingsRequest(input.type)) {
+      await validateSavingsRequest(req, input.type, tenantId!, payload);
     }
     const inserted = (await client.query(`INSERT INTO platform_admin_requests(request_type,subject_tenant_id,target_user_id,payload,reason,
         requested_by,last_actor_id,idempotency_key,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8) RETURNING id`,
@@ -175,6 +184,9 @@ export async function transitionRequest(req: Request, id: string, input: z.infer
     if (!row) throw new AdminError(404, 'REQUEST_NOT_FOUND', 'Solicitud no encontrada.');
     if (row.version !== input.expectedVersion) throw new AdminError(409, 'REQUEST_STALE', 'La solicitud cambió. Vuelve a consultarla.');
     const can = capabilities(req, row);
+    if (row.targetUserId && ['APPROVE', 'VERIFY_IDENTITY'].includes(input.action)) {
+      assertNotSelfTarget(req, (await integrationQuery('SELECT email FROM users WHERE id=$1', [row.targetUserId])).rows[0]?.email);
+    }
     const set: string[] = [];
     const values: unknown[] = [row.id, admin.adminId, input.note ?? null];
     let nextStatus = row.status as string;
@@ -196,6 +208,10 @@ export async function transitionRequest(req: Request, id: string, input: z.infer
           && await recoveryParticipation({query:integrationQuery} as Pick<PoolClient,'query'>, row.targetUserId, [admin.adminId, row.requestedBy])) {
           throw new AdminError(409, 'TAKEOVER_SEGREGATION', 'Quien solicitó o aprueba inició una recuperación de contraseña de este usuario.');
         }
+        if (input.action === 'APPROVE') {
+          await assertIndependentGrant(client, admin.adminId, REQUEST_POLICY[row.type as AdminRequestType].approve,
+            [row.requestedBy, row.identityVerification?.verifiedBy]);
+        }
         nextStatus = input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
         set.push('reviewer_id=$2', 'review_note=$3');
         break;
@@ -205,6 +221,7 @@ export async function transitionRequest(req: Request, id: string, input: z.infer
       case 'VERIFY_IDENTITY':
         if (!can.canVerifyIdentity || !input.identityVerification) throw denied();
         if (row.identityVerification) throw new AdminError(409, 'IDENTITY_ALREADY_VERIFIED', 'La identidad ya fue verificada.');
+        await assertIndependentGrant(client, admin.adminId, PERMISSIONS['requests.identity.verify'], [row.requestedBy]);
         values.push({ ...input.identityVerification, verifiedBy: admin.adminId, verifiedAt: new Date().toISOString() });
         set.push(`identity_verification=$${values.length}`);
         break;
@@ -242,11 +259,23 @@ function internalContext(req: Request, requestId: string, adminId: string, finge
 export async function executeRequest(req:Request,config:AdminConfig,id:string,expectedVersion:number){
  const admin=principal(req),requestId=z.string().guid('Invalid uuid').parse(id);
  const command=await adminTx(async client=>{
-  const row=(await client.query(`SELECT id,request_type AS type,status,version,payload,reason,subject_tenant_id AS "tenantId",target_user_id AS "targetUserId",requested_by AS "requestedBy",reviewer_id AS "reviewerId",request_fingerprint AS fingerprint,execution_result FROM platform_admin_requests WHERE id=$1 FOR UPDATE`,[requestId])).rows[0];
+  const row=(await client.query(`SELECT id,request_type AS type,status,version,payload,reason,subject_tenant_id AS "tenantId",target_user_id AS "targetUserId",requested_by AS "requestedBy",reviewer_id AS "reviewerId",reviewed_at AS "reviewedAt",identity_verification AS "identityVerification",request_fingerprint AS fingerprint,execution_result FROM platform_admin_requests WHERE id=$1 FOR UPDATE`,[requestId])).rows[0];
   if(!row)throw new AdminError(404,'REQUEST_NOT_FOUND','Solicitud no encontrada.');
   if(!capabilities(req,row).canExecute)throw denied();
   if(row.version!==expectedVersion)throw new AdminError(409,'REQUEST_STALE','La solicitud cambió. Vuelve a consultarla.');
   if(CRITICAL_REQUEST_TYPES.has(row.type))requireRecentReauth(config,req);
+  // Sin efecto todavía: aprobación vigente, aprobadores activos, autoridad independiente y titular ajeno.
+  if(row.status==='APPROVED'){
+   const verifier=row.identityVerification?.verifiedBy as string|undefined;
+   if(CRITICAL_REQUEST_TYPES.has(row.type))await assertDecisionStillValid(client,{reviewerId:row.reviewerId,reviewedAt:row.reviewedAt,verifierId:verifier,
+    verifiedAt:row.identityVerification?.verifiedAt,approveRoles:REQUEST_POLICY[row.type as AdminRequestType].approve,
+    verifyRoles:row.type==='USER_MFA_RESET'?PERMISSIONS['requests.identity.verify']:undefined,ttlHours:config.ADMIN_APPROVAL_TTL_HOURS});
+   await assertIndependentGrant(client,admin.adminId,REQUEST_POLICY[row.type as AdminRequestType].execute,[row.requestedBy,row.reviewerId,verifier]);
+   if(row.targetUserId){
+    assertNotSelfTarget(req,(await integrationQuery('SELECT email FROM users WHERE id=$1',[row.targetUserId])).rows[0]?.email);
+    if(row.type==='USER_MFA_RESET')await assertIdentityStable(row.targetUserId,config.ADMIN_IDENTITY_CHANGE_COOLDOWN_HOURS);
+   }
+  }
   return claimCommand(client,req,{key:`admreq:${requestId}`,operation:row.type,fingerprint:row.fingerprint,requestId});
  });
  let completedUserId:string|null=null;
@@ -263,6 +292,7 @@ export async function executeRequest(req:Request,config:AdminConfig,id:string,ex
      return resetUserMfa(main,row.targetUserId,row.payload,admin.adminId);
     }
     if(row.type==='USER_ACCESS_UNLOCK')return unlockUser(main,row.targetUserId,row.payload);
+    if(isSavingsRequest(row.type))return executeSavingsDecision(req,main,row);
     const tenantId=row.tenantId as string,context=internalContext(req,row.id,admin.adminId,row.fingerprint);
     const effect=await platform.executeIdempotent(main,tenantId,row.type,context,async()=>{
      switch(row.type as AdminRequestType){
@@ -327,7 +357,11 @@ async function resetUserMfa(client: PoolClient, userId: string, payload: { tenan
   const passkeys = payload.revokePasskeys === false ? 0 : (await client.query(`UPDATE user_passkeys SET revoked_at=now(),updated_at=now()
     WHERE user_id=$1 AND revoked_at IS NULL`, [userId])).rowCount ?? 0;
   await client.query('UPDATE users SET auth_version=auth_version+1 WHERE id=$1', [userId]);
-  return { memberships: memberships.length, sessionsRevoked: sessions, passkeysRevoked: passkeys, reenrollment: 'REQUIRED_BY_TENANT_POLICY' };
+  // Un enlace de recuperación anterior no sobrevive al restablecimiento: pudo emitirse a un correo comprometido.
+  const recoveryLinks = (await client.query(`UPDATE password_recovery_tokens SET invalidated_at=now(),invalidated_reason='MFA_PLATFORM_RESET'
+    WHERE user_id=$1 AND used_at IS NULL AND invalidated_at IS NULL`, [userId])).rowCount ?? 0;
+  return { memberships: memberships.length, sessionsRevoked: sessions, passkeysRevoked: passkeys, recoveryLinksInvalidated: recoveryLinks,
+    reenrollment: 'REQUIRED_BY_TENANT_POLICY' };
 }
 
 /** Desbloqueo según la causa real: solo el bloqueo temporal por intentos MFA. */

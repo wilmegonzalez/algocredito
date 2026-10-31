@@ -55,3 +55,16 @@ test('Admin rechaza credenciales AlgoBack, secretos públicos y entornos que mez
     assert.notEqual(result.status,0,forbidden);assert.match(result.stderr,new RegExp(forbidden+' no debe configurarse'));
   }
 });
+
+test('recuperación MFA local rechaza ejecución sin terminal antes de conectar o generar secretos', () => {
+  const {JWT_SECRET:_jwt,MFA_ENCRYPTION_KEY:_mfa,DATABASE_URL:_database,...adminEnv}=base;
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/admin/cli.ts', 'recover-mfa',
+    '--email', 'synthetic@example.test', '--confirm-email', 'synthetic@example.test'], {
+    cwd: backend, encoding: 'utf8', timeout: 15_000,
+    env: { ...adminEnv, ADMIN_DATABASE_URL: 'postgresql://admin@127.0.0.1:1/algocredito_admin' }
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /terminal interactiva/);
+  assert.ok(!result.stderr.includes('otpauth://'));
+  assert.ok(!result.stdout.includes('recovered'));
+});

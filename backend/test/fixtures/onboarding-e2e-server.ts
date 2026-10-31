@@ -34,6 +34,11 @@ Object.assign(process.env, {
   ALGOBACK_BILLING_HMAC_SECRET: 'onboarding-synthetic-unused-hmac-secret-0001',
   ALGOBACK_BILLING_MAX_RETRIES: '0'
 });
+// Recuperación de contraseña: el correo de plataforma se escribe en un directorio
+// privado del harness (spool, prohibido en producción) para leer el enlace.
+if (process.env.RECOVERY_UI_E2E === '1') {
+  Object.assign(process.env, { PLATFORM_MAIL_MODE: 'spool', PLATFORM_MAIL_SPOOL_DIR: resolve(work, 'mail-spool') });
+}
 // Cuentas de Clientes (160): la llave comercial solo existe en el simulador de
 // desarrollo, que exige autoridad LOCAL. Nunca se usa fuera de este harness.
 // La autorización regulatoria (161) se firma con una clave efímera cuyo

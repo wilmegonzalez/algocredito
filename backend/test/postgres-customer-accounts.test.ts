@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -114,6 +115,7 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
       sequence: state.sequence + 1, previousAuthorizationId: state.last });
     const id = await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'PLATFORM_API', importedBy: 'platform:test', url: process.env.DATABASE_URL });
+    await grantPlatformEligibility(f.tenantId, process.env.DATABASE_URL, { regulatoryClass });
     chain.set(key, { sequence: state.sequence + 1, last: String(document.authorizationId) });
     return id;
   }

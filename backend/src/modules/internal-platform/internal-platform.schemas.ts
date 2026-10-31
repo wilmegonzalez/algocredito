@@ -53,11 +53,3 @@ export const accountAuthorizationSchema = z.object({
   reason
 }).strict();
 export type AccountAuthorizationInput = z.infer<typeof accountAuthorizationSchema>;
-
-/** Revisión de plataforma de una vinculación de institución operadora (176). */
-export const institutionLinkDecisionSchema = z.object({
-  decision: z.enum(['APPROVE', 'REJECT', 'REVOKE']),
-  expectedVersion: z.number().refine(Number.isInteger, 'Expected integer, received float').positive(),
-  reason
-}).strict();
-export type InstitutionLinkDecisionInput = z.infer<typeof institutionLinkDecisionSchema>;

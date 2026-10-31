@@ -182,3 +182,28 @@ test('configuración M2M falla rápido si falta o reutiliza un secreto', () => {
   });
   assert.equal(valid.status, 0, valid.stderr);
 });
+
+test('auditoría de seguridad: la API interna HMAC no revisa ni decide representaciones', () => {
+  const service = readFileSync(path.join(moduleRoot, 'internal-platform.service.ts'), 'utf8');
+  const controller = readFileSync(path.join(moduleRoot, 'internal-platform.controller.ts'), 'utf8');
+  // Ninguna escritura de la vinculación ni lectura del respaldo privado desde el proceso público.
+  assert.doesNotMatch(service, /UPDATE\s+account_institution_links/i);
+  assert.doesNotMatch(service, /decideInstitutionLink|getInstitutionLinkDocument|readStoredFile/);
+  assert.doesNotMatch(controller, /readStoredFile|institutionLinkDecisionSchema/);
+  assert.match(controller, /INTERNAL_INSTITUTION_REVIEW_RETIRED/);
+  assert.match(controller, /export const postInstitutionLinkDecision = retiredInstitutionReview;/);
+  assert.match(controller, /export const getInstitutionLinkDocument = retiredInstitutionReview;/);
+});
+
+test('auditoría de seguridad: las rutas retiradas responden 410 sin efecto', async () => {
+  const { postInstitutionLinkDecision, getInstitutionLinkDocument } = await import('../src/modules/internal-platform/internal-platform.controller.js');
+  for (const handler of [postInstitutionLinkDecision, getInstitutionLinkDocument]) {
+    let status = 0; let body: { code?: string } = {};
+    const res = { status(code: number) { status = code; return res; }, json(value: { code?: string }) { body = value; return res; } };
+    let forwarded = false;
+    await handler({ body: { decision: 'APPROVE', expectedVersion: 1, reason: 'Intento por HMAC' }, params: {} } as never, res as never, () => { forwarded = true; });
+    assert.equal(status, 410);
+    assert.equal(body.code, 'INTERNAL_INSTITUTION_REVIEW_RETIRED');
+    assert.equal(forwarded, false);
+  }
+});

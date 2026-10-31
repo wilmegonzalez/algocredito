@@ -61,7 +61,14 @@ export interface ClassAuthorizationStatus {
     authority: string; licenseReference: string; importedVia: string; importedAt: string }) | null;
   legacyUnsignedRecords: number;
   declaration?: { action:string; institution_kind:string; fiscal_mode:string; valid_until:string|null } | null;
+  /** Decisión exclusiva de AlgoCrédito Admin (180); la declaración o la firma solo la solicitan. */
+  platformEligibility?: PlatformEligibility;
 }
+
+export type PlatformEligibilityState = 'NOT_REQUIRED' | 'NOT_REQUESTED' | 'PENDING_REVIEW' | 'GRANTED' | 'LEGACY_TRANSITION'
+  | 'RENEWAL_REVIEW' | 'EXPIRED' | 'SUSPENDED' | 'REVOKED' | 'BASIS_INACTIVE';
+export interface PlatformEligibility { state: PlatformEligibilityState; eligible: boolean; legalBasisValid: boolean;
+  lastAction: string | null; decidedAt: string | null; validUntil: string | null }
 
 /**
  * Admisión legal: declaración institucional vigente o contrato firmado161.
@@ -69,9 +76,12 @@ export interface ClassAuthorizationStatus {
  * no se presentan como firmadas. Los registros sin firma160 nunca habilitan.
  */
 export async function classAuthorizationStatus(client: PoolClient, tenantId: string, regulatoryClass: string): Promise<ClassAuthorizationStatus> {
-  const result = await client.query<{ requires: boolean | null; db_authorized: boolean; legacy: number; has_declarations:boolean }>(
+  const result = await client.query<{ requires: boolean | null; db_authorized: boolean; legacy: number; has_declarations:boolean;
+    eligibility_state: PlatformEligibilityState; eligible: boolean; legal: boolean }>(
     `SELECT (SELECT requires_authorization FROM account_regulatory_classes WHERE code=$2) AS requires,
             account_class_authorized_161($1,$2) AS db_authorized,
+            account_platform_eligibility_state_180($1,$2) AS eligibility_state,
+            account_platform_eligible_180($1,$2) AS eligible, account_legal_class_authorized_180($1,$2) AS legal,
             (SELECT count(*)::int FROM account_regulatory_authorizations WHERE tenant_id=$1 AND regulatory_class=$2) AS legacy,
             to_regclass('public.account_type_declarations') IS NOT NULL AS has_declarations`,
     [tenantId, regulatoryClass]);
@@ -90,12 +100,17 @@ export async function classAuthorizationStatus(client: PoolClient, tenantId: str
   const declaration = head.has_declarations ? (await client.query(`SELECT * FROM account_current_declaration_174($1,$2)`,[tenantId,regulatoryClass])).rows[0] ?? null : null;
   const row = latest.rows[0] ?? null;
   const signatureVerified = row ? storedAuthorizationTrusted(row) : null;
+  const decision = (await client.query<{ action: string; created_at: string; valid_until: string | null }>(
+    `SELECT action,created_at,valid_until::text FROM account_platform_eligibility_decisions
+      WHERE tenant_id=$1 AND regulatory_class=$2 ORDER BY sequence DESC LIMIT 1`, [tenantId, regulatoryClass])).rows[0];
+  const platformEligibility: PlatformEligibility = { state: head.eligibility_state, eligible: head.eligible, legalBasisValid: head.legal,
+    lastAction: decision?.action ?? null, decidedAt: decision?.created_at ?? null, validUntil: decision?.valid_until ?? null };
   return {
     requiresAuthorization: head.requires,
     authorized: !head.requires || (head.db_authorized && (Boolean(declaration) || signatureVerified === true)),
     signatureVerified,
     latest: row,
-    legacyUnsignedRecords: head.legacy, declaration
+    legacyUnsignedRecords: head.legacy, declaration, platformEligibility
   };
 }
 
@@ -109,7 +124,12 @@ export async function assertTypeOpenable(client: PoolClient, tenantId: string, c
   if (!type.isAvailable) {
     fail(409, 'ACCOUNT_PRODUCT_TYPE_UNAVAILABLE', 'Este tipo de producto está reservado y todavía no puede ofrecerse.');
   }
-  if (!await classAuthorized(client, tenantId, type.regulatoryClass)) {
+  const status = await classAuthorizationStatus(client, tenantId, type.regulatoryClass);
+  if (!status.authorized) {
+    if (status.requiresAuthorization && status.platformEligibility?.legalBasisValid && !status.platformEligibility.eligible) {
+      fail(409, 'ACCOUNT_PLATFORM_ELIGIBILITY_REQUIRED',
+        'AlgoCrédito todavía no ha aprobado la elegibilidad de la institución para este tipo de cuenta. La solicitud se revisa desde la plataforma.');
+    }
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
       'La institución necesita una habilitación vigente para este tipo de cuenta. El propietario puede revisarla en Configuración.');
   }

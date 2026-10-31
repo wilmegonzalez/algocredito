@@ -66,6 +66,14 @@ LEGAL_PRIVACY_URL=https://algoback.com/privacidad
 LEGAL_TERMS_URL=https://algoback.com/terminos
 LEGAL_COOKIES_URL=https://algoback.com/cookies
 LEGAL_LICENSES_URL=https://algoback.com/algocredito/licencias
+# Correo de plataforma (recuperación de contraseña); disabled o smtp
+PLATFORM_MAIL_MODE=smtp
+PLATFORM_SMTP_HOST=smtp.tudominio.com
+PLATFORM_SMTP_PORT=587
+PLATFORM_SMTP_SECURE=false
+PLATFORM_SMTP_USERNAME=seguridad@tudominio.com
+PLATFORM_SMTP_FROM_EMAIL=no-responder@tudominio.com
+PLATFORM_SMTP_FROM_NAME=AlgoCredito
 ```
 
 Una clave por línea, `CLAVE=valor`. Los comentarios van en su propia línea,
@@ -95,6 +103,27 @@ pantalla «Acerca de» y son **opcionales**:
   vacía (`LEGAL_COOKIES_URL=`) la quita en la siguiente ejecución.
 
 `--dry-run` las muestra en «Configuración resuelta» para revisarlas.
+
+Las claves `PLATFORM_*` configuran el **correo de plataforma**, que envía los
+enlaces de recuperación de contraseña y el aviso de contraseña cambiada:
+
+- `PLATFORM_MAIL_MODE=disabled` (por omisión): no se envía correo y la opción
+  «¿Olvidaste tu contraseña?» no aparece. `spool` no se acepta en el servidor;
+- `PLATFORM_MAIL_MODE=smtp` exige servidor, remitente y TLS:
+  `PLATFORM_SMTP_SECURE=true` con el puerto 465 (TLS directo) o `false` con el
+  587 (STARTTLS obligatorio); el certificado del servidor se valida siempre;
+- el remitente debe pertenecer a un dominio con SPF, DKIM y DMARC; vacío,
+  `PLATFORM_SMTP_FROM_NAME` usa el nombre de la aplicación;
+- la **contraseña SMTP no va en este archivo** (lo rechaza): pásala la primera
+  vez como `PLATFORM_SMTP_PASSWORD` en el entorno o escríbela en el prompt
+  oculto; después se conserva del `.env`. Sin usuario no se autentica;
+- si las claves no aparecen se conserva el correo ya instalado;
+  `PLATFORM_MAIL_MODE=disabled` lo apaga y quita sus valores del `.env`.
+
+`--dry-run` muestra servidor, puerto, TLS, remitente y si hay contraseña,
+nunca la contraseña. Tras instalar, `GET /api/platform/config` debe responder
+`passwordRecoveryEnabled: true`; haz una prueba con una cuenta propia. El
+procedimiento completo está en `backend/docs/PASSWORD_RECOVERY.md`.
 
 `FRONTEND_API_BASE_URL` es origen HTTPS, sin `/api`. Puede cambiarse después:
 actualiza este archivo y repite `install.sh --answers ...`. Ansible renueva

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -89,6 +90,7 @@ test('PostgreSQL 162: subledger de cuentas, saldos derivados y retenciones', { s
     const document = authorizationDocument({ tenantId: f.tenantId, installationId, signer, legalId: { type: 'RNC', number: TEST_RNC } });
     await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'ON_PREMISES_IMPORT', importedBy: 'operator:test', url: process.env.DATABASE_URL });
+    await grantPlatformEligibility(f.tenantId);
     return f;
   }
   async function member(f: Fixture, label: string) {

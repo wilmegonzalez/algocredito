@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
-import { sendSmtpMessage, type SmtpMessage } from './smtp-client.js';
+import { SmtpError, sendSmtpMessage, type SmtpMessage } from './smtp-client.js';
 
 /**
  * Correo de plataforma (no de una empresa): recuperación de contraseña y avisos
@@ -29,6 +29,21 @@ const schema = z.object({
 });
 
 export type PlatformMailResult = 'SENT' | 'SPOOLED' | 'DISABLED' | 'FAILED';
+
+/**
+ * Reintentar solo es seguro antes de que el servidor pueda haber aceptado el
+ * mensaje: fallos de red al conectar o un saludo rechazado. Un fallo posterior (auth,
+ * destinatario, DATA) no se repite: podría duplicar el correo o insistir
+ * con credenciales rechazadas.
+ */
+const TRANSIENT_NETWORK_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN']);
+function retryable(error: unknown): boolean {
+  if (!(error instanceof SmtpError)) return false;
+  // Un certificado inválido o un DNS inexistente no se arreglan reintentando.
+  return error.stage === 'greeting' || (error.stage === 'connect' && TRANSIENT_NETWORK_CODES.has(error.code ?? ''));
+}
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 750;
 
 function settings() {
   const parsed = schema.parse(process.env);
@@ -63,15 +78,27 @@ export async function sendPlatformMail(message: SmtpMessage): Promise<PlatformMa
       return 'SPOOLED';
     }
     if (!config.PLATFORM_SMTP_HOST || !config.PLATFORM_SMTP_FROM_EMAIL) return 'FAILED';
-    await sendSmtpMessage({
+    const smtp = {
       host: config.PLATFORM_SMTP_HOST, port: config.PLATFORM_SMTP_PORT, secure: config.PLATFORM_SMTP_SECURE === 'true',
       username: config.PLATFORM_SMTP_USERNAME ?? null, password: config.PLATFORM_SMTP_PASSWORD ?? null,
       fromName: config.PLATFORM_SMTP_FROM_NAME, fromEmail: config.PLATFORM_SMTP_FROM_EMAIL
-    }, message);
-    return 'SENT';
-  } catch {
-    // Sin destinatario ni detalle del servidor en el registro.
-    console.error(JSON.stringify({ level: 'error', event: 'platform_mail.failed', mode: config.PLATFORM_MAIL_MODE }));
+    };
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await sendSmtpMessage(smtp, message);
+        return 'SENT';
+      } catch (error) {
+        if (!retryable(error) || attempt >= MAX_ATTEMPTS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      }
+    }
+  } catch (error) {
+    // Sin destinatario, credenciales ni texto del servidor en el registro.
+    console.error(JSON.stringify({
+      level: 'error', event: 'platform_mail.failed', mode: config.PLATFORM_MAIL_MODE,
+      stage: error instanceof SmtpError ? error.stage : 'unknown',
+      code: error instanceof SmtpError ? error.code ?? null : null
+    }));
     return 'FAILED';
   }
 }

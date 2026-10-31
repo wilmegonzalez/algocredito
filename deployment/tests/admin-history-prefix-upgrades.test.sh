@@ -20,14 +20,21 @@ cat > "$WORK/bin/systemctl" <<'SH'
 [[ "$1" != show ]] || { echo loaded;exit 0; };[[ "$1" != is-active ]] || exit 3;exit 1
 SH
 chmod +x "$WORK/bin/systemctl"
-TARGETS="$(python3 - "$SQL_DIR/algocredito_baseline_compatibility.json" <<'PY'
+# Destino: la última migración publicada; prefijos: toda historia declarada anterior a ella.
+TARGET="$(python3 - "$SQL_DIR/algocredito_baseline.json" <<'PY'
 import sys,json
-print(' '.join(k for k in json.load(open(sys.argv[1]))['historyRoutes'] if 153<=int(k)<=178))
+print(json.load(open(sys.argv[1]))['baselineVersion'])
+PY
+)"
+LAST=$((TARGET-1))
+TARGETS="$(python3 - "$SQL_DIR/algocredito_baseline_compatibility.json" "$LAST" <<'PY'
+import sys,json
+print(' '.join(k for k in json.load(open(sys.argv[1]))['historyRoutes'] if 153<=int(k)<=int(sys.argv[2])))
 PY
 )"
 for migration in "$ROOT/database"/algocredito_upgrade_*.sql;do
  file="$(basename "$migration")";[[ "$file" =~ ^algocredito_upgrade_([0-9]+) ]] || continue
- version=$((10#${BASH_REMATCH[1]}));((version<=178)) || continue
+ version=$((10#${BASH_REMATCH[1]}));((version<=LAST)) || continue
  [[ "$(psql "$HISTORY" -XAtqc "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$version)")" == t ]] && continue
  psql "$HISTORY" -Xq -v ON_ERROR_STOP=1 -f "$migration" >> "$WORK/history.log"
  if [[ "$(psql "$HISTORY" -XAtqc "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='schema_migrations' AND column_name='checksum')")" == t ]];then
@@ -43,10 +50,10 @@ for migration in "$ROOT/database"/algocredito_upgrade_*.sql;do
  chmod 600 "$WORK"/*.env
  migrate(){ env -u DATABASE_URL -u MIGRATION_DATABASE_URL PATH="$WORK/bin:$PATH" APP_MIGRATE_SELFTEST=1 APP_INSTANCE_ANCHOR="$WORK/none" MIGRATION_ENV="$WORK/migration.env" APP_ENV="$WORK/app.env" MIGRATION_LOG_DIR="$WORK/log" bash "$ROOT/deployment/scripts/migrate.sh" --maintenance-window "$SQL_DIR" > "$WORK/migrate.log" 2>&1; }
  migrate || { tail -35 "$WORK/migrate.log";exit 1; }
- [[ "$(psql "$URL" -XAtqc 'SELECT max(version) FROM schema_migrations')" == 179 ]]
+ [[ "$(psql "$URL" -XAtqc 'SELECT max(version) FROM schema_migrations')" == "$TARGET" ]]
  [[ "$(psql "$URL" -XAtqc "SELECT md5(to_jsonb(u)::text) FROM users u WHERE username='prefix-$version'")" == "$BEFORE" ]]
  migrate || { tail -30 "$WORK/migrate.log";exit 1; }
- echo "PASS: real history${version}→179, official maintenance migration, historical user unchanged, checksums/verify/repeat."
+ echo "PASS: real history${version}→${TARGET}, official maintenance migration, historical user unchanged, checksums/verify/repeat."
  dropdb -h 127.0.0.1 -p "$PORT" "prefix_$version"
 done
-echo 'PASS: all declared historical prefixes153–178 upgraded through the official migrator without ledger fabrication.'
+echo "PASS: all declared historical prefixes153–${LAST} upgraded through the official migrator without ledger fabrication."

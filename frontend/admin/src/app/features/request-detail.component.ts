@@ -1,10 +1,11 @@
+import { FriendlyPipe, label } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { DialogService } from '../core/dialog.service';
-import { REQUEST_LABELS, STATUS_LABELS, formatDateTime } from '../shared/format';
-import { StatusBadgeComponent } from '../shared/ui';
+import { formatDateTime } from '../shared/format';
+import { StatusBadgeComponent, RecordFieldsComponent } from '../shared/ui';
 
 interface RequestDetail {
   id: string; type: string; status: string; tenantId: string | null; tenantName: string | null; targetUserId: string | null; targetEmail: string | null;
@@ -18,24 +19,24 @@ interface RequestDetail {
 
 @Component({
   selector: 'adm-request-detail',
-  imports: [FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [FriendlyPipe, FormsModule, RouterLink, StatusBadgeComponent, RecordFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error()) { <p class="notice notice-danger" role="alert">{{ error() }}</p> }
     @if (item(); as r) {
       <header class="page-header"><div><h1>{{ label(r.type) }}</h1><p><adm-status [status]="r.status" /> · versión {{ r.version }}</p></div>
         <a class="btn" routerLink="/solicitudes">Volver</a></header>
-      <section class="grid grid-2">
+      <section class="grid grid-2 request-layout">
         <div class="card"><h2>Solicitud</h2><dl class="kv">
           @if (r.targetUserId) { <dt>Usuario</dt><dd><a [routerLink]="['/usuarios', r.targetUserId]">{{ r.targetName }} · {{ r.targetEmail }}</a></dd> }
           @if (r.tenantId) { <dt>Empresa</dt><dd><a [routerLink]="['/empresas', r.tenantId]">{{ r.tenantName }}</a></dd> }
-          <dt>Parámetros</dt><dd class="mono">{{ json(r.payload) }}</dd><dt>Motivo</dt><dd>{{ r.reason }}</dd>
+          <dt class="record-title">Parámetros</dt><dd class="record-value"><adm-record-fields [value]="r.payload" /></dd><dt>Motivo</dt><dd>{{ r.reason }}</dd>
           <dt>Solicitó</dt><dd>{{ r.requestedByName }} · {{ fmt(r.requestedAt) }}</dd>
           <dt>Revisó</dt><dd>{{ r.reviewerName ?? '—' }} {{ r.reviewedAt ? '· ' + fmt(r.reviewedAt) : '' }} {{ r.reviewNote ? '— ' + r.reviewNote : '' }}</dd>
           <dt>Ejecutó</dt><dd>{{ r.executedByName ?? '—' }} {{ r.executedAt ? '· ' + fmt(r.executedAt) : '' }}</dd>
-          @if (r.type === 'USER_MFA_RESET') { <dt>Identidad</dt><dd>{{ r.identityVerification ? r.identityVerification.method + ' · ' + r.identityVerification.reference : 'Sin verificar (obligatoria antes de aprobar)' }}</dd> }
-          @if (r.executionResult) { <dt>Resultado</dt><dd class="mono">{{ json(r.executionResult) }}</dd> }
-          @if (r.lastError) { <dt>Último error</dt><dd class="notice notice-danger">{{ r.lastError }}</dd> }
+          @if (r.type === 'USER_MFA_RESET') { <dt>Identidad</dt><dd>{{ r.identityVerification ? readable(r.identityVerification.method) + ' · ' + r.identityVerification.reference : 'Sin verificar (obligatoria antes de aprobar)' }}</dd> }
+          @if (r.executionResult) { <dt class="record-title">Resultado</dt><dd class="record-value"><adm-record-fields [value]="r.executionResult" /></dd> }
+          @if (r.lastError) { <dt>Último error</dt><dd class="notice notice-danger">{{ r.lastError | friendly }}</dd> }
         </dl></div>
         <div class="card"><h2>Acciones</h2>
           <div class="stack">
@@ -66,7 +67,8 @@ interface RequestDetail {
       <section class="card"><h2>Historial</h2><div class="table-wrap"><table><thead><tr><th>Versión</th><th>Cambio</th><th>Persona</th><th>Nota</th><th>Fecha</th></tr></thead><tbody>
         @for (e of r.events; track e.version) { <tr><td>{{ e.version }}</td><td>{{ status(e.fromStatus) }} → {{ status(e.toStatus) }}</td><td>{{ e.actorName }}</td><td>{{ e.note ?? '' }}</td><td>{{ fmt(e.createdAt) }}</td></tr> }
       </tbody></table></div></section>
-    } @else if (!error()) { <p class="muted">Cargando…</p> }`
+    } @else if (!error()) { <p class="muted">Cargando…</p> }`,
+  styles: [` .request-layout{grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);align-items:start} .kv .record-title,.kv .record-value{grid-column:1 / -1}.kv .record-title{color:var(--text);font-weight:600;margin-top:8px} @media(max-width:1100px){.request-layout{grid-template-columns:minmax(0,1fr)}} `]
 })
 export class RequestDetailComponent implements OnInit {
   readonly requestId = input.required<string>();
@@ -78,9 +80,9 @@ export class RequestDetailComponent implements OnInit {
   protected readonly fmt = formatDateTime;
   protected method = 'VIDEO_CALL_WITH_ID'; protected reference = '';
   ngOnInit(): void { void this.load(); }
-  label(type: string): string { return REQUEST_LABELS[type] ?? type; }
-  status(value: string | null): string { return value ? STATUS_LABELS[value] ?? value : 'Nueva'; }
-  json(value: unknown): string { return JSON.stringify(value); }
+  label(type: string): string { return label(type); }
+  status(value: string | null): string { return value ? label(value) : 'Nueva'; }
+  protected readonly readable = label;
   anyAction(r: RequestDetail): boolean { return Object.values(r.capabilities).some(Boolean); }
   async load(): Promise<void> {
     try { this.item.set(await this.api.get<RequestDetail>(`/requests/${this.requestId()}`)); } catch (error) { this.error.set((error as Error).message); }

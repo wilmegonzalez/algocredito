@@ -1,3 +1,4 @@
+import { FriendlyPipe } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -10,13 +11,13 @@ interface UserRow { id: string; name: string; email: string; username: string; i
 
 @Component({
   selector: 'adm-users',
-  imports: [FormsModule, RouterLink, PagerComponent],
+  imports: [FriendlyPipe, FormsModule, RouterLink, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header"><div><h1>Usuarios</h1><p>Identidades de las empresas. Nunca se muestran contraseñas, secretos TOTP, códigos ni tokens.</p></div></header>
     <form class="filters" (submit)="search($event)" role="search">
       <label class="field">Buscar <input name="search" [(ngModel)]="query" placeholder="Correo, nombre, usuario o ID"></label>
-      <label class="field">Empresa (ID) <input name="tenant" [(ngModel)]="tenantId" placeholder="UUID opcional"></label>
+      <label class="field">Referencia de empresa <input name="tenant" [(ngModel)]="tenantId" placeholder="Referencia opcional"></label>
       <label class="field">Estado <select name="state" [(ngModel)]="state"><option value="ALL">Todos</option><option value="LOCKED">Bloqueados</option>
         <option value="INACTIVE">Inactivos</option><option value="MFA_DISABLED">Sin MFA</option></select></label>
       <button type="submit" class="btn btn-primary">Buscar</button>
@@ -25,7 +26,7 @@ interface UserRow { id: string; name: string; email: string; username: string; i
     <div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Empresas</th><th>Estado</th><th>Alta</th></tr></thead><tbody>
       @for (user of rows(); track user.id) {
         <tr><td><a [routerLink]="['/usuarios', user.id]">{{ user.name }}</a><br><small class="muted">{{ user.email }}</small></td>
-          <td>@for (m of user.memberships; track m.tenantId) { <div>{{ m.tenantName }} · {{ m.role }}{{ m.mfaLocked ? ' · bloqueado' : '' }}</div> }</td>
+          <td>@for (m of user.memberships; track m.tenantId) { <div>{{ m.tenantName }} · {{ m.role | friendly }}{{ m.mfaLocked ? ' · bloqueado' : '' }}</div> }</td>
           <td>{{ user.isActive ? 'Activo' : 'Desactivado' }}</td><td>{{ date(user.createdAt) }}</td></tr>
       } @empty { <tr><td colspan="4" class="muted">{{ loading() ? 'Cargando…' : 'Sin resultados.' }}</td></tr> }
     </tbody></table></div>

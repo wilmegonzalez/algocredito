@@ -59,3 +59,20 @@ LEGAL_PRIVACY_URL=
 LEGAL_TERMS_URL=
 LEGAL_COOKIES_URL=
 LEGAL_LICENSES_URL=
+
+# Correo de plataforma: recuperación de contraseña y avisos de seguridad.
+# disabled (por omisión) no ofrece la recuperación por correo. smtp exige TLS:
+# PLATFORM_SMTP_SECURE=true para TLS directo (465) o false para STARTTLS (587);
+# el certificado del servidor se valida siempre. spool no se acepta.
+# Si una clave no aparece aquí ni en install.answers se conserva la instalada.
+# La contraseña SMTP NO va aquí: pásala como variable de entorno
+# PLATFORM_SMTP_PASSWORD (o se pide oculta). Se conserva del .env al reinstalar.
+PLATFORM_MAIL_MODE=disabled
+PLATFORM_SMTP_HOST=
+PLATFORM_SMTP_PORT=587
+PLATFORM_SMTP_SECURE=false
+PLATFORM_SMTP_USERNAME=
+# Remitente con dominio autenticado (SPF, DKIM y DMARC).
+PLATFORM_SMTP_FROM_EMAIL=
+# Vacío = nombre de la aplicación.
+PLATFORM_SMTP_FROM_NAME=

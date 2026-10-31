@@ -76,7 +76,10 @@ test('OWNER documenta, declara y suspende; historial, aceptación explícita y d
   await form.getByTestId('enablement-activate').click();
   expect((await enabled).status()).toBe(200);
   await expect(form).toHaveCount(0);
-  await expect(section).toContainText('Habilitado mediante declaración');
+  // 180: la declaración del propietario es una solicitud; solo AlgoCrédito Admin concede la elegibilidad.
+  await expect(section).toContainText('Solicitud enviada: pendiente de aprobación de AlgoCrédito');
+  await expect(section.getByTestId('eligibility-pending')).toBeVisible();
+  await expect(section).not.toContainText('Habilitado mediante declaración');
   await section.getByTestId('enablement-edit').click();
   await form.getByText('Suspender nuevas aperturas', {exact:true}).click();
   await form.getByRole('button', {name:'Suspender habilitación',exact:true}).click();

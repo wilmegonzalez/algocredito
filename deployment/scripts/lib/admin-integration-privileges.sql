@@ -81,3 +81,12 @@ SELECT format('GRANT EXECUTE ON ROUTINE %s TO %I', p.oid::regprocedure, :'integr
    -- Restricciones CHECK de organizations evaluadas al suspender o reactivar.
    'is_valid_dominican_rnc_064','is_valid_dominican_cedula_064','is_valid_dominican_phone_064')
 \gexec
+
+--180: elegibilidad de plataforma para captación. Decisión solo vía contrato definer180;
+-- la cola y el inventario devuelven estados y conteos, nunca importes ni datos de clientes.
+SELECT format('GRANT SELECT ON account_type_declarations, account_platform_eligibility_decisions, account_signed_authorizations TO %I', :'integration_role')
+ WHERE to_regclass('public.account_platform_eligibility_decisions') IS NOT NULL
+\gexec
+SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'integration_role') FROM pg_proc p
+ WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180')
+\gexec

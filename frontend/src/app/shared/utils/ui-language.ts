@@ -287,6 +287,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   MEMBER_ADDED: 'Usuario agregado',
   MEMBER_UPDATED: 'Acceso de usuario modificado',
   MEMBER_PASSWORD_RESET: 'Contraseña de usuario restablecida',
+  MEMBER_LOGIN_IDENTITY_CHANGED: 'Correo o usuario de acceso cambiado',
+  PASSWORD_RECOVERY_REQUESTED: 'Enlace de recuperación de contraseña solicitado',
   PASSWORD_RECOVERY_COMPLETED: 'Contraseña cambiada con enlace de recuperación',
   OWNERSHIP_TRANSFERRED: 'Propiedad transferida',
   ACCESS_SCHEDULE_CREATED: 'Horario de acceso creado',

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -117,6 +118,7 @@ test('PostgreSQL 172: alertas operativas de débitos automáticos', { skip: !ena
       sequence: state.sequence + 1, previousAuthorizationId: state.last, action: 'GRANTED' });
     await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'ON_PREMISES_IMPORT', importedBy: 'operator:test', url: process.env.DATABASE_URL });
+    await grantPlatformEligibility(f.tenantId);
     chain.set(f.tenantId, { sequence: Number(document.sequence), last: String(document.authorizationId) });
   }
   async function member(f: Fixture, label: string) {

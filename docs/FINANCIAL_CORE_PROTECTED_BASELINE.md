@@ -10,6 +10,16 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
+## Extensión autorizada — elegibilidad de ahorro (180, 2026-10-31)
+
+Autorización expresa del propietario para que la captación exija una decisión de AlgoCrédito
+Admin. Se añade una condición a la admisión existente (`account_class_authorized_161`) y a
+`account-gates.ts`; no cambian fórmulas, saldos, cargos, asientos, acreedores, allocations ni
+historia. Devoluciones de174 intactas. PostgreSQL completo 1438 PASS/0 FAIL/4 SKIP (raíces Admin y
+Linux aparte), P0-1…P0-4 y Financial E2E incluidos. Las suites financieras de cuentas solo añaden
+la concesión de plataforma tras su base jurídica, sin relajar aserciones.
+[Contrato](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
 ## Recertificación local de validadores —2026-10-30
 
 Autorización expresa del propietario para GHSA-mrhx-c7xc-m3w5 y únicamente la

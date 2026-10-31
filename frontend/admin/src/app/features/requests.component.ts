@@ -1,3 +1,4 @@
+import { label } from '../shared/labels';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,13 +15,13 @@ export interface RequestRow { id: string; type: string; status: string; tenantNa
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header"><div><h1>Solicitudes administrativas</h1><p>Quien solicita no aprueba ni ejecuta. Cada cambio queda en el historial.</p></div></header>
-    <form class="filters" (submit)="search($event)">
+    <form class="filters filters--requests" (submit)="search($event)">
       <label class="field">Estado <select name="status" [(ngModel)]="status"><option value="OPEN">Abiertas</option><option value="">Todas</option>
         <option value="PENDING">Pendiente</option><option value="IN_REVIEW">En revisión</option><option value="NEEDS_INFO">Requiere información</option>
         <option value="APPROVED">Aprobada</option><option value="EXECUTED">Ejecutada</option><option value="REJECTED">Rechazada</option><option value="CANCELED">Cancelada</option></select></label>
       <label class="field">Tipo <select name="type" [(ngModel)]="type"><option value="">Todos</option>
         @for (entry of types; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }</select></label>
-      <label class="field row" style="flex-direction:row;align-items:center"><input type="checkbox" name="mine" [(ngModel)]="mine"> Solo mías</label>
+      <label class="check-field"><input type="checkbox" name="mine" [(ngModel)]="mine"> Solo mías</label>
       <button type="submit" class="btn btn-primary">Filtrar</button>
     </form>
     @if (error()) { <p class="notice notice-danger" role="alert">{{ error() }}</p> }
@@ -44,7 +45,7 @@ export class RequestsComponent implements OnInit {
   protected readonly fmt = formatDateTime;
   protected status = 'OPEN'; protected type = ''; protected mine = false;
   ngOnInit(): void { void this.load(); }
-  label(type: string): string { return REQUEST_LABELS[type] ?? type; }
+  label(type: string): string { return label(type); }
   search(event: Event): void { event.preventDefault(); this.offset.set(0); void this.load(); }
   go(offset: number): void { this.offset.set(offset); void this.load(); }
   async load(): Promise<void> {

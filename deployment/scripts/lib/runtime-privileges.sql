@@ -450,6 +450,16 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_type_declarations, acc
 SELECT format('REVOKE DELETE, TRUNCATE ON account_institution_links FROM %I', :'app_role')
  WHERE to_regclass('public.account_institution_links') IS NOT NULL
 \gexec
+-- Auditoría de seguridad 2026-10-31: la empresa solo retira su solicitud o termina
+-- su propia representación. Aprobar, rechazar o revocar como plataforma exige
+-- reviewed_by_platform/ended_by_platform y pasa exclusivamente por el contrato
+-- definer179 del puente Admin; el runtime público no recibe esas columnas.
+SELECT format('REVOKE UPDATE ON account_institution_links FROM %I', :'app_role')
+ WHERE to_regclass('public.account_institution_links') IS NOT NULL
+\gexec
+SELECT format('GRANT UPDATE (status, ended_by, end_reason, version) ON account_institution_links TO %I', :'app_role')
+ WHERE to_regclass('public.account_institution_links') IS NOT NULL
+\gexec
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON account_institution_link_events FROM %I', :'app_role')
  WHERE to_regclass('public.account_institution_link_events') IS NOT NULL
 \gexec
@@ -482,4 +492,27 @@ SELECT format('REVOKE ALL ON TABLE %s FROM %I',oid::regclass,:'app_role') FROM p
 \gexec
 SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
  WHERE pronamespace='public'::regnamespace AND proname IN ('platform_admin_tenant_counts_178','platform_admin_pending_institution_links_178','platform_admin_institution_decision_179','admin_integration_memberships_179','admin_integration_audit_179')
+\gexec
+
+--180: la elegibilidad de plataforma para captación la decide solo AlgoCrédito Admin
+-- (contrato definer180 del puente). El runtime la lee para admitir operaciones,
+-- nunca la escribe ni ejecuta los contratos ni el inventario del panel.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON account_platform_eligibility_decisions FROM %I', :'app_role')
+ WHERE to_regclass('public.account_platform_eligibility_decisions') IS NOT NULL
+\gexec
+-- Restauraciones --no-privileges pierden el REVOKE de la migración180: se repite aquí.
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_eligibility_decision_180(uuid,character varying,text,uuid,uuid,integer,date,text,uuid,uuid,uuid,jsonb) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_savings_eligibility_decision_180(uuid,character varying,text,uuid,uuid,integer,date,text,uuid,uuid,uuid,jsonb)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_overview_180(uuid) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_savings_overview_180(uuid)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_queue_180(integer,integer) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_savings_queue_180(integer,integer)') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION savings_platform_eligibility_schema_contract_180() FROM PUBLIC'
+ WHERE to_regprocedure('savings_platform_eligibility_schema_contract_180()') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
+ WHERE pronamespace='public'::regnamespace AND proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180','savings_platform_eligibility_schema_contract_180')
 \gexec

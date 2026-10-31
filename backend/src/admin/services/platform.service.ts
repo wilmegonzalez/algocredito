@@ -47,8 +47,8 @@ export async function platformStatus() {
     const row = (await adminQuery(`SELECT max(version)::int AS applied,current_user AS role,
         (SELECT rolbypassrls FROM pg_roles WHERE rolname=current_user) AS bypassrls FROM admin_schema_migrations`)).rows[0];
     if (!row) throw new Error('schema');
-    database = { status: 'OK', appliedSchema: row.applied, expectedSchema: 1,
-      schemaMatches: row.applied === 1, role: row.role, bypassRls: row.bypassrls,
+    database = { status: 'OK', appliedSchema: row.applied, expectedSchema: 2,
+      schemaMatches: row.applied === 2, role: row.role, bypassRls: row.bypassrls,
       latencyMs: Math.round(performance.now() - started) };
   } catch {
     database = { status: 'UNAVAILABLE' };

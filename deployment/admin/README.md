@@ -14,7 +14,7 @@ Resultados del ensayo y clasificación GO/NO-GO:
 
 | | AlgoCrédito público (existente) | AlgoCrédito Admin (nuevo) |
 |---|---|---|
-| Paquete | `<slug>-<versión>.tar.gz` (`package-release.sh`) | `<slug>-admin-<releaseId>.tar.gz` (`package-admin.sh`) |
+| Paquete | `<slug>-<versión>.tar.gz` (`package-release.sh`) | `<slug>-admin-<versión>.tar.gz` (`package-admin.sh`) |
 | Releases | `/opt/<slug>/releases`, `current`, `previous` | `/opt/<slug>-admin/releases`, `current`, `previous` |
 | Configuración | `/etc/<slug>/<slug>.env`, `migration.env` | `/etc/<slug>-admin/admin.env` (0640 root:<slug>-admin), `admin-db.env` (0600 root) |
 | Usuario Linux | `<slug>` | `<slug>-admin` (sistema, sin shell, nunca en el grupo público) |
@@ -74,15 +74,134 @@ Viene en el paquete y en cada release instalado:
 | `status` | Release activo y anterior, historial. |
 | `provision-db` ✱ | Roles y base Admin. Las contraseñas aleatorias van solo a `/etc/<slug>-admin`. Es idempotente y conserva las credenciales (`--rotate-passwords` para rotarlas). |
 | `migrate-db` ✱ | `migrate-admin.sh` (ledger y checksum propios), `admin-privileges.sql`, `admin-integration-privileges.sql` (con el migrador público) y aislamiento CONNECT/TEMP. |
-| `install --package P` ✱ | Primera instalación completa; habilita el arranque automático solo si la salud pasa. |
+| `install --package P` ✱ | Instalación guiada; integra HTTPS/Nginx/firewall con `--configure-network`, o deja pendiente explícito con `--defer-network`. Reintento del mismo release retoma red sin migrar ni provisionar. |
+| `configure-network` ✱ | Completa o cambia red privada, conservando TLS existente; valida IP/CIDR/certificado, respalda y recupera si falla. |
 | `update --package P` ✱ | Respaldo previo, release nuevo y migración Admin solo si sube su schema. Si el release no queda sano y no hubo migración, vuelve solo al anterior. |
 | `rollback` ✱ | Al release anterior solo si es compatible (mismo schema Admin, principal admitido). |
 | `backup` ✱ | Volcado Admin, roles sin contraseñas, configuración crítica y manifiesto con SHA-256 (opcional `--principal-backup`). |
-| `restore-rehearsal --from D` | Restaura en un clúster desechable, ejecuta `001_verify.sql` y compara huellas. |
+| `restore-rehearsal --from D` | Restaura en un clúster desechable, ejecuta el verify correspondiente al schema respaldado y compara huellas. |
 | `bootstrap-admin --email --name` ✱ | Primer SUPERADMIN (contraseña y código ocultos); una sola vez. |
+| `recover-admin-mfa --email` ✱ | Recuperación local interactiva: contraseña actual, nuevo TOTP comprobado, revocación de sesiones y auditoría atómicas. |
 | `render-network`, `check-network`, `apply-network` ✱, `revert-network` ✱ | Vhost privado y tabla nftables. |
 
 ✱ = con efectos: root + `--apply --confirm <slug>-admin`.
+
+Los archivos de distribución y sus directorios extraídos usan únicamente la versión:
+`algocredito-1.4.8.tar.gz` y `algocredito-admin-1.4.8.tar.gz`, cada uno con su `.sha256`.
+El manifiesto Admin conserva `releaseId` con huella de contenido para verificar y
+distinguir releases instalados; no se añade esa huella al nombre descargable. Los
+paquetes anteriores con identificador siguen siendo verificables e instalables.
+
+### Instalación inicial guiada y upgrade independiente
+
+Flujo recomendado con VPN ya verificada: una sola orden instala API y acceso privado.
+Acepta varias redes separadas por comas. Los valores de este ejemplo corresponden a una
+instancia `algocredito`; usar las direcciones y nombres reales del servidor.
+
+```bash
+sudo ./admin-deploy.sh install --package ../algocredito-admin-1.4.8.tar.gz \
+  --public-origin https://admin.algocredito.local \
+  --public-web-url https://credito.algoback.com \
+  --allowed-cidrs '10.32.200.0/24' --listen 10.32.200.1 \
+  --configure-network --create-local-cert --vpn-validated \
+  --apply --confirm algocredito-admin
+```
+
+`--create-local-cert` es opcional y explícito: crea un certificado privado con SAN solo
+si no existe el par. No renueva, sobrescribe ni cambia claves existentes. Para un par
+gestionado externamente, sustituirlo por `--tls-cert /ruta/cert.pem --tls-key /ruta/key.pem`.
+Comprueba nombre, vigencia y correspondencia de clave antes de activar Nginx. En terminal
+interactiva `install --apply` pregunta si se configura ahora el acceso y solicita los
+datos que falten; no inventa IP, redes, nombre ni validación de VPN. La confianza del
+certificado privado debe instalarse en cada cliente; no se omite la verificación TLS.
+
+Si la VPN aún no está preparada, añadir `--defer-network` y los datos básicos del API:
+la instalación informa **ACCESO PRIVADO PENDIENTE**, sin modificar Nginx/firewall. Más tarde:
+
+```bash
+sudo /opt/algocredito-admin/current/admin-deploy.sh configure-network \
+  --listen 10.32.200.1 --create-local-cert --vpn-validated \
+  --apply --confirm algocredito-admin
+```
+
+No se reinstala la base, no se regeneran credenciales y no se repite bootstrap. Tras una
+configuración exitosa, IP y rutas TLS se guardan en `/etc/algocredito-admin/network-settings.json`.
+Para cambiar o agregar redes, conserva IP/certificado y sincroniza API, Nginx y filtro:
+
+```bash
+sudo /opt/algocredito-admin/current/admin-deploy.sh configure-network \
+  --allowed-cidrs '10.32.200.0/24,10.50.0.0/24' --vpn-validated \
+  --apply --confirm algocredito-admin
+```
+
+La orden reutiliza render/check/apply. Guarda respaldo de vhost, enlace, tabla, archivo
+nft y unidad de persistencia; recupera ante fallo de validación/aplicación/recarga. Si el
+API rechaza el cambio, restaura además `admin.env` y reinicia con los valores anteriores.
+El filtro propio se carga al arrancar mediante `algocredito-admin-network.service`;
+no edita ni habilita la política global de nftables. Si otra herramienta vacía el ruleset,
+recargar esa unidad y volver a verificar el aislamiento. Comprobar en el servidor real
+que la interfaz VPN esté disponible antes del arranque de Nginx; no se instala ni modifica
+el servicio VPN desde este flujo.
+
+El **upgrade** sigue siendo independiente y conserva `admin.env`, claves, certificados,
+redes y vhost. No pide otra vez los datos ni crea certificados:
+
+```bash
+sudo ./admin-deploy.sh update --package ../algocredito-admin-1.4.8.tar.gz \
+  --apply --confirm algocredito-admin
+```
+
+`update` rechaza opciones para cambiar red/dominio/TLS: esos cambios se hacen únicamente
+con `configure-network`. Sin cambios de schema no reescribe historial; conserva los
+respaldos, comprobaciones y rollback compatible existentes. Estas opciones nuevas no
+están disponibles en paquetes anteriores; preparar el release corregido primero.
+
+El respaldo incluye `network-settings.json`, el par TLS registrado y la unidad del
+filtro, además de los archivos anteriores; todo queda0600 dentro de un directorio0700,
+con SHA-256. Si falta un archivo TLS registrado, el upgrade se detiene antes de activar
+el release. Los directorios de respaldo son únicos, incluso al repetir en el mismo segundo.
+Para descargar un certificado local al equipo cliente, exportar solo su parte pública
+(`sudo install -m 0644 /ruta/server.crt "$HOME/algocredito-admin.crt"`), copiarla por SSH
+y comparar la huella SHA-256 que imprime el instalador antes de darle confianza.
+No exportar ni compartir la clave privada. Cambiar la confianza del Mac no puede
+automatizarse desde el instalador del servidor ni sustituirse por ignorar avisos TLS.
+
+### Recuperación local de un factor TOTP administrativo expuesto
+
+Disponible en el código corregido: **los paquetes anteriores no incorporan esta orden**.
+Preparar y verificar el nuevo release antes de usarla; no editar archivos de un release
+activo ni desactivar su verificador. No borrar la cuenta, repetir bootstrap, modificar
+SQL a mano ni cambiar la clave global MFA. No requiere migraciones.
+
+El propietario autoriza expresamente la recuperación de la cuenta. Desde una terminal
+privada en el servidor, sin grabación ni `tee`, y con el respaldo protegido correspondiente:
+
+```bash
+sudo systemctl stop algocredito-admin.service
+sudo /opt/algocredito-admin/current/admin-deploy.sh recover-admin-mfa \
+  --email '<correo-real>' --apply --confirm algocredito-admin
+```
+
+Solicita contraseña actual, motivo sin secretos y código del NUEVO factor. Inscribir el
+URI directamente en la aplicación autenticadora; no copiar su salida a chats/tickets.
+La entrada permanece oculta y se restaura la terminal al terminar/interrumpir. La cuenta
+debe estar activa y sin bloqueo temporal; no se eluden bloqueos ni permisos, ni se usa el
+factor comprometido como prueba. La contraseña y los roles se conservan. El cambio del
+TOTP cifrado, incremento de `auth_version`, revocación de sesiones ACTIVE/MFA_PENDING y
+evento `ADMIN_MFA_RECOVERED_LOCALLY` se confirman en una única transacción. Si falla la
+auditoría o la validación, no se confirma ningún cambio. Nunca se registra el secreto,
+contraseña o código en la auditoría. No existe una ruta HTTP de recuperación local.
+
+Solo tras resultado `recovered:true`, reiniciar y verificar:
+
+```bash
+sudo systemctl start algocredito-admin.service
+sudo /opt/algocredito-admin/current/admin-deploy.sh verify
+```
+
+Esperar el siguiente código del autenticador para iniciar sesión: el usado en la
+recuperación queda consumido. Retirar la entrada antigua del autenticador tras confirmar
+el nuevo factor. VPN, TLS y denegación exterior siguen siendo requisitos independientes.
 
 ## 4. Primer despliegue productivo: secuencia manual
 
@@ -259,22 +378,33 @@ remota, el DBA debe usar su conexión administrativa protegida equivalente, sin 
     una instalación nueva sin datos, el flujo oficial es `sudo "$PUBLIC_DIR/install.sh"`;
     usa baseline179 y provisión propia. Nunca restaurar datos de desarrollo en producción.
 
-11. **Preparar Admin1 y roles mínimos.** La orden `install` del paso12 realiza dentro del
+11. **Preparar el schema Admin del paquete y roles mínimos.** La orden `install` del paso12 realiza dentro del
     mismo procedimiento `provision-db` y `migrate-db`: dueño, runtime y puente distintos,
     ownership y aislamiento CONNECT/TEMP. Aportar al instalador la conexión administrativa
     necesaria mediante su configuración protegida; no darle credenciales AlgoBack ni
     privilegios financieros al runtime. No ejecutar los SQL178 de `admin/legacy`.
+
+    Corrección de instalador (2026-10-30): el SQL de aislamiento se abre como root y se
+    entrega por stdin a `runuser -u postgres`, porque el paquete temporal es privado0700.
+    No ampliar permisos del temporal ni cambiar SQL/checksums. Un fallo anterior en ese
+    punto deja Admin1 y credenciales creados, sin release activo; `install` puede retomarse
+    con el ejecutor corregido y el archivo original verificado, conservando credenciales.
+    El operador reportó reanudación y verificaciones de salud/aislamiento aprobadas en
+    el servidor; no se inspeccionó directamente. Regresión local en Debian aislado:
+    `bash deployment/tests/admin-private-sql-input.test.sh`.
 
 12. **Instalar el paquete Admin compatible** y comprobar su preflight tras principal179:
 
     ```bash
     sudo "$ADMIN_TOOL" install --package "$ADMIN_ARCHIVE" \
       --public-origin "$ADMIN_ORIGIN" --allowed-cidrs "$ALLOWED_CIDRS" \
-      --public-web-url "$PUBLIC_WEB_ORIGIN" --apply --confirm "$SLUG-admin"
+      --public-web-url "$PUBLIC_WEB_ORIGIN" --configure-network \
+      --listen "$VPN_IP" --tls-cert "$TLS_CERT" --tls-key "$TLS_KEY" \
+      --vpn-validated --apply --confirm "$SLUG-admin"
     sudo "$ADMIN_TOOL" preflight --package "$ADMIN_ARCHIVE"
     ```
 
-    Se instala con API solo en127.0.0.1:4310; aún no se publica el vhost. Mantener
+    La API permanece en127.0.0.1:4310 y el vhost solo en la IP privada verificada. Mantener
     `PLATFORM_MAIL_MODE=disabled` en ambos procesos mientras no exista entrega real.
     Las operaciones de los pasos10–12 usan los paquetes verificados, no reconstrucciones.
 
@@ -290,11 +420,21 @@ remota, el DBA debe usar su conexión administrativa protegida equivalente, sin 
     curl --fail --show-error "$PUBLIC_API_ORIGIN/api/health/readiness"
     ```
 
-    Principal179/179 sin pendientes, Admin1, cero FAIL y workers sanos. Las conexiones
+    Principal179/179 sin pendientes, Admin con el schema requerido por su paquete, cero FAIL y workers sanos. Las conexiones
     cruzadas deben estar denegadas y el puente no debe leer finanzas. Detenerse ante un
     fallo: aplicar recuperación/rollback compatible, nunca DOWN destructivo de migraciones.
 
-14. **Configurar acceso privado**, solo después de validar la VPN real:
+14. **Comprobar acceso privado** instalado en el paso12. Si se eligió antes
+    `--defer-network`, completarlo ahora, sin reinstalar la base:
+
+    ```bash
+    sudo "/opt/$SLUG-admin/current/admin-deploy.sh" configure-network \
+      --listen "$VPN_IP" --tls-cert "$TLS_CERT" --tls-key "$TLS_KEY" \
+      --vpn-validated --apply --confirm "$SLUG-admin"
+    ```
+
+    Equivalencia manual para diagnóstico/recuperación (no repetir tras éxito del flujo
+    integrado): generar, validar y aplicar con las mismas guardas y respaldos:
 
     ```bash
     sudo "/opt/$SLUG-admin/current/admin-deploy.sh" render-network \
@@ -305,7 +445,8 @@ remota, el DBA debe usar su conexión administrativa protegida equivalente, sin 
       --vpn-validated --apply --confirm "$SLUG-admin"
     ```
 
-    Revisar persistencia de la tabla nftables en la política real del host. La herramienta
+    Verificar `systemctl is-enabled "$SLUG-admin-network.service"` y la tabla privada.
+    Revisar persistencia en el servidor y orden de arranque de VPN/Nginx. La herramienta
     no instala VPN, no autoriza un NAT oculto y no sustituye la revisión del firewall existente.
 
 15. **Crear el SUPERADMIN productivo**, una sola vez y sin trasladar cuentas de desarrollo:
@@ -486,3 +627,26 @@ El GO productivo exige además commit autorizado,
 paquetes definitivos del mismo commit, diagnóstico del schema real, respaldo productivo
 restaurado en ensayo, VPN real sin NAT que oculte al cliente, TLS, reglas reales IPv4/IPv6,
 systemd activo, mantenimiento autorizado y comprobaciones externas. No existe VPN todavía.
+
+
+## Llaves de acceso del panel
+
+El paquete con Passkeys requiere la siguiente migración exclusivamente administrativa;
+las versiones fuente/aplicada están en [PROJECT_STATE](../../docs/PROJECT_STATE.md).
+No editar SQL anterior ni cambiar credenciales/red durante `update`. El flujo recomendado
+es el update con respaldo descrito en esta guía: comprueba integridad del paquete/ledger,
+migra Admin, reaplica privilegios mínimos y valida salud. El ensayo de restauración elige
+el verify de la versión del respaldo, por lo que admite respaldos anteriores. Tras una
+migración no se vuelve a código que requiera un schema anterior sin recuperar el respaldo.
+
+Usa un dominio con HTTPS válido en `ADMIN_PUBLIC_ORIGIN`; para desarrollo abre
+`http://localhost:4320` y configura ese mismo origen. Una IP numérica no sirve como RP.
+La API continúa escuchando en loopback. Si el panel privado ya usa un dominio HTTPS,
+no requiere otra variable ni clave para activar Passkeys. Una corrección de dominio se
+hace mediante `configure-network`, conservando VPN/TLS y las comprobaciones de esta guía.
+
+Después del upgrade: entrar con contraseña+TOTP, abrir «Mi acceso», asignar nombre y
+agregar una llave. Probar nuevo ingreso y confirmación de una acción sensible. Eliminar
+una llave cierra todas las sesiones propias; puede volver a entrar con otra llave o con
+contraseña+TOTP. Verificar con el dispositivo real y RP del servidor antes de dar por
+terminado el smoke. [Contrato de seguridad](../../docs/ADMIN_PANEL.md).

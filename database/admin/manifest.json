@@ -1,11 +1,17 @@
 {
   "formatVersion": 1,
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "database": "algocredito_admin",
   "ledger": "admin_schema_migrations",
   "files": {
     "001_independent_admin_database.sql": "e974738b027ab39cc7341848ab4da0f23c94166f4caa2be79c2e6e7c5d071944",
     "001_preflight.sql": "e8d3de9ab8d7356a8e72c53f42487c53f6385ac241b61ad8649bfce08cfc61b3",
-    "001_verify.sql": "0c03af9ff201d1a2d6ecfdd936969f7a9e4b08492ee7fa8095d45194863ede56"
+    "001_verify.sql": "0c03af9ff201d1a2d6ecfdd936969f7a9e4b08492ee7fa8095d45194863ede56",
+    "002_preflight.sql": "751e26856cb6a7f517ad3d5ee113c4ddd318f7ecde0bb4f17c85f17c7955af89",
+    "002_passkeys.sql": "97c0600cfea37029fcfc9f3bb3cd75856e4d9371083f40344935e5affe9af69e",
+    "002_verify.sql": "221ca53ce288fdf27560d4edcf54b75a4f217fddbd93683489739b6e581132dd",
+    "003_preflight.sql": "ab3b933a8e438a184fcb80e430e58a3366e8f02866e99dda8a110574f80c2438",
+    "003_savings_eligibility_requests.sql": "56e17a7a0c984fd35367ca1918e6ef2cce7772c1ee7db9bb959219edd05083e1",
+    "003_verify.sql": "a93ceb396d7d0aa772d3eae78969b2fac1e56ff30e2c85a7a8f354d91cef2198"
   }
 }

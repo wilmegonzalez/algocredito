@@ -234,7 +234,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(179),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(180),
   /**
    * 161: conexión del rol de importación de autorizaciones regulatorias
    * firmadas. Opcional: sin ella la ruta interna responde 503. Nunca el runtime.

@@ -86,6 +86,17 @@
     app_legal_terms_url: ""
     app_legal_licenses_url: ""
 
+    # Correo de plataforma (recuperación de contraseña). El instalador los
+    # resuelve; sin él, disabled no escribe nada más en el entorno.
+    app_platform_mail_mode: "disabled"
+    app_platform_smtp_host: ""
+    app_platform_smtp_port: 587
+    app_platform_smtp_secure: false
+    app_platform_smtp_username: ""
+    app_platform_smtp_password: ""
+    app_platform_smtp_from_email: ""
+    app_platform_smtp_from_name: ""
+
     app_db_name: "{{ app_slug }}"
     app_db_app_user: "{{ app_slug }}_app"
     app_db_migration_user: "{{ app_slug }}_migrator"
@@ -139,6 +150,11 @@
           - not (app_certbot_enabled | bool) or app_certbot_email | length > 3
           - (app_certbot_enabled | bool) or app_tls_certificate_path | length > 1
           - (app_certbot_enabled | bool) or app_tls_private_key_path | length > 1
+          - app_platform_mail_mode in ["disabled", "smtp"]
+          - app_platform_mail_mode != "smtp" or app_platform_smtp_host is match("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+          - app_platform_mail_mode != "smtp" or (app_platform_smtp_port | int >= 1 and app_platform_smtp_port | int <= 65535)
+          - app_platform_mail_mode != "smtp" or app_platform_smtp_from_email is match("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+          - app_platform_mail_mode != "smtp" or app_platform_smtp_username | length == 0 or app_platform_smtp_password | length > 0
 
     - name: Validar secretos y tenant local
       ansible.builtin.assert:

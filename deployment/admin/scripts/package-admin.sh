@@ -9,10 +9,10 @@ set -Eeuo pipefail
 #   backend/         dist/ (incluye dist/admin), package*.json y node_modules de
 #                    producción (npm ci --omit=dev --ignore-scripts, sin .bin)
 #   frontend-admin/  estáticos de frontend/admin (ng build --configuration production)
-#   database-admin/  schema Admin1 (manifest.json + SQL con su SHA-256 comprobado)
+#   database-admin/  schema Admin3 (manifest.json + SQL con su SHA-256 comprobado)
 #   deployment/      solo lo que usa admin-deploy.sh (scripts, plantillas, privilegios)
 # y deja en DIR (por omisión <raíz>/artifacts):
-#   <slug>-admin-<releaseId>.tar.gz   y su .sha256
+#   <slug>-admin-<versión>.tar.gz   y su .sha256
 #
 # ADMIN-RELEASE.json declara versión de producto (sin cambiarla), releaseId por
 # contenido, schema Admin, schema principal exigido por el puente, Node.js y
@@ -128,12 +128,12 @@ ADMIN_DIST="$SRC/frontend/admin/dist/algocredito-admin"
 cp -R "$ADMIN_DIST/." "$STAGE/frontend-admin/"
 # Los mapas de fuentes y 3rdpartylicenses se conservan solo si existen; no hay .env en un build de Angular.
 
-echo "== Schema Admin1 (checksums del manifiesto)"
+echo "== Schema Admin3 (checksums del manifiesto)"
 python3 - "$SOURCE_ROOT/database/admin" "$STAGE/database-admin" <<'PY' || fail "Schema Admin con checksums inválidos."
 import hashlib, json, os, shutil, sys
 source, target = sys.argv[1], sys.argv[2]
 manifest = json.load(open(os.path.join(source, "manifest.json"), encoding="utf-8"))
-if manifest.get("schemaVersion") != 1 or manifest.get("ledger") != "admin_schema_migrations":
+if manifest.get("schemaVersion") != 3 or manifest.get("ledger") != "admin_schema_migrations":
     raise SystemExit("manifest.json Admin inválido")
 for name, expected in manifest["files"].items():
     actual = hashlib.sha256(open(os.path.join(source, name), "rb").read()).hexdigest()
@@ -149,6 +149,10 @@ rsync -a --exclude 'legacy/' --exclude '__pycache__/' --exclude '*.pyc' \
 for lib in identity.sh locale.sh admin-privileges.sql admin-integration-privileges.sql; do
   cp "$SOURCE_ROOT/deployment/scripts/lib/$lib" "$STAGE/deployment/scripts/lib/$lib"
 done
+cp "$SOURCE_ROOT/deployment/scripts/configure-institution-evidence.sh" "$STAGE/deployment/scripts/"
+mkdir -p "$STAGE/deployment/scripts/platform"
+cp "$SOURCE_ROOT/deployment/scripts/platform/validate-nginx-site.sh" \
+  "$STAGE/deployment/scripts/platform/validate-nginx-site.sh"
 cat > "$STAGE/admin-deploy.sh" <<'EOF'
 #!/usr/bin/env bash
 exec "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/deployment/admin/scripts/admin-deploy.sh" "$@"
@@ -220,7 +224,7 @@ release = {
     "packageFiles": len(paths),
     "adminSchemaVersion": manifest["schemaVersion"],
     "adminMigrationChecksums": manifest["files"],
-    "requiredPrincipalSchema": {"minimum": 179, "maximum": 179},
+    "requiredPrincipalSchema": {"minimum": 180, "maximum": 180},
     "nodeMajor": int(node_major),
     "nodeEngine": backend.get("engines", {}).get("node"),
     "postgresqlMajor": 17,
@@ -237,7 +241,7 @@ print(release["releaseId"])
 PY
 )"
 chmod 0644 "$STAGE/ADMIN-RELEASE.json" "$STAGE/SHA256SUMS"
-NAME="$APP_SLUG-admin-$RELEASE_ID"
+NAME="$APP_SLUG-admin-$VERSION"
 mv "$STAGE" "$WORK_DIR/$NAME"
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd)"
@@ -264,5 +268,5 @@ mv -f -- "$ARCHIVE.partial" "$ARCHIVE"
 printf '%s  %s\n' "$(sha256_of "$ARCHIVE")" "$NAME.tar.gz" > "$ARCHIVE.sha256"
 echo
 echo "Paquete Admin listo: $ARCHIVE"
-echo "  producto $VERSION · release $RELEASE_ID · Admin schema1 · principal179 · gitDirty=$GIT_DIRTY"
+echo "  producto $VERSION · release $RELEASE_ID · Admin schema3 · principal180 · gitDirty=$GIT_DIRTY"
 echo "$ARCHIVE"

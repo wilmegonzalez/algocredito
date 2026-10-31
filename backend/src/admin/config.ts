@@ -13,7 +13,7 @@ const schema = z.object({
   ADMIN_DEPLOYMENT_MODE: z.enum(['local', 'private']).default('local'),
   ADMIN_BIND_HOST: z.string().trim().default('127.0.0.1'),
   ADMIN_PORT: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1024).max(65_535).default(4310),
-  ADMIN_PUBLIC_ORIGIN: z.string().trim().url().default('http://127.0.0.1:4320'),
+  ADMIN_PUBLIC_ORIGIN: z.string().trim().url().default('http://localhost:4320'),
   ADMIN_ALLOWED_CIDRS: z.string().trim().optional(),
   ADMIN_TRUSTED_PROXY: z.string().trim().optional(),
   ADMIN_COOKIE_SECURE: booleanValue.optional(),
@@ -32,6 +32,10 @@ const schema = z.object({
   ADMIN_TRIAL_MAX_EXTENSION_DAYS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(90).default(30),
   ADMIN_TRIAL_MAX_GRANTS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10).default(3),
   ADMIN_PASSWORD_RECOVERY_MINUTES: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(120).default(30),
+  // Una aprobación crítica no ejecutada caduca: la decisión se toma con la información del momento.
+  ADMIN_APPROVAL_TTL_HOURS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(72).default(24),
+  // Tras cambiar el correo o usuario de acceso, soporte no envía recuperaciones ni restablece MFA.
+  ADMIN_IDENTITY_CHANGE_COOLDOWN_HOURS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(24).max(720).default(72),
   ADMIN_PUBLIC_WEB_URL: z.string().trim().url().default('http://127.0.0.1:4200')
 });
 

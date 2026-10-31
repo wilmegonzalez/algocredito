@@ -1,20 +1,45 @@
-import type { RequestHandler } from 'express';
+import type { RequestHandler, Response } from 'express';
 import { z } from 'zod';
 import { config } from '../../core/config/environment.js';
 import { repository } from '../../core/database/repository.js';
 import { passwordInputSchema } from '../../core/security/password-policy.js';
 import { audit } from '../../shared/utils.js';
 import { platformMailAvailable, sendPlatformMail } from '../../shared/platform-mail.js';
+import { organizationOptions } from './auth-flow.service.js';
+import { recoveryCompletedMail } from './password-recovery-mail.js';
 import {
   consumeRecoveryToken,
   deliverRecoveryEmail,
+  inspectRecoveryToken,
   issueRecoveryToken,
-  recoveryLink
+  recoveryLink,
+  type RecoveryTokenProblem
 } from './password-recovery.service.js';
 
+const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const requestSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict();
-const completeSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: passwordInputSchema }).strict();
-const MAX_TOKENS_PER_HOUR = 3;
+const verifySchema = z.object({ token: tokenSchema }).strict();
+const completeSchema = z.object({ token: tokenSchema, password: passwordInputSchema }).strict();
+/** Enlaces por cuenta y hora: limita el correo que un tercero puede provocar a una persona. */
+const MAX_TOKENS_PER_ACCOUNT_HOUR = 3;
+/** Enlaces por dirección IP y hora, entre todas las cuentas: frena el abuso automatizado del correo. */
+const MAX_TOKENS_PER_IP_HOUR = 10;
+
+const TOKEN_PROBLEMS: Record<RecoveryTokenProblem, { code: string; message: string }> = {
+  INVALID_TOKEN: { code: 'RECOVERY_TOKEN_INVALID', message: 'El enlace no es válido o fue reemplazado por uno más reciente. Solicita uno nuevo.' },
+  EXPIRED_TOKEN: { code: 'RECOVERY_TOKEN_EXPIRED', message: 'El enlace venció. Solicita uno nuevo.' },
+  USED_TOKEN: { code: 'RECOVERY_TOKEN_USED', message: 'Este enlace ya se usó. Si necesitas cambiar la contraseña otra vez, solicita uno nuevo.' }
+};
+
+function unavailable(res: Response): boolean {
+  if (platformMailAvailable()) return false;
+  res.status(503).json({ code: 'PASSWORD_RECOVERY_UNAVAILABLE', message: 'La recuperación por correo no está disponible. Contacta al responsable de tu empresa.' });
+  return true;
+}
+
+function clientIp(ip: string | undefined): string {
+  return (ip ?? '').replace(/^::ffff:/, '');
+}
 
 /**
  * Solicitud de autoservicio. Responde siempre igual (202), exista o no la
@@ -23,33 +48,48 @@ const MAX_TOKENS_PER_HOUR = 3;
  */
 export const postPasswordRecoveryRequest: RequestHandler = async (req, res, next) => {
   try {
-    if (!platformMailAvailable()) {
-      res.status(503).json({ code: 'PASSWORD_RECOVERY_UNAVAILABLE', message: 'La recuperación por correo no está disponible. Contacta al responsable de tu empresa.' });
-      return;
-    }
+    if (unavailable(res)) return;
     const data = requestSchema.parse(req.body);
+    const ip = clientIp(req.ip);
     res.status(202).json({ message: 'Si el correo corresponde a una cuenta activa, recibirás instrucciones.' });
     setImmediate(() => {
       void (async () => {
         const client = await repository.connect();
+        let issued: { user: { id: string; name: string; email: string }; token: Awaited<ReturnType<typeof issueRecoveryToken>> } | null = null;
         try {
           await client.query('BEGIN');
           const user = (await client.query(`SELECT id,name,email FROM users WHERE lower(btrim(email))=$1 AND is_active
-            AND EXISTS(SELECT 1 FROM memberships m WHERE m.user_id=users.id AND m.is_active) FOR UPDATE`, [data.email])).rows[0];
+            AND EXISTS(SELECT 1 FROM memberships m JOIN organizations o ON o.id=m.tenant_id
+              WHERE m.user_id=users.id AND m.is_active AND o.is_active) FOR UPDATE`, [data.email])).rows[0];
+          // El bloqueo de la cuenta serializa solicitudes simultáneas: el conteo no se adelanta.
           const recent = user ? Number((await client.query(`SELECT count(*) FROM password_recovery_tokens
             WHERE user_id=$1 AND created_at>now()-interval '1 hour'`, [user.id])).rows[0].count) : 0;
-          if (!user || recent >= MAX_TOKENS_PER_HOUR) { await client.query('ROLLBACK'); return; }
-          const token = await issueRecoveryToken(client, { userId: user.id, initiatedBy: 'SELF', ip: req.ip ?? null });
+          const fromIp = user && ip ? Number((await client.query(`SELECT count(*) FROM password_recovery_tokens
+            WHERE request_ip=$1::inet AND created_at>now()-interval '1 hour'`, [ip])).rows[0].count) : 0;
+          if (!user || recent >= MAX_TOKENS_PER_ACCOUNT_HOUR || fromIp >= MAX_TOKENS_PER_IP_HOUR) {
+            await client.query('ROLLBACK');
+            return;
+          }
+          issued = { user, token: await issueRecoveryToken(client, { userId: user.id, initiatedBy: 'SELF', ip }) };
           await client.query('COMMIT');
-          await deliverRecoveryEmail((statement, values) => repository.query(statement, values), {
-            tokenId: token.tokenId, to: user.email, name: user.name, expiresAt: token.expiresAt, initiatedBy: 'SELF',
-            link: recoveryLink(config.WEB_URL, token.token)
-          });
         } catch {
           await client.query('ROLLBACK').catch(() => undefined);
           console.error(JSON.stringify({ level: 'error', event: 'password_recovery.request_failed' }));
+          return;
         } finally {
           client.release();
+        }
+        if (!issued) return;
+        const { user, token } = issued;
+        const delivery = await deliverRecoveryEmail((statement, values) => repository.query(statement, values), {
+          tokenId: token.tokenId, to: user.email, name: user.name, expiresAt: token.expiresAt, initiatedBy: 'SELF',
+          link: recoveryLink(config.WEB_URL, token.token)
+        }).catch(() => 'FAILED' as const);
+        // Traza en cada empresa del titular; nunca el token ni el enlace.
+        for (const organization of await organizationOptions(user.id).catch(() => [])) {
+          await repository.withTenant(organization.id, (tenantClient) => audit(tenantClient, organization.id, user.id,
+            'PASSWORD_RECOVERY_REQUESTED', 'user', user.id, { initiatedBy: 'SELF', delivery, expiresAt: token.expiresAt }))
+            .catch(() => console.error(JSON.stringify({ level: 'error', event: 'password_recovery.audit_failed' })));
         }
       })();
     });
@@ -58,13 +98,30 @@ export const postPasswordRecoveryRequest: RequestHandler = async (req, res, next
   }
 };
 
+/**
+ * Comprueba un enlace al abrirlo, sin consumirlo: la pantalla informa de un
+ * enlace vencido o usado antes de pedir la contraseña y muestra la política
+ * que se aplicará. El token viaja en el cuerpo, nunca en la URL.
+ */
+export const postPasswordRecoveryVerify: RequestHandler = async (req, res, next) => {
+  try {
+    if (unavailable(res)) return;
+    const data = verifySchema.parse(req.body);
+    const state = await inspectRecoveryToken(repository, data.token);
+    if (!state.ok) {
+      res.status(400).json(TOKEN_PROBLEMS[state.reason]);
+      return;
+    }
+    res.json({ expiresAt: state.expiresAt, passwordPolicy: state.policy });
+  } catch (error) {
+    next(error);
+  }
+};
+
 /** El titular fija su contraseña con el token de un uso; cierra todas sus sesiones. */
 export const postPasswordRecoveryComplete: RequestHandler = async (req, res, next) => {
   try {
-    if (!platformMailAvailable()) {
-      res.status(503).json({ code: 'PASSWORD_RECOVERY_UNAVAILABLE', message: 'La recuperación por correo no está disponible. Contacta al responsable de tu empresa.' });
-      return;
-    }
+    if (unavailable(res)) return;
     const data = completeSchema.parse(req.body);
     const client = await repository.connect();
     let outcome;
@@ -82,7 +139,7 @@ export const postPasswordRecoveryComplete: RequestHandler = async (req, res, nex
       if (outcome.reason === 'PASSWORD_POLICY') {
         res.status(422).json({ code: 'PASSWORD_POLICY', message: outcome.message });
       } else {
-        res.status(400).json({ code: 'RECOVERY_TOKEN_INVALID', message: 'El enlace no es válido, ya se usó o venció. Solicita uno nuevo.' });
+        res.status(400).json(TOKEN_PROBLEMS[outcome.reason]);
       }
       return;
     }
@@ -99,12 +156,7 @@ export const postPasswordRecoveryComplete: RequestHandler = async (req, res, nex
         await audit(tenantClient, tenantId, completed.userId, 'PASSWORD_RECOVERY_COMPLETED', 'user', completed.userId);
       }).catch(() => console.error(JSON.stringify({ level: 'error', event: 'password_recovery.tenant_cleanup_failed' })));
     }
-    void sendPlatformMail({
-      to: completed.email,
-      subject: 'AlgoCrédito: tu contraseña fue cambiada',
-      text: `Hola ${completed.name}:\n\nTu contraseña se cambió con un enlace de recuperación y se cerraron todas tus sesiones.\n`
-        + 'Si no fuiste tú, comunícate de inmediato con el responsable de tu empresa.\n'
-    });
+    void sendPlatformMail(recoveryCompletedMail({ to: completed.email, name: completed.name }));
     res.status(204).end();
   } catch (error) {
     next(error);

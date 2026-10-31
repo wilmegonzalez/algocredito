@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 
@@ -127,9 +128,9 @@ test('AlgoCrédito Admin sobre PostgreSQL desechable', { skip: !enabled }, async
 
   class Session {
     cookie = ''; csrf = '';
-    constructor(readonly admin: { id: string; email: string }) {}
+    constructor(readonly admin: { id: string; email: string }, readonly endpoint = base) {}
     async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-      const response = await fetch(`${base}/admin-api${path}`, { method, redirect: 'manual', headers: {
+      const response = await fetch(`${this.endpoint}/admin-api${path}`, { method, redirect: 'manual', headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(this.cookie ? { cookie: this.cookie } : {}), ...(this.csrf && method !== 'GET' ? { 'x-csrf-token': this.csrf } : {}),
         origin, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -463,6 +464,80 @@ test('AlgoCrédito Admin sobre PostgreSQL desechable', { skip: !enabled }, async
     assert.equal(lastSuper.rows[0].n, 1);
   });
 
+  await t.test('recuperación local TOTP: contraseña y factor nuevo, sesiones revocadas y auditoría atómica', async (rt) => {
+    // Instancia independiente: conserva el limitador real sin acumular los intentos de otros casos.
+    const recoveryServer = createAdminApp(config).listen(0, '127.0.0.1');
+    await new Promise((resolve) => recoveryServer.once('listening', resolve));
+    rt.after(() => recoveryServer.close());
+    const recoveryBase = `http://127.0.0.1:${(recoveryServer.address() as AddressInfo).port}`;
+    const { recoverAdminTotp } = await import('../src/admin/local-mfa-recovery.js');
+    const { openSecret } = await import('../src/admin/crypto.js');
+    const target = await seedAdmin('local-recovery', ['AUDITOR']);
+    const active = new Session(target, recoveryBase); await active.login();
+    const pending = new Session(target, recoveryBase);
+    assert.equal((await pending.call('POST', '/auth/login', { email: target.email, password: ADMIN_PASSWORD })).status, 200);
+    const snapshot = async () => (await adminOwner.query('SELECT * FROM platform_admin_users WHERE id=$1', [target.id])).rows[0];
+    const before = await snapshot();
+    const roles = (await adminOwner.query('SELECT * FROM platform_admin_role_grants WHERE admin_user_id=$1', [target.id])).rows;
+    const secret = new OTPAuth.Secret({ size: 20 }).base32;
+    const newCode = () => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+    const input = { email: target.email, password: ADMIN_PASSWORD, secret, code: newCode(), reason: 'Factor expuesto en un ensayo local' };
+    await assert.rejects(recoverAdminTotp(config, { ...input, password: 'Incorrecta' }), /denegada/);
+    await assert.rejects(recoverAdminTotp(config, { ...input, code: 'invalido' }), /no coincide/);
+    assert.deepEqual(await snapshot(), before, 'los negativos no modifican el usuario');
+    assert.equal((await adminOwner.query("SELECT count(*)::int n FROM platform_admin_sessions WHERE admin_user_id=$1 AND revoked_at IS NULL", [target.id])).rows[0].n, 2);
+    const runtimeRole = new URL(process.env.ADMIN_DATABASE_URL!).username;
+    assert.match(runtimeRole, /^[a-z_]+$/);
+    await adminOwner.query(`REVOKE INSERT ON platform_admin_audit_log FROM "${runtimeRole}"`);
+    try {
+      await assert.rejects(recoverAdminTotp(config, { ...input, code: newCode() }), /permission denied/);
+      assert.deepEqual(await snapshot(), before, 'sin auditoría se revierte también el factor y auth_version');
+      assert.equal((await adminOwner.query('SELECT count(*)::int n FROM platform_admin_sessions WHERE admin_user_id=$1 AND revoked_at IS NULL', [target.id])).rows[0].n, 2);
+    } finally {
+      await adminOwner.query(`GRANT INSERT ON platform_admin_audit_log TO "${runtimeRole}"`);
+    }
+    const result = await recoverAdminTotp(config, { ...input, code: newCode() });
+    assert.equal(result.sessionsRevoked, 2);
+    const after = await snapshot();
+    assert.equal(after.auth_version, before.auth_version + 1);
+    for (const field of ['id', 'email', 'password_hash', 'status', 'password_changed_at', 'created_at', 'created_via', 'failed_attempts']) {
+      assert.deepEqual(after[field], before[field], field);
+    }
+    assert.deepEqual((await adminOwner.query('SELECT * FROM platform_admin_role_grants WHERE admin_user_id=$1', [target.id])).rows, roles);
+    assert.equal(openSecret(config.mfaKey, { ciphertext: after.mfa_secret_ciphertext, iv: after.mfa_secret_iv, authTag: after.mfa_secret_auth_tag, keyVersion: after.mfa_key_version }), secret);
+    assert.equal((await active.call('GET', '/dashboard')).status, 401);
+    assert.equal((await pending.call('POST', '/auth/mfa', { code: newCode() })).status, 401);
+    const fresh = new Session(target, recoveryBase);
+    const login = await fresh.call('POST', '/auth/login', { email: target.email, password: ADMIN_PASSWORD });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal((await fresh.call('POST', '/auth/mfa', { code: await code(target.id) })).status, 401, 'el factor antiguo ya no autentica');
+    assert.equal((await fresh.call('POST', '/auth/mfa', { code: newCode() })).status, 401, 'no se reutiliza el código de recuperación');
+    secrets.set(target.id, secret);
+    used.set(target.id, Number(after.mfa_last_counter));
+    const verified = await fresh.call('POST', '/auth/mfa', { code: await code(target.id) });
+    assert.equal(verified.status, 200, JSON.stringify(verified.body));
+    const audit = (await adminOwner.query("SELECT * FROM platform_admin_audit_log WHERE admin_user_id=$1 AND action='ADMIN_MFA_RECOVERED_LOCALLY'", [target.id])).rows;
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].reason, input.reason);
+    assert.equal(audit[0].metadata.sessionsRevoked, 2);
+    assert.ok(!JSON.stringify(audit).includes(secret));
+    // bootstrap-env del padre ya creó estas tres variables efímeras; el hijo debe
+    // comenzar con el entorno Admin original, igual que un proceso independiente.
+    const cliEnv = { ...process.env };
+    for (const name of ['DATABASE_URL', 'JWT_SECRET', 'MFA_ENCRYPTION_KEY']) delete cliEnv[name];
+    const interactive = spawnSync('python3', ['../deployment/tests/admin-mfa-recovery-pty.py', process.execPath, process.cwd()], {
+      env: cliEnv, input: JSON.stringify({ email: target.email, password: ADMIN_PASSWORD }), encoding: 'utf8', timeout: 30_000
+    });
+    assert.equal(interactive.status, 0, interactive.stderr);
+    assert.match(interactive.stdout, /PASS/);
+    assert.equal((await adminOwner.query("SELECT count(*)::int n FROM platform_admin_audit_log WHERE admin_user_id=$1 AND action='ADMIN_MFA_RECOVERED_LOCALLY'", [target.id])).rows[0].n, 2);
+    assert.equal((await fresh.call('GET', '/dashboard')).status, 401, 'la CLI también invalida la sesión nueva');
+    await adminOwner.query("UPDATE platform_admin_users SET status='DISABLED' WHERE id=$1", [target.id]);
+    await assert.rejects(recoverAdminTotp(config, { ...input, code: newCode() }), /denegada/);
+    await adminOwner.query("UPDATE platform_admin_users SET status='ACTIVE',locked_until=now()+interval '1 hour' WHERE id=$1", [target.id]);
+    await assert.rejects(recoverAdminTotp(config, { ...input, code: newCode() }), /denegada/);
+  });
+
   await t.test('red: CIDR deniega por defecto, ignora X-Forwarded-For y solo confía X-Real-IP del proxy local', async () => {
     const strict = createAdminApp({ ...config, allowedCidrs: (await import('../src/admin/network.js')).parseCidrList('10.32.200.0/24') }).listen(0, '127.0.0.1');
     await new Promise((resolve) => strict.once('listening', resolve));
@@ -477,7 +552,15 @@ test('AlgoCrédito Admin sobre PostgreSQL desechable', { skip: !enabled }, async
       assert.equal((await fetch(proxiedUrl, { headers: { 'x-real-ip': '10.32.201.5' } })).status, 403);
       assert.equal((await fetch(proxiedUrl, { headers: { 'x-forwarded-for': '10.32.200.5' } })).status, 403);
     } finally { strict.close(); proxied.close(); }
-    assert.ok((await adminOwner.query(`SELECT count(*)::int AS n FROM platform_admin_audit_log WHERE action='ADMIN_NETWORK_DENIED'`)).rows[0].n >= 3);
+    // La respuesta de red no espera la escritura asíncrona de auditoría.
+    // Esperar persistencia evita medir el scheduler; conserva el mismo mínimo exigido.
+    let denials = 0;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      denials = (await adminOwner.query(`SELECT count(*)::int AS n FROM platform_admin_audit_log WHERE action='ADMIN_NETWORK_DENIED'`)).rows[0].n;
+      if (denials >= 3) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(denials >= 3);
   });
 
   await t.test('corte de transición: sesiones ACTIVE y MFA_PENDING antiguas no autentican',async()=>{
@@ -510,6 +593,184 @@ test('AlgoCrédito Admin sobre PostgreSQL desechable', { skip: !enabled }, async
       assert.equal((await adminOwner.query('SELECT count(*)::int AS n FROM platform_admin_integration_commands')).rows[0].n,commands);
       assert.equal((await sec.call('GET','/institutions/pending')).status,200,'se conservan las consultas seguras');
     }finally{if(previous===undefined)delete process.env.PLATFORM_MAIL_MODE;else process.env.PLATFORM_MAIL_MODE=previous;}
+  });
+
+  // --- Auditoría de seguridad 2026-10-31: escenarios adversarios de autoridad y recuperación ---
+  /** Huella de las tablas financieras/comerciales raíz de una empresa: la recuperación nunca la cambia. */
+  async function financialFingerprint(tenantId: string) {
+    const roots = (await owner.query('SELECT unnest(financial_operator_roots_177()) AS t')).rows.map((r) => r.t as string)
+      .filter((name) => /^[a-z_0-9]+$/.test(name));
+    const parts: string[] = [];
+    for (const table of roots) {
+      if (!(await owner.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`public.${table}`])).rows[0].ok) continue;
+      const row = (await asTenant(tenantId, `SELECT count(*)::int AS n,coalesce(md5(string_agg(md5(t::text),'' ORDER BY md5(t::text))),'') AS h FROM ${table} t`)).rows[0];
+      parts.push(`${table}:${row.n}:${row.h}`);
+    }
+    return parts.join('|');
+  }
+  // Servidor propio para estos escenarios: necesitan ingresos adicionales y el límite real (20) ya lo consumen
+  // las pruebas anteriores desde la misma IP. Misma base, roles y código; solo cambia ese límite.
+  const boundaryServer = createAdminApp(loadAdminConfig({ ...process.env, ADMIN_AUTH_RATE_LIMIT_MAX: '200' })).listen(0, '127.0.0.1');
+  await new Promise((resolve) => boundaryServer.once('listening', resolve));
+  t.after(() => { boundaryServer.close(); });
+  const boundaryBase = `http://127.0.0.1:${(boundaryServer.address() as AddressInfo).port}`;
+  const guardOff = async (sql: string, values: unknown[]) => {
+    // Solo en la base desechable: simula el paso del tiempo sin abrir una vía en el producto.
+    const triggers = ['platform_admin_request_guard_178', 'platform_admin_request_history_178'];
+    for (const name of triggers) await adminOwner.query(`ALTER TABLE platform_admin_requests DISABLE TRIGGER ${name}`);
+    try { await adminOwner.query(sql, values); }
+    finally { for (const name of triggers) await adminOwner.query(`ALTER TABLE platform_admin_requests ENABLE TRIGGER ${name}`); }
+  };
+
+  await t.test('frontera: cabeceras falsificadas, cookies públicas y asignación masiva no conceden autoridad', async () => {
+    const anon = new Session(auditor);
+    for (const headers of [{ 'x-admin-roles': 'SUPERADMIN' }, { 'x-user-id': superA.id, 'x-tenant-id': alpha.tenantId },
+      { cookie: 'algocredito_refresh=public-session-cookie-value-000000' }, { authorization: 'Bearer tenant-owner-token', dpop: 'proof' }]) {
+      assert.equal((await anon.call('GET', '/security/admins', undefined, headers)).status, 401, JSON.stringify(headers));
+    }
+    assert.equal((await aud.call('GET', '/security/admins', undefined, { 'x-admin-roles': 'SUPERADMIN' })).status, 403, 'un rol declarado no eleva');
+    assert.equal((await aud.call('POST', '/security/admins/' + superB.id + '/roles/grant', { role: 'SUPERADMIN', reason: 'Escalada por cabecera' },
+      { 'x-admin-roles': 'SUPERADMIN' })).status, 403);
+    const extra = await sup.call('POST', '/requests', { type: 'USER_ACCESS_UNLOCK', targetUserId: beta.memberId, payload: {}, reason: 'Asignación masiva de estado',
+      idempotencyKey: `mass-${randomUUID()}`, status: 'APPROVED', reviewerId: superB.id });
+    assert.equal(extra.status, 400, 'campos de estado protegidos rechazados');
+    assert.equal((await sec.call('POST', `/institutions/${alpha.tenantId}/links/${randomUUID()}/decision`,
+      { decision: 'APPROVE', expectedVersion: 1, reason: 'Aprobación con campos extra', reviewedBy: superA.id })).status, 400);
+    // El rol técnico del panel no borra solicitudes ni desactiva la bitácora.
+    const panel = new pg.Client({ connectionString: process.env.ADMIN_DATABASE_URL }); await panel.connect();
+    try {
+      await assert.rejects(panel.query('DELETE FROM platform_admin_requests WHERE false'), /permission denied/);
+      await assert.rejects(panel.query('DELETE FROM platform_admin_audit_log WHERE false'), /permission denied/);
+      await assert.rejects(panel.query('UPDATE platform_admin_audit_log SET reason=reason WHERE false'), /permission denied/);
+      await assert.rejects(panel.query('ALTER TABLE platform_admin_audit_log DISABLE TRIGGER ALL'), /must be owner/);
+      await assert.rejects(panel.query('DELETE FROM platform_admin_request_events WHERE false'), /permission denied/);
+    } finally { await panel.end(); }
+  });
+
+  await t.test('soporte no usa el panel sobre su propia cuenta de empresa', async () => {
+    const selfId = randomUUID();
+    await owner.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Cuenta propia de soporte',$2,$3,$4)`,
+      [selfId, `self-${selfId.slice(0, 8)}`, support.email.toUpperCase(), await bcrypt.hash('Old-Password-123!', 4)]);
+    await owner.query(`INSERT INTO memberships(tenant_id,user_id,role,role_id) SELECT $1,$2,'VIEWER',id FROM roles WHERE tenant_id=$1 AND code='VIEWER'`, [beta.tenantId, selfId]);
+    const before = (await owner.query('SELECT count(*)::int AS n FROM password_recovery_tokens WHERE user_id=$1', [selfId])).rows[0].n;
+    const recoveryAttempt = await sup.call('POST', `/users/${selfId}/password-recovery`, { reason: 'Recupero mi propia cuenta por el panel' });
+    assert.equal(recoveryAttempt.status, 409); assert.equal(recoveryAttempt.body.code, 'ADMIN_SELF_TARGET');
+    const mfaAttempt = await sup.call('POST', '/requests', { type: 'USER_MFA_RESET', targetUserId: selfId, payload: {},
+      reason: 'Restablezco mi propio factor', idempotencyKey: `self-${randomUUID()}` });
+    assert.equal(mfaAttempt.status, 409); assert.equal(mfaAttempt.body.code, 'ADMIN_SELF_TARGET');
+    assert.equal((await owner.query('SELECT count(*)::int AS n FROM password_recovery_tokens WHERE user_id=$1', [selfId])).rows[0].n, before);
+  });
+
+  await t.test('cambio reciente de correo: soporte no envía recuperación ni restablece MFA (enfriamiento)', async () => {
+    const membership = (await owner.query('SELECT id FROM memberships WHERE tenant_id=$1 AND user_id=$2', [beta.tenantId, beta.ownerId])).rows[0].id;
+    await asTenant(beta.tenantId, `INSERT INTO audit_logs(tenant_id,user_id,action,entity_type,entity_id,metadata)
+      VALUES($1,$2,'MEMBER_LOGIN_IDENTITY_CHANGED','membership',$3,'{"emailChanged":true,"usernameChanged":false}')`, [beta.tenantId, beta.ownerId, membership]);
+    const tokens = (await owner.query('SELECT count(*)::int AS n FROM password_recovery_tokens WHERE user_id=$1', [beta.ownerId])).rows[0].n;
+    const recoveryAttempt = await sup2.call('POST', `/users/${beta.ownerId}/password-recovery`, { reason: 'El titular dice que cambió su correo' });
+    assert.equal(recoveryAttempt.status, 409); assert.equal(recoveryAttempt.body.code, 'IDENTITY_RECENTLY_CHANGED');
+    const mfaAttempt = await sec.call('POST', '/requests', { type: 'USER_MFA_RESET', targetUserId: beta.ownerId, payload: {},
+      reason: 'Nuevo correo y sin factor', idempotencyKey: `cool-${randomUUID()}` });
+    assert.equal(mfaAttempt.status, 409); assert.equal(mfaAttempt.body.code, 'IDENTITY_RECENTLY_CHANGED');
+    assert.equal((await owner.query('SELECT count(*)::int AS n FROM password_recovery_tokens WHERE user_id=$1', [beta.ownerId])).rows[0].n, tokens);
+  });
+
+  await t.test('recuperación excepcional: caducidad, aprobador desactivado, enlaces previos invalidados y sin efecto financiero', async () => {
+    // Aprobador propio: las pruebas anteriores retiran roles y sesiones de los administradores de la siembra.
+    const approverAdmin = await seedAdmin('approver', ['SECURITY_ADMIN']);
+    const approver = new Session(approverAdmin, boundaryBase); await approver.login();
+    const fingerprint = await financialFingerprint(beta.tenantId);
+    const live = await recovery.issueRecoveryToken(owner as never, { userId: beta.memberId, initiatedBy: 'SELF', ip: null });
+    const created = await sup.call('POST', '/requests', { type: 'USER_MFA_RESET', targetUserId: beta.memberId, payload: { tenantId: beta.tenantId },
+      reason: 'Perdió teléfono y correo; ticket SEC-2026-10-31', idempotencyKey: `exc-${randomUUID()}` });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const id = created.body.id as string;
+    let detail = await sec.call('GET', `/requests/${id}`);
+    const verified = await sec.call('POST', `/requests/${id}/transition`, { action: 'VERIFY_IDENTITY', expectedVersion: detail.body.version,
+      identityVerification: { method: 'IN_PERSON_ID', reference: 'Presencial con cédula, expediente SEC-1031' } });
+    assert.equal(verified.status, 200, JSON.stringify(verified.body));
+    const approved = await approver.call('POST', `/requests/${id}/transition`, { action: 'APPROVE', expectedVersion: verified.body.version, note: 'Identidad verificada en persona' });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    await sec2.reauth();
+    // Aprobación caducada: sin comando, sin efecto.
+    await guardOff(`UPDATE platform_admin_requests SET reviewed_at=now()-make_interval(hours=>$2::int) WHERE id=$1`, [id, config.ADMIN_APPROVAL_TTL_HOURS + 1]);
+    detail = await sec2.call('GET', `/requests/${id}`);
+    const expired = await sec2.call('POST', `/requests/${id}/execute`, { expectedVersion: detail.body.version });
+    assert.equal(expired.status, 409); assert.equal(expired.body.code, 'REQUEST_APPROVAL_EXPIRED');
+    assert.equal((await adminOwner.query('SELECT count(*)::int AS n FROM platform_admin_integration_commands WHERE admin_request_id=$1', [id])).rows[0].n, 0);
+    await guardOff('UPDATE platform_admin_requests SET reviewed_at=now() WHERE id=$1', [id]);
+    // Aprobador desactivado entre la aprobación y la ejecución.
+    await adminOwner.query("UPDATE platform_admin_users SET status='DISABLED' WHERE id=$1", [approverAdmin.id]);
+    try {
+      detail = await sec2.call('GET', `/requests/${id}`);
+      const inactive = await sec2.call('POST', `/requests/${id}/execute`, { expectedVersion: detail.body.version });
+      assert.equal(inactive.status, 409); assert.equal(inactive.body.code, 'REQUEST_APPROVER_INACTIVE');
+    } finally { await adminOwner.query("UPDATE platform_admin_users SET status='ACTIVE' WHERE id=$1", [approverAdmin.id]); }
+    assert.equal((await owner.query('SELECT invalidated_at FROM password_recovery_tokens WHERE id=$1', [live.tokenId])).rows[0].invalidated_at, null);
+    // Ejecución válida y su repetición sin segundo efecto.
+    detail = await sec2.call('GET', `/requests/${id}`);
+    const executed = await sec2.call('POST', `/requests/${id}/execute`, { expectedVersion: detail.body.version });
+    assert.equal(executed.status, 200, JSON.stringify(executed.body));
+    assert.equal(executed.body.result.recoveryLinksInvalidated, 1);
+    const token = (await owner.query('SELECT invalidated_reason FROM password_recovery_tokens WHERE id=$1', [live.tokenId])).rows[0];
+    assert.equal(token.invalidated_reason, 'MFA_PLATFORM_RESET');
+    const authVersion = (await owner.query('SELECT auth_version FROM users WHERE id=$1', [beta.memberId])).rows[0].auth_version;
+    assert.equal((await sec2.call('POST', `/requests/${id}/execute`, { expectedVersion: detail.body.version })).status, 403, 'terminal: sin segundo efecto');
+    assert.equal((await owner.query('SELECT auth_version FROM users WHERE id=$1', [beta.memberId])).rows[0].auth_version, authVersion);
+    assert.equal((await adminOwner.query("SELECT count(*)::int AS n FROM platform_admin_audit_log WHERE target_id=$1 AND action='ADMIN_REQUEST_EXECUTED' AND outcome='SUCCESS'", [id])).rows[0].n, 1);
+    assert.equal(await financialFingerprint(beta.tenantId), fingerprint, 'la recuperación de credenciales no altera datos financieros');
+  });
+
+  await t.test('segregación: un rol concedido por el solicitante no sirve para verificar ni aprobar su solicitud', async () => {
+    const dual = await seedAdmin('dual', ['SUPERADMIN', 'SECURITY_ADMIN']);
+    const proxy = await seedAdmin('proxy', []);
+    await adminOwner.query(`INSERT INTO platform_admin_role_grants(admin_user_id,role,granted_by,granted_via,grant_reason)
+      VALUES($1,'SECURITY_ADMIN',$2,'ADMIN_PANEL','Concedido por el solicitante')`, [proxy.id, dual.id]);
+    const sd = new Session(dual, boundaryBase); await sd.login();
+    const sp = new Session(proxy, boundaryBase); await sp.login();
+    const created = await sd.call('POST', '/requests', { type: 'USER_ACCESS_UNLOCK', targetUserId: alpha.ownerId, payload: {},
+      reason: 'Prueba de cómplice creado por el solicitante', idempotencyKey: `grant-${randomUUID()}` });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const detail = await sp.call('GET', `/requests/${created.body.id}`);
+    const approve = await sp.call('POST', `/requests/${created.body.id}/transition`, { action: 'APPROVE', expectedVersion: detail.body.version, note: 'Aprobación del cómplice' });
+    assert.equal(approve.status, 409); assert.equal(approve.body.code, 'ADMIN_GRANT_SEGREGATION');
+    const mfa = await sd.call('POST', '/requests', { type: 'USER_MFA_RESET', targetUserId: alpha.ownerId, payload: {},
+      reason: 'Prueba de verificación por cómplice', idempotencyKey: `grant-${randomUUID()}` });
+    assert.equal(mfa.status, 200, JSON.stringify(mfa.body));
+    const mfaDetail = await sp.call('GET', `/requests/${mfa.body.id}`);
+    const verify = await sp.call('POST', `/requests/${mfa.body.id}/transition`, { action: 'VERIFY_IDENTITY', expectedVersion: mfaDetail.body.version,
+      identityVerification: { method: 'CALLBACK_REGISTERED_PHONE', reference: 'Llamada del cómplice' } });
+    assert.equal(verify.status, 409); assert.equal(verify.body.code, 'ADMIN_GRANT_SEGREGATION');
+    for (const requestId of [created.body.id, mfa.body.id]) {
+      const current = await sd.call('GET', `/requests/${requestId}`);
+      assert.equal((await sd.call('POST', `/requests/${requestId}/transition`, { action: 'CANCEL', expectedVersion: current.body.version, note: 'Fin de la prueba' })).status, 200);
+    }
+  });
+
+  await t.test('cambio de roles: quien solicitó y luego recibe un rol aprobador no aprueba ni ejecuta su solicitud', async () => {
+    const climber = await seedAdmin('climber', ['SUPPORT_OPERATOR']);
+    const reviewerAdmin = await seedAdmin('reviewer', ['SECURITY_ADMIN']);
+    const sc = new Session(climber, boundaryBase); await sc.login();
+    const reviewer = new Session(reviewerAdmin, boundaryBase); await reviewer.login();
+    const created = await sc.call('POST', '/requests', { type: 'USER_ACCESS_UNLOCK', targetUserId: beta.ownerId, payload: {},
+      reason: 'Solicitud anterior al cambio de rol', idempotencyKey: `climb-${randomUUID()}` });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const id = created.body.id as string;
+    // Otro superadministrador le concede después un rol que aprueba y ejecuta este tipo.
+    await adminOwner.query(`INSERT INTO platform_admin_role_grants(admin_user_id,role,granted_by,granted_via,grant_reason)
+      VALUES($1,'SECURITY_ADMIN',$2,'ADMIN_PANEL','Ascenso posterior a la solicitud')`, [climber.id, superA.id]);
+    await sc.login();
+    let detail = await sc.call('GET', `/requests/${id}`);
+    assert.equal(detail.body.capabilities.canReview, false);
+    const own = await sc.call('POST', `/requests/${id}/transition`, { action: 'APPROVE', expectedVersion: detail.body.version, note: 'Autoaprobación tras el ascenso' });
+    assert.equal(own.status, 403);
+    const approved = await reviewer.call('POST', `/requests/${id}/transition`, { action: 'APPROVE', expectedVersion: detail.body.version, note: 'Revisión independiente' });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    detail = await sc.call('GET', `/requests/${id}`);
+    assert.equal(detail.body.capabilities.canExecute, false);
+    await sc.reauth();
+    assert.equal((await sc.call('POST', `/requests/${id}/execute`, { expectedVersion: detail.body.version })).status, 403, 'el solicitante no ejecuta');
+    assert.equal((await adminOwner.query('SELECT count(*)::int AS n FROM platform_admin_integration_commands WHERE admin_request_id=$1', [id])).rows[0].n, 0);
+    assert.equal((await reviewer.call('POST', `/requests/${id}/transition`, { action: 'CANCEL', expectedVersion: detail.body.version, note: 'Fin de la prueba' })).status, 200);
   });
 
   await t.test('bitácora: consulta paginada y cierre de sesión', async () => {

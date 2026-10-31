@@ -15,8 +15,9 @@ export function idempotencyKey(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 export const REQUEST_LABELS: Record<string, string> = {
-  USER_MFA_RESET: 'Reset de MFA', USER_ACCESS_UNLOCK: 'Desbloqueo de acceso', TENANT_SUSPEND: 'Suspensión de empresa',
-  TENANT_REACTIVATE: 'Reactivación de empresa', TRIAL_EXTEND: 'Extensión de prueba', TRIAL_GRANT_14_DAYS: 'Nueva prueba de 14 días'
+  USER_MFA_RESET: 'Restablecimiento del autenticador', USER_ACCESS_UNLOCK: 'Desbloqueo de acceso', TENANT_SUSPEND: 'Suspensión de empresa',
+  TENANT_REACTIVATE: 'Reactivación de empresa', TRIAL_EXTEND: 'Extensión de prueba', TRIAL_GRANT_14_DAYS: 'Nueva prueba de 14 días',
+  SAVINGS_ELIGIBILITY_GRANT: 'Concesión de elegibilidad de ahorro', SAVINGS_ELIGIBILITY_SUSPEND: 'Suspensión de elegibilidad de ahorro', SAVINGS_ELIGIBILITY_REVOKE: 'Revocación de elegibilidad de ahorro'
 };
 export const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pendiente', IN_REVIEW: 'En revisión', NEEDS_INFO: 'Requiere información', APPROVED: 'Aprobada', REJECTED: 'Rechazada',
