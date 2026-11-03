@@ -24,18 +24,8 @@ export const getOrganizationSettings: RequestHandler = async (req, res, next) =>
                   entity_type AS "entityType",
                   tax_id_type AS "taxIdType", tax_id AS "taxId",
                   identity_declared_at AS "identityDeclaredAt",
-                  -- La identidad legal no se edita como un campo más una vez
-                  -- provisionada en AlgoBack o con suscripción contratada.
-                  (
-                    identity_declared_at IS NOT NULL AND (
-                      EXISTS (SELECT 1 FROM algoback_tenant_links link
-                               WHERE link.tenant_id = organizations.id AND link.algoback_tenant_id IS NOT NULL)
-                      OR EXISTS (SELECT 1 FROM subscriptions s
-                                  WHERE s.tenant_id = organizations.id AND s.status <> 'TRIALING')
-                      OR EXISTS (SELECT 1 FROM algoback_subscription_links l
-                                  WHERE l.tenant_id = organizations.id AND l.algoback_subscription_id IS NOT NULL)
-                    )
-                  ) AS "identityLocked",
+                  -- Identidad declarada: solo lectura también en prueba local.
+                  identity_declared_at IS NOT NULL AS "identityLocked",
                   contact_email AS "contactEmail",
                   contact_phone AS "contactPhone", address,
                   province, municipality, sector,
@@ -112,16 +102,7 @@ export const patchOrganizationSettings: RequestHandler = async (req, res, next) 
         `SELECT currency,entity_type AS "entityType",tax_id_type AS "taxIdType",
                   tax_id AS "taxId",
                   identity_declared_at AS "identityDeclaredAt",
-                  (
-                    identity_declared_at IS NOT NULL AND (
-                      EXISTS (SELECT 1 FROM algoback_tenant_links link
-                               WHERE link.tenant_id = organizations.id AND link.algoback_tenant_id IS NOT NULL)
-                      OR EXISTS (SELECT 1 FROM subscriptions s
-                                  WHERE s.tenant_id = organizations.id AND s.status <> 'TRIALING')
-                      OR EXISTS (SELECT 1 FROM algoback_subscription_links l
-                                  WHERE l.tenant_id = organizations.id AND l.algoback_subscription_id IS NOT NULL)
-                    )
-                  ) AS "identityLocked",
+                  identity_declared_at IS NOT NULL AS "identityLocked",
                   timezone,
                   require_identity_document_for_disbursement
                     AS "requireIdentityDocumentForDisbursement",
@@ -159,8 +140,7 @@ export const patchOrganizationSettings: RequestHandler = async (req, res, next) 
        * Identidad legal del titular (133).
        *
        * Declarada al registrarse, sigue la invariante PERSON→CEDULA /
-       * COMPANY→RNC con número normalizado, y una vez provisionada o con
-       * suscripción contratada no se cambia desde el perfil: es un cambio de
+       * COMPANY→RNC con número normalizado, y una vez declarada no se cambia desde el perfil: es un cambio de
        * identidad legal y va por un flujo controlado (pendiente). Los tenants
        * anteriores sin declaración conservan la edición de siempre; si
        * completan una identidad coherente, queda declarada desde ese momento.
@@ -628,7 +608,7 @@ export function resolveIdentityUpdate(
   const changed = entityType !== previous.entityType
     || taxIdType !== (previous.taxIdType ?? '')
     || (declared ? digits : taxId) !== (previous.taxId ?? '');
-  if (declared && changed && previous.identityLocked) return { error: 'TENANT_IDENTITY_LOCKED' };
+  if (declared && changed) return { error: 'TENANT_IDENTITY_LOCKED' };
   const coherent = (entityType === 'PERSON' && taxIdType === 'CEDULA' && isValidDominicanCedula(digits))
     || (entityType === 'COMPANY' && taxIdType === 'RNC' && isValidDominicanRnc(digits));
   if ((declared || coherent) && !data.legalName?.trim()) {

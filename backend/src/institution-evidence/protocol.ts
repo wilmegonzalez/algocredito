@@ -5,20 +5,24 @@ export const EVIDENCE_PROTOCOL = 'algocredito-institution-evidence/1';
 export const EVIDENCE_PATH = '/institution-evidence/v1/read';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export interface EvidenceClaims {
-  tenantId: string; linkId: string; documentId: string; actorId: string;
-  sessionId: string; expectedVersion: number; purpose: 'LEGAL_REVIEW' | 'CAPABILITY';
+  tenantId: string; linkId?: string; declarationId?:string; requestId?:string; requestVersion?:number; documentId: string; actorId: string;
+  sessionId: string; expectedVersion: number; purpose: 'LEGAL_REVIEW' | 'CAPABILITY' | 'SAVINGS_REVIEW';
 }
 export function validEvidenceClaims(value: unknown): value is EvidenceClaims {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
-  return Object.keys(v).sort().join(',') === 'actorId,documentId,expectedVersion,linkId,purpose,sessionId,tenantId'
-    && ['tenantId','linkId','documentId','actorId','sessionId'].every(k => typeof v[k] === 'string' && UUID.test(v[k] as string))
-    && Number.isSafeInteger(v.expectedVersion) && Number(v.expectedVersion) > 0 && (v.purpose === 'LEGAL_REVIEW' || v.purpose === 'CAPABILITY');
+  const common=['tenantId','documentId','actorId','sessionId'].every(k=>typeof v[k]==='string'&&UUID.test(v[k] as string))
+    && Number.isSafeInteger(v.expectedVersion)&&Number(v.expectedVersion)>0;
+  if(!common)return false;
+  if(v.purpose==='SAVINGS_REVIEW')return Object.keys(v).sort().join(',')==='actorId,declarationId,documentId,expectedVersion,purpose,requestId,requestVersion,sessionId,tenantId'
+    && ['declarationId','requestId'].every(k=>typeof v[k]==='string'&&UUID.test(v[k] as string))&&Number.isSafeInteger(v.requestVersion)&&Number(v.requestVersion)>0;
+  return Object.keys(v).sort().join(',')==='actorId,documentId,expectedVersion,linkId,purpose,sessionId,tenantId'
+    &&typeof v.linkId==='string'&&UUID.test(v.linkId)&&(v.purpose==='LEGAL_REVIEW'||v.purpose==='CAPABILITY');
 }
 function envelope(claims: EvidenceClaims, body: Buffer, timestamp: string, nonce: string): InternalSignatureInput {
   return { method: 'POST', path: EVIDENCE_PATH, clientId: EVIDENCE_PROTOCOL, keyId: 'dedicated-document-key',
     timestamp, nonce, actorId: claims.actorId, correlationId: claims.sessionId,
-    idempotencyKey: `${claims.linkId}:${claims.expectedVersion}`, bodyHash: hashInternalBody(body) };
+    idempotencyKey: claims.purpose==='SAVINGS_REVIEW'?`${claims.requestId}:${claims.requestVersion}:${claims.declarationId}:${claims.expectedVersion}`:`${claims.linkId}:${claims.expectedVersion}`, bodyHash: hashInternalBody(body) };
 }
 export function signEvidenceRequest(secret: string, claims: EvidenceClaims, timestamp: string, nonce: string) {
   if (!validEvidenceClaims(claims) || Buffer.from(secret,'base64url').length !== 32) throw new Error('EVIDENCE_PROTOCOL_INVALID');

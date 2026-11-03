@@ -1,5 +1,45 @@
 # Elegibilidad de ahorro decidida exclusivamente por AlgoCrédito Admin — 2026-10-31
 
+## Extensión informativa181 y revisión documental —2026-10-31
+
+La concesión y la política financiera siguen siendo exclusivamente las de180.
+La nueva181 agrega `account_savings_review_events` y el contrato limitado
+`platform_admin_savings_review_181`: solo eventos informativos inmutables por
+solicitud/declaración/version, tenant bajo RLS/FORCE RLS. El runtime público lee
+su tenant, sin INSERT/UPDATE/DELETE/TRUNCATE ni EXECUTE del contrato; solo el
+puente administrativo entrega la proyección. No cambia el contrato180 ni concede
+ahorro aunque la revisión figure favorable. Las observaciones públicas requieren
+un texto expresamente autorizado, separado de las notas internas de Admin.
+
+La API de habilitación devuelve revisión vigente e historial; nueva declaración
+conserva la anterior. Admin conserva una sola solicitud viva por tipo/empresa:
+si el OWNER subsana con otra declaración, quien creó la revisión debe cerrarla
+por el endpoint autorizado y abrir la actualizada. La interfaz guía y confirma
+ese cierre; no cambia payloads ni decisiones previas. Carreras y versiones se
+revalidan en servidor y PostgreSQL.
+
+El custodio Unix existente admite revisión de declaraciones propias, con HMAC,
+replay durable, pertenencia, integridad y auditoría. El panel no lee archivos
+privados directamente. La constancia humana queda ligada a declaración/version,
+solicitud/version, administrador/sesión y conjunto documental. Se verifica al
+aprobar y antes de un nuevo efecto; cambios o indisponibilidad impiden decidir.
+Las operadoras propias no necesitan una vinculación externa ficticia.
+
+Entrega entre bases: intención Admin antes del efecto, recibo y auditoría en una
+transacción principal, confirmación Admin posterior. Reintentar la misma clave y
+huella recupera una confirmación perdida sin duplicar evento o concesión. No se
+presume transacción distribuida ni lectura pública de la base Admin.
+
+Principal180 y Admin003 permanecen inmutables; nuevo destino principal181,
+Admin3 y producto1.4.9. Sin aplicación a bases persistentes. Actualizar juntos
+API/custodio público y Admin compatible con181 durante mantenimiento. Rollback
+solo de artefactos compatibles con181; nunca downgrade de base ni recuperación
+que cambie historia financiera. Evidencia final y capturas en
+[SAVINGS_UX_CLOSURE](../../algocredito-admin/docs/SAVINGS_UX_CLOSURE.md).
+
+## Corte anterior conservado
+
+
 Solicitud expresa del propietario («AUTORIZACIÓN EXCLUSIVA DE AHORRO DESDE ALGOCRÉDITO ADMIN»).
 Trabajo **solo local**: sin producción, despliegue, migraciones productivas, bases persistentes,
 commit/push/tag, cambio de versión comercial ni cambios de Billing/AlgoBack. Fórmulas, saldos,
@@ -35,6 +75,25 @@ en el upgrade 179→180 el propio SQL retira PUBLIC antes de su verify inmediato
 y que no pueda escribir decisiones ni ejecutar contratos de plataforma. El arnés de restauración
 sigue el orden oficial. La ventana inherente a `pg_restore --no-privileges` (mantenimiento,
 servicios detenidos, CONNECT de PUBLIC retirado por 179) se cierra con la reposición inmediata.
+
+**Commits del propietario (paralelos, no de este agente).** Durante el cierre, el propietario
+creó y publicó `10ad622` y `5abd466` («release AlgoCredito 1.4.9»). `10ad622` contiene la
+versión **editada no certificada** de 180 (SQL `7b7b8266…`, baseline `9586279d…`); `5abd466`
+restaura la certificada (SQL `f1c5adca…`, baseline `81a89873…`) junto con el orden corregido del
+migrador. Una base que se hubiera actualizado con un paquete de `10ad622` tendría en su ledger el
+checksum de la 180 editada y el migrador vigente la rechazaría (`checksum mismatch`): no se
+conoce ningún paquete de ese commit y los de `artifacts/` (18:59/19:01) proceden de `5abd466`
+limpio, con la 180 certificada. Verificar en el servidor que ninguna instalación aplicó
+`10ad622`. Este agente no hizo commit, push ni tag.
+
+**Defectos posteriores a `5abd466`, corregidos en el árbol (sin commit):**
+`admin-deploy.sh restore-rehearsal` solo admitía respaldos Admin1/2 y rechaza Admin3
+(`Schema Admin del respaldo no admitido: 3`): **el paquete `algocredito-admin-1.4.9` publicado
+lo contiene** y su ensayo de restauración falla; corregido para aceptar cualquier versión hasta
+la del paquete. `deployment-contract` en `5abd466` seguía exigiendo el orden anterior y falla;
+ahora exige privilegios → verificación → privilegios efectivos, también en `restore.sh`. Los
+arneses `admin-deploy-local` y de prefijos históricos fijaban 179; el de recuperación de cuentas
+no simulaba la revisión Admin de una declaración renovada. Ningún cambio de SQL.
 
 ## 1. Inventario de rutas
 
@@ -170,7 +229,10 @@ los pendientes se devengan y acreditan al recuperar la elegibilidad. **Conserva*
 contratos, movimientos, obligaciones e historia, y los retiros/devoluciones legítimos de fondos
 disponibles (rama de devolución 174, con titularidad, restricciones, retenciones y Caja).
 
-**Propuesto (NO implementado, requiere autorización del Financial Core).**
+**Decisión del propietario (2026-10-31): se mantiene la política vigente.** La propuesta siguiente
+se evaluó y **no se adopta**; no hay migración181 ni cambios de guardas financieras.
+
+**Propuesta evaluada (no adoptada).**
 | Punto | Estado | Impacto concreto |
 |---|---|---|
 | Bloquear nuevas cuentas y captación voluntaria | Ya vigente | — |
@@ -206,7 +268,20 @@ transición cerrada y privilegios del runtime.
 
 ## 11. Regresiones
 
-Resultados de esta ejecución en [TESTING](TESTING.md#elegibilidad-de-ahorro-decidida-por-admin--2026-10-31).
+Sobre la 180 certificada restaurada y el migrador corregido (clústeres desechables):
+integridad del catálogo/manifiesto/checksum PASS; compatibilidad 40 rutas 140–179→180 y
+negativos; instalación limpia; base vacía; historia v1/v2→180; matriz; prefijos históricos
+153–179→180; 179→180 sembrado (clasificación); 178→179, 177→179 y 175→176; orden de privilegios
+4/4 (RED/GREEN); backup/restore oficial; recuperación de cuentas con `restore.sh --into-env`
+(280 tablas y secuencias idénticas, verify180 certificado, débito/intereses una sola vez);
+Admin migración 1→2→3; Admin PostgreSQL 46/46; **PostgreSQL completo 1438 PASS/0 FAIL/4 SKIP**
+(3 raíces Admin y 1 Linux, aparte), P0-1…P0-4 y Financial E2E incluidos; contratos de
+despliegue; separación de roles, update/rollback, 31 rutas de fallo e instalación (Debian, bash5);
+ensayo del paquete Admin 37/37 (paquete de ensayo con la corrección; el 1.4.9 publicado falla
+en el ensayo de restauración); flujo/empaquetado Admin y par de releases PASS. Antes del
+incidente, con la misma 180: focal 60/60, backend 1140/0/228, frontend 1548/1548, E2E
+configuración Chromium 12/12 y WebKit 4/4 (sin cambios de código posteriores en esas capas).
+Detalle en [TESTING](TESTING.md#elegibilidad-de-ahorro-decidida-por-admin--2026-10-31).
 
 ## 12. Riesgos residuales
 
@@ -230,6 +305,9 @@ cerrado (sin elegibilidad nada nuevo se admite fuera de la transición).
 
 ## 14. GO/NO-GO
 
-**GO técnico local** de la funcionalidad. **NO-GO productivo** hasta: decisión del propietario
-sobre la política de transición y la suspensión de pagos/intereses, commit revisado y paquetes
-limpios del par, inventario y respaldo reales, y ventana autorizada.
+**GO técnico local** de instalación, upgrade (incluidos históricos), restauración y autorización
+de ahorro con la 180 certificada y el migrador corregido: todas esas rutas verificadas.
+**NO-GO productivo** hasta: commit revisado de las correcciones del árbol (admin-deploy, contrato y
+arneses) y paquetes Admin nuevos (el `algocredito-admin-1.4.9` publicado no supera el ensayo de
+restauración), confirmación de que ninguna instalación aplicó `10ad622`, inventario/respaldo
+reales y ventana autorizada. La política de suspensión ya está decidida (se mantiene la vigente).

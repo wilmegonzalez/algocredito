@@ -1,5 +1,55 @@
 # Invariantes — no romper
 
+## Socios y cumplimiento guiado —2026-11-02
+
+- `MEMBERS` conserva atomicidad, huella, reservas y unicidad institucional; el código
+  de sucursal solo identifica visualmente. No comparte contador con AHO.
+- Cambiar formato afecta nuevas asignaciones; afiliaciones finalizadas conservan
+  su referencia. Replay de registro recupera el hecho, nunca lo reactiva.
+- Preparar un perfil no lo aprueba. OWNER no revisa su propia versión; el backend
+  conserva última versión, conflicto, declaración vigente, revisión única y auditoría.
+- Cola, revisores, países y borrador de navegación no conceden elegibilidad de ahorro,
+  acceso financiero, pertenencia a otro tenant ni facultades administrativas.
+-184 y Admin004 permanecen inmutables.185 queda también inmutable tras certificarse.
+  Bases persistentes no actualizadas por esta tarea.
+
+## Cliente, socio y titular —2026-11-01
+
+Registrar un cliente no registra una afiliación ni abre una cuenta. Las tres
+relaciones conservan sus IDs/contratos y no requieren duplicar personas. El
+preflight orienta, no reserva número/cupo ni aprueba. Un borrador del router no
+puede aportar tenant, autoridad, revisión ni decisión. Solicitud y aprobación
+revalidan los requisitos actuales en backend/PostgreSQL; la numeración sigue el
+asignador canónico existente, sin nuevas series por producto/sucursal/persona.
+
+## Solicitud de ahorro en revisión
+
+Con la declaración inicial ENABLED en PENDING_REVIEW, vigente y sin NEEDS_INFO,
+REJECTED o CANCELED de Admin, el backend rechaza ENABLED/DRAFT (409) sin escribir;
+el replay idempotente y la suspensión voluntaria siguen permitidos. La interfaz no
+decide: refleja `request`. Esto no concede ni retira elegibilidad.
+
+## Lectura privada portable —2026-11-01
+
+El acceso sigue exclusivamente en el custodio público. Todo adaptador debe fijar
+cada ancestro por descriptor y negar symlinks, hardlinks, permisos/propietarios
+incorrectos, archivos no regulares o evidencia distinta del snapshot. Compatibilidad
+macOS no autoriza rutas públicas ni acceso Admin al almacenamiento. Python del sistema
+solo en Darwin, aislado y acotado; ausente/incompatible implica denegación. No hay
+modo de pruebas que omita integridad ni constancia humana.
+
+
+## Panel Admin: proyecto independiente —2026-10-31
+
+El frontend, backend y schema propios del panel se mantienen exclusivamente en
+`/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+No editar ni reconstruir Admin en este checkout público. Aquí permanecen el
+API público, workers, Financial Core, historial principal, puente SQL y custodio
+documental. Las utilidades compartidas necesarias se copiaron al proyecto Admin.
+Las pruebas cruzadas se componen en temporales desde ambos checkouts; no hay
+imports runtime ni fuentes enlazadas entre proyectos. [Guía Admin](../../algocredito-admin/README.md).
+
+
 ## Elegibilidad de ahorro (180)
 
 Captar ahorro exige dos llaves distintas: base jurídica (declaración OWNER174 o firma161) y
@@ -12,6 +62,11 @@ el dueño; `LEGACY_TRANSITION` solo la escribe la migración180. Una concesión 
 declaración vigente exacta: renovarla exige otra revisión. Suspender, revocar o vencer bloquean
 operaciones nuevas en la misma admisión SQL y conservan saldos, historia y devoluciones; nunca
 modifican movimientos, asientos ni acreedores. La prohibición firmada sigue prevaleciendo.
+Despliegue: `migrate.sh` repone los privilegios oficiales antes de su verificación final y
+después comprueba privilegios efectivos (`lib/effective-privileges-check.sql`): ningún SECURITY
+DEFINER ejecutable por PUBLIC, runtime no dueño y sin vías de decisión de plataforma; `restore.sh`
+ejecuta la misma comprobación tras `--no-privileges`. Una migración o verify certificados no se
+editan para acomodar el orden.
 [Contrato](SAVINGS_PLATFORM_ELIGIBILITY.md).
 
 ## Autoridad de plataforma y recuperación de cuentas
@@ -1367,3 +1422,38 @@ Contrato, límites y pruebas: `backend/docs/integrations/algoback-api-w-updated-
 ## I-2C1 — integridad de cuentas, alcance autorizado
 
 Pasivo controlado: manual/apertura/origen falso prohibidos también para OWNER. Compensación única e íntegra: Caja física + CJ/EG + inverso del mayor existente + subledger + MOV + auditoría, un COMMIT. Aprobador distinto de solicitante y ejecutor. Sin sobregiro ni consumo de retenciones ajenas. Vencimientos efectivos aunque el job tarde; expiración/cancelación no contabilizan dinero. Préstamos independientes de accounts/account_id. Migraciones165–167 nuevas, sin modificar SQL<=164; no migración persistente autorizada en este corte. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_INTEGRITY_PHASE_2C1.md).
+
+## Revisión informativa de ahorro181
+
+Los eventos de revisión son informativos, append-only y propios del tenant y
+la declaración/version indicados. Ni una revisión favorable ni sus observaciones
+conceden elegibilidad. El público no escribe decisiones ni consulta la base
+Admin. Solo el contrato180 conserva autoridad financiera; la política de
+suspensión no cambia. El custodio y la constancia humana no sustituyen la
+aprobación segregada ni su ejecución. Confirmaciones entre bases se recuperan
+con intenciones y recibos existentes, sin presumir atomicidad distribuida.
+
+La identidad comercial declarada no puede sustituirse desde Configuración aunque
+el tenant sea local/TRIALING y aún no tenga vínculo externo. La operadora se
+resuelve por su identidad propia; no se cambia la cédula del suscriptor para
+habilitar ahorro. El asistente debe exponer el motivo real de cualquier bloqueo.
+
+
+## Compleción histórica de operadora
+
+Una identificación ya fijada nunca se sustituye por el mecanismo182/183. Solo la
+misma empresa DIRECT/COMPANY con identificación histórica ausente admite una nueva
+versión documentada por autoridad de mantenimiento. La primera versión, obligaciones
+y snapshots históricos permanecen inalterados. El recibo es append-only/RLS/FORCE;
+no escribe el runtime público ni Admin. Completar identidad no concede elegibilidad.
+La herramienta incluida se limita a datos sintéticos locales confirmados; no es
+un mecanismo de regularización jurídica de datos reales ni de producción.
+
+
+## Elegibilidad de ahorro: excepción expresa184
+
+Solo el SUPERADMIN autenticado por el panel puede ocupar las tres etapas de una
+decisión administrativa de ahorro; debe constar explícitamente en la decisión.
+Ningún actor público o rol de menor autoridad obtiene esa excepción. La revisión
+jurídica/documental, la elegibilidad y las operaciones financieras siguen siendo
+controles separados. No se modifican180, snapshots ni obligaciones históricas.

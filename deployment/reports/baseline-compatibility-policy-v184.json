@@ -1,0 +1,521 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 184,
+    "schemaSha256": "e16c43c213a2356670f8c4ea60ab486b71aeb83fd802aa1f31aaa22987f53763",
+    "dataSha256": "3e821d15d0a17e635170215cfca51f55b8a1bd6e62d9d2bfccd32f5f64c13330"
+  },
+  "assessedAt": "2026-11-01",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    173,
+    175,
+    176,
+    177,
+    178,
+    179,
+    180,
+    181,
+    182,
+    183,
+    184
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "105": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "106": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "120": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "137": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "140": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "141": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "142": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "143": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "144": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "145": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "146": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "147": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "148": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "149": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "150": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "151": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "152": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "153": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "154": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "155": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "156": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "157": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "158": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "159": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "160": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "161": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "162": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "163": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "164": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "165": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "166": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "167": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "168": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "169": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "170": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "171": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "172": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "173": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "174": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "175": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "176": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "177": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "178": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "179": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+    },
+    "180": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Current canonical baseline; no-op repetition and fresh install verified,2026-10-31."
+    },
+    "181": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical history build/restore and official compatibility runner to181, disposable PostgreSQL17,2026-10-31."
+    },
+    "182": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01."
+    },
+    "183": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01."
+    },
+    "184": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore184, clean install and original184 idempotent official migrator verified in disposable PG17."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS",
+    "159": "PASS",
+    "160": "PASS",
+    "161": "PASS",
+    "162": "PASS",
+    "163": "PASS",
+    "164": "PASS",
+    "167": "PASS",
+    "168": "PASS",
+    "165": "PASS",
+    "166": "PASS",
+    "169": "PASS",
+    "170": "PASS",
+    "171": "PASS",
+    "172": "PASS",
+    "173": "PASS",
+    "175": "PASS",
+    "176": "PASS",
+    "177": "PASS",
+    "178": "PASS",
+    "179": "PASS",
+    "180": "PASS",
+    "181": "PASS",
+    "182": "PASS",
+    "183": "PASS",
+    "184": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v184.json",
+  "migrationInventorySha256": "58ee42eca74df886cda1dbf1faabc649e4cefde09b468fa0f09bd6ad6957440f",
+  "evidenceTests": [
+    "deployment/tests/baseline-compatibility.test.sh",
+    "deployment/tests/fresh-install.test.sh",
+    "deployment/tests/migrate-empty-database.test.sh",
+    "deployment/tests/migration-matrix.test.sh",
+    "deployment/tests/upgrade-001-current.test.sh",
+    "deployment/tests/upgrade-177-179-independent-admin.test.sh",
+    "deployment/tests/upgrade-178-179-independent-admin.test.sh",
+    "deployment/tests/admin-history-prefix-upgrades.test.sh",
+    "deployment/tests/upgrade-179-180-savings-eligibility.test.sh"
+  ],
+  "freshInstallEvidence": "Canonical184 and clean fresh installation PASS. Executed original183->184 and184->184 plus all negative guards. Earlier43 original routes to183 and27 historical prefixes remain archived; compatibility to184 is composed with the verified183->184 step, not a new direct execution of all44 sources.",
+  "historyEvidence": "deployment/reports/history-compatibility-evidence-v184.json"
+}

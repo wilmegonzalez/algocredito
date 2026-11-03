@@ -1,3 +1,9 @@
+@if(complianceReturn===client?.id){<p class="notice info"><a class="button secondary small" routerLink="/clientes/cumplimiento" [queryParams]="{cliente:complianceReturn}" [state]="{accountOpening:openingReturn}">Volver a revisión de cumplimiento</a></p>}
+@if(canReturnToOpening){
+  <div class="notice opening-return-notice" role="status"><p>Estás completando un requisito de apertura. Guarda los cambios y vuelve para comprobarlos; no se ha abierto una cuenta.</p>
+    <a class="button secondary small" routerLink="/cuentas" [state]="{accountOpening: openingReturn}">Volver a la apertura y comprobar</a>
+  </div>
+}
     <a class="back-link" routerLink="/clientes">
       <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Volver a clientes
     </a>
@@ -256,7 +262,7 @@
               }
             </div>
           } @else {
-            <app-empty-state compact title="Sin documentos adjuntos" message="El préstamo no podrá quedar listo si la política exige identidad." />
+            <app-empty-state compact title="Sin documentos adjuntos" message="Adjunta la identidad cuando una operación de préstamo o cuenta la requiera." />
           }
         </section>
       } @else if (tab === 'approval') {

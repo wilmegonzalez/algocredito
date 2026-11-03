@@ -1,5 +1,171 @@
 # Testing — validación proporcional
 
+## Cumplimiento/UUID y errores de bandeja —2026-11-02
+
+Chromium6/6, WebKit2/2 con harness accounts-opening-ui-local y PostgreSQL
+desechable, API/frontend reales; nombre, sin filtros, vacío real, HTTP500 sin
+falso contador, reintento, cliente inválido, OWNER y aprobación independiente.
+PostgreSQL focal24/24, backend1147 PASS/225 PG SKIP, build PASS; dos tests HTTP
+con orden de routers invertido preservan403 y validación GUID400. Sin Financial
+Core ni migraciones. La fuente inicial ya respondía200: GO de las mejoras,
+NO-GO de atribución exacta del400 original no capturado. Logs/capturas en
+`artifacts/compliance-uuid`; informe `backend/docs/accounts/COMPLIANCE_QUEUE_UUID.md`.
+
+## Corrección171/172 autorizada —2026-11-02
+
+`bash deployment/diagnostics/autodebit-25p02.sh` ahora exige recuperación:9/9 PASS,
+0 FAIL/0 SKIP. Reproducción anterior conservada en `artifacts/autodebit-25p02/red-authorized.log`.
+Registra TECHNICAL_ERROR para55P03/40P01 sin25P02, cooldown y límite3; tres scanners
+omiten ejecución ocupada sin ciclo; SIGKILL antes/después de COMMIT,3 procesos
+nuevos, pago único, snapshots REC/MOV, auditoría y conciliación.
+Se actualizaron expectativas diagnósticas conforme al defecto autorizado; no se
+eliminó ninguna aserción de las suites protegidas existentes. Backend test:build
+1145 PASS/225 PG SKIP, build PASS, arquitectura5/5 PASS. **PostgreSQL completo1451/1451
+PASS,0 FAIL/0 SKIP**, P0 y Financial E2E incluidos. Repetición final9/9 añade auditoría
+durable de fallos. GO técnico local del incidente, sin GO productivo.
+Logs finales: `fix-final.log`, `fix-postgres-full.log`, `fix-backend.log`,
+`fix-build.log`, `fix-architecture.log` dentro de `artifacts/autodebit-25p02`.
+Informe vigente: `backend/docs/accounts/AUTODEBIT_25P02_INVESTIGATION.md`.
+
+Las secciones siguientes conservan los resultados históricos de investigación.
+
+## Investigación reproducible25P02 del worker171 —2026-11-02
+
+`bash deployment/diagnostics/autodebit-25p02.sh`: cluster PostgreSQL17 nuevo en
+loopback, baseline185 verificado, servicios reales, sin .env ni bases persistentes.
+Modo controlado **7/7 PASS/0 FAIL/0 SKIP**: reproduce55P03→25P02 y40P01→25P02,
+comprueba rollback/reutilización de conexión, pérdida de confirmación, terminación
+de backend y SIGKILL antes/después de COMMIT con3 procesos independientes nuevos.
+Verifica un pago/REC/MOV/auditoría, snapshots, conciliación y recuperación de fecha
+ya planificada fuera del margen de planificación. **PASS significa reproducción
+del defecto, no corrección**; el script queda fuera de las suites normales.
+
+`INVESTIGATION_SUITE=canonical INVESTIGATION_RUN=12 bash deployment/diagnostics/autodebit-25p02.sh`
+ejecuta únicamente el archivo171 original, sin cambiar sus aserciones ni timeouts.
+Once ejecuciones originales21/21; dos registraron deadlocks naturales en scanner.
+El modo controlado cambia solo la elección de víctima del detector en su cluster;
+no falsea errores, locks ni resultados SQL. Código runtime/tests existentes y
+schemas185/004 intactos:1695 hashes previos sin diferencias. No nueva ejecución
+P0/global/frontend/Admin ni nueva certificación financiera. Evidencia ignorada:
+`artifacts/autodebit-25p02`. **NO-GO cierre del incidente**, propuesta no aplicada.
+[Hallazgos, límites y comandos](../backend/docs/accounts/AUTODEBIT_25P02_INVESTIGATION.md).
+
+## Socios/KYC/apertura185 —2026-11-02
+
+PG completo1451 PASS/0 FAIL/0 SKIP (P0 y Financial E2E); focal24/24 con concurrentes
+entre clientes/actores, replay y referencia histórica. Backend1145 PASS/225 PG SKIP
+cubiertos por el runner PG, build PASS. Frontend verify:full1571/1571 y producción
+PASS. Chromium6/6, WebKit2/2; mismos backend/API/roles/PG, sin mocks de decisión.
+
+Comandos: `bash deployment/tests/upgrade-184-185-member-numbering.test.sh` (282 tablas
+históricas, migrador, replay literal y restore); `bash deployment/tests/postgres-complete.test.sh`;
+`bash deployment/tests/accounts-opening-ui-local.test.sh`; anteponer
+`UI_E2E_BROWSER=webkit` para WebKit. Baseline canónico/instalación vacía/matriz y
+compatibilidad184,185 PASS; rutas anteriores compuestas con evidencia184 archivada.
+Admin: harness oficial `admin-panel-local.test.sh` Linux64/64 sobre principal185;
+contrato184/1851/1, verificador del par7/7, build/sintaxis PASS.
+
+El primer ensayo PG falló por cronología de la fixture180 (declaración creada antes
+de cambiar a UTC−12); se aisló la empresa y ordenó su preparación, conservando las
+aserciones. Otra pasada reprodujo el incidente previo25P02 del worker171; final
+1451/1451 PASS, motor/tests171 intactos, causa no declarada resuelta. No se cuentan
+esas pasadas como PASS. Tablet encontró429: se espera el presupuesto API, no se
+amplía ni se desactiva. Suite Admin nativa falló por exigir fixture Linux; se ejecutó
+la oficial Linux sin omisiones. Informe/capturas y límites en
+[clientes/socios](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
+
+## Clientes/socios/apertura —2026-11-01
+
+`deployment/tests/postgres-complete.test.sh`:1449 PASS/0 FAIL/0 SKIP, P0 y Financial
+E2E incluidos; cuentas focal22/22. Nuevas pruebas en postgres-customer-accounts:
+alta sin afiliación, preflight negativo/positivo, baja, duplicados concurrentes,
+replay sin número pendiente y serie canónica compartida por productos/sucursales.
+No se reemplazaron aserciones previas. Afiliación PENDING es un negativo de contrato,
+no una funcionalidad implementada; vigencia temporal automática no añadida.
+Backend1143 PASS/225 PG SKIP; frontend verify:full1568/1568; builds PASS.
+`deployment/tests/accounts-opening-ui-local.test.sh`:6 Chromium/2 WebKit con
+`UI_E2E_BROWSER=webkit`, datos/API/roles reales, membresía, documento, retorno,
+solicitud y aprobación independiente. Capturas claras/oscuras, foco y overflow
+local en `artifacts/client-lifecycle`.
+Un ensayo inicial produjo25P02 en la prueba concurrente existente de débitos171;
+no se reprodujo en tres pasadas posteriores y no se alteró el motor. No se presenta
+ese incidente como corregido. Ver informe del módulo para los ensayos fallidos y límites.
+
+## Habilitación de ahorro en revisión —2026-11-01
+
+`backend/test/postgres-account-enablement-review.test.ts` (8+raíz, runtime no dueño):
+overview `request`, reenvío/edición/borrador409 sin escritura, replay, concurrencia,
+IN_REVIEW informativo, NEEDS_INFO→versión nueva con historial y documentos, retiro
+como suspensión, concesión solo por Admin y renovación editable. Focal con la suite
+174:27/27. `account-enablement-review-state.test.ts` cubre la regla pura. Specs del
+componente32/32 (estados, solo lectura, retiro, subsanación,409, sondeo). Nuevo E2E
+`e2e/accounts-configuration/enablement-states.e2e.ts` con estados SINTÉTICOS
+interceptados y capturas (`ENABLEMENT_CAPTURE_DIR`); `enablement.e2e.ts` adaptado al
+retiro. Un primer intento bloqueaba también RENEWAL_REVIEW y rompió la suite174:
+se acotó la regla, sin relajar aserciones. Resultados en PROJECT_STATE.
+
+## Lectura confinada macOS/Linux —2026-11-01
+
+Desde el proyecto público:
+
+```bash
+(cd backend && node --import tsx --test test/institution-evidence-reader.portable.test.ts)
+bash deployment/tests/institution-evidence-primitives.test.sh
+```
+
+macOS8/8 PASS sin mocks de filesystem: PDF/PNG/JPEG, traversal/tenant, symlinks,
+hardlinks/permisos, integridad/tamaño, firma/MIME, FIFO y escritura concurrente.
+Linux5/5 PASS conservando el archivo/aserciones originales; protocolo3/3 PASS.
+Backend1142 PASS/224 PG SKIP; builds PASS. Integración en el checkout Admin:
+`bash deployment/tests/savings-flow-local.test.sh`:2/2 Chromium/WebKit y11/11 Unix
+PASS, incluida operación100DOP desechable. UI12/12 PASS con respuestas sintéticas.
+Mac persistente: handshake firmado true y lectura/hash correctos de3 documentos
+registrados (solo lectura técnica; sin constancia humana ni decisión automática).
+No se ejecutan migraciones ni PG/P0 global por adaptación exclusiva de almacenamiento.
+
+## Validación de experiencia de ahorro —2026-10-31
+
+**NO-GO integral**, aunque las correcciones implementadas pasan regresión.
+PostgreSQL principal completo1438 PASS/0 FAIL/0 SKIP (P0/Financial E2E incluidos);
+Admin48/48, incluidos filtros antes de paginar, total con página vacía, inputs
+inválidos, concurrencia/idempotencia de solicitudes y filtro de revisiones por
+empresa. Backend público1132 PASS/0 FAIL/224 SKIP condicionales; Admin unitarias
+8 PASS/3 SKIP PG ejecutados aparte. Builds backend público/Admin y frontend
+público/Admin PASS; público verify:full1548/1548. Tras el último ajuste de texto
+histórico público, typecheck/build PASS; no se repite la batería financiera por
+ese cambio de presentación. E2E público Chromium12/12 y WebKit4/4; Admin16/16
+incluye búsqueda «a», selección por nombre sin enviar UUID inválido y la cola de
+ahorro, escritorio/tablet/móvil, temas y MFA. Los E2E UI preceden únicamente al
+filtro tenantId del listado de solicitudes, cubierto después por PG48/48 y tipos.
+No se presenta ninguna suite como el recorrido único OWNER→Admin→operación.
+
+Capturas sintéticas Admin: `artifacts/savings-ux-final-e2e/`; públicas:
+`algocredito/artifacts/savings-ux-public/`. Logs copiados a
+`artifacts/savings-ux-evidence/` en Admin. Fuente de diagnósticos y pendientes:
+[SAVINGS_UX_CLOSURE](../../algocredito-admin/docs/SAVINGS_UX_CLOSURE.md). Conservación byte a byte comprobada de
+754 componentes DB originales; sin cambios a bases persistentes ni SQL certificado.
+
+## Pruebas después del traslado Admin —2026-10-31
+
+Resultado local: backend build PASS y **1132 PASS/0 FAIL/224 SKIP** condicionales;
+frontend build PASS (avisos de presupuestos existentes). La única regresión
+reproducida fue la ruta retirada `database/admin` en sql-references; se ajustó
+el inventario al SQL principal, conservando todas sus aserciones. Runner
+completo repetido PASS. Verificación byte a byte de los754 componentes DB
+originales conservados en su propietario y de todo backend/src:PASS.
+
+Backend/frontend públicos se verifican aquí. Las suites específicas del panel
+se ejecutan desde `/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+Ver [evidencia y comandos Admin](../../algocredito-admin/docs/TESTING.md).
+Las entradas históricas de integración177→178,178→179 y canal documental
+redirigen al proyecto Admin; componen ambos checkouts en una copia temporal,
+sin cargar .env ni modificar originales. Las rutas Admin de secciones históricas
+inferiores pertenecen al monorepo anterior, no deben recrearse aquí.
+
+El verificador estático SQL público ahora lee solo SQL principal; el SQL/Admin
+se verifica en el proyecto propio y en la prueba cruzada. Se mantienen sus
+aserciones y el recorrido completo de consultas del fuente público.
+
 ## Control de inmutabilidad desde la validación local
 
 Antes de editar baselines/upgrades o aprobar otra versión, aplicar el
@@ -61,6 +227,18 @@ UI_E2E_BROWSER=webkit bash deployment/tests/accounts-configuration-ui-local.test
   frontend `verify:full` 1547/1547 + spec180 nueva (habilitación 22/22); Admin tipos/build PASS;
   E2E configuración de cuentas Chromium 12/12 y WebKit 4/4; compatibilidad 40 rutas
   140–180 + negativos PASS (catálogo candidato, publicado después).
+- Cierre seguro, sobre la 180 certificada restaurada y el migrador corregido: compatibilidad,
+  instalación limpia, base vacía, historia v1/v2, matriz, prefijos 153–179, 179→180, 178→179,
+  177→179, 175→176, orden de privilegios, backup/restore, `accounts-recovery-local`
+  (`restore.sh --into-env`), Admin 1→2→3, Admin 46/46, PostgreSQL completo 1438/0/4, contratos,
+  par de releases, flujo/empaquetado Admin: PASS. Debian (contenedor local, bash5):
+  `role-separation-local`, `update-rollback`, `failure-paths` 31 y `install-flow` 9: PASS
+  (`role-separation-local` no arranca en macOS: bash3.2). Ensayo `admin-deploy-local` 37/37 con
+  paquete de ensayo; con el `algocredito-admin-1.4.9` publicado falla en `restore-rehearsal`
+  (Admin3 no admitido, corregido en `admin-deploy.sh`). Ajustes de arneses sin relajar
+  aserciones: destino derivado del manifiesto (`admin-deploy-local`, prefijos), huella solo de
+  tablas previas al upgrade, revisión Admin simulada tras declaración renovada en la
+  recuperación.
 
 ## Parche de seguridad sobre 1.4.8 —2026-10-31
 
@@ -4064,3 +4242,64 @@ puerto sentinela1; se corrigió solo su entorno desechable, sin tocar DB persist
   completo final1357 SUCCESS (diálogo de código +2); PG completo1081 PASS/2 FAIL/0
   SKIP (R-02 previo); E2E Numeraciones3 PASS;
   git diff --check PASS. Logs /tmp/cash158-*. No se migró la base persistente.
+
+## Cierre integrado de revisión de ahorro181 —2026-10-31
+
+Principal181 solo agrega seguimiento informativo. Preservados751 componentes
+históricos de principal/Admin y79 entradas históricas de compatibilidad. Nueva
+compatibilidad41 baselines140–181 (versiones existentes),25 prefijos de historia
+153–180→181, repetición, RLS/runtime y negativos: PASS. Evidencia versionada
+`deployment/reports/baseline-compatibility-evidence-v181.json`; política180
+preservada en `deployment/reports/baseline-compatibility-policy-v180.json`.
+Instalación limpia181 y construcción/restauración canónica:PASS. Suite completa
+PostgreSQL1438 PASS/0 FAIL/0 SKIP incluye P0 y Financial E2E; backend1133 PASS/
+224 SKIP reservados a PostgreSQL real (cubierto aparte), frontend1550/1550 y
+verify:full/build producción PASS. Integridad/política de migraciones13/13.
+Los límites financieros y la suspensión no se han modificado.
+
+La prueba cruzada se mantiene en el proyecto Admin:
+`bash deployment/tests/savings-flow-local.test.sh`. Requiere Docker Linux,
+Node24 y Chromium/WebKit instalados. Dos bases desechables, procesos separados,
+roles efectivos y custodio real; no lee .env privados. Respeta los límites
+reales del API y espera su ventana; no eleva cuotas ni falsifica IPs. La prueba
+Admin completa separada es `bash deployment/tests/admin-panel-local.test.sh`.
+Informe final, pruebas negativas y capturas en el documento dueño
+[Admin/SAVINGS_UX_CLOSURE](../../algocredito-admin/docs/SAVINGS_UX_CLOSURE.md).
+
+## Identidad declarada local y asistente —2026-11-01
+
+`npm run test:build` backend:1133 PASS/0 FAIL,224 PG SKIP.
+`npm run verify:full` frontend:1551/1551 y build producción PASS.
+Regresiones: cambio de documento/persona declarado denegado sin depender del
+vínculo comercial; legado inicial conservado; formulario declarado solo lectura;
+cédula correctamente rotulada y causa del bloqueo visible dentro del asistente.
+Sin SQL ni semántica económica modificada; no se repitió la batería financiera
+certificada como si fuera nueva evidencia de esta corrección de identidad/UX.
+
+
+### Compleción de identidad ausente182/183
+
+`bash deployment/tests/operator-identity-completion-local.test.sh` levanta su propio
+PG17, restaura181 y aplica182/183 mediante el migrador local oficial. Comprueba
+SQL repetido, recibo inmutable, privilegios, RLS, concurrencia, conservación de la
+primera versión, sustitución denegada, vista pública y ausencia de autorización
+automática de ahorro. No lee .env privados ni usa bases persistentes.
+
+El analizador estático de idempotencia también reconoce un DO totalmente contenido
+en BEGIN/COMMIT: guarda de la misma versión antes de cualquier DDL y ledger final
+correspondiente. Sus negativos rechazan versión equivocada, guarda tardía, ausencia
+de RETURN y escrituras fuera de la transacción. No se cambia SQL certificado para
+satisfacer un patrón sintáctico. Las pruebas reales reejecutan ambos SQL completos.
+La prueba de índice RLS desactiva Sort además de Seq/Bitmap solo dentro de una
+transacción revertida: verifica la capacidad de idx_loans_tenant_created_080 y
+conserva las aserciones del índice, filtro, orden y aislamiento.
+
+
+### Autoridad de Superadmin ahorro184
+
+Nuevas decisiones marcadas de actor único, solo para rol SUPERADMIN del puente;
+contratos económicos y operaciones no cambian. PG completo1438/0/0 con P0/Financial
+E2E. Upgrade oficial desde original183, historia real183 y baseline184, repetición
+literal184/004 y gates negativos PASS. Rutas antiguas compuestas con la evidencia
+archivada hacia183, no repetidas directamente en esta tarea. Pruebas Admin en el
+checkout hermano:64/64; navegador2/2 y canal Unix11/11. Ver estado compartido.

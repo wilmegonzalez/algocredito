@@ -1,5 +1,34 @@
 # Fase 3B — atención presencial y apertura
 
+> Cierre vigente de clientes/socios/apertura (2026-11-01):
+> [flujo integrado, pruebas y límites](CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
+> La orientación reactiva siguiente es un corte anterior: ahora también se
+> comprueban requisitos antes de enviar desde la ficha del cliente.
+
+
+## Orientación de socios en la ficha del cliente —2026-11-01
+
+Corrección exclusivamente de presentación y navegación local. «Afiliaciones»
+resultaba ambiguo y decía «Opcional» incluso ante el rechazo por socio requerido.
+Ahora «Socios y afiliaciones» explica que ahí se registra al cliente como socio,
+con «Fecha de ingreso como socio», número opcional y botón «Registrar como socio».
+El registro refleja una afiliación admitida por la institución; no abre cuentas ni
+registra aportaciones. La API, el estado ACTIVE y la auditoría existentes no cambian.
+
+Cuando el servidor rechaza una apertura con ACCOUNT_AFFILIATION_REQUIRED o
+ACCOUNT_COOPERATIVE_MEMBERSHIP_REQUIRED, la ficha conserva un aviso accionable y
+permite enfocar el formulario de socio si tiene accounts.manage. Sin ese permiso
+explica quién debe hacerlo. No afilia automáticamente, no deduce autorización del
+frontend ni elimina el requisito cooperativo. Tras guardar invita a volver a solicitar
+la apertura; el servidor comprueba el resto de requisitos. La selección de otro
+producto limpia el aviso anterior. «Subledger» se sustituye por explicación sencilla.
+
+Validación: tipos frontend/spec PASS; accounts.spec32/32 PASS (incluye error→formulario,
+permisos y ausencia de apertura automática). Sin cambios backend, SQL, migraciones,
+datos persistentes ni reglas financieras; sin commit/deploy. Compilación de producción PASS (avisos previos ajenos al cambio). Evidencia
+local conservada en `artifacts/client-membership-ux/`.
+
+
 Estado: **IMPLEMENTADA — GO técnico local del flujo presencial vigente**. Producto detectado 1.4.6, HEAD 5534d4ba49cb1a3896fcb249ef1ad34c9fbb9617; schema fuente/persistente173. Autorización del
 propietario: integrar experiencia y contratos de apertura, sin cambiar reglas
 financieras, cupos, requisitos, aprobación, numeración o depósito. Sin SQL nuevo,

@@ -1,5 +1,10 @@
 # AlgoCrédito — contexto compartido para Claude Code
 
+El panel Admin ya no vive aquí. Su código, pruebas específicas, migraciones e
+instrucciones se mantienen en `/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+Este proyecto conserva exclusivamente la aplicación pública y sus contratos de
+integración. Para cambios del panel, trabajar en el proyecto hermano y leer su AGENTS.md.
+
 @docs/PROJECT_STATE.md
 @docs/AI_CONTEXT.md
 @docs/INVARIANTS.md

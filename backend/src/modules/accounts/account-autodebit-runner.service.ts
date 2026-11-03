@@ -241,9 +241,22 @@ async function processNext(client: PoolClient, tenantId: string, asOf: Date | nu
   if (mandate.start_date > mandate.today || (mandate.end_date && mandate.end_date < mandate.today)) return record('MANDATE_EXPIRED');
   if (!(await resolveCommercialAccess(client, tenantId)).available) return record('LICENSE_UNAVAILABLE');
 
+  // Keep the execution claim outside this subtransaction. SQL lock failures
+  // abort it: restore a writable transaction before persisting the bounded retry.
+  await client.query('SAVEPOINT autodebit_locks_171');
   try {
     await lockForPayment(client, tenantId, execution.loan_id, execution.account_id);
+    await client.query('RELEASE SAVEPOINT autodebit_locks_171');
   } catch (error) {
+    if (isDatabaseUnavailable(error)) throw error;
+    const sqlState = (error as { code?: string }).code;
+    if (sqlState && /^[0-9A-Z]{5}$/.test(sqlState)) {
+      console.warn('Débito automático: fallo SQL antes del cobro.', {
+        tenantId, executionId: execution.id, sqlState
+      });
+    }
+    await client.query('ROLLBACK TO SAVEPOINT autodebit_locks_171');
+    await client.query('RELEASE SAVEPOINT autodebit_locks_171');
     return record(outcomeForError(errorCode(error)), { detail: errorDetail(error) });
   }
   const loan = (await client.query<{ status: string; client_id: string }>(`SELECT status::text AS status, client_id FROM loans

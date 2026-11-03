@@ -1,0 +1,30 @@
+{
+  "target": 184,
+  "directExecuted": [
+    {
+      "source": 183,
+      "target": 184,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 184,
+      "target": 184,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "priorTarget": 183,
+  "priorPolicy": "deployment/reports/baseline-compatibility-policy-v183.json",
+  "priorBaselineEvidence": "deployment/reports/baseline-compatibility-evidence-v183.json",
+  "priorHistoryEvidence": "deployment/reports/history-compatibility-evidence-v183.json",
+  "composition": "previous supported source ->183 ->184; no claim of new direct execution of every prior source",
+  "negativeGuards": "PASS",
+  "freshInstall": "PASS"
+}

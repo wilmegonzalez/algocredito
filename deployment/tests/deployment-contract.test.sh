@@ -156,7 +156,14 @@ DATABASE_DIR="$REPO_ROOT/database"
 # despliegue daba por buena una que hubiera quedado a medias.
 contains "$MIGRATE" "run_verifications"
 contains "$MIGRATE" "assert_no_version_gaps"
-before "$MIGRATE" 'run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"' 'Aplicando privilegios mínimos'
+# Los privilegios oficiales se reponen ANTES de la verificación final (una base
+# restaurada con --no-privileges devuelve EXECUTE a PUBLIC hasta reconciliar) y los
+# privilegios efectivos se comprueban después, antes de declarar el acceso runtime.
+before "$MIGRATE" 'Aplicando privilegios mínimos' 'run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"'
+before "$MIGRATE" 'run_verifications "$(ledger_version "$MIGRATION_DATABASE_URL")"' 'lib/effective-privileges-check.sql'
+before "$MIGRATE" 'lib/effective-privileges-check.sql' 'runtime_privileges_verification_failed'
+contains "$SCRIPTS/restore.sh" 'lib/effective-privileges-check.sql'
+before "$SCRIPTS/restore.sh" '-f "$RUNTIME_PRIVILEGES_SQL"' '-f "$EFFECTIVE_PRIVILEGES_SQL"'
 
 # `CREATE INDEX CONCURRENTLY` no puede correr dentro de una transacción. No se
 # permite `psql -1` para upgrades. `pg_restore --single-transaction` sí es

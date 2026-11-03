@@ -165,6 +165,9 @@ accountsRouter.post('/accounts/:accountId/suspend', allowPermission('accounts.ma
 accountsRouter.post('/accounts/:accountId/reactivate', allowPermission('accounts.manage'), controller.reactivateAccount);
 accountsRouter.post('/accounts/:accountId/restriction', allowPermission('accounts.manage'), controller.restrictAccount);
 accountsRouter.post('/accounts/:accountId/close', allowPermission('accounts.manage'), controller.closeAccount);
+// Compatibility for consumers mounting accountsRouter alone. The customer router
+// also reserves this static path before its UUID detail route.
+accountsRouter.get('/clients/compliance-reviews',allowPermission('clients.compliance.view'),controller.complianceReviewQueue);
 accountsRouter.get('/clients/:clientId/accounts', view, allowPermission('clients.view'), controller.clientAccounts);
 accountsRouter.get('/clients/:clientId/affiliations', allowAnyPermission('accounts.view', 'clients.view'), controller.clientAffiliations);
 accountsRouter.post('/clients/:clientId/affiliations', allowPermission('accounts.manage'), allowPermission('clients.view'), controller.createAffiliation);

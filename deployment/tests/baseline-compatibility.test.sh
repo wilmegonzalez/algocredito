@@ -25,6 +25,14 @@ ADMIN="postgresql://$(id -un)@127.0.0.1:$PORT/postgres"
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE compat_migrator LOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE compat_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
 CURRENT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["baselineVersion"])' "$DATABASE_DIR/algocredito_baseline.json")"
 SOURCES=(); while IFS= read -r version; do SOURCES+=("$version"); done < <(python3 -c 'import json,sys;print(*json.load(open(sys.argv[1]))["validationCandidates"],sep="\n")' "$DATABASE_DIR/algocredito_baseline_compatibility.json")
+# Optional focused certification: every requested source must belong to the declared inventory.
+if [[ -n "${BASELINE_COMPATIBILITY_SOURCES:-}" ]];then
+ selected=();IFS=',' read -r -a selected <<< "$BASELINE_COMPATIBILITY_SOURCES"
+ for v in "${selected[@]}";do
+  [[ "$v" =~ ^[0-9]+$ && " ${SOURCES[*]} " == *" $v "* ]] || { echo "FAIL: undeclared compatibility source $v";exit 1; }
+ done
+ SOURCES=("${selected[@]}")
+fi
 OUTPUT="${BASELINE_COMPATIBILITY_EVIDENCE:-$WORK/results.json}"
 printf '[]\n' > "$OUTPUT"
 record() { python3 - "$OUTPUT" "$1" "$CURRENT" "$2" <<'PY'

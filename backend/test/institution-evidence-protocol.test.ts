@@ -34,3 +34,15 @@ test('document protocol: response signature rejects content, status and nonce su
  assert.equal(verifyEvidenceResponse(secret,n,503,body,mac),false);
  assert.equal(verifyEvidenceResponse(secret,n,200,Buffer.from('modified'),mac),false);
 });
+
+test('savings review signature binds declaration and request versions without institutional impersonation',()=>{
+ const original=claims();const {linkId:_link,...common}=original;
+ const c:EvidenceClaims={...common,purpose:'SAVINGS_REVIEW',declarationId:randomUUID(),requestId:randomUUID(),requestVersion:2};
+ const now=Date.now(),at=String(now),n=nonce(),signed=signEvidenceRequest(secret,c,at,n);
+ assert.equal(validEvidenceClaims(c),true);
+ assert.deepEqual(new EvidenceRequestVerifier(secret,()=>now).verify(signed.body,at,n,signed.signature),c);
+ for(const changed of [{...c,declarationId:randomUUID()},{...c,requestId:randomUUID()},{...c,requestVersion:3},{...c,expectedVersion:2}]){
+  assert.throws(()=>new EvidenceRequestVerifier(secret,()=>now).verify(Buffer.from(JSON.stringify(changed)),at,n,signed.signature),/DENIED/);
+ }
+ for(const invalid of [{...c,linkId:randomUUID()},{...c,path:'/private/file'},{...c,requestVersion:0},{...c,requestVersion:1.5},{...c,declarationId:undefined}])assert.equal(validEvidenceClaims(invalid),false);
+});

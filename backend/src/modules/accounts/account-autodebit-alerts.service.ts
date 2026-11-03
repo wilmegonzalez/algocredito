@@ -89,6 +89,31 @@ const OVERDUE_CTE = `clock AS (
        AND b.now >= b.start_ts AND b.now < b.end_ts
        AND b.now - greatest(x.next_attempt_at, b.start_ts) > make_interval(mins => b.margin))`;
 
+/** Lock FK references explicitly in collection order, never waiting on busy
+ * financial rows. Execution claims precede mandate -> loan -> account. A busy
+ * candidate is left for the next scan; no business state or alert is discarded. */
+async function lockAlertCandidates(client: PoolClient, tenantId: string): Promise<string[]> {
+  const candidates = (await client.query<{ id: string; mandate_id: string; loan_id: string; account_id: string }>(
+    `SELECT id, mandate_id, loan_id, account_id FROM customer_account_autodebit_executions
+      WHERE tenant_id=$1 AND status IN ('SCHEDULED','RETRY_PENDING','FAILED')
+      ORDER BY id FOR KEY SHARE SKIP LOCKED`, [tenantId])).rows;
+  const ready: string[] = [];
+  for (const row of candidates) {
+    await client.query('SAVEPOINT autodebit_alert_refs_172');
+    let available = true;
+    for (const [table, id] of [['customer_account_autodebit_mandates', row.mandate_id],
+      ['loans', row.loan_id], ['customer_accounts', row.account_id]]) {
+      // Table names are a fixed server-owned list, never user input.
+      if (!(await client.query(`SELECT id FROM ${table} WHERE tenant_id=$1 AND id=$2
+        FOR KEY SHARE SKIP LOCKED`, [tenantId, id])).rowCount) { available = false; break; }
+    }
+    if (available) ready.push(row.id);
+    else await client.query('ROLLBACK TO SAVEPOINT autodebit_alert_refs_172');
+    await client.query('RELEASE SAVEPOINT autodebit_alert_refs_172');
+  }
+  return ready;
+}
+
 /**
  * Barrido idempotente de una empresa, en la transacción del llamador (con el
  * contexto de la empresa fijado). `asOf` solo existe para pruebas con reloj
@@ -97,6 +122,7 @@ const OVERDUE_CTE = `clock AS (
 export async function scanAutoDebitAlerts(client: PoolClient, tenantId: string, asOf: Date | null = null): Promise<AlertScanResult> {
   const now = asOf?.toISOString() ?? null;
   const raisedIds: string[] = [];
+  const candidates = await lockAlertCandidates(client, tenantId);
 
   // A y B: ejecuciones fallidas recientes sin su alerta.
   const failed = await client.query<{ id: string }>(`INSERT INTO customer_account_autodebit_alerts(${INSERT_COLUMNS})
@@ -104,12 +130,12 @@ export async function scanAutoDebitAlerts(client: PoolClient, tenantId: string, 
              CASE WHEN x.last_outcome = ANY($3::text[]) THEN 'FAILED_DEFINITIVE' ELSE 'RETRIES_EXHAUSTED' END, ${INSERT_DEFAULTS}
         FROM customer_account_autodebit_executions x
         JOIN customer_accounts a ON a.tenant_id = x.tenant_id AND a.id = x.account_id
-       WHERE x.tenant_id = $1 AND x.status = 'FAILED'
+       WHERE x.tenant_id = $1 AND x.id = ANY($6::uuid[]) AND x.status = 'FAILED'
          AND x.completed_at >= coalesce($2::timestamptz, CURRENT_TIMESTAMP) - make_interval(days => $5)
          AND (x.last_outcome = ANY($3::text[]) OR (x.attempts = x.max_attempts AND x.last_outcome = ANY($4::text[])))
        ORDER BY x.id
       ON CONFLICT (tenant_id, execution_id, alert_kind) DO NOTHING RETURNING id`,
-  [tenantId, now, DEFINITIVE, RETRYABLE, FAILED_ALERT_LOOKBACK_DAYS]);
+  [tenantId, now, DEFINITIVE, RETRYABLE, FAILED_ALERT_LOOKBACK_DAYS, candidates]);
   raisedIds.push(...failed.rows.map(row => row.id));
 
   // Los avisos tempranos de una ejecución que terminó fallida pasan al definitivo.
@@ -138,13 +164,13 @@ export async function scanAutoDebitAlerts(client: PoolClient, tenantId: string, 
              ${INSERT_DEFAULTS}
         FROM customer_account_autodebit_executions x
         JOIN customer_accounts a ON a.tenant_id = x.tenant_id AND a.id = x.account_id
-       WHERE x.tenant_id = $1 AND x.status = 'RETRY_PENDING' AND x.attempts >= $3 AND x.last_outcome = ANY($2::text[])
+       WHERE x.tenant_id = $1 AND x.id = ANY($4::uuid[]) AND x.status = 'RETRY_PENDING' AND x.attempts >= $3 AND x.last_outcome = ANY($2::text[])
          AND (SELECT count(*) FROM customer_account_autodebit_attempts t
                WHERE t.tenant_id = x.tenant_id AND t.execution_id = x.id AND t.attempt_no > x.attempts - $3
                  AND t.outcome = ANY($2::text[])) = $3
        ORDER BY x.id
       ON CONFLICT (tenant_id, execution_id, alert_kind) DO NOTHING RETURNING id`,
-  [tenantId, TECHNICAL, TECHNICAL_ALERT_THRESHOLD]);
+  [tenantId, TECHNICAL, TECHNICAL_ALERT_THRESHOLD, candidates]);
   raisedIds.push(...technical.rows.map(row => row.id));
 
   // D: atraso de procesamiento. Despejar lo que ya avanzó, reabrir lo que el
@@ -176,9 +202,9 @@ export async function scanAutoDebitAlerts(client: PoolClient, tenantId: string, 
              ${INSERT_DEFAULTS}
         FROM customer_account_autodebit_executions x
         JOIN customer_accounts a ON a.tenant_id = x.tenant_id AND a.id = x.account_id
-       WHERE x.tenant_id = $1 AND x.id IN (SELECT id FROM overdue)
+       WHERE x.tenant_id = $1 AND x.id = ANY($3::uuid[]) AND x.id IN (SELECT id FROM overdue)
        ORDER BY x.id
-      ON CONFLICT (tenant_id, execution_id, alert_kind) DO NOTHING RETURNING id`, [tenantId, now]);
+      ON CONFLICT (tenant_id, execution_id, alert_kind) DO NOTHING RETURNING id`, [tenantId, now, candidates]);
   raisedIds.push(...overdue.rows.map(row => row.id));
 
   await notifyRaised(client, tenantId, [...raisedIds, ...reopened.rows.map(row => row.id)]);

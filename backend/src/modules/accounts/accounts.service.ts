@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { accountCapacity } from './account-capacity.service.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
@@ -515,7 +516,7 @@ export async function openingContext(req: Request) {
   const { clientId } = accountRequestSchema.pick({ clientId: true }).parse(req.query);
   return repository.withTenant(auth.tenantId, async client => {
     await assertCommercialAccess(client, auth.tenantId);
-    const holder = await client.query<{ branchName: string }>(`SELECT b.name AS "branchName" FROM clients c
+    const holder = await client.query<{ branchName: string; clientName: string }>(`SELECT b.name AS "branchName", concat_ws(' ',c.first_name,c.last_name) AS "clientName" FROM clients c
       JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=c.servicing_branch_id
       WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, clientId]);
     if (!holder.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
@@ -555,7 +556,7 @@ export async function openingContext(req: Request) {
         items.push({ productId: product.id, eligible: false, code: e.code, message: e.message! });
       }
     }
-    return { clientId, branchName: holder.rows[0].branchName, items, capacity: await accountCapacity(client, auth.tenantId) };
+    return { clientId, clientName: holder.rows[0].clientName, branchName: holder.rows[0].branchName, items, capacity: await accountCapacity(client, auth.tenantId) };
   });
 }
 
@@ -776,26 +777,40 @@ export async function clientAffiliations(req: Request) {
 
 export async function createAffiliation(req: Request) {
   const auth = authOf(req), data = affiliationSchema.parse(req.body);
+  const clientId = String(req.params.clientId);
+  const fingerprint = createHash('sha256').update(JSON.stringify([clientId, data.startedOn, data.memberReference, auth.userId])).digest('hex');
   return repository.withTenant(auth.tenantId, async client => {
     await assertCommercialAccess(client, auth.tenantId);
-    const owner = await client.query<{ id: string; is_anonymized: boolean }>(
-      'SELECT id, is_anonymized FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
+    // One registration at a time per customer, including retries after a lost response.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,185))', [`member:${auth.tenantId}:${clientId}`]);
+    const owner = await client.query<{ id: string; is_anonymized: boolean; branchId: string; branchCode: string }>(
+      `SELECT c.id,c.is_anonymized,COALESCE(c.servicing_branch_id,c.origin_branch_id) AS "branchId",b.code AS "branchCode" FROM clients c
+       JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=COALESCE(c.servicing_branch_id,c.origin_branch_id) WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, clientId]);
     if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     if (owner.rows[0].is_anonymized) fail(422, 'ACCOUNT_HOLDER_NOT_ELIGIBLE', 'Un cliente anonimizado no puede afiliarse.');
-    await client.query('SAVEPOINT party_affiliation');
-    try {
-      const inserted = await client.query(`INSERT INTO party_affiliations(tenant_id,client_id,affiliation_type,member_reference,
-          started_on,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING ${affiliationColumns}`,
-      [auth.tenantId, owner.rows[0].id, data.affiliationType, data.memberReference, data.startedOn, auth.userId]);
-      await client.query('RELEASE SAVEPOINT party_affiliation');
-      await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_AFFILIATION_CREATED', 'party-affiliation', inserted.rows[0].id,
-        { clientId: owner.rows[0].id, affiliationType: data.affiliationType });
-      return inserted.rows[0];
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT party_affiliation');
-      if ((error as { code?: string }).code === '23505') fail(409, 'ACCOUNT_AFFILIATION_ACTIVE', 'El cliente ya tiene una afiliación vigente de ese tipo.');
-      throw error;
+    if (data.idempotencyKey) {
+      const replay=await client.query(`SELECT ${affiliationColumns},registration_fingerprint FROM party_affiliations WHERE tenant_id=$1 AND registration_key=$2`,[auth.tenantId,data.idempotencyKey]);
+      if(replay.rows[0]){
+        if(replay.rows[0].registration_fingerprint!==fingerprint)fail(409,'MEMBER_REGISTRATION_KEY_REUSED','Esta solicitud ya se utilizó con otros datos. Actualiza antes de continuar.');
+        const {registration_fingerprint: _fingerprint,...record}=replay.rows[0];return record;
+      }
     }
+    const active=await client.query(`SELECT 1 FROM party_affiliations WHERE tenant_id=$1 AND client_id=$2 AND affiliation_type=$3 AND status='ACTIVE'`,[auth.tenantId,clientId,data.affiliationType]);
+    if(active.rowCount)fail(409,'ACCOUNT_AFFILIATION_ACTIVE','El cliente ya tiene una afiliación vigente de ese tipo.');
+    if(data.memberReference && !hasPermission(auth,'organization.manage'))fail(403,'MEMBER_REFERENCE_MANAGED','El número se asigna automáticamente. La administración gestiona las referencias anteriores.');
+    const insert=async(reference:string)=>{
+      const inserted=await client.query(`INSERT INTO party_affiliations(tenant_id,client_id,affiliation_type,member_reference,
+        started_on,created_by,registration_key,registration_fingerprint,numbering_branch_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${affiliationColumns}`,
+        [auth.tenantId,clientId,data.affiliationType,reference,data.startedOn,auth.userId,data.idempotencyKey??null,data.idempotencyKey?fingerprint:null,owner.rows[0]!.branchId]);
+      return inserted.rows[0];
+    };
+    const date=await tenantToday(client,auth.tenantId);
+    const result=data.memberReference ? await insert(data.memberReference)
+      : (await withCommercialNumber(client,auth.tenantId,'MEMBERS',date,insert,{branchCode:owner.rows[0].branchCode})).result;
+    await audit(client,auth.tenantId,auth.userId,'ACCOUNT_AFFILIATION_CREATED','party-affiliation',result.id,
+      {clientId,affiliationType:data.affiliationType,numberingModule:data.memberReference?null:'MEMBERS',numberingBranchId:owner.rows[0].branchId});
+    return result;
   });
 }
 

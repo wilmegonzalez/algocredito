@@ -208,3 +208,36 @@ flujo oficial, con mantenimiento, respaldo restaurado y comprobación de histori
 El estado vigente está en PROJECT_STATE; los NO EJECUTADO anteriores describen
 el alcance de implementación del28/10. Ningún operador futuro debe trasladar
 fondos/historia para superar un preflight.
+
+
+## Completar una identidad histórica ausente — 2026-11-01
+
+Autorización concreta del propietario para resolver el bloqueo de Empresa Demo;
+confirmó que la empresa y toda su historia son exclusivamente sintéticas. Las
+versiones nuevas182/183 permiten registrar una identificación ausente de la misma
+empresa DIRECT/COMPANY. No permiten sustituir un RNC/cédula ya fijado, cambiar
+PERSON a COMPANY ni convertir al pagador en otra institución. No se reescribe177.
+
+Se añade un recibo append-only, una versión de operadora con evidencia registrada
+y auditoría. La autoridad es exclusivamente el dueño de migración; el runtime
+público no tiene INSERT/UPDATE/DELETE/TRUNCATE sobre los recibos ni puede usar
+el origen de mantenimiento. El caso legado cuyo nombre histórico era el nombre
+comercial admite la razón social actual mediante183, conservando ambos valores.
+No se modifica la identidad comercial, préstamos, snapshots, documentos ni dinero.
+La aprobación de ahorro sigue separada y obligatoria.
+
+`backend/tools/complete-local-synthetic-operator.mjs` es una herramienta offline
+exclusiva para datos sintéticos locales confirmados, no un endpoint ni un proceso
+jurídico productivo. Verifica el nombre confirmado, rol migrador, OWNER vigente,
+identidad declarada y ausencia de contradicciones en emisores documentales,
+autoridades de cuentas y perfiles fiscales. Requiere respaldo/restauración previa;
+usa lock de operadora, transacción y recibo para ejecución concurrente/idempotente.
+Su archivo de evidencia se identifica expresamente como sintético; no representa
+una licencia ni una revisión legal real. No debe usarse para regularizar datos
+reales. Una contradicción se detiene, no se reasigna ni se oculta.
+
+Prueba reproducible exclusivamente desechable:
+`bash deployment/tests/operator-identity-completion-local.test.sh`.
+Incluye181→183 oficial, SQL repetido, denegación runtime, RLS, sustitución,
+recibos inmutables, concurrencia, vista pública válida y ausencia de concesión de
+ahorro. El estado de aplicación local y resultados globales están en PROJECT_STATE.

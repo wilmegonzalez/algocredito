@@ -394,13 +394,13 @@
       <app-empty-state [icon]="icons.Wallet" title="Sin productos configurados" compact
         [message]="configurableTypes.length ? 'Configura un producto para empezar a abrir cuentas.' : 'Habilita primero un tipo de cuenta en la sección de habilitación.'">
         @if (!configurableTypes.length && canReviewEnablement) {
-          <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar y habilitar un tipo de cuenta</a>
+          <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Revisar requisitos y solicitar ahorro</a>
         }
       </app-empty-state>
     }
     @if (products.length && !configurableTypes.length && canReviewEnablement) {
       <div class="surface-body action-row">
-        <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar y habilitar un tipo de cuenta</a>
+        <a class="button primary" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Revisar requisitos y solicitar ahorro</a>
       </div>
     }
   </section>
@@ -451,7 +451,7 @@
         <div><h2 id="opening-title">Solicitar apertura</h2><p>Identifica al cliente, revisa las condiciones y envía su solicitud.</p></div>
         <button class="close-button" type="button" [disabled]="busy" (click)="closeOpening()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
       </div>
-      <form (ngSubmit)="submitOpening()">
+      <form (ngSubmit)="submitOpening()" [hidden]="openingCompletion !== null">
         <div class="modal-body panel-body opening-body">
           <section aria-labelledby="opening-client-title">
             <div class="opening-section-title"><h3 id="opening-client-title">1. Identificar al cliente</h3>
@@ -465,7 +465,7 @@
               <div class="notice" role="status" data-testid="opening-client-pending">
                 <strong>{{ client.firstName }} {{ client.lastName }} registrado.</strong>
                 <p>Su expediente requiere revisión antes de solicitar una cuenta. No se ha reservado cupo ni creado una cuenta.</p>
-                <a [routerLink]="['/clientes', client.id]" target="_blank" rel="noopener">Consultar expediente (otra pestaña)</a>
+                <button type="button" class="button secondary small" (click)="openClientRequirement('ACCOUNT_HOLDER_NOT_ELIGIBLE')">Consultar expediente del cliente</button>
                 <button type="button" class="button secondary small" (click)="refreshOpeningClient()">Comprobar aprobación</button>
               </div>
             }
@@ -477,6 +477,7 @@
                 }
               </fieldset>
             }
+            @if(opening.clientId){<p class="hint" data-testid="opening-client-selected">Titular seleccionado: <strong>{{openingClientName}}</strong></p>}
             @if (openingChecking) { <p role="status">Revisando los requisitos del cliente…</p> }
           </section>
           <section aria-labelledby="opening-product-title">
@@ -492,7 +493,15 @@
             @if (!opening.clientId) { <p class="hint">Selecciona primero al titular para consultar los productos que puede abrir.</p> }
             @if (openingContext && !openingContext.items.length) { <p class="notice" role="status">No hay productos disponibles con la autorización y configuración vigentes de la empresa.</p> }
             @for (item of blockedOpeningProducts; track item.productId) {
-              <p class="hint" data-testid="opening-requirement"><strong>{{ openingProductName(item.productId) }}:</strong> {{ item.message }} <a [routerLink]="['/clientes', opening.clientId]" target="_blank" rel="noopener">Revisar expediente</a></p>
+              <div class="notice" role="status" data-testid="opening-requirement"><strong>{{ openingProductName(item.productId) }}:</strong> {{ item.message }}
+                <div class="action-row">
+                  @if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' && canCompleteMembership){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">Registrar o revisar socio</button>}
+                  @else if(item.code==='ACCOUNT_COMPLIANCE_REQUIRED' && canCompleteCompliance){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">{{canPrepareCompliance ? 'Completar cumplimiento' : 'Consultar cumplimiento'}}</button>}
+                  @else{<button type="button" class="button secondary small" (click)="openClientRequirement(item.code,item.productId)">{{item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments ? 'Consultar expediente' : 'Completar en el expediente'}}</button>}
+                  @if(item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments){<small>Una persona con permiso para actualizar documentos debe completar este requisito.</small>}
+                  @if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' && !canCompleteMembership){<small>Una persona con permiso para gestionar cuentas debe registrar o revisar la afiliación.</small>}
+                </div>
+              </div>
             }
             @if (selectedOpeningProduct; as product) {
               @if (openingContext) {
@@ -531,6 +540,14 @@
           <button type="submit" class="button primary" [disabled]="busy || openingChecking || !openingContext || !openingContext.capacity.canRequest || !opening.productId || !opening.clientId || !eligibleOpeningProducts.length" data-testid="opening-submit">{{ busy ? 'Enviando…' : 'Solicitar apertura' }}</button>
         </div>
       </form>
+      @if(openingCompletion; as section){
+        <div class="modal-body panel-body opening-body" data-testid="opening-completion">
+          <h3>{{openingClientName}}</h3>
+          <p>Completa únicamente el requisito pendiente del cliente seleccionado. Su registro y la apertura se mantienen separados.</p>
+          <app-client-accounts-panel [clientId]="opening.clientId" [clientApproved]="true" [section]="section" [openingReturn]="openingReturnContext" (requirementsChanged)="selectOpeningClient(opening.clientId)" />
+          <button type="button" class="button secondary" [disabled]="busy" (click)="returnFromOpeningCompletion()">Volver a la apertura y comprobar</button>
+        </div>
+      }
     </section>
   </div>
 }

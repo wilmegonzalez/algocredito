@@ -17,12 +17,9 @@ export async function enablementOverview(req:Request){const a=authOf(req);return
  const canManage=await owner(c,req);const canReadEvidence=canManage||hasPermission(a,'audit.view');
  const row=(await c.query(`SELECT legal_name AS "legalName",tax_id AS "taxId",entity_type AS "entityType",tax_id_type AS "taxIdType",
  coalesce(is_valid_dominican_rnc_064(tax_id),false) AS "rncValid",
- -- Misma regla que Empresa y políticas: la identidad declarada queda bloqueada al vincularse con la facturación.
- (identity_declared_at IS NOT NULL AND (
-   EXISTS (SELECT 1 FROM algoback_tenant_links link WHERE link.tenant_id=organizations.id AND link.algoback_tenant_id IS NOT NULL)
-   OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.tenant_id=organizations.id AND s.status<>'TRIALING')
-   OR EXISTS (SELECT 1 FROM algoback_subscription_links l WHERE l.tenant_id=organizations.id AND l.algoback_subscription_id IS NOT NULL))) AS "identityLocked",
- (now() AT TIME ZONE timezone)::date::text AS today FROM organizations WHERE id=$1`,[a.tenantId])).rows[0];
+ -- Misma regla que Empresa y políticas: una identidad declarada no se sustituye.
+ identity_declared_at IS NOT NULL AS "identityLocked",
+ (now() AT TIME ZONE timezone)::date::text AS today,timezone FROM organizations WHERE id=$1`,[a.tenantId])).rows[0];
  const effective=await effectiveInstitution(c,a.tenantId);
  const financialOperator=await financialOperatorOverview(c,a.tenantId,canReadEvidence);
  const links=(await c.query(`SELECT id,legal_name AS "legalName",tax_id AS "taxId",representative_role AS "representativeRole",status,version,
@@ -34,11 +31,12 @@ export async function enablementOverview(req:Request){const a=authOf(req);return
  const identityProblems=institutionIdentityProblems({...row,effective:Boolean(effective),linkPending:live?.status==='PENDING_REVIEW'});
  if(operatorReviewRequired&&!financialOperator.current){identityProblems.splice(0,identityProblems.length,{code:'OPERATOR_REVIEW_REQUIRED',field:'institution',editable:false,message:'La aprobación anterior correspondía a Cuentas. Confirma y solicita la revisión de la institución como única operadora de préstamos, cuentas, Caja y Contabilidad antes de iniciar operaciones. El propietario debe retirar la solicitud o revocar la vinculación anterior y registrar la solicitud actualizada.'});}
  if(financialOperator.current&&!effective){
-  identityProblems.splice(0,identityProblems.length,{code:financialOperator.current.source==='DIRECT'?'OPERATOR_FIXED':'REPRESENTATION_REQUIRED',field:'institution',editable:false,
-   message:financialOperator.current.source==='DIRECT'?'La identidad de la operadora ya está fijada. Los préstamos propios siguen disponibles; otra institución requiere una empresa distinta en AlgoCrédito. No cambies la identidad de facturación para habilitar ahorro.':'Renueva la representación de la misma institución. Su identidad, las obligaciones y las devoluciones autorizadas se conservan.'});
+  const incomplete=financialOperator.current.source==='DIRECT'&&financialOperator.current.entityType==='COMPANY'&&(!financialOperator.current.taxId||!financialOperator.current.taxIdType);
+  identityProblems.splice(0,identityProblems.length,{code:incomplete?'OPERATOR_IDENTITY_INCOMPLETE':financialOperator.current.source==='DIRECT'?'OPERATOR_FIXED':'REPRESENTATION_REQUIRED',field:'institution',editable:false,
+   message:incomplete?'La identidad histórica de esta empresa quedó incompleta. Contacta al administrador para revisar su documentación y completar el registro de la misma entidad. No cambies la identificación de facturación.':financialOperator.current.source==='DIRECT'?'La identidad de la operadora ya está fijada. Los préstamos propios siguen disponibles; otra institución requiere una empresa distinta en AlgoCrédito. No cambies la identidad de facturación para habilitar ahorro.':'Renueva la representación de la misma institución. Su identidad, las obligaciones y las devoluciones autorizadas se conservan.'});
  }
  const billing={legalName:row.legalName,taxId:row.taxId,entityType:row.entityType};
- const institution={legalName:financialOperator.current?.legalName??effective?.legalName??row.legalName,taxId:financialOperator.current?.taxId??effective?.taxId??row.taxId,entityType:row.entityType,identityLocked:row.identityLocked,today:row.today,
+ const institution={legalName:financialOperator.current?.legalName??effective?.legalName??row.legalName,taxId:financialOperator.current?.taxId??effective?.taxId??row.taxId,entityType:financialOperator.current?.entityType??(effective?'COMPANY':row.entityType),taxIdType:financialOperator.current?.taxIdType??(effective?'RNC':row.taxIdType),identityLocked:row.identityLocked,today:row.today,timezone:row.timezone,
   identityIssues:identityProblems.map(p=>p.message),identityStatus:identityProblems[0]?.code??'VALID',identityProblems,billing,
   financialOperator,operator:effective?{source:effective.source,legalName:effective.legalName,taxId:effective.taxId,linkId:effective.linkId}:null};
 
@@ -51,10 +49,19 @@ export async function enablementOverview(req:Request){const a=authOf(req);return
   const current=all.find(x=>x.action!=='DRAFT')??null;
   const prohibited=(await c.query('SELECT account_platform_prohibited_174($1,$2) AS blocked',[a.tenantId,type.regulatoryClass])).rows[0].blocked;
   const legacy=await classAuthorizationStatus(c,a.tenantId,type.regulatoryClass);
+  const reviewRecords=canReadEvidence?(await c.query(`SELECT e.declaration_id AS "declarationId",d.version AS "declarationVersion",e.state,e.public_note AS note,e.created_at AS "createdAt"
+    FROM account_savings_review_events e JOIN account_type_declarations d ON d.tenant_id=e.tenant_id AND d.id=e.declaration_id
+    WHERE e.tenant_id=$1 AND d.product_type=$2 ORDER BY e.created_at DESC,e.id DESC LIMIT 40`,[a.tenantId,type.code])).rows:[];
+  const publicReview=(record:any)=>{if(!record)return null;const {declarationId:_id,...view}=record;return view;};
+  const reviewHistory=reviewRecords.map(publicReview);const review=publicReview(reviewRecords.find(record=>record.declarationId===current?.id));
+  const canDeclare=canManage&&type.isAvailable&&type.code==='SAVINGS_DEMAND'&&!prohibited;
+  const awaitingReview=underPlatformReview(current,legacy.platformEligibility?.state,review?.state,institution.today);
   result.push({...type,legacy:canReadEvidence&&(legacy.latest||legacy.legacyUnsignedRecords)?{trusted:legacy.signatureVerified,action:legacy.latest?.action??null,authority:legacy.latest?.authority??null,reference:legacy.latest?.licenseReference??null,validUntil:legacy.latest?.validUntil??null,unsignedRecords:legacy.legacyUnsignedRecords}:null,state:platformState(prohibited?'PLATFORM_BLOCKED':current?(current.action==='ENABLED'&&financialOperator.current?.source==='REPRESENTED'&&!financialOperator.current.active?'REPRESENTATION_REQUIRED':current.action==='ENABLED'&&effective?.source==='REPRESENTED'&&!financialOperator.current?.accountsReady?'FISCAL_PROFILE_REQUIRED':current.action==='ENABLED'&&!sameInstitution(current,effective)?(current.tax_id===effective?.taxId?'DECLARATION_RENEWAL_REQUIRED':'INSTITUTION_CHANGED'):declarationState(current,institution.today)):legacy.signatureVerified===true&&legacy.platformEligibility?.legalBasisValid&&type.isAvailable?'SIGNED_ENABLED':all.length?'INCOMPLETE':'NOT_ENABLED',legacy.platformEligibility),
-   eligibility:legacy.platformEligibility??null,
+   eligibility:legacy.platformEligibility??null,review,reviewHistory,
    version:all[0]?.version??0,current:canReadEvidence?current:null,hasDraft:all[0]?.action==='DRAFT',
-   canDeclare:canManage&&type.isAvailable&&type.code==='SAVINGS_DEMAND'&&!prohibited,
+   canDeclare,
+   // Una declaración presentada y en manos de AlgoCrédito no se edita ni se reenvía; solo se consulta.
+   request:{underReview:awaitingReview,submittedAt:current?.action==='ENABLED'?current.created_at:null,submittedVersion:current?.action==='ENABLED'?current.version:null,canEdit:canDeclare&&!awaitingReview},
    history:canReadEvidence?all:[]});
  }
  const documents=canReadEvidence?(await c.query(`SELECT d.id,d.kind,d.reference,d.sha256,d.created_at AS "createdAt",f.original_name AS "originalName" FROM account_enablement_documents d JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id WHERE d.tenant_id=$1 ORDER BY d.created_at DESC`,[a.tenantId])).rows:[];
@@ -72,6 +79,9 @@ export async function saveEnablement(req:Request){
   if(existing){if(existing.fingerprint!==fingerprint)fail(409,'IDEMPOTENCY_CONFLICT','Esta solicitud ya se utilizó con otros datos.');return {...existing,replayed:true};}
   const version=Number((await c.query('SELECT coalesce(max(version),0) AS v FROM account_type_declarations WHERE tenant_id=$1 AND product_type=$2',[a.tenantId,type])).rows[0].v);
   if(version!==data.expectedVersion)fail(409,'ACCOUNT_DECLARATION_STALE','La configuración cambió. Actualiza antes de confirmar.');
+  // Con la solicitud presentada en revisión no se guardan borradores ni se reenvía: solo la subsanación
+  // que pide AlgoCrédito (información adicional o rechazo) admite una versión nueva. La suspensión sigue disponible.
+  if(data.action!=='SUSPENDED'&&await declarationUnderReview(c,a.tenantId,type))fail(409,'ACCOUNT_DECLARATION_UNDER_REVIEW','Tu solicitud está en revisión. No puede modificarse ni enviarse de nuevo hasta que AlgoCrédito responda.');
   if(data.action==='ENABLED'&&(await c.query('SELECT account_platform_prohibited_174($1,$2) AS blocked',[a.tenantId,'DEPOSIT_TAKING'])).rows[0].blocked)fail(409,'ACCOUNT_PLATFORM_PROHIBITION','Hay una suspensión o revocación explícita que debe revisar la plataforma.');
   if(data.action==='ENABLED'){
    const files=(await c.query(`SELECT d.sha256,f.storage_key FROM account_enablement_documents d JOIN stored_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id WHERE d.tenant_id=$1 AND d.id=ANY($2::uuid[])`,[a.tenantId,data.documentIds])).rows;
@@ -140,6 +150,27 @@ function platformState(state:string,eligibility:PlatformEligibility|undefined){
  if(!eligibility||(state!=='DECLARED_ENABLED'&&state!=='SIGNED_ENABLED'))return state;
  if(eligibility.eligible)return eligibility.state==='LEGACY_TRANSITION'?'LEGACY_TRANSITION':state;
  return ({SUSPENDED:'PLATFORM_SUSPENDED',REVOKED:'PLATFORM_REVOKED',EXPIRED:'PLATFORM_EXPIRED'} as Record<string,string>)[eligibility.state]??'PLATFORM_REVIEW_PENDING';
+}
+/** Revisión abierta: declaración presentada, elegibilidad todavía sin decidir y sin pedido de subsanación. */
+/**
+ * Solicitud inicial abierta: enviada, sin concesión previa (PENDING_REVIEW) y vigente, y AlgoCrédito no
+ * pidió cambios, ni la rechazó o canceló. Una renovación (RENEWAL_REVIEW) conserva el contrato 174:
+ * la concesión anterior sigue vigente y el propietario puede actualizar su declaración.
+ */
+export function underPlatformReview(current:{action:string;valid_until?:string|null}|null|undefined,eligibilityState:string|null|undefined,reviewState:string|null|undefined,today?:string|null){
+ if(current?.action!=='ENABLED'||eligibilityState!=='PENDING_REVIEW')return false;
+ if(current.valid_until&&today&&current.valid_until<today)return false;
+ return !['NEEDS_INFO','REJECTED','CANCELED'].includes(reviewState??'');
+}
+async function declarationUnderReview(c:PoolClient,tenantId:string,type:string){
+ const row=(await c.query(`SELECT d.id,d.action,d.valid_until::text AS valid_until,t.regulatory_class AS "regulatoryClass",
+   (SELECT (now() AT TIME ZONE o.timezone)::date::text FROM organizations o WHERE o.id=$1) AS today FROM account_product_types t
+  LEFT JOIN LATERAL (SELECT id,action,valid_until FROM account_type_declarations WHERE tenant_id=$1 AND product_type=t.code AND action<>'DRAFT' ORDER BY version DESC LIMIT 1) d ON true
+  WHERE t.code=$2`,[tenantId,type])).rows[0];
+ if(!row?.id)return false;
+ const state=(await c.query('SELECT account_platform_eligibility_state_180($1,$2) AS state',[tenantId,row.regulatoryClass])).rows[0]?.state;
+ const review=(await c.query('SELECT state FROM account_savings_review_events WHERE tenant_id=$1 AND declaration_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1',[tenantId,row.id])).rows[0]?.state;
+ return underPlatformReview(row,state,review,row.today);
 }
 type Effective={source:'DIRECT'|'REPRESENTED';legalName:string;taxId:string;linkId:string|null};
 async function effectiveInstitution(c:PoolClient,tenantId:string):Promise<Effective|null>{

@@ -1,5 +1,48 @@
 # Arquitectura — índice operativo
 
+## Socios y bandeja KYC —2026-11-02
+
+`MEMBERS` amplía el registro cerrado de numeración canónica, sin compartir ordinales
+con `ACCOUNT_SAVINGS`. `{BRANCH}` solo es formato de socios; el contexto procede de
+la sucursal del cliente. Un contador por tenant/módulo/período, barreras y reservas
+existentes.185 agrega recibo/huella/sucursal en afiliaciones, sin otro motor/libro.
+POST de afiliación admite `idempotencyKey` opcional, enviada por la UI; referencias
+manuales reservadas a `organization.manage`. Historia no renumerada.
+
+`GET /api/clients/compliance-reviews` (`clients.compliance.view`) proyecta últimas
+versiones sin decisión, busca por nombre y pagina20/máximo50 con RLS y clientes
+visibles. La consulta del perfil agrega defaults de ocupación, documentos según
+permiso, revisores y `reviewBlockReason`; comandos y autoridad de revisión siguen
+los existentes. La página `/clientes/cumplimiento` reutiliza ClientAccountsPanel,
+no duplica decisiones ni perfiles. Detalle → Documentos respeta `seccion` sin
+exigir un borrador de apertura y permite volver a revisión; el borrador opcional
+mantiene la lista blanca de IDs/motivo/clave y nunca autoriza.
+[Contrato y límites](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
+
+## Clientes, socios y preflight de apertura —2026-11-01
+
+`GET /api/accounts/opening-context` conserva permisos, RLS y requisitos canónicos;
+agrega `clientName` de su misma consulta para identificar al titular al retornar.
+No reserva números ni concede apertura. La ficha de cliente y el diálogo general
+consumen el mismo contexto, y los comandos siguen revalidando en transacción.
+`ClientAccountsPanelComponent.section` reutiliza afiliación/cumplimiento sin una
+segunda implementación; sus formularios no se anidan en el de apertura.
+La documentación se completa en el expediente existente, con estado del router
+limitado a IDs/motivo/clave. Se valida su forma y se descarta cualquier autoridad
+supuestamente incluida. Al regresar siempre se reconsulta al backend.
+[Contrato, pruebas y límites](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
+
+## Panel Admin: proyecto independiente —2026-10-31
+
+El frontend, backend y schema propios del panel se mantienen exclusivamente en
+`/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+No editar ni reconstruir Admin en este checkout público. Aquí permanecen el
+API público, workers, Financial Core, historial principal, puente SQL y custodio
+documental. Las utilidades compartidas necesarias se copiaron al proyecto Admin.
+Las pruebas cruzadas se componen en temporales desde ambos checkouts; no hay
+imports runtime ni fuentes enlazadas entre proyectos. [Guía Admin](../../algocredito-admin/README.md).
+
+
 ## Canal jurídico Admin/público
 
 El público incorpora un listener Unix privado en su proceso existente; nunca se monta
@@ -15,6 +58,12 @@ Contratos administrativos nuevos (POST, cookie/CSRF y reauth):
 `{expectedVersion}`; `/review` recibe `{expectedVersion,observations,outcome}` y devuelve
 `{reviewId,result}`. `/decision` conserva contrato y añade `reviewId` para APPROVE.
 Capacidades derivadas de handshake firmado, nunca de un flag. El GET legado sigue503.
+Lectura confinada: Linux fija ancestros con procfs; Darwin usa openat mediante
+el intérprete fijo `/usr/bin/python3 -I -S`, sin shell ni entorno heredado, con
+límite3s/10MiB. El probe de capacidad verifica el adaptador antes de informar
+disponibilidad. Los nombres de archivo siguen resueltos por el custodio desde
+IDs registrados; no se incorporan rutas desde el navegador. La raíz local relativa
+se resuelve como en el almacenamiento público, conservando validación canónica.
 [Contrato, seguridad, actualización y límites](ADMIN_INSTITUTION_EVIDENCE_REVIEW.md).
 
 ## Presentación y Passkeys del Admin
@@ -1063,3 +1112,29 @@ API `/accounts/products/:id/interest-terms`, `/accounts/interest-terms/*`,
 «Intereses» por producto y bandejas en `/cuentas`, sección «Intereses» en la ficha de la cuenta
 (`account-interest.component`, `product-interest-terms.component`).
 [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md).
+
+## Seguimiento público de revisión de ahorro181
+
+El API de habilitación proyecta revisión vigente/historial desde eventos
+informativos RLS de principal181; nunca consulta Admin. El puente entrega esos
+eventos y su auditoría mediante los recibos existentes. El custodio Unix público
+resuelve documentos registrados de declaraciones vigentes con alcance firmado
+por tenant/declaración/version/solicitud/version. Admin valida autoridad, revisión
+humana y evidencia antes de aprobar y ejecutar;180 conserva la concesión real.
+Contrato: [SAVINGS_PLATFORM_ELIGIBILITY](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+## Contrato de identidad en Configuración —2026-11-01
+
+Empresa protege identidad desde identity_declared_at, sin depender de la
+vinculación comercial. Cuentas devuelve institution.taxIdType y resuelve
+institution.entityType desde la operadora fijada/efectiva; los datos del pagador
+permanecen separados en billing. identityProblems/identityIssues siguen siendo
+la autoridad del bloqueo; Angular los presenta dentro del paso activo.
+
+
+### Identidad histórica incompleta
+
+La vista de habilitación puede devolver `OPERATOR_IDENTITY_INCOMPLETE` cuando la
+operadora DIRECT/COMPANY histórica carece de identificación. Es un bloqueo real
+no editable desde el asistente. No significa cambiar al titular de facturación ni
+crear obligatoriamente otra empresa. Ver el [contrato de operadora](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).

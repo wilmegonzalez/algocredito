@@ -90,3 +90,8 @@ SELECT format('GRANT SELECT ON account_type_declarations, account_platform_eligi
 SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'integration_role') FROM pg_proc p
  WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180')
 \gexec
+
+--181: solo el puente entrega la proyección, dentro de intención/recibo existente.
+SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I',oid::regprocedure,:'integration_role') FROM pg_proc
+ WHERE pronamespace='public'::regnamespace AND proname='platform_admin_savings_review_181'
+\gexec

@@ -21,7 +21,7 @@ test('operadora: separación real, estados representados, permisos, navegación 
  page.on('request',r=>{const p=new URL(r.url()).pathname;if(r.method()!=='GET'&&(/^\/api\/accounts\//.test(p)||p==='/api/organization-settings'))businessWrites.push(`${r.method()} ${p}`);});
  await page.goto(`${ready.uiOrigin}/configuracion/empresa`);
  const real=page.getByTestId('financial-operator-summary');await expect(real).toBeVisible();
- await expect(real).toContainText('Opera por cuenta propia');await expect(real).toContainText('no se sustituye desde Configuración');
+ await expect(real).toContainText('Opera por cuenta propia');await expect(real).toContainText('Su identificación jurídica se conserva');
  await expect(page.getByRole('heading',{name:'Titular de la suscripción',exact:true})).toBeVisible();
  await expect(real.locator('input,select,textarea')).toHaveCount(0);
  await real.getByRole('link',{name:'Representación y documentación'}).click();

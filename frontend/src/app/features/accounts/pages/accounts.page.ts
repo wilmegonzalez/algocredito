@@ -1,3 +1,5 @@
+import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
+import { ClientAccountsPanelComponent } from '../components/client-accounts-panel.component';
 import { AccountEnablementComponent } from '../components/account-enablement.component';
 import { AccountOperationsComponent } from '../components/account-operations.component';
 import { CommonModule } from '@angular/common';
@@ -64,7 +66,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -184,12 +186,38 @@ export class AccountsPage implements OnInit {
       type => type.code === product.productType && type.isAvailable && type.authorized));
   }
   get canCreateOpeningClient() { return this.session.hasPermission('clients.create'); }
+  get openingClientName(){const client=this.opening.clients.find(c=>c.id===this.opening.clientId);return this.openingContext?.clientName ?? (client ? `${client.firstName} ${client.lastName}` : 'Cliente seleccionado');}
   get selectedOpeningProduct() { return this.openableProducts.find(p => p.id === this.opening.productId); }
   get eligibleOpeningProducts() {
     return this.openableProducts.filter(p => this.openingContext?.items.some(i => i.productId === p.id && i.eligible));
   }
   get blockedOpeningProducts() { return this.openingContext?.items.filter(i => !i.eligible) ?? []; }
   openingContext: AccountOpeningContext | null = null;
+  private restoredOpening=false;
+  private openingDesiredProductId='';
+  openingCompletion: 'affiliations' | 'compliance' | null = null;
+  private openingCheckVersion=0;
+  get canCompleteDocuments(){return this.session.hasPermission('clients.documents.upload');}
+  get canPrepareCompliance(){return this.session.hasPermission('clients.compliance.edit');}
+  get canCompleteMembership(){return this.session.hasPermission('accounts.manage');}
+  get canCompleteCompliance(){return this.session.hasPermission('clients.compliance.view');}
+  get openingReturnContext(){return accountOpeningNavigation({clientId:this.opening.clientId,productId:this.openingDesiredProductId||this.opening.productId,reason:this.opening.reason,key:this.opening.key});}
+  completeOpeningRequirement(code:string|null,productId=''){
+    this.openingDesiredProductId=productId;
+    if(code==='ACCOUNT_AFFILIATION_REQUIRED' && this.canCompleteMembership)this.openingCompletion='affiliations';
+    if(code==='ACCOUNT_COMPLIANCE_REQUIRED' && this.canCompleteCompliance)this.openingCompletion='compliance';
+  }
+  async openClientRequirement(code:string|null,productId=''){
+    if(this.busy || !this.opening.clientId || !await this.unsaved.confirmDiscard('los datos del requisito sin guardar'))return;
+    await this.router.navigate(['/clientes',this.opening.clientId],{
+      queryParams:{seccion:code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED'?'documents':code==='ACCOUNT_HOLDER_NOT_ELIGIBLE'?'approval':'accounts',continuarApertura:1},
+      state:{accountOpening:{clientId:this.opening.clientId,productId:productId||this.opening.productId,reason:this.opening.reason,key:this.opening.key}}
+    });
+  }
+  async returnFromOpeningCompletion(){
+    if(this.busy || !await this.unsaved.confirmDiscard('los datos del requisito sin guardar'))return;
+    this.openingCompletion=null;this.selectOpeningClient(this.opening.clientId);
+  }
   openingChecking = false;
   creatingOpeningClient = false;
   pendingOpeningClient: { id: string; firstName: string; lastName: string; documentNumber?: string | null; approvalStatus: string } | null = null;
@@ -218,18 +246,20 @@ export class AccountsPage implements OnInit {
   openingProductName(id: string) { return this.products.find(p => p.id === id)?.name ?? 'Producto'; }
   selectOpeningClient(id: string) {
     if (this.pendingOpeningClient?.id !== id) this.pendingOpeningClient = null;
-    const key = this.opening.key;
+    if(this.opening.clientId!==id)this.openingDesiredProductId='';
+    const key = this.opening.key, checkVersion=++this.openingCheckVersion;
     this.opening.clientId = id; this.openingContext = null; this.opening.error = ''; this.openingChecking = true;
     this.api.openingContext(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: context => {
-        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id) return;
+        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id || checkVersion!==this.openingCheckVersion) return;
         this.openingContext = context; this.openingChecking = false;
+        if(this.eligibleOpeningProducts.some(p=>p.id===this.openingDesiredProductId))this.opening.productId=this.openingDesiredProductId;
         if (!this.eligibleOpeningProducts.some(p => p.id === this.opening.productId)) {
           this.opening.productId = this.eligibleOpeningProducts.length === 1 ? this.eligibleOpeningProducts[0]!.id : '';
         }
         this.openingProductChanged(); this.cdr.markForCheck();
       }, error: e => {
-        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id) return;
+        if (!this.opening.open || this.opening.key !== key || this.opening.clientId !== id || checkVersion!==this.openingCheckVersion) return;
         this.openingChecking = false; this.opening.error = apiErrorMessage(e, 'No pudimos validar los requisitos.'); this.cdr.markForCheck();
       }
     });
@@ -325,6 +355,11 @@ export class AccountsPage implements OnInit {
           this.loadPendingTransfers();
           this.loadPendingInterest();
           this.loadAlertCount();
+          const draft=accountOpeningNavigation(globalThis.history?.state?.accountOpening);
+          if(draft && !this.restoredOpening){
+            this.restoredOpening=true;this.startOpening();
+            if(this.opening.open){Object.assign(this.opening,draft);this.selectOpeningClient(draft.clientId);}
+          }
         },
         error: e => this.error = apiErrorMessage(e, 'No pudimos consultar Cuentas de Clientes.')
       });
@@ -472,12 +507,12 @@ export class AccountsPage implements OnInit {
   }
   startOpening() {
     if (!this.canOpen || !this.commercialAvailable || this.availability?.capacity?.canRequest === false) return;
-    this.openingContext = null; this.pendingOpeningClient = null; this.creatingOpeningClient = false;
+    this.openingContext = null; this.openingCompletion=null;this.openingDesiredProductId=''; this.pendingOpeningClient = null; this.creatingOpeningClient = false;
     this.openingInterest = null; this.openingInterestError = '';
     this.opening = { ...this.emptyOpening(), open: true, key: newIdempotencyKey(),
       productId: this.openableProducts.length === 1 ? this.openableProducts[0]!.id : '' };
   }
-  closeOpening() { if (!this.busy) this.opening = this.emptyOpening(); }
+  async closeOpening() { if (!this.busy && await this.unsaved.confirmDiscard('los datos sin guardar')) {this.openingCompletion=null;this.opening = this.emptyOpening();} }
   searchClients() {
     const search = this.opening.clientSearch.trim();
     if (search.length < 2 || this.busy) return;

@@ -100,6 +100,32 @@ test('la guarda de política conserva nombre, tabla variable y bloque de ejecuci
   assert.equal(catalogGuardsPolicy(`/* ${sql} */ CREATE POLICY tenant_isolation ON closings USING (true)`, 'tenant_isolation'), false);
 });
 
+/** Idempotency also holds when the entire migration is one guarded transaction. */
+function atomicLedgerGuard(source:string,version:number):boolean {
+ const sql=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'').replace(/^\\set[^\n]*/gm,'').trim();
+ const outer=/^BEGIN;\s*DO\s+\$(\w+)\$([\s\S]*)\$\1\$;\s*COMMIT;$/i.exec(sql);
+ if(!outer)return false;
+ const body=outer[2]!.trim();
+ const start=new RegExp('^(?:DECLARE\\s+(?:definition text;\\s*needle text:=\\x27[^\\x27]*\\x27;\\s*|(?:[A-Za-z_][\\w]* text;\\s*)+)?)?BEGIN\\s+IF EXISTS\\(SELECT 1 FROM schema_migrations WHERE version='+version+'\\) THEN RETURN;\\s*END IF;', 'i');
+ const end=new RegExp('INSERT INTO schema_migrations\\(version,name\\) VALUES\\('+version+',\\x27[^\\x27]+\\x27\\);\\s*END(?:\\s+\\w+)?;?$', 'i');
+ return start.test(body)&&end.test(body);
+}
+/** The guarded DDL may be followed by independently repeatable functions/triggers.
+ * Never exempt that tail: it goes through the original object/constraint checks. */
+function unguardedSource(source:string,version:number):string{
+ const clean=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'').replace(/^\\set[^\n]*/gm,'').trim();
+ const parts=/^BEGIN;\s*(DO\s+\$(\w+)\$[\s\S]*?\$\2\$;)([\s\S]*)COMMIT;$/i.exec(clean);
+ return parts&&atomicLedgerGuard(`BEGIN;${parts[1]}COMMIT;`,version)?parts[3]!:source;
+}
+test('atomic repeatability requires full transaction, exact version, first guard and last ledger',()=>{
+ const valid="BEGIN;DO $upgrade$ BEGIN IF EXISTS(SELECT 1 FROM schema_migrations WHERE version=999) THEN RETURN;END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version,name) VALUES(999,'example');END $upgrade$;COMMIT;";
+ assert.equal(atomicLedgerGuard(valid,999),true);
+ for(const wrong of [valid.replace('version=999','version=998'),valid.replace('BEGIN;DO','DO'),valid+' DELETE FROM users;',valid.replace('BEGIN IF EXISTS','BEGIN CREATE TABLE other(id int);IF EXISTS'),valid.replace('THEN RETURN','THEN NULL'),valid.replace("VALUES(999,'example')","VALUES(998,'example')")])assert.equal(atomicLedgerGuard(wrong,999),false);
+});
+test('la cola de un bloque protegido conserva la validación de DDL no guardado',()=>{
+ const block="BEGIN;DO $upgrade$ DECLARE t text; original text; BEGIN IF EXISTS(SELECT 1 FROM schema_migrations WHERE version=999) THEN RETURN; END IF;CREATE TABLE guarded(id int);INSERT INTO schema_migrations(version,name) VALUES(999,'test');END $upgrade$;CREATE TABLE unguarded(id int);COMMIT;";
+ assert.equal(unguardedSource(block,999),'CREATE TABLE unguarded(id int);');assert.equal(unguardedSource(block,998),block);assert.equal(unguardedSource(block.replace('THEN RETURN','THEN NULL'),999),block.replace('THEN RETURN','THEN NULL'));
+});
 test('ninguna migración crea objetos sin poder repetirse', () => {
   /*
    * `CREATE TABLE`, `CREATE INDEX` y `CREATE POLICY` fallan si el objeto ya
@@ -113,7 +139,8 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
     if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
     const source = readFileSync(`${databaseRoot}${file}`, 'utf8');
-    const sql = statements(source);
+    if(atomicLedgerGuard(source,version))continue;
+    const sql = statements(unguardedSource(source,version));
     // `CONCURRENTLY` puede aparecer entre el tipo de objeto y la guarda, en
     // el CREATE y en el DROP. Sin contemplarlo, el patrón tomaba esa palabra
     // por el nombre del índice y daba por infractora una migración correcta.
@@ -183,7 +210,8 @@ test('las migraciones nuevas pueden reejecutarse añadiendo restricciones', () =
     const version = Number(file.match(/^algocredito_upgrade_(\d+)/)![1]);
     if (version < REPEATABLE_GUARD_FROM || publishedUnrepeatable(file)) continue;
     const source = readFileSync(`${databaseRoot}${file}`, 'utf8');
-    const sql = statements(source);
+    if(atomicLedgerGuard(source,version))continue;
+    const sql = statements(unguardedSource(source,version));
     for (const match of sql.matchAll(/\bADD\s+CONSTRAINT\s+([A-Za-z_][\w]*)/gi)) {
       const guarded = new RegExp(
         `DROP\\s+CONSTRAINT\\s+IF\\s+EXISTS\\s+${match[1]}\\b`, 'i'
@@ -229,6 +257,8 @@ test('cada migración registra su propia versión sin romper si ya está', () =>
     if (version < REPEATABLE_GUARD_FROM) continue;
     const sql = readFileSync(`${databaseRoot}${file}`, 'utf8');
     if (!/INSERT\s+INTO\s+schema_migrations/i.test(sql)) continue;
+    if(atomicLedgerGuard(sql,version))continue;
+    if(unguardedSource(sql,version)!==sql && !/INSERT\s+INTO\s+schema_migrations/i.test(unguardedSource(sql,version)))continue;
     if (!/ON\s+CONFLICT\s*\(\s*version\s*\)\s*DO/i.test(sql)) {
       offenders.push(`${file}: INSERT en schema_migrations sin ON CONFLICT`);
     }

@@ -1,3 +1,4 @@
+import { complianceReviewQueue } from '../accounts/accounts.controller.js';
 import { Router } from 'express';
 import {
   allowAnyPermission,
@@ -17,6 +18,8 @@ customersRouter.get(
   allowAnyPermission('clients.create', 'clients.edit'),
   controller.getClientDocumentAvailability
 );
+// Keep this static collection route before the UUID detail route regardless of router mount order.
+customersRouter.get('/clients/compliance-reviews', allowPermission('clients.compliance.view'), complianceReviewQueue);
 customersRouter.get('/clients/:id', allowPermission('clients.view'), controller.getClientById);
 customersRouter.post('/clients', allowPermission('clients.create'), controller.postClients);
 customersRouter.patch('/clients/:id', allowPermission('clients.edit'), controller.patchClientsById);

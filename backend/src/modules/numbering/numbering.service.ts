@@ -25,6 +25,11 @@ function authorize(req: Request) {
   if (!hasPermission(auth, 'organization.manage')) invalid('No tienes permiso para administrar las numeraciones.', 403, 'PERMISSION_DENIED');
   return auth;
 }
+async function memberBranch(client: import('pg').PoolClient, tenant: string, module: NumberingModule) {
+  if(module !== 'MEMBERS')return undefined;
+  const branch=await client.query<{code:string}>(`SELECT code FROM branches WHERE tenant_id=$1 AND status='ACTIVE' ORDER BY is_main DESC,code LIMIT 1`,[tenant]);
+  return branch.rows[0]?.code;
+}
 async function today(client: import('pg').PoolClient, tenant: string) {
   const org = await client.query<{ timezone: string }>('SELECT timezone FROM organizations WHERE id=$1', [tenant]);
   if (!org.rows[0]) invalid('Empresa no encontrada.', 404);
@@ -38,7 +43,7 @@ export async function list(req: Request) {
     for (const module of Object.keys(modules) as NumberingModule[]) {
       const format = await configuration(client, auth.tenantId, module);
       let nextNumber = '', nextSequence = '', warning: string | undefined;
-      try { const next = await nextCandidate(client, auth.tenantId, module, date, format); nextNumber = next.number; nextSequence = next.seq.toString(); }
+      try { const next = await nextCandidate(client, auth.tenantId, module, date, format, false, await memberBranch(client,auth.tenantId,module)); nextNumber = next.number; nextSequence = next.seq.toString(); }
       catch (error) {
         if (!(error as { code?: string }).code?.startsWith('NUMBERING_')) throw error;
         warning = (error as Error).message;
@@ -56,7 +61,7 @@ export async function preview(req: Request) {
   return repository.withTenant(auth.tenantId, async client => {
     const date = await today(client, auth.tenantId);
     const before = await configuration(client, auth.tenantId, command.module);
-    const next = await nextCandidate(client, auth.tenantId, command.module, date, proposed(before,command,date), command.nextSequence !== undefined);
+    const next = await nextCandidate(client, auth.tenantId, command.module, date, proposed(before,command,date), command.nextSequence !== undefined, await memberBranch(client,auth.tenantId,command.module));
     return { nextNumber: next.number, nextSequence: next.seq.toString(), nextPeriod: next.bucket, date };
   });
 }
@@ -74,7 +79,7 @@ export async function update(req: Request) {
       && before.sequence_period === desired.sequence_period;
     if (sameFormat && (command.nextSequence === undefined || duplicateSeed)) return { revision: before.revision };
     if (before.revision !== command.revision) invalid('La configuración cambió. Actualiza la página antes de guardar.', 409, 'NUMBERING_REVISION_CONFLICT');
-    await nextCandidate(client, auth.tenantId, command.module, date, desired, command.nextSequence !== undefined);
+    await nextCandidate(client, auth.tenantId, command.module, date, desired, command.nextSequence !== undefined, await memberBranch(client,auth.tenantId,command.module));
     if (command.nextSequence !== undefined) desired.sequence_generation = randomUUID();
     const revision = before.revision + 1;
     await client.query(`INSERT INTO commercial_numbering_formats(tenant_id,module,template,reset,revision,updated_by,sequence_start,sequence_period,sequence_generation)

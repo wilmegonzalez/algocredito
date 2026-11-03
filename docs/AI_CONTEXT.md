@@ -1,5 +1,16 @@
 # Contexto rápido de IA — AlgoCrédito
 
+## Panel Admin: proyecto independiente —2026-10-31
+
+El frontend, backend y schema propios del panel se mantienen exclusivamente en
+`/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+No editar ni reconstruir Admin en este checkout público. Aquí permanecen el
+API público, workers, Financial Core, historial principal, puente SQL y custodio
+documental. Las utilidades compartidas necesarias se copiaron al proyecto Admin.
+Las pruebas cruzadas se componen en temporales desde ambos checkouts; no hay
+imports runtime ni fuentes enlazadas entre proyectos. [Guía Admin](../../algocredito-admin/README.md).
+
+
 **FINANCIAL CORE PROTECTED** protege semántica financiera certificada, no
 archivos enteros por ruta. Antes de un cambio con posible impacto, consulta la
 [política](FINANCIAL_CORE_PROTECTED_BASELINE.md) y el

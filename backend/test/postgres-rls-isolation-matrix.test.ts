@@ -320,6 +320,9 @@ test('PostgreSQL: la empresa A no ve, cambia ni borra nada de la B por ninguna v
     try {
       await client.query('SET LOCAL enable_seqscan = off');
       await client.query('SET LOCAL enable_bitmapscan = off');
+      // También excluir el índice por estado seguido de Sort: aquí se prueba
+      // la capacidad del índice ordenado, no la elección por costes del planner.
+      await client.query('SET LOCAL enable_sort = off');
       const scoped = (await client.query(`EXPLAIN (COSTS OFF) SELECT id FROM loans WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 25`, [a.tenantId])).rows.map((r: any) => r['QUERY PLAN']).join('\n');
       assert.match(scoped, /Index (Only )?Scan using idx_loans_tenant_created_080 on loans/);
       assert.match(scoped, /Index Cond: \(tenant_id = /);

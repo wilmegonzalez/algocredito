@@ -10,6 +10,32 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
+## Excepción autorizada de Superadmin ahorro —2026-11-01
+
+Petición expresa del propietario para completar por sí mismo el flujo de ahorro.
+Nueva184 permite actor solicitante/aprobador/ejecutor coincidente solo si el puente
+lo autentica como SUPERADMIN; la decisión queda marcada. No se editan180 ni SQL
+previos ni dinero, reglas económicas, RLS, saldos, asientos o snapshots históricos.
+Admin004 y servicios conservan revisión humana, MFA, reautenticación, vigencia de
+roles, auditoría, recibos y versiones. Otros actores siguen independientes.
+PG1438 PASS/0 FAIL/0 SKIP (P0 y Financial E2E incluidos), Admin64/64. Conserva
+READY/PROTECTED local en el alcance económico probado; sin certificación de
+producción ni autorización implícita para aplicar a bases persistentes.
+
+## Compleción autorizada de identidad histórica —2026-11-01
+
+Defecto concreto: operadora histórica DIRECT/COMPANY sin identificación impide
+preparar declaración de ahorro aunque la organización ya la tenga declarada.
+Autorización expresa del propietario para resolverlo; confirmó que todo el historial
+es sintético. Nuevas182/183 añaden recibo/revisión de la misma empresa; no se
+sustituyen identificaciones registradas ni acreedores/snapshots históricos. Sin
+fórmulas, cálculos, asientos, importes ni política de suspensión modificados.
+PostgreSQL completo1438 PASS/0 FAIL/0 SKIP, P0-1…P0-4 y Financial E2E incluidos;
+E2E Chromium/WebKit2/2, y66 raíces financieras locales idénticas tras mantenimiento.
+La preparación de la prueba de índice RLS excluye Sort dentro de una transacción
+revertida; no cambia aserciones ni producto. FINANCIAL CORE READY/PROTECTED en
+este alcance local; no certifica producción ni regularización jurídica real.
+
 ## Extensión autorizada — elegibilidad de ahorro (180, 2026-10-31)
 
 Autorización expresa del propietario para que la captación exija una decisión de AlgoCrédito

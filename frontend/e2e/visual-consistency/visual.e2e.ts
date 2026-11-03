@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import {openDeclarationEditor} from '../accounts-configuration/enablement-editor';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { openSidebarLink } from '../navigation';
 import { resolve } from 'node:path';
@@ -84,7 +85,7 @@ test('auditoría visual: rutas, acciones, temas, formularios y teclado', async (
     expect(await action.evaluate(e => getComputedStyle(e).outlineStyle)).not.toBe('none');
     expect(await action.evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(34);
   }
-  await page.getByTestId('enablement-edit').click();
+  await openDeclarationEditor(page.getByTestId('account-enablement'));
   const form = page.getByTestId('enablement-form');
   await expect(form).toBeVisible();
   await expect(form.getByRole('button', {name:'Continuar',exact:true})).toBeDisabled();

@@ -1,3 +1,4 @@
+import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
@@ -137,7 +138,16 @@ export class ClientDetailPage implements OnInit {
   transferReason = '';
   transferringBranch = false;
 
-  ngOnInit(): void { this.load(); }
+  readonly complianceReturn=typeof globalThis.history?.state?.complianceReturn==='string' && /^[0-9a-f-]{36}$/i.test(globalThis.history.state.complianceReturn)?globalThis.history.state.complianceReturn:null;
+  readonly openingReturn=accountOpeningNavigation(globalThis.history?.state?.accountOpening);
+  get canReturnToOpening(){return this.openingReturn?.clientId===this.clientId;}
+  ngOnInit(): void {
+    const section=this.route.snapshot.queryParamMap?.get('seccion');
+    if(section==='documents' && this.canViewDocuments)this.tab='documents';
+    if(section==='accounts' && this.canViewAccounts)this.tab='accounts';
+    if(this.canReturnToOpening && section==='approval')this.tab='approval';
+    this.load();
+  }
   get clientId(): string { return this.route.snapshot.paramMap.get('id') ?? ''; }
 
   /**

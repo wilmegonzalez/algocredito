@@ -151,7 +151,7 @@ export class CompanySettingsPage implements OnInit {
 
   /** Identidad declarada al registrarse: tipo de cliente y documento fijos entre sí. */
   get identityDeclared(): boolean { return Boolean(this.settings?.identityDeclaredAt); }
-  get identityLocked(): boolean { return Boolean(this.settings?.identityLocked); }
+  get identityLocked(): boolean { return Boolean(this.settings?.identityLocked || this.identityDeclared); }
   /** Regreso dentro de AlgoCrédito a la pantalla que envió aquí (solo destinos conocidos). */
   get returnUrl(): string | null {
     const target = this.route.snapshot.queryParamMap.get('returnTo');

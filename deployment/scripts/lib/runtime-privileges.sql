@@ -516,3 +516,21 @@ SELECT 'REVOKE ALL ON FUNCTION savings_platform_eligibility_schema_contract_180(
 SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
  WHERE pronamespace='public'::regnamespace AND proname IN ('platform_admin_savings_eligibility_decision_180','platform_admin_savings_overview_180','platform_admin_savings_queue_180','savings_platform_eligibility_schema_contract_180')
 \gexec
+
+--181: el SaaS solo lee su proyección informativa; no puede falsificar revisiones.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON account_savings_review_events FROM %I', :'app_role')
+ WHERE to_regclass('public.account_savings_review_events') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
+ WHERE pronamespace='public'::regnamespace AND proname='platform_admin_savings_review_181'
+\gexec
+
+--182: maintenance receipt is never writable by an application runtime.
+SELECT format('REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON tenant_operator_identity_completions FROM %I', :'app_role')
+ WHERE to_regclass('public.tenant_operator_identity_completions') IS NOT NULL
+\gexec
+
+-- Reafirmar también la firma concreta en restores sin ACL y en el contrato estático.
+SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_review_181(uuid,uuid,uuid,integer,text,text) FROM PUBLIC'
+ WHERE to_regprocedure('platform_admin_savings_review_181(uuid,uuid,uuid,integer,text,text)') IS NOT NULL
+\gexec

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { hasPermission } from '../../core/security/auth.middleware.js';
 import type { Request } from 'express';
 import { repository } from '../../core/database/repository.js';
 import { authOf } from '../../shared/http/request-helpers.js';
@@ -33,7 +35,7 @@ function stateOf(row: { decision: string | null; nextReviewOn: string } | undefi
 export async function complianceProfile(req: Request) {
   const auth = authOf(req);
   return repository.withTenant(auth.tenantId, async client => {
-    const owner = await client.query<{ id: string; timezone: string }>(`SELECT c.id, o.timezone FROM clients c
+    const owner = await client.query<{ id: string; timezone: string; occupation: string | null; branchId: string; clientName:string }>(`SELECT c.id, o.timezone,c.occupation,concat_ws(' ',c.first_name,c.last_name) AS "clientName",COALESCE(c.servicing_branch_id,c.origin_branch_id) AS "branchId" FROM clients c
         JOIN organizations o ON o.id=c.tenant_id WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, String(req.params.clientId)]);
     if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     const today = dateInTimeZone(new Date(), owner.rows[0].timezone);
@@ -44,12 +46,28 @@ export async function complianceProfile(req: Request) {
         LEFT JOIN users reviewer ON reviewer.id=r.reviewed_by
        WHERE p.tenant_id=$1 AND p.client_id=$2 ORDER BY p.version DESC`, [auth.tenantId, owner.rows[0].id]);
     const latest = history.rows[0];
+    const documents=hasPermission(auth,'clients.documents.view') ? await client.query(`SELECT id,document_type AS "documentType",side,version,expires_on::text AS "expiresOn"
+      FROM client_identity_documents WHERE tenant_id=$1 AND client_id=$2 AND is_active
+      ORDER BY created_at DESC`,[auth.tenantId,owner.rows[0].id]) : {rows:[]};
+    const reviewers=await client.query<{id:string;name:string;declarationCurrent:boolean}>(`SELECT u.id,u.name,
+      user_conflict_declaration_current_161(m.tenant_id,m.user_id) AS "declarationCurrent"
+      FROM memberships m JOIN users u ON u.id=m.user_id
+      WHERE m.tenant_id=$1 AND m.is_active AND u.is_active AND ($2::uuid IS NULL OR m.user_id<>$2)
+      AND (ARRAY['*','clients.compliance.review']::text[] && membership_effective_permissions_058(m.tenant_id,m.id))
+      AND (m.role='OWNER' OR ARRAY['*','branches.view-all']::text[] && membership_effective_permissions_058(m.tenant_id,m.id)
+        OR EXISTS(SELECT 1 FROM user_branch_assignments a WHERE a.tenant_id=m.tenant_id AND a.user_id=m.user_id AND a.branch_id=$4 AND a.revoked_at IS NULL))
+      AND NOT user_client_conflicted_161(m.tenant_id,m.user_id,$3) ORDER BY u.name,u.id LIMIT 50`,
+      [auth.tenantId,latest?.preparedBy??null,owner.rows[0].id,owner.rows[0].branchId]);
+    const ownReview=(await client.query<{conflicted:boolean;declarationCurrent:boolean}>(`SELECT user_client_conflicted_161($1,$2,$3) AS conflicted,user_conflict_declaration_current_161($1,$2) AS "declarationCurrent"`,[auth.tenantId,auth.userId,owner.rows[0].id])).rows[0]!;
+    const reviewBlockReason=!hasPermission(auth,'clients.compliance.review') ? 'PERMISSION' : latest?.preparedBy===auth.userId ? 'PREPARER'
+      : ownReview.conflicted ? 'CONFLICT_OR_BRANCH' : !ownReview.declarationCurrent ? 'DECLARATION' : null;
     return {
-      clientId: owner.rows[0].id,
+      clientId: owner.rows[0].id,clientName:owner.rows[0].clientName,
+      defaults:{economicActivity:owner.rows[0].occupation??''},documents:documents.rows,reviewers:reviewers.rows,reviewBlockReason,
       state: stateOf(latest, today),
       current: latest ?? null,
       history: history.rows,
-      canReviewLatest: Boolean(latest && !latest.decision && latest.preparedBy !== auth.userId)
+      canReviewLatest: Boolean(latest && !latest.decision && !reviewBlockReason)
     };
   });
 }
@@ -118,4 +136,21 @@ export async function reviewComplianceProfile(req: Request) {
       { clientId, version: row.version, decision: data.decision });
   });
   return complianceProfile(req);
+}
+
+const queueQuery=z.object({search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(20)}).strict();
+export async function complianceReviewQueue(req:Request){
+ const auth=authOf(req),query=queueQuery.parse(req.query);
+ return repository.withTenant(auth.tenantId,async client=>{
+   const predicate=`p.tenant_id=$1 AND NOT c.is_anonymized AND NOT EXISTS(SELECT 1 FROM client_compliance_reviews r WHERE r.tenant_id=p.tenant_id AND r.profile_id=p.id)
+    AND NOT EXISTS(SELECT 1 FROM client_compliance_profiles n WHERE n.tenant_id=p.tenant_id AND n.client_id=p.client_id AND n.version>p.version)
+    AND ($2='' OR concat_ws(' ',c.first_name,c.last_name) ILIKE '%'||$2||'%')`;
+   const count=await client.query<{total:number}>(`SELECT count(*)::int AS total FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id WHERE ${predicate}`,[auth.tenantId,query.search]);
+   const rows=await client.query(`SELECT p.id,p.client_id AS "clientId",concat_ws(' ',c.first_name,c.last_name) AS "clientName",p.version,p.prepared_at AS "preparedAt",
+     u.name AS "preparedByName",p.risk_rating AS "riskRating",p.prepared_by=$3 AS "preparedByMe"
+     FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id
+     JOIN users u ON u.id=p.prepared_by WHERE ${predicate} ORDER BY p.prepared_at,p.id LIMIT $4 OFFSET $5`,
+     [auth.tenantId,query.search,auth.userId,query.pageSize,(query.page-1)*query.pageSize]);
+   return {items:rows.rows,total:count.rows[0]!.total,page:query.page,pageSize:query.pageSize};
+ },{readOnlySnapshot:true});
 }

@@ -1,0 +1,17 @@
+{
+  "target": 184,
+  "directExecutedPrefixes": [
+    183
+  ],
+  "status": "PASS",
+  "testCommand": "HISTORY_PREFIX_SOURCES=183 APP_TEST_DATABASE_DIR=<isolated184candidate> bash algocredito-admin/deployment/tests/admin-history-prefix-upgrades.test.sh",
+  "checks": [
+    "real history from001",
+    "official maintenance migration",
+    "historical user unchanged",
+    "checksums",
+    "verify",
+    "repetition"
+  ],
+  "earlierPrefixes": "composed through executed183 step; see archived183 policy"
+}

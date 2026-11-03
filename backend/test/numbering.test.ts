@@ -40,3 +40,12 @@ test('contratos admiten formato propio y respetan los 50 caracteres del campo ex
   validateFormat({template,reset:'NONE'},spec.maxLength);
   assert.throws(()=>validateFormat({template:'X'+template,reset:'NONE'},spec.maxLength));
 });
+
+test('socios: sucursal es formato visible, no un período ni otra secuencia',()=>{
+ const format={template:'SOC-{YYYY}-{BRANCH}-{SEQ:6}',reset:'NONE' as const};
+ validateFormat(format,60,'MEMBERS');assert.equal(render(format.template,'2026-11-02',2n,'NORTE'),'SOC-2026-NORTE-000002');
+ assert.equal(period(format.reset,'2026-11-02'),'ALL');
+ const pattern=new RegExp(sequencePattern(format.template,'2026-11-02'));assert.equal(pattern.exec('SOC-2026-NORTE-000002')?.[1],'000002');assert.equal(pattern.exec('SOC-2026-SUR-000003')?.[1],'000003');
+ assert.throws(()=>validateFormat(format,60,'ACCOUNT_SAVINGS'));assert.throws(()=>validateFormat({template:'SOC-{SEQ:6}',reset:'YEARLY'},60,'MEMBERS'));
+ assert.throws(()=>validateFormat({...format,template:'SOC-'+ 'X'.repeat(20)+'{BRANCH}-{SEQ:6}'},60,'MEMBERS'));
+});

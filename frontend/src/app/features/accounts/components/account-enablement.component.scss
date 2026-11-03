@@ -88,3 +88,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   .form-header { align-items: flex-start; }
   .form-header > div { flex-basis: 100%; }
 }
+
+.savings-review-notice { display: grid; gap: .5rem; align-items: start; overflow-wrap: anywhere; }
+.savings-review-notice p { margin: 0; }
+.savings-review-notice small { white-space: nowrap; }
+
+/* Estado de la solicitud: una sola tarjeta, lo importante primero y el detalle desplegable. */
+.status-card { display: grid; gap: .75rem; }
+.status-card p { margin: 0; }
+.status-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.status-head h3 { margin: 0; }
+.status-head .state { padding: .2rem .65rem; border-radius: 999px; background: var(--bg-neutral-subtle); font-weight: 600; }
+.status-head .state.positive { background: var(--bg-accent-subtle, var(--bg-neutral-subtle)); }
+.status-head .state.pending { color: var(--text-neutral-strong); }
+.status-head .state.attention { color: var(--text-warning-strong, var(--text-neutral-strong)); }
+.status-lead { font-size: 1rem; line-height: 1.5; color: var(--text-neutral-strong); }
+.review-note { display: grid; gap: .25rem; margin: 0; padding: .75rem 1rem; border-inline-start: 3px solid var(--border-warning, var(--border-accent-muted)); background: var(--bg-neutral-subtle); border-radius: var(--ui-radius-control, 10px); font-size: .875rem; }
+.status-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; margin: 0; }
+.readonly-request { border-top: 1px solid var(--border-neutral-subtle); padding-top: 1rem; }
+.readonly-request h4 { margin: 0; }
+.readonly-request h5 { margin: .5rem 0; font-size: .875rem; }
+.secondary-details { border-top: 1px solid var(--border-neutral-subtle); padding-top: .75rem; }
+.secondary-details p { margin: .5rem 0; font-size: .875rem; }
+@media (max-width: 640px) { .status-facts { grid-template-columns: 1fr; } }

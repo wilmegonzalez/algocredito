@@ -89,3 +89,5 @@
 .settings-link a:not(.button) { color: var(--text-accent-strong, var(--text-neutral-strong)); font-weight: 600; }
 
 @media (max-width: 720px) { .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; } .settings-tabs button { min-width: 0; overflow-wrap: anywhere; } }
+
+.opening-modal form[hidden] { display: none; }

@@ -18,20 +18,26 @@ const KEY = new RegExp(`^(${UUID})/[0-9a-f]{2}/${UUID}\\.(pdf|jpg|png)$`);
 const LIMIT = 10 * 1024 * 1024;
 
 /**
- * Linux descriptor-relative traversal via procfs: each ancestor stays pinned.
+ * Both adapters pin every directory: Linux via procfs, Darwin via openat.
  * lstat + readFile(path) is NOT equivalent (ancestor rename/symlink race).
- * Unsupported platforms fail closed; do not add a path-based fallback.
+ * Unsupported systems and unavailable adapters fail closed, without a path fallback.
  */
 export async function readConfinedEvidence(root: string, file: EvidenceFile): Promise<Buffer> {
   const handles: FileHandle[] = [];
   try {
     const matched = KEY.exec(file.storageKey);
-    if (process.platform !== 'linux' || !root.startsWith('/') || root === '/'
+    if (!['linux','darwin'].includes(process.platform) || !root.startsWith('/') || root === '/'
       || root.split('/').some(part => part === '.' || part === '..')
       || !matched || matched[1] !== file.tenantId || !/^[a-f0-9]{64}$/.test(file.sha256)
       || !Number.isSafeInteger(file.byteSize) || file.byteSize < 1 || file.byteSize > LIMIT) throw new EvidenceReadError();
     const expectedMime = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' }[matched[2]!];
     if (file.mimeType !== expectedMime) throw new EvidenceReadError();
+    let bytes:Buffer;
+    if(process.platform==='darwin'){
+      const {darwinDescriptorRead}=await import('./darwin-reader.js');
+      bytes=await darwinDescriptorRead({root,storageKey:file.storageKey,byteSize:file.byteSize,sha256:file.sha256});
+      if(bytes.length!==file.byteSize)throw new EvidenceReadError();
+    }else{
     let directory = await open('/', constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     handles.push(directory);
     const rootParts = root.split('/').filter(Boolean);
@@ -61,7 +67,8 @@ export async function readConfinedEvidence(root: string, file: EvidenceFile): Pr
     const after = await handle.stat({ bigint: true });
     if (length !== file.byteSize || before.size !== after.size || before.mtimeNs !== after.mtimeNs
       || before.ctimeNs !== after.ctimeNs || after.nlink !== 1n) throw new EvidenceReadError();
-    const bytes = buffer.subarray(0, length);
+    bytes = buffer.subarray(0, length);
+    }
     if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new EvidenceReadError();
     const pdf = bytes.subarray(0, 5).toString('ascii') === '%PDF-';
     const png = bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
@@ -75,4 +82,14 @@ export async function readConfinedEvidence(root: string, file: EvidenceFile): Pr
   } finally {
     for (const handle of handles.reverse()) await handle.close().catch(() => undefined);
   }
+}
+
+/** Capability must test the adapter, not infer availability from a hostname or UI. */
+export async function assertConfinedReaderAvailable():Promise<void>{
+  if(process.platform==='linux')return;
+  if(process.platform==='darwin'){
+    const {darwinDescriptorRead}=await import('./darwin-reader.js');
+    if((await darwinDescriptorRead()).toString()==='openat\n')return;
+  }
+  throw new EvidenceReadError();
 }

@@ -108,7 +108,8 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 136);
+  assert.equal(declared.length, 137);
+  assert.deepEqual(declared.filter(([,path])=>path==='/clients/compliance-reviews'),[['get','/clients/compliance-reviews']]);
   //3D añade cuatro rutas administrativas/documentales,176 tres de representación y177 una de nombre documentado. Ninguna es una operación monetaria nueva.
   assert.deepEqual(declared.filter(([,path])=>/enablement/.test(path)).map(([method,path])=>`${method} ${path}`).sort(),[
     'get /accounts/enablement', 'get /accounts/enablement-documents/:documentId/content',
@@ -312,7 +313,7 @@ test('cuentas HTTP: sin permisos cada ruta responde 403 PERMISSION_DENIED', asyn
   app.use('/api', accountsRouter);
   const id = randomUUID();
   const routes: Array<[string, string]> = [
-    ['GET', '/accounts/opening-context?clientId=' + id], ['GET', '/accounts/availability'], ['GET', '/accounts/terminology'], ['PUT', '/accounts/terminology'],
+    ['GET','/clients/compliance-reviews'], ['GET', '/accounts/opening-context?clientId=' + id], ['GET', '/accounts/availability'], ['GET', '/accounts/terminology'], ['PUT', '/accounts/terminology'],
     ['GET', '/accounts/products'], ['GET', `/accounts/products/${id}`], ['POST', '/accounts/products'],
     ['POST', `/accounts/products/${id}/versions`], ['POST', `/accounts/products/${id}/status`],
     ['GET', '/accounts'], ['POST', '/accounts'], ['GET', `/accounts/${id}`],

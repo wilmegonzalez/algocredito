@@ -96,6 +96,8 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   }
   if (pgError.code === '23505') {
     const conflicts: Record<string, { code: string; message: string; }> = {
+      party_affiliations_tenant_id_member_reference_key: {code:'MEMBER_REFERENCE_USED',message:'Ese número de socio ya está en el historial. Utiliza la numeración automática o una referencia disponible.'},
+      affiliation_registration_key_185: {code:'MEMBER_REGISTRATION_KEY_REUSED',message:'Esta solicitud ya se utilizó. Actualiza el expediente antes de continuar.'},
       users_normalized_email_key: {
         code: 'EMAIL_ALREADY_REGISTERED',
         message: 'Este correo electrónico ya está registrado.'

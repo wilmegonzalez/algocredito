@@ -7,7 +7,7 @@
     <div class="modal-header">
       <div>
         <h2 id="client-title">{{ editingClient ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
-        <p>{{ editingClient ? 'Actualiza la información y el estado del cliente.' : 'Registra la información esencial. Podrás actualizarla luego.' }}</p>
+        <p>{{ editingClient ? 'Actualiza la información y el estado del cliente.' : 'Un solo expediente para préstamos, cuentas o ambos. La afiliación como socio y la apertura se tramitan por separado.' }}</p>
       </div>
       <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
         <lucide-icon [img]="icons.X" [size]="18" />

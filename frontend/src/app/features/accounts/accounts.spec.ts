@@ -2,7 +2,7 @@ import {enablementFixture} from './account-enablement.testing';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ConfirmationService } from '../../core/confirmation.service';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
@@ -121,6 +121,17 @@ describe('Cuentas de Clientes', () => {
     expect(dialog.textContent).toContain('1. Identificar al cliente');
     expect(dialog.textContent).toContain('Otra persona autorizada');
     expect(dialog.querySelector('[data-testid="opening-new-client"]')).toBeNull();
+  });
+
+  it('la apertura permite completar socio sin perder cliente, motivo o idempotencia',()=>{
+    api.affiliations.and.returnValue(of({items:[]}));
+    api.openingContext.and.returnValue(of({clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:false,code:'ACCOUNT_AFFILIATION_REQUIRED',message:'Socio vigente requerido'}],capacity:{used:0,limit:5,remaining:5,canRequest:true}}));
+    const f=TestBed.createComponent(AccountsPage);f.detectChanges();const page=f.componentInstance;
+    page.startOpening();page.selectOpeningClient('c-1');page.opening.reason='Observación conservada';const key=page.opening.key;
+    page.completeOpeningRequirement('ACCOUNT_AFFILIATION_REQUIRED');f.detectChanges();
+    expect(page.openingCompletion).toBe('affiliations');expect(page.opening.clientId).toBe('c-1');expect(page.opening.key).toBe(key);expect(page.opening.reason).toBe('Observación conservada');
+    expect(f.nativeElement.querySelector('[data-testid="opening-completion"]')).not.toBeNull();
+    expect(api.requestOpening).not.toHaveBeenCalled();expect(api.createAffiliation).not.toHaveBeenCalled();
   });
 
   it('3B: valida el titular y presenta sucursal, condiciones y cupo sin solicitar apertura', () => {
@@ -382,6 +393,72 @@ describe('Cuentas de Clientes', () => {
       expect(f.nativeElement.querySelector('[data-testid="client-affiliations"]')).not.toBeNull();
     });
 
+    it('explica socio vigente y lleva del rechazo al registro sin afiliar automáticamente', () => {
+      const f=mount();const panel=f.componentInstance;
+      panel.opening.productId='p-1';
+      api.requestOpening.and.returnValue(throwError(()=>({error:{code:'ACCOUNT_AFFILIATION_REQUIRED',message:'La apertura en esta cooperativa requiere que el cliente sea socio vigente.'}})));
+      panel.requestOpening();f.detectChanges();
+      const warning=f.nativeElement.querySelector('[data-testid="opening-affiliation-required"]');
+      expect(warning.textContent).toContain('Registra al cliente como socio');
+      expect(f.nativeElement.querySelector('[data-testid="client-affiliations"]').textContent).not.toContain('Opcional.');
+      expect(f.nativeElement.querySelector('[data-testid="client-affiliations"]').textContent).toContain('Registrar como socio');
+      const date=f.nativeElement.querySelector('#affiliation-start') as HTMLInputElement;
+      spyOn(date,'scrollIntoView');warning.querySelector('button').click();
+      expect(document.activeElement).toBe(date);
+      expect(api.createAffiliation).not.toHaveBeenCalled();
+    });
+
+    it('sin permiso de gestionar explica quién puede registrar al socio y no ofrece hacerlo', () => {
+      permissions=['clients.view','accounts.view','accounts.open'];const f=mount();f.componentInstance.opening.productId='p-1';
+      api.requestOpening.and.returnValue(throwError(()=>({error:{code:'ACCOUNT_AFFILIATION_REQUIRED',message:'Hace falta afiliación vigente.'}})));
+      f.componentInstance.requestOpening();f.detectChanges();
+      const warning=f.nativeElement.querySelector('[data-testid="opening-affiliation-required"]');
+      expect(warning.textContent).toContain('Una persona con permiso para gestionar cuentas');
+      expect(warning.querySelector('button')).toBeNull();
+      expect(f.nativeElement.querySelector('.member-registration')).toBeNull();
+    });
+
+    it('registra al socio usando la API existente sin solicitar ni activar cuentas', () => {
+      const f=mount();const panel=f.componentInstance;
+      api.createAffiliation.and.returnValue(of({id:'member-1',clientId:'c-1',affiliationType:'MEMBER',memberReference:null,status:'ACTIVE',startedOn:'2026-11-01',endedOn:null,endedReason:null}));
+      panel.affiliation={startedOn:'2026-11-01',memberReference:''};panel.openingAffiliationError='Falta socio';panel.addAffiliation();
+      expect(api.createAffiliation).toHaveBeenCalledWith('c-1','2026-11-01',null,jasmine.stringMatching(/^[0-9a-f-]{36}$/));
+      expect(panel.openingAffiliationError).toBe('');
+      expect(api.requestOpening).not.toHaveBeenCalled();
+    });
+
+    it('anticipa socio requerido y bloquea el POST antes de enviar la apertura', () => {
+      api.openingContext.and.returnValue(of({clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:false,code:'ACCOUNT_AFFILIATION_REQUIRED',message:'Se requiere socio vigente.'}],capacity:{used:0,limit:5,remaining:5,canRequest:true}}));
+      const f=mount();const panel=f.componentInstance;panel.opening.productId='p-1';f.componentRef.injector.get(ChangeDetectorRef).markForCheck();f.detectChanges();
+      expect(api.openingContext).toHaveBeenCalledWith('c-1');
+      expect(f.nativeElement.querySelector('[data-testid="client-opening-requirement"]').textContent).toContain('Se requiere socio vigente');
+      expect(f.nativeElement.querySelector('[data-testid="client-opening-submit"]').disabled).toBeTrue();
+      panel.requestOpening();expect(api.requestOpening).not.toHaveBeenCalled();expect(api.createAffiliation).not.toHaveBeenCalled();
+    });
+
+    it('una consulta anterior no sustituye la comprobación más reciente del cliente',()=>{
+      const f=mount(),older=new Subject<any>(),newer=new Subject<any>();
+      api.openingContext.and.returnValues(older,newer);const panel=f.componentInstance;
+      panel.checkOpeningRequirements();panel.checkOpeningRequirements();
+      const context={clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:true,code:null,message:null}],capacity:{used:0,limit:5,remaining:5,canRequest:true}};
+      newer.next(context);older.next({...context,items:[{productId:'p-1',eligible:false,code:'ACCOUNT_AFFILIATION_REQUIRED',message:'Respuesta antigua'}]});
+      panel.opening.productId='p-1';expect(panel.openingAllowed).toBeTrue();
+    });
+
+    it('un fallo técnico de comprobación no se presenta como falta de socio ni permite enviar',()=>{
+      api.openingContext.and.returnValue(throwError(()=>({status:503,error:{message:'Comprobación no disponible'}})));
+      const f=mount();f.componentInstance.opening.productId='p-1';f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('Comprobación no disponible');expect(f.componentInstance.openingAllowed).toBeFalse();
+      f.componentInstance.requestOpening();expect(api.requestOpening).not.toHaveBeenCalled();
+    });
+
+    it('la vista de subsanación reutiliza afiliaciones sin cargar cuentas ni ofrecer otra apertura',()=>{
+      api.affiliations.and.returnValue(of({items:[]}));const f=TestBed.createComponent(ClientAccountsPanelComponent);
+      f.componentRef.setInput('clientId','c-1');f.componentRef.setInput('clientApproved',true);f.componentRef.setInput('section','affiliations');f.detectChanges();
+      expect(f.nativeElement.querySelector('[data-testid="client-accounts"]')).toBeNull();expect(f.nativeElement.querySelector('.member-registration')).not.toBeNull();
+      expect(api.clientAccounts).not.toHaveBeenCalled();expect(api.openingContext).not.toHaveBeenCalled();
+    });
+
     it('quien preparó el perfil no ve aprobar; ve el aviso de revisión independiente', () => {
       permissions = ['accounts.view', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
       api.compliance.and.returnValue(of(profile()));
@@ -391,6 +468,23 @@ describe('Cuentas de Clientes', () => {
       expect(f.nativeElement.textContent).toContain('AHO-2026-000001');
     });
 
+    it('no muestra el cumplimiento del cliente anterior si su respuesta llega tarde',()=>{
+      permissions=['clients.compliance.view'];const previous=new Subject<ComplianceProfile>();api.compliance.and.returnValues(previous,of(profile({clientId:'c-2',current:null,state:'MISSING'})));
+      const f=mount();f.componentRef.setInput('clientId','c-2');f.detectChanges();previous.next(profile());previous.complete();
+      expect(f.componentInstance.compliance?.clientId).toBe('c-2');expect(f.componentInstance.compliance?.current).toBeNull();
+    });
+    it('exige evaluación explícita sin riesgo, fondos, volumen ni PEP preseleccionados',async()=>{
+      permissions=['clients.compliance.view','clients.compliance.edit'];api.compliance.and.returnValue(of(profile({current:null,history:[],state:'MISSING',defaults:{economicActivity:'Ocupación verificada'}})));
+      const f=mount();f.componentInstance.startProfile();f.componentRef.injector.get(ChangeDetectorRef).markForCheck();f.detectChanges();await f.whenStable();f.detectChanges();
+      expect(f.componentInstance.profileForm?.riskRating).toBe('');expect(f.componentInstance.profileForm?.pepStatus).toBe('');expect(f.componentInstance.profileForm?.sourceOfFunds).toBe('');expect(f.componentInstance.profileForm?.expectedMonthlyBand).toBe('');
+      expect(f.componentInstance.profileForm?.economicActivity).toBe('Ocupación verificada');expect(f.nativeElement.textContent).toContain('República Dominicana');expect(f.nativeElement.querySelector('[data-testid="compliance-save"]').disabled).toBeTrue();
+      f.componentInstance.saveProfile();expect(api.prepareCompliance).not.toHaveBeenCalled();
+      f.componentInstance.profileForm!.riskRating='HIGH';f.componentInstance.profileForm!.dueDiligenceLevel='STANDARD';expect(f.componentInstance.profileRequiresEnhanced).toBeTrue();f.componentInstance.saveProfile();expect(api.prepareCompliance).not.toHaveBeenCalled();
+    });
+    it('explica la ausencia de un revisor sin ofrecer aprobación propia',()=>{
+      permissions=['clients.compliance.view','clients.compliance.review'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount();
+      expect(f.nativeElement.textContent).toContain('No hay otra persona habilitada');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();expect(f.nativeElement.querySelector('a[href="/clientes/cumplimiento"]')).not.toBeNull();
+    });
     it('otro revisor ve aprobar y envía la decisión con motivo', async () => {
       permissions = ['clients.compliance.view', 'clients.compliance.review'];
       api.compliance.and.returnValue(of(profile({ canReviewLatest: true })));

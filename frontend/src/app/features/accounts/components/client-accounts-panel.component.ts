@@ -1,9 +1,13 @@
+import { COUNTRIES,countryName } from '../../../shared/utils/countries';
+import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
+import type { AccountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, inject, Input, OnChanges } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, inject, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -15,13 +19,14 @@ import {
   ACCOUNT_STATUS_LABELS, BAND_LABELS, COMPLIANCE_STATE_LABELS, DILIGENCE_LABELS, FUNDS_LABELS, PEP_LABELS, RISK_LABELS,
   accountStatusTone, newIdempotencyKey
 } from '../accounts.labels';
-import type { AccountProduct, ComplianceProfile, ComplianceProfileInput, CustomerAccount, PartyAffiliation } from '../accounts.models';
+import type { AccountOpeningContext, AccountProduct, ComplianceProfile, ComplianceProfileInput, CustomerAccount, PartyAffiliation } from '../accounts.models';
 
 export type ClientAccountsSection = 'accounts' | 'affiliations' | 'compliance';
 
-function emptyProfile(): ComplianceProfileInput {
-  return { nationality: 'DO', residenceCountry: 'DO', pepStatus: 'NOT_PEP', economicActivity: '', sourceOfFunds: 'SALARY',
-    sourceOfFundsDetail: null, expectedMonthlyBand: 'UP_TO_25K', riskRating: 'LOW', dueDiligenceLevel: 'STANDARD',
+type ProfileDraft=Omit<ComplianceProfileInput,'dueDiligenceLevel'>&{dueDiligenceLevel:ComplianceProfileInput['dueDiligenceLevel']|''};
+function emptyProfile(): ProfileDraft {
+  return { nationality: 'DO', residenceCountry: 'DO', pepStatus: '', economicActivity: '', sourceOfFunds: '',
+    sourceOfFundsDetail: null, expectedMonthlyBand: '', riskRating: '', dueDiligenceLevel: '',
     notes: null, nextReviewOn: '' };
 }
 
@@ -33,13 +38,17 @@ function emptyProfile(): ComplianceProfileInput {
 @Component({
   selector: 'app-client-accounts-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [UnsavedChangesDirective, CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
   templateUrl: './client-accounts-panel.component.html',
   styleUrl: './client-accounts-panel.component.scss'
 })
 export class ClientAccountsPanelComponent implements OnChanges {
   @Input({ required: true }) clientId = '';
   @Input() clientApproved = false;
+  @Input() openingReturn:AccountOpeningNavigation|null=null;
+  @Input() section: ClientAccountsSection | null = null;
+  @Output() readonly requirementsChanged = new EventEmitter<void>();
+  private readonly unsaved=inject(UnsavedChangesService);
   private readonly api = inject(AccountsApi);
   private readonly session = inject(SessionService);
   private readonly confirmation = inject(ConfirmationService);
@@ -56,19 +65,33 @@ export class ClientAccountsPanelComponent implements OnChanges {
   readonly riskLabels = RISK_LABELS;
   readonly tone = accountStatusTone;
   readonly keys = Object.keys;
+  readonly countries=COUNTRIES;readonly countryName=countryName;
+  showComplianceHistory=false;
 
   accounts: CustomerAccount[] = [];
   products: AccountProduct[] = [];
   affiliations: PartyAffiliation[] = [];
   compliance: ComplianceProfile | null = null;
   error = ''; busy = false;
+  openingAffiliationError = '';
+  openingContext: AccountOpeningContext | null = null;
+  openingChecking = false;
+  openingCheckError = '';
+  private openingCheckVersion = 0;
+  private loadVersion=0;
+  @ViewChild('memberRegistrationDate') memberRegistrationDate?: ElementRef<HTMLInputElement>;
   opening = { productId: '', reason: '', key: '' };
   affiliation = { startedOn: '', memberReference: '' };
-  profileForm: ComplianceProfileInput | null = null;
+  private memberRegistrationKey='';
+  profileForm: ProfileDraft | null = null;
   profileError = '';
 
+  get profileRequiresEnhanced(){return this.profileForm?.riskRating==='HIGH'||['PEP','PEP_RELATED'].includes(this.profileForm?.pepStatus??'');}
   get canViewAccounts() { return this.session.hasPermission('accounts.view'); }
+  get canUploadIdentityDocuments(){return this.session.hasPermission('clients.documents.upload');}
   get canOpen() { return this.session.hasPermission('accounts.open'); }
+  get canManageNumbering(){return this.session.hasPermission('organization.manage');}
+  get canManageUsers(){return this.session.hasPermission('team.manage');}
   get canManage() { return this.session.hasPermission('accounts.manage'); }
   get canViewCompliance() { return this.session.hasPermission('clients.compliance.view'); }
   get canEditCompliance() { return this.session.hasPermission('clients.compliance.edit'); }
@@ -76,28 +99,43 @@ export class ClientAccountsPanelComponent implements OnChanges {
   get openableProducts() { return this.products.filter(product => product.status === 'ACTIVE'); }
   get activeAffiliation() { return this.affiliations.find(item => item.status === 'ACTIVE') ?? null; }
 
-  ngOnChanges() { if (this.clientId) this.load(); }
+  get selectedOpeningRequirement() { return this.openingContext?.items.find(item=>item.productId===this.opening.productId) ?? null; }
+  get openingAllowed() { return !this.openingChecking && !this.openingCheckError && this.openingContext?.capacity.canRequest===true && this.selectedOpeningRequirement?.eligible===true; }
+  ngOnChanges(changes:SimpleChanges) { if(!changes['clientId']&&!changes['clientApproved']&&!changes['section'])return; this.openingAffiliationError=''; if(changes['clientId']){this.compliance=null;this.affiliations=[];this.accounts=[];this.profileForm=null;} if (this.clientId) this.load(); }
+  checkOpeningRequirements() {
+    if(!this.canOpen || !this.clientApproved || this.section)return;
+    const clientId=this.clientId, version=++this.openingCheckVersion;
+    this.openingChecking=true;this.openingCheckError='';this.openingContext=null;
+    this.api.openingContext(clientId).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: context=>{if(this.clientId!==clientId||version!==this.openingCheckVersion)return;this.openingContext=context;this.openingChecking=false;this.cdr.markForCheck();},
+      error: e=>{if(this.clientId!==clientId||version!==this.openingCheckVersion)return;this.openingCheckError=apiErrorMessage(e,'No pudimos comprobar los requisitos. Reintenta antes de solicitar.');this.openingChecking=false;this.cdr.markForCheck();}
+    });
+  }
+  openingProductChanged() { this.opening.key='';this.openingAffiliationError='';this.checkOpeningRequirements(); }
+
 
   load() {
     this.error = '';
+    const clientId=this.clientId,version=++this.loadVersion,current=()=>clientId===this.clientId&&version===this.loadVersion;
     const done = () => this.cdr.markForCheck();
-    if (this.canViewAccounts) {
+    if (this.canViewAccounts && !this.section) {
       this.api.clientAccounts(this.clientId).pipe(finalize(done), takeUntilDestroyed(this.destroy))
-        .subscribe({ next: data => this.accounts = data.items, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
+        .subscribe({ next: data => {if(current())this.accounts = data.items;}, error: e => {if(current())this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.');} });
       this.api.products().pipe(finalize(done), takeUntilDestroyed(this.destroy))
-        .subscribe({ next: data => this.products = data.items, error: () => this.products = [] });
+        .subscribe({ next: data => {if(current())this.products = data.items;}, error: () => {if(current())this.products = [];} });
     }
     this.api.affiliations(this.clientId).pipe(finalize(done), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: data => this.affiliations = data.items, error: () => this.affiliations = [] });
-    if (this.canViewCompliance) {
+      .subscribe({ next: data => {if(current())this.affiliations = data.items;}, error: () => {if(current())this.error = 'No pudimos consultar la afiliación. Reintenta antes de registrar otra.';} });
+    if (this.canViewCompliance && (!this.section || this.section==='compliance')) {
       this.api.compliance(this.clientId).pipe(finalize(done), takeUntilDestroyed(this.destroy))
-        .subscribe({ next: data => this.compliance = data, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar el cumplimiento.') });
+        .subscribe({ next: data => {if(current())this.compliance = data;}, error: e => {if(current())this.error = apiErrorMessage(e, 'No pudimos consultar el cumplimiento.');} });
     }
+    this.checkOpeningRequirements();
   }
 
   // --- Cuentas ------------------------------------------------------------------
   requestOpening() {
-    if (this.busy || !this.opening.productId) return;
+    if (this.busy || !this.opening.productId || !this.openingAllowed) return;
     if (!this.opening.key) this.opening.key = newIdempotencyKey();
     this.busy = true;
     this.api.requestOpening(this.opening.productId, this.clientId, this.opening.key, this.opening.reason.trim() || null)
@@ -109,17 +147,29 @@ export class ClientAccountsPanelComponent implements OnChanges {
           this.opening = { productId: '', reason: '', key: '' };
           void this.router.navigate(['/cuentas', account.id]);
         },
-        error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la solicitud.'))
+        error: e => {
+          const message=apiErrorMessage(e, 'No pudimos registrar la solicitud.');
+          if(['ACCOUNT_AFFILIATION_REQUIRED','ACCOUNT_COOPERATIVE_MEMBERSHIP_REQUIRED'].includes(e?.error?.code)){
+            this.openingAffiliationError=message;
+          }else this.toast.error(message);
+        }
       });
   }
 
+  focusMemberRegistration() {
+    const input=this.memberRegistrationDate?.nativeElement;
+    input?.scrollIntoView({block:'center'});
+    input?.focus({preventScroll:true});
+  }
+
   // --- Afiliaciones --------------------------------------------------------------
-  addAffiliation() {
+  addAffiliation(form?: NgForm) {
     if (this.busy || !this.affiliation.startedOn) return;
+    this.memberRegistrationKey ||= newIdempotencyKey();
     this.busy = true;
-    this.api.createAffiliation(this.clientId, this.affiliation.startedOn, this.affiliation.memberReference.trim() || null)
+    this.api.createAffiliation(this.clientId, this.affiliation.startedOn, null,this.memberRegistrationKey)
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: () => { this.affiliation = { startedOn: '', memberReference: '' }; this.toast.success('Afiliación registrada.'); this.load(); },
+      .subscribe({ next: () => { this.memberRegistrationKey=''; this.affiliation = { startedOn: '', memberReference: '' }; this.openingAffiliationError=''; form?.resetForm(this.affiliation); this.requirementsChanged.emit(); this.toast.success('Cliente registrado como socio. Vuelve a solicitar la apertura para comprobar los demás requisitos.'); this.load(); },
         error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la afiliación.')) });
   }
   async endAffiliation(item: PartyAffiliation) {
@@ -129,7 +179,7 @@ export class ClientAccountsPanelComponent implements OnChanges {
     if (reason === null) return;
     const today = new Date().toISOString().slice(0, 10);
     this.api.endAffiliation(this.clientId, item.id, today, reason).pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: () => this.load(), error: e => this.toast.error(apiErrorMessage(e, 'No pudimos finalizar la afiliación.')) });
+      .subscribe({ next: () => {this.requirementsChanged.emit();this.load();}, error: e => this.toast.error(apiErrorMessage(e, 'No pudimos finalizar la afiliación.')) });
   }
 
   // --- Cumplimiento ---------------------------------------------------------------
@@ -140,16 +190,17 @@ export class ClientAccountsPanelComponent implements OnChanges {
       nationality: current.nationality, residenceCountry: current.residenceCountry, pepStatus: current.pepStatus,
       economicActivity: current.economicActivity, sourceOfFunds: current.sourceOfFunds,
       sourceOfFundsDetail: current.sourceOfFundsDetail, expectedMonthlyBand: current.expectedMonthlyBand,
-      riskRating: current.riskRating, dueDiligenceLevel: current.dueDiligenceLevel, notes: null, nextReviewOn: current.nextReviewOn
-    } : emptyProfile();
+      riskRating: current.riskRating, dueDiligenceLevel: current.dueDiligenceLevel, identityDocumentId:current.identityDocumentId??null, notes: null, nextReviewOn: current.nextReviewOn
+    } : {...emptyProfile(),economicActivity:this.compliance?.defaults?.economicActivity??''};
   }
+  async cancelProfile(){if(!this.busy && await this.unsaved.confirmDiscard('la evaluación sin guardar')){this.profileForm=null;this.cdr.markForCheck();}}
   saveProfile() {
     const form = this.profileForm;
-    if (!form || this.busy) return;
+    if (!form || this.busy || !form.dueDiligenceLevel || !form.riskRating || !form.pepStatus || (form.notes?.trim().length??0)<10 || (this.profileRequiresEnhanced && form.dueDiligenceLevel!=='ENHANCED')) return;
     this.busy = true; this.profileError = '';
-    this.api.prepareCompliance(this.clientId, { ...form, sourceOfFundsDetail: form.sourceOfFundsDetail?.trim() || null })
+    this.api.prepareCompliance(this.clientId, { ...form, dueDiligenceLevel:form.dueDiligenceLevel, sourceOfFundsDetail: form.sourceOfFundsDetail?.trim() || null })
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: profile => { this.compliance = profile; this.profileForm = null; this.toast.success('Perfil preparado. Otra persona debe revisarlo.'); },
+      .subscribe({ next: profile => { this.compliance = profile; this.profileForm = null; this.requirementsChanged.emit(); this.checkOpeningRequirements(); this.toast.success('Perfil preparado. Otra persona debe revisarlo.'); },
         error: e => this.profileError = apiErrorMessage(e, 'No pudimos guardar el perfil.') });
   }
   async review(decision: 'APPROVED' | 'RETURNED') {
@@ -164,7 +215,7 @@ export class ClientAccountsPanelComponent implements OnChanges {
     this.busy = true;
     this.api.reviewCompliance(this.clientId, current.id, decision, reason)
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: profile => { this.compliance = profile; this.toast.success('Revisión registrada.'); },
+      .subscribe({ next: profile => { this.compliance = profile; this.requirementsChanged.emit(); this.checkOpeningRequirements(); this.toast.success('Revisión registrada.'); },
         error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la revisión.')) });
   }
 }

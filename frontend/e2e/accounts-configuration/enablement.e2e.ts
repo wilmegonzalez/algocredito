@@ -1,4 +1,5 @@
 import {ensureConfigurationBudget} from './budget';
+import {openDeclarationEditor} from './enablement-editor';
 import { test, expect } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,8 +27,7 @@ test('OWNER documenta, declara y suspende; historial, aceptación explícita y d
   await page.getByRole('main').getByRole('link', {name:'Configuración de cuentas',exact:true}).click();
   await page.getByRole('tab', {name:/Habilitación de tipos de cuenta/}).click();
   const section = page.getByTestId('account-enablement');
-  await expect(section.getByTestId('enablement-edit')).toHaveCount(1);
-  await section.getByTestId('enablement-edit').click();
+  await openDeclarationEditor(section);
   const form = section.getByTestId('enablement-form');
   const acceptance = form.getByRole('checkbox', { name: /Acepto expresamente/ });
   const identity = form.getByRole('checkbox', { name: /Confirmo los datos/ });
@@ -47,7 +47,7 @@ test('OWNER documenta, declara y suspende; historial, aceptación explícita y d
   await form.getByRole('button',{name:'Guardar borrador',exact:true}).click();
   expect((await draftSaved).status()).toBe(200);
   await expect(form).toHaveCount(0);
-  await section.getByTestId('enablement-edit').click();
+  await openDeclarationEditor(section);
   await expect(form.getByLabel('Actividad de la institución')).toHaveValue('SUPERVISED_DEPOSIT');
   await form.getByRole('button',{name:'Continuar',exact:true}).click();
   await expect(form.getByLabel('Número o referencia del documento')).toHaveValue('EXPEDIENTE-SINTETICO-3D');
@@ -77,22 +77,37 @@ test('OWNER documenta, declara y suspende; historial, aceptación explícita y d
   expect((await enabled).status()).toBe(200);
   await expect(form).toHaveCount(0);
   // 180: la declaración del propietario es una solicitud; solo AlgoCrédito Admin concede la elegibilidad.
-  await expect(section).toContainText('Solicitud enviada: pendiente de aprobación de AlgoCrédito');
-  await expect(section.getByTestId('eligibility-pending')).toBeVisible();
+  const card = section.getByTestId('savings-status');
+  await expect(card).toHaveAttribute('data-status', 'IN_REVIEW');
+  await expect(card).toContainText('Solicitud en revisión');
+  await expect(card).toContainText('No necesitas realizar ninguna acción por ahora.');
   await expect(section).not.toContainText('Habilitado mediante declaración');
-  await section.getByTestId('enablement-edit').click();
-  await form.getByText('Suspender nuevas aperturas', {exact:true}).click();
-  await form.getByRole('button', {name:'Suspender habilitación',exact:true}).click();
+  // En revisión no hay formulario editable ni «Continuar»: solo la vista de solo lectura.
+  await expect(section.getByTestId('enablement-edit')).toHaveCount(0);
+  await card.getByRole('button', {name:'Ver mi solicitud',exact:true}).click();
+  const readonly = section.getByTestId('enablement-readonly');
+  await expect(readonly).toContainText('EXPEDIENTE-SINTETICO-3D');
+  await expect(readonly.locator('input:not([type=hidden]),select,textarea')).toHaveCount(0);
+  await expect(section.getByRole('button',{name:'Continuar',exact:true})).toHaveCount(0);
+  await readonly.getByRole('button',{name:'Cerrar',exact:true}).click();
+  // Retiro canónico: suspensión voluntaria con contraseña, sin nueva aceptación.
+  await card.locator('summary', {hasText:'Retirar la solicitud'}).click();
+  await card.getByTestId('enablement-withdraw').click();
+  await expect(form).toContainText('Retirar la solicitud');
   await expect(acceptance).toHaveCount(0);
   await expect(identity).toHaveCount(0);
-  await form.getByLabel('Motivo o detalle de esta versión').fill('Suspensión voluntaria sintética');
+  await expect(form.getByRole('button',{name:'Guardar borrador',exact:true})).toHaveCount(0);
+  await form.getByLabel('Motivo o detalle de esta versión').fill('Retiro voluntario sintético');
   await form.getByLabel('Confirma tu contraseña').fill(actor.password);
   const suspended = page.waitForResponse(r => r.url().endsWith('/accounts/enablement/SAVINGS_DEMAND') && r.request().method() === 'POST');
-  await form.getByRole('button', { name: 'Confirmar suspensión', exact: true }).click();
+  await form.getByRole('button', { name: 'Confirmar retiro', exact: true }).click();
   expect((await suspended).status()).toBe(200);
   await expect(form).toHaveCount(0);
-  await expect(section).toContainText('Suspendido');
-  await section.getByRole('button', { name: 'Historial', exact: true }).click();
+  await expect(section).toContainText('Solicitud retirada. El historial y los documentos se conservan.');
+  await expect(card).toHaveAttribute('data-status', 'SUSPENDED');
+  await expect(card).toContainText('Suspendida');
+  await card.locator('summary', {hasText:'Historial de la solicitud'}).click();
+  await card.getByRole('button', { name: 'Ver todas las versiones', exact: true }).click();
   await expect(section).toContainText('Versión 2 · Declaración presentada');
   await expect(section).toContainText('Versión 3 · Suspensión');
   expect(errors).toEqual([]);

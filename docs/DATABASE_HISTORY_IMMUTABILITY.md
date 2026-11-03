@@ -87,9 +87,9 @@ node --import tsx --test test/migration-integrity.test.ts test/migration-policy.
 # Desde la raíz: clústeres desechables; seleccionar las suites afectadas.
 bash deployment/tests/migration-matrix.test.sh
 bash deployment/tests/baseline-compatibility.test.sh
-bash deployment/tests/admin-history-prefix-upgrades.test.sh
-bash deployment/tests/admin-passkeys-migration.test.sh
-bash deployment/tests/admin-database-separation-local.test.sh
+(cd ../algocredito-admin && bash deployment/tests/admin-history-prefix-upgrades.test.sh)
+(cd ../algocredito-admin && bash deployment/tests/admin-passkeys-migration.test.sh)
+(cd ../algocredito-admin && bash deployment/tests/admin-database-separation-local.test.sh)
 ```
 
 Los nombres históricos de las suites no sustituyen la revisión de su cobertura

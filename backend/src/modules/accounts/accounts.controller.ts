@@ -91,6 +91,7 @@ export const clientAccounts = handle(service.clientAccounts);
 export const clientAffiliations = handle(service.clientAffiliations);
 export const createAffiliation = handle(async req => ({ status: 201, body: await service.createAffiliation(req) }));
 export const endAffiliation = handle(service.endAffiliation);
+export const complianceReviewQueue = handle(compliance.complianceReviewQueue);
 export const complianceProfile = handle(compliance.complianceProfile);
 export const prepareComplianceProfile = handle(async req => ({ status: 201, body: await compliance.prepareComplianceProfile(req) }));
 export const reviewComplianceProfile = handle(compliance.reviewComplianceProfile);

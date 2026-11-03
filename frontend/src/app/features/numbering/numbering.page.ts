@@ -21,12 +21,12 @@ export class NumberingPage implements OnInit {
   previewPending = false;
   nextSequence = '';
   private previewGeneration = 0;
-  readonly tokens = ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}'];
+  get tokens(){return ['{YYYY}', '{YY}', '{MM}', '{DD}', '{SEQ:6}',...(this.draft?.module==='MEMBERS'?['{BRANCH}']:[])];}
   readonly icons = { Check, Hash, Info, ShieldCheck };
-  readonly moduleIcons = { LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight,
+  readonly moduleIcons = { MEMBERS: Users, LOANS: Landmark, CONTRACTS: FileText, RECEIPTS: Receipt, EMPLOYEES: Users, PAYROLL: CalendarDays, CASH_INCOME: ArrowDownLeft, CASH_EGRESS: ArrowUpRight,
     ACCOUNT_SAVINGS: Wallet, ACCOUNT_BALANCE: Wallet, ACCOUNT_CURRENT: Wallet, ACCOUNT_TERM: Wallet, ACCOUNT_INTERNAL: Wallet, ACCOUNT_VOUCHER: Receipt, ACCOUNT_STMT: FileText };
   get examples() {
-    const prefix = this.draft ? { LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG',
+    const prefix = this.draft ? { MEMBERS: 'SOC', LOANS: 'PRE', CONTRACTS: 'CON', RECEIPTS: 'REC', EMPLOYEES: 'EMP', PAYROLL: 'NOM', CASH_INCOME: 'CJ', CASH_EGRESS: 'EG',
       ACCOUNT_SAVINGS: 'AHO', ACCOUNT_BALANCE: 'SAF', ACCOUNT_CURRENT: 'CTE', ACCOUNT_TERM: 'DPF', ACCOUNT_INTERNAL: 'INT', ACCOUNT_VOUCHER: 'MOV', ACCOUNT_STMT: 'EDC' }[this.draft.module] : 'DOC';
     return [`${prefix}-{YYYY}-{SEQ:6}`, `${prefix}-{YYYY}-{SEQ:7}`, `${prefix}-{YYYY}{MM}-{SEQ:6}`, `${prefix}-{SEQ:10}`];
   }

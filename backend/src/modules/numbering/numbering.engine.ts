@@ -9,9 +9,10 @@ export async function configuration(client: PoolClient, tenant: string, module: 
 export async function formatBarrier(client: PoolClient, tenant: string, module: NumberingModule, exclusive = false) {
   await client.query(exclusive ? 'SELECT pg_advisory_xact_lock(hashtextextended($1, 155))' : 'SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 155))', [`commercial-numbering:${tenant}:${module}`]);
 }
-export async function nextCandidate(client: PoolClient, tenant: string, module: NumberingModule, date: string, format: Format & SequenceSettings, exact = false) {
+export async function nextCandidate(client: PoolClient, tenant: string, module: NumberingModule, date: string, format: Format & SequenceSettings, exact = false, branchCode?: string) {
   const spec = modules[module];
   validateFormat(format, spec.maxLength, module);
+  if (module === 'MEMBERS' && format.template.includes('{BRANCH}') && !branchCode) invalid('Selecciona una sucursal válida para numerar al socio.',422,'MEMBER_BRANCH_REQUIRED');
   const bucket = period(format.reset, date);
   const defaultFormat = format.template === spec.template;
   const pattern = sequencePattern(format.template, date, defaultFormat);
@@ -53,7 +54,7 @@ export async function nextCandidate(client: PoolClient, tenant: string, module: 
       [tenant,module,bucket,seq.toString()]);
       seq = BigInt(free.rows[0]!.seq);
     }
-    const number = render(format.template, date, seq);
+    const number = render(format.template, date, seq, branchCode);
     const maximum = defaultFormat && format.reset === spec.reset && 'revision' in format && format.revision === 0 ? 999999999n : 999999999999999999n;
     if (seq > maximum || number.length > spec.maxLength)
       invalid('La numeración alcanzó el límite de caracteres. Amplía o ajusta el formato.', 409, 'NUMBERING_EXHAUSTED');
@@ -71,7 +72,7 @@ export async function nextCandidate(client: PoolClient, tenant: string, module: 
   invalid('El formato coincide con referencias anteriores. Elige un prefijo o período diferente.', 409, 'NUMBERING_COLLISION');
 }
 export async function withCommercialNumber<T>(client: PoolClient, tenant: string, module: NumberingModule,
-  date: string, insert: (number: string) => Promise<T>): Promise<{ number: string; result: T }> {
+  date: string, insert: (number: string) => Promise<T>, context: { branchCode?: string } = {}): Promise<{ number: string; result: T }> {
   // Shared barrier is outside savepoints; settings cannot change mid-issuance.
   await formatBarrier(client, tenant, module);
   const format = await configuration(client, tenant, module);
@@ -79,7 +80,7 @@ export async function withCommercialNumber<T>(client: PoolClient, tenant: string
   for (let attempt = 0; attempt < 32; attempt++) {
     await client.query('SAVEPOINT commercial_number_insert');
     try {
-      const candidate = await nextCandidate(client, tenant, module, date, format);
+      const candidate = await nextCandidate(client, tenant, module, date, format, false, context.branchCode);
       const result = await insert(candidate.number);
       await client.query(`INSERT INTO commercial_numbering_issues
         (tenant_id,module,period,sequence_number,number,issued_on,generation) VALUES($1,$2,$3,$4,$5,$6::date,$7::uuid)`,

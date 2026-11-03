@@ -43,7 +43,7 @@ export const institutionEndSchema=z.object({reason:z.string().trim().min(3).max(
  * física, o su RNC está protegido, se registra la institución que representa (176).
  * Solo se indica corregir en Empresa y políticas lo que allí es realmente editable.
  */
-export type InstitutionIdentityCode='VALID'|'SUBSCRIBER_IS_PERSON'|'PROTECTED_FISCAL_ID'|'INSTITUTION_DATA_INCOMPLETE'|'INSTITUTION_LINK_PENDING'|'OPERATOR_REVIEW_REQUIRED'|'OPERATOR_FIXED'|'REPRESENTATION_REQUIRED';
+export type InstitutionIdentityCode='VALID'|'SUBSCRIBER_IS_PERSON'|'PROTECTED_FISCAL_ID'|'INSTITUTION_DATA_INCOMPLETE'|'INSTITUTION_LINK_PENDING'|'OPERATOR_REVIEW_REQUIRED'|'OPERATOR_IDENTITY_INCOMPLETE'|'OPERATOR_FIXED'|'REPRESENTATION_REQUIRED';
 export interface InstitutionIdentityProblem{code:Exclude<InstitutionIdentityCode,'VALID'>;field:'entityType'|'taxId'|'legalName'|'institution';editable:boolean;message:string}
 export function institutionIdentityProblems(i:{legalName:string|null;entityType:string|null;taxIdType:string|null;rncValid:boolean;identityLocked:boolean;
  effective?:boolean;linkPending?:boolean}):InstitutionIdentityProblem[]{

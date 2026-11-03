@@ -1,12 +1,15 @@
 import {FinancialOperatorSummaryComponent} from '../../../shared/ui/financial-operator-summary.component';
-import {ChangeDetectorRef, Component, DestroyRef, EventEmitter, HostListener, inject, OnInit, Output, ViewChild} from '@angular/core';
+import {ChangeDetectorRef, Component, DestroyRef, EventEmitter, HostListener, inject, OnDestroy, OnInit, Output, ViewChild} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 import {finalize} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {AccountsApi} from '../accounts-api.service';
-import type {EnablementView, EnablementType, InstitutionIdentityProblem, InstitutionLink} from '../account-enablement.models';
+import type {EnablementRevision, EnablementView, EnablementType, InstitutionIdentityProblem, InstitutionLink} from '../account-enablement.models';
+
+/** Situación de la solicitud tal como la ve la empresa; nunca se muestra el código. */
+export type RequestStatus = 'NONE'|'DRAFT'|'IN_REVIEW'|'NEEDS_INFO'|'REJECTED'|'APPROVED'|'SUSPENDED'|'REVOKED'|'EXPIRED'|'ATTENTION';
 import {apiErrorMessage} from '../../../shared/utils/ui-error';
 import {UnsavedChangesDirective} from '../../../shared/ui/unsaved-changes.directive';
 import {UnsavedChangesService} from '../../../shared/services/unsaved-changes.service';
@@ -14,7 +17,7 @@ import {newIdempotencyKey} from '../accounts.labels';
 
 @Component({selector: 'app-account-enablement', standalone: true, imports: [FinancialOperatorSummaryComponent,CommonModule, FormsModule, RouterLink, UnsavedChangesDirective],
   templateUrl: './account-enablement.component.html', styleUrl: './account-enablement.component.scss'})
-export class AccountEnablementComponent implements OnInit {
+export class AccountEnablementComponent implements OnInit, OnDestroy {
   private readonly api = inject(AccountsApi);
   get canReviewFiscal() { return Boolean(this.view?.canReviewFiscal); }
   private readonly unsaved = inject(UnsavedChangesService);
@@ -28,7 +31,7 @@ export class AccountEnablementComponent implements OnInit {
   readonly steps = ['Institución', 'Respaldo legal', 'Documentos', 'Condiciones fiscales', 'Revisión y habilitación'];
   readonly labels: Record<string, string> = {
     SIGNED_ENABLED: 'Habilitado mediante documento firmado', NOT_ENABLED: 'No habilitado', INCOMPLETE: 'Documentación incompleta',
-    DECLARED_ENABLED: 'Habilitado mediante declaración', SUSPENDED: 'Suspendido', EXPIRED: 'Vencido', PLATFORM_BLOCKED: 'Revisión independiente requerida',
+    DECLARED_ENABLED: 'Aprobado para configurar ahorro', SUSPENDED: 'Suspendido', EXPIRED: 'Vencido', PLATFORM_BLOCKED: 'Revisión independiente requerida',
     REPRESENTATION_REQUIRED:'Representación no vigente', FISCAL_PROFILE_REQUIRED:'Perfil tributario pendiente', DECLARATION_RENEWAL_REQUIRED:'Confirma la nueva representación',
     INSTITUTION_CHANGED: 'Habilitación de otra entidad: nuevas aperturas detenidas',
     PLATFORM_REVIEW_PENDING: 'Solicitud enviada: pendiente de aprobación de AlgoCrédito', PLATFORM_SUSPENDED: 'Suspendido por AlgoCrédito',
@@ -72,7 +75,7 @@ export class AccountEnablementComponent implements OnInit {
   get canEditInstitution() { return this.identityProblems.some(p => p.editable); }
   readonly identityTitles: Record<string, string> = {SUBSCRIBER_IS_PERSON: 'Falta una institución jurídica',
     PROTECTED_FISCAL_ID: 'Identificación fiscal protegida', INSTITUTION_DATA_INCOMPLETE: 'Faltan datos de la institución',
-    INSTITUTION_LINK_PENDING: 'Institución en revisión', OPERATOR_REVIEW_REQUIRED:'Revisión del alcance de la operadora pendiente', OPERATOR_FIXED:'Identidad operadora fijada', REPRESENTATION_REQUIRED:'Representación no vigente'};
+    INSTITUTION_LINK_PENDING: 'Institución en revisión', OPERATOR_REVIEW_REQUIRED:'Revisión del alcance de la operadora pendiente', OPERATOR_IDENTITY_INCOMPLETE:'Identidad institucional incompleta', OPERATOR_FIXED:'Identidad operadora fijada', REPRESENTATION_REQUIRED:'Representación no vigente'};
   readonly documentKinds: Record<string, string> = {LEGAL_BASIS: 'Facultades legales', TAX_BASIS: 'Fundamento fiscal',
     REPRESENTATION: 'Representación legal', OTHER: 'Otro respaldo'};
   readonly linkStatus: Record<string, string> = {PENDING_REVIEW: 'En revisión', APPROVED: 'Aprobada', REJECTED: 'Rechazada',
@@ -100,14 +103,127 @@ export class AccountEnablementComponent implements OnInit {
   get legalComplete() { return ['SUPERVISED_DEPOSIT', 'COOPERATIVE'].includes(this.draft.institutionKind)
     && this.draft.authority.trim().length >= 3 && this.draft.legalReference.trim().length >= 3 && this.datesValid; }
   get fiscalComplete() { if(this.operator?.source==='REPRESENTED'&&this.draft.fiscalMode==='WITHHOLDING_REQUIRED')return false; return this.draft.fiscalMode !== 'NO_WITHHOLDING_DOCUMENTED' || this.hasTaxEvidence; }
+  get institutionDocumentLabel() {
+    const i=this.view?.institution;
+    const type=i?.taxIdType??i?.financialOperator?.current?.taxIdType;
+    return type==='CEDULA'?'Cédula':type==='RNC'?'RNC':i?.entityType==='PERSON'?'Identificación del titular':'Identificación registrada';
+  }
+  get stepProblems():string[] {
+    if(this.busy)return ['Espera a que termine la operación en curso.'];
+    if(this.step===0)return [...this.identityIssues,...(!['SUPERVISED_DEPOSIT','COOPERATIVE'].includes(this.draft.institutionKind)?['Selecciona una actividad facultada para ofrecer ahorro.']:[])];
+    if(this.step===1)return [...(!this.draft.authority.trim()||this.draft.authority.trim().length<3?['Indica la entidad que autoriza o supervisa (al menos 3 caracteres).']:[]),...(this.draft.legalReference.trim().length<3?['Indica la referencia del respaldo legal (al menos 3 caracteres).']:[]),...(!this.datesValid?['Revisa las fechas de vigencia.']:[])];
+    if(this.step===2)return this.hasLegalEvidence?[]:['Adjunta y selecciona un documento de facultades legales.'];
+    if(this.step===3)return this.fiscalComplete?[]:['Completa el respaldo fiscal requerido. Las retenciones de instituciones representadas requieren un perfil fiscal compatible.'];
+    return [];
+  }
   get canContinue() {
     return this.step === 0 ? !this.identityIssues.length && ['SUPERVISED_DEPOSIT', 'COOPERATIVE'].includes(this.draft.institutionKind)
       : this.step === 1 ? this.legalComplete : this.step === 2 ? this.hasLegalEvidence : this.fiscalComplete;
   }
   get canActivate() { return this.editor?.canDeclare && !this.operatorRequirementsPending && !this.identityIssues.length && this.legalComplete && this.hasLegalEvidence
     && this.fiscalComplete && this.draft.accepted && this.draft.identityConfirmed && this.draft.reason.trim().length >= 3 && !!this.draft.password; }
+  /** Solicitud abierta en modo consulta: los datos enviados, sin campos editables. */
+  viewing: EnablementType | null = null;
+  private poll: ReturnType<typeof setInterval> | null = null;
   ngOnInit() { this.load(); }
+  ngOnDestroy() { if (this.poll) clearInterval(this.poll); }
   @HostListener('window:focus') onFocus() { if (!this.busy) this.load(); }
+  /** Mientras AlgoCrédito revisa, el estado se consulta solo (con la pestaña visible) para reflejar su respuesta. */
+  private syncPolling() {
+    const waiting = this.view?.types.some(t => this.underReview(t)) ?? false;
+    if (waiting && !this.poll) this.poll = setInterval(() => { if (document.visibilityState === 'visible' && !this.busy && !this.editor) this.load(); }, 30_000);
+    if (!waiting && this.poll) { clearInterval(this.poll); this.poll = null; }
+  }
+  /** Revisión abierta según el servidor; con una API anterior se deduce del mismo estado y observación. */
+  underReview(t: EnablementType) {
+    return t.request ? t.request.underReview : t.state === 'PLATFORM_REVIEW_PENDING' && !['NEEDS_INFO', 'REJECTED', 'CANCELED'].includes(t.review?.state ?? '');
+  }
+  /** Suspender una solicitud que se muestra en revisión es retirarla (suspensión voluntaria canónica). */
+  withdrawal(t: EnablementType) { return this.status(t) === 'IN_REVIEW'; }
+  canEdit(t: EnablementType) { return Boolean(this.view?.canManage) && t.isAvailable && (t.request ? t.request.canEdit : t.canDeclare && !this.underReview(t)); }
+  status(t: EnablementType): RequestStatus {
+    if (this.underReview(t)) return 'IN_REVIEW';
+    if (t.state === 'PLATFORM_REVIEW_PENDING' && t.review?.state === 'NEEDS_INFO') return 'NEEDS_INFO';
+    if (t.state === 'PLATFORM_REVIEW_PENDING' && t.review?.state === 'REJECTED') return 'REJECTED';
+    if (['DECLARED_ENABLED', 'SIGNED_ENABLED', 'LEGACY_TRANSITION'].includes(t.state)) return 'APPROVED';
+    if (t.state === 'PLATFORM_SUSPENDED' || t.state === 'SUSPENDED') return 'SUSPENDED';
+    if (t.state === 'PLATFORM_REVOKED') return 'REVOKED';
+    if (t.state === 'PLATFORM_EXPIRED' || t.state === 'EXPIRED') return 'EXPIRED';
+    // Renovación presentada (concesión anterior en revisión): en revisión, pero el contrato 174 permite actualizarla.
+    if (t.state === 'PLATFORM_REVIEW_PENDING' && t.current?.action === 'ENABLED' && !['NEEDS_INFO', 'REJECTED', 'CANCELED'].includes(t.review?.state ?? '')) return 'IN_REVIEW';
+    if (t.hasDraft) return 'DRAFT';
+    if (['NOT_ENABLED', 'INCOMPLETE'].includes(t.state) || t.state === 'PLATFORM_REVIEW_PENDING') return 'NONE';
+    return 'ATTENTION';
+  }
+  readonly statusTitles: Record<RequestStatus, string> = {NONE: 'No habilitado', DRAFT: 'Borrador guardado', IN_REVIEW: 'Solicitud en revisión',
+    NEEDS_INFO: 'Información adicional requerida', REJECTED: 'Solicitud no aprobada', APPROVED: 'Solicitud aprobada', SUSPENDED: 'Suspendida',
+    REVOKED: 'Elegibilidad revocada', EXPIRED: 'Autorización vencida', ATTENTION: 'Requiere atención'};
+  statusMessage(t: EnablementType): string {
+    switch (this.status(t)) {
+      case 'NONE': return 'Solicita la habilitación con los datos y documentos que respaldan las facultades de tu institución.';
+      case 'DRAFT': return 'Tienes un borrador guardado. Complétalo y envíalo cuando tengas la documentación.';
+      case 'IN_REVIEW': return 'Recibimos tu solicitud. Estamos revisando la información presentada.';
+      case 'NEEDS_INFO': return 'Necesitamos información adicional para continuar con tu solicitud.';
+      case 'REJECTED': return 'Tu solicitud no fue aprobada. Revisa la observación y presenta una nueva solicitud si corresponde.';
+      case 'APPROVED': return t.state === 'LEGACY_TRANSITION' ? 'Tu habilitación anterior continúa mientras AlgoCrédito completa su revisión. Puedes configurar tus productos de ahorro.'
+        : 'Tu solicitud fue aprobada. Ya puedes configurar tus productos de ahorro.';
+      case 'SUSPENDED': return t.state === 'SUSPENDED' ? 'Suspendiste las nuevas aperturas. Las cuentas existentes, sus saldos y su historial se conservan.'
+        : 'AlgoCrédito suspendió la elegibilidad. No se admiten nuevas aperturas ni depósitos; las cuentas existentes, sus saldos y las devoluciones autorizadas se conservan.';
+      case 'REVOKED': return 'AlgoCrédito revocó la elegibilidad. No se admiten nuevas aperturas ni depósitos; las cuentas existentes, sus saldos y las devoluciones autorizadas se conservan.';
+      case 'EXPIRED': return 'La autorización venció. Presenta documentación vigente para solicitar una nueva revisión.';
+      default: return this.attentionMessage(t.state);
+    }
+  }
+  nextStep(t: EnablementType): string {
+    switch (this.status(t)) {
+      case 'IN_REVIEW': return 'No necesitas realizar ninguna acción por ahora. Te mostraremos aquí la respuesta de AlgoCrédito.';
+      case 'NEEDS_INFO': return 'Completa la información indicada y envía la solicitud actualizada. La versión anterior se conserva en el historial.';
+      case 'REJECTED': return 'Puedes presentar una nueva solicitud con la documentación corregida.';
+      case 'APPROVED': return 'Configura los productos de ahorro que ofrecerás. Cada apertura mantiene sus requisitos y aprobación.';
+      case 'SUSPENDED': return t.state === 'SUSPENDED' ? 'Cuando corresponda, presenta una nueva solicitud.' : 'Solo AlgoCrédito puede levantar la suspensión.';
+      case 'REVOKED': return 'Una nueva revisión requiere una declaración posterior.';
+      case 'DRAFT': return 'Completa los pasos pendientes y envía la solicitud.';
+      default: return '';
+    }
+  }
+  private attentionMessage(state: string): string {
+    return ({PLATFORM_BLOCKED: 'Existe una suspensión o revocación de AlgoCrédito. Solicita su revisión; una nueva declaración no la levanta.',
+      REPRESENTATION_REQUIRED: 'Renueva la representación de la misma institución. La operadora, las obligaciones y las devoluciones autorizadas se conservan.',
+      FISCAL_PROFILE_REQUIRED: 'Actualiza el perfil tributario de la operadora en Contabilidad, sección Fiscal DGII.',
+      DECLARATION_RENEWAL_REQUIRED: 'La representación ya fue revisada. Confirma una nueva solicitud; aprobar la representación no habilita ahorro por sí solo.',
+      INSTITUTION_CHANGED: 'La institución de esta habilitación ya no es la que ofrece las cuentas. Las nuevas aperturas están detenidas; las cuentas existentes se conservan.'} as Record<string, string>)[state]
+      ?? 'Revisa los requisitos de habilitación.';
+  }
+  /** Acción principal: solo cuando el servidor autoriza crear, completar o subsanar una declaración. */
+  primaryEditLabel(t: EnablementType): string | null {
+    if (!this.canEdit(t)) return null;
+    switch (this.status(t)) {
+      case 'NONE': return 'Solicitar habilitación';
+      case 'DRAFT': return 'Completar solicitud';
+      case 'NEEDS_INFO': return 'Completar información';
+      case 'REJECTED': return 'Presentar una nueva solicitud';
+      case 'EXPIRED': return 'Presentar documentación vigente';
+      case 'SUSPENDED': return t.state === 'SUSPENDED' ? 'Presentar una nueva solicitud' : null;
+      case 'ATTENTION': return ['DECLARATION_RENEWAL_REQUIRED', 'REPRESENTATION_REQUIRED', 'INSTITUTION_CHANGED'].includes(t.state) ? 'Revisar y confirmar solicitud' : null;
+      default: return null;
+    }
+  }
+  /** Fecha y hora en la zona de la empresa, sin alterar el instante guardado. */
+  when(value: string | null | undefined): string {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    try { return new Intl.DateTimeFormat('es-DO', {dateStyle: 'medium', timeStyle: 'short', timeZone: this.view?.institution.timezone || undefined}).format(date); }
+    catch { return new Intl.DateTimeFormat('es-DO', {dateStyle: 'medium', timeStyle: 'short'}).format(date); }
+  }
+  submitted(t: EnablementType): EnablementRevision | null { return t.current?.action === 'ENABLED' ? t.current : null; }
+  documentsOf(revision: EnablementRevision) { return this.view?.documents.filter(d => revision.document_ids.includes(d.id)) ?? []; }
+  openRequest(t: EnablementType) { this.viewing = this.viewing === t ? null : t; this.cdr.markForCheck(); }
+  /** Retiro voluntario de una solicitud presentada: se registra como suspensión, con motivo, contraseña y auditoría. */
+  withdraw(t: EnablementType) {
+    if (!this.view?.canManage || !t.isAvailable || this.busy) return;
+    this.edit(t, true); this.suspending = true; this.step = 4; this.cdr.markForCheck();
+  }
   load() {
     if (this.refreshing) return;
     this.refreshing = true;
@@ -117,13 +233,19 @@ export class AccountEnablementComponent implements OnInit {
           this.draft.accepted = false; this.draft.identityConfirmed = false; this.draft.password = ''; this.draft.totpCode = '';
           this.step = 0; this.notice = 'Los datos de la empresa se actualizaron. Revísalos antes de confirmar la habilitación.';
         }
+        const capabilitiesChanged = this.view && JSON.stringify(this.view.types.map(t=>[t.code,t.state,t.isAvailable,t.canDeclare]))
+          !== JSON.stringify(v.types.map(t=>[t.code,t.state,t.isAvailable,t.canDeclare]));
         this.view = v;
+        if (this.viewing) this.viewing = v.types.find(t => t.code === this.viewing!.code) ?? null;
+        this.syncPolling();
+        if(capabilitiesChanged)this.changed.emit();
       }, error: e => this.error = apiErrorMessage(e, 'No se pudo consultar la habilitación.')
     });
   }
-  edit(type: EnablementType) {
-    if (!this.view?.canManage || !type.isAvailable) return;
-    this.editor = type; this.history = null; this.error = ''; this.notice = ''; this.step = 0; this.suspending = false; this.submission = null;
+  reviewLabel(state:string):string{return ({NEEDS_INFO:'Se requiere información adicional',REJECTED:'Solicitud rechazada',APPROVED:'Revisión aprobada',CANCELED:'Revisión cancelada',PENDING:'Pendiente de revisión',IN_REVIEW:'En revisión'} as Record<string,string>)[state]??'Revisión registrada';}
+  edit(type: EnablementType, forWithdrawal = false) {
+    if (!this.view?.canManage || !type.isAvailable || (!forWithdrawal && !this.canEdit(type))) return;
+    this.editor = type; this.history = null; this.viewing = null; this.error = ''; this.notice = ''; this.step = 0; this.suspending = false; this.submission = null;
     const revision = type.history[0] ?? type.current;
     this.draft = this.empty(); this.draft.validFrom = this.view.institution.today;
     if (revision) Object.assign(this.draft, {institutionKind: revision.institution_kind, country: revision.country,
@@ -162,10 +284,13 @@ export class AccountEnablementComponent implements OnInit {
     const {password: _password, totpCode: _totp, ...safe} = body;
     const payload = JSON.stringify(safe);
     if (payload !== this.submission?.payload) this.submission = {payload, key: newIdempotencyKey()};
+    const withdrawing = action === 'SUSPENDED' && this.withdrawal(this.editor);
     this.api.saveEnablement(this.editor.code, {...body, idempotencyKey: this.submission!.key})
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => {this.busy = false; this.cdr.markForCheck();})).subscribe({
-        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? 'Habilitación suspendida. El historial se conserva.' : 'Solicitud registrada. AlgoCrédito revisará la elegibilidad antes de que puedas abrir cuentas de ahorro.'; this.load(); this.changed.emit();},
-        error: e => {this.draft.password = ''; this.draft.totpCode = ''; this.error = apiErrorMessage(e, 'No se pudo registrar la declaración.');}
+        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? (withdrawing ? 'Solicitud retirada. El historial y los documentos se conservan.' : 'Habilitación suspendida. El historial se conserva.') : 'Solicitud enviada. AlgoCrédito revisará la información antes de que puedas abrir cuentas de ahorro.'; this.load(); this.changed.emit();},
+        error: e => {this.draft.password = ''; this.draft.totpCode = ''; this.error = apiErrorMessage(e, 'No se pudo registrar la declaración.');
+          // Si AlgoCrédito ya tiene la solicitud, el formulario se cierra y se muestra su estado.
+          if (e?.error?.code === 'ACCOUNT_DECLARATION_UNDER_REVIEW') { this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.load(); }}
       });
   }
   openLink() { if (!this.links?.canRequest || this.busy) return; this.link = this.emptyLink(); const fixed=this.view?.institution.financialOperator?.current; if(fixed?.source==='REPRESENTED'){this.link.legalName=fixed.legalName;this.link.taxId=fixed.taxId??'';} this.linkSubmission = null; this.linkOpen = true; this.error = ''; this.notice = ''; this.cdr.markForCheck(); }

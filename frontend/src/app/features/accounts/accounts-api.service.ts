@@ -240,12 +240,13 @@ export class AccountsApi extends ApiClient {
   affiliations(clientId: string) {
     return this.http.get<{ items: PartyAffiliation[] }>(`${this.base}/clients/${clientId}/affiliations`);
   }
-  createAffiliation(clientId: string, startedOn: string, memberReference: string | null) {
-    return this.http.post<PartyAffiliation>(`${this.base}/clients/${clientId}/affiliations`, { startedOn, memberReference });
+  createAffiliation(clientId: string, startedOn: string, memberReference: string | null, idempotencyKey?:string) {
+    return this.http.post<PartyAffiliation>(`${this.base}/clients/${clientId}/affiliations`, { startedOn, memberReference,...(idempotencyKey?{idempotencyKey}:{}) });
   }
   endAffiliation(clientId: string, affiliationId: string, endedOn: string, reason: string) {
     return this.http.post<PartyAffiliation>(`${this.base}/clients/${clientId}/affiliations/${affiliationId}/end`, { endedOn, reason });
   }
+  complianceQueue(search='',page=1){return this.http.get<{items:Array<{id:string;clientId:string;clientName:string;version:number;preparedAt:string;preparedByName:string;riskRating:string;preparedByMe:boolean}>;total:number;page:number;pageSize:number}>(`${this.base}/clients/compliance-reviews`,{params:this.optionalParams({search,page,pageSize:20})});}
   compliance(clientId: string) { return this.http.get<ComplianceProfile>(`${this.base}/clients/${clientId}/compliance-profile`); }
   prepareCompliance(clientId: string, profile: ComplianceProfileInput) {
     return this.http.post<ComplianceProfile>(`${this.base}/clients/${clientId}/compliance-profile`, profile);

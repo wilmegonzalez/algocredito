@@ -34,6 +34,8 @@ export FILE_STORAGE_ROOT="$WORK/private-files"
 export DATABASE_URL="postgresql://onboarding_runtime@127.0.0.1:$PORT/onboarding_e2e_test"
 export REGULATORY_DATABASE_URL="postgresql://onboarding_regulatory@127.0.0.1:$PORT/onboarding_e2e_test"
 export ACCOUNTS_E2E_ADMIN_DATABASE_URL="$ADMIN" ONBOARDING_E2E_WORK="$WORK"
+# 180: la siembra simula la decisión de Admin con el contrato del puente, solo en este clúster.
+export ACCOUNTS_E2E_PLATFORM_DATABASE_URL="$ADMIN"
 export JWT_SECRET=recovery-isolated-tests-never-production-000001
 export ACCOUNTS_UI_E2E=1 ACCOUNTS_INTEGRATION_UI_E2E=1 ACCOUNTS_RECOVERY_FIXTURE=1
 (cd "$ROOT/backend";exec node --max-old-space-size=384 --import tsx test/fixtures/onboarding-e2e-server.ts > "$WORK/server.log" 2>&1)&SERVER_PID=$!

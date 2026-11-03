@@ -100,6 +100,9 @@ try {
       evidence.push((await run(()=>enablement.uploadEnablementDocument(r))).id);
     }
     await run(()=>enablement.saveEnablement(req({identityFingerprint:view.identityFingerprint,action:'ENABLED',expectedVersion:0,institutionKind:'SUPERVISED_DEPOSIT',country:'DO',legalReference:'Synthetic recovery scope',authority:'Synthetic recovery authority',fiscalMode:'NO_WITHHOLDING_DOCUMENTED',validFrom:today,validUntil:null,documentIds:evidence,termsVersion:ENABLEMENT_TERMS_VERSION,accepted:true,identityConfirmed:true,reason:'Synthetic recovery declaration',idempotencyKey:randomUUID(),password:t.password},{productType:'SAVINGS_DEMAND'})));
+    // 180: la nueva declaración vuelve a revisión (RENEWAL_REVIEW); Admin la revisa en este clúster desechable.
+    const {grantPlatformEligibility}=await import('../helpers/platform-eligibility.js');
+    assert.ok(await grantPlatformEligibility(t.tenantId,process.env.ACCOUNTS_E2E_PLATFORM_DATABASE_URL),'La declaración renovada exige y recibe la decisión de Admin');
     writeFileSync(resolve(work,'retry.json'),JSON.stringify({body,accountId:a.accountId,owner,main}),{mode:0o600});
     writeFileSync(resolve(work,'fingerprint.json'),JSON.stringify({tables:await fingerprint(await names()),sequences:await sequences()}),{mode:0o600});
     console.log('PASS source: real deposits/withdrawal/transfer/payment, credited interest, due planned debit + deferred interest, canonical reconciliation, non-owner runtime');

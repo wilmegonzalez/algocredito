@@ -115,10 +115,15 @@ export interface ComplianceProfileVersion {
   economicActivity: string; sourceOfFunds: string; sourceOfFundsDetail: string | null; expectedMonthlyBand: string;
   riskRating: string; dueDiligenceLevel: DueDiligenceLevel; nextReviewOn: string; preparedByName: string | null;
   preparedAt: string; decision: 'APPROVED' | 'RETURNED' | null; reviewReason: string | null; reviewedByName: string | null;
-  reviewedAt: string | null;
+  reviewedAt: string | null; identityDocumentId?:string|null; notes?:string|null;
 }
 
 export interface ComplianceProfile {
+  clientName?:string;
+  defaults?: {economicActivity:string};
+  documents?: Array<{id:string;documentType:string;side:string;version:number;expiresOn:string|null}>;
+  reviewers?: Array<{id:string;name:string;declarationCurrent:boolean}>;
+  reviewBlockReason?: 'PERMISSION'|'PREPARER'|'CONFLICT_OR_BRANCH'|'DECLARATION'|null;
   clientId: string; state: 'MISSING' | 'PENDING_REVIEW' | 'RETURNED' | 'EXPIRED' | 'CURRENT';
   current: ComplianceProfileVersion | null; history: ComplianceProfileVersion[]; canReviewLatest: boolean;
 }
@@ -126,7 +131,7 @@ export interface ComplianceProfile {
 export interface ComplianceProfileInput {
   nationality: string; residenceCountry: string; pepStatus: string; economicActivity: string; sourceOfFunds: string;
   sourceOfFundsDetail: string | null; expectedMonthlyBand: string; riskRating: string;
-  dueDiligenceLevel: DueDiligenceLevel; notes: string | null; nextReviewOn: string;
+  dueDiligenceLevel: DueDiligenceLevel; notes: string | null; nextReviewOn: string; identityDocumentId?:string|null;
 }
 
 /** Datos mínimos de un cliente para elegir titular (no es el modelo del expediente). */
@@ -627,7 +632,7 @@ export interface InterestVoucher {
 
 /** Read-only assessment, never a reservation or authorization to execute. */
 export interface AccountOpeningContext {
-  clientId: string; branchName: string;
+  clientId: string; clientName?: string; branchName: string;
   items: Array<{ productId: string; eligible: boolean; code: string | null; message: string | null }>;
   capacity: { used: number; limit: number | null; remaining: number | null; canRequest: boolean };
 }

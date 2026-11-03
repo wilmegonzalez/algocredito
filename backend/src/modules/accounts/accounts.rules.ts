@@ -154,6 +154,7 @@ export const terminologySchema = z.object({
 export const affiliationSchema = z.object({
   affiliationType: z.literal('MEMBER').default('MEMBER'),
   memberReference: optionalText(60),
+  idempotencyKey: z.string().guid('Invalid uuid').optional(),
   startedOn: z.string().date()
 }).strict();
 

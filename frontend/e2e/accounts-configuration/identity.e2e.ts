@@ -1,4 +1,5 @@
 import {ensureConfigurationBudget} from './budget';
+import {openDeclarationEditor} from './enablement-editor';
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -82,7 +83,7 @@ test('identidad institucional: aviso compacto, navegación interna con regreso, 
   await expect(section.getByTestId('identity-status')).toBeVisible();
 
   // 2. Cambios sin guardar: salir hacia Empresa pide confirmación y se puede seguir editando.
-  await section.getByTestId('enablement-edit').click();
+  await openDeclarationEditor(section);
   const form = section.getByTestId('enablement-form');
   await form.getByLabel('Actividad de la institución').selectOption('COOPERATIVE');
   await form.getByTestId('institution-source').getByRole('link').click();
@@ -130,7 +131,7 @@ test('identidad institucional: aviso compacto, navegación interna con regreso, 
   await linkForm.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Salir sin guardar' }).click();
   await expect(linkForm).toHaveCount(0);
-  await section.getByTestId('enablement-edit').click();
+  await openDeclarationEditor(section);
   await expect(form.getByTestId('institution-source')).toContainText('vinculados a la facturación');
   await expect(form.getByTestId('institution-source').getByRole('link')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Continuar', exact: true })).toBeDisabled();

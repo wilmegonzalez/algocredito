@@ -63,15 +63,12 @@ describe('configuración · identidad del titular', () => {
     expect(summary.textContent).toContain('Cédula');
     expect(summary.textContent).toContain('Número');
     expect(summary.textContent).toContain('001-1234567-3');
-    expect(options(fixture)).toEqual(['RNC (persona jurídica)', 'Cédula (persona física)']);
+    // Nueva regla autorizada: incluso sin vínculo comercial, la identidad declarada no se sustituye.
+    expect(options(fixture)).toEqual([]);
     expect(host(fixture).textContent).not.toContain('Sin identificación fiscal');
-    expect(host(fixture).textContent).toContain('La cédula es obligatoria para una persona física.');
-    // Aún sin facturación: se puede corregir, y el tipo de documento sigue al tipo de cliente.
-    expect((host(fixture).querySelector('select[name="taxIdType"]') as HTMLSelectElement).disabled).toBeTrue();
-    fixture.componentInstance.model.entityType = 'COMPANY';
-    fixture.componentInstance.syncDocumentType();
-    expect(fixture.componentInstance.model.taxIdType).toBe('RNC');
-    expect(fixture.componentInstance.model.taxId).toBe('');
+    expect(host(fixture).querySelector('select[name="entityType"]')).toBeNull();
+    expect(host(fixture).querySelector('input[name="taxId"]')).toBeNull();
+    expect(fixture.componentInstance.identityLocked).toBeTrue();
   });
 
   it('empresa: RNC con formato y, vinculada a la facturación, solo lectura', async () => {

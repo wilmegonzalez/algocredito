@@ -102,6 +102,9 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
     if (process.env.ACCOUNTS_UI_E2E === '1') {
       const { seedAccountsUi } = await import('./accounts-e2e-seed.js');
       accounts160 = await seedAccountsUi(sql, tenantId, ownerId);
+      // This journey explicitly assigns review/document privileges to its
+      // independent reviewer. Other financial/security fixtures keep their roles.
+      if(process.env.MEMBER_COMPLIANCE_UI_E2E==='1')await sql.query(`UPDATE roles SET permissions=permissions||ARRAY['clients.compliance.view','clients.compliance.review','clients.documents.view']::text[] WHERE tenant_id=$1 AND code='ACCOUNTS_APPROVER'`,[tenantId]);
     }
   });
   if (accountsSigner) {

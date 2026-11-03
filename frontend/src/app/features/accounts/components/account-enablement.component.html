@@ -17,6 +17,54 @@
         @if(canEditInstitution){<a class="button secondary small identity-action" routerLink="/configuracion/empresa" [queryParams]="companyReturn" data-testid="identity-edit">Completar en Empresa y políticas</a>}
       </div>
     }
+    <div class="type-cards" data-testid="account-types">
+      @for(type of availableTypes;track type.code){
+        @let st = status(type);
+        <article class="type-card status-card" data-testid="savings-status" [attr.data-status]="st" [attr.aria-labelledby]="'type-'+type.code">
+          <header class="status-head"><h3 [id]="'type-'+type.code">{{type.label}}</h3><span class="state" [class.positive]="st==='APPROVED'" [class.attention]="st==='NEEDS_INFO'||st==='REJECTED'||st==='SUSPENDED'||st==='REVOKED'||st==='EXPIRED'||st==='ATTENTION'" [class.pending]="st==='IN_REVIEW'">{{statusTitles[st]}}</span></header>
+          <p class="status-lead">{{statusMessage(type)}}</p>
+          @if(type.review; as review){@if(st==='NEEDS_INFO'||st==='REJECTED'){<blockquote class="review-note" data-testid="savings-public-review"><strong>Observación de AlgoCrédito</strong><span>{{review.note}}</span><small>{{when(review.createdAt)}}</small></blockquote>}}
+          @if(submitted(type); as sent){
+            <dl class="status-facts">
+              <div><dt>Enviada</dt><dd>Enviada el {{when(type.request?.submittedAt ?? sent.created_at)}}</dd></div>
+              @if(nextStep(type)){<div><dt>Qué sucede ahora</dt><dd>{{nextStep(type)}}</dd></div>}
+            </dl>
+          } @else if(nextStep(type)){<p class="muted">{{nextStep(type)}}</p>}
+          <div class="actions">
+            @if(primaryEditLabel(type); as label){<button class="button primary small" type="button" (click)="edit(type)" [disabled]="busy" data-testid="enablement-edit">{{label}}</button>}
+            @if(st==='APPROVED'){<a class="button primary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'productos'}">Configurar productos de ahorro</a>}
+            @if(v.canReadEvidence && submitted(type)){<button class="button secondary small" type="button" (click)="openRequest(type)" [attr.aria-expanded]="viewing===type" data-testid="enablement-view">Ver mi solicitud</button>}
+            @if(st==='IN_REVIEW'){<button class="button ghost small" type="button" (click)="load()" [disabled]="refreshing||busy">Consultar estado</button>}
+          </div>
+          @if(viewing===type && submitted(type); as sent){
+            <section class="readonly-request" data-testid="enablement-readonly" aria-label="Datos enviados (solo lectura)">
+              <div class="form-header"><h4>Datos enviados</h4><button class="button ghost small" type="button" (click)="viewing=null">Cerrar</button></div>
+              <p class="muted">Versión {{sent.version}} · enviada por {{sent.actorName}} el {{when(sent.created_at)}} · Solo lectura: los datos enviados no se modifican.</p>
+              <dl class="institution-summary"><div><dt>Institución</dt><dd>{{sent.legal_name}} · {{sent.tax_id}}</dd></div><div><dt>Actividad</dt><dd>{{activities[sent.institution_kind] || 'No indicada'}}</dd></div>
+                <div><dt>Entidad que autoriza o supervisa</dt><dd>{{sent.authority}}</dd></div><div><dt>Referencia del respaldo legal</dt><dd>{{sent.legal_reference}}</dd></div>
+                <div><dt>Vigencia</dt><dd>{{sent.valid_from | date:'dd/MM/yyyy':'UTC'}} — {{sent.valid_until ? (sent.valid_until | date:'dd/MM/yyyy':'UTC') : 'Sin vencimiento declarado'}}</dd></div><div><dt>Condiciones fiscales</dt><dd>{{fiscalLabels[sent.fiscal_mode]}}</dd></div></dl>
+              <h5>Documentos</h5>
+              @for(doc of documentsOf(sent);track doc.id){<div class="document-row"><span>{{doc.reference}} · {{doc.originalName}}<small>{{documentKinds[doc.kind] || 'Otro respaldo'}}</small></span><button type="button" class="button ghost small" (click)="download(doc.id)">Ver</button></div>}
+              @empty{<p class="muted">Sin documentos asociados.</p>}
+            </section>
+          }
+          @if(type.reviewHistory?.length || (v.canReadEvidence && type.history.length)){
+            <details class="secondary-details"><summary>Historial de la solicitud</summary>
+              @for(review of type.reviewHistory ?? [];track $index){<p>Versión {{review.declarationVersion}} · {{when(review.createdAt)}} · {{reviewLabel(review.state)}}@if(review.note){<br><span class="muted">{{review.note}}</span>}</p>}
+              @if(v.canReadEvidence&&type.history.length){<button type="button" class="button ghost small" (click)="history=history===type?null:type">{{history===type?'Ocultar versiones':'Ver todas las versiones'}}</button>}
+            </details>
+          }
+          @if(type.legacy;as legacy){<details class="secondary-details"><summary>Registro anterior de plataforma</summary><p data-testid="class-signature">{{legacy.trusted?'Documento firmado verificado':legacy.trusted===false?'Documento no verificado':'Sin documento firmado'}}</p><small>La firma no equivale a una licencia gubernamental.</small>@if(legacy.unsignedRecords){<p>{{legacy.unsignedRecords}} registro(s) histórico(s) sin validación. No habilitan operaciones.</p>}@if(type.state==='NOT_ENABLED'){<p>No vigente</p>}</details>}
+          @if(v.canManage){
+            @if(st==='IN_REVIEW'&&canEdit(type)){<details class="secondary-details"><summary>Actualizar la renovación presentada</summary><p class="muted">Tu autorización anterior sigue en revisión de renovación. Una nueva versión sustituye la presentada y AlgoCrédito revisará la más reciente.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-update">Revisar declaración</button></details>}
+            @if(st==='IN_REVIEW'){<details class="secondary-details"><summary>Retirar la solicitud</summary><p class="muted">Retirarla detiene esta revisión y se registra como suspensión voluntaria, con tu contraseña. El historial y los documentos se conservan; para volver a solicitar, presenta una nueva solicitud.</p><button type="button" class="button danger small" (click)="withdraw(type)" [disabled]="busy" data-testid="enablement-withdraw">Retirar la solicitud</button></details>}
+            @if(st==='APPROVED'&&canEdit(type)){<details class="secondary-details"><summary>Actualizar la declaración o suspender nuevas aperturas</summary><p class="muted">Una nueva versión de la declaración inicia otra revisión de AlgoCrédito y detiene nuevas aperturas hasta su aprobación.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-update">Revisar declaración</button></details>}
+            @if(st==='REVOKED'&&canEdit(type)){<details class="secondary-details"><summary>Presentar una nueva declaración</summary><p class="muted">La revocación solo la revisa AlgoCrédito. Una nueva declaración permite solicitar esa revisión.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-renew">Presentar nueva declaración</button></details>}
+          }
+        </article>
+      }
+      <details class="upcoming" data-testid="enablement-upcoming"><summary>Próximamente <span class="state">{{upcomingTypes.length}} tipos todavía no disponibles</span></summary><p class="muted">Todavía no disponible: estos tipos no pueden habilitarse. No puede activarse cambiando su nombre ni aportando una declaración.</p><ul>@for(type of upcomingTypes;track type.code){<li>{{type.label}}</li>}</ul></details>
+    </div>
     <section class="operator" aria-labelledby="operator-title" data-testid="institution-operator">
       <h3 id="operator-title">Operadora y habilitación de cuentas</h3>
       <app-financial-operator-summary [value]="v.institution.financialOperator" />
@@ -41,7 +89,7 @@
       @if(links?.current; as current){
         @if(current.status==='APPROVED'){
          @if(current.operatorCompatible===false){<p class="notice warning">La vinculación fue revisada, pero esta institución no es la operadora de la historia financiera existente. No puede sustituir al titular original ni habilitar operaciones a su nombre en esta empresa.</p>}
-         <p class="muted">Representación registrada por {{current.requestedByName}} como {{current.representativeRole}}. Revisada el {{current.reviewedAt | date:'dd/MM/yyyy'}}. {{current.representationValidUntil ? 'Válida hasta '+(current.representationValidUntil | date:'dd/MM/yyyy':'UTC') : 'Sin fecha final declarada en el documento.'}}</p>
+         <p class="muted">Representación registrada por {{current.requestedByName}} como {{current.representativeRole}}. Revisada el {{when(current.reviewedAt)}}. {{current.representationValidUntil ? 'Válida hasta '+(current.representationValidUntil | date:'dd/MM/yyyy':'UTC') : 'Sin fecha final declarada en el documento.'}}</p>
          @if(v.canReadEvidence){<div class="actions">@for(doc of v.documents;track doc.id){@if(current.documentIds.includes(doc.id)){<button type="button" class="button secondary small" (click)="download(doc.id)">Ver {{doc.reference}}</button>}}</div>}
         }
         @if(current.status==='PENDING_REVIEW'){
@@ -82,38 +130,15 @@
       }
       @if(v.canReadEvidence && (links?.history?.length ?? 0) > 0){<details class="link-history" data-testid="link-history"><summary>Historial de solicitudes y representación</summary><ul>@for(h of links!.history;track h.id){<li><strong>{{h.legalName}} · RNC {{h.taxId}}</strong> · {{linkStatus[h.status]}} · {{h.requestedAt | date:'dd/MM/yyyy'}}@if(h.reviewReason){ · {{h.reviewReason}}}@if(h.endReason){ · {{h.endReason}}}</li>}</ul></details>}
     </section>
-    <div class="type-cards" data-testid="account-types">
-      @for(type of availableTypes;track type.code){
-        <article class="type-card"><div><h3>{{type.label}}</h3><span class="state" [class.positive]="type.state==='DECLARED_ENABLED'||type.state==='SIGNED_ENABLED'||type.state==='LEGACY_TRANSITION'">{{labels[type.state] || 'Consulta el estado de habilitación'}}</span></div>
-          @if(type.state==='PLATFORM_REVIEW_PENDING'){<p class="muted" data-testid="eligibility-pending">Tu declaración y los documentos quedan registrados como solicitud. Solo AlgoCrédito puede aprobar la elegibilidad para operar ahorro; hasta entonces no se abren cuentas ni se reciben depósitos. Cada renovación de la declaración se revisa de nuevo.</p>}
-          @else if(type.state==='PLATFORM_SUSPENDED'||type.state==='PLATFORM_REVOKED'){<p class="muted" data-testid="eligibility-stopped">AlgoCrédito {{type.state==='PLATFORM_SUSPENDED'?'suspendió':'revocó'}} la elegibilidad. No se admiten nuevas aperturas ni depósitos; las cuentas existentes, sus saldos, su historial y las devoluciones autorizadas se conservan.{{type.state==='PLATFORM_REVOKED'?' Una nueva revisión requiere una declaración posterior.':''}}</p>}
-          @else if(type.state==='PLATFORM_EXPIRED'){<p class="muted">La elegibilidad otorgada por AlgoCrédito venció. Presenta una declaración vigente para solicitar una nueva revisión.</p>}
-          @else if(type.state==='LEGACY_TRANSITION'){<p class="muted" data-testid="eligibility-legacy">La habilitación anterior continúa transitoriamente con la declaración vigente mientras AlgoCrédito la revisa. Una nueva declaración requiere su aprobación.</p><a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'productos'}">Configurar productos de cuentas</a>}
-          @else if(type.state==='PLATFORM_BLOCKED'){<p class="muted">Existe una suspensión o revocación de la plataforma. Solicita su revisión; esta declaración no puede levantarla.</p>}
-          @else if(type.state==='EXPIRED'){<p class="muted">Revisa las fechas y presenta documentación vigente para volver a habilitar nuevas aperturas.</p>}
-          @else if(type.state==='REPRESENTATION_REQUIRED'){<p class="muted">Renueva la representación de la misma institución. La operadora no cambia; las obligaciones y devoluciones autorizadas se conservan.</p>}
-          @else if(type.state==='FISCAL_PROFILE_REQUIRED'){<p class="muted">Actualiza el perfil tributario con la identidad vigente de la operadora en Contabilidad, sección Fiscal DGII.</p>}
-          @else if(type.state==='DECLARATION_RENEWAL_REQUIRED'){<p class="muted">La representación ya fue revisada. Confirma una nueva declaración de habilitación; aprobar la vinculación no activa ahorro automáticamente.</p>}
-          @else if(type.state==='INSTITUTION_CHANGED'){<p class="muted">La institución de esta habilitación ya no es la que ofrece las cuentas. Las nuevas aperturas están detenidas; las cuentas existentes y su historial se conservan.</p>}
-          @else if(type.state==='SUSPENDED'){<p class="muted">Las nuevas aperturas están suspendidas. Revisa el respaldo y confirma una nueva habilitación cuando corresponda.</p>}
-          @else if(type.state==='DECLARED_ENABLED'||type.state==='SIGNED_ENABLED'){<p class="muted">Disponible para configurar productos. Cada apertura mantiene sus requisitos y aprobación independiente.</p><a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion:'productos'}">Configurar productos de cuentas</a>}
-          @else{<p class="muted">Completa la declaración y adjunta el documento que respalda las facultades de tu institución.</p>}
-          @if(type.legacy;as legacy){<details><summary>Registro anterior de plataforma</summary><p data-testid="class-signature">{{legacy.trusted?'Documento firmado verificado':legacy.trusted===false?'Documento no verificado':'Sin documento firmado'}}</p><small>La firma no equivale a una licencia gubernamental.</small>@if(legacy.unsignedRecords){<p>{{legacy.unsignedRecords}} registro(s) histórico(s) sin validación. No habilitan operaciones.</p>}@if(type.state==='NOT_ENABLED'){<p>No vigente</p>}</details>}
-          @if(type.hasDraft){<p class="muted">Borrador guardado. No sustituye la habilitación vigente.</p>}
-          <div class="actions">@if(v.canManage){<button class="button small" [class.primary]="!type.current && type.state!=='SIGNED_ENABLED'" [class.secondary]="type.current || type.state==='SIGNED_ENABLED'" type="button" (click)="edit(type)" [disabled]="busy" data-testid="enablement-edit">{{type.hasDraft?'Continuar borrador':type.current||type.state==='SIGNED_ENABLED'?'Revisar habilitación':'Configurar y habilitar'}}</button>}
-          @if(v.canReadEvidence&&type.history.length){<button type="button" class="button ghost small" (click)="history=history===type?null:type">Historial</button>}</div>
-        </article>
-      }
-      <details class="upcoming" data-testid="enablement-upcoming"><summary>Próximamente <span class="state">{{upcomingTypes.length}} tipos todavía no disponibles</span></summary><p class="muted">Todavía no disponible: estos tipos no pueden habilitarse. No puede activarse cambiando su nombre ni aportando una declaración.</p><ul>@for(type of upcomingTypes;track type.code){<li>{{type.label}}</li>}</ul></details>
-    </div>
     @if(!v.canManage){<p class="muted">Solo el propietario vigente puede presentar o suspender una declaración.</p>}
     @if(editor; as t){
       <form class="editor" #editorForm appUnsavedChanges (ngSubmit)="suspending ? save('SUSPENDED') : step === 4 ? save('ENABLED') : goToStep(step + 1)" data-testid="enablement-form">
         <div class="form-header"><h3>{{t.label}}</h3><button class="button ghost small" type="button" (click)="close()" [disabled]="busy">Cerrar</button></div>
+        @if(!suspending && t.review && (t.review.state==='NEEDS_INFO'||t.review.state==='REJECTED')){<p class="notice warning" data-testid="enablement-correction"><strong>Observación de AlgoCrédito:</strong> {{t.review.note}} Al enviar se crea una nueva versión; la anterior se conserva en el historial.</p>}
         @if(!suspending){<p class="muted" aria-live="polite">Paso {{step+1}} de {{steps.length}}</p><ol class="steps" aria-label="Pasos de habilitación">@for(label of steps;track label;let i=$index){<li [attr.aria-current]="step===i?'step':null" [class.current]="step===i" [class.done]="step>i"><button type="button" [disabled]="i>step||busy" (click)="goToStep(i)"><span>{{i+1}}</span>{{label}}</button></li>}</ol>}
-        <h4 id="enablement-step-title" tabindex="-1">{{suspending ? 'Suspender habilitación' : (step+1) + '. ' + steps[step]}}</h4>
+        <h4 id="enablement-step-title" tabindex="-1">{{suspending ? (withdrawal(t) ? 'Retirar la solicitud' : 'Suspender habilitación') : (step+1) + '. ' + steps[step]}}</h4>
         @if(step === 0){
-          <dl class="institution-summary"><div><dt>{{v.institution.entityType==='COMPANY'?'Razón social':'Nombre del titular de la suscripción'}}</dt><dd>{{v.institution.legalName || 'Pendiente de registrar'}}</dd></div><div><dt>{{v.institution.entityType==='COMPANY'?'RNC':'Identificación del titular'}}</dt><dd>{{v.institution.taxId || 'Pendiente de registrar'}}</dd></div><div><dt>País</dt><dd>República Dominicana</dd></div></dl>
+          <dl class="institution-summary"><div><dt>{{v.institution.entityType==='COMPANY'?'Razón social':'Nombre del titular de la suscripción'}}</dt><dd>{{v.institution.legalName || 'Pendiente de registrar'}}</dd></div><div><dt>{{institutionDocumentLabel}}</dt><dd>{{v.institution.taxId || 'Pendiente de registrar'}}</dd></div><div><dt>País</dt><dd>República Dominicana</dd></div></dl>
           <p class="muted" data-testid="institution-source">@if(operator?.source==='REPRESENTED'){Institución representada aprobada por AlgoCrédito.}@else{Estos datos proceden de Empresa y políticas.}@if(canEditInstitution){ <a class="button secondary small" routerLink="/configuracion/empresa" [queryParams]="companyReturn">Completar datos de la empresa</a>}@else if(v.institution.identityLocked){ El tipo de persona y la identificación fiscal están vinculados a la facturación y no se modifican desde aquí.}</p>
           <label>Actividad de la institución<select name="institutionKind" [(ngModel)]="draft.institutionKind"><option value="OTHER">Selecciona la actividad</option><option value="SUPERVISED_DEPOSIT">Entidad facultada para captar depósitos</option><option value="COOPERATIVE">Cooperativa de ahorro y crédito</option><option value="CREDIT_ONLY">Financiera dedicada solo a créditos</option></select><small>Otorgar préstamos no habilita por sí solo la captación de depósitos.</small></label>
           @if(draft.institutionKind==='CREDIT_ONLY'){<p class="notice warning">Esta actividad no permite habilitar Ahorro a la vista. Puedes guardar un borrador y revisar las facultades legales de la institución.</p>}
@@ -138,7 +163,7 @@
           @else{<p class="muted">Solo corresponde cuando existe fundamento fiscal específico. No se presume una exención por ser cooperativa. Las condiciones de intereses requieren su aprobación independiente.</p><p [class.positive]="hasTaxEvidence">{{hasTaxEvidence?'Fundamento fiscal seleccionado.':'Pendiente: vuelve a Documentos y selecciona el fundamento fiscal.'}}</p>}
         }
         @if(step === 4){
-          @if(suspending){<p>Suspender impide nuevas aperturas y conserva las cuentas, los saldos y su historial. Las devoluciones de fondos existentes mantienen sus controles.</p>}
+          @if(suspending){<p>{{withdrawal(t) ? 'Retirar la solicitud detiene su revisión. Se registra como suspensión voluntaria; el historial y los documentos se conservan.' : 'Suspender impide nuevas aperturas y conserva las cuentas, los saldos y su historial. Las devoluciones de fondos existentes mantienen sus controles.'}}</p>}
           @else{
             <dl class="institution-summary"><div><dt>Institución</dt><dd>{{v.institution.legalName}} · {{v.institution.taxId}}</dd></div><div><dt>Actividad</dt><dd>{{activities[draft.institutionKind]}}</dd></div><div><dt>Respaldo legal</dt><dd>{{draft.authority}} · {{draft.legalReference}}</dd></div><div><dt>Vigencia</dt><dd>{{draft.validFrom | date:'dd/MM/yyyy':'UTC'}} — {{draft.validUntil ? (draft.validUntil | date:'dd/MM/yyyy':'UTC') : 'Sin vencimiento declarado'}}</dd></div><div><dt>Condiciones fiscales</dt><dd>{{fiscalLabels[draft.fiscalMode]}}</dd></div><div><dt>Documentos seleccionados</dt><dd>@for(doc of selectedDocuments;track doc.id){<span class="summary-document">{{doc.reference}}</span>}</dd></div></dl>
             @if(operatorRequirementsPending){<p class="notice warning" data-testid="activation-issuer-pending">Configura el perfil tributario de la operadora en Fiscalidad. Puedes conservar este borrador y volver después.</p>}
@@ -148,14 +173,15 @@
           <div class="form-grid"><label>Confirma tu contraseña<input type="password" name="password" [(ngModel)]="draft.password" autocomplete="current-password" maxlength="200" /></label><label>Código de autenticación, si tienes MFA<input name="totpCode" [(ngModel)]="draft.totpCode" autocomplete="one-time-code" maxlength="20" /></label></div>
         }
         <label class="change-reason">Motivo o detalle de esta versión<textarea name="reason" [(ngModel)]="draft.reason" maxlength="1000" minlength="3"></textarea><small>Necesario para guardar un borrador o confirmar un cambio.</small></label>
-        <div class="wizard-footer"><div class="actions"><button type="button" class="button secondary" (click)="save('DRAFT')" [disabled]="busy||identityIssues.length>0||draft.reason.trim().length<3||!datesValid">Guardar borrador</button>@if(step>0&&!suspending){<button type="button" class="button ghost" (click)="goToStep(step-1)" [disabled]="busy">Anterior</button>}</div><div class="actions">
-          @if(suspending){<button type="button" class="button ghost" (click)="suspending=false;step=0" [disabled]="busy">Volver a la revisión</button><button type="submit" class="button danger" [disabled]="busy||!draft.password||draft.reason.trim().length<3">Confirmar suspensión</button>}
-          @else if(step<4){<button type="submit" class="button primary" [disabled]="busy||!canContinue">Continuar</button>}
+        @if(step<4 && !canContinue){<div class="notice savings-review-notice" role="status" id="enablement-step-problems" data-testid="enablement-step-problems"><strong>Para continuar</strong><ul>@for(problem of stepProblems;track problem){<li>{{problem}}</li>}</ul>@if(step===0 && canEditInstitution){<a class="button secondary small" routerLink="/configuracion/empresa" [queryParams]="companyReturn">Completar datos pendientes</a>}</div>}
+        <div class="wizard-footer"><div class="actions">@if(!suspending){<button type="button" class="button secondary" (click)="save('DRAFT')" [disabled]="busy||identityIssues.length>0||draft.reason.trim().length<3||!datesValid">Guardar borrador</button>}@if(step>0&&!suspending){<button type="button" class="button ghost" (click)="goToStep(step-1)" [disabled]="busy">Anterior</button>}</div><div class="actions">
+          @if(suspending){@if(withdrawal(t)){<button type="button" class="button ghost" (click)="close()" [disabled]="busy">Cancelar</button>}@else{<button type="button" class="button ghost" (click)="suspending=false;step=0" [disabled]="busy">Volver a la revisión</button>}<button type="submit" class="button danger" [disabled]="busy||!draft.password||draft.reason.trim().length<3">{{withdrawal(t) ? 'Confirmar retiro' : 'Confirmar suspensión'}}</button>}
+          @else if(step<4){<button type="submit" class="button primary" [disabled]="busy||!canContinue" [attr.aria-describedby]="!canContinue?'enablement-step-problems':null">Continuar</button>}
           @else{<button type="submit" class="button primary" [disabled]="busy||!canActivate" data-testid="enablement-activate">Confirmar habilitación</button>}
         </div></div>
         @if(!suspending&&(t.current||t.state==='SIGNED_ENABLED')){<details class="suspension"><summary>Suspender nuevas aperturas</summary><p class="muted">Conserva las cuentas existentes y su historial. Requiere motivo, contraseña y MFA cuando corresponda.</p><button type="button" class="button danger small" (click)="suspending=true;step=4" [disabled]="busy">Suspender habilitación</button></details>}
       </form>
     }
-    @if(history; as h){<section class="history"><h3>Historial de {{h.label}}</h3>@for(r of h.history;track r.id){<article><strong>Versión {{r.version}} · {{r.action==='ENABLED'?'Declaración presentada':r.action==='DRAFT'?'Borrador guardado':'Suspensión'}}</strong><p>{{r.actorName}} · {{r.created_at|date:'dd/MM/yyyy HH:mm'}}</p><p>{{r.reason}}</p><details><summary>Datos y condiciones declarados</summary><p>{{r.legal_name}} · RNC {{r.tax_id}}</p><p>{{r.authority}} · {{r.legal_reference}}</p><p>{{r.terms_text}}</p><p>{{r.accepted&&r.identity_confirmed?'Aceptación e identidad confirmadas expresamente':'Sin nueva aceptación de activación'}}</p></details><small>Vigencia {{r.valid_from | date:'dd/MM/yyyy':'UTC'}}@if(r.valid_until){ a {{r.valid_until | date:'dd/MM/yyyy':'UTC'}} } · Declaración {{r.terms_version}}</small><div class="actions">@for(id of r.document_ids;track id){<button type="button" class="button ghost small" (click)="download(id)">Consultar respaldo</button>}</div></article>}</section>}
+    @if(history; as h){<section class="history"><h3>Historial de {{h.label}}</h3>@for(r of h.history;track r.id){<article><strong>Versión {{r.version}} · {{r.action==='ENABLED'?'Declaración presentada':r.action==='DRAFT'?'Borrador guardado':'Suspensión'}}</strong><p>{{r.actorName}} · {{when(r.created_at)}}</p><p>{{r.reason}}</p><details><summary>Datos y condiciones declarados</summary><p>{{r.legal_name}} · RNC {{r.tax_id}}</p><p>{{r.authority}} · {{r.legal_reference}}</p><p>{{r.terms_text}}</p><p>{{r.accepted&&r.identity_confirmed?'Aceptación e identidad confirmadas expresamente':'Sin nueva aceptación de activación'}}</p></details><small>Vigencia {{r.valid_from | date:'dd/MM/yyyy':'UTC'}}@if(r.valid_until){ a {{r.valid_until | date:'dd/MM/yyyy':'UTC'}} } · Declaración {{r.terms_version}}</small><div class="actions">@for(id of r.document_ids;track id){<button type="button" class="button ghost small" (click)="download(id)">Consultar respaldo</button>}</div></article>}</section>}
   } @else if(refreshing){<p role="status">Consultando habilitación…</p>}
 </section>

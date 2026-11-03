@@ -1,5 +1,82 @@
 # Decisiones arquitectónicas vigentes
 
+## Numeración de socios y evaluación explícita —2026-11-02
+
+La afiliación no crea otro cliente ni una cuenta. Su número nuevo se asigna mediante
+`MEMBERS`, dentro del motor comercial existente; sucursal y registrador no separan
+el contador. Prefijo/fecha/reinicio son configuración institucional para emisiones
+futuras, sin renumerar ni reutilizar referencias históricas. Se conservan valores
+manuales anteriores; nuevas referencias manuales por API requieren administración.
+
+La bandeja KYC es una proyección del perfil versionado, no un nuevo flujo de
+aprobación. No se asigna riesgo/PEP/fondos automáticamente ni se simula una consulta
+a listas externas. El usuario documenta su evaluación y otra persona la revisa.
+OWNER conserva permiso operativo, sin aprobar su propia preparación ni adquirir
+privilegios de plataforma. No se añaden membresías PENDING ni reglas AML/legales
+nuevas. Ver informe del módulo para el contrato y pruebas.
+
+## 2026-11-01 — Un expediente y un preflight para cliente/socio/cuenta
+
+No se introduce una categoría obligatoria «cliente de ahorro» ni otro registro
+para socios. Se reutilizan cliente, afiliación y titularidad existentes; el alta
+no crea ninguna de las otras relaciones. Ambos puntos de apertura consumen el
+mismo preflight y sus comandos canónicos. La subsanación usa el panel/expediente
+existente y vuelve por el router con un borrador sin autoridad, nunca un tenant
+aportado por la UI. No se inventan estados PENDING/EXPIRED de afiliación ni reglas
+nuevas de admisión/vencimiento. La serie y el asignador de cuentas no cambian.
+[Decisión aplicada y evidencia](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
+
+## 2026-11-01 — Solicitud de ahorro en revisión: solo lectura, sin migración
+
+A petición del propietario, una solicitud inicial enviada no se edita ni se reenvía
+mientras AlgoCrédito la revisa. Se reutilizan la máquina de declaraciones174, el
+estado de elegibilidad180 y la proyección181; no se crea otro estado ni tabla. El
+servidor decide (`request.canEdit` y409) y la UI solo lo refleja. Se excluye la
+renovación (concesión anterior, RENEWAL_REVIEW) porque el contrato174 permite
+actualizarla y sus pruebas lo exigen. Retirar = suspensión voluntaria existente.
+Fechas presentadas en la zona de la empresa sin tocar lo almacenado.
+
+## 2026-11-01 — Un contrato de descarga, adaptadores de lectura confinada
+
+La compatibilidad solicitada no convierte el almacenamiento en una ruta pública
+ni permite lectura directa desde Admin. Linux conserva procfs y macOS usa openat
+con el Python3 del sistema en modo aislado/sin site; no se usa lstat+readFile como
+sustituto de descriptores fijados. Se mantienen revisión humana, MFA, reautenticación,
+permisos, integridad y auditoría. El helper macOS es exclusivamente del custodio
+público, acotado en tiempo/salida y sin entorno heredado. Ningún fallo habilita un
+fallback por rutas. No hay migración ni nueva autoridad financiera.
+
+## Panel Admin: proyecto independiente —2026-10-31
+
+El frontend, backend y schema propios del panel se mantienen exclusivamente en
+`/Users/wilmegonzalez/Documents/GitHub/algocredito-admin`.
+No editar ni reconstruir Admin en este checkout público. Aquí permanecen el
+API público, workers, Financial Core, historial principal, puente SQL y custodio
+documental. Las utilidades compartidas necesarias se copiaron al proyecto Admin.
+Las pruebas cruzadas se componen en temporales desde ambos checkouts; no hay
+imports runtime ni fuentes enlazadas entre proyectos. [Guía Admin](../../algocredito-admin/README.md).
+
+
+## Suspensión de elegibilidad de ahorro: se mantiene la política vigente —2026-10-31
+
+Decisión del propietario tras evaluar la alternativa. Suspender, revocar o vencer la elegibilidad
+detiene aperturas, depósitos, transferencias, pagos de préstamos desde cuentas, débitos
+automáticos y devengo/acreditación de intereses (diferidos, sin saltar períodos); conserva
+retiros y devoluciones legítimos, saldos, contratos e historia. No se adopta mantener pagos e
+intereses durante la suspensión: exigiría redefinir guardas protegidas (170/171/174) en una181.
+Se reconsidera solo con una nueva autorización del Financial Core.
+[Contrato](SAVINGS_PLATFORM_ELIGIBILITY.md).
+
+## Verificar después de reponer privilegios; 180 permanece inmutable —2026-10-31
+
+Instrucción expresa del propietario: 180 certificada no se edita ni se reconstruye. La falla de
+restauración era de orden, no de esquema: una base restaurada con `--no-privileges` devuelve
+EXECUTE a PUBLIC hasta que `runtime-privileges.sql` lo retira. Se elige reponer los privilegios
+oficiales antes de la verificación final del migrador (reduce la exposición) y comprobar después
+los privilegios efectivos con un SQL de solo lectura compartido por `migrate.sh` y `restore.sh`.
+No se crea181: no hay defecto de esquema. Una verify certificada nunca se relaja para adaptarse a
+un orden de despliegue.
+
 ## Elegibilidad de ahorro como decisión de plataforma —2026-10-31
 
 Solicitud expresa del propietario: la captación deja de depender solo de la declaración de la
@@ -1980,3 +2057,45 @@ bloqueo de la cuenta, como en los retiros, porque el orden inverso se interbloqu
 retención es exigible el producto no debe remunerarse hasta tener ese contrato. El interbloqueo
 retiro ↔ transferencia encontrado (3A-01) queda fuera de esta autorización.
 [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_SAVINGS_INTEREST_PHASE_3A.md).
+
+## 2026-10-31 — Seguimiento de revisión separado de concesión de ahorro
+
+Se añade principal181 para proyectar observaciones públicas/versiones sin tocar
+180 ni Admin003. No se comparte la base Admin con el runtime público. Se amplía
+el custodio Unix existente a declaraciones propias; no se crea una vinculación
+institucional ni otro sistema de documentos. Se conserva una revisión viva por
+empresa/tipo: la anterior se cierra explícitamente mediante sus facultades antes
+de abrir la revisión de una declaración subsanada. Intenciones/recibos existentes
+resuelven confirmaciones perdidas; solo la decisión financiera180 otorga ahorro.
+
+## 2026-11-01 — Identidad declarada protegida también sin vínculo comercial
+
+Corrección expresa del propietario: una identidad de suscripción ya declarada
+no se sustituye desde Empresa y políticas, tampoco en trial/local sin AlgoBack.
+La UI y el PATCH del backend la protegen; no se cambia Billing ni la identidad
+almacenada. Tenants históricos sin declaración pueden completar la inicial.
+Cuentas presenta el tipo de documento de la operadora, separado del suscriptor,
+y explica dentro de cada paso los requisitos que impiden continuar. Sin SQL ni
+cambio de semántica financiera.
+
+
+## 2026-11-01 — Compleción controlada de identidad histórica ausente
+
+Para el defecto concreto de Empresa Demo, con autorización expresa y confirmación
+de que toda su historia es sintética, se añade una nueva revisión de la misma
+operadora DIRECT/COMPANY cuya identificación histórica era nula. No es sustitución
+de entidad ni edición de facturación. Recibo de mantenimiento append-only,
+autoridad migradora y evidencia preservan la primera versión y los documentos
+históricos. Ningún runtime puede concederse esta facultad.182 y183 son nuevas
+versiones secuenciales, congeladas tras su construcción/restauración satisfactoria;
+183 conserva182 y trata el nombre comercial histórico. No hay nuevo schema Admin.
+[Contrato y límites](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md#completar-una-identidad-histórica-ausente--2026-11-01).
+
+
+## 2026-11-01 — Autoridad explícita del Superadmin sobre elegibilidad
+
+A petición del propietario se permite que un SUPERADMIN administrativo real y
+vigente ocupe las etapas de solicitante/aprobador/ejecutor de ahorro. Nueva184,
+sin editar180: flag explícito solo en nuevas decisiones, con los mismos recibos,
+RLS, auditoría y comprobaciones jurídicas; no afecta dinero ni autoridad del
+suscriptor público. Otros actores conservan independencia. [Contrato Admin](../../algocredito-admin/docs/DECISIONS.md).

@@ -226,7 +226,7 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     const before = (await sql(f3, `SELECT (SELECT count(*) FROM customer_accounts WHERE tenant_id=$1) AS accounts,
       (SELECT count(*) FROM customer_account_movements WHERE tenant_id=$1) AS movements`, [f3.tenantId])).rows[0];
     const preview = await context();
-    assert.ok(preview.branchName);assert.equal(preview.clientId,c);
+    assert.ok(preview.branchName);assert.equal(preview.clientId,c);assert.equal(preview.clientName,'Juan Pérez');
     assert.equal(preview.items.find((i:any)=>i.productId===p.id).eligible,true);
     assert.equal(preview.items.find((i:any)=>i.productId===protectedProduct.id).code,'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED');
     const after = (await sql(f3, `SELECT (SELECT count(*) FROM customer_accounts WHERE tenant_id=$1) AS accounts,
@@ -240,6 +240,47 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     assert.equal(used.items.find((i:any)=>i.productId===p.id).code,'ACCOUNT_LIMIT_PER_CLIENT');
     await rejects(open(f3,p.id,c),'ACCOUNT_LIMIT_PER_CLIENT',409);
     await authorize(f3,'SUSPENDED');assert.deepEqual((await context()).items,[]);
+  });
+
+  await t.test('ciclo cliente/socio: alta independiente, comprobación previa, afiliación activa/finalizada y duplicados concurrentes', async () => {
+    const f=await fixture('ciclo-independiente');await authorize(f,'GRANTED');const preparer=f.ownerId;await declare(f,preparer);const savings=await product(f,'CICLO-LIBRE') as any;
+    const holder=await customer(f);
+    assert.equal((await sql(f,'SELECT count(*)::int AS n FROM party_affiliations WHERE tenant_id=$1 AND client_id=$2',[f.tenantId,holder])).rows[0].n,0,'el alta del cliente no lo afilia');
+    const memberProduct=await product(f,'CICLO-SOCIO',{requiresAffiliation:true,affiliationType:'MEMBER'}) as any;
+    const context=()=>call(f,()=>accounts.openingContext(req(f,f.ownerId,{},{},{clientId:holder}))) as Promise<any>;
+    const missing=await context();assert.equal(missing.items.find((i:any)=>i.productId===memberProduct.id).code,'ACCOUNT_AFFILIATION_REQUIRED');
+    assert.equal(missing.items.find((i:any)=>i.productId===savings.id).eligible,true,'otros productos no inventan membresía');
+    await rejects(open(f,memberProduct.id,holder,preparer),'ACCOUNT_AFFILIATION_REQUIRED',422);
+    const first=await call(f,()=>accounts.createAffiliation(req(f,f.ownerId,{startedOn:'2026-01-01'},{clientId:holder}))) as any;
+    assert.equal((await context()).items.find((i:any)=>i.productId===memberProduct.id).eligible,true);
+    await call(f,()=>accounts.endAffiliation(req(f,f.ownerId,{endedOn:'2026-02-01',reason:'Baja sintética'},{clientId:holder,affiliationId:first.id})));
+    assert.equal((await context()).items.find((i:any)=>i.productId===memberProduct.id).eligible,false);
+    await rejects(open(f,memberProduct.id,holder,preparer),'ACCOUNT_AFFILIATION_REQUIRED',422);
+    // El contrato no tiene PENDING/EXPIRED; no se inventan estados ni aprobaciones.
+    await assert.rejects(sql(f,`INSERT INTO party_affiliations(tenant_id,client_id,affiliation_type,status,started_on,created_by) VALUES($1,$2,'MEMBER','PENDING','2026-03-01',$3)`,[f.tenantId,holder,f.ownerId]),/check constraint/);
+    const race=await Promise.allSettled([1,2].map(()=>call(f,()=>accounts.createAffiliation(req(f,f.ownerId,{startedOn:'2026-03-01'},{clientId:holder})))));
+    assert.equal(race.filter(r=>r.status==='fulfilled').length,1);assert.equal(race.filter(r=>r.status==='rejected').length,1);
+    const rejected=race.find(r=>r.status==='rejected') as PromiseRejectedResult;assert.equal(rejected.reason.code,'ACCOUNT_AFFILIATION_ACTIVE');
+    assert.equal((await sql(f,"SELECT count(*)::int AS n FROM party_affiliations WHERE tenant_id=$1 AND client_id=$2 AND status='ACTIVE'",[f.tenantId,holder])).rows[0].n,1);
+    assert.equal((await sql(f,'SELECT count(*)::int AS n FROM customer_account_parties WHERE tenant_id=$1 AND client_id=$2',[f.tenantId,holder])).rows[0].n,0,'la afiliación nunca abre cuenta');
+    const key=randomUUID();const requests=await Promise.all([1,2,3].map(()=>open(f,memberProduct.id,holder,preparer,key)));
+    assert.equal(new Set(requests.map(r=>r.body.id)).size,1);assert.ok(requests.every(r=>r.body.accountNumber===null));
+    await rejects(decide(f,'approveAccount',requests[0].body.id,preparer,requests[0].body.version),'ACCOUNT_SELF_APPROVAL_FORBIDDEN',403);
+  });
+
+  await t.test('numeración canónica compartida por productos, sucursales y actores sin crear series nuevas',async()=>{
+    const f=await fixture('numeracion-independiente');await authorize(f,'GRANTED');const preparer=f.ownerId,approver=await member(f,'ciclo-aprobador');for(const actor of [preparer,approver])await declare(f,actor);const savings=await product(f,'SERIE-A') as any;
+    const productB=await product(f,'SECUENCIA-COMPARTIDA') as any,holderA=await customer(f),holderB=await customer(f);
+    const branch=randomUUID();await sql(f,`INSERT INTO branches(id,tenant_id,code,name,status,is_main,timezone,created_by,currency) VALUES($1,$2,'SEQ2','Sucursal secuencia','ACTIVE',false,'America/Santo_Domingo',$3,'DOP')`,[branch,f.tenantId,f.ownerId]);
+    await sql(f,'UPDATE clients SET servicing_branch_id=$2 WHERE id=$1',[holderB,branch]);
+    const contextB={...f,branchId:branch,branchContext:{...f.branchContext,branchId:branch}};
+    const a=(await open(f,savings.id,holderA,preparer)).body;
+    const b=(await open(contextB,productB.id,holderB,f.ownerId)).body;
+    const result=await Promise.all([decide(f,'approveAccount',a.id,approver,a.version),decide(contextB,'approveAccount',b.id,approver,b.version)]);
+    assert.equal(new Set(result.map(r=>r.accountNumber)).size,2);
+    const issues=await sql(f,`SELECT module,count(*)::int AS n FROM commercial_numbering_issues WHERE tenant_id=$1 AND number=ANY($2::text[]) GROUP BY module`,[f.tenantId,result.map(r=>r.accountNumber)]);
+    assert.equal(issues.rows.length,1);assert.equal(issues.rows[0].module,'ACCOUNT_SAVINGS');assert.equal(issues.rows[0].n,2);
+    assert.equal(result[0].branchId===result[1].branchId,false);
   });
 
   await t.test('apertura: solicitud idempotente, titular elegible, aprobación independiente y número AHO', async () => {
@@ -487,6 +528,52 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
       ORDER BY action`, [f.tenantId]);
     assert.deepEqual(kept.rows.map(r => r.action), ['ACCOUNT_OPENING_APPROVED', 'ACCOUNT_PRODUCT_CREATED', 'CLIENT_COMPLIANCE_PROFILE_PREPARED']);
   });
+  await t.test('185 socios: serie canónica global, formato con sucursal, recibo concurrente e historia no reutilizable',async()=>{
+    const f=await fixture('socios185'), one=await customer(f),two=await customer(f),three=await customer(f);
+    const branch=randomUUID();
+    await sql(f,`INSERT INTO branches(id,tenant_id,code,name,status,is_main,timezone,created_by,currency) VALUES($1,$2,'NORTE','Norte','ACTIVE',false,'America/Santo_Domingo',$3,'DOP')`,[branch,f.tenantId,f.ownerId]);
+    await sql(f,'UPDATE clients SET servicing_branch_id=$3 WHERE tenant_id=$1 AND id=$2',[f.tenantId,two,branch]);
+    await call(f,()=>numbering.update(req(f,f.ownerId,{module:'MEMBERS',template:'SOC-{YYYY}-{BRANCH}-{SEQ:6}',reset:'NONE',revision:0})));
+    const key=randomUUID(),body={startedOn:'2026-01-01',idempotencyKey:key};
+    const registration=await Promise.all([call(f,()=>accounts.createAffiliation(req(f,f.ownerId,body,{clientId:one}))),call(f,()=>accounts.createAffiliation(req(f,f.ownerId,body,{clientId:one})))]);
+    assert.equal(registration[0].id,registration[1].id);assert.match(registration[0].memberReference,/^SOC-[0-9]{4}-[A-Z0-9_-]+-000001$/);
+    await rejects(call(f,()=>accounts.createAffiliation(req(f,f.ownerId,{...body,startedOn:'2026-02-01'},{clientId:one}))),'MEMBER_REGISTRATION_KEY_REUSED',409);
+    const next=await call(f,()=>accounts.createAffiliation(req(f,f.ownerId,{startedOn:'2026-01-01'},{clientId:two})));
+    assert.match(next.memberReference,/-NORTE-000002$/);
+    assert.equal((await sql(f,`SELECT count(*)::int AS n FROM commercial_numbering_issues WHERE tenant_id=$1 AND module='MEMBERS'`,[f.tenantId])).rows[0].n,2);
+    assert.equal((await sql(f,`SELECT count(*)::int AS n FROM commercial_numbering_issues WHERE tenant_id=$1 AND module='ACCOUNT_SAVINGS'`,[f.tenantId])).rows[0].n,0);
+    await call(f,()=>accounts.endAffiliation(req(f,f.ownerId,{endedOn:'2026-02-01',reason:'Baja documentada'},{clientId:one,affiliationId:registration[0].id})));
+    assert.equal((await call(f,()=>accounts.createAffiliation(req(f,f.ownerId,body,{clientId:one})))).id,registration[0].id,'replay no reactiva una afiliación finalizada');
+    await assert.rejects(call(f,()=>accounts.createAffiliation(req(f,f.ownerId,{startedOn:'2026-01-01',memberReference:registration[0].memberReference},{clientId:three}))),/MEMBER_REFERENCE_USED/);
+    await rejects(call(f,()=>accounts.createAffiliation(req(f,f.officerId,{startedOn:'2026-01-01',memberReference:'MANUAL'},{clientId:three},{},['accounts.manage','clients.view'],'CUSTOM'))),'MEMBER_REFERENCE_MANAGED',403);
+    const parallelClients=await Promise.all([customer(f),customer(f),customer(f)]);
+    const parallelActor=await member(f,'registrador-socios');
+    const concurrentMembers=await Promise.all(parallelClients.map((id,index)=>call(f,()=>accounts.createAffiliation(req(f,index%2?parallelActor:f.ownerId,{startedOn:'2026-01-01',idempotencyKey:randomUUID()},{clientId:id})))));
+    assert.equal(new Set(concurrentMembers.map(row=>row.memberReference)).size,3);
+    assert.deepEqual(concurrentMembers.map(row=>row.memberReference.slice(-6)).sort(),['000003','000004','000005']);
+    const catalog=await call(f,()=>numbering.list(req(f,f.ownerId))) as any;
+    const entry=catalog.items.find((item:any)=>item.module==='MEMBERS');
+    await call(f,()=>numbering.update(req(f,f.ownerId,{module:'MEMBERS',template:'NUEVO-{YYYY}-{SEQ:5}',reset:'YEARLY',revision:entry.revision})));
+    const firstYear=await call(f,()=>withTenant(f.tenantId,c=>engine.allocateCommercialNumber(c,f.tenantId,'MEMBERS','2040-01-01')));
+    const secondYear=await call(f,()=>withTenant(f.tenantId,c=>engine.allocateCommercialNumber(c,f.tenantId,'MEMBERS','2041-01-01')));
+    assert.equal(firstYear,'NUEVO-2040-00001');assert.equal(secondYear,'NUEVO-2041-00001');
+    assert.equal((await sql(f,'SELECT member_reference FROM party_affiliations WHERE id=$1',[registration[0].id])).rows[0].member_reference,registration[0].memberReference);
+    assert.equal((await sql(f,`SELECT count(*)::int AS n FROM audit_logs WHERE tenant_id=$1 AND action='ACCOUNT_AFFILIATION_CREATED'`,[f.tenantId])).rows[0].n,5);
+  });
+  await t.test('bandeja de cumplimiento: OWNER ve preparación ajena, revisores reales, aislamiento y desaparición tras decisión',async()=>{
+    const f=await fixture('bandeja'),holder=await customer(f),preparer=await member(f,'preparador-bandeja');
+    await declare(f,f.ownerId);
+    const prepared=await call(f,()=>compliance.prepareComplianceProfile(req(f,preparer,{nationality:'DO',residenceCountry:'DO',pepStatus:'NOT_PEP',economicActivity:'Comercio',sourceOfFunds:'BUSINESS',expectedMonthlyBand:'UP_TO_100K',riskRating:'MEDIUM',dueDiligenceLevel:'STANDARD',notes:'Evaluación sintética documentada de origen y condición PEP.',nextReviewOn:'2030-01-01'},{clientId:holder}))) as any;
+    const queue=await call(f,()=>compliance.complianceReviewQueue(req(f,f.ownerId,{}, {},{search:'Juan'})));
+    assert.equal(queue.total,1);assert.equal(queue.items[0].preparedByMe,false);
+    const view=await call(f,()=>compliance.complianceProfile(req(f,f.ownerId,{}, {clientId:holder}))) as any;
+    assert.equal(view.clientName,'Juan Pérez');assert.equal(view.canReviewLatest,true);assert.ok(view.reviewers.some((r:any)=>r.id===f.ownerId));assert.ok(!view.reviewers.some((r:any)=>r.id===preparer));
+    const self=await call(f,()=>compliance.complianceProfile(req(f,preparer,{}, {clientId:holder}))) as any;assert.equal(self.canReviewLatest,false);assert.equal(self.reviewBlockReason,'PREPARER');
+    const other=await fixture('bandeja-aislada');assert.equal((await call(other,()=>compliance.complianceReviewQueue(req(other,other.ownerId)))).total,0);
+    await call(f,()=>compliance.reviewComplianceProfile(req(f,f.ownerId,{decision:'APPROVED',reason:'Revisión independiente documentada'},{clientId:holder,profileId:prepared.current.id})));
+    assert.equal((await call(f,()=>compliance.complianceReviewQueue(req(f,f.ownerId)))).total,0);
+  });
+
   await t.test('cupo tenant: reservas, múltiples cuentas por cliente, concurrencia, rechazo, cierre y downgrade', async () => {
     const {devSimulation}=await import('../src/modules/subscriptions/dev-subscription.service.js');
     const cap=await fixture('cupo');

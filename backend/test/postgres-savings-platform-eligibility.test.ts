@@ -204,18 +204,21 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
  });
 
  await t.test('vencimiento de la elegibilidad: deja de admitir sin borrar la decisión',async()=>{
-  const sequence=await lastSequence(a.f.tenantId);
+  const expiry=await fixture('Expiry independent legal chronology');
+  await admin.query("UPDATE organizations SET timezone='Etc/GMT+12' WHERE id=$1",[expiry.f.tenantId]);
+  await declare(expiry);
+  const sequence=await lastSequence(expiry.f.tenantId);
   // Dos zonas IANA reales (UTC-12 y UTC+14): el día civil siempre avanza, sin reloj simulado.
-  await admin.query("UPDATE organizations SET timezone='Etc/GMT+12' WHERE id=$1",[a.f.tenantId]);
-  const today=(await admin.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM organizations WHERE id=$1",[a.f.tenantId])).rows[0].d;
-  const current=(await stateOf(a)).current!;
-  await decide(a.f.tenantId,'GRANTED',{declaration:current.id,sequence,validUntil:today});
-  assert.equal(await authorized(a),true);
-  await admin.query("UPDATE organizations SET timezone='Etc/GMT-14' WHERE id=$1",[a.f.tenantId]);
+  await admin.query("UPDATE organizations SET timezone='Etc/GMT+12' WHERE id=$1",[expiry.f.tenantId]);
+  const today=(await admin.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM organizations WHERE id=$1",[expiry.f.tenantId])).rows[0].d;
+  const current=(await stateOf(expiry)).current!;
+  await decide(expiry.f.tenantId,'GRANTED',{declaration:current.id,sequence,validUntil:today});
+  assert.equal(await authorized(expiry),true);
+  await admin.query("UPDATE organizations SET timezone='Etc/GMT-14' WHERE id=$1",[expiry.f.tenantId]);
   try{
-   const day=(await admin.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM organizations WHERE id=$1",[a.f.tenantId])).rows[0].d;
-   assert.ok(day>today);assert.equal(await authorized(a),false);assert.equal((await stateOf(a)).state,'PLATFORM_EXPIRED');
-  }finally{await admin.query("UPDATE organizations SET timezone='America/Santo_Domingo' WHERE id=$1",[a.f.tenantId]);}
+   const day=(await admin.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM organizations WHERE id=$1",[expiry.f.tenantId])).rows[0].d;
+   assert.ok(day>today);assert.equal(await authorized(expiry),false);assert.equal((await stateOf(expiry)).state,'PLATFORM_EXPIRED');
+  }finally{await admin.query("UPDATE organizations SET timezone='America/Santo_Domingo' WHERE id=$1",[expiry.f.tenantId]);}
  });
 
  await t.test('inmutabilidad: ni siquiera el dueño reescribe o borra decisiones, ni reabre la transición histórica',async()=>{

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 export const moduleSchema = z.enum(['LOANS', 'CONTRACTS', 'RECEIPTS', 'EMPLOYEES', 'PAYROLL', 'CASH_INCOME', 'CASH_EGRESS',
-  'ACCOUNT_SAVINGS', 'ACCOUNT_BALANCE', 'ACCOUNT_CURRENT', 'ACCOUNT_TERM', 'ACCOUNT_INTERNAL', 'ACCOUNT_VOUCHER', 'ACCOUNT_STMT']);
+  'ACCOUNT_SAVINGS', 'ACCOUNT_BALANCE', 'ACCOUNT_CURRENT', 'ACCOUNT_TERM', 'ACCOUNT_INTERNAL', 'ACCOUNT_VOUCHER', 'ACCOUNT_STMT', 'MEMBERS']);
 export type NumberingModule = z.infer<typeof moduleSchema>;
 export const resetSchema = z.enum(['NONE', 'YEARLY', 'MONTHLY']);
 export type Reset = z.infer<typeof resetSchema>;
@@ -30,6 +30,7 @@ export interface ModuleSpec {
   legacyCodes?: 'cash_sequence_legacy_codes';
 }
 export const modules: Record<NumberingModule, ModuleSpec> = {
+  MEMBERS: { label: 'Socios', table: 'party_affiliations', column: 'member_reference', template: 'SOC-{SEQ:6}', reset: 'NONE', maxLength: 60, legacyWidth: 6 },
   LOANS: { label: 'Préstamos', table: 'loans', column: 'loan_number', template: 'PRE-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
   CONTRACTS: { label: 'Contratos de préstamo', table: 'loan_contracts', column: 'contract_number', template: 'CON-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 50, legacyWidth: 6 },
   RECEIPTS: { label: 'Recibos de pago', table: 'payments', column: 'receipt_number', template: 'REC-{YYYY}-{SEQ:6}', reset: 'YEARLY', maxLength: 32, legacyWidth: 6 },
@@ -61,30 +62,31 @@ export function invalid(message: string, status = 422, code = 'NUMBERING_FORMAT_
 }
 const token = /\{YYYY\}|\{YY\}|\{MM\}|\{DD\}|\{SEQ:([1-9]|1[0-8])\}/g;
 export function validateFormat(format: Format, maxLength: number, module?: NumberingModule): Format {
-  const tokens = [...format.template.matchAll(token)];
+  const memberTemplate = module === 'MEMBERS' ? format.template.replaceAll('{BRANCH}', 'S'.repeat(40)) : format.template;
+  const tokens = [...memberTemplate.matchAll(token)];
   if (tokens.filter(t => t[1]).length !== 1) invalid('Incluye exactamente un consecutivo {SEQ:N}, de 1 a 18 dígitos.');
-  if (!/^[A-Za-z0-9 ._\/-]*$/.test(format.template.replace(token, ''))) invalid('Usa las variables disponibles y letras, números, espacios, puntos, guiones o barras.');
+  if (!/^[A-Za-z0-9 ._\/-]*$/.test(memberTemplate.replace(token, ''))) invalid('Usa las variables disponibles y letras, números, espacios, puntos, guiones o barras.');
   if (format.reset !== 'NONE' && !/\{YYYY\}|\{YY\}/.test(format.template)) invalid('El reinicio requiere incluir el año en el formato.');
   if (format.reset === 'MONTHLY' && !format.template.includes('{MM}')) invalid('El reinicio mensual requiere incluir el mes.');
-  if (render(format.template, '2026-12-31', 1n).length > maxLength) invalid(`El número no puede superar ${maxLength} caracteres.`);
+  if (render(memberTemplate, '2026-12-31', 1n).length > maxLength) invalid(`El número no puede superar ${maxLength} caracteres.`);
   // CJ also identifies an opening cash session. Keep the existing PostgreSQL
   // session-code contract: do not save a format that will fail during funding.
   if (module === 'CASH_INCOME' && !/^[A-Z0-9][A-Z0-9-]{3,39}$/.test(render(format.template, '2026-12-31', 1n)))
     invalid('Para ingresos de caja, usa mayúsculas, números y guiones; el resultado debe tener al menos 4 caracteres.');
   return format;
 }
-export function render(template: string, date: string, seq: bigint): string {
+export function render(template: string, date: string, seq: bigint, branchCode = 'SUC'): string {
   const values: Record<string, string> = { YYYY: date.slice(0, 4), YY: date.slice(2, 4), MM: date.slice(5, 7), DD: date.slice(8, 10) };
-  return template.replace(token, (match, width: string | undefined) => width ? seq.toString().padStart(Number(width), '0') : values[match.slice(1, -1)]!);
+  return template.replaceAll('{BRANCH}', branchCode).replace(token, (match, width: string | undefined) => width ? seq.toString().padStart(Number(width), '0') : values[match.slice(1, -1)]!);
 }
 export function period(reset: Reset, date: string) { return reset === 'NONE' ? 'ALL' : reset === 'YEARLY' ? date.slice(0, 4) : date.slice(0, 7); }
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function sequencePattern(template: string, date: string, legacy = false): string {
   const marker = '\u0001';
   const resolved = template.replace(/\{SEQ:([1-9]|1[0-8])\}/, marker);
-  const formatted = render(resolved, date, 1n);
+  const formatted = render(resolved.replaceAll('{BRANCH}', '\u0002'), date, 1n);
   const width = Number(/\{SEQ:(\d+)\}/.exec(template)![1]);
-  return '^' + formatted.split(marker).map(escape).join(`([0-9]{${width},${legacy ? 9 : 18}})`) + '$';
+  return '^' + formatted.split(marker).map(escape).join(`([0-9]{${width},${legacy ? 9 : 18}})`).replaceAll('\u0002', '[A-Z0-9_-]{2,40}') + '$';
 }
 export const commandSchema = z.object({
   module: moduleSchema, template: z.string().min(1).max(120), reset: resetSchema,
