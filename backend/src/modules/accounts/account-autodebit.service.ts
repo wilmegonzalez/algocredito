@@ -171,13 +171,18 @@ const mandateJoins = `FROM customer_account_autodebit_mandates m
   LEFT JOIN users ru ON ru.id=m.registered_by LEFT JOIN users du ON du.id=m.decided_by
   LEFT JOIN users su ON su.id=m.suspended_by LEFT JOIN users vu ON vu.id=m.revoked_by`;
 
+/** Sin `clients.view`, sin nombre del titular (mismo criterio que alertas y excepciones). */
+function withHolderPrivacy<T extends Record<string, unknown>>(row: T, auth: ReturnType<typeof authOf>): T {
+  return hasPermission(auth, 'clients.view') ? row : { ...row, holderFirstName: null, holderLastName: null };
+}
+
 /** Acciones que la pantalla puede ofrecer; el servidor y la base vuelven a decidir. */
 function presentMandate(row: Record<string, unknown>, auth: ReturnType<typeof authOf>) {
   const self = auth.userId, status = row.status, manage = hasPermission(auth, 'accounts.autodebit.manage');
   const approve = hasPermission(auth, 'accounts.autodebit.approve');
   const independent = row.registeredBy !== self && row.suspendedBy !== self;
   return {
-    ...row,
+    ...withHolderPrivacy(row, auth),
     capabilities: {
       canApprove: status === 'PENDING_APPROVAL' && row.registeredBy !== self && approve,
       canReject: status === 'PENDING_APPROVAL' && row.registeredBy !== self && approve,
@@ -403,7 +408,7 @@ export async function listAutoDebitExecutions(req: Request) {
     [...values, filters.pageSize, (filters.page - 1) * filters.pageSize])).rows;
     const total = (await client.query<{ total: number }>(`SELECT count(*)::int AS total ${executionJoins} ${where}`, values)).rows[0]!.total;
     const attempts = await attemptsOf(client, auth.tenantId, rows.map(row => row.id));
-    return { items: rows.map(row => ({ ...row, attemptHistory: attempts.get(row.id) ?? [] })), total, page: filters.page,
+    return { items: rows.map(row => ({ ...withHolderPrivacy(row, auth), attemptHistory: attempts.get(row.id) ?? [] })), total, page: filters.page,
       pageSize: filters.pageSize };
   });
 }
@@ -419,6 +424,6 @@ export async function autoDebitMandateDetail(req: Request) {
     const executions = (await client.query<{ id: string }>(`SELECT ${executionColumns} ${executionJoins}
        WHERE x.tenant_id=$1 AND x.mandate_id=$2 ORDER BY x.obligation_due_date DESC LIMIT 60`, [auth.tenantId, id])).rows;
     const attempts = await attemptsOf(client, auth.tenantId, executions.map(row => row.id));
-    return { ...mandate, events, executions: executions.map(row => ({ ...row, attemptHistory: attempts.get(row.id) ?? [] })) };
+    return { ...mandate, events, executions: executions.map(row => ({ ...withHolderPrivacy(row, auth), attemptHistory: attempts.get(row.id) ?? [] })) };
   });
 }

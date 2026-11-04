@@ -52,7 +52,7 @@
         <span>Página {{ page }} de {{ pages }}</span>
         <button type="button" class="button small" [disabled]="page >= pages" (click)="go(page + 1)">Siguiente</button></div>
     }
-  } @else if (!loading) {
+  } @else if (!loading && !error) {
     <p class="empty" data-testid="alerts-empty">{{ view === 'ATTENDED' ? 'Todavía no hay alertas atendidas.' : 'Sin alertas en esta vista.' }}</p>
   }
 </section>
@@ -70,8 +70,7 @@
         <dl class="facts">
           <div><dt>Ejecución</dt><dd>{{ executionLabels[detail.executionStatus] || detail.executionStatus }} · vence {{ detail.obligationDueDate }}</dd></div>
           <div><dt>Intentos</dt><dd>{{ detail.attempts }} / {{ detail.maxAttempts }}</dd></div>
-          @if (detail.lastDetail) { <div><dt>Último detalle</dt><dd>{{ detail.lastDetail }}</dd></div> }
-          @if (detail.resolutionNote) { <div><dt>Atención</dt><dd>{{ detail.resolutionNote }}</dd></div> }
+                    @if (detail.resolutionNote) { <div><dt>Atención</dt><dd>{{ detail.resolutionNote }}</dd></div> }
         </dl>
         <h3>Intentos</h3>
         @if (detail.attemptHistory.length) {
@@ -98,6 +97,7 @@
         @if (detail.capabilities.canResolve) {
           <button type="button" class="button primary" [disabled]="busy" (click)="decide(detail, 'resolve')" data-testid="alert-detail-resolve">Marcar atendida</button>
         }
+        <button type="button" class="button secondary" (click)="follow(detail.executionId)" data-testid="alert-follow-up">Seguimiento del débito</button>
         <button type="button" class="button secondary" (click)="close()">Cerrar</button>
       </div>
     </section>

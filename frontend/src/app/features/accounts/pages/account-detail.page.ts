@@ -1,3 +1,4 @@
+import { ClientEmailPreferenceComponent } from '../../communications/components/client-email-preference.component';
 import { AccountOperationsComponent } from '../components/account-operations.component';
 import { AccountStatementsComponent } from '../components/account-statements.component';
 import { CommonModule } from '@angular/common';
@@ -40,7 +41,7 @@ const ACTION_COPY: Record<Action, { title: string; message: string; confirm: str
   standalone: true,
   imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
     AccountWithdrawalComponent, AccountTransferComponent, AccountLoanPaymentsComponent, AutoDebitMandatesComponent, AccountInterestComponent,
-    AccountStatementsComponent],
+    AccountStatementsComponent, ClientEmailPreferenceComponent],
   templateUrl: './account-detail.page.html',
   styleUrl: './account-detail.page.scss'
 })

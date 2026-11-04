@@ -352,7 +352,19 @@
 }
 
 @if (tab === 'alerts' && availability && canViewAutoDebit) {
-  <div role="tabpanel" aria-labelledby="accounts-tab-alerts"><app-autodebit-alerts (pendingChange)="onAlertCount($event)" /></div>
+  <div role="tabpanel" aria-labelledby="accounts-tab-alerts">
+    <div class="segmented autodebit-panel-switch" role="group" aria-label="Seguimiento de débitos automáticos">
+      <button type="button" class="button small" [class.primary]="autoDebitPanel === 'alerts'" [attr.aria-pressed]="autoDebitPanel === 'alerts'"
+        (click)="showAutoDebitPanel('alerts')" data-testid="autodebit-panel-alerts">Alertas</button>
+      <button type="button" class="button small" [class.primary]="autoDebitPanel === 'debits'" [attr.aria-pressed]="autoDebitPanel === 'debits'"
+        (click)="showAutoDebitPanel('debits')" data-testid="autodebit-panel-debits">Todos los débitos</button>
+    </div>
+    @if (autoDebitPanel === 'alerts') {
+      <app-autodebit-alerts (pendingChange)="onAlertCount($event)" (followUp)="followAutoDebit($event)" />
+    } @else {
+      <app-autodebit-exceptions [openId]="autoDebitFollowId" />
+    }
+  </div>
 }
 
 @if (settingsMode && tab === 'products' && canManageProducts && availability) {

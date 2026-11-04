@@ -28,6 +28,8 @@ try{
  const tables=await db.query<{name:string}>(`SELECT tablename AS name FROM pg_tables WHERE schemaname='public' ORDER BY tablename`);
  const snapshot:Record<string,{columns:string[];hash:string}>={};
  for(const {name} of tables.rows){
+  // Tablas de versiones posteriores no son historia de este paso.
+  if(before&&!before[name])continue;
   const quote=(value:string)=>'"'+value.replaceAll('"','""')+'"';
   const columns=before?.[name]?.columns??(await db.query<{name:string}>(`SELECT attname AS name FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`,[name])).rows.map(row=>row.name);
   const rows=await db.query(`SELECT ${columns.map(quote).join(',')} FROM ${quote(name)}${name==='schema_migrations'?' WHERE version<=184':''}`);

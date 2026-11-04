@@ -25,6 +25,14 @@ export class OrganizationApiService extends ApiClient {
       return this.http.put<EmailSettingsResponse>(`${this.base}/email/settings`, body);
     }
 
+  verifyEmailSettings() {
+      return this.http.post<{ ok: boolean }>(`${this.base}/email/settings/verify`, {});
+    }
+
+  setEmailEnabled(enabled: boolean) {
+      return this.http.put<{ enabled: boolean }>(`${this.base}/email/enabled`, { enabled });
+    }
+
   testEmailSettings(to: string) {
       return this.http.post<{ ok: boolean; to: string }>(
         `${this.base}/email/settings/test`, { to }

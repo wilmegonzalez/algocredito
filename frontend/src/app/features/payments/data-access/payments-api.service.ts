@@ -1,3 +1,4 @@
+import type { ReceiptEmailStatus } from '../models/payments.models';
 import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
@@ -76,6 +77,14 @@ export class PaymentsApiService extends ApiClient {
 
   paymentReceipt(paymentId: string) {
       return this.http.get<PaymentReceipt>(`${this.base}/payments/${paymentId}/receipt`);
+    }
+
+  receiptEmailStatus(paymentId: string) {
+      return this.http.get<ReceiptEmailStatus>(`${this.base}/payments/${paymentId}/receipt-email`);
+    }
+
+  sendReceiptEmail(paymentId: string) {
+      return this.http.post<ReceiptEmailStatus>(`${this.base}/payments/${paymentId}/receipt-email`, {});
     }
 
   paymentReceiptPdf(paymentId: string) {

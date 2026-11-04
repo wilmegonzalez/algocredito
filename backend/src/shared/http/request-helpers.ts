@@ -616,48 +616,56 @@ export async function receiptForAuthorizedPayment(
     const snapshot = result.rows[0]?.snapshot as ReceiptSnapshot | undefined;
     if (!snapshot) return null;
 
-    /**
-     * Marca de la empresa aplicada al presentar, no al guardar.
-     *
-     * El comprobante inmutable conserva los datos que identifican
-     * legalmente al emisor y toda la información financiera; eso no se
-     * toca. El logotipo, el texto del pie y el tamaño de papel son
-     * preferencias de presentación: si la empresa cambia su logotipo, un
-     * recibo reimpreso hoy debe salir con el logotipo de hoy. Además, así
-     * los recibos anteriores a esta función también los muestran, en vez
-     * de quedar sin marca para siempre.
-     */
-    const branding = await client.query<{
-      logoUrl: string | null;
-      receiptFooter: string | null;
-      paperSize: string | null;
-      taxIdType: string | null;
-    }>(
-      `SELECT logo_url AS "logoUrl",
-              receipt_footer AS "receiptFooter",
-              receipt_paper_size AS "paperSize",
-              CASE WHEN EXISTS(SELECT 1 FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id) THEN
-                (SELECT v.tax_id_type FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id ORDER BY v.version LIMIT 1)
-                ELSE tax_id_type END AS "taxIdType"
-       FROM organizations
-       WHERE id = $1`,
-      [auth.tenantId]
-    );
-    const brand = branding.rows[0];
-    if (!brand) return snapshot;
-    return {
-      ...snapshot,
-      company: {
-        ...snapshot.company,
-        logoUrl: brand.logoUrl,
-        receiptFooter: brand.receiptFooter,
-        paperSize: brand.paperSize === 'LETTER' ? 'LETTER' : 'A4',
-        // El tipo de identificación fiscal solo se rellena si el recibo no
-        // lo guardó: los recibos nuevos ya lo traen.
-        taxIdType: snapshot.company.taxIdType ?? brand.taxIdType
-      }
-    };
+    return applyReceiptBranding(client, auth.tenantId, snapshot);
   });
+}
+
+/**
+ * Marca de la empresa aplicada al presentar, no al guardar.
+ *
+ * El comprobante inmutable conserva los datos que identifican
+ * legalmente al emisor y toda la información financiera; eso no se
+ * toca. El logotipo, el texto del pie y el tamaño de papel son
+ * preferencias de presentación: si la empresa cambia su logotipo, un
+ * recibo reimpreso hoy debe salir con el logotipo de hoy. Además, así
+ * los recibos anteriores a esta función también los muestran, en vez
+ * de quedar sin marca para siempre.
+ */
+export async function applyReceiptBranding(
+  client: PoolClient,
+  tenantId: string,
+  snapshot: ReceiptSnapshot
+): Promise<ReceiptSnapshot> {
+  const branding = await client.query<{
+    logoUrl: string | null;
+    receiptFooter: string | null;
+    paperSize: string | null;
+    taxIdType: string | null;
+  }>(
+    `SELECT logo_url AS "logoUrl",
+            receipt_footer AS "receiptFooter",
+            receipt_paper_size AS "paperSize",
+            CASE WHEN EXISTS(SELECT 1 FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id) THEN
+              (SELECT v.tax_id_type FROM tenant_operator_versions v WHERE v.tenant_id=organizations.id ORDER BY v.version LIMIT 1)
+              ELSE tax_id_type END AS "taxIdType"
+     FROM organizations
+     WHERE id = $1`,
+    [tenantId]
+  );
+  const brand = branding.rows[0];
+  if (!brand) return snapshot;
+  return {
+    ...snapshot,
+    company: {
+      ...snapshot.company,
+      logoUrl: brand.logoUrl,
+      receiptFooter: brand.receiptFooter,
+      paperSize: brand.paperSize === 'LETTER' ? 'LETTER' : 'A4',
+      // El tipo de identificación fiscal solo se rellena si el recibo no
+      // lo guardó: los recibos nuevos ya lo traen.
+      taxIdType: snapshot.company.taxIdType ?? brand.taxIdType
+    }
+  };
 }
 
 export const auditQuerySchema = z.object({

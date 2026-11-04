@@ -1,4 +1,8 @@
-@if(complianceReturn===client?.id){<p class="notice info"><a class="button secondary small" routerLink="/clientes/cumplimiento" [queryParams]="{cliente:complianceReturn}" [state]="{accountOpening:openingReturn}">Volver a revisión de cumplimiento</a></p>}
+@if(complianceReturn===client?.id){
+  <div class="notice info opening-return-notice" role="status" data-testid="compliance-return-notice"><p>Estás revisando el cumplimiento de este cliente. Consulta sus documentos y vuelve a la bandeja para registrar tu decisión.</p>
+    <a class="button secondary small" routerLink="/clientes/cumplimiento" [queryParams]="{cliente:complianceReturn}" [state]="{accountOpening:openingReturn}">Volver a revisión de cumplimiento</a>
+  </div>
+}
 @if(canReturnToOpening){
   <div class="notice opening-return-notice" role="status"><p>Estás completando un requisito de apertura. Guarda los cambios y vuelve para comprobarlos; no se ha abierto una cuenta.</p>
     <a class="button secondary small" routerLink="/cuentas" [state]="{accountOpening: openingReturn}">Volver a la apertura y comprobar</a>
@@ -125,6 +129,7 @@
 
       @if (tab === 'general') {
         <section class="surface" role="tabpanel" id="client-panel-general" aria-labelledby="client-tab-general">
+          <div class="surface-body client-email-preference"><app-client-email-preference [clientId]="client.id" [showToggle]="true" [canEdit]="canEditClient" /></div>
           <div class="surface-header"><div><h2>Información general</h2><p>Datos principales del cliente.</p></div>
             @if (canEditClient) { <button type="button" class="button secondary" (click)="openEdit()">Editar información</button> }
           </div>

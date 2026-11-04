@@ -23,3 +23,13 @@ emailRouter.post(
   allowPermission('organization.manage'),
   controller.postEmailTest
 );
+emailRouter.post(
+  '/email/settings/verify',
+  allowPermission('organization.manage'),
+  controller.postEmailVerify
+);
+emailRouter.put(
+  '/email/enabled',
+  allowPermission('organization.manage'),
+  controller.putEmailEnabled
+);

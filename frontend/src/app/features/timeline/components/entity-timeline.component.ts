@@ -1,5 +1,6 @@
 import { AppDatePipe } from '../../../shared/format/format.pipes';
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { formatMoney } from '../../../shared/utils/currency';
@@ -127,6 +128,8 @@ import type { EntityTimeline, TimelineEntry } from '../models/timeline.models';
 })
 export class EntityTimelineComponent implements OnInit {
   private readonly timelineApi = inject(TimelineApiService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroy = inject(DestroyRef);
 
   @Input({ required: true }) entityKind!: 'CLIENT' | 'LOAN';
   @Input({ required: true }) entityId!: string;
@@ -144,7 +147,10 @@ export class EntityTimelineComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.timelineApi.entityTimeline(this.entityKind, this.entityId).pipe(
-      finalize(() => { this.loading = false; })
+      // La respuesta puede llegar fuera de la detección automática: sin esto la
+      // historia se quedaba en el esqueleto de carga aunque el servidor respondiera.
+      finalize(() => { this.loading = false; this.cdr.markForCheck(); }),
+      takeUntilDestroyed(this.destroy)
     ).subscribe({
       next: (timeline) => { this.timeline = timeline; },
       error: (error: unknown) => {

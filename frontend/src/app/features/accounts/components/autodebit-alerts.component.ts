@@ -52,6 +52,8 @@ export class AutoDebitAlertsComponent implements OnInit {
   private readonly destroy = inject(DestroyRef);
   /** Pendientes con el alcance de quien consulta, para el contador de la pestaña. */
   @Output() readonly pendingChange = new EventEmitter<number>();
+  /** Abre el seguimiento del débito (bandeja de débitos) de la alerta. */
+  @Output() readonly followUp = new EventEmitter<string>();
   readonly views = VIEWS;
   readonly icons = { X };
   readonly money = formatMoneyText;
@@ -83,7 +85,7 @@ export class AutoDebitAlertsComponent implements OnInit {
           this.items = page.items; this.total = page.total; this.summary = page.summary;
           this.pendingChange.emit(page.summary.pending);
         },
-        error: e => { this.items = []; this.error = apiErrorMessage(e, 'No pudimos cargar las alertas de débitos automáticos.'); }
+        error: e => { this.items = []; this.total = 0; this.error = apiErrorMessage(e, 'No pudimos cargar las alertas de débitos automáticos.'); }
       });
   }
   setView(view: AutoDebitAlertView) { if (this.view !== view) { this.view = view; this.page = 1; this.error = ''; this.load(); } }
@@ -98,6 +100,7 @@ export class AutoDebitAlertsComponent implements OnInit {
       });
   }
   close() { this.detail = null; }
+  follow(executionId: string) { this.detail = null; this.followUp.emit(executionId); }
   backdrop(event: MouseEvent) { if (event.target === event.currentTarget) this.close(); }
 
   async decide(alert: AutoDebitAlert, action: 'acknowledge' | 'resolve') {

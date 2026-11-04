@@ -80,6 +80,12 @@ accountsRouter.post('/accounts/autodebit/mandates/:mandateId/reactivate',
   allowAnyPermission('accounts.autodebit.approve', 'accounts.autodebit.manage'), controller.reactivateAutoDebitMandate);
 accountsRouter.post('/accounts/autodebit/mandates/:mandateId/revoke', allowPermission('accounts.autodebit.manage'), controller.revokeAutoDebitMandate);
 accountsRouter.get('/accounts/autodebit/executions', view, controller.listAutoDebitExecutions);
+// Excepciones de débitos automáticos: consulta y seguimiento. No cobran ni reintentan;
+// la recuperación de la cuota es el cobro canónico de Pagos.
+accountsRouter.get('/accounts/autodebit/exceptions', view, controller.listAutoDebitExceptions);
+accountsRouter.get('/accounts/autodebit/exceptions/:executionId', view, controller.autoDebitExceptionDetail);
+accountsRouter.post('/accounts/autodebit/exceptions/:executionId/notes', allowPermission('accounts.autodebit.manage'),
+  controller.addAutoDebitExceptionNote);
 // 172: alertas operativas de débitos automáticos. Reconocer o atender no cobra ni reintenta.
 accountsRouter.get('/accounts/autodebit/alerts', view, controller.listAutoDebitAlerts);
 accountsRouter.get('/accounts/autodebit/alerts/:alertId', view, controller.autoDebitAlertDetail);

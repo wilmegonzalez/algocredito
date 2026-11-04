@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-03",
+  "target": 186,
+  "executed": [
+    "canonical186 build/restore",
+    "original baseline184→186",
+    "original baseline185→186",
+    "baseline186→186",
+    "compatibility negative guards"
+  ],
+  "routes": [
+    {
+      "source": 184,
+      "target": 186,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 185,
+      "target": 186,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    },
+    {
+      "source": 186,
+      "target": 186,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true
+    }
+  ],
+  "historicalRoutes": "Earlier routes retain their immutable185 certification and compose through verified185→186. Not all earlier sources rerun directly.",
+  "persistentDatabaseTouched": false
+}

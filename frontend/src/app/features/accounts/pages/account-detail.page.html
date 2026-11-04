@@ -72,7 +72,7 @@
     <ul class="party-list">
       @for (party of account.parties; track party.id) {
         <li><a class="collection-title" [routerLink]="['/clientes', party.clientId]">{{ party.firstName }} {{ party.lastName }}</a>
-          <small>Titular principal desde {{ party.validFrom | date:'dd/MM/yyyy' }}</small></li>
+          <small>Titular principal desde {{ party.validFrom | date:'dd/MM/yyyy' }}</small><app-client-email-preference [clientId]="party.clientId" /></li>
       }
     </ul>
   </section>

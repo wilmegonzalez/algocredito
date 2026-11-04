@@ -1,5 +1,46 @@
 # Testing — validación proporcional
 
+## Comunicaciones a clientes — 2026-11-03
+
+`postgres-client-communications.test.ts` (13+raíz): cobros y anulaciones reales, worker real, transporte
+inyectado: sin correo o inválido, fallo y reintento, dos workers, reclamo, rechazo definitivo, correo
+apagado, preferencia, anulación, COMMIT fallido, plantillas, recordatorio, manual, cartera, empresa/RLS,
+historial y tope por hora. `postgres-client-communications-accounts.test.ts`: depósito, retiro, transferencia
+y apertura reales (fixture copiada de 2H); débito automático con auditoría sintética. Sin base:
+`client-communications.test.ts` (plantillas, SSRF) y `platform-mail-recovery.test.ts` (PDF y conexión por TLS
+real local). `bash deployment/tests/upgrade-185-186-client-communications.test.sh`. Frontend:
+`communications.page.spec.ts`, `payment-receipt-email.component.spec.ts`; navegador:
+`bash deployment/tests/loans-ui-local.test.sh` y con `UI_E2E_BROWSER=webkit`. No correr `postgres-complete`
+junto a otras suites pesadas. Certificados de prueba: sujetos distintos, o OpenSSL elige uno al azar.
+Función nueva: sin RED previo salvo el defecto de titular hallado por la suite de ahorro; sin mutaciones.
+
+## Excepciones de débitos automáticos — 2026-11-03
+
+`backend/test/postgres-customer-accounts-autodebit-exceptions.test.ts` (8+raíz, fixtures de
+la suite172, worker real): vistas vacías/validación, fondos agotados, 55P03/40P01 por el
+camino real de registro (falla inducida con SQLSTATE solo en la base desechable) sin
+códigos en la respuesta ni dinero, recuperación con un solo cobro, cobro canónico tras
+reintentos agotados (ejecución sigue FAILED, cuota PAID, alerta confirmada con
+`obligationState`), observaciones idempotentes/concurrentes con worker, permisos/conflicto/
+cartera/sucursal/empresa, caída antes del COMMIT y runtime no dueño. Focal9/9.
+RED: sin ocultar el detalle técnico falla03; sin el cerrojo de idempotencia la prueba05
+**no** falló (carrera no determinista). Unitarias `account-autodebit-exceptions.test.ts`3;
+inventario de rutas140. Frontend `account-autodebit-exceptions.spec.ts`9 y alertas ampliada.
+E2E `accounts-integration`: alerta real → seguimiento → observación; la configuración
+exige Chrome de escritorio (no instalado), se ejecutó con una copia temporal sin
+`channel` (Chromium de Playwright), borrada al terminar: Chromium2/2, WebKit1/1.
+Completo: PostgreSQL1460/0/0, backend1150 PASS/226 SKIP, frontend1580/1580, build PASS.
+`verify:full` se detenía en typecheck por un parámetro sin usar en `compliance-reviews.page.ts`
+(1.5.0); corregido después (solo el parámetro del manejador de error, mismo mensaje y lógica):
+`verify:full` completo PASS, tipos app/spec, entitlements, arquitectura, 1581/1581 y build. Ver
+[contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_EXCEPTIONS.md).
+
+Corrección posterior autorizada (nombre del titular en consultas171): la prueba06 añade
+mandatos, ejecuciones y detalle del mandato sin `clients.view` (sin nombre) y con él (con
+nombre). RED contra el servicio anterior7 PASS/2 FAIL; GREEN focal9/9. PostgreSQL completo
+1460/1460 0 FAIL/0 SKIP; backend1150 PASS/226 SKIP, build y arquitectura5/5; specs de
+cuentas157/157 y build de producción del frontend PASS.
+
 ## Cumplimiento/UUID y errores de bandeja —2026-11-02
 
 Chromium6/6, WebKit2/2 con harness accounts-opening-ui-local y PostgreSQL

@@ -2,7 +2,7 @@
       [eyebrow]="configurationMode ? 'CONFIGURACIÓN' : 'CENTRO DE ACTIVIDAD'"
       [title]="configurationMode ? 'Configuración de notificaciones' : 'Notificaciones'"
       [description]="configurationMode
-        ? 'Define qué avisos recibe cada persona y cuáles son obligatorios.'
+        ? 'Define qué avisos recibe cada persona del equipo y cuáles son obligatorios. Los correos a clientes están en Notificaciones y comunicaciones.'
         : 'Alertas operativas y de seguridad destinadas a tu cuenta.'">
       @if (!configurationMode) {
         <button class="button secondary" type="button" (click)="openSettingsPage()">

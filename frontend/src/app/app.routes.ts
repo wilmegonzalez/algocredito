@@ -98,6 +98,7 @@ export const routes: Routes = [
       { path: 'reportes/resumen', canActivate: [permissionGuard('reports.view')], loadComponent: () => import('./features/reports/pages/reports.page').then((m) => m.ReportsPage) },
       { path: 'reportes/:code', canActivate: [permissionGuard('reports.view')], loadComponent: () => import('./features/reports/pages/report-detail.page').then((m) => m.ReportDetailPage) },
       { path: 'notificaciones', canActivate: [permissionGuard('notifications.view')], loadComponent: () => import('./features/notifications/pages/notifications.page').then((m) => m.NotificationsPage) },
+      { path: 'configuracion/comunicaciones', canActivate: [permissionGuard('notifications.view')], loadComponent: () => import('./features/communications/pages/communications.page').then((m) => m.CommunicationsPage) },
       { path: 'configuracion/notificaciones', canActivate: [permissionGuard('notifications.view')], loadComponent: () => import('./features/notifications/pages/notifications.page').then((m) => m.NotificationsPage) },
       { path: 'usuarios', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('team.view')], loadComponent: () => import('./features/security/pages/users.page').then((m) => m.UsersPage) },
       { path: 'horarios-acceso', canActivate: [permissionGuard('team.view')], loadComponent: () => import('./features/security/pages/access-schedules.page').then((m) => m.AccessSchedulesPage) },

@@ -51,6 +51,17 @@ export interface Payment {
   };
 }
 
+export interface ReceiptEmailStatus {
+  state: 'NONE' | 'QUEUED' | 'RETRYING' | 'SENT' | 'FAILED' | 'NO_RECIPIENT' | 'OPTED_OUT' | 'NOT_SENT';
+  hasEmail: boolean;
+  reason: string | null;
+  recipient: string | null;
+  sentAt: string | null;
+  automaticEnabled: boolean;
+  outboundEmailEnabled: boolean;
+  canSend: boolean;
+}
+
 export interface PaymentReceipt {
   receiptNumber: string;
   paymentDate: string;

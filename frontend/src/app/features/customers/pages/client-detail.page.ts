@@ -1,3 +1,4 @@
+import { ClientEmailPreferenceComponent } from '../../communications/components/client-email-preference.component';
 import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
@@ -85,6 +86,7 @@ import { ClientAccountsPanelComponent } from '../../accounts/components/client-a
 @Component({
   standalone: true,
   imports: [
+    ClientEmailPreferenceComponent,
     CommonModule,
     ClientEditDialogComponent,
     FormsModule,
@@ -146,7 +148,20 @@ export class ClientDetailPage implements OnInit {
     if(section==='documents' && this.canViewDocuments)this.tab='documents';
     if(section==='accounts' && this.canViewAccounts)this.tab='accounts';
     if(this.canReturnToOpening && section==='approval')this.tab='approval';
+    // Al llegar a una sección concreta (p. ej. documentos desde cumplimiento) se muestra
+    // esa sección; sin esto queda debajo de la historia y parece que no hay nada.
+    this.revealSection=this.tab!=='general';
     this.load();
+  }
+  private revealSection=false;
+  private revealRequestedSection(): void {
+    if(!this.revealSection || !this.client)return;
+    this.revealSection=false;
+    globalThis.requestAnimationFrame?.(()=>{
+      const tab=globalThis.document?.getElementById(`client-tab-${this.tab}`);
+      tab?.scrollIntoView({block:'start'});
+      tab?.focus({preventScroll:true});
+    });
   }
   get clientId(): string { return this.route.snapshot.paramMap.get('id') ?? ''; }
 
@@ -252,6 +267,7 @@ export class ClientDetailPage implements OnInit {
     }).pipe(finalize(() => {
       this.loading = false;
       this.cdr.detectChanges();
+      this.revealRequestedSection();
     })).subscribe({
       next: (response) => {
         this.client = response.client;

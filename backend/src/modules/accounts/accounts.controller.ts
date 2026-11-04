@@ -11,6 +11,7 @@ import * as transfers from './account-transfer.service.js';
 import * as loanPayments from './account-loan-payment.service.js';
 import * as autoDebits from './account-autodebit.service.js';
 import * as autoDebitAlerts from './account-autodebit-alerts.service.js';
+import * as autoDebitExceptions from './account-autodebit-exceptions.service.js';
 import * as interest from './account-interest.service.js';
 
 type Result = unknown | { status: number; body: unknown };
@@ -201,6 +202,9 @@ export const suspendAutoDebitMandate = handle(req => autoDebits.transitionAutoDe
 export const reactivateAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'reactivate'));
 export const revokeAutoDebitMandate = handle(req => autoDebits.transitionAutoDebitMandate(req, 'revoke'));
 // 172: alertas operativas de débitos automáticos (cierre 2H-03).
+export const listAutoDebitExceptions = handle(autoDebitExceptions.listAutoDebitExceptions);
+export const autoDebitExceptionDetail = handle(autoDebitExceptions.autoDebitExceptionDetail);
+export const addAutoDebitExceptionNote = handle(autoDebitExceptions.addAutoDebitExceptionNote);
 export const listAutoDebitAlerts = handle(autoDebitAlerts.listAutoDebitAlerts);
 export const autoDebitAlertDetail = handle(autoDebitAlerts.autoDebitAlertDetail);
 export const acknowledgeAutoDebitAlert = handle(req => autoDebitAlerts.decideAutoDebitAlert(req, 'acknowledge'));

@@ -1,5 +1,20 @@
 # Invariantes — no romper
 
+## Correo al cliente —2026-11-03
+
+- El correo nunca confirma, revierte, repite ni bloquea una operación: se lee de la auditoría tras el
+  COMMIT y sale fuera de transacción. Una operación revertida no produce correo.
+- El correo no es obligatorio para operar, salvo la política explícita `requireClientEmail`.
+  Sin correo válido: `NO_RECIPIENT`, nunca enviado ni error SMTP. Agregarlo no reenvía el pasado.
+- `client_communications` no guarda correo completo, cuerpo ni PDF. Sin DELETE para el runtime; un
+  resultado final no retrocede. `dedup_key` impide duplicar; es «al menos una vez».
+- `ACCEPTED` significa aceptado por el servidor SMTP, nunca entregado ni leído.
+- Activar un aviso solo cuenta hechos posteriores. Cliente, nombre y correo se leen de `clients`: un
+  socio es el mismo cliente. El aviso de anulación solo sale si el comprobante salió.
+- Plantillas: solo texto y variables del evento; los datos se escapan y no se expanden dos veces.
+- En producción, el SMTP de una empresa no conecta a redes internas ni puertos ajenos, también tras
+  resolver DNS; `SMTP_ALLOWED_PRIVATE_HOSTS` es la excepción explícita de una instalación propia.
+
 ## Socios y cumplimiento guiado —2026-11-02
 
 - `MEMBERS` conserva atomicidad, huella, reservas y unicidad institucional; el código
@@ -543,6 +558,19 @@ recertificado nuevamente el core hasta completar las regresiones exigidas.
   pasada, en `schema_migrations` y en la estructura, que 171 está aplicada; ante un
   schema anterior o una comprobación fallida o ambigua la pasada termina sin escribir.
   El preflight 171 exige el ID del ejecutor libre: nada puede crearlo antes.
+
+## Excepciones de débitos automáticos —2026-11-03
+
+- La bandeja de excepciones solo lee ejecuciones, intentos y alertas y añade
+  observaciones a `audit_logs`; nunca cobra, reintenta, cambia ejecuciones,
+  alertas o mandatos ni marca SUCCEEDED. Una cuota fallida se recupera con el
+  cobro canónico de Pagos.
+- Alcance igual que el resto de Cuentas: empresa y sucursal por RLS, cartera
+  asignada, nombre y búsqueda por nombre del titular solo con `clients.view`.
+  Lo mismo rige para mandatos y ejecuciones 171 (listados, detalle y respuestas).
+- Observar exige `accounts.autodebit.manage`, declaración vigente y ninguna
+  relación con el titular, sin excepción OWNER; es idempotente por clave.
+- No se exponen SQLSTATE, mensajes ni detalles técnicos de PostgreSQL.
 
 ## Alertas operativas de débitos automáticos (172)
 

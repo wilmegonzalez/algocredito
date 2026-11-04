@@ -15,3 +15,5 @@ const handler = (
 export const getEmailSettings = handler(service.getSettings);
 export const putEmailSettings = handler(service.saveSettings);
 export const postEmailTest = handler(service.testSettings);
+export const postEmailVerify = handler(service.verifySettings);
+export const putEmailEnabled = handler(service.setEnabled);

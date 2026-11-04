@@ -7,6 +7,7 @@ import type {
   AccountTransfer, TransferContext, TransferDestination, TransferInput, TransferPage, TransferReversal, TransferReversalPage,
   AutoDebitContext, AutoDebitExecutionPage, AutoDebitMandate, AutoDebitMandateDetail, AutoDebitMandateInput, AutoDebitMandatePage,
   AutoDebitSettings, AutoDebitSettingsInput, AutoDebitAlert, AutoDebitAlertDetail, AutoDebitAlertPage, AutoDebitAlertView,
+  AutoDebitExceptionDetail, AutoDebitExceptionFilters, AutoDebitExceptionNote, AutoDebitExceptionPage,
   AutoDebitAlertPriority, AccountInterestSummary, InterestTerms, InterestTermsInput, InterestVoucher, PendingInterestReversal,
   ProductInterestTermsView, AccountOpeningContext,
   TransferVoucher, AccountLoanPayment, LoanPaymentContext, LoanPaymentInput, LoanPaymentPage, LoanPaymentVoucher, AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
@@ -183,6 +184,16 @@ export class AccountsApi extends ApiClient {
   autoDebitExecutions(filters: { view?: 'FAILED' | 'OPEN' | 'ALL'; mandateId?: string; status?: string; page?: number } = {}) {
     return this.http.get<AutoDebitExecutionPage>(`${this.base}/accounts/autodebit/executions`,
       { params: this.optionalParams({ pageSize: 20, ...filters }) });
+  }
+  /** Excepciones de débitos automáticos: consulta y observaciones. No cobran ni reintentan. */
+  autoDebitExceptions(filters: AutoDebitExceptionFilters = {}) {
+    return this.http.get<AutoDebitExceptionPage>(`${this.base}/accounts/autodebit/exceptions`,
+      { params: this.optionalParams({ pageSize: 20, ...filters }) });
+  }
+  autoDebitException(id: string) { return this.http.get<AutoDebitExceptionDetail>(`${this.base}/accounts/autodebit/exceptions/${id}`); }
+  addAutoDebitExceptionNote(id: string, note: string, idempotencyKey: string) {
+    return this.http.post<{ notes: AutoDebitExceptionNote[]; replayed: boolean }>(
+      `${this.base}/accounts/autodebit/exceptions/${id}/notes`, { note, idempotencyKey });
   }
   /** 172: bandeja de alertas operativas de débitos automáticos. Reconocer o atender no cobra ni reintenta. */
   autoDebitAlerts(filters: { view?: AutoDebitAlertView; priority?: AutoDebitAlertPriority; loanId?: string; page?: number;

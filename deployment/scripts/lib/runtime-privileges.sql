@@ -430,6 +430,14 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_ale
  WHERE to_regclass('public.customer_account_autodebit_alert_events') IS NOT NULL
 \gexec
 
+-- 186: el historial de comunicaciones al cliente no se borra desde la aplicación.
+SELECT format('REVOKE DELETE, TRUNCATE ON client_communications FROM %I', :'app_role')
+ WHERE to_regclass('public.client_communications') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON client_communication_rules FROM %I', :'app_role')
+ WHERE to_regclass('public.client_communication_rules') IS NOT NULL
+\gexec
+
 -- 173: condiciones, devengos, acreditaciones, reversos y ejecuciones de intereses
 -- de ahorro avanzan solo por transiciones guardadas; comprobantes, append-only.
 SELECT format('REVOKE DELETE, TRUNCATE ON account_product_interest_terms, customer_account_interest_accruals, customer_account_interest_postings, customer_account_interest_reversals, customer_account_interest_runs FROM %I', :'app_role')

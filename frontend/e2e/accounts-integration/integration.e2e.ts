@@ -342,8 +342,28 @@ test('2H y 3A: interfaz del cajero de extremo a extremo con errores de red, reca
   await expect(detail.getByTestId('alert-history')).toContainText('Alerta creada');
   await expect(detail.getByTestId('alert-attempts').locator('li')).toHaveCount(1);
   await expect(detail).toContainText('Contactar al titular');
-  await detail.getByRole('button', { name: 'Cerrar' }).last().click();
+  // Excepciones: desde la alerta se abre el seguimiento del débito. Explica el motivo sin códigos técnicos,
+  // ofrece el cobro canónico en Pagos y registra una observación; nada de esto cobra ni reintenta.
+  await detail.getByTestId('alert-follow-up').click();
   await expect(detail).toHaveCount(0);
+  const followUp = page.getByTestId('exception-detail');
+  await expect(followUp).toContainText(integration.alertLoan.loanNumber);
+  await expect(followUp.getByTestId('exception-failure')).toContainText('Fondos insuficientes');
+  await expect(followUp.getByTestId('exception-failure')).toContainText('Motivo del cliente');
+  await expect(followUp.getByTestId('exception-next-step')).toContainText('Cobra la cuota desde Pagos');
+  await expect(followUp.getByTestId('exception-collect')).toHaveAttribute('href', new RegExp(`/pagos\\?loanId=${integration.alertLoan.loanId}&accion=nuevo`));
+  await expect(followUp).not.toContainText(/SQLSTATE|40P01|55P03|deadlock/i);
+  await followUp.locator('textarea').fill('Se contactó a la titular; pagará en caja.');
+  const noted = page.waitForResponse(r => /\/api\/accounts\/autodebit\/exceptions\/[^/]+\/notes$/.test(r.url()));
+  await followUp.getByTestId('exception-note-save').click();
+  expect((await noted).status()).toBe(200);
+  await expect(followUp.getByTestId('exception-notes')).toContainText('Se contactó a la titular; pagará en caja.');
+  expect(await noOverflow(page), 'seguimiento del débito sin desbordamiento horizontal').toBe(true);
+  await followUp.getByRole('button', { name: 'Cerrar' }).last().click();
+  const debits = page.getByTestId('autodebit-exceptions');
+  await expect(debits.getByTestId('exception-row').filter({ hasText: integration.alertLoan.loanNumber })).toContainText('Requiere atención');
+  expect(await noOverflow(page), 'bandeja de débitos sin desbordamiento horizontal').toBe(true);
+  await page.getByTestId('autodebit-panel-alerts').click();
   await alertRow.getByTestId('alert-resolve').click();
   const attend = page.getByRole('alertdialog');
   await expect(attend).toContainText('No se reintenta el débito ni se cobra nada');

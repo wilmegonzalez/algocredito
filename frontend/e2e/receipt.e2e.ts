@@ -125,3 +125,68 @@ test('sin sesión no se entrega ningún recibo', async ({ browser }) => {
     await stranger.close();
   }
 });
+
+test('el recibo dice si el comprobante puede ir por correo al cliente', async () => {
+  await openReceipt();
+  const status = page.getByTestId('receipt-email');
+  // El cliente de esta suite no tiene correo: aviso discreto y ningún botón inútil.
+  await expect(status).toContainText('El cliente no tiene correo registrado; no se enviará notificación.');
+  await expect(status.getByRole('button')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cerrar' }).first().click();
+});
+
+test('Notificaciones y comunicaciones: activar un aviso y editar su plantilla, sin correo configurado', async () => {
+  await page.goto('/configuracion/comunicaciones');
+  await expect(page.getByTestId('outbound-warning')).toContainText('está apagado');
+  const rule = page.locator('[data-event="PAYMENT_RECEIPT"]');
+  const toggle = rule.getByRole('checkbox');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(page.getByText(/Solo se enviará lo que ocurra desde ahora/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[data-event="PAYMENT_RECEIPT"]').getByRole('checkbox')).toBeChecked();
+
+  const capture = process.env['CLIENT_EMAIL_CAPTURE_DIR'];
+  if (capture) await page.screenshot({ path: `${capture}/avisos-automaticos.png`, fullPage: true });
+
+  await page.locator('.communications-navigation').getByRole('button', { name: /Plantillas/ }).click();
+  const body = page.locator('textarea[name="body"]');
+  await expect(body).toHaveValue(/Hola \{\{clientName\}\}/);
+  await body.fill('Hola {{secreto}}');
+  await page.getByRole('button', { name: 'Vista previa' }).click();
+  await expect(page.getByRole('alert')).toContainText('no está disponible');
+  await page.getByRole('button', { name: 'Guardar plantilla' }).click();
+  await expect(page.getByRole('alert')).toContainText('no está disponible');
+  await body.fill('Estimado {{clientName}}, recibimos {{amount}}.');
+  await page.getByRole('button', { name: 'Vista previa' }).click();
+  await expect(page.getByTestId('template-preview')).toContainText('Estimado María Pérez');
+  await page.getByRole('button', { name: 'Guardar plantilla' }).click();
+  await expect(page.getByText('Plantilla guardada.')).toBeVisible();
+  if (capture) await page.screenshot({ path: `${capture}/plantillas.png`, fullPage: true });
+
+  await page.locator('.communications-navigation').getByRole('button', { name: /Servicio de correo/ }).click();
+  const service = page.getByTestId('email-service');
+  await expect(service).toContainText('La contraseña se guarda cifrada');
+  await service.locator('select[name="preset"]').selectOption('google');
+  await expect(service.locator('input[name="host"]')).toHaveValue('smtp.gmail.com');
+  await expect(service.getByRole('button', { name: 'Probar conexión' })).toBeDisabled();
+  if (capture) await page.screenshot({ path: `${capture}/servicio-correo.png`, fullPage: true });
+
+  await page.locator('.communications-navigation').getByRole('button', { name: /Historial/ }).click();
+  await expect(page.getByTestId('communications-history')).toContainText('no confirma que llegó al buzón');
+  await expect(page.getByTestId('communications-history')).toContainText('No hay correos con estos filtros');
+  if (capture) await page.screenshot({ path: `${capture}/historial.png`, fullPage: true });
+
+  await page.locator('.communications-navigation').getByRole('button', { name: /Avisos automáticos/ }).click();
+  await page.locator('[data-event="PAYMENT_RECEIPT"]').getByRole('checkbox').uncheck();
+  await expect(page.getByText(/desactivado/).first()).toBeVisible();
+});
+
+test('un móvil ve la configuración sin desbordes', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/configuracion/comunicaciones');
+  await expect(page.locator('[data-event="PAYMENT_RECEIPT"]')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+});

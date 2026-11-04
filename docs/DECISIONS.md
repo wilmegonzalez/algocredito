@@ -1,5 +1,17 @@
 # Decisiones arquitectónicas vigentes
 
+## Comunicaciones a clientes desde la auditoría —2026-11-03
+
+El correo nace de `audit_logs`, que cada operación escribe en su transacción: ninguna operación
+financiera ejecuta nada nuevo y no se toca el Financial Core. Se eligió sobre insertar en el puente de
+auditoría, donde un fallo abortaría el cobro. `client_communications` (186) es cola e historial, con
+`dedup_key` única; sustituye al `notification_outbox` provisional porque hacía falta conservar estados
+como `NO_RECIPIENT` más allá de su retención y sin correo completo. Reutiliza SMTP, cifrado y PDF.
+Permisos existentes: `organization.manage` para el servidor, `notifications.manage` para avisos e
+historial, `clients.edit` para la preferencia. Solo SMTP: un proveedor por API abriría otro camino de
+salida y no hay contrato. Valores decididos con el propietario: PDF más resumen, apagado por defecto y
+aviso al anular solo si el comprobante salió. Activar nunca envía el pasado.
+
 ## Numeración de socios y evaluación explícita —2026-11-02
 
 La afiliación no crea otro cliente ni una cuenta. Su número nuevo se asigna mediante
@@ -35,6 +47,18 @@ servidor decide (`request.canEdit` y409) y la UI solo lo refleja. Se excluye la
 renovación (concesión anterior, RENEWAL_REVIEW) porque el contrato174 permite
 actualizarla y sus pruebas lo exigen. Retirar = suspensión voluntaria existente.
 Fechas presentadas en la zona de la empresa sin tocar lo almacenado.
+
+## 2026-11-03 — Excepciones de débitos automáticos: seguimiento sin otra vía de cobro
+
+La bandeja de excepciones es una lectura de 171/172 con observaciones en la
+auditoría append-only; no hay migración. La recuperación de una cuota es el cobro
+canónico de Pagos (revalida mandato, fondos, préstamo, intención e idempotencia):
+no se crea un reintento manual ni se cambia una ejecución a SUCCEEDED, porque
+exigiría estado nuevo y tocar el motor protegido. Confirmar el resultado reutiliza
+«Marcar atendida» de la alerta 172, que ahora registra el estado de la cuota.
+«Reconocer» sigue siendo la forma de tomar un caso; la asignación a otra persona
+queda pendiente de una migración autorizada. 55P03/40P01 se explican como fallas
+técnicas transitorias, sin mostrar códigos. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_EXCEPTIONS.md).
 
 ## 2026-11-01 — Un contrato de descarga, adaptadores de lectura confinada
 

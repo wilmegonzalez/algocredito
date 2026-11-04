@@ -21,7 +21,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   LucideBadgeCheck as BadgeCheck,
@@ -38,12 +38,10 @@ import { ConfirmationService } from '../../../core/confirmation.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { InputMaskDirective } from '../../../shared/ui/input-mask.directive';
 import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
-import { smtpPortWarning } from '../domain/smtp-port-advice';
-import type { CompanySettings, EmailSettings } from '../models/organization.models';
+import type { CompanySettings } from '../models/organization.models';
 import { DOMINICAN_PROVINCES } from '../domain/dominican-provinces';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
-import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AuthApiService } from '../../auth/data-access/auth-api.service';
 import { OrganizationApiService } from '../data-access/organization-api.service';
 import {
@@ -73,7 +71,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [FinancialOperatorSummaryComponent,UnsavedChangesDirective,
+  imports: [RouterLink, FinancialOperatorSummaryComponent,UnsavedChangesDirective,
     AppDatePipe, PageHeaderComponent, CommonModule, FormsModule, IconComponent,
     InputMaskDirective, AmountInputDirective
   ],
@@ -187,16 +185,6 @@ export class CompanySettingsPage implements OnInit {
   @ViewChild('settingsForm') private form?: NgForm;
 
   // --- Servidor de correo saliente -----------------------------------
-  emailSettings: EmailSettings | null = null;
-  emailForm = {
-    host: '', port: 587, secure: false, username: '', password: '',
-    fromName: '', fromEmail: ''
-  };
-  emailTestTo = '';
-  savingEmail = false;
-  testingEmail = false;
-  emailError = '';
-  emailSettingsLoaded = false;
   activeSection: CompanySettingsSection = 'company';
 
   readonly sections: readonly CompanySettingsNavigationItem[] = [
@@ -233,101 +221,10 @@ export class CompanySettingsPage implements OnInit {
 
   private activateSection(section: CompanySettingsSection): void {
     this.activeSection = section;
-    if (section === 'communications') this.loadEmailSettings();
   }
 
   private isSection(value: string | null): value is CompanySettingsSection {
     return this.sections.some((section) => section.id === value);
-  }
-
-  private loadEmailSettings(): void {
-    if (this.emailSettingsLoaded) return;
-    this.emailSettingsLoaded = true;
-    this.organizationApi.emailSettings().subscribe({
-      next: (response) => {
-        this.emailSettings = response.settings;
-        if (response.settings) {
-          this.emailForm = {
-            host: response.settings.host,
-            port: response.settings.port,
-            secure: response.settings.secure,
-            username: response.settings.username ?? '',
-            // La contraseña nunca llega del backend: se deja vacía y solo se
-            // envía cuando el usuario escribe una nueva.
-            password: '',
-            fromName: response.settings.fromName,
-            fromEmail: response.settings.fromEmail
-          };
-        }
-        this.cdr.markForCheck();
-      },
-      // Sin permiso o sin configuración todavía, la sección arranca vacía.
-      error: () => {
-        this.emailSettings = null;
-        this.emailSettingsLoaded = false;
-      }
-    });
-  }
-
-  /** Aviso cuando el puerto y la casilla de cifrado no pueden funcionar. */
-  get smtpPortWarning(): string {
-    return smtpPortWarning(this.emailForm.port, this.emailForm.secure);
-  }
-
-  saveEmailSettings(): void {
-    if (this.savingEmail) return;
-    this.savingEmail = true;
-    this.emailError = '';
-    this.organizationApi.saveEmailSettings({
-      host: this.emailForm.host,
-      port: this.emailForm.port,
-      secure: this.emailForm.secure,
-      username: this.emailForm.username || undefined,
-      password: this.emailForm.password || undefined,
-      fromName: this.emailForm.fromName,
-      fromEmail: this.emailForm.fromEmail
-    }).pipe(finalize(() => {
-      this.savingEmail = false;
-      this.cdr.markForCheck();
-    })).subscribe({
-      next: () => {
-        this.emailForm.password = '';
-        this.emailSettingsLoaded = false;
-        this.toast.success('Servidor de correo guardado. Envía una prueba para validarlo.');
-        this.loadEmailSettings();
-      },
-      error: (cause: unknown) => {
-        this.emailError = apiErrorMessage(
-          cause, 'No fue posible guardar el servidor de correo.'
-        );
-      }
-    });
-  }
-
-  testEmailSettings(): void {
-    if (this.testingEmail || !this.emailTestTo) return;
-    this.testingEmail = true;
-    this.emailError = '';
-    this.organizationApi.testEmailSettings(this.emailTestTo).pipe(
-      finalize(() => {
-        this.testingEmail = false;
-        this.cdr.markForCheck();
-      })
-    ).subscribe({
-      next: () => {
-        this.toast.success('Correo de prueba enviado correctamente.');
-        this.emailSettingsLoaded = false;
-        this.loadEmailSettings();
-      },
-      error: (cause: unknown) => {
-        this.emailError = apiErrorMessage(
-          cause, 'No fue posible enviar el correo de prueba.'
-        );
-        // La prueba fallida queda registrada en el backend: se recarga.
-        this.emailSettingsLoaded = false;
-        this.loadEmailSettings();
-      }
-    });
   }
 
   get canReviewOperator(): boolean { return this.canManage && this.session.hasPermission('accounts.view'); }

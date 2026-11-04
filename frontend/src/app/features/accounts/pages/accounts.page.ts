@@ -17,6 +17,7 @@ import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.dire
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { AutoDebitAdminComponent } from '../components/autodebit-admin.component';
 import { AutoDebitAlertsComponent } from '../components/autodebit-alerts.component';
+import { AutoDebitExceptionsComponent } from '../components/autodebit-exceptions.component';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
@@ -66,7 +67,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -114,6 +115,9 @@ export class AccountsPage implements OnInit {
 
   /** 172: alertas de débitos automáticos pendientes, con el alcance de quien consulta. */
   alertCount = 0;
+  /** Pestaña de alertas: alertas abiertas o seguimiento de todos los débitos. */
+  autoDebitPanel: 'alerts' | 'debits' = 'alerts';
+  autoDebitFollowId: string | null = null;
   availability: AccountsAvailability | null = null;
   terms: Record<string, string> = {};
   termDefaults: Record<string, string> = {};
@@ -378,6 +382,8 @@ export class AccountsPage implements OnInit {
       .subscribe({ next: page => this.alertCount = page.summary.pending, error: () => this.alertCount = 0 });
   }
   onAlertCount(count: number) { this.alertCount = count; this.cdr.markForCheck(); }
+  showAutoDebitPanel(panel: 'alerts' | 'debits') { this.autoDebitPanel = panel; this.autoDebitFollowId = null; }
+  followAutoDebit(executionId: string) { this.autoDebitFollowId = executionId; this.autoDebitPanel = 'debits'; this.cdr.markForCheck(); }
 
   loadPendingWithdrawals() {
     if (!this.canDecideWithdrawals) return;

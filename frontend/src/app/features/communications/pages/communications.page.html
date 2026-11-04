@@ -1,0 +1,197 @@
+<app-page-header eyebrow="CONFIGURACIÓN" title="Notificaciones y comunicaciones"
+  description="Qué correos reciben tus clientes y socios, con qué texto y qué pasó con cada uno." />
+
+<nav class="workspace-navigation communications-navigation" aria-label="Secciones de comunicaciones">
+  @if (canViewEmail) {
+    <button type="button" [class.active]="section === 'service'" [attr.aria-current]="section === 'service' ? 'page' : null" (click)="open('service')">
+      <strong>Servicio de correo</strong><small>Remitente, servidor y pruebas</small>
+    </button>
+  }
+  @if (canManageRules) {
+    <button type="button" [class.active]="section === 'events'" [attr.aria-current]="section === 'events' ? 'page' : null" (click)="open('events')">
+      <strong>Avisos automáticos</strong><small>Qué se envía y cuándo</small>
+    </button>
+    <button type="button" [class.active]="section === 'templates'" [attr.aria-current]="section === 'templates' ? 'page' : null" (click)="open('templates')">
+      <strong>Plantillas</strong><small>Asunto y contenido</small>
+    </button>
+    <button type="button" [class.active]="section === 'history'" [attr.aria-current]="section === 'history' ? 'page' : null" (click)="open('history')">
+      <strong>Historial</strong><small>Enviados, pendientes y fallidos</small>
+    </button>
+  }
+  @if (canManageTeamRules) {
+    <a routerLink="/configuracion/notificaciones"><strong>Avisos del equipo</strong><small>Alertas internas del sistema</small></a>
+  }
+</nav>
+
+@if (section === 'service') {
+  <section class="surface communications-card" aria-labelledby="service-title" data-testid="email-service">
+    <div class="surface-header"><div><h2 id="service-title">Servicio de correo</h2><p>Los correos salen con tu remitente, por tu proveedor. La contraseña se guarda cifrada y nunca se vuelve a mostrar.</p></div></div>
+    @if (emailLoading && !emailSettings) {
+      <div class="surface-body" role="status">Cargando el servicio de correo…</div>
+    } @else if (emailLoadError) {
+      <div class="surface-body"><p class="form-error" role="alert">{{ emailLoadError }}</p><button class="button secondary" type="button" (click)="loadEmail()">Reintentar</button></div>
+    } @else {
+      <div class="surface-body communications-form">
+        <label class="communications-switch">
+          <input type="checkbox" [ngModel]="emailEnabled" (ngModelChange)="setEmailEnabled($event)" [disabled]="!canManageEmail || togglingEmail" data-testid="email-enabled">
+          <span><strong>Correo saliente activo</strong><small>Apagado no se envía ningún correo y las operaciones siguen funcionando igual.</small></span>
+        </label>
+        <div class="communications-grid">
+          <label class="full">Proveedor
+            <select name="preset" [ngModel]="presetId" (ngModelChange)="applyPreset($event)" [disabled]="!canManageEmail">
+              @for (preset of presets; track preset.id) { <option [value]="preset.id">{{ preset.label }}</option> }
+            </select>
+          </label>
+          <label>Servidor *<input name="host" [(ngModel)]="emailForm.host" maxlength="255" [disabled]="!canManageEmail" placeholder="smtp.tuempresa.do"></label>
+          <label>Puerto *<input name="port" type="number" [(ngModel)]="emailForm.port" min="1" max="65535" [disabled]="!canManageEmail"></label>
+          <label class="full communications-inline"><input name="secure" type="checkbox" [(ngModel)]="emailForm.secure" [disabled]="!canManageEmail"><span>Conexión cifrada desde el inicio (puerto 465). Sin marcar exige STARTTLS; nunca se envía sin cifrar.</span></label>
+          @if (smtpWarning; as warning) { <p class="full notice warning" role="status">{{ warning }}</p> }
+          <label>Usuario<input name="username" [(ngModel)]="emailForm.username" maxlength="255" [disabled]="!canManageEmail" autocomplete="off"></label>
+          <label>Contraseña<input name="password" type="password" [(ngModel)]="emailForm.password" maxlength="400" [disabled]="!canManageEmail" autocomplete="new-password" [placeholder]="emailSettings?.hasPassword ? 'Sin cambios' : ''"><small>Déjala vacía para conservar la guardada.</small></label>
+          <label>Nombre del remitente *<input name="fromName" [(ngModel)]="emailForm.fromName" maxlength="140" [disabled]="!canManageEmail"></label>
+          <label>Correo del remitente *<input name="fromEmail" type="email" [(ngModel)]="emailForm.fromEmail" maxlength="254" [disabled]="!canManageEmail"></label>
+        </div>
+        @if (canManageEmail) {
+          <div class="communications-actions">
+            <button class="button primary" type="button" [disabled]="savingEmail" (click)="saveEmail()">{{ savingEmail ? 'Guardando…' : 'Guardar' }}</button>
+            <button class="button secondary" type="button" [disabled]="verifyingEmail || !emailSettings || !emailEnabled" (click)="verifyEmail()">{{ verifyingEmail ? 'Comprobando…' : 'Probar conexión' }}</button>
+          </div>
+          <div class="communications-test">
+            <label>Enviar una prueba a<input name="testTo" type="email" [(ngModel)]="testTo" maxlength="254" placeholder="tu-correo@tuempresa.do"></label>
+            <button class="button secondary" type="button" [disabled]="testingEmail || !testTo || !emailSettings || !emailEnabled" (click)="testEmail()">{{ testingEmail ? 'Enviando…' : 'Enviar prueba' }}</button>
+          </div>
+        }
+        @if (!emailSettings) { <p class="communications-hint">Guarda el servidor para poder probarlo.</p> }
+        @else if (emailSettings.lastTestAt) {
+          <p class="communications-hint">
+            @if (emailSettings.lastTestOk) { Última prueba de envío correcta: {{ emailSettings.lastTestAt | appDate:'dateTime' }}. }
+            @else { Última prueba de envío fallida ({{ emailSettings.lastTestAt | appDate:'dateTime' }}): {{ emailSettings.lastTestError }} }
+          </p>
+        }
+        @if (emailNotice) { <p class="notice success" role="status">{{ emailNotice }}</p> }
+        @if (emailError) { <p class="form-error" role="alert">{{ emailError }}</p> }
+      </div>
+    }
+  </section>
+}
+
+@if (section === 'events' || section === 'templates') {
+  @if (settingsLoading && !settings) {
+    <section class="surface"><div class="surface-body" role="status">Cargando los avisos…</div></section>
+  } @else if (settingsError) {
+    <section class="surface"><div class="surface-body"><p class="form-error" role="alert">{{ settingsError }}</p><button class="button secondary" type="button" (click)="loadSettings()">Reintentar</button></div></section>
+  } @else if (settings) {
+    @if (!settings.outbound.ready) {
+      <p class="notice warning" role="status" data-testid="outbound-warning">
+        El correo saliente {{ settings.outbound.enabled ? 'no tiene servidor configurado' : 'está apagado' }}: mientras tanto no se enviará ningún aviso.
+        @if (canViewEmail) { <button type="button" class="button secondary small" (click)="open('service')">Configurar</button> }
+      </p>
+    }
+    @if (section === 'events') {
+      @for (group of groups; track group) {
+        <section class="surface communications-card" [attr.aria-label]="groupLabels[group]">
+          <div class="surface-header"><div><h2>{{ groupLabels[group] }}</h2></div></div>
+          <ul class="communications-events">
+            @for (event of eventsOf(group); track event.code) {
+              <li [attr.data-event]="event.code">
+                <label class="communications-switch">
+                  <input type="checkbox" [ngModel]="event.enabled" (ngModelChange)="setEnabled(event, $event)" [disabled]="savingEvent === event.code">
+                  <span><strong>{{ event.label }}</strong><small>{{ event.description }}</small></span>
+                </label>
+                @if (event.supportsReminderDays && event.enabled) {
+                  <label class="communications-days">Días antes
+                    <input type="number" min="0" max="60" [ngModel]="event.reminderDays" (change)="setReminderDays(event, $any($event.target).value)" [disabled]="savingEvent === event.code">
+                  </label>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      <p class="communications-hint">Al activar un aviso solo se envía lo que ocurra desde ese momento. Los clientes sin correo no lo reciben y las operaciones continúan igual.</p>
+    } @else {
+      <section class="surface communications-card" aria-labelledby="templates-title">
+        <div class="surface-header"><div><h2 id="templates-title">Plantillas</h2><p>Solo texto. El nombre de tu institución y el pie se añaden solos.</p></div></div>
+        <div class="surface-body communications-form">
+          <label>Aviso
+            <select name="template" [ngModel]="selectedCode" (ngModelChange)="selectTemplate($event)">
+              @for (event of settings.events; track event.code) { <option [value]="event.code">{{ event.label }}</option> }
+            </select>
+          </label>
+          @if (selected; as event) {
+            <label>Asunto<input name="subject" [(ngModel)]="subject" maxlength="200"></label>
+            <label>Contenido<textarea name="body" [(ngModel)]="body" rows="9" maxlength="4000"></textarea></label>
+            <div class="communications-variables" aria-label="Variables disponibles">
+              <small>Agregar al contenido:</small>
+              @for (name of event.variables; track name) {
+                <button type="button" class="button ghost small" (click)="insertVariable(name)" [title]="'{{' + name + '}}'">{{ settings.variables[name] }}</button>
+              }
+            </div>
+            <div class="communications-actions">
+              <button class="button primary" type="button" [disabled]="savingTemplate" (click)="saveTemplate()">{{ savingTemplate ? 'Guardando…' : 'Guardar plantilla' }}</button>
+              <button class="button secondary" type="button" (click)="preview()">Vista previa</button>
+              <button class="button ghost" type="button" (click)="restoreDefault()">Usar el texto predeterminado</button>
+            </div>
+            @if (templateError) { <p class="form-error" role="alert">{{ templateError }}</p> }
+            @if (previewText) {
+              <div class="communications-preview" data-testid="template-preview">
+                <small>Vista previa con datos de ejemplo</small>
+                <strong>{{ previewSubject }}</strong>
+                <pre>{{ previewText }}</pre>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+  }
+}
+
+@if (section === 'history') {
+  <section class="surface communications-card" aria-labelledby="history-title" data-testid="communications-history">
+    <div class="surface-header"><div><h2 id="history-title">Historial</h2><p>«Aceptado por el servidor» significa que tu proveedor lo recibió para entregarlo; no confirma que llegó al buzón ni que se leyó.</p></div></div>
+    <div class="surface-body communications-filters">
+      <label>Estado
+        <select name="status" [(ngModel)]="historyStatus" (ngModelChange)="applyFilters()">
+          <option value="">Todos</option>
+          @for (status of statuses; track status) { <option [value]="status">{{ statusLabels[status] }} @if (history?.summary?.[status]; as count) { ({{ count }}) }</option> }
+        </select>
+      </label>
+      <label>Aviso
+        <select name="event" [(ngModel)]="historyEvent" (ngModelChange)="applyFilters()">
+          <option value="">Todos</option>
+          @for (event of settings?.events ?? []; track event.code) { <option [value]="event.code">{{ event.label }}</option> }
+        </select>
+      </label>
+      <button class="button secondary" type="button" [disabled]="historyLoading" (click)="loadHistory()">Actualizar</button>
+    </div>
+    @if (historyLoading && !history) {
+      <div class="surface-body" role="status">Cargando el historial…</div>
+    } @else if (historyError) {
+      <div class="surface-body"><p class="form-error" role="alert">{{ historyError }}</p><button class="button secondary" type="button" (click)="loadHistory()">Reintentar</button></div>
+    } @else if (history && !history.items.length) {
+      <div class="surface-body">No hay correos con estos filtros. Cuando actives un aviso, cada envío aparecerá aquí.</div>
+    } @else if (history) {
+      <ul class="communications-history">
+        @for (item of history.items; track item.id) {
+          <li [attr.data-status]="item.status">
+            <div>
+              <strong>{{ item.label }}</strong>
+              <small>{{ item.clientName || 'Cliente' }}@if (item.recipient) { · {{ item.recipient }} } · {{ item.createdAt | appDate:'dateTime' }}@if (item.trigger === 'MANUAL') { · Envío manual }</small>
+              @if (item.reason && item.status !== 'ACCEPTED') { <small class="communications-reason">{{ item.reason }}</small> }
+            </div>
+            <span class="communications-status" [attr.data-status]="item.status">{{ statusLabels[item.status] }}</span>
+            @if (item.canResend && item.status !== 'SKIPPED' && item.eventCode !== 'PAYMENT_VOIDED' && item.eventCode !== 'INSTALLMENT_REMINDER') {
+              <button class="button secondary small" type="button" [disabled]="resending === item.id" (click)="resend(item)">Reenviar</button>
+            }
+          </li>
+        }
+      </ul>
+      <div class="communications-pager">
+        <span>{{ history.pagination.total }} correos · Página {{ historyPage }} de {{ totalHistoryPages }}</span>
+        <button class="button secondary small" type="button" [disabled]="historyLoading || historyPage <= 1" (click)="loadHistory(historyPage - 1)">Anterior</button>
+        <button class="button secondary small" type="button" [disabled]="historyLoading || historyPage >= totalHistoryPages" (click)="loadHistory(historyPage + 1)">Siguiente</button>
+      </div>
+    }
+  </section>
+}

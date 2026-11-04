@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildMessage } from '../src/shared/smtp-client.js';
+import { buildMessage, sendSmtpMessage, verifySmtpConnection } from '../src/shared/smtp-client.js';
 import { sendPlatformMail } from '../src/shared/platform-mail.js';
 import { minutesUntil, recoveryCompletedMail, recoveryRequestMail } from '../src/modules/auth/password-recovery-mail.js';
 import { recoveryLink } from '../src/modules/auth/password-recovery.service.js';
@@ -104,4 +104,42 @@ test('SMTP de plataforma con TLS verificado: entrega, reintento acotado y fallos
   // Servidor inexistente.
   configure(1);
   assert.equal(await sendPlatformMail(message), 'FAILED');
+});
+
+test('un PDF adjunto llega íntegro por una conexión SMTP con TLS verificado', async (t) => {
+  const certificate = createTestCertificate('smtp-adjunto');
+  trustTestCertificate(certificate.cert);
+  const server = await startTlsSmtpServer(certificate);
+  t.after(async () => { await server.close(); certificate.cleanup(); });
+  // Mayor que un bloque de socket y con todos los bytes posibles.
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300_000, Buffer.from(Array.from({ length: 256 }, (_, i) => i)))]);
+  await sendSmtpMessage(
+    { host: 'localhost', port: server.port, secure: true, username: null, password: null, fromName: 'Empresa', fromEmail: 'avisos@prueba.local' },
+    { to: 'cliente@prueba.local', subject: 'Comprobante de pago', text: 'Hola: va adjunto.', html: '<p>Hola</p>',
+      attachments: [{ filename: 'REC-2026-000001.pdf', contentType: 'application/pdf', content: pdf }] }
+  );
+  const [mail] = await server.waitForMail(1);
+  assert.deepEqual(mail!.to, ['cliente@prueba.local']);
+  assert.match(mail!.raw, /filename="REC-2026-000001\.pdf"/);
+  const encoded = /Content-Disposition: attachment[^]*?\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/.exec(mail!.raw)?.[1];
+  assert.ok(encoded);
+  assert.deepEqual(Buffer.from(encoded.replace(/\r\n/g, ''), 'base64'), pdf);
+});
+
+test('probar la conexión llega hasta el servidor con TLS y no envía nada', async (t) => {
+  // Sujetos distintos: con varios CA del mismo nombre, OpenSSL elige uno al azar.
+  const certificate = createTestCertificate('smtp-conexion');
+  const untrusted = createTestCertificate('smtp-impostor');
+  trustTestCertificate(certificate.cert);
+  const server = await startTlsSmtpServer(certificate);
+  const impostor = await startTlsSmtpServer(untrusted);
+  t.after(async () => { await server.close(); await impostor.close(); certificate.cleanup(); untrusted.cleanup(); });
+  const target = { host: 'localhost', secure: true, username: null, password: null, fromName: 'Empresa', fromEmail: 'avisos@prueba.local' };
+  await verifySmtpConnection({ ...target, port: server.port });
+  assert.equal(server.connections, 1);
+  assert.equal(server.mails.length, 0);
+  await assert.rejects(verifySmtpConnection({ ...target, port: impostor.port }));
+  // La dirección validada se usa para conectar y el certificado se comprueba contra el nombre.
+  await verifySmtpConnection({ ...target, port: server.port, connectAddress: '127.0.0.1' });
+  assert.equal(server.mails.length, 0);
 });

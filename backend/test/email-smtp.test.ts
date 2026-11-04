@@ -311,3 +311,25 @@ test('email endpoints require organization permissions and are wired', () => {
   const worker = source('src/modules/notifications/notification-worker.service.ts');
   assert.match(worker, /export async function processSecurityEmails/);
 });
+
+test('los adjuntos viajan como multipart/mixed sin romper el texto ni las cabeceras', () => {
+  const pdf = Buffer.from('%PDF-1.4 contenido de prueba');
+  const raw = buildMessage(
+    { host: 'smtp.example.test', port: 587, secure: false, fromName: 'Empresa', fromEmail: 'avisos@example.test' },
+    {
+      to: 'cliente@example.test',
+      subject: 'Comprobante',
+      text: 'Hola: tu comprobante va adjunto.',
+      html: '<p>Hola</p>',
+      attachments: [{ filename: 'REC "1"\r\nX-Inyectada: si.pdf', contentType: 'application/pdf', content: pdf }]
+    }
+  );
+  const [head] = raw.split('\r\n\r\n');
+  assert.match(head!, /Content-Type: multipart\/mixed; boundary="/);
+  assert.equal(/^X-Inyectada/m.test(raw), false);
+  assert.match(raw, /multipart\/alternative/);
+  assert.match(raw, /Content-Disposition: attachment; filename="REC_1_X-Inyectada_si\.pdf"/);
+  assert.ok(raw.includes(pdf.toString('base64')));
+  assert.ok(raw.includes(Buffer.from('Hola: tu comprobante va adjunto.').toString('base64')));
+  assert.ok(raw.trimEnd().endsWith('--'));
+});

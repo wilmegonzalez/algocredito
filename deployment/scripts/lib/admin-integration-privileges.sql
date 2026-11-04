@@ -95,3 +95,6 @@ SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'integ
 SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I',oid::regprocedure,:'integration_role') FROM pg_proc
  WHERE pronamespace='public'::regnamespace AND proname='platform_admin_savings_review_181'
 \gexec
+
+-- Read-only installation identity: binds connection changes, never grants financial access.
+GRANT SELECT (singleton, installation_id) ON platform_installation_identity TO :"integration_role";

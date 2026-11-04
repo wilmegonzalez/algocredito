@@ -43,6 +43,10 @@
         sandbox="allow-same-origin" [src]="documentUrl"></iframe>
     }
 
+    @if (paymentId && !loading && !error) {
+      <app-payment-receipt-email [paymentId]="paymentId" [canSend]="canCreate" [justRegistered]="!!justRegistered" />
+    }
+
     @if (justRegistered) {
       <!-- Resultado con siguiente paso: nadie se queda mirando un recibo sin saber qué hacer. -->
       <div class="modal-actions result-actions">

@@ -9,17 +9,31 @@ import {
 } from '../mfa/mfa-crypto.service.js';
 import {
   SmtpError,
-  sendSmtpMessage,
+  sendSmtpMessage as deliverSmtpMessage,
+  verifySmtpConnection,
   type SmtpConfiguration,
   type SmtpMessage
 } from '../../shared/smtp-client.js';
+import { SmtpTargetRefused, resolveSmtpTarget } from './smtp-target-policy.js';
 import * as repository from './email.repository.js';
 import {
   smtpLogLine,
   smtpNetworkAdvice,
   smtpPortAdvice
 } from './smtp-diagnosis.js';
-import { emailSettingsSchema, emailTestSchema } from './email.schemas.js';
+import { emailEnabledSchema, emailSettingsSchema, emailTestSchema } from './email.schemas.js';
+
+/** Todo envío de una empresa pasa por aquí: conecta solo a un destino permitido. */
+async function allowedTarget(configuration: SmtpConfiguration): Promise<SmtpConfiguration> {
+  return { ...configuration, connectAddress: await resolveSmtpTarget(configuration.host, configuration.port) };
+}
+
+export async function sendSmtpMessage(configuration: SmtpConfiguration, message: SmtpMessage): Promise<void> {
+  await deliverSmtpMessage(await allowedTarget(configuration), message);
+}
+
+/** Pruebas por hora: una pantalla no puede usarse para sondear la red. */
+const SMTP_TESTS_PER_HOUR = 20;
 
 function controlled(status: number, code: string, message: string) {
   return { status, code, message };
@@ -69,6 +83,7 @@ function sanitizeSmtpError(
   error: unknown,
   target?: { host: string; port: number }
 ): string {
+  if (error instanceof SmtpTargetRefused) return error.message;
   if (!(error instanceof SmtpError)) return 'No se pudo enviar el correo.';
 
   /*
@@ -115,6 +130,12 @@ export async function getSettings(req: Request) {
 export async function saveSettings(req: Request) {
   const auth = authOf(req);
   const data = emailSettingsSchema.parse(req.body);
+  try {
+    await resolveSmtpTarget(data.host, data.port, { dns: false });
+  } catch (error) {
+    if (error instanceof SmtpTargetRefused) throw controlled(422, 'EMAIL_HOST_NOT_ALLOWED', error.message);
+    throw error;
+  }
   return repository.emailRepository.withTenant(auth.tenantId, async (client) => {
     const previous = await repository.settings(client, auth.tenantId);
     // Sin contraseña nueva se conserva la anterior; la primera vez es
@@ -180,6 +201,7 @@ export async function testSettings(req: Request) {
           'Configura el servidor de correo antes de probarlo.'
         );
       }
+      await assertTestBudget(client, auth.tenantId);
       return settings;
     }
   );
@@ -245,7 +267,7 @@ export async function testSettings(req: Request) {
     await audit(
       client, auth.tenantId, auth.userId, 'EMAIL_SETTINGS_TESTED',
       'tenant-email-settings', auth.tenantId,
-      { ok, to: data.to, error: failure }
+      { ok, kind: 'SEND', to: maskAddress(data.to), error: failure }
     );
   });
 
@@ -253,6 +275,79 @@ export async function testSettings(req: Request) {
     throw controlled(502, 'EMAIL_TEST_FAILED', failure ?? 'No se pudo enviar el correo.');
   }
   return { ok: true, to: data.to };
+}
+
+function maskAddress(value: string): string {
+  const [local = '', domain = ''] = value.split('@');
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
+async function assertTestBudget(client: PoolClient, tenantId: string): Promise<void> {
+  const recent = await client.query<{ total: number }>(
+    `SELECT count(*)::int AS total FROM audit_logs
+      WHERE tenant_id = $1 AND action = 'EMAIL_SETTINGS_TESTED'
+        AND created_at > CURRENT_TIMESTAMP - interval '1 hour'`,
+    [tenantId]
+  );
+  if ((recent.rows[0]?.total ?? 0) >= SMTP_TESTS_PER_HOUR) {
+    throw controlled(429, 'EMAIL_TEST_LIMIT', 'Hiciste muchas pruebas seguidas. Inténtalo dentro de una hora.');
+  }
+}
+
+/** Prueba de conexión: comprueba servidor, cifrado y credenciales sin enviar nada. */
+export async function verifySettings(req: Request) {
+  const auth = authOf(req);
+  const configuration = await repository.emailRepository.withTenant(auth.tenantId, async (client) => {
+    const settings = await repository.settingsWithSecret(client, auth.tenantId);
+    if (!settings) {
+      throw controlled(404, 'EMAIL_SETTINGS_NOT_FOUND', 'Configura el servidor de correo antes de probarlo.');
+    }
+    await assertTestBudget(client, auth.tenantId);
+    return settings;
+  });
+  const portAdvice = smtpPortAdvice(configuration.port, configuration.secure);
+  let failure: string | null = portAdvice.mismatch ? portAdvice.message : null;
+  if (!failure) {
+    try {
+      await verifySmtpConnection(await allowedTarget({
+        host: configuration.host,
+        port: configuration.port,
+        secure: configuration.secure,
+        username: configuration.username,
+        password: configuration.passwordSecret ? decryptPassword(configuration.passwordSecret) : null,
+        fromName: configuration.fromName,
+        fromEmail: configuration.fromEmail
+      }));
+    } catch (error) {
+      failure = sanitizeSmtpError(error, configuration);
+      console.error(smtpLogLine({
+        host: configuration.host,
+        port: configuration.port,
+        secure: configuration.secure,
+        stage: error instanceof SmtpError ? error.stage : undefined,
+        code: error instanceof SmtpError ? error.code : undefined
+      }));
+    }
+  }
+  await repository.emailRepository.withTenant(auth.tenantId, (client) => audit(
+    client, auth.tenantId, auth.userId, 'EMAIL_SETTINGS_TESTED', 'tenant-email-settings', auth.tenantId,
+    { ok: !failure, kind: 'CONNECTION', error: failure }
+  ));
+  if (failure) throw controlled(502, 'EMAIL_TEST_FAILED', failure);
+  return { ok: true };
+}
+
+/** Encender o apagar el correo saliente de la empresa, con la misma autoridad que su servidor. */
+export async function setEnabled(req: Request) {
+  const auth = authOf(req);
+  const { enabled } = emailEnabledSchema.parse(req.body);
+  return repository.emailRepository.withTenant(auth.tenantId, async (client) => {
+    const previous = await repository.emailEnabled(client, auth.tenantId);
+    await client.query('UPDATE organizations SET email_enabled = $2 WHERE id = $1', [auth.tenantId, enabled]);
+    await audit(client, auth.tenantId, auth.userId, 'EMAIL_SETTINGS_UPDATED', 'tenant-email-settings', auth.tenantId,
+      { enabledBefore: previous, enabled });
+    return { enabled };
+  });
 }
 
 /**
@@ -303,5 +398,3 @@ export function passwordResetEmail(name: string): Omit<SmtpMessage, 'to'> {
 export function securityEmailError(error: unknown): string {
   return sanitizeSmtpError(error);
 }
-
-export { sendSmtpMessage };

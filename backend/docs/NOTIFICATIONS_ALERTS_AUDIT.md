@@ -192,7 +192,7 @@ llega a quien hoy:
 | --- | --- |
 | In-app | EXISTS AND WORKS, con NOT-01 y NOT-02 corregidos |
 | Push FCM | EXISTS AND WORKS. Token cifrado; texto seguro; tope de 8 intentos y espera creciente; un error permanente desactiva el dispositivo; un reclamo abandonado expira a los 5 min |
-| Correo | EXISTS PARTIALLY: solo el aviso del restablecimiento de contraseña. Cabeceras sin CR/LF, credenciales cifradas, errores saneados |
+| Correo | Aviso del restablecimiento de contraseña y, desde 2026-11-03, comunicaciones a clientes (sección final). Cabeceras sin CR/LF, credenciales cifradas, errores saneados |
 | Tiempo real, SMS, WhatsApp, webhooks salientes | NOT IMPLEMENTED |
 
 ## J. Procesamiento asíncrono
@@ -1169,3 +1169,34 @@ baseline vigente y los históricos 140–151.
 - `package-release` completo queda bloqueado solo por los 3 fallos PDF.
 
 Ver el [README de la base](../../database/README.md#baselines-reproducibles-desde-un-checkout-limpio-deploy-02).
+
+## Comunicaciones a clientes y socios (2026-11-03)
+
+**Flujo.** `communications.worker.ts`, en el bucle de notificaciones: lee `audit_logs` de los avisos
+activos desde `enabled_since`, con cursor y solape de 10 minutos; crea filas `client_communications`; las
+reclama con `SKIP LOCKED`; lee correo y comprobante en una transacción corta y envía fuera de ella.
+
+| Evento | Acción auditada | Adjunto |
+| --- | --- | --- |
+| `PAYMENT_RECEIPT` | `PAYMENT_RECEIVED`, `PRINCIPAL_PREPAYMENT` (salvo ejecutor de débitos) | PDF |
+| `PAYMENT_VOIDED` | `PAYMENT_VOIDED`, solo si el comprobante salió | No |
+| `AUTODEBIT_SUCCESS` | `ACCOUNT_AUTODEBIT_EXECUTED` | PDF |
+| `AUTODEBIT_FAILED` | `ACCOUNT_AUTODEBIT_ATTEMPT_FAILED` con `status=FAILED` | No |
+| `ACCOUNT_DEPOSIT`, `ACCOUNT_WITHDRAWAL`, `ACCOUNT_TRANSFER` | sus acciones ejecutadas | No: resumen con MOV |
+| `ACCOUNT_ACTIVATED` | `ACCOUNT_OPENING_APPROVED` | No |
+| `INSTALLMENT_REMINDER` | cuotas pendientes a N días | No |
+
+**Estados.** `PENDING`, `PROCESSING`, `RETRYING`, `ACCEPTED`, `FAILED`, `NO_RECIPIENT`, `OPTED_OUT`,
+`NOT_CONFIGURED`, `SKIPPED`. Hasta 8 intentos; buzón rechazado (5xx en RCPT) es final.
+
+**API.** `GET /communications/settings`, `PUT /communications/rules/:eventCode` (versión optimista),
+`POST .../preview`, `GET /communications/history`, `POST /communications/:id/resend` (`notifications.manage`);
+`GET|POST /payments/:id/receipt-email` (`payments.view`/`payments.create`, alcance del recibo);
+`GET|PUT /clients/:clientId/communication-preference` (`clients.view`/`clients.edit`); `POST /email/settings/verify`
+y `PUT /email/enabled` (`organization.manage`). Nombre del cliente en historial solo con `clients.view`.
+
+**Límites.** Tope: 5 manuales por operación en 24 h; 500 aceptados por empresa y hora (lo demás espera);
+20 pruebas SMTP por hora. Solo SMTP, sin API de proveedor. Sin confirmación de entrega ni rebotes. Depósitos,
+retiros y transferencias sin PDF: su comprobante no tiene generador PDF. Reversos de ahorro y comisiones sin
+aviso. Ningún evento marcado obligatorio: la preferencia del cliente se respeta en todos. Sin depuración
+automática del historial. Correo del cliente sin verificar: una dirección errónea envía a otra persona.

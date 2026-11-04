@@ -208,7 +208,7 @@ export class AppShellComponent implements OnInit {
         { label: 'Configuración de cuentas', path: '/configuracion/cuentas', icon: WalletCards, anyPermission: ['accounts.products.manage', 'organization.manage', 'accounts.autodebit.configure', 'audit.view'] },
         { label: 'Productos de préstamo', path: '/productos-prestamo', icon: Package, permission: 'loan-products.view' },
         { label: 'Plantillas y documentos', path: '/configuracion/plantillas', icon: FileCheck2, permission: 'organization.view' },
-        { label: 'Notificaciones', path: '/configuracion/notificaciones', icon: Bell, permission: 'notifications.view' },
+        { label: 'Notificaciones y comunicaciones', path: '/configuracion/comunicaciones', icon: Bell, permission: 'notifications.view' },
         { label: 'Geolocalización', path: '/configuracion/geolocalizacion', icon: MapPinned, permission: 'geolocation.view' },
         { label: 'Puesta en marcha', path: '/puesta-en-marcha', icon: Rocket, permission: 'organization.view' },
         { label: 'Suscripción', path: '/suscripcion', icon: BadgeDollarSign, permission: 'subscription.view' },
@@ -470,7 +470,11 @@ export class AppShellComponent implements OnInit {
     if (item.path === '/caja' && item.query?.['grupo']) {
       return this.cashGroupFromUrl(this.rutaActual()) === item.query['grupo'];
     }
-    return workItemMatches(item, this.rutaActual());
+    const url = this.rutaActual();
+    if (!workItemMatches(item, url)) return false;
+    // Gana la ruta más específica: /clientes no se marca en /clientes/cumplimiento.
+    return !this.navGroups.some((group) => group.items.some((other) =>
+      other.path.length > item.path.length && other.path.startsWith(item.path + '/') && workItemMatches(other, url)));
   }
 
   private accountingGroupFromUrl(url: string): string | null {

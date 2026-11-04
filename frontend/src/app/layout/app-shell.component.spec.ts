@@ -124,6 +124,7 @@ describe('AppShellComponent', () => {
         provideRouter([
           { path: 'inicio', children: [] },
           { path: 'clientes', children: [] },
+          { path: 'clientes/:id', children: [] },
           { path: 'prestamos', children: [] },
           { path: 'caja', children: [] },
           { path: 'contabilidad', children: [] }
@@ -610,6 +611,24 @@ describe('AppShellComponent', () => {
       await router.navigateByUrl('/contabilidad?tab=FISCAL');
       expect(accounting.items.filter((item) => shell.isItemActive(item)).map((item) => item.label))
         .toEqual(['Control y cierre']);
+    });
+
+    it('en Revisión de cumplimiento no marca también Clientes; la ficha sí marca Clientes', async () => {
+      sessionValue = { ...shellSession,
+        permissions: [...shellSession.permissions, 'clients.view', 'clients.compliance.view'] } as Session;
+      const fixture = TestBed.createComponent(AppShellComponent);
+      fixture.detectChanges();
+      const shell = fixture.componentInstance;
+      const router = TestBed.inject(Router);
+      const items = shell.visibleNavGroups.flatMap((group) => group.items);
+      const active = () => items.filter((item) => shell.isItemActive(item)).map((item) => item.label);
+
+      await router.navigateByUrl('/clientes/cumplimiento');
+      expect(active()).toEqual(['Revisión de cumplimiento']);
+      await router.navigateByUrl('/clientes/3f2504e0-4f89-41d3-9a0c-0305e82c3301');
+      expect(active()).toEqual(['Clientes']);
+      await router.navigateByUrl('/clientes');
+      expect(active()).toEqual(['Clientes']);
     });
   });
 

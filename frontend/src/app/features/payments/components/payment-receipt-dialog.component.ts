@@ -19,6 +19,7 @@ import {
 import { formatMoney } from '../../../shared/utils/currency';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { PaymentReceiptEmailComponent } from './payment-receipt-email.component';
 import type { Payment, PaymentReceipt } from '../models/payments.models';
 
 /**
@@ -43,7 +44,7 @@ import type { Payment, PaymentReceipt } from '../models/payments.models';
 @Component({
   selector: 'app-payment-receipt-dialog',
   standalone: true,
-  imports: [IconComponent, AccessibleDialogDirective],
+  imports: [IconComponent, AccessibleDialogDirective, PaymentReceiptEmailComponent],
   templateUrl: './payment-receipt-dialog.component.html',
   styleUrl: './payment-receipt-dialog.component.scss'
 })
@@ -63,6 +64,8 @@ export class PaymentReceiptDialogComponent implements OnChanges, OnDestroy {
    */
   @Input() justRegistered: Payment | null = null;
   @Input() canCreate = false;
+  /** Pago del recibo abierto: permite consultar y pedir su envío por correo. */
+  @Input() paymentId: string | null = null;
 
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly downloadRequested = new EventEmitter<void>();

@@ -349,6 +349,11 @@ async function destructiveAction(
     // del esquema solo borra la auditoría del cliente cuando ya existe su
     // lápida, registrada justo arriba en esta misma transacción.
     await client.query('SELECT audit_erase_client_147($1)', [clientId]);
+    // El historial de correos conserva que hubo un envío, no a quién.
+    await client.query(
+      `UPDATE client_communications SET recipient_masked=NULL WHERE tenant_id=$1 AND client_id=$2`,
+      [auth.tenantId, clientId]
+    );
     if (operation === 'ANONYMIZED') {
       await client.query(
         `UPDATE clients SET

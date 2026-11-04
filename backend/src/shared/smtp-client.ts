@@ -6,7 +6,7 @@ import { config } from '../core/config/environment.js';
 /**
  * Cliente SMTP mínimo sobre `node:net`/`node:tls`.
  *
- * La aplicación envía poco correo —solo eventos de seguridad— así que no
+ * La aplicación envía poco correo —seguridad y comprobantes al cliente— así que no
  * justifica una dependencia externa. Implementa lo estrictamente necesario:
  * EHLO, STARTTLS, AUTH LOGIN/PLAIN, MAIL FROM, RCPT TO y DATA.
  *
@@ -26,6 +26,11 @@ export interface SmtpConfiguration {
   password?: string | null;
   fromName: string;
   fromEmail: string;
+  /**
+   * Dirección ya validada a la que conectar. El certificado se sigue comprobando
+   * contra `host`; evita que el DNS cambie entre validar y conectar.
+   */
+  connectAddress?: string;
 }
 
 export interface SmtpMessage {
@@ -38,6 +43,14 @@ export interface SmtpMessage {
    * siendo obligatorio para clientes que no muestran HTML.
    */
   html?: string;
+  /** Adjuntos: el mensaje viaja como multipart/mixed. */
+  attachments?: SmtpAttachment[];
+}
+
+export interface SmtpAttachment {
+  filename: string;
+  contentType: string;
+  content: Buffer;
 }
 
 export class SmtpError extends Error {
@@ -195,10 +208,10 @@ function openSocket(configuration: SmtpConfiguration): Promise<Socket | TLSSocke
 
     const socket: Socket | TLSSocket = configuration.secure
       ? tlsConnect(
-        { host: configuration.host, port: configuration.port, servername: configuration.host },
+        { host: configuration.connectAddress ?? configuration.host, port: configuration.port, servername: configuration.host },
         onReady
       )
-      : netConnect({ host: configuration.host, port: configuration.port }, onReady);
+      : netConnect({ host: configuration.connectAddress ?? configuration.host, port: configuration.port }, onReady);
     socket.once('error', onError);
   });
 }
@@ -254,8 +267,14 @@ function dotStuff(body: string): string {
 }
 
 /** Base64 en líneas de 76 caracteres (RFC 2045): sin líneas largas ni puntos. */
-function base64Lines(value: string): string {
-  return (Buffer.from(value, 'utf8').toString('base64').match(/.{1,76}/g) ?? []).join('\r\n');
+function base64Lines(value: string | Buffer): string {
+  const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : value;
+  return (bytes.toString('base64').match(/.{1,76}/g) ?? []).join('\r\n');
+}
+
+/** Nombre de adjunto seguro: sin comillas, rutas ni saltos que rompan la cabecera. */
+function attachmentFilename(value: string): string {
+  return value.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120) || 'adjunto';
 }
 
 /**
@@ -273,6 +292,35 @@ export function buildMessage(
     `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0'
   ];
+  if (message.attachments?.length) {
+    const mixed = `=_mix_${randomBytes(12).toString('hex')}`;
+    headers.push(`Content-Type: multipart/mixed; boundary="${mixed}"`);
+    const textPart = (type: string, body: string) => [
+      `Content-Type: ${type}; charset=utf-8`, 'Content-Transfer-Encoding: base64', '', base64Lines(body)
+    ].join('\r\n');
+    let content = textPart('text/plain', message.text);
+    if (message.html !== undefined) {
+      const alternative = `=_alt_${randomBytes(12).toString('hex')}`;
+      content = [
+        `Content-Type: multipart/alternative; boundary="${alternative}"`, '',
+        `--${alternative}`, textPart('text/plain', message.text),
+        `--${alternative}`, textPart('text/html', message.html),
+        `--${alternative}--`
+      ].join('\r\n');
+    }
+    const parts = [`--${mixed}\r\n${content}`];
+    for (const attachment of message.attachments) {
+      const filename = attachmentFilename(attachment.filename);
+      parts.push([
+        `--${mixed}`,
+        `Content-Type: ${headerValue(attachment.contentType)}; name="${filename}"`,
+        `Content-Disposition: attachment; filename="${filename}"`,
+        'Content-Transfer-Encoding: base64', '',
+        base64Lines(attachment.content)
+      ].join('\r\n'));
+    }
+    return `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}\r\n--${mixed}--`;
+  }
   if (message.html === undefined) {
     headers.push('Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit');
     return `${headers.join('\r\n')}\r\n\r\n${dotStuff(message.text)}`;
@@ -285,14 +333,8 @@ export function buildMessage(
   return `${headers.join('\r\n')}\r\n\r\n${part('text/plain', message.text)}\r\n${part('text/html', message.html)}\r\n--${boundary}--`;
 }
 
-/**
- * Entrega un mensaje. Lanza `SmtpError` con la etapa que falló, sin incluir
- * nunca credenciales en el texto del error.
- */
-export async function sendSmtpMessage(
-  configuration: SmtpConfiguration,
-  message: SmtpMessage
-): Promise<void> {
+/** Conecta, cifra y autentica. Quien llama cierra la conversación. */
+async function openSession(configuration: SmtpConfiguration): Promise<SmtpConversation> {
   const socket = await openSocket(configuration);
   const conversation = new SmtpConversation(socket);
   try {
@@ -353,7 +395,29 @@ export async function sendSmtpMessage(
         );
       }
     }
+    return conversation;
+  } catch (error) {
+    conversation.close();
+    throw error;
+  }
+}
 
+/** Prueba de conexión: llega hasta autenticarse y no envía nada. */
+export async function verifySmtpConnection(configuration: SmtpConfiguration): Promise<void> {
+  const conversation = await openSession(configuration);
+  conversation.close();
+}
+
+/**
+ * Entrega un mensaje. Lanza `SmtpError` con la etapa que falló, sin incluir
+ * nunca credenciales en el texto del error.
+ */
+export async function sendSmtpMessage(
+  configuration: SmtpConfiguration,
+  message: SmtpMessage
+): Promise<void> {
+  const conversation = await openSession(configuration);
+  try {
     await conversation.send(
       `MAIL FROM:<${configuration.fromEmail}>`, 'mail-from', [250]
     );

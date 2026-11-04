@@ -1,5 +1,52 @@
 # Estado actual — AlgoCrédito
 
+## Notificaciones y comunicaciones a clientes —2026-11-03
+
+**GO técnico local; NO-GO productivo.** Fuente, baseline y `EXPECTED_SCHEMA_VERSION` **186**
+(`client_communications`); principal185, Admin004 y anteriores intactos; producto1.5.0.
+**La base local persistente sigue en185: 186 NO aplicada.** Una API con este código sobre185
+informa migración pendiente y el worker de correos queda en pausa sin error. **Bloqueo de orden:**
+Admin solo acepta principal184–185 (`algocredito-admin/backend/src/admin/principal-contract.ts`, también
+su paquete y prueba de par): con186 no arranca tras reiniciarse. Primero Admin compatible, que requiere
+autorización expresa; después detener API, `bash database/migrate-local.sh` y arrancar. Sin producción ni Billing/AlgoBack.
+
+Configuración → Notificaciones y comunicaciones (`/configuracion/comunicaciones`): servicio de
+correo (mudado desde Empresa, con proveedores, prueba de conexión y de envío), avisos, plantillas e
+historial. Eventos: pago/abono con PDF, anulación, débito automático realizado y agotado, depósito,
+retiro, transferencia, cuenta activada y recordatorio. Sin correo: `NO_RECIPIENT`, la operación sigue
+y el operador ve el aviso; agregar correo no reenvía. Sustituye la cola provisional del comprobante.
+Sin cambios de Financial Core: el worker lee `audit_logs`, escrita en la transacción de cada operación.
+
+Pruebas: PostgreSQL completo1480 PASS/0 FAIL/0 SKIP (P0/Financial E2E; 2 suites nuevas); backend
+1158 PASS/228 SKIP (PG aparte y Dart), build y arquitectura; `verify:full`1596; E2E Chromium39/WebKit39;
+185→186, baselines184–186, historia1/2/153, instalación limpia, matriz, restore y contratos PASS.
+Fallo no explicado: en un corte anterior `postgres-customer-accounts-autodebit-alerts` caso08 falló
+una vez con suites en paralelo; aislado6/6 y completo sin paralelo PASS. NOT RUN: buzones reales, API
+de proveedor (solo SMTP), débito automático real con correo (auditoría sintética) y persistente.
+[Contrato](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#comunicaciones-a-clientes-y-socios-2026-11-03).
+
+## Excepciones de débitos automáticos —2026-11-03
+
+**GO técnico local de la bandeja y el seguimiento; NO-GO productivo.** Sin migración:
+principal185/Admin004, producto1.5.0, Financial Core, motor171, barrido172 y la
+corrección25P02 intactos. Cuentas → Alertas → «Todos los débitos»: vistas, filtros
+(sucursal, préstamo/cuenta/cliente, período), motivo explicado y clasificado
+(cliente/operativo/técnico; 55P03/40P01 sin códigos SQL), intentos, próximo intento,
+estado de la cuota, acción permitida, alertas y observaciones auditadas. Nunca cobra,
+reintenta ni marca SUCCEEDED: la cuota pendiente se cobra en Pagos (cobro canónico).
+Confirmar el resultado = cerrar la alerta172, que ahora registra el estado de la cuota.
+Reintento manual, asignación a otra persona y cola de recuperación no implementados
+(requieren migración y Financial Core). Hallazgo corregido con autorización del
+propietario: las consultas171 (ejecuciones, mandatos, detalle y respuestas de mandato)
+ya no devuelven el nombre del titular sin `clients.view`; RED7/2→GREEN9/9.
+
+Pruebas: PostgreSQL completo1460 PASS/0 FAIL/0 SKIP (P0/Financial E2E; suite nueva8+raíz);
+backend1150 PASS/226 PG SKIP, build y arquitectura5/5 PASS; frontend1580/1580 y build
+producción PASS; el `noUnusedLocals` de `compliance-reviews.page.ts` (1.5.0) se corrigió
+después sin cambio funcional: `verify:full` completo PASS (1581/1581). E2E integral Chromium2/2 y
+WebKit1/1. Sin bases persistentes, producción, versión ni commit/push/tag/deploy.
+[Contrato, permisos, pruebas y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_AUTODEBIT_EXCEPTIONS.md).
+
 ## Bandeja de cumplimiento: errores y referencias —2026-11-02
 
 **Activada localmente con autorización expresa del propietario.** Principal184→185
@@ -2227,7 +2274,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-02**
+**Última actualización: 2026-11-04**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3065,7 +3112,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.0**.
+- Producto / objetivo estable: **1.5.1**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
@@ -4024,3 +4071,19 @@ atribuir el p99 a Audit Trail; temporales y variabilidad están documentados.
 **PR16-09 PARTIALLY RESOLVED**, Financial Core PROTECTED; no implica READY FOR
 PRODUCTION. Frontend architecture check mantiene el `explicit-any` concurrente.
 Detalles en [Audit16.2.1](../backend/docs/PRODUCTION_READINESS_AUDIT.md#x-audit-1621--financial-read-only-performance-pr16-09).
+
+
+## Contrato de conexión Admin —2026-11-03
+
+El checkout hermano Admin incorpora configuración para una instalación activa,
+con cambio cifrado/auditado y activación controlada. En este checkout solo se
+extiende `deployment/scripts/lib/admin-integration-privileges.sql` con SELECT de
+las columnas singleton/installation_id de platform_installation_identity, para
+verificar el destino del puente. Sin nuevo acceso financiero ni cambios en SQL
+certificado185/Admin004. Con autorización expresa del propietario se aplicó el
+GRANT exclusivamente en la Mac y se respaldaron los permisos. Una autorización
+adicional permitió inicializar el identificador de instalación ausente mediante
+la función oficial161; no se sustituyó una identidad existente. Admin reiniciado
+y sano200; público sin reinicio. No se tocaron .env, producción ni trabajos paralelos. PostgreSQL/HTTP real desechable22/22 y navegadores20/20 en
+Admin; contrato y evidencia en el proyecto hermano:
+`../algocredito-admin/docs/ADMIN_CONNECTION_SETTINGS.md` y `docs/TESTING.md` de Admin.

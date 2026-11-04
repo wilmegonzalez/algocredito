@@ -35,12 +35,12 @@ export interface TlsSmtpServer {
   close(): Promise<void>;
 }
 
-export function createTestCertificate(): { key: string; cert: string; cleanup: () => void } {
+export function createTestCertificate(commonName = 'localhost'): { key: string; cert: string; cleanup: () => void } {
   const dir = mkdtempSync(path.join(tmpdir(), 'algocredito-smtp-cert-'));
   const key = path.join(dir, 'key.pem');
   const cert = path.join(dir, 'cert.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
-    '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=localhost',
+    '-keyout', key, '-out', cert, '-days', '1', '-subj', `/CN=${commonName}`,
     '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
   const result = { key: readFileSync(key, 'utf8'), cert: readFileSync(cert, 'utf8') };
   return { ...result, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

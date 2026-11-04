@@ -532,7 +532,39 @@ export interface AutoDebitMandateDetail extends AutoDebitMandate {
 export interface AutoDebitMandatePage { items: AutoDebitMandate[]; total: number; page: number; pageSize: number }
 export interface AutoDebitExecutionPage { items: AutoDebitExecution[]; total: number; page: number; pageSize: number }
 
+// --- Excepciones de débitos automáticos: consulta y seguimiento (sin cobrar) -------
+export type AutoDebitExceptionView = 'ATTENTION' | 'FAILED' | 'RESCHEDULED' | 'PENDING' | 'COMPLETED' | 'ALL';
+export type AutoDebitFailureClass = 'TECHNICAL' | 'OPERATIONAL' | 'BUSINESS';
+export type AutoDebitSituation = 'PENDING' | 'RESCHEDULED' | 'FAILED' | 'COMPLETED' | 'CLOSED';
+export type AutoDebitObligationState = 'PAID' | 'PENDING' | 'UNKNOWN';
+export interface AutoDebitFailure { failureClass: AutoDebitFailureClass; title: string; explanation: string; transient: boolean }
+export interface AutoDebitNextStep { kind: 'NONE' | 'WAIT' | 'COLLECT_MANUALLY' | 'CONFIRM_RESULT' | 'REVIEW'; message: string }
+export interface AutoDebitException {
+  id: string; mandateId: string; loanId: string; loanNumber: string; accountId: string; accountNumber: string; clientId: string;
+  holderName: string | null; branchId: string; branchName: string | null; obligationDueDate: string; scheduledFor: string;
+  status: AutoDebitExecutionStatus; attempts: number; maxAttempts: number; nextAttemptAt: string | null; lastOutcome: string | null;
+  lastDetail: string | null; receiptNumber: string | null; voucherNumber: string | null; amount: string | null; currency: string;
+  updatedAt: string; completedAt: string | null; obligationState: AutoDebitObligationState; openAlertId: string | null;
+  openAlertStatus: AutoDebitAlertStatus | null; situation: AutoDebitSituation; failure: AutoDebitFailure | null;
+  requiresAttention: boolean; nextStep: AutoDebitNextStep;
+}
+export interface AutoDebitExceptionSummary { attention: number; failed: number; rescheduled: number; pending: number; completed: number }
+export interface AutoDebitExceptionPage { items: AutoDebitException[]; total: number; page: number; pageSize: number;
+  summary: AutoDebitExceptionSummary }
+export interface AutoDebitExceptionNote { id: string; note: string; actorName: string | null; recordedAt: string }
+export interface AutoDebitExceptionDetail extends AutoDebitException {
+  attemptHistory: Array<{ attemptNo: number; outcome: string; amountDue: string | null; available: string | null; detail: string | null;
+    attemptedAt: string; failure: AutoDebitFailure | null }>;
+  alerts: Array<{ id: string; kind: AutoDebitAlertKind; status: AutoDebitAlertStatus; resolution: string | null; version: number;
+    lastRaisedAt: string; resolvedAt: string | null; resolutionNote: string | null }>;
+  notes: AutoDebitExceptionNote[];
+  capabilities: { canNote: boolean; canCollect: boolean };
+}
+export interface AutoDebitExceptionFilters { view?: AutoDebitExceptionView; branchId?: string; loanId?: string; clientId?: string;
+  search?: string; from?: string; to?: string; page?: number; pageSize?: number }
+
 // --- Alertas operativas de débitos automáticos (172) -------------------------------
+export type AutoDebitAlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
 export type AutoDebitAlertKind = 'FAILED_DEFINITIVE' | 'RETRIES_EXHAUSTED' | 'TECHNICAL_REPEATED' | 'OVERDUE_UNPROCESSED';
 export type AutoDebitAlertView = 'PENDING' | 'FAILED' | 'EXHAUSTED' | 'TECHNICAL' | 'OVERDUE' | 'ATTENDED' | 'ALL';
 export type AutoDebitAlertPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM';

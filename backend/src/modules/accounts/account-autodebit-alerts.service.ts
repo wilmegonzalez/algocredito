@@ -10,6 +10,7 @@ import { isShutdownNoise } from '../../shared/worker-lifecycle.js';
 import { enqueueNotificationEvent } from '../notifications/notification-events.js';
 import { fail } from './account-gates.js';
 import { assertDecisionAllowed } from './accounts.service.js';
+import { obligationStateOf } from './account-autodebit-exceptions.service.js';
 import { classifyAutoDebitSchema, type AutoDebitSchemaState } from './account-autodebit.rules.js';
 import {
   ALERT_TITLES, AUTODEBIT_ALERTS_REQUIRED_SCHEMA_VERSION, DEFINITIVE_OUTCOMES, FAILED_ALERT_LOOKBACK_DAYS, RETRYABLE_OUTCOMES,
@@ -397,7 +398,9 @@ export async function decideAutoDebitAlert(req: Request, action: 'acknowledge' |
     if (!updated.rowCount) fail(409, 'ACCOUNT_AUTODEBIT_ALERT_VERSION_CONFLICT', 'La alerta cambió mientras la revisabas: vuelve a cargarla.');
     await audit(client, auth.tenantId, auth.userId,
       action === 'resolve' ? 'ACCOUNT_AUTODEBIT_ALERT_RESOLVED' : 'ACCOUNT_AUTODEBIT_ALERT_ACKNOWLEDGED',
-      'customer-account', locked.accountId, { alertId: id, executionId: locked.executionId, kind: locked.kind, note: data.note });
+      'customer-account', locked.accountId, { alertId: id, executionId: locked.executionId, kind: locked.kind, note: data.note,
+        // Resultado confirmado al cerrar: si la cuota quedó cobrada (por el débito o por otro medio).
+        obligationState: await obligationStateOf(client, auth.tenantId, locked.executionId) });
     return present(await alertById(client, auth, id, scopeUser), auth);
   });
 }

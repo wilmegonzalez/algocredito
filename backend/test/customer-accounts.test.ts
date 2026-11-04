@@ -108,7 +108,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 137);
+  assert.equal(declared.length, 140);
   assert.deepEqual(declared.filter(([,path])=>path==='/clients/compliance-reviews'),[['get','/clients/compliance-reviews']]);
   //3D añade cuatro rutas administrativas/documentales,176 tres de representación y177 una de nombre documentado. Ninguna es una operación monetaria nueva.
   assert.deepEqual(declared.filter(([,path])=>/enablement/.test(path)).map(([method,path])=>`${method} ${path}`).sort(),[
@@ -134,6 +134,8 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.deepEqual(autodebitRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
     'get /accounts/autodebit/alerts', 'get /accounts/autodebit/alerts/:alertId', 'post /accounts/autodebit/alerts/:alertId/acknowledge',
     'post /accounts/autodebit/alerts/:alertId/resolve',
+    'get /accounts/autodebit/exceptions', 'get /accounts/autodebit/exceptions/:executionId',
+    'post /accounts/autodebit/exceptions/:executionId/notes',
     'get /accounts/autodebit/context', 'get /accounts/autodebit/executions', 'get /accounts/autodebit/mandates',
     'get /accounts/autodebit/mandates/:mandateId', 'get /accounts/autodebit/settings', 'post /accounts/autodebit/mandates',
     'post /accounts/autodebit/mandates/:mandateId/approve', 'post /accounts/autodebit/mandates/:mandateId/reactivate',
@@ -146,6 +148,11 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.match(routeSource, /get\('\/accounts\/autodebit\/alerts', view,/);
   assert.match(routeSource, /post\('\/accounts\/autodebit\/alerts\/:alertId\/acknowledge', allowPermission\('accounts\.autodebit\.manage'\)/);
   assert.match(routeSource, /post\('\/accounts\/autodebit\/alerts\/:alertId\/resolve', allowPermission\('accounts\.autodebit\.manage'\)/);
+  // Excepciones: consulta con permiso de Cuentas; solo se registran observaciones, con el de gestionar débitos.
+  // Ninguna ruta reintenta, cobra ni cambia el estado de una ejecución.
+  assert.match(routeSource, /get\('\/accounts\/autodebit\/exceptions', view,/);
+  assert.match(routeSource, /get\('\/accounts\/autodebit\/exceptions\/:executionId', view,/);
+  assert.match(routeSource, /post\('\/accounts\/autodebit\/exceptions\/:executionId\/notes', allowPermission\('accounts\.autodebit\.manage'\)/);
   // 173: intereses de ahorro. Condiciones y reversos con aprobación de otra persona, consulta y liquidación
   // anticipada antes de cerrar; el devengo y la acreditación periódicos los hace solo el worker.
   const interestRoutes = declared.filter(([, path]) => /interest/.test(path));

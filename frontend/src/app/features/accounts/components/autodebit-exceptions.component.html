@@ -1,0 +1,136 @@
+<section class="surface" aria-labelledby="autodebit-exceptions-title" data-testid="autodebit-exceptions">
+  <div class="surface-header">
+    <div><h2 id="autodebit-exceptions-title">Débitos automáticos</h2>
+      <p>Consulta cada cobro automático, su motivo y la próxima acción. Desde aquí no se cobra ni se reintenta: una cuota pendiente se cobra en Pagos, que vuelve a validar mandato, fondos y préstamo.</p></div>
+  </div>
+  <div class="segmented exception-views" role="group" aria-label="Vista de débitos">
+    @for (option of views; track option.view) {
+      <button type="button" class="button small" [class.primary]="view === option.view" [attr.aria-pressed]="view === option.view"
+        (click)="setView(option.view)" [attr.data-testid]="'exceptions-view-' + option.view">
+        {{ option.label }}@if (summary && option.count && summary[option.count]) { <span class="count">{{ summary[option.count] }}</span> }
+      </button>
+    }
+  </div>
+  <form class="exception-filters" (ngSubmit)="applyFilters()" data-testid="exceptions-filters">
+    @if (branchOptions.length > 1) {
+      <label>Sucursal<select name="branchId" [(ngModel)]="branchId">
+        <option value="">Todas las autorizadas</option>
+        @for (branch of branchOptions; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select></label>
+    }
+    <label class="grow">Préstamo, cuenta o cliente<input name="search" [(ngModel)]="search" maxlength="80" autocomplete="off" placeholder="Número o nombre" /></label>
+    <label>Vence desde<input type="date" name="from" [(ngModel)]="from" /></label>
+    <label>Hasta<input type="date" name="to" [(ngModel)]="to" /></label>
+    <div class="filter-actions">
+      <button type="submit" class="button secondary small" [disabled]="loading || periodInvalid">Buscar</button>
+      <button type="button" class="button ghost small" (click)="clearFilters()" [disabled]="loading">Limpiar</button>
+    </div>
+  </form>
+  @if (periodInvalid) { <p class="notice warning inline-notice" role="status">La fecha inicial es posterior a la final.</p> }
+
+  @if (error) {
+    <div class="notice error inline-notice" role="alert" data-testid="exceptions-error">{{ error }}
+      <button type="button" class="button secondary small" (click)="load()">Volver a cargar</button></div>
+  } @else if (loading && !loaded) {
+    <p class="empty" role="status" data-testid="exceptions-loading">Cargando débitos automáticos…</p>
+  } @else if (items.length) {
+    <div class="table-wrap"><table class="data-table" data-testid="exceptions-table" [attr.aria-busy]="loading">
+      <thead><tr><th>Situación</th><th>Préstamo</th><th>Cuota</th><th>Intentos</th><th>Motivo</th><th></th></tr></thead>
+      <tbody>
+        @for (item of items; track item.id) {
+          <tr data-testid="exception-row" [attr.data-situation]="item.situation" [class.attention]="item.requiresAttention">
+            <td><app-status-badge [label]="situation[item.situation].label" [tone]="situation[item.situation].tone" />
+              @if (item.requiresAttention) { <small class="attention-label">Requiere atención</small> }</td>
+            <td><strong>{{ item.loanNumber }}</strong>@if (item.holderName) { <small>{{ item.holderName }}</small> }
+              <small><a [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a>@if (item.branchName) { · {{ item.branchName }} }</small></td>
+            <td>Vence {{ item.obligationDueDate | date:'dd/MM/yyyy' }}<small>{{ obligationLabels[item.obligationState] }}</small>
+              @if (item.amount) { <small>{{ money(item.amount) }} {{ item.currency }}</small> }</td>
+            <td>{{ item.attempts }} de {{ item.maxAttempts }}
+              @if (item.nextAttemptAt) { <small>Próximo {{ item.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</small> }</td>
+            <td>@if (item.failure) { <strong>{{ item.failure.title }}</strong><small>{{ classLabels[item.failure.failureClass] }}</small> }
+              @else { <small>—</small> }</td>
+            <td class="actions"><button type="button" class="button secondary small" (click)="open(item)" data-testid="exception-open">Detalle</button></td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+    @if (pages > 1) {
+      <div class="pager"><button type="button" class="button small" [disabled]="page <= 1 || loading" (click)="go(page - 1)">Anterior</button>
+        <span>Página {{ page }} de {{ pages }}</span>
+        <button type="button" class="button small" [disabled]="page >= pages || loading" (click)="go(page + 1)">Siguiente</button></div>
+    }
+  } @else if (loaded && !loading) {
+    <p class="empty" data-testid="exceptions-empty">{{ view === 'ATTENTION' ? 'Ningún débito automático requiere atención.' : 'No hay débitos automáticos con estos filtros.' }}</p>
+  }
+</section>
+
+@if (detail) {
+  <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="exception-detail-title" data-testid="exception-detail" appAccessibleDialog>
+      <div class="modal-header">
+        <div><h2 id="exception-detail-title">Débito automático · {{ detail.loanNumber }}</h2>
+          <p>@if (detail.holderName) { {{ detail.holderName }} · }{{ detail.accountNumber }}@if (detail.branchName) { · {{ detail.branchName }} }</p></div>
+        <button class="close-button" type="button" (click)="close()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      </div>
+      <div class="panel-body exception-body">
+        <p class="notice" [class.warning]="detail.requiresAttention" [class.info]="!detail.requiresAttention" data-testid="exception-next-step">{{ detail.nextStep.message }}</p>
+        @if (detail.failure) {
+          <div class="failure" data-testid="exception-failure">
+            <strong>{{ detail.failure.title }}</strong> <span class="muted">· {{ classLabels[detail.failure.failureClass] }}</span>
+            <p>{{ detail.failure.explanation }}</p>
+          </div>
+        }
+        <dl class="facts">
+          <div><dt>Situación</dt><dd>{{ situation[detail.situation].label }}</dd></div>
+          <div><dt>Cuota</dt><dd>Vence {{ detail.obligationDueDate | date:'dd/MM/yyyy' }} · {{ obligationLabels[detail.obligationState] }}</dd></div>
+          <div><dt>Intentos</dt><dd>{{ detail.attempts }} de {{ detail.maxAttempts }}</dd></div>
+          @if (detail.nextAttemptAt) { <div><dt>Próximo intento</dt><dd>{{ detail.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
+          @if (detail.receiptNumber) { <div><dt>Recibo</dt><dd>{{ detail.receiptNumber }}@if (detail.voucherNumber) { · {{ detail.voucherNumber }} }</dd></div> }
+        </dl>
+        @if (detail.capabilities.canCollect) {
+          <a class="button primary small" [routerLink]="['/pagos']" [queryParams]="{ loanId: detail.loanId, accion: 'nuevo' }" data-testid="exception-collect">Cobrar la cuota en Pagos</a>
+        }
+
+        <h3>Intentos</h3>
+        @if (detail.attemptHistory.length) {
+          <ol class="timeline" data-testid="exception-attempts">
+            @for (attempt of detail.attemptHistory; track attempt.attemptNo) {
+              <li><strong>{{ attempt.attemptNo }}. {{ attempt.failure ? attempt.failure.title : (outcomeLabels[attempt.outcome] || attempt.outcome) }}</strong>
+                <small>{{ attempt.attemptedAt | date:'dd/MM/yyyy HH:mm' }}@if (attempt.amountDue) { · cuota {{ money(attempt.amountDue) }} }@if (attempt.available) { · disponible {{ money(attempt.available) }} }</small>
+                @if (attempt.detail) { <small>{{ attempt.detail }}</small> }</li>
+            }
+          </ol>
+        } @else { <p class="empty">Sin intentos: el cobro todavía no se procesó.</p> }
+
+        @if (detail.alerts.length) {
+          <h3>Alertas</h3>
+          <ul class="plain-list" data-testid="exception-alerts">
+            @for (alert of detail.alerts; track alert.id) {
+              <li>{{ alertKindLabels[alert.kind] }} · {{ alertStatusLabels[alert.status] }}
+                <small>{{ alert.lastRaisedAt | date:'dd/MM/yyyy HH:mm' }}@if (alert.resolutionNote) { · {{ alert.resolutionNote }} }</small></li>
+            }
+          </ul>
+          <p class="muted small-note">Reconoce o cierra la alerta desde la vista de alertas: cerrarla registra si la cuota quedó cobrada.</p>
+        }
+
+        <h3>Observaciones</h3>
+        @if (detail.notes.length) {
+          <ol class="timeline" data-testid="exception-notes">
+            @for (note of detail.notes; track note.id) {
+              <li>{{ note.note }}<small>{{ note.actorName || 'Usuario' }} · {{ note.recordedAt | date:'dd/MM/yyyy HH:mm' }}</small></li>
+            }
+          </ol>
+        } @else { <p class="empty">Sin observaciones.</p> }
+        @if (detail.capabilities.canNote) {
+          <form class="note-form" (ngSubmit)="addNote()" data-testid="exception-note-form">
+            <label>Nueva observación<textarea name="note" rows="3" maxlength="1000" [(ngModel)]="noteText" (ngModelChange)="noteChanged()"
+              placeholder="Qué se hizo o qué se acordó con el titular"></textarea></label>
+            @if (detailError) { <p class="notice error" role="alert">{{ detailError }}</p> }
+            <button type="submit" class="button secondary small" [disabled]="noteBusy || noteText.trim().length < 3" data-testid="exception-note-save">Registrar observación</button>
+          </form>
+        }
+      </div>
+      <div class="modal-actions"><button type="button" class="button secondary" (click)="close()">Cerrar</button></div>
+    </section>
+  </div>
+}

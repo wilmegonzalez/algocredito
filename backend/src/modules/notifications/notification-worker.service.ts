@@ -29,6 +29,7 @@ import {
   securityEmailError,
   sendSmtpMessage
 } from '../email/email.service.js';
+import { processClientCommunications } from '../communications/communications.worker.js';
 
 const channels = [new InAppNotificationChannel(), new PushQueueNotificationChannel()];
 const pushTransport = new FirebasePushTransport();
@@ -800,6 +801,7 @@ export function startNotificationWorkers(): () => Promise<void> {
       await processNotificationOutbox();
       await processPushDeliveries();
       await processSecurityEmails();
+      await processClientCommunications();
     }
   });
   const schedule = startWorkerLoop({

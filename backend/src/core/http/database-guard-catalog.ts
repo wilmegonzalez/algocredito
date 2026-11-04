@@ -202,6 +202,8 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   CASHIER_IDENTITY_SEQUENCE_EXHAUSTED_132: 'Se agotó la numeración de códigos de cajero de la empresa.',
   // --- Cuentas de Clientes (160) -----------------------------------------------
   ACCOUNT_CATALOG_IMMUTABLE: 'Los catálogos de Cuentas de Clientes solo cambian por una actualización de la plataforma.',
+  CLIENT_COMMUNICATION_IMMUTABLE: 'El historial de correos a clientes no se modifica.',
+  CLIENT_COMMUNICATION_FINAL: 'Ese correo ya tiene un resultado final. Para enviarlo otra vez, usa Reenviar.',
   ACCOUNT_HISTORY_IMMUTABLE: 'La historia de cuentas, productos y cumplimiento no se modifica ni se elimina.',
   ACCOUNT_AUTHORIZATION_TENANT_MISMATCH: 'La autorización no corresponde a la empresa de la operación.',
   ACCOUNT_AUTHORIZATION_CLASS_INVALID: 'Esa clase de producto no requiere ni admite autorización legal.',

@@ -157,7 +157,7 @@
       </header>
       <dl>
         <div><dt>Préstamo</dt><dd>{{ detail.loanNumber }}</dd></div>
-        <div><dt>Cuenta</dt><dd>{{ detail.accountNumber }} · {{ holder(detail) }}</dd></div>
+        <div><dt>Cuenta</dt><dd>{{ detail.accountNumber }}@if (holder(detail)) { · {{ holder(detail) }} }</dd></div>
         <div><dt>Constancia</dt><dd>{{ consentLabels[detail.consentMethod] }}{{ detail.evidenceTitle ? ' · ' + detail.evidenceTitle : '' }}{{ detail.archiveLocation ? ' · ' + detail.archiveLocation : '' }}</dd></div>
         @if (detail.identityDocumentLast4) { <div><dt>Identidad verificada</dt><dd>Documento terminado en {{ detail.identityDocumentLast4 }}</dd></div> }
         <div><dt>Registró</dt><dd>{{ detail.registeredByName || '—' }} · {{ detail.registeredAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>

@@ -134,6 +134,12 @@ describe('Cuentas de Clientes — alertas de débitos automáticos', () => {
     expect(history).toContain('Sistema');
     expect(history).toContain('Gestor');
     expect(history).toContain('Revisando');
+    // El detalle lleva al seguimiento del débito, sin reintentar ni cobrar.
+    const followed: string[] = [];
+    f.componentInstance.followUp.subscribe(id => followed.push(id));
+    (dialog.querySelector('[data-testid="alert-follow-up"]') as HTMLButtonElement).click();
+    expect(followed).toEqual(['x-1']);
+    expect(f.componentInstance.detail).toBeNull();
   });
 
   it('un error de consulta se informa sin inventar alertas', () => {
@@ -143,5 +149,6 @@ describe('Cuentas de Clientes — alertas de débitos automáticos', () => {
     refresh(f);
     expect(f.componentInstance.items).toEqual([]);
     expect(f.nativeElement.textContent).toContain('requiere actualizar la base de datos');
+    expect(f.nativeElement.querySelector('[data-testid="alerts-empty"]')).toBeNull();
   });
 });

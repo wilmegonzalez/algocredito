@@ -246,33 +246,9 @@
       <section class="company-workspace-panel" [hidden]="activeSection !== 'communications'">
         <div class="settings-grid company-section-grid">
           <section class="surface settings-card">
-            <div class="card-heading"><span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Correo saliente</h2><p>Servidor usado para avisos de seguridad y mensajes autorizados.</p></div></div>
-            @if (!model.emailEnabled) {
-              <div class="policy-note"><lucide-icon [img]="icons.Info" [size]="18" /><p>Correo saliente está deshabilitado. Actívalo desde Empresa para registrar servidor SMTP.</p></div>
-            } @else {
-              <div class="form-grid">
-                <label>Servidor *<input name="smtpHost" [(ngModel)]="emailForm.host" maxlength="255" [disabled]="!canManage" placeholder="smtp.tuempresa.do"></label>
-                <label>Puerto *<input name="smtpPort" type="number" [(ngModel)]="emailForm.port" min="1" max="65535" [disabled]="!canManage"></label>
-                <label class="full checkbox"><input name="smtpSecure" type="checkbox" [(ngModel)]="emailForm.secure" [disabled]="!canManage"><span>Conexión cifrada desde inicio (465). Sin marcar exige STARTTLS; nunca se envía correo sin cifrar.</span></label>
-                <!--
-                  Cruzar el puerto con el cifrado falla de forma engañosa: el
-                  saludo en claro del servidor se lee como un registro TLS roto
-                  y el error señala al host y al puerto, que están bien. Se
-                  avisa mientras se escribe, no al probar.
-                -->
-                @if (smtpPortWarning; as aviso) {
-                  <p class="full smtp-port-warning" role="status">{{ aviso }}</p>
-                }
-                <label>Usuario<input name="smtpUsername" [(ngModel)]="emailForm.username" maxlength="255" [disabled]="!canManage" autocomplete="off"></label>
-                <label>Contraseña<input name="smtpPassword" type="password" [(ngModel)]="emailForm.password" maxlength="400" [disabled]="!canManage" autocomplete="new-password" [placeholder]="emailSettings?.hasPassword ? 'Sin cambios' : ''"><small class="field-hint">Vacía conserva contraseña guardada.</small></label>
-                <label>Nombre del remitente *<input name="smtpFromName" [(ngModel)]="emailForm.fromName" maxlength="140" [disabled]="!canManage"></label>
-                <label>Correo del remitente *<input name="smtpFromEmail" type="email" [(ngModel)]="emailForm.fromEmail" maxlength="254" [disabled]="!canManage"></label>
-                <label class="full">Enviar prueba a<input name="smtpTestTo" type="email" [(ngModel)]="emailTestTo" maxlength="254" [disabled]="!canManage" placeholder="tu-correo@tuempresa.do"><small class="field-hint">Checklist de producción exige prueba exitosa.</small></label>
-              </div>
-              <div class="email-actions"><button class="button secondary" type="button" [disabled]="!canManage || savingEmail" (click)="saveEmailSettings()">{{ savingEmail ? 'Guardando…' : 'Guardar servidor de correo' }}</button><button class="button secondary" type="button" [disabled]="!canManage || testingEmail || !emailTestTo" (click)="testEmailSettings()">{{ testingEmail ? 'Enviando…' : 'Enviar prueba' }}</button></div>
-              @if (emailSettings?.lastTestAt) { <p class="email-status" [attr.data-ok]="emailSettings.lastTestOk">@if (emailSettings.lastTestOk) { Última prueba correcta el {{ emailSettings.lastTestAt | appDate:'dateTime' }}. } @else { Última prueba fallida el {{ emailSettings.lastTestAt | appDate:'dateTime' }}: {{ emailSettings.lastTestError }} }</p> }
-              @if (emailError) { <p class="form-error" role="alert">{{ emailError }}</p> }
-            }
+            <div class="card-heading"><span class="heading-icon blue"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Correo saliente</h2><p>Servidor, avisos a clientes, plantillas e historial de envíos.</p></div></div>
+            <div class="policy-note"><lucide-icon [img]="icons.Info" [size]="18" /><p>El servidor de correo y los avisos se administran en un único lugar.</p></div>
+            <a class="button secondary template-link" routerLink="/configuracion/comunicaciones" [queryParams]="{ seccion: 'service' }">Abrir notificaciones y comunicaciones</a>
           </section>
           <section class="surface settings-card">
             <div class="card-heading"><span class="heading-icon"><lucide-icon [img]="icons.FileCheck2" [size]="20" /></span><div><h2>Documentos y plantillas</h2><p>Recibos y contratos conservan versión y trazabilidad.</p></div></div>
