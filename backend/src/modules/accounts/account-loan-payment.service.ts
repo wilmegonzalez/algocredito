@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
 import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import { audit } from '../../shared/utils.js';
@@ -801,10 +802,12 @@ export async function accountLoanPayments(req: Request) {
 export async function pendingLoanPayments(req: Request) {
   const auth = authOf(req), filters = loanPaymentListSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
-    const where = `r.tenant_id=$1 AND r.status='PENDING' AND r.expires_at > CURRENT_TIMESTAMP`;
-    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${requestJoins} WHERE ${where}`, [auth.tenantId]);
+    const values: unknown[] = [auth.tenantId];
+    let where = `r.tenant_id=$1 AND r.status='PENDING' AND r.expires_at > CURRENT_TIMESTAMP`;
+    if (assignedPortfolioOnly(req)) { values.push(auth.userId); where += ` AND ${ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`)}`; }
+    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${requestJoins} WHERE ${where}`, values);
     const rows = await client.query(`SELECT ${requestColumns} ${requestJoins} WHERE ${where}
-        ORDER BY r.requested_at, r.id LIMIT $2 OFFSET $3`, [auth.tenantId, filters.pageSize, (filters.page - 1) * filters.pageSize]);
+        ORDER BY r.requested_at, r.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, filters.pageSize, (filters.page - 1) * filters.pageSize]);
     return { items: rows.rows.map(row => present(row, auth)), total: total.rows[0]!.total, page: filters.page, pageSize: filters.pageSize };
   });
 }

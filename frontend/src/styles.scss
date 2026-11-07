@@ -1,4 +1,5 @@
 @use './app/shared/styles/experience';
+@use './app/shared/styles/controls';
 
 /*
  * Paleta por rol, en dos temas.
@@ -1097,3 +1098,6 @@ small { font-size: .75rem !important; line-height: 1.4; }
 
 // Shared visual foundation; page-specific layouts retain their own structure.
 @include experience.foundation;
+
+// Consistent controls, including forms outside the original grid/card patterns.
+@include controls.foundation;

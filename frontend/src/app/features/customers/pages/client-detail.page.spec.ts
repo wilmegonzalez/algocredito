@@ -33,7 +33,7 @@ describe('expediente del cliente: permisos de préstamos', () => {
       {provide:SessionService,useValue:{hasPermission:(p:string)=>p==='clients.view'||extraPermissions.includes(p)||(canViewLoans&&p==='loans.view')}},
       {provide:GeolocationApiService,useValue:{geolocationRecords:()=>of(createDisabledClientGeolocationResponse())}}, {provide:OrganizationApiService,useValue:{}},
       {provide:ConfirmationService,useValue:{}}, {provide:ToastService,useValue:{error:jasmine.createSpy()}},
-      {provide:BrowserFileService,useValue:{}}, {provide:RecentItemsService,useValue:{visit:jasmine.createSpy()}}
+      {provide:BrowserFileService,useValue:{}}, {provide:RecentItemsService,useValue:{visit:jasmine.createSpy(),capture:()=>null}}
     ] }).overrideComponent(ClientDetailPage,{set:{
       // Se conserva el template real; los componentes secundarios no son la autoridad bajo prueba.
       imports:[CommonModule,FormsModule,RouterLink], schemas:[NO_ERRORS_SCHEMA]

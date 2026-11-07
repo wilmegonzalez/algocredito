@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../core/sensitive-browser-state.service';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +27,7 @@ describe('captura: borradores, cambios sin guardar y acciones finales', () => {
       ]
     });
     localStorage.clear();
+    TestBed.inject(SensitiveBrowserStateService).activate({tenantId:'t1',userId:'u1',sessionId:'session1',expiresAt:'2099-01-01T00:00:00Z'});
   });
 
   it('una acción final reintentada tras perder la conexión lleva la misma clave; confirmada, la siguiente es otra', () => {
@@ -55,14 +57,14 @@ describe('captura: borradores, cambios sin guardar y acciones finales', () => {
     http.verify();
   });
 
-  it('un borrador sobrevive a recargar y desaparece al confirmar', () => {
+  it('un borrador se recupera al reabrir durante la sesión y desaparece al confirmar', () => {
     const storage = TestBed.inject(DraftStorageService);
     const first = new FormDraftSession<Record<string, unknown>>(storage, 'loan');
     const model = first.open({ productId: '', clientId: '', principal: 0, purpose: '' });
     expect(first.recoveredAge).toBe('');
     first.save({ ...model, clientId: 'c1', principal: 5000, purpose: 'Equipo' });
 
-    // «Recargar»: otra sesión sobre el mismo almacenamiento.
+    // Reabrir el formulario en el mismo documento/sesión, sin recargar.
     const second = new FormDraftSession<Record<string, unknown>>(storage, 'loan');
     const restored = second.open({ productId: '', clientId: '', principal: 0, purpose: '' });
     expect(restored['clientId']).toBe('c1');

@@ -262,7 +262,7 @@ export async function registerReturn(req: Request) {
     const session = await cashRepository.sessionById(client, auth.tenantId, data.cashSessionId, true);
     if (!session) throw controlled(404, 'CASH_SESSION_NOT_FOUND', 'Jornada de caja no encontrada.');
     assertAuthorizedBranch(req, session.branch_id);
-    if (session.responsible_user_id !== auth.userId && !isOwner(req)) {
+    if (session.responsible_user_id !== auth.userId) {
       throw controlled(403, 'CASH_RETURN_DENIED', 'Solo el cajero responsable puede declarar una devolución.');
     }
     if (!can(req, 'cash.sessions.operate') && !isOwner(req)) {

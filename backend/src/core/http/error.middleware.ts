@@ -60,6 +60,14 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     });
     return;
   }
+  /*
+   * Error controlado sin `code` (`throw { status: 403, message }`). Caía al 500
+   * genérico: un rechazo legítimo parecía una avería y se registraba como tal.
+   */
+  if (bodyError.status && bodyError.status >= 400 && bodyError.status < 500 && bodyError.message) {
+    res.status(bodyError.status).json({ message: bodyError.message });
+    return;
+  }
   // Los errores del antivirus (503/504) ya los cubre el bloque anterior:
   // son errores controlados con código y mensaje propios.
 

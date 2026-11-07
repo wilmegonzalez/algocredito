@@ -289,7 +289,11 @@
       <div class="table-wrap">
         <table class="data-table">
           <thead>
-            <tr><th>PERÍODO</th><th>EJERCICIO</th><th>ESTADO</th><th>CERRADO POR</th><th>REABIERTO</th><th></th></tr>
+            <tr>
+              <th>PERÍODO</th><th>EJERCICIO</th><th>ESTADO</th>
+              @if (overview.canSeePeriodDetails) { <th>CERRADO POR</th><th>REABIERTO</th> }
+              <th></th>
+            </tr>
           </thead>
           <tbody>
             @for (period of overview.periods; track period.id) {
@@ -299,31 +303,33 @@
                 <td>
                   <app-status-badge [value]="period.status" [label]="periodStatusLabel(period.status)" />
                   @if (period.status === 'SOFT_CLOSED' && period.softClosedReason) {
-                    <small class="cell-subtle">{{ period.softClosedBy ?? '' }}: {{ period.softClosedReason }}</small>
+                    <small class="cell-subtle">{{ period.softClosedBy ? period.softClosedBy + ': ' : '' }}{{ period.softClosedReason }}</small>
                   }
                 </td>
-                <td>
-                  {{ period.closedBy ?? '—' }}
-                  @if (period.closedReason) { <small class="cell-subtle">{{ period.closedReason }}</small> }
-                </td>
-                <td>
-                  @if (period.reopenCount) {
-                    {{ period.reopenedBy ?? '—' }} · {{ period.reopenCount }} {{ period.reopenCount === 1 ? 'vez' : 'veces' }}
-                    @if (period.reopenedReason) { <small class="cell-subtle">{{ period.reopenedReason }}</small> }
-                  } @else { — }
-                </td>
+                @if (overview.canSeePeriodDetails) {
+                  <td>
+                    {{ period.closedBy ?? '—' }}
+                    @if (period.closedReason) { <small class="cell-subtle">{{ period.closedReason }}</small> }
+                  </td>
+                  <td>
+                    @if (period.reopenCount) {
+                      {{ period.reopenedBy ? period.reopenedBy + ' · ' : '' }}{{ period.reopenCount }} {{ period.reopenCount === 1 ? 'vez' : 'veces' }}
+                      @if (period.reopenedReason) { <small class="cell-subtle">{{ period.reopenedReason }}</small> }
+                    } @else { — }
+                  </td>
+                }
                 <td class="row-actions">
-                  @if (overview.mayManagePeriods && (period.status === 'OPEN' || period.status === 'REOPENED')) {
+                  @if (overview.mayClosePeriods && (period.status === 'OPEN' || period.status === 'REOPENED')) {
                     <button class="button secondary small" type="button"
                       appModuleWriteAccess="accounting"
                       (click)="softClosePeriod(period)">Cierre blando</button>
                   }
-                  @if (overview.mayManagePeriods && period.status === 'SOFT_CLOSED') {
+                  @if (overview.mayClosePeriods && period.status === 'SOFT_CLOSED') {
                     <button class="button secondary small" type="button"
                       appModuleWriteAccess="accounting"
                       (click)="softReopenPeriod(period)">Deshacer cierre blando</button>
                   }
-                  @if (overview.mayManagePeriods && (period.status === 'OPEN' || period.status === 'REOPENED' || period.status === 'SOFT_CLOSED')) {
+                  @if (overview.mayClosePeriods && (period.status === 'OPEN' || period.status === 'REOPENED' || period.status === 'SOFT_CLOSED')) {
                     <button class="button secondary small" type="button"
                       appModuleWriteAccess="accounting"
                       (click)="startClosePeriod(period)">Cerrar</button>
@@ -1030,7 +1036,7 @@
         <div class="modal-footer">
           <button class="button secondary" type="button" (click)="cancelClosePeriod()">Cancelar</button>
           <button class="button primary" type="submit" appModuleWriteAccess="accounting"
-            [disabled]="overview.saving || !overview.canManagePeriods || overview.loadingPreflight || !overview.preflight?.canClose">Cerrar período</button>
+            [disabled]="overview.saving || !overview.canClosePeriods || overview.loadingPreflight || !overview.preflight?.canClose">Cerrar período</button>
         </div>
       </form>
     </section>

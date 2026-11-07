@@ -439,6 +439,10 @@ test('PostgreSQL 172: alertas operativas de débitos automáticos', { skip: !ena
     await run(race); await run(race, minutesLater(20));
     await Promise.all([run(race, minutesLater(40)), run(race, minutesLater(40)), scan(race), scan(race)]);
     await Promise.all([scan(race), scan(race), scan(race)]);
+    // Un barrido puede retener la ejecución y el worker la deja para su siguiente
+    // pasada (caso 08b): esta pasada completa el intento que se haya aplazado.
+    await run(race, minutesLater(41));
+    await Promise.all([scan(race), scan(race)]);
     for (const item of items) {
       const rows = await alertsOf(race, item.mandate.id);
       assert.equal(rows.length, 1, JSON.stringify(rows));
@@ -447,6 +451,32 @@ test('PostgreSQL 172: alertas operativas de débitos automáticos', { skip: !ena
     const versions = (await sql(race.f, `SELECT count(*)::int AS events, count(DISTINCT (alert_id, alert_version))::int AS distinct
       FROM customer_account_autodebit_alert_events WHERE tenant_id=$1`, [race.f.tenantId])).rows[0];
     assert.equal(versions.events, versions.distinct, 'un evento por versión');
+  });
+
+  await t.test('08b una ejecución retenida por el barrido se aplaza sin perder el intento ni la alerta', async () => {
+    const held = await world('retenida');
+    const item = await scenario(held, '0.00');
+    await run(held); await run(held, minutesLater(20));
+    const before = await execution(held, item.mandate.id);
+    assert.equal(before.attempts, 2);
+    const scanner = await pool.connect();
+    try {
+      await scanner.query('BEGIN');
+      await scanner.query(`SELECT set_config('app.tenant_id',$1,true)`, [held.f.tenantId]);
+      const locked = await scanner.query(`SELECT id FROM customer_account_autodebit_executions
+        WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE`, [held.f.tenantId, before.id]);
+      assert.equal(locked.rowCount, 1);
+      await run(held, minutesLater(40));
+      assert.equal((await execution(held, item.mandate.id)).attempts, 2, 'el worker no toma lo retenido');
+    } finally {
+      await scanner.query('ROLLBACK');
+      scanner.release();
+    }
+    await run(held, minutesLater(41));
+    await scan(held);
+    const after = await execution(held, item.mandate.id);
+    assert.deepEqual([after.attempts, after.status], [3, 'FAILED']);
+    assert.equal((await alertsOf(held, item.mandate.id)).length, 1);
   });
 
   await t.test('09 bandeja: reconocer y atender sin efecto monetario, con historia, auditoría y versión', async () => {

@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import { AccountingApiService } from '../data-access/accounting-api.service';
 import { AccountingCloseApiService } from '../data-access/accounting-close-api.service';
@@ -33,7 +34,7 @@ type Section = 'CONTROL' | 'CIERRE' | 'ADOPCION' | 'AUDITORIA' | 'RETENCION';
   templateUrl: './accounting-close.component.html',
   styleUrls: ['../pages/accounting.page.scss', './fiscal-layer.component.scss', './accounting-close.component.scss']
 })
-export class AccountingCloseComponent implements OnInit {
+export class AccountingCloseComponent {
   private readonly api = inject(AccountingCloseApiService);
   private readonly accounting = inject(AccountingApiService);
   private readonly session = inject(SessionService);
@@ -82,6 +83,7 @@ export class AccountingCloseComponent implements OnInit {
   private may(permission: string): boolean {
     return this.overview.canWriteAccounting && (this.overview.isOwner || this.session.hasRolePermission(permission));
   }
+  get canRunReconciliation(): boolean { return this.may('accounting.period.manage'); }
   get canCloseYear(): boolean { return this.may('accounting.year_close'); }
   get canPrepareAdoption(): boolean { return this.may('accounting.adoption.prepare'); }
   get canApproveAdoption(): boolean { return this.may('accounting.adoption.approve'); }
@@ -107,8 +109,20 @@ export class AccountingCloseComponent implements OnInit {
     return this.overview.branches.find((branch) => branch.id === branchId)?.name ?? branchId;
   }
 
-  ngOnInit(): void {
-    this.setSection('CONTROL');
+  /** Todo lo de esta pantalla es de la empresa entera: el backend lo niega con acceso limitado. */
+  private readonly branchSelection = inject(BranchSelectionService);
+  get hasCompanyScope(): boolean {
+    return this.branchSelection.context()?.canViewAll !== false;
+  }
+
+  // Al abrir por URL el contexto aún no ha llegado: se espera a conocerlo para no pedir lo que se negará.
+  private started = false;
+  constructor() {
+    effect(() => {
+      if (this.started || !this.branchSelection.context()?.canViewAll) return;
+      this.started = true;
+      untracked(() => this.setSection('CONTROL'));
+    });
   }
 
   setSection(section: Section): void {
@@ -136,6 +150,7 @@ export class AccountingCloseComponent implements OnInit {
 
   // --- Control ------------------------------------------------------------------
   runReconciliation(): void {
+    if (!this.canRunReconciliation) return;
     this.busy.set(true);
     this.api.runReconciliation().subscribe({
       next: (value) => { this.busy.set(false); this.dashboard.set(value); this.api.health().subscribe((health) => this.health.set(health)); },

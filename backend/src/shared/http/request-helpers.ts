@@ -671,8 +671,9 @@ export async function applyReceiptBranding(
 export const auditQuerySchema = z.object({
   page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
   limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
-  action: z.string().trim().max(80).regex(/^[A-Z_]*$/).default(''),
-  entityType: z.string().trim().max(80).regex(/^[a-z_]*$/).default(''),
+  // Las acciones llevan dígitos (FISCAL_IR2_LINE_CREATED) y las entidades, guiones (accounting-period).
+  action: z.string().trim().max(80).regex(/^[A-Z0-9_]*$/).default(''),
+  entityType: z.string().trim().max(80).regex(/^[a-z0-9_-]*$/).default(''),
   result: z.enum(['', 'SUCCESS', 'DENIED']).default(''),
   actorId: z.union([uuid, z.literal('')]).default(''),
   search: z.string().trim().max(120).default(''),

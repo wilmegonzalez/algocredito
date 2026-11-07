@@ -31,7 +31,6 @@ export interface CashDisbursementInput {
   tenantId: string;
   actorId: string;
   /** Cierto cuando quien confirma es propietario del tenant. */
-  actorIsOwner: boolean;
   loanId: string;
   disbursementId: string;
   branchId: string;
@@ -110,7 +109,7 @@ async function lockedSession(
   }
   // Entrega quien responde por esa gaveta. El propietario puede hacerlo en su
   // propia caja; nadie paga desde la caja de otro.
-  if (session.responsible_user_id !== input.actorId && !input.actorIsOwner) {
+  if (session.responsible_user_id !== input.actorId) {
     throw controlled(
       403,
       'CASH_DISBURSEMENT_NOT_RESPONSIBLE',

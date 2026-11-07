@@ -647,6 +647,11 @@ export async function addMovement(req: Request) {
       client, auth.tenantId, sessionId, true
     );
     assertOperator(req, session);
+    // Mover efectivo es de quien responde por la gaveta (D-6). El ajuste formal
+    // queda aparte: es una corrección y exige su propio permiso, justo debajo.
+    if (data.movementType !== 'FORMAL_ADJUSTMENT' && session.responsible_user_id !== auth.userId) {
+      throw controlled(403, 'CASH_MOVEMENT_NOT_RESPONSIBLE', 'Solo quien responde por esta caja puede registrar movimientos en ella.');
+    }
     if (data.expenseId && !can(req, 'accounting.journal.post')) {
       throw controlled(403,'ACCOUNTING_EXPENSE_PAYMENT_DENIED',
         'No tienes permiso para pagar cuentas por pagar.');

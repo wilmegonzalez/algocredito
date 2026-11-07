@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject, finalize } from 'rxjs';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
@@ -35,6 +36,7 @@ import type {
 export class AccountingOverviewFacade {
   private readonly api = inject(AccountingApiService);
   private readonly session = inject(SessionService);
+  private readonly branchSelection = inject(BranchSelectionService);
   private readonly toast = inject(ToastService);
   private readonly browserFiles = inject(BrowserFileService);
   private readonly organizationApi = inject(OrganizationApiService);
@@ -90,9 +92,27 @@ export class AccountingOverviewFacade {
     return this.canWriteAccounting && this.mayManagePeriods;
   }
 
+  /** Cerrar o reabrir afecta a toda la empresa. El backend lo exige; aquí solo se evita ofrecerlo. */
+  private get hasCompanyScope(): boolean {
+    return this.branchSelection.context()?.canViewAll !== false;
+  }
+
+  /** Quién cerró y por qué es de toda la empresa (C-12): sin ese alcance el backend no lo entrega. */
+  get canSeePeriodDetails(): boolean {
+    return this.hasCompanyScope;
+  }
+
+  get mayClosePeriods(): boolean {
+    return this.mayManagePeriods && this.hasCompanyScope;
+  }
+
+  get canClosePeriods(): boolean {
+    return this.canWriteAccounting && this.mayClosePeriods;
+  }
+
   /** 144: reabrir un período cerrado es excepcional y tiene permiso propio. */
   get canReopenPeriods(): boolean {
-    return this.canWriteAccounting && this.may('accounting.period.reopen');
+    return this.canWriteAccounting && this.may('accounting.period.reopen') && this.hasCompanyScope;
   }
 
   get canResolveUnmapped(): boolean {
@@ -230,7 +250,7 @@ export class AccountingOverviewFacade {
   }
 
   closePeriod(period: AccountingPeriod, reason: string, onSuccess: () => void): void {
-    if (this.saving || !this.canManagePeriods) return;
+    if (this.saving || !this.canClosePeriods) return;
     this.saving = true;
     this.modalError = '';
     this.api.closePeriod(period.id, reason).pipe(finalize(() => {
@@ -249,7 +269,7 @@ export class AccountingOverviewFacade {
   }
 
   reopenPeriod(period: AccountingPeriod, reason: string, onSuccess: () => void): void {
-    if (this.saving || !this.canManagePeriods) return;
+    if (this.saving || !this.canReopenPeriods) return;
     this.saving = true;
     this.modalError = '';
     this.api.reopenPeriod(period.id, reason).pipe(finalize(() => {
@@ -277,7 +297,7 @@ export class AccountingOverviewFacade {
   }
 
   private periodTransition(request: import('rxjs').Observable<unknown>, success: string, failure: string): void {
-    if (this.saving || !this.canManagePeriods) return;
+    if (this.saving || !this.canClosePeriods) return;
     this.saving = true;
     request.pipe(finalize(() => {
       this.saving = false;

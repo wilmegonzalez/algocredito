@@ -518,7 +518,7 @@ export class AccountingPage implements OnInit {
   closePeriodReason = '';
 
   startClosePeriod(period: AccountingPeriod): void {
-    if (!this.overview.canManagePeriods) return;
+    if (!this.overview.canClosePeriods) return;
     this.closingPeriod = period;
     this.closePeriodReason = '';
     this.overview.modalError = '';
@@ -549,7 +549,7 @@ export class AccountingPage implements OnInit {
 
   /** Cierre blando (139): solo ajustes manuales y de apertura; se deshace con motivo. */
   async softClosePeriod(period: AccountingPeriod): Promise<void> {
-    if (!this.overview.canManagePeriods) return;
+    if (!this.overview.canClosePeriods) return;
     const reason = await this.confirmation.askReason({
       title: `Cierre blando ${period.periodStart} — ${period.periodEnd}`,
       message: 'El período deja de admitir operaciones de Caja, Cobros y Préstamos; los asientos manuales y de apertura sí entran.',
@@ -561,7 +561,7 @@ export class AccountingPage implements OnInit {
   }
 
   async softReopenPeriod(period: AccountingPeriod): Promise<void> {
-    if (!this.overview.canManagePeriods) return;
+    if (!this.overview.canClosePeriods) return;
     const reason = await this.confirmation.askReason({
       title: `Deshacer el cierre blando ${period.periodStart} — ${period.periodEnd}`,
       message: 'El período vuelve a admitir todas las operaciones.',
@@ -581,7 +581,7 @@ export class AccountingPage implements OnInit {
    * rastro, pero no es rutina: el aviso va antes, no después.
    */
   async submitClosePeriod(): Promise<void> {
-    if (!this.overview.canManagePeriods) return;
+    if (!this.overview.canClosePeriods) return;
     const period = this.closingPeriod;
     if (!period) return;
     const confirmado = await this.confirmation.ask({

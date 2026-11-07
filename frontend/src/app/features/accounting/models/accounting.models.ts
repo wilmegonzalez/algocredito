@@ -83,17 +83,18 @@ export interface AccountingPeriod {
   periodStart: string;
   periodEnd: string;
   status: AccountingPeriodStatus;
-  closedByUserId: string | null;
-  closedBy: string | null;
-  closedAt: string | null;
-  closedReason: string | null;
-  reopenedAt: string | null;
-  reopenedBy: string | null;
-  reopenedReason: string | null;
-  reopenCount: number;
-  closingStartedAt: string | null;
-  /** 139: ejercicio al que pertenece el mes y su cierre blando. */
+  /** 139: ejercicio al que pertenece el mes. */
   fiscalYear?: number;
+  // C-12: lo siguiente solo llega con acceso a todas las sucursales.
+  closedByUserId?: string | null;
+  closedBy?: string | null;
+  closedAt?: string | null;
+  closedReason?: string | null;
+  reopenedAt?: string | null;
+  reopenedBy?: string | null;
+  reopenedReason?: string | null;
+  reopenCount?: number;
+  closingStartedAt?: string | null;
   softClosedBy?: string | null;
   softClosedAt?: string | null;
   softClosedReason?: string | null;

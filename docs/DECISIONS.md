@@ -1,5 +1,79 @@
 # Decisiones arquitectónicas vigentes
 
+## Efectivo solo por quien responde por la caja (D-6) —2026-11-06
+
+Decisión y autorización expresa del propietario. Registrar efectivo en la caja de otro dejaba al cajero respondiendo en su arqueo por dinero que no recibió ni entregó.
+Se aplica a cobro, movimiento, devolución y desembolso, porque es el mismo riesgo; una versión solo para cobros dejaba abierta la misma vía. No se tocan las correcciones,
+que exigen su propio permiso y dejan rastro: ajuste formal, reversos y anulación. Los cobros que no son efectivo conservan su regla: no entran en la custodia física.
+Es coherente con ADR-015: el responsable existente custodia la gaveta, y `OWNER` opera la suya. Sin migración ni cambios de importes, reparto o asientos.
+
+## Borradores sensibles sin persistencia entre sesiones (R-03) —2026-11-06
+
+Por autorización del propietario, borradores y listas de expedientes recientes/favoritos
+se conservan solo en memoria de la pestaña durante la sesión activa. Se prioriza evitar
+copias personales en equipos compartidos frente a recuperación tras recargar. Cancelar
+logout conserva trabajo; confirmarlo invalida antes de esperar HTTP. No se añade cifrado
+ni otro sistema de borradores. [Contrato y límites](../frontend/docs/BROWSER_DATA_PRIVACY.md).
+
+
+## Nonce DPoP desactualizado: firmar de nuevo, sin renovar —2026-11-06
+
+Autorización del propietario para cerrar R-03 sin cambiar contratos de autenticación. El servidor
+ya entrega el nonce vigente al rechazar, así que el cliente reintenta una vez con él, conforme al
+flujo de nonce de RFC 9449. Se descartó compartir el nonce por otro canal o relajar su comprobación.
+Se reenvían también escrituras porque el rechazo ocurre antes de ejecutar el controlador. Para
+invalidar otras pestañas se anuncia el alcance por el canal en memoria y cada una lo compara; el
+marcador en disco sigue sin contener identidad.
+
+## Validaciones de empresa sin resultado parcial (C-11) —2026-11-06
+
+`preflight`, `transitions` y `health` responden 403 a un usuario limitado en lugar de filtrarse por sucursal: cerrar se decide para la empresa entera y una versión parcial
+diría «se puede cerrar» sin serlo. Se mantiene `accounting.view` como permiso de lectura, junto con el alcance, igual que las rutas hermanas; sin permiso nuevo. La conciliación de caja sí
+conserva su vista por sucursal, porque compara saldos de cada una. La lista de períodos sigue visible: hace falta su estado para asentar.
+
+## Cierres contables: estado para todos, actor y motivo para toda la empresa (C-12) —2026-11-06
+
+La lista de períodos no puede responder 403 como `transitions`, porque el estado hace falta para asentar: se recorta a una lista cerrada. La misma regla de C-11, sin permiso nuevo. El alcance se aplica también a la
+bitácora, aunque `audit.view` existe para ver actores, porque el requisito pide además alcance institucional y los eventos dan lo mismo que la lista. Los asientos del cierre anual siguen visibles por sus importes; el motivo se
+recorta al leer, sin cambiar la descripción guardada ni el motor de reversos. Corrige solo presentación: no hay cálculos, asientos ni SQL de libros nuevos.
+
+## Contabilidad institucional, sin alcance de cartera —2026-11-06
+
+Decisión del propietario: la contabilidad registra toda la institución y su acceso depende de funciones contables, no de la cartera comercial.
+La corrida de conciliación pasa a `accounting.period.manage` por ser la capacidad existente más cercana, sin permiso nuevo. Por decisión del
+propietario, cerrar o reabrir un período, también en blando, exige acceso a todas las sucursales, como el cierre diario y el anual. Sustituye el
+criterio de 124 solo en quién actúa: el cierre sigue evaluando toda la empresa. El blando se incluye porque detiene operaciones de todas.
+
+## Cartera en operaciones de Cuentas: manda la cuenta debitada —2026-11-05
+
+Autorización del propietario para R-08. Se aplica en la ruta, antes de los servicios, para no tocar el dinero; las bandejas
+filtran su consulta. Exigir las dos cuentas bloquearía transferencias legítimas entre carteras y aceptar cualquiera dejaría
+decidir sobre dinero ajeno a quien solo tiene el destino. Por eso decide la cuenta de la que sale el dinero, y los casos
+entre carteras quedan para quien no está limitado. La apertura se limita por la misma razón, aunque no mueve dinero.
+
+## Límite de contraseñas por cuenta en memoria —2026-11-05
+
+Un bloqueo persistente exigiría migración y el riesgo es de fuerza bruta distribuida: se elige un contador por proceso,
+coherente con el limitador existente. Umbral 30, superior a los 20 por dirección, para que bloquear a otro exija varias
+direcciones. Cuenta también identificadores inexistentes, para no delatar cuáles existen.
+
+## Menús propios por delegación sobre el control nativo —2026-11-05
+
+Se sustituye el criterio del corte anterior de conservar los popups nativos: el propietario pide uniformidad
+entre sistemas. Migrar299 selects a un componente nuevo arriesgaba `ngValue`, validaciones y eventos en84
+archivos, así que un servicio raíz intercepta el gesto de apertura y el select sigue siendo la fuente de verdad.
+Angular CDK aporta posición y popover: el panel se inserta dentro del modal para seguir accesible con
+`aria-modal` y sin depender de z-index. `data-native-picker` excluye un control si hiciera falta.
+
+## Contratos: diseño3 en vez de corregir el renderizador común —2026-11-04
+
+La descarga reconstruye el PDF desde el snapshot y exige su SHA-256, así que corregir
+`createModernPdf` dejaría sin abrir los contratos con diseño2 y alteraría otros documentos.
+Se añade `pdfLayoutVersion: 3` solo para contratos nuevos. El cuerpo es texto libre: nada va
+en columnas por contener dos puntos, las medidas salen de las métricas de Helvetica, un salto
+de la plantilla se une solo si la línea parece partida a mano (≥50 caracteres, sin puntuación
+final, siguiente no es lista) y las firmas son columnas. El snapshot no cambia de contenido.
+
 ## Comunicaciones a clientes desde la auditoría —2026-11-03
 
 El correo nace de `audit_logs`, que cada operación escribe en su transacción: ninguna operación

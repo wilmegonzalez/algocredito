@@ -220,3 +220,7 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+// Long action labels retain their intrinsic width and wrap as a group on phones.
+.template-actions { flex-wrap: wrap; gap: 10px; }
+@media (max-width: 420px) { .template-actions > .button { flex: 1 1 100%; } }

@@ -1,3 +1,10 @@
+@for (context of [sensitiveState.contextVersion()]; track context) {
+@if (sensitiveState.blocked()) {
+  <main class="page">
+    <p class="notice warning" role="status">La sesión de trabajo cambió o terminó. Recarga la página para continuar con tu acceso vigente.</p>
+    <a class="button secondary" href="/inicio">Volver a cargar</a>
+  </main>
+} @else {
     <div class="app-frame">
       <app-toast-outlet />
       <app-confirmation-outlet />
@@ -274,3 +281,7 @@
         </main>
       </section>
     </div>
+
+}
+
+}

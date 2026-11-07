@@ -161,8 +161,12 @@ describe('cash page domain', () => {
 
     expect(activeCashRegisters(registers).map((item) => item.id))
       .toEqual(['register-1']);
-    expect(canAddCashMovement(detail('REOPENED'), true)).toBeTrue();
-    expect(canAddCashMovement(detail('SUBMITTED'), true)).toBeFalse();
+    expect(canAddCashMovement(detail('REOPENED'), true, true, false)).toBeTrue();
+    expect(canAddCashMovement(detail('SUBMITTED'), true, true, false)).toBeFalse();
+    // En la caja de otro solo se corrige, con el permiso de ajuste formal.
+    expect(canAddCashMovement(detail('OPEN'), true, false, false)).toBeFalse();
+    expect(canAddCashMovement(detail('OPEN'), true, false, true)).toBeTrue();
+    expect(canAddCashMovement(detail('OPEN'), false, true, true)).toBeFalse();
     expect(canReopenCashDetail(detail('REJECTED'), true)).toBeTrue();
     expect(canReopenCashDetail(detail('CANCELLED'), true)).toBeFalse();
   });

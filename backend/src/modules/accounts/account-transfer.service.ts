@@ -3,7 +3,8 @@ import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
+import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { allocateCommercialNumber, formatBarrier } from '../numbering/numbering.engine.js';
 import * as accountingRepository from '../accounting/accounting.repository.js';
@@ -677,10 +678,13 @@ export async function accountTransfers(req: Request) {
 export async function pendingTransfers(req: Request) {
   const auth = authOf(req), filters = transferListSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
-    const where = `t.tenant_id=$1 AND t.status='PENDING' AND t.expires_at > CURRENT_TIMESTAMP`;
-    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${transferJoins} WHERE ${where}`, [auth.tenantId]);
+    const values: unknown[] = [auth.tenantId];
+    let where = `t.tenant_id=$1 AND t.status='PENDING' AND t.expires_at > CURRENT_TIMESTAMP`;
+    // Decide quien tiene en su cartera la cuenta de la que sale el dinero: el origen.
+    if (assignedPortfolioOnly(req)) { values.push(auth.userId); where += ` AND ${ACCOUNT_IN_PORTFOLIO_SQL('oa', `$${values.length}`)}`; }
+    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${transferJoins} WHERE ${where}`, values);
     const rows = await client.query(`SELECT ${transferColumns} ${transferJoins} WHERE ${where}
-        ORDER BY t.requested_at, t.id LIMIT $2 OFFSET $3`, [auth.tenantId, filters.pageSize, (filters.page - 1) * filters.pageSize]);
+        ORDER BY t.requested_at, t.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, filters.pageSize, (filters.page - 1) * filters.pageSize]);
     return { items: rows.rows.map(row => presentTransfer(row, auth)), total: total.rows[0]!.total, page: filters.page, pageSize: filters.pageSize };
   });
 }
@@ -1053,6 +1057,8 @@ export async function pendingTransferReversals(req: Request) {
     const values: unknown[] = [auth.tenantId];
     let where = `r.tenant_id=$1 AND ((r.status='PENDING' AND r.expires_at > CURRENT_TIMESTAMP) OR r.status='REVIEW_REQUIRED')`;
     if (filters.status) { values.push(filters.status); where = `r.tenant_id=$1 AND r.status=$2`; }
+    // En el reverso el dinero sale de la cuenta de destino.
+    if (assignedPortfolioOnly(req)) { values.push(auth.userId); where += ` AND ${ACCOUNT_IN_PORTFOLIO_SQL('da', `$${values.length}`)}`; }
     const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${reversalJoins} WHERE ${where}`, values);
     const rows = await client.query(`SELECT ${reversalColumns} ${reversalJoins} WHERE ${where}
         ORDER BY r.requested_at, r.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,

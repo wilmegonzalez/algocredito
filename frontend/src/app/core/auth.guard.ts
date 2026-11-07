@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
+import { landingPath } from './landing-route';
 import { SessionService } from './session.service';
 
 export const authGuard = () => {
@@ -19,7 +20,7 @@ export const permissionGuard = (permission: string): CanActivateFn => () => {
   const session = inject(SessionService);
   return session.hasPermission(permission)
     ? true
-    : inject(Router).createUrlTree(['/inicio']);
+    : inject(Router).createUrlTree([landingPath(session)]);
 };
 
 /**
@@ -36,14 +37,14 @@ export const anyPermissionGuard = (
   const session = inject(SessionService);
   return permissions.some((permission) => session.hasPermission(permission))
     ? true
-    : inject(Router).createUrlTree(['/inicio']);
+    : inject(Router).createUrlTree([landingPath(session)]);
 };
 
 export const saasOnlyGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   return session.session()?.deployment?.subscriptionsEnabled
     ? true
-    : inject(Router).createUrlTree(['/inicio']);
+    : inject(Router).createUrlTree([landingPath(session)]);
 };
 
 export const cashModuleGuard: CanActivateFn = () => {

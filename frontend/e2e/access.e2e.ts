@@ -147,6 +147,9 @@ test('los accesos rápidos viven arriba, no al final de la barra lateral', async
    * abajo, que es justo lo contrario de un acceso rápido.
    */
   await expect(page.locator('aside.sidebar').getByText('RECIENTES')).toHaveCount(0);
+  // R-03: los recientes viven en la memoria del documento, así que la visita
+  // debe ocurrir en este; abrir la ficha la registra.
+  await page.goto(`/clientes/${tenant.clientId}`);
   // El botón solo existe cuando hay algo que enseñar: uno que abre una lista
   // vacía es ruido.
   const trigger = page.getByRole('button', { name: /Accesos rápidos/ });

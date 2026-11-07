@@ -187,7 +187,8 @@ test('PostgreSQL: cierre de período, conciliaciones y reporting (122)', {
     return loanId;
   }
   async function disburse(fixture: CashFixture, loanId: string, branchId: string, extra: Record<string, unknown> = {}) {
-    const result = await invoke(postLoanDisbursement, handlerRequest(fixture, fixture.ownerId, {
+    // El efectivo lo entrega quien responde por la caja (D-6).
+    const result = await invoke(postLoanDisbursement, handlerRequest(fixture, extra.method === 'CASH' ? fixture.cashierId : fixture.ownerId, {
       expectedLoanId: loanId, reason: 'Desembolso de prueba', method: 'TRANSFER', ...extra
     }, { id: loanId }, randomUUID(), branchId));
     assert.equal(result.status, 201, JSON.stringify(result.body));

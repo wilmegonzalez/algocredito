@@ -25,6 +25,7 @@ function montar(permissions: string[], subscriptionsEnabled = true) {
         useValue: {
           hasPermission: (permiso: string) =>
             permissions.includes('*') || permissions.includes(permiso),
+          cashModuleEnabled: () => false,
           session: () => ({ deployment: { subscriptionsEnabled } })
         }
       }

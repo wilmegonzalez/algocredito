@@ -130,6 +130,7 @@ export class FiscalLayerComponent implements OnInit {
   get canManage(): boolean { return this.overviewFacade.canWriteAccounting && this.may('fiscal.manage'); }
   get canIssue(): boolean { return this.overviewFacade.canWriteAccounting && this.may('fiscal.documents.issue'); }
   get canVoid(): boolean { return this.overviewFacade.canWriteAccounting && this.may('fiscal.documents.void'); }
+  get canDownload(): boolean { return this.may('fiscal.reports.export'); }
   get canExport(): boolean { return this.overviewFacade.canWriteAccounting && this.may('fiscal.reports.export'); }
 
   get postable() {

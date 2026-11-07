@@ -1,5 +1,7 @@
 import {
   Component,
+  Injector,
+  afterNextRender,
   ElementRef,
   EventEmitter,
   HostListener,
@@ -54,13 +56,13 @@ export interface RowAction {
         <lucide-icon [img]="icons.EllipsisVertical" [size]="17" />
       </button>
       <div #menu class="row-menu-list" role="menu" [attr.aria-label]="label"
-        [hidden]="!open"
+        [hidden]="!open" (keydown)="onMenuKeydown($event)"
         [style.top.px]="position.top" [style.left.px]="position.left"
         [style.maxHeight.px]="position.maxHeight">
         @for (action of actions; track action.id) {
           <button
             type="button"
-            role="menuitem"
+            role="menuitem" tabindex="-1"
             [class.danger]="action.danger"
             [disabled]="action.disabled"
             [attr.title]="action.disabled ? action.disabledReason : null"
@@ -92,7 +94,7 @@ export interface RowAction {
     */
     .row-menu-list {
       position: fixed; z-index: 240;
-      min-width: 208px; padding: 5px;
+      width: min(280px, calc(100vw - 16px)); min-width: 0; padding: 5px;
       background: var(--bg-neutral-surface); border: 1px solid var(--border, var(--border-neutral-border));
       border-radius: var(--ui-radius-inset, 14px); box-shadow: 0 12px 30px rgba(12, 26, 19, .16);
       display: grid; gap: 1px;
@@ -107,6 +109,7 @@ export interface RowAction {
       border: 0; border-radius: 8px; background: transparent;
       font-size: 12px; color: var(--text-accent-strong); text-align: left; cursor: pointer;
     }
+    .row-menu-list button span { min-width: 0; overflow-wrap: anywhere; }
     .row-menu-list button:hover:not([disabled]) { background: var(--bg-accent-subtle); }
     .row-menu-list button:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: -2px; }
     .row-menu-list button[disabled] { opacity: .45; cursor: not-allowed; }
@@ -118,11 +121,13 @@ export class RowActionsMenuComponent implements OnDestroy {
   private static nextMenuId = 0;
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly coordinator = inject(RowActionsMenuCoordinatorService);
   private readonly menuId = `row-actions-${++RowActionsMenuComponent.nextMenuId}`;
 
   @ViewChild('anchor', { read: ElementRef })
   private anchor?: ElementRef<HTMLElement>;
+  private trigger: HTMLElement | null = null;
   @ViewChild('menu', { read: ElementRef })
   private menu?: ElementRef<HTMLElement>;
 
@@ -142,7 +147,8 @@ export class RowActionsMenuComponent implements OnDestroy {
     }
     this.coordinator.open(this.menuId, () => this.close());
     this.open = true;
-    this.placeNear(event.currentTarget as HTMLElement);
+    this.trigger = event.currentTarget as HTMLElement;
+    this.placeNear(this.trigger);
     /*
      * Un `position: fixed` sigue perteneciendo al stacking context de la
      * celda sticky que lo contiene. Las celdas de filas posteriores podían
@@ -152,6 +158,7 @@ export class RowActionsMenuComponent implements OnDestroy {
      */
     if (this.menu?.nativeElement) {
       this.document.body.appendChild(this.menu.nativeElement);
+      afterNextRender(() => { if (this.open) this.menu?.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, { injector: this.injector });
     }
   }
 
@@ -169,7 +176,7 @@ export class RowActionsMenuComponent implements OnDestroy {
    */
   private placeNear(trigger: HTMLElement): void {
     const rect = trigger.getBoundingClientRect();
-    const width = 208;
+    const width = Math.min(280, window.innerWidth - 16);
     const margin = 8;
     const estimated = Math.max(1, this.actions.length) * 34 + 10;
     const spaceBelow = window.innerHeight - rect.bottom - margin;
@@ -183,7 +190,7 @@ export class RowActionsMenuComponent implements OnDestroy {
         margin,
         Math.min(rect.right - width, window.innerWidth - width - margin)
       ),
-      maxHeight: Math.max(120, below ? spaceBelow - 5 : spaceAbove - 5)
+      maxHeight: Math.max(0, below ? spaceBelow - 5 : spaceAbove - 5)
     };
   }
 
@@ -196,7 +203,7 @@ export class RowActionsMenuComponent implements OnDestroy {
 
   choose(action: RowAction): void {
     if (action.disabled) return;
-    this.close();
+    this.close(true);
     this.selected.emit(action.id);
   }
 
@@ -211,7 +218,7 @@ export class RowActionsMenuComponent implements OnDestroy {
 
   @HostListener('document:keydown.escape')
   closeOnEscape(): void {
-    this.close();
+    this.close(true);
   }
 
   ngOnDestroy(): void {
@@ -219,12 +226,24 @@ export class RowActionsMenuComponent implements OnDestroy {
     this.menu?.nativeElement.remove();
   }
 
-  private close(): void {
+  onMenuKeydown(event: KeyboardEvent): void {
+    const items = Array.from(this.menu?.nativeElement.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    if (event.key === 'Tab') { this.close(true); return; }
+    if (!items.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = items.indexOf(this.document.activeElement as HTMLButtonElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next].focus();
+  }
+
+  private close(restoreFocus = false): void {
     if (!this.open) return;
     this.open = false;
     if (this.menu?.nativeElement && this.anchor?.nativeElement) {
       this.anchor.nativeElement.appendChild(this.menu.nativeElement);
     }
     this.coordinator.close(this.menuId);
+    if (restoreFocus && this.trigger?.isConnected) this.trigger.focus();
   }
 }

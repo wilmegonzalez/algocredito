@@ -3,7 +3,8 @@ import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { INTEREST_EXECUTOR_ID } from '../../shared/system-actors.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
+import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import * as accountingRepository from '../accounting/accounting.repository.js';
@@ -816,7 +817,9 @@ export async function pendingInterestReversals(req: Request) {
       JOIN customer_accounts a ON a.tenant_id = r.tenant_id AND a.id = r.account_id
       JOIN customer_account_interest_postings p ON p.tenant_id = r.tenant_id AND p.id = r.posting_id
       LEFT JOIN users u ON u.id = r.requested_by
-      WHERE r.tenant_id=$1 AND r.status IN ('PENDING','REVIEW_REQUIRED') ORDER BY r.requested_at`, [auth.tenantId])).rows;
+      WHERE r.tenant_id=$1 AND r.status IN ('PENDING','REVIEW_REQUIRED')
+        AND ($2::uuid IS NULL OR ${ACCOUNT_IN_PORTFOLIO_SQL('a', '$2::uuid')}) ORDER BY r.requested_at`,
+    [auth.tenantId, assignedPortfolioOnly(req) ? auth.userId : null])).rows;
     return { items: rows.map(({ requestedBy, ...row }) => ({ ...row, capabilities: {
       canDecide: row.status === 'PENDING' && requestedBy !== auth.userId && hasPermission(auth, 'accounts.interest.approve'),
       canCancel: requestedBy === auth.userId || hasPermission(auth, 'accounts.interest.approve')

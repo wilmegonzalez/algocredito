@@ -9,6 +9,7 @@ import { operationalDate } from '../cash/cash.repository.js';
 import { reverseAccountingEvent } from './accounting-ledger.service.js';
 import * as repository from './accounting.repository.js';
 import * as journal from './accounting-journal.repository.js';
+import { closingEntryForScope } from './closing-privacy.js';
 import {
   cancelManualEntrySchema,
   createManualEntrySchema,
@@ -355,7 +356,7 @@ export async function journalBook(req: Request) {
       totalDebit: book.total.debit,
       totalCredit: book.total.credit,
       balanced: moneyToMinor(book.total.debit) === moneyToMinor(book.total.credit),
-      entries: book.entries
+      entries: book.entries.map((entry) => closingEntryForScope(entry, context.canViewAll))
     };
   });
 }
@@ -376,6 +377,9 @@ function withAccountingControl<T>(tenantId: string, work: (client: PoolClient) =
  * cierre: no calcula bloqueadores y se deshace con motivo.
  */
 export async function softClosePeriod(req: Request) {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Cerrar un período afecta a toda la empresa: requiere acceso a todas las sucursales.');
+  }
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   const data = softClosePeriodSchema.parse(req.body);
@@ -397,6 +401,9 @@ export async function softClosePeriod(req: Request) {
 }
 
 export async function softReopenPeriod(req: Request) {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Reabrir un período afecta a toda la empresa: requiere acceso a todas las sucursales.');
+  }
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   const data = softClosePeriodSchema.parse(req.body);

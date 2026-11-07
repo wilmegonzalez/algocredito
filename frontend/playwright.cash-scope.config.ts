@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: './e2e/cash-scope', testMatch: '**/*.e2e.ts', workers: 1, timeout: 90000, expect: { timeout: 12000 }, reporter: [['list']], use: { trace: 'off', video: 'off', screenshot: 'off', actionTimeout: 15000 }, projects: [{ name: 'desktop', use: { browserName: (process.env['DRAFT_BROWSER'] ?? 'chromium') as 'chromium' | 'webkit' | 'firefox', viewport: { width: 1280, height: 900 } } }] });

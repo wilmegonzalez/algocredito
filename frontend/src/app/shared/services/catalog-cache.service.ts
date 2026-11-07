@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../core/sensitive-browser-state.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, shareReplay, tap } from 'rxjs';
 import { SessionService } from '../../core/session.service';
@@ -37,6 +38,8 @@ export class CatalogCacheService {
    */
   private readonly revisions = new Map<CacheableCatalog, number>();
   private scope = '';
+  private epoch = 0;
+  constructor() { inject(SensitiveBrowserStateService).onClear(() => this.clear()); }
 
   /**
    * Devuelve el catálogo desde la caché o lo pide una sola vez.
@@ -67,9 +70,10 @@ export class CatalogCacheService {
     if (pending) return pending as Observable<T>;
 
     const revision = this.revisions.get(input.catalog) ?? 0;
+    const epoch = this.epoch;
     const request = input.load().pipe(
       tap((value) => {
-        if ((this.revisions.get(input.catalog) ?? 0) === revision) {
+        if (this.epoch === epoch && (this.revisions.get(input.catalog) ?? 0) === revision) {
           this.entries.set(key, { value, storedAt: Date.now() });
         }
         if (this.inFlight.get(key) === request) this.inFlight.delete(key);
@@ -104,6 +108,7 @@ export class CatalogCacheService {
   }
 
   clear(): void {
+    this.epoch++;
     this.entries.clear();
     this.inFlight.clear();
     this.revisions.clear();

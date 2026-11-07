@@ -3,7 +3,8 @@ import type { PoolClient } from 'pg';
 import { config } from '../../core/config/environment.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
 import { branchContextOf } from '../branches/branch-access.service.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
+import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { moneyToMinor } from '../../shared/money.js';
 import * as accountingRepository from '../accounting/accounting.repository.js';
@@ -649,9 +650,8 @@ export async function accountingHealthFor(client: PoolClient, tenantId: string) 
 }
 
 export async function getAccountingHealth(req: Request) {
-  const auth = authOf(req);
-  return runWithBranchContext(ALL_BRANCHES as never, () =>
-    accountingCloseRepository.withTenant(auth.tenantId, (client) => accountingHealthFor(client, auth.tenantId)));
+  // Último asiento, conteos y conciliación son de toda la empresa (C-11).
+  return company(req, (client, tenantId) => accountingHealthFor(client, tenantId));
 }
 
 // ===========================================================================
@@ -660,6 +660,7 @@ export async function getAccountingHealth(req: Request) {
 
 export async function getEntryAudit(req: Request) {
   const { entryId } = entryParamSchema.parse(req.params);
+  const showMetadata = hasPermission(authOf(req), 'audit.view') && !assignedPortfolioOnly(req);
   return company(req, async (client, tenantId) => {
     const entry = await data.entryAudit(client, tenantId, entryId);
     if (!entry) fail(404, 'ACCOUNTING_ENTRY_NOT_FOUND', 'Asiento no encontrado.');
@@ -668,7 +669,10 @@ export async function getEntryAudit(req: Request) {
       entry,
       supports: [...await data.supports(client, tenantId, entryId),
         ...await data.derivedSupports(client, tenantId, { id: entry.id, sourceType: entry.sourceType, sourceId: entry.sourceId })],
-      trail: await data.auditTrail(client, tenantId, ids)
+      // La metadata (ubicación, dispositivo, claves técnicas) es de la bitácora:
+      // exige su permiso y su alcance. Acción, fecha y usuario quedan para todos.
+      trail: (await data.auditTrail(client, tenantId, ids)).map(({ metadata, ...item }) =>
+        (showMetadata ? { ...item, metadata } : item))
     };
   });
 }

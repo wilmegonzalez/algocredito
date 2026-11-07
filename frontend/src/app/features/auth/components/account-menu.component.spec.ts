@@ -94,6 +94,7 @@ describe('AccountMenuComponent', () => {
   let sessionValue: Session;
   let organizationsRequest: jasmine.Spy;
   let switchOrganization: jasmine.Spy;
+  let storeNonce: jasmine.Spy;
   let logoutRequest: jasmine.Spy;
   let clearSession: jasmine.Spy;
   let saveSession: jasmine.Spy;
@@ -108,6 +109,7 @@ describe('AccountMenuComponent', () => {
     sessionValue = currentSession;
     organizationsRequest = jasmine.createSpy('organizations').and.returnValue(of(organizations));
     switchOrganization = jasmine.createSpy('switchOrganization');
+    storeNonce = jasmine.createSpy('setNonce').and.resolveTo();
     logoutRequest = jasmine.createSpy('logout').and.returnValue(of(void 0));
     clearSession = jasmine.createSpy('clear');
     saveSession = jasmine.createSpy('save');
@@ -127,6 +129,7 @@ describe('AccountMenuComponent', () => {
           useValue: {
             session: () => sessionValue,
             clear: clearSession,
+            clearSensitiveData: jasmine.createSpy('clearSensitiveData'),
             save: saveSession,
             setPendingMfaChallenge
           }
@@ -141,7 +144,7 @@ describe('AccountMenuComponent', () => {
         },
         { provide: BranchSelectionService, useValue: { clearSelection: clearBranchSelection } },
         { provide: ConfirmationService, useValue: { ask: confirmationAsk } },
-        { provide: DpopService, useValue: { removeKey } },
+        { provide: DpopService, useValue: { removeKey, setNonce: storeNonce } },
         { provide: ToastService, useValue: { success: toastSuccess, error: toastError } }
       ]
     }).compileComponents();
@@ -197,6 +200,39 @@ describe('AccountMenuComponent', () => {
     expect(fixture.componentInstance.switchingTenant).toBeFalse();
   });
 
+  it('al cambiar de empresa guarda el nonce nuevo antes de cargar el documento siguiente', async () => {
+    const switched = { ...currentSession, dpopNonce: 'new-tenant-nonce' } as Session;
+    switchOrganization.and.returnValue(of(switched));
+    let stored: () => void = () => undefined;
+    storeNonce.and.returnValue(new Promise<void>((resolve) => { stored = resolve; }));
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    const enter = spyOn(fixture.componentInstance as unknown as { enterOrganizationHome(): void }, 'enterOrganizationHome');
+
+    fixture.componentInstance.switchTenant(organizations[1]);
+    await Promise.resolve();
+
+    expect(saveSession).toHaveBeenCalledOnceWith(switched);
+    expect(storeNonce).toHaveBeenCalledWith('new-tenant-nonce');
+    expect(enter).not.toHaveBeenCalled();
+    stored();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el navegador no puede guardar el nonce, cambia de empresa igual: la renovación lo recupera', async () => {
+    switchOrganization.and.returnValue(of({ ...currentSession, dpopNonce: 'new-tenant-nonce' } as Session));
+    storeNonce.and.rejectWith(new Error('storage denied'));
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    const enter = spyOn(fixture.componentInstance as unknown as { enterOrganizationHome(): void }, 'enterOrganizationHome');
+
+    fixture.componentInstance.switchTenant(organizations[1]);
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
   it('confirma cierre, revoca sesión local y elimina clave DPoP', fakeAsync(() => {
     const fixture = TestBed.createComponent(AccountMenuComponent);
     const router = TestBed.inject(Router);
@@ -207,11 +243,23 @@ describe('AccountMenuComponent', () => {
     flushMicrotasks();
 
     expect(confirmationAsk).toHaveBeenCalled();
+    expect(TestBed.inject(SessionService).clearSensitiveData).toHaveBeenCalledBefore(logoutRequest);
     expect(logoutRequest).toHaveBeenCalledTimes(1);
     expect(clearSession).toHaveBeenCalledTimes(1);
     expect(removeKey).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledOnceWith(['/acceso']);
     expect(fixture.componentInstance.loggingOut).toBeFalse();
+  }));
+
+  it('cancelar el cierre no limpia datos sensibles ni revoca la sesión', fakeAsync(() => {
+    confirmationAsk.and.resolveTo(false);
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.detectChanges();
+    void fixture.componentInstance.logout();
+    flushMicrotasks();
+    expect(TestBed.inject(SessionService).clearSensitiveData).not.toHaveBeenCalled();
+    expect(logoutRequest).not.toHaveBeenCalled();
+    expect(clearSession).not.toHaveBeenCalled();
   }));
 
   // 2H-09: la lista de empresas tenía la suscripción sin manejador de error; un aborto del navegador quedaba

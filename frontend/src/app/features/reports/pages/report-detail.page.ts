@@ -76,6 +76,7 @@ export class ReportDetailPage implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly recents = inject(RecentItemsService);
+  private readonly recentLease = this.recents.capture();
   private readonly browserFiles = inject(BrowserFileService);
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -128,7 +129,7 @@ export class ReportDetailPage implements OnInit {
           id: found.code,
           label: found.title,
           route: `/reportes/${reportSlug(found.code)}`
-        });
+        }, this.recentLease);
         this.load();
       },
       error: (error: unknown) => {

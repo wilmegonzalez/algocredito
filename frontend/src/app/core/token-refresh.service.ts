@@ -60,11 +60,36 @@ export class TokenRefreshService {
       `${environment.apiUrl}/auth/refresh`,
       window.location.origin
     ).toString();
-    const proof = await this.dpop.createProof({
-      method: 'POST',
-      url
-    });
-    const response = await fetch(url, {
+    // Otra pestaña pudo rotar el nonce mientras esta esperaba su turno.
+    await this.dpop.reloadKey();
+    let response = await this.send(url);
+    await this.dpop.setNonce(response.headers.get('DPoP-Nonce'));
+    let body: unknown = response.ok ? null : await response.json().catch(() => ({}));
+    if (this.staleNonce(response, body)) {
+      // El servidor no consumió el refresh token y ya entregó el nonce vigente.
+      response = await this.send(url);
+      await this.dpop.setNonce(response.headers.get('DPoP-Nonce'));
+      body = response.ok ? null : await response.json().catch(() => ({}));
+    }
+    if (!response.ok) {
+      if (response.status === 401) this.session.clear();
+      throw new HttpErrorResponse({ status: response.status, url,
+        error: body, headers: new HttpHeaders(Object.fromEntries(response.headers.entries())) });
+    }
+    const refreshed = await response.json() as Session;
+    // Guardado antes de anunciarlo: la siguiente pestaña en renovar lo leerá.
+    await this.dpop.setNonce(refreshed.dpopNonce);
+    this.session.save(refreshed);
+    this.channel?.postMessage(refreshed);
+    // Permite que las otras pestañas reciban el access token en memoria antes
+    // de que Web Locks entregue el turno a la siguiente renovación pendiente.
+    await this.waitForBroadcastDelivery();
+    return refreshed;
+  }
+
+  private async send(url: string): Promise<Response> {
+    const proof = await this.dpop.createProof({ method: 'POST', url });
+    return fetch(url, {
       method: 'POST',
       credentials: 'include',
       cache: 'no-store',
@@ -74,20 +99,12 @@ export class TokenRefreshService {
       },
       body: '{}'
     });
-    await this.dpop.setNonce(response.headers.get('DPoP-Nonce'));
-    if (!response.ok) {
-      const body: unknown = await response.json().catch(() => ({}));
-      if (response.status === 401) this.session.clear();
-      throw new HttpErrorResponse({ status: response.status, url,
-        error: body, headers: new HttpHeaders(Object.fromEntries(response.headers.entries())) });
-    }
-    const refreshed = await response.json() as Session;
-    this.session.save(refreshed);
-    this.channel?.postMessage(refreshed);
-    // Permite que las otras pestañas reciban el access token en memoria antes
-    // de que Web Locks entregue el turno a la siguiente renovación pendiente.
-    await this.waitForBroadcastDelivery();
-    return refreshed;
+  }
+
+  private staleNonce(response: Response, body: unknown): boolean {
+    return response.status === 401
+      && Boolean(response.headers.get('DPoP-Nonce'))
+      && (body as { code?: unknown } | null)?.code === 'DPOP_NONCE_MISMATCH';
   }
 
   private waitForBroadcastDelivery(): Promise<void> {

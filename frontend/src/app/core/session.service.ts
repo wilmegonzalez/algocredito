@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from './sensitive-browser-state.service';
 import { Injectable, computed, signal } from '@angular/core';
 import type { MfaChallenge, Session } from '../shared/models/auth-session.models';
 import { EntitlementsService } from './entitlements.service';
@@ -87,19 +88,26 @@ export class SessionService {
   readonly session = this.state.asReadonly();
   readonly isAuthenticated = computed(() => Boolean(this.state()?.membershipId));
 
-  constructor(private readonly dpop: DpopService, private readonly entitlements: EntitlementsService) {
+  constructor(private readonly dpop: DpopService, private readonly entitlements: EntitlementsService, private readonly sensitive: SensitiveBrowserStateService) {
     this.entitlements.connect(this.state);
     // Limpia cualquier JWT o dato persistido por versiones anteriores.
-    localStorage.removeItem(STORAGE_KEY);
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* Storage may be denied; session remains in memory. */ }
   }
 
   save(session: Session): void {
+    // Una pestaña invalidada solo recupera el trabajo al recargar: una renovación tardía no le cambia la identidad.
+    const current = this.state();
+    if (this.sensitive.blocked() && current && current.currentSessionId !== session.currentSessionId) return;
+    this.sensitive.activate({userId:session.user?.id,tenantId:session.organization?.id,sessionId:session.currentSessionId,expiresAt:session.sessionExpiresAt});
     this.state.set(session);
     void this.dpop.setNonce(session.dpopNonce);
   }
 
+  clearSensitiveData(): void { this.sensitive.end(); }
+
   clear(): void {
-    localStorage.removeItem(STORAGE_KEY);
+    this.clearSensitiveData();
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* Storage may be denied; session remains in memory. */ }
     this.state.set(null);
   }
 

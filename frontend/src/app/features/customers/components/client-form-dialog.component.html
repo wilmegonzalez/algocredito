@@ -18,6 +18,9 @@
       descartarlo: encontrarse el formulario lleno sin explicación
       desconcierta más de lo que ayuda.
     -->
+    @if (!editingClient) {
+      <p class="muted">El borrador solo se conserva en esta pestaña durante la sesión. Recargar o cerrar sesión lo descarta.</p>
+    }
     @if (recoveredDraftAge && !editingClient) {
       <div class="draft-notice">
         <span>Recuperamos lo que estabas capturando {{ recoveredDraftAge }}.</span>

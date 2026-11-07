@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +14,38 @@ import {
   findTenantUser
 } from '../src/modules/audit/audit.repository.js';
 import { getUserAuditLogs } from '../src/modules/audit/audit.service.js';
+import { auditQuerySchema } from '../src/modules/audit/audit.schemas.js';
 
 const tenantId = '11111111-1111-4111-8111-111111111111';
 const userId = '22222222-2222-4222-8222-222222222222';
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('los filtros de la bitácora admiten toda acción y entidad que el sistema registra', () => {
+  const written: Array<{ action: string; entityType: string }> = [];
+  const pattern = /\baudit\(\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*'([A-Z0-9_]+)',\s*'([^']+)'/g;
+  const sources = readdirSync(path.join(backendRoot, 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'));
+  for (const file of sources) {
+    for (const match of readFileSync(path.join(backendRoot, 'src', file), 'utf8').matchAll(pattern)) {
+      written.push({ action: match[1]!, entityType: match[2]! });
+    }
+  }
+  assert.ok(written.length > 100, `eventos encontrados: ${written.length}`);
+  for (const expected of ['accounting-period', 'accounting-fiscal-year-close', 'cash-session', 'loan']) {
+    assert.ok(written.some((item) => item.entityType === expected), expected);
+  }
+  assert.ok(written.some((item) => item.action.includes('IR2')), 'hay acciones con dígitos');
+  const rejected = written.filter((item) => !auditQuerySchema.safeParse(item).success);
+  assert.deepEqual(rejected, []);
+  for (const entityType of ['fiscal-ir2-line', 'accounting-period', 'loan_product', '']) {
+    assert.equal(auditQuerySchema.parse({ entityType }).entityType, entityType);
+  }
+  for (const value of ["a'b", 'a b', 'Loan', 'a;b', '<x>', '%', 'a'.repeat(81)]) {
+    assert.equal(auditQuerySchema.safeParse({ entityType: value }).success, false, `entidad ${value}`);
+  }
+  for (const value of ["A'B", 'A B', 'a_b', 'A-B', '%', 'A'.repeat(81)]) {
+    assert.equal(auditQuerySchema.safeParse({ action: value }).success, false, `acción ${value}`);
+  }
+});
 
 test('user audit requires the backend audit.view permission', () => {
   const routeSource = readFileSync(

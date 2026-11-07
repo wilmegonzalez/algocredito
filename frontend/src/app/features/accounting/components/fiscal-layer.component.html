@@ -307,7 +307,9 @@
               <tr><td>{{ item.version }}</td><td>{{ fiscalValueLabel(item.status) }}</td><td><small class="cell-subtle">{{ item.contentSha256.slice(0, 16) }}…</small></td>
                 <td>{{ item.filingReference || '—' }}</td>
                 <td class="row-actions">
-                  <button class="button secondary small" type="button" (click)="download(item)">Descargar</button>
+                  @if (canDownload) {
+                    <button class="button secondary small" type="button" (click)="download(item)">Descargar</button>
+                  }
                   @if (canExport && item.status === 'GENERATED') {
                     <button class="button secondary small" type="button" appModuleWriteAccess="accounting" (click)="markFiled(item)">Marcar presentado</button>
                   }

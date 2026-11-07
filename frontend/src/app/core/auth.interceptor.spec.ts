@@ -2,6 +2,7 @@ import {
   HttpErrorResponse,
   HttpEvent,
   HttpHandlerFn,
+  HttpHeaders,
   HttpRequest,
   HttpResponse
 } from '@angular/common/http';
@@ -70,6 +71,51 @@ describe('authInterceptor', () => {
         { provide: BranchSelectionService, useValue: branches }
       ]
     });
+  });
+
+  const nonceMismatch = (nonce: string, url = '/api/clients') => new HttpErrorResponse({
+    status: 401, url, error: { code: 'DPOP_NONCE_MISMATCH' },
+    headers: new HttpHeaders({ 'DPoP-Nonce': nonce })
+  });
+
+  it('un nonce desactualizado se corrige sin rotar la sesión ni cerrar sesión', async () => {
+    let calls = 0;
+    const next = jasmine.createSpy('next').and.callFake(() => ++calls === 1
+      ? throwError(() => nonceMismatch('current-nonce'))
+      : of(new HttpResponse({ status: 200 })));
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('GET', '/api/clients'), next)));
+    expect(next).toHaveBeenCalledTimes(2);
+    expect(dpop.setNonce).toHaveBeenCalledWith('current-nonce');
+    expect(dpop.createProof).toHaveBeenCalledTimes(2);
+    expect(refresh.refresh).not.toHaveBeenCalled();
+    expect(session.clear).not.toHaveBeenCalled();
+  });
+
+  it('una escritura rechazada por nonce se reenvía una vez: el servidor no llegó a procesarla', async () => {
+    let calls = 0;
+    const next = jasmine.createSpy('next').and.callFake(() => ++calls === 1
+      ? throwError(() => nonceMismatch('current-nonce', '/api/payments'))
+      : of(new HttpResponse({ status: 201 })));
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('POST', '/api/payments', {}), next)));
+    expect(next).toHaveBeenCalledTimes(2);
+    expect(refresh.refresh).not.toHaveBeenCalled();
+  });
+
+  it('un segundo rechazo por nonce pasa a la renovación normal y queda acotado', async () => {
+    const next = jasmine.createSpy('next').and.callFake(() => throwError(() => nonceMismatch('current-nonce')));
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('GET', '/api/clients'), next))).catch(() => undefined);
+    expect(next).toHaveBeenCalledTimes(3);
+    expect(refresh.refresh).toHaveBeenCalledTimes(1);
+    expect(session.clear).not.toHaveBeenCalled();
+  });
+
+  it('una respuesta de un token anterior no devuelve su nonce a la pestaña', async () => {
+    const next = jasmine.createSpy('next').and.callFake(() => {
+      session.accessToken.and.returnValue('rotated-token');
+      return of(new HttpResponse({ status: 200, headers: new HttpHeaders({ 'DPoP-Nonce': 'old-nonce' }) }));
+    });
+    await TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(new HttpRequest('GET', '/api/clients'), next)));
+    expect(dpop.setNonce).not.toHaveBeenCalled();
   });
 
   it('permite consultas pero bloquea mutaciones de módulos READ_ONLY antes de HTTP', async () => {

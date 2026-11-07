@@ -1,3 +1,4 @@
+import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { ClientAccountsPanelComponent } from '../components/client-accounts-panel.component';
 import { AccountEnablementComponent } from '../components/account-enablement.component';
@@ -73,6 +74,8 @@ interface ProductForm {
   styleUrl: './accounts.page.scss'
 })
 export class AccountsPage implements OnInit {
+  readonly openingNavigation=inject(OpeningNavigationService);
+
   private readonly api = inject(AccountsApi);
   private readonly session = inject(SessionService);
   private readonly unsaved = inject(UnsavedChangesService);
@@ -215,7 +218,7 @@ export class AccountsPage implements OnInit {
     if(this.busy || !this.opening.clientId || !await this.unsaved.confirmDiscard('los datos del requisito sin guardar'))return;
     await this.router.navigate(['/clientes',this.opening.clientId],{
       queryParams:{seccion:code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED'?'documents':code==='ACCOUNT_HOLDER_NOT_ELIGIBLE'?'approval':'accounts',continuarApertura:1},
-      state:{accountOpening:{clientId:this.opening.clientId,productId:productId||this.opening.productId,reason:this.opening.reason,key:this.opening.key}}
+      state:this.openingNavigation.encode({clientId:this.opening.clientId,productId:productId||this.opening.productId,reason:this.opening.reason,key:this.opening.key})
     });
   }
   async returnFromOpeningCompletion(){
@@ -359,7 +362,7 @@ export class AccountsPage implements OnInit {
           this.loadPendingTransfers();
           this.loadPendingInterest();
           this.loadAlertCount();
-          const draft=accountOpeningNavigation(globalThis.history?.state?.accountOpening);
+          const draft=this.openingNavigation.read()?.opening ?? null;
           if(draft && !this.restoredOpening){
             this.restoredOpening=true;this.startOpening();
             if(this.opening.open){Object.assign(this.opening,draft);this.selectOpeningClient(draft.clientId);}

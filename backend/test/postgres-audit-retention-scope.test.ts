@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import express from 'express';
 import { makeBusinessOfficer } from './helpers/business-officer.js';
-import { purgeTenant } from './helpers/purge-tenant.js';
+import { purgeAsOwner } from './helpers/owner-cleanup.js';
 
 /*
  * Bitácora de auditoría: retención aprobada (AUD-08.1) y alcance de cartera en
@@ -146,13 +146,9 @@ test('PostgreSQL: retención y alcance de la bitácora de auditoría', { skip: !
   }
 
   t.after(async () => {
-    const cleanup = await pool.connect();
     try {
-      await purgeTenant(cleanup, tenantId);
-      await purgeTenant(cleanup, otherTenantId);
-      await cleanup.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [[ownerId, collectorId, officerId]]);
+      await purgeAsOwner(pool, [tenantId, otherTenantId], [ownerId, collectorId, officerId]);
     } finally {
-      cleanup.release();
       await pool.end();
     }
   });

@@ -8,12 +8,16 @@
       <div class="modal-body form-grid">
         <label>Tipo *
           <select name="movementType" [(ngModel)]="draft.movementType" required>
-            <option value="ADDITIONAL_FUND">Fondo adicional</option>
-            <option value="WITHDRAWAL">Retiro</option>
-            <option value="AUTHORIZED_EXPENSE">Gasto autorizado</option>
-            <option value="DEPOSIT">Depósito</option>
+            @if (!correctionOnly) {
+              <option value="ADDITIONAL_FUND">Fondo adicional</option>
+              <option value="WITHDRAWAL">Retiro</option>
+              <option value="AUTHORIZED_EXPENSE">Gasto autorizado</option>
+              <option value="DEPOSIT">Depósito</option>
+            }
             <option value="FORMAL_ADJUSTMENT">Ajuste formal</option>
-            <option value="OTHER">Otro</option>
+            @if (!correctionOnly) {
+              <option value="OTHER">Otro</option>
+            }
           </select>
         </label>
         <label>Dirección *

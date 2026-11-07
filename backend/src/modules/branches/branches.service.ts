@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { assertClientInScope, assertLoanInScope } from '../customers/client-scope.js';
 import type { PoolClient } from 'pg';
 import {
   hasPermission
@@ -404,6 +405,8 @@ async function transfer(
   return repository.branchesRepository.withTenant(
     auth.tenantId,
     async (client) => {
+      if (entity === 'client') await assertClientInScope(client, req, entityId);
+      else await assertLoanInScope(client, req, entityId);
       const target = await repository.branchById(
         client,
         auth.tenantId,
@@ -549,12 +552,11 @@ export async function history(req: Request, entity: 'client' | 'loan') {
   );
   return repository.branchesRepository.withTenant(
     auth.tenantId,
-    (client) => repository.transferHistory(
-      client,
-      auth.tenantId,
-      entity,
-      entityId
-    )
+    async (client) => {
+      if (entity === 'client') await assertClientInScope(client, req, entityId);
+      else await assertLoanInScope(client, req, entityId);
+      return repository.transferHistory(client, auth.tenantId, entity, entityId);
+    }
   );
 }
 

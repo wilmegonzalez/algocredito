@@ -262,9 +262,14 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
      WHERE l.tenant_id=$1 AND e.status IN ('POSTED','REVERSED') AND EXISTS (SELECT 1 FROM accounting_account_roles r
        WHERE r.tenant_id=l.tenant_id AND r.account_id=l.account_id AND r.status='ACTIVE' AND r.role_code='CASHIER_CASH_CONTROL')`,
   [f.tenantId])).rows[0].v);
+  const extraDrawers: string[] = [];
   const physical = async () => {
-    const stock = await withBranch(f, () => withTenant(f.tenantId, c => denominations.expectedInventoryBySession(c, f.tenantId, sessionId)));
-    return stock.reduce((sum, row) => sum + minor(row.faceValue) * BigInt(row.expectedQuantity), 0n);
+    let total = 0n;
+    for (const drawerId of [sessionId, ...extraDrawers]) {
+      const stock = await withBranch(f, () => withTenant(f.tenantId, c => denominations.expectedInventoryBySession(c, f.tenantId, drawerId)));
+      total += stock.reduce((sum, row) => sum + minor(row.faceValue) * BigInt(row.expectedQuantity), 0n);
+    }
+    return total;
   };
   const cashBaseline = { physical: await physical(), control: await cashControl() };
   assert.equal(cashBaseline.physical, FUND_TOTAL, 'el fondo inicial de la jornada está contado por denominación');
@@ -798,6 +803,221 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
   });
 
   // ============================================ REGRESIÓN — PRÉSTAMOS SIN CUENTAS
+  await t.test('Cartera asignada: lecturas de Cuentas fuera de la cartera responden 404; con la cuenta en cartera o sin la limitación, no cambian', async () => {
+    const { default: express } = await import('express');
+    const { once } = await import('node:events');
+    const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
+    const { errorHandler } = await import('../src/core/http/error.middleware.js');
+    const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+    const { insertAssignment } = await import('../src/modules/business-officers/business-officers.repository.js');
+    const first = async (query: string, values: unknown[]) => (await sql(f, query, values)).rows[0]?.id as string | undefined;
+    const account = accountA.id;
+    const real: Record<string, string | undefined> = {
+      accountId: account,
+      movementId: await first('SELECT id FROM customer_account_movements WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      depositId: await first('SELECT id FROM customer_account_deposits WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      withdrawalId: await first('SELECT id FROM customer_account_withdrawals WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      transferId: await first('SELECT id FROM customer_account_transfers WHERE tenant_id=$1 AND origin_account_id=$2 LIMIT 1', [f.tenantId, account]),
+      reversalId: await first('SELECT id FROM customer_account_transfer_reversals WHERE tenant_id=$1 AND origin_account_id=$2 LIMIT 1', [f.tenantId, account]),
+      // Uno anulado: es el único que tiene también comprobante de anulación.
+      loanPaymentId: await first(`SELECT p.id FROM customer_account_loan_payments p
+        JOIN customer_account_loan_payment_vouchers v ON v.tenant_id=p.tenant_id AND v.loan_payment_id=p.id AND v.document_type='ACCOUNT_LOAN_PAYMENT_REVERSAL'
+        WHERE p.tenant_id=$1 AND p.account_id=$2 LIMIT 1`, [f.tenantId, account]),
+      statementId: await first('SELECT id FROM customer_account_statements WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      operationId: await first('SELECT id FROM customer_account_operations WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      postingId: await first('SELECT id FROM customer_account_interest_postings WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account])
+    };
+    for (const key of ['movementId', 'depositId', 'withdrawalId', 'transferId', 'loanPaymentId', 'statementId']) assert.ok(real[key], `el recorrido dejó ${key}`);
+    const reads = ['accounts.view', 'clients.view', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.transfers.create'];
+    const actors: Record<string, string[]> = { limited: [...reads, 'portfolio.assigned'], full: reads };
+    const officer = f.officerId;
+    const app = express();
+    app.use((request, _response, next) => {
+      const permissions = actors[String(request.headers['x-actor'])]!;
+      Object.assign(request, { auth: { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions }, branchContext: f.branchContext });
+      runWithBranchContext(f.branchContext, next);
+    });
+    app.use(accountsRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const get = async (actor: string, path: string) => {
+      const response = await fetch(base + path, { headers: { 'x-actor': actor } });
+      return { status: response.status, text: await response.text() };
+    };
+    // Las rutas salen del router: una ruta de lectura nueva sobre una cuenta entra sola.
+    const scoped = /^\/accounts\/(:accountId|deposits\/:|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|statements\/:|operations\/:|interest-postings\/:)/;
+    const stack = (accountsRouter as unknown as { stack: Array<{ route?: { path: string; methods: Record<string, boolean>; stack: Array<{ name: string }> } }> }).stack;
+    const routes = stack.filter((layer) => layer.route?.methods.get && scoped.test(layer.route.path)).map((layer) => layer.route!);
+    assert.ok(routes.length >= 30, `rutas: ${routes.length}`);
+    const url = (path: string) => {
+      const filled = path.replace(/:([A-Za-z]+)/g, (_m, name: string) => real[name] ?? randomUUID());
+      if (path.endsWith('/statement')) return `${filled}?from=2026-01-01&to=2026-12-31`;
+      if (path.endsWith('/destination')) return `${filled}?accountNumber=${accountB.number}`;
+      return filled;
+    };
+    try {
+      for (const route of routes) {
+        assert.ok(route.stack.some((handler) => handler.name === 'inAccountScope'), `sin alcance de cartera: ${route.path}`);
+        const denied = await get('limited', url(route.path));
+        assert.equal(denied.status, 404, `${route.path}: ${denied.text.slice(0, 120)}`);
+        assert.doesNotMatch(denied.text, new RegExp(accountA.number), route.path);
+      }
+      const exists = (path: string) => !/:(?:[A-Za-z]+)/.test(path.replace(/:([A-Za-z]+)/g, (m, name: string) => (real[name] ? '' : m)));
+      for (const route of routes.filter((item) => exists(item.path))) {
+        assert.notEqual((await get('full', url(route.path))).status, 404, `sin limitación: ${route.path}`);
+      }
+      const listed = async (actor: string, path: string) => (await get(actor, path)).text;
+      assert.doesNotMatch(await listed('limited', '/accounts?pageSize=100'), new RegExp(accountA.number));
+      assert.match(await listed('full', '/accounts?pageSize=100'), new RegExp(accountA.number));
+      const operations = JSON.parse(await listed('limited', '/accounts/operations?pageSize=100')) as { items: Array<{ accountId?: string }>; total: number };
+      assert.equal(operations.items.filter((item) => item.accountId === account).length, 0);
+
+      // Con el titular en su cartera, las mismas rutas vuelven a responder.
+      const assign = await pool.connect();
+      try {
+        await assign.query(`SELECT set_config('app.tenant_id', $1, false)`, [f.tenantId]);
+        await insertAssignment(assign, { tenantId: f.tenantId, officerUserId: officer, reason: 'Prueba de cartera', effectiveFrom: null, effectiveUntil: null, assignedBy: f.ownerId });
+        await assign.query('UPDATE clients SET assigned_to=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, accountA.clientId, officer]);
+        for (const route of routes.filter((item) => exists(item.path))) {
+          assert.notEqual((await get('limited', url(route.path))).status, 404, `en cartera: ${route.path}`);
+        }
+        assert.match(await listed('limited', '/accounts?pageSize=100'), new RegExp(accountA.number));
+        await assign.query('UPDATE clients SET assigned_to=NULL WHERE tenant_id=$1 AND id=$2', [f.tenantId, accountA.clientId]);
+      } finally { await assign.query(`SELECT set_config('app.tenant_id', '', false)`); assign.release(); }
+    } finally { server.close(); }
+  });
+
+  await t.test('Cartera asignada: escrituras y bandejas de Cuentas fuera de la cartera; la cuenta de la que sale el dinero decide', async () => {
+    const { default: express } = await import('express');
+    const { once } = await import('node:events');
+    const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
+    const { errorHandler } = await import('../src/core/http/error.middleware.js');
+    const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+    const first = async (query: string, values: unknown[]) => (await sql(f, query, values)).rows[0]?.id as string | undefined;
+    const account = accountA.id;
+    const real: Record<string, string | undefined> = {
+      accountId: account,
+      withdrawalId: await first('SELECT id FROM customer_account_withdrawals WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      transferId: await first('SELECT id FROM customer_account_transfers WHERE tenant_id=$1 AND origin_account_id=$2 LIMIT 1', [f.tenantId, account]),
+      reversalId: await first('SELECT id FROM customer_account_transfer_reversals WHERE tenant_id=$1 AND origin_account_id=$2 LIMIT 1', [f.tenantId, account]),
+      loanPaymentId: await first('SELECT id FROM customer_account_loan_payments WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account]),
+      operationId: await first('SELECT id FROM customer_account_operations WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account])
+    };
+    for (const key of ['withdrawalId', 'transferId', 'reversalId', 'loanPaymentId']) assert.ok(real[key], `el recorrido dejó ${key}`);
+    // Todos los permisos de las rutas: así el 404 solo puede venir de la cartera.
+    const writes = ['accounts.view', 'clients.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.holds.manage', 'accounts.statements.issue',
+      'accounts.deposits.create', 'accounts.deposits.approve', 'accounts.deposits.execute', 'accounts.withdrawals.request', 'accounts.withdrawals.approve',
+      'accounts.withdrawals.reject', 'accounts.withdrawals.execute', 'accounts.transfers.create', 'accounts.transfers.approve', 'accounts.reversals.request',
+      'accounts.reversals.approve', 'accounts.reversals.execute', 'accounts.loan-payments.create', 'accounts.loan-payments.approve', 'payments.create',
+      'accounts.interest.manage', 'accounts.interest.approve', 'accounts.interest.reverse'];
+    const actors: Record<string, string[]> = { limited: [...writes, 'portfolio.assigned'], full: writes };
+    const officer = f.officerId;
+    const app = express();
+    app.use(express.json());
+    app.use((request, _response, next) => {
+      const permissions = actors[String(request.headers['x-actor'])]!;
+      Object.assign(request, { auth: { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions }, branchContext: f.branchContext });
+      runWithBranchContext(f.branchContext, next);
+    });
+    app.use(accountsRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const post = async (actor: string, path: string, body: unknown = {}) => {
+      const response = await fetch(base + path, { method: 'POST', headers: { 'x-actor': actor, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: response.status, text: await response.text() };
+    };
+    const get = async (actor: string, path: string) => {
+      const response = await fetch(base + path, { headers: { 'x-actor': actor } });
+      return { status: response.status, text: await response.text() };
+    };
+    // Las rutas salen del router: una escritura nueva sobre una cuenta entra sola.
+    const scoped = /^\/accounts\/(:accountId|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|operations\/:|interest-postings\/:|interest-reversals\/:)/;
+    const stack = (accountsRouter as unknown as { stack: Array<{ route?: { path: string; methods: Record<string, boolean>; stack: Array<{ name: string }> } }> }).stack;
+    const routes = stack.filter((layer) => layer.route?.methods.post && scoped.test(layer.route.path)).map((layer) => layer.route!);
+    assert.ok(routes.length >= 35, `rutas: ${routes.length}`);
+    const url = (path: string) => path.replace(/:([A-Za-z]+)/g, (_m, name: string) => real[name] ?? randomUUID());
+    const filled = (path: string) => !path.includes('interest-') && !/:(?:[A-Za-z]+)/.test(path.replace(/:([A-Za-z]+)/g, (m, name: string) => (real[name] ? '' : m)));
+    const state = async () => JSON.stringify((await sql(f, `SELECT
+        (SELECT count(*) FROM customer_account_movements WHERE tenant_id=$1) AS movements,
+        (SELECT count(*) FROM customer_account_holds WHERE tenant_id=$1) AS holds,
+        (SELECT count(*) FROM customer_accounts WHERE tenant_id=$1) AS accounts,
+        (SELECT status FROM customer_accounts WHERE tenant_id=$1 AND id=$2) AS status`, [f.tenantId, account])).rows[0]);
+    const setAssigned = (clientId: string, value: string | null) =>
+      sql(f, 'UPDATE clients SET assigned_to=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, clientId, value]);
+    try {
+      const before = await state();
+      for (const route of routes) {
+        assert.ok(route.stack.some((handler) => handler.name === 'inAccountScope'), `sin alcance de cartera: ${route.path}`);
+        const denied = await post('limited', url(route.path));
+        assert.equal(denied.status, 404, `${route.path}: ${denied.text.slice(0, 120)}`);
+      }
+      assert.equal(await state(), before, 'fuera de la cartera nada cambia');
+      // Sin la limitación, las mismas rutas siguen hasta su validación de siempre.
+      for (const route of routes.filter((item) => filled(item.path))) {
+        const allowed = await post('full', url(route.path));
+        assert.notEqual(allowed.status, 404, `sin limitación: ${route.path}`);
+        assert.ok(allowed.status >= 400, `${route.path} no debe ejecutarse con cuerpo vacío: ${allowed.status}`);
+      }
+      assert.equal(await state(), before, 'un cuerpo vacío no cambia nada');
+      // La apertura también mira la cartera del cliente, aunque no mueva dinero.
+      const product = (await sql(f, 'SELECT product_id AS id FROM customer_accounts WHERE tenant_id=$1 AND id=$2', [f.tenantId, account])).rows[0].id as string;
+      const opening = { clientId: accountA.clientId, productId: product, reason: 'Solicitud fuera de cartera', idempotencyKey: randomUUID() };
+      assert.equal((await post('limited', '/accounts', opening)).status, 404);
+      assert.equal((await get('limited', `/accounts/opening-context?clientId=${accountA.clientId}`)).status, 404);
+      assert.equal(await state(), before);
+      // El dinero de una transferencia sale del origen; el de su reverso, del destino.
+      await setAssigned(accountB.clientId, officer);
+      const transferPath = `/accounts/transfers/${real.transferId}/approve`, reversalPath = `/accounts/transfer-reversals/${real.reversalId}/approve`;
+      assert.notEqual((await get('limited', `/accounts/transfers/${real.transferId}`)).status, 404, 'ver sí, por el destino');
+      assert.equal((await post('limited', transferPath)).status, 404, 'con solo el destino en cartera no se aprueba la salida del origen');
+      assert.notEqual((await post('limited', reversalPath)).status, 404, 'el reverso sale de la cuenta de destino');
+      await setAssigned(accountB.clientId, null);
+      await setAssigned(accountA.clientId, officer);
+      assert.notEqual((await post('limited', transferPath)).status, 404, 'con el origen en cartera sí');
+      assert.equal((await post('limited', reversalPath)).status, 404, 'con solo el origen en cartera no se decide el reverso');
+      assert.notEqual((await post('limited', `/accounts/${account}/holds`)).status, 404);
+      await setAssigned(accountA.clientId, null);
+      assert.equal(await state(), before);
+      // Bandejas: la solicitud fuera de cartera no aparece; sin la limitación, sí.
+      const limitedAccess = (...permissions: string[]) => ({ role: 'CUSTOM', permissions: [...permissions, 'portfolio.assigned'] } as Access);
+      const fullAccess = (...permissions: string[]) => ({ role: 'CUSTOM', permissions } as Access);
+      const ids = (page: unknown) => (page as { items: Array<{ id: string }> }).items.map((item) => item.id);
+      const queue = { pageSize: 100, page: 1 };
+      // Fondos para las dos solicitudes: cuentan como cualquier depósito del recorrido.
+      await cashIn(account, clientA, '8000.00', [['2000.00', 4]]);
+      const wd = await call(f, () => withdrawals.createWithdrawal(req(f, teller, { holderClientId: clientA, amount: '2600.00',
+        idempotencyKey: randomUUID(), deliveredLines: [] }, { accountId: account }))) as any;
+      const tr = await call(f, () => transfers.createTransfer(req(f, teller, { holderClientId: clientA, destinationAccountId: accountB.id, amount: '4100.00',
+        concept: 'Bandeja de cartera', idempotencyKey: randomUUID() }, { accountId: account }))) as any;
+      try {
+        const pendingW = (access: Access) => call(f, () => withdrawals.pendingWithdrawals(req(f, officer, {}, {}, access, queue)));
+        const pendingT = (access: Access) => call(f, () => transfers.pendingTransfers(req(f, officer, {}, {}, access, queue)));
+        const pendingR = (access: Access) => call(f, () => transfers.pendingTransferReversals(req(f, officer, {}, {}, access, { ...queue, status: 'EXECUTED' })));
+        assert.ok(!ids(await pendingW(limitedAccess('accounts.withdrawals.approve'))).includes(wd.id));
+        assert.ok(ids(await pendingW(fullAccess('accounts.withdrawals.approve'))).includes(wd.id));
+        assert.ok(!ids(await pendingT(limitedAccess('accounts.transfers.approve'))).includes(tr.id));
+        assert.ok(ids(await pendingT(fullAccess('accounts.transfers.approve'))).includes(tr.id));
+        assert.ok(!ids(await pendingR(limitedAccess('accounts.reversals.approve'))).includes(real.reversalId!));
+        assert.ok(ids(await pendingR(fullAccess('accounts.reversals.approve'))).includes(real.reversalId!));
+        await setAssigned(accountA.clientId, officer);
+        assert.ok(ids(await pendingW(limitedAccess('accounts.withdrawals.approve'))).includes(wd.id));
+        assert.ok(ids(await pendingT(limitedAccess('accounts.transfers.approve'))).includes(tr.id));
+        await setAssigned(accountA.clientId, null);
+        await setAssigned(accountB.clientId, officer);
+        assert.ok(ids(await pendingR(limitedAccess('accounts.reversals.approve'))).includes(real.reversalId!));
+      } finally {
+        await setAssigned(accountA.clientId, null);
+        await setAssigned(accountB.clientId, null);
+        await call(f, () => withdrawals.cancelWithdrawal(req(f, teller, { version: wd.version, reason: 'Fin de la prueba de bandeja' }, { withdrawalId: wd.id })));
+        await call(f, () => transfers.cancelTransfer(req(f, teller, { version: tr.version, reason: 'Fin de la prueba de bandeja' }, { transferId: tr.id })));
+      }
+    } finally { server.close(); }
+  });
+
   await t.test('Regresión: cliente C sin cuenta solicita, recibe, paga cuotas, abona, liquida y consulta, sin Cuentas', async () => {
     const lifecycle = async (target: Fixture, clientId: string, officer: string) => {
       const productId = randomUUID();
@@ -1297,6 +1517,11 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     const duePablo = await firstOpen(loanPablo);
     const requested = await manual(pablo.id, body(loanPablo, duePablo.total, (await preview(loanPablo, duePablo.total)).intentToken));
     assert.equal(requested.status, 'PENDING', 'desde el umbral es una solicitud con reserva');
+    // Bandeja: quien está limitado a su cartera y no tiene a este titular no ve la solicitud.
+    const paymentQueue = (permissions: string[]) => call(f, () => loanPayments.pendingLoanPayments(req(f, supervisor, {}, {},
+      { role: 'CUSTOM', permissions }, { pageSize: 100, page: 1 }))) as Promise<{ items: Array<{ id: string }> }>;
+    assert.ok(!(await paymentQueue(['accounts.loan-payments.approve', 'portfolio.assigned'])).items.some(item => item.id === requested.id));
+    assert.ok((await paymentQueue(['accounts.loan-payments.approve'])).items.some(item => item.id === requested.id));
     const cashMeanwhile = await cashTransfer(loanPablo, '100.00');
     assert.equal(cashMeanwhile.status, 201, JSON.stringify(cashMeanwhile.body));
     await stale(call(f, () => loanPayments.approveLoanPayment(req(f, approver, { version: requested.version, reason: 'Revisada' },
@@ -1338,4 +1563,249 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     assert.equal(stuck, 0, 'ninguna ejecución abierta supera el máximo de intentos');
     await reconcileAll('Worker');
   });
+
+  // ==================================================== CAJA, CARTERA Y SUCURSAL
+  await t.test('Caja, cartera y sucursal: permisos reales por rol, por HTTP, con operaciones reales', async () => {
+    const { default: express } = await import('express');
+    const { once } = await import('node:events');
+    const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
+    const { paymentsRouter } = await import('../src/modules/payments/payments.routes.js');
+    const { cashRouter } = await import('../src/modules/cash/cash.routes.js');
+    const { errorHandler } = await import('../src/core/http/error.middleware.js');
+    const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+    const { DEFAULT_TENANT_ROLES } = await import('../src/core/security/permissions.js');
+    const { makeBusinessOfficer } = await import('./helpers/business-officer.js');
+    const system = (code: string) => [...DEFAULT_TENANT_ROLES.find((role) => role.code === code)!.permissions] as string[];
+    const counter = ['accounts.view', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.withdrawals.execute'];
+    const manager = ['clients.view', 'loans.view', 'payments.view', 'payments.create', 'accounts.view', 'accounts.withdrawals.request',
+      'accounts.transfers.create', 'accounts.transfers.execute', 'accounts.loan-payments.create', 'portfolio.assigned'];
+    const deciders = ['clients.view', 'loans.view', 'payments.view', 'payments.create', 'accounts.view', 'accounts.withdrawals.approve', 'accounts.withdrawals.reject',
+      'accounts.transfers.approve', 'accounts.loan-payments.approve', 'accounts.deposits.approve', 'accounts.reversals.approve'];
+    const gestorA = await member(f, 'gestor-a-caja'); const gestorB = await member(f, 'gestor-b-caja');
+    const cobrador = await member(f, 'cobrador-caja'); const superv = await member(f, 'supervisor-caja');
+    const cajero = await member(f, 'cajero-matriz'); const cajero2 = await member(f, 'cajero-matriz-2');
+    const sinCaja = await member(f, 'cajero-sin-caja');
+    for (const actor of [gestorA, gestorB, cobrador, superv, cajero, cajero2, sinCaja]) await declare(f, actor);
+    const drawer = async (responsible: string, code: string) => {
+      const registerId = randomUUID(); const date = await today(f);
+      await sql(f, `INSERT INTO cash_registers(id,tenant_id,branch_id,code,name,currency) VALUES($1,$2,$3,$4,$4,'DOP')`, [registerId, f.tenantId, f.branchId, code]);
+      return withBranch(f, () => withTenant(f.tenantId, async (client) => {
+        const session = await cashRepository.openSession(client, { tenantId: f.tenantId, branchId: f.branchId, registerId, actorId: f.ownerId, responsibleUserId: responsible,
+          currency: f.currency, operationalDate: date, openingAmount: Number(text(FUND_TOTAL)), idempotencyKey: randomUUID(), sessionCode: `CAJ-${randomUUID().slice(0, 8).toUpperCase()}` });
+        await denominations.recordDenominationMovements(client, { tenantId: f.tenantId, branchId: f.branchId, cashRegisterId: registerId, cashSessionId: session.id,
+          cashierUserId: responsible, currency: f.currency, direction: 'IN', sourceType: 'FUND_DELIVERY', sourceId: randomUUID(), operationalDate: date, actorId: f.ownerId,
+          lines: FUND.map(([face, quantity]) => note(f, face, quantity)) });
+        extraDrawers.push(session.id); cashBaseline.physical += FUND_TOTAL;
+        return session.id as string;
+      }));
+    };
+    const cajeroSession = await drawer(cajero, 'MATRIZ1'); const cajero2Session = await drawer(cajero2, 'MATRIZ2'); const cobradorSession = await drawer(cobrador, 'MATRIZ3');
+    await withBranch(f, () => withTenant(f.tenantId, async (client) => {
+      for (const userId of [gestorA, gestorB, cobrador]) await makeBusinessOfficer(client, { tenantId: f.tenantId, userId, assignedBy: f.ownerId });
+    }));
+    const northBranch = (await sql(f, `INSERT INTO branches (tenant_id,code,name,status,is_main,timezone,created_by,currency)
+      VALUES ($1,'NORTECAJA','Norte Caja','ACTIVE',false,'America/Santo_Domingo',$2,'DOP') RETURNING id, code, name`, [f.tenantId, admin])).rows[0];
+    const north = { mode: 'BRANCH' as const, branchId: northBranch.id, canViewAll: false, allowedBranchIds: [northBranch.id],
+      branches: [{ id: northBranch.id, code: northBranch.code, name: northBranch.name, isMain: false, isPrimary: true }] };
+    const main = { ...f.branchContext, mode: 'BRANCH' as const, canViewAll: false, allowedBranchIds: [f.branchId] };
+    type Actor = { userId: string; permissions: string[]; role: string; roleCode: string; context: unknown };
+    const actors: Record<string, Actor> = {
+      OWNER: { userId: admin, permissions: ['*'], role: 'OWNER', roleCode: 'OWNER', context: f.branchContext },
+      ADMIN: { userId: superv, permissions: system('ADMIN'), role: 'ADMIN', roleCode: 'ADMIN', context: f.branchContext },
+      CASHIER: { userId: cajero, permissions: system('CASHIER'), role: 'CUSTOM', roleCode: 'CASHIER', context: main },
+      CASHIER_CUENTAS: { userId: cajero, permissions: [...system('CASHIER'), ...counter], role: 'CUSTOM', roleCode: 'CASHIER_CUENTAS', context: main },
+      CASHIER_NORTE: { userId: cajero, permissions: [...system('CASHIER'), ...counter], role: 'CUSTOM', roleCode: 'CASHIER_CUENTAS', context: north },
+      CASHIER_2: { userId: cajero2, permissions: [...system('CASHIER'), ...counter], role: 'CUSTOM', roleCode: 'CASHIER_CUENTAS', context: main },
+      CASHIER_SIN_CAJA: { userId: sinCaja, permissions: [...system('CASHIER'), ...counter], role: 'CUSTOM', roleCode: 'CASHIER_CUENTAS', context: main },
+      COLLECTOR: { userId: cobrador, permissions: system('COLLECTOR'), role: 'COLLECTOR', roleCode: 'COLLECTOR', context: main },
+      COLLECTOR_CUENTAS: { userId: cobrador, permissions: [...system('COLLECTOR'), ...counter], role: 'COLLECTOR', roleCode: 'COLLECTOR', context: main },
+      COLLECTOR_SIN_PERMISO: { userId: cobrador, permissions: system('COLLECTOR').filter((key) => key !== 'portfolio.assigned'), role: 'COLLECTOR', roleCode: 'COLLECTOR', context: main },
+      CASHIER_LIMITADO: { userId: cajero, permissions: [...system('CASHIER'), 'portfolio.assigned'], role: 'CUSTOM', roleCode: 'CASHIER', context: main },
+      GESTOR_A: { userId: gestorA, permissions: manager, role: 'CUSTOM', roleCode: 'GESTOR', context: main },
+      GESTOR_B: { userId: gestorB, permissions: manager, role: 'CUSTOM', roleCode: 'GESTOR', context: main },
+      GESTOR_B_DECIDE: { userId: gestorB, permissions: [...manager, ...deciders], role: 'CUSTOM', roleCode: 'GESTOR', context: main },
+      SUPERVISOR: { userId: superv, permissions: [...deciders, 'payments.void'], role: 'CUSTOM', roleCode: 'SUPERVISOR', context: main },
+      SUPERVISOR_2: { userId: approver, permissions: deciders, role: 'CUSTOM', roleCode: 'SUPERVISOR', context: main },
+      GESTOR_A_ANULA: { userId: gestorA, permissions: [...manager, 'payments.void'], role: 'CUSTOM', roleCode: 'GESTOR', context: main },
+      SUPERVISOR_NORTE: { userId: superv, permissions: deciders, role: 'CUSTOM', roleCode: 'SUPERVISOR', context: north },
+      OFICIAL_NORTE: { userId: superv, permissions: system('CASH_OFFICER'), role: 'CUSTOM', roleCode: 'CASH_OFFICER', context: north },
+      VIEWER: { userId: superv, permissions: system('VIEWER'), role: 'CUSTOM', roleCode: 'VIEWER', context: main },
+      CASH_OFFICER: { userId: superv, permissions: system('CASH_OFFICER'), role: 'CUSTOM', roleCode: 'CASH_OFFICER', context: main }
+    };
+    const app = express();
+    app.use(express.json());
+    app.use((request, _response, next) => {
+      const actor = actors[String(request.headers['x-actor'])]!;
+      Object.assign(request, { auth: { tenantId: f.tenantId, ...actor, authVersion: 1 }, branchContext: actor.context });
+      runWithBranchContext(actor.context as never, next);
+    });
+    app.use(accountsRouter, paymentsRouter, cashRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const http = async (actor: string, method: string, path: string, body?: unknown) => {
+      const response = await fetch(base + path, { method, headers: { 'x-actor': actor, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const raw = await response.text();
+      let json: any = null; try { json = JSON.parse(raw); } catch { /* sin cuerpo JSON */ }
+      return { status: response.status, json, code: json?.code as string | undefined, raw };
+    };
+    const matrix: string[] = [];
+    const check = (row: string, out: { status: number; code?: string; raw: string }, expected: number | number[]) => {
+      const allowed = Array.isArray(expected) ? expected : [expected];
+      const good = allowed.includes(out.status);
+      matrix.push(`${good ? 'OK ' : 'XXX'} ${row}: ${out.status} ${out.code ?? ''}${good ? '' : ` esperado ${allowed.join('/')} ${out.raw.slice(0, 180)}`}`);
+    };
+    const assign = async (clientId: string, loanId: string | null, userId: string) => {
+      await sql(f, 'UPDATE clients SET assigned_to=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, clientId, userId]);
+      if (loanId) await sql(f, 'UPDATE loans SET assigned_to=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, loanId, userId]);
+    };
+    const openAccount = async (clientId: string) => {
+      const requested = (await call(f, () => accounts.requestAccount(req(f, supervisor, { productId: matrixProduct.id, clientId, idempotencyKey: randomUUID() }))) as any).body;
+      return (await call(f, () => accounts.approveAccount(req(f, approver, { version: requested.version, reason: 'Apertura de la matriz de Caja' }, { accountId: requested.id }))) as any).id as string;
+    };
+    const matrixProduct = await call(f, () => accounts.createProduct(req(f, admin, { code: 'AHO-CAJA', productType: 'SAVINGS_DEMAND',
+      version: { name: 'Ahorro matriz de Caja', changeReason: 'Producto de la matriz de Caja', requiresIdentityDocument: true, dualControlThreshold: '2500.00',
+        transfersEnabled: true, transferApprovalThreshold: '4000.00', loanPaymentsEnabled: true, loanPaymentApprovalThreshold: '1000.00' } }))) as any;
+    const ofA = await customer(f, 'ClienteGestorA'); const ofB = await customer(f, 'ClienteGestorB'); const ofCob = await customer(f, 'ClienteCobrador');
+    const accA = await openAccount(ofA); const accB = await openAccount(ofB); const accCob = await openAccount(ofCob);
+    const loanOfA = await loan(ofA, 3000, 12, 6); const loanOfB = await loan(ofB, 3000, 12, 6); const loanOfCob = await loan(ofCob, 3000, 12, 6);
+    await assign(ofA, loanOfA, gestorA); await assign(ofB, loanOfB, gestorB); await assign(ofCob, loanOfCob, cobrador);
+    const cashBody = (loanId: string, session = cajeroSession, amount = 50) => ({ loanId, amount, method: 'CASH', paymentType: 'INSTALLMENT', collectorIsRecorder: true, idempotencyKey: randomUUID(),
+      cashSessionId: session, receivedDenominationLines: lines(f, [['50.00', 1]]) });
+    const wireBody = (loanId: string, amount = 50) => ({ loanId, amount, method: 'TRANSFER', paymentType: 'INSTALLMENT', collectorIsRecorder: true, idempotencyKey: randomUUID(), reference: `TRX-${randomUUID().slice(0, 8)}` });
+    const depositBody = (clientId: string, amount = '100.00') => ({ depositorClientId: clientId, amount, idempotencyKey: randomUUID(), receivedLines: lines(f, [['100.00', 1]]) });
+    const smallOut = (clientId: string, amount = '100.00') => ({ holderClientId: clientId, amount, idempotencyKey: randomUUID(), deliveredLines: lines(f, [['100.00', 1]]) });
+    const largeOut = (clientId: string) => ({ holderClientId: clientId, amount: '3000.00', idempotencyKey: randomUUID(), deliveredLines: [] });
+    try {
+      // --- Fondos iniciales, recibidos por caja real.
+      const fund = async (account: string, client: string) => {
+        for (let round = 0; round < 6; round += 1) {
+          const out = await http('CASHIER_2', 'POST', `/accounts/${account}/deposits`, { depositorClientId: client, amount: '2400.00', idempotencyKey: randomUUID(), receivedLines: lines(f, [['1000.00', 2], ['200.00', 2]]) });
+          assert.equal(out.status, 201, out.raw.slice(0, 200));
+        }
+      };
+      await fund(accA, ofA); await fund(accB, ofB); await fund(accCob, ofCob);
+      // --- 1. Cobros de préstamos.
+      const firstCash = await http('CASHIER', 'POST', '/payments', cashBody(loanOfA));
+      check('Cobro CASH CASHIER, cartera de gestor A', firstCash, 201);
+      check('Cobro CASH CASHIER, cartera de gestor B', await http('CASHIER', 'POST', '/payments', cashBody(loanOfB)), 201);
+      check('Cobro CASH CASHIER, cartera de cobrador', await http('CASHIER', 'POST', '/payments', cashBody(loanOfCob)), 201);
+      check('Cobro CASH COLLECTOR en su caja, su cartera', await http('COLLECTOR', 'POST', '/payments', cashBody(loanOfCob, cobradorSession)), 201);
+      check('Cobro TRANSFER COLLECTOR, su cartera', await http('COLLECTOR', 'POST', '/payments', wireBody(loanOfCob)), 201);
+      check('Cobro CASH COLLECTOR en su caja, fuera de su cartera', await http('COLLECTOR', 'POST', '/payments', cashBody(loanOfA, cobradorSession)), 404);
+      check('Cobro TRANSFER COLLECTOR, fuera de su cartera', await http('COLLECTOR', 'POST', '/payments', wireBody(loanOfA)), 404);
+      check('Cobro COLLECTOR sin portfolio.assigned, fuera de cartera', await http('COLLECTOR_SIN_PERMISO', 'POST', '/payments', wireBody(loanOfA)), 404);
+      check('Cobro GESTOR A, su cartera', await http('GESTOR_A', 'POST', '/payments', wireBody(loanOfA)), 201);
+      check('Cobro GESTOR A, fuera de su cartera', await http('GESTOR_A', 'POST', '/payments', wireBody(loanOfB)), 404);
+      check('Cobro VIEWER', await http('VIEWER', 'POST', '/payments', wireBody(loanOfA)), 403);
+      check('Cobro CASH_OFFICER', await http('CASH_OFFICER', 'POST', '/payments', wireBody(loanOfA)), 403);
+      check('Cobro cajero de otra sucursal', await http('CASHIER_NORTE', 'POST', '/payments', wireBody(loanOfA)), 404);
+      check('Cobro CASH sin indicar caja', await http('CASHIER_SIN_CAJA', 'POST', '/payments', { ...cashBody(loanOfA), cashSessionId: undefined }), 422);
+      check('Cobro CASH usando la caja de otra persona', await http('CASHIER_SIN_CAJA', 'POST', '/payments', cashBody(loanOfA)), [403, 404, 409, 422]);
+      check('Cobro CASH de un cajero en la caja de otro cajero', await http('CASHIER_2', 'POST', '/payments', cashBody(loanOfA)), [403, 404, 409, 422]);
+      check('Cobro OWNER, cartera de gestor A', await http('OWNER', 'POST', '/payments', wireBody(loanOfA)), 201);
+      check('Cobro OWNER, cartera de gestor B', await http('OWNER', 'POST', '/payments', wireBody(loanOfB)), 201);
+      // D-6: el efectivo solo lo registra quien responde por la caja, también frente a OWNER.
+      check('Cobro CASH OWNER en la caja de un cajero', await http('OWNER', 'POST', '/payments', cashBody(loanOfA)), 403);
+      check('Cobro ADMIN, cartera de gestor A', await http('ADMIN', 'POST', '/payments', wireBody(loanOfA)), 201);
+      check('Cobro ADMIN, cartera de gestor B', await http('ADMIN', 'POST', '/payments', wireBody(loanOfB)), 201);
+      check('Cobro supervisor, cartera de gestor A', await http('SUPERVISOR', 'POST', '/payments', wireBody(loanOfA)), 201);
+      check('Cobro supervisor, cartera de gestor B', await http('SUPERVISOR', 'POST', '/payments', wireBody(loanOfB)), 201);
+      check('Cobro supervisor de otra sucursal', await http('SUPERVISOR_NORTE', 'POST', '/payments', wireBody(loanOfA)), 404);
+      check('Cobro CASH COLLECTOR en la caja de un cajero', await http('COLLECTOR', 'POST', '/payments', cashBody(loanOfCob)), [403, 404, 409, 422]);
+      check('Cobro CASH_OFFICER de otra sucursal', await http('OFICIAL_NORTE', 'POST', '/payments', wireBody(loanOfA)), 403);
+      // --- 2. Depósitos y retiros en ventanilla.
+      check('Depósito CASHIER sin permiso de cuentas', await http('CASHIER', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 403);
+      check('Depósito cajero con cuentas, cartera de gestor A', await http('CASHIER_CUENTAS', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 201);
+      check('Depósito cajero con cuentas, cartera de gestor B', await http('CASHIER_CUENTAS', 'POST', `/accounts/${accB}/deposits`, depositBody(ofB)), 201);
+      check('Depósito COLLECTOR con cuentas, su cartera', await http('COLLECTOR_CUENTAS', 'POST', `/accounts/${accCob}/deposits`, depositBody(ofCob)), 201);
+      check('Depósito COLLECTOR con cuentas, fuera de su cartera', await http('COLLECTOR_CUENTAS', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 404);
+      check('Depósito cajero de otra sucursal', await http('CASHIER_NORTE', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 404);
+      check('Depósito cajero sin caja', await http('CASHIER_SIN_CAJA', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), [403, 409, 422]);
+      check('Depósito con depositante que no es titular', await http('CASHIER_CUENTAS', 'POST', `/accounts/${accA}/deposits`, depositBody(ofB)), [403, 409, 422]);
+      check('Retiro cajero con cuentas, cartera de gestor A', await http('CASHIER_CUENTAS', 'POST', `/accounts/${accA}/withdrawals`, smallOut(ofA)), 201);
+      check('Retiro cajero con cuentas, cartera de gestor B', await http('CASHIER_CUENTAS', 'POST', `/accounts/${accB}/withdrawals`, smallOut(ofB)), 201);
+      check('Depósito OWNER sin caja propia', await http('OWNER', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), [201, 403, 409, 422]);
+      check('Retiro COLLECTOR con cuentas, su cartera', await http('COLLECTOR_CUENTAS', 'POST', `/accounts/${accCob}/withdrawals`, smallOut(ofCob)), 201);
+      check('Depósito VIEWER', await http('VIEWER', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 403);
+      check('Depósito CASH_OFFICER', await http('CASH_OFFICER', 'POST', `/accounts/${accA}/deposits`, depositBody(ofA)), 403);
+      check('Retiro COLLECTOR con cuentas, fuera de su cartera', await http('COLLECTOR_CUENTAS', 'POST', `/accounts/${accA}/withdrawals`, smallOut(ofA)), 404);
+      check('Retiro GESTOR A, fuera de su cartera', await http('GESTOR_A', 'POST', `/accounts/${accB}/withdrawals`, largeOut(ofB)), 404);
+      // --- 3. Transferencias y pagos desde cuenta: la cuenta de la que sale el dinero decide.
+      const transferBody = (client: string, destination: string, amount = '100.00') => ({ holderClientId: client, destinationAccountId: destination, amount, concept: 'Matriz de Caja', idempotencyKey: randomUUID() });
+      check('Transferencia GESTOR A, de su cartera a otra', await http('GESTOR_A', 'POST', `/accounts/${accA}/transfers`, transferBody(ofA, accB)), 201);
+      check('Transferencia GESTOR A, de otra cartera a la suya', await http('GESTOR_A', 'POST', `/accounts/${accB}/transfers`, transferBody(ofB, accA)), 404);
+      const authorizedPay = async (actor: string, account: string, loanId: string, amount = '50.00') => {
+        const token = (await preview(loanId, amount, 'INSTALLMENT', cajero)).intentToken as string;
+        return http(actor, 'POST', `/accounts/${account}/loan-payments`, { loanId, amount, paymentType: 'INSTALLMENT', idempotencyKey: randomUUID(), authorization: authorization(), expectedIntent: token });
+      };
+      check('Pago desde cuenta GESTOR A, su cartera', await authorizedPay('GESTOR_A', accA, loanOfA), 201);
+      check('Pago desde cuenta GESTOR A, cuenta ajena', await authorizedPay('GESTOR_A', accB, loanOfB), 404);
+      check('Pago desde cuenta GESTOR A, su cuenta con préstamo ajeno', await authorizedPay('GESTOR_A', accA, loanOfB), [404, 409, 422]);
+      // --- 4. Reversos.
+      const paidId = firstCash.json.id as string;
+      check('Anular cobro sin permiso de anular', await http('CASHIER', 'POST', `/payments/${paidId}/void`, { reason: 'Sin permiso de anular' }), 403);
+      const paidOfB = await http('SUPERVISOR', 'POST', '/payments', wireBody(loanOfB));
+      check('Anular GESTOR A un cobro fuera de su cartera', await http('GESTOR_A_ANULA', 'POST', `/payments/${paidOfB.json.id}/void`, { reason: 'Fuera de cartera' }), 404);
+      check('Anular supervisor sin limitación', await http('SUPERVISOR', 'POST', `/payments/${paidOfB.json.id}/void`, { reason: 'Anulación de la matriz de Caja' }), 200);
+      const depositDone = await http('CASHIER_CUENTAS', 'POST', `/accounts/${accB}/deposits`, depositBody(ofB));
+      const cashMovement = (await sql(f, 'SELECT cash_movement_id AS id FROM customer_account_deposits WHERE tenant_id=$1 AND id=$2', [f.tenantId, depositDone.json.id])).rows[0]?.id as string;
+      const movementReverse = { reason: 'Reverso directo de la matriz de Caja' };
+      check('Reverso de un depósito por la ruta general de Caja', await http('CASH_OFFICER', 'POST', `/cash/movements/${cashMovement}/reverse`, movementReverse), [403, 409]);
+      check('Reverso de Caja desde otra sucursal', await http('OFICIAL_NORTE', 'POST', `/cash/movements/${cashMovement}/reverse`, movementReverse), [403, 404]);
+      // --- 4b. Permisos de lectura no escriben en Caja.
+      check('Política de límite del propietario', await http('OWNER', 'POST', '/cash/limits/policies', { scopeType: 'BRANCH', branchId: f.branchId, currency: 'DOP', operationType: 'VAULT_FUND', maxSingleAmount: '10.00', changeReason: 'Política de la matriz de Caja' }), 201);
+      const exception = (subject?: string) => ({ branchId: f.branchId, currency: 'DOP', operationType: 'VAULT_FUND', limitKind: 'SINGLE', requestedAmount: '20.00', reason: 'Excepción de la matriz de Caja', idempotencyKey: randomUUID(), ...(subject ? { subjectUserId: subject } : {}) });
+      check('Excepción de límite: VIEWER, solo lectura', await http('VIEWER', 'POST', '/cash/limits/exceptions', exception()), 403);
+      check('Excepción de límite: CASHIER, para sí', await http('CASHIER', 'POST', '/cash/limits/exceptions', exception()), 201);
+      check('Excepción de límite: oficial de caja, para un cajero', await http('CASH_OFFICER', 'POST', '/cash/limits/exceptions', exception(cajero2)), 201);
+      const onBehalf = await http('CASHIER', 'POST', '/cash/limits/exceptions', exception(cajero2));
+      matrix.push(`INFO Excepción de límite: CASHIER a nombre de otra persona: ${onBehalf.status} ${onBehalf.code ?? ''}`);
+      // --- 4c. Combinación de roles: nunca relaja una limitación.
+      check('CASHIER con portfolio.assigned añadido, fuera de su cartera', await http('CASHIER_LIMITADO', 'POST', '/payments', wireBody(loanOfA)), 404);
+      // --- 5. Solicitudes pendientes cuando el cliente cambia de cartera (cliente y préstamo).
+      const outId = await http('GESTOR_A', 'POST', `/accounts/${accA}/withdrawals`, largeOut(ofA));
+      check('Solicitud de retiro GESTOR A', outId, 201);
+      const outTwo = await http('GESTOR_A', 'POST', `/accounts/${accA}/withdrawals`, { ...largeOut(ofA), amount: '2600.00' });
+      const outThree = await http('GESTOR_A', 'POST', `/accounts/${accA}/withdrawals`, { ...largeOut(ofA), amount: '2700.00' });
+      const pendingTransfer = await http('GESTOR_A', 'POST', `/accounts/${accA}/transfers`, transferBody(ofA, accB, '4100.00'));
+      check('Solicitud de transferencia GESTOR A', pendingTransfer, 201);
+      const token = (await preview(loanOfA, '1200.00', 'INSTALLMENT', cajero)).intentToken as string;
+      const pendingPay = await http('GESTOR_A', 'POST', `/accounts/${accA}/loan-payments`, { loanId: loanOfA, amount: '1200.00', paymentType: 'INSTALLMENT', idempotencyKey: randomUUID(), authorization: authorization(), expectedIntent: token });
+      check('Solicitud de pago desde cuenta GESTOR A', pendingPay, 201);
+      await assign(ofA, loanOfA, gestorB);
+      const id = outId.json.id; const version = outId.json.version;
+      check('Traslado: gestor anterior ya no ve la solicitud', await http('GESTOR_A', 'GET', `/accounts/withdrawals/${id}`), 404);
+      check('Traslado: gestor anterior no la cancela', await http('GESTOR_A', 'POST', `/accounts/withdrawals/${id}/cancel`, { version, reason: 'Sin cartera' }), 404);
+      const inbox = await http('GESTOR_B_DECIDE', 'GET', '/accounts/withdrawals/pending');
+      check('Traslado: bandeja del nuevo gestor', inbox, 200);
+      matrix.push(`${inbox.raw.includes(id) ? 'OK ' : 'XXX'} Traslado: la solicitud aparece en la bandeja del nuevo gestor`);
+      const formerInbox = await http('SUPERVISOR', 'GET', '/accounts/withdrawals/pending');
+      matrix.push(`${formerInbox.raw.includes(id) ? 'OK ' : 'XXX'} Traslado: también la ve quien no tiene limitación`);
+      check('Traslado: nuevo gestor aprueba', await http('GESTOR_B_DECIDE', 'POST', `/accounts/withdrawals/${id}/approve`, { version }), 200);
+      const racers = await Promise.all(['CASHIER_CUENTAS', 'CASHIER_2'].map((actor) => http(actor, 'POST', `/accounts/withdrawals/${id}/execute`, { version: version + 1, idempotencyKey: randomUUID(), deliveredLines: lines(f, [['1000.00', 3]]) })));
+      matrix.push(`${racers.filter((r) => r.status === 200).length === 1 ? 'OK ' : 'XXX'} Dos cajeros entregan a la vez: una entrega ${racers.map((r) => `${r.status} ${r.code ?? ''}`).join(' / ')}`);
+      check('Traslado: nuevo gestor cancela otra solicitud', await http('GESTOR_B', 'POST', `/accounts/withdrawals/${outTwo.json.id}/cancel`, { version: outTwo.json.version, reason: 'Cliente trasladado de cartera' }), 200);
+      const decisions = await Promise.all(['SUPERVISOR', 'SUPERVISOR_2'].map((actor) => http(actor, 'POST', `/accounts/withdrawals/${outThree.json.id}/reject`, { version: outThree.json.version, reason: 'Decisión simultánea' })));
+      matrix.push(`${decisions.filter((r) => r.status === 200).length === 1 ? 'OK ' : 'XXX'} Dos supervisores deciden a la vez: una decisión ${decisions.map((r) => `${r.status} ${r.code ?? ''}`).join(' / ')}`);
+      check('Traslado: nuevo gestor decide la transferencia', await http('GESTOR_B_DECIDE', 'POST', `/accounts/transfers/${pendingTransfer.json.id}/reject`, { version: pendingTransfer.json.version, reason: 'Cliente trasladado de cartera' }), 200);
+      check('Traslado: nuevo gestor decide el pago desde cuenta', await http('GESTOR_B_DECIDE', 'POST', `/accounts/loan-payments/${pendingPay.json.id}/reject`, { version: pendingPay.json.version, reason: 'Cliente trasladado de cartera' }), 200);
+      // --- 6. Traslado parcial: el cliente cambia de gestor y el préstamo no.
+      const partial = await http('GESTOR_B', 'POST', `/accounts/${accB}/loan-payments`, { loanId: loanOfB, amount: '1200.00', paymentType: 'INSTALLMENT', idempotencyKey: randomUUID(), authorization: authorization(), expectedIntent: (await preview(loanOfB, '1200.00', 'INSTALLMENT', cajero)).intentToken });
+      check('Parcial: solicitud de pago GESTOR B', partial, 201);
+      await assign(ofB, null, gestorA);
+      check('Parcial: el nuevo gestor del cliente ve la cuenta', await http('GESTOR_A', 'GET', `/accounts/${accB}`), [200, 403]);
+      check('Parcial: el gestor del préstamo sigue viendo la cuenta', await http('GESTOR_B', 'GET', `/accounts/${accB}`), 200);
+      const partialDecision = await http('GESTOR_B_DECIDE', 'POST', `/accounts/loan-payments/${partial.json.id}/approve`, { version: partial.json.version });
+      matrix.push(`INFO Parcial: quien solicitó no decide: ${partialDecision.status} ${partialDecision.code ?? ''}`);
+      check('Parcial: quien no tiene limitación decide', await http('SUPERVISOR', 'POST', `/accounts/loan-payments/${partial.json.id}/reject`, { version: partial.json.version, reason: 'Traslado parcial' }), 200);
+      await reconcileAll('Caja, cartera y sucursal');
+    } finally {
+      await new Promise<void>((resolve) => { server.close(() => resolve()); });
+      console.log(`MATRIZ_CAJA\n${matrix.join('\n')}`);
+    }
+    assert.deepEqual(matrix.filter((row) => row.startsWith('XXX')), []);
+  });
+
 });

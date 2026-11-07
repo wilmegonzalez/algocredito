@@ -95,6 +95,7 @@ export class LoanDetailPage implements OnInit {
   private readonly browserFiles = inject(BrowserFileService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly recents = inject(RecentItemsService);
+  private readonly recentLease = this.recents.capture();
   loan: LoanDetail | null = null;
   contracts: LoanContract[] = [];
   documents: LoanDocument[] = [];
@@ -205,7 +206,7 @@ export class LoanDetailPage implements OnInit {
           label: `Préstamo ${loan.loanNumber}`,
           caption: loan.clientName,
           route: `/prestamos/${loan.id}`
-        });
+        }, this.recentLease);
         this.loadRelated(loan.id);
         if (this.canTransferBranch) this.loadBranches();
       },

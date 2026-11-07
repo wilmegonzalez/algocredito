@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../core/sensitive-browser-state.service';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
@@ -8,6 +9,7 @@ describe('UndoService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [UndoService, ToastService] });
+    TestBed.inject(SensitiveBrowserStateService).activate({userId:'u1',tenantId:'t1',sessionId:'s1',expiresAt:'2099-01-01T00:00:00Z'});
     undo = TestBed.inject(UndoService);
   });
 

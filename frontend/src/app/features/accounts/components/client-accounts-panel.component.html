@@ -33,7 +33,7 @@
               @if(canManage){<button type="button" class="button secondary small" (click)="focusMemberRegistration()">Registrar o revisar socio</button>}
               @else{<p>Una persona con permiso para gestionar cuentas debe registrar o revisar la afiliación.</p>}
             }@else if(requirement.code==='ACCOUNT_COMPLIANCE_REQUIRED'){
-              <a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="{accountOpening:openingReturn}" [queryParams]="{cliente:clientId}">Ir a la revisión de cumplimiento</a>
+              <a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)" [queryParams]="{cliente:clientId}">Ir a la revisión de cumplimiento</a>
               <p>Consulta el bloque Cumplimiento de este expediente. La preparación y la revisión requieren sus respectivos permisos y personas distintas.</p>
             }@else if(requirement.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED'){
               @if(canUploadIdentityDocuments){<p>Actualiza el documento en la pestaña Documentos de este expediente y vuelve a comprobar.</p>}
@@ -94,7 +94,7 @@
       <div><h2 id="client-compliance-title">Cumplimiento</h2>@if(compliance.clientName){<p><strong>Cliente: {{compliance.clientName}}</strong></p>}<p>Prepara la evaluación con la información del expediente. Otra persona autorizada debe revisarla.</p></div>
       <app-status-badge [label]="complianceLabels[compliance.state]" [tone]="compliance.state === 'CURRENT' ? 'POSITIVE' : compliance.state === 'MISSING' ? 'NEUTRAL' : 'WARNING'" data-testid="compliance-state" />
     </div>
-    <div class="action-row compliance-actions"><a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="{accountOpening:openingReturn}">Bandeja de revisión de cumplimiento</a></div>
+    <div class="action-row compliance-actions"><a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)">Bandeja de revisión de cumplimiento</a></div>
     @if (compliance.current; as current) {
       <div class="surface-body record-fields">
         <div><small>Versión</small><strong>{{ current.version }}</strong></div>
@@ -125,7 +125,7 @@
       @if(compliance.history.length>1){<details class="compliance-history"><summary>Historial de evaluaciones y decisiones</summary><ul class="row-list">@for(item of compliance.history;track item.id){<li><strong>Versión {{item.version}}</strong><span>{{item.preparedByName}} · {{item.preparedAt | date:'medium'}}</span><span>{{item.decision==='APPROVED'?'Aprobada':item.decision==='RETURNED'?'Devuelta':'Pendiente'}} {{item.reviewedByName||''}}</span><p>{{item.notes}}</p><p>{{item.reviewReason}}</p></li>}</ul></details>}
     } @else { <p class="empty">El cliente no tiene perfil de cumplimiento. Esto no lo convierte en socio ni impide registrarlo exclusivamente para préstamos.</p> }
     <div class="action-row compliance-actions">
-      <a class="button secondary small" [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}" [state]="{accountOpening:openingReturn,complianceReturn:clientId}">Consultar documentos del cliente</a>
+      <a class="button secondary small" [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}" [state]="openingNavigation.encode(openingReturn,clientId)">Consultar documentos del cliente</a>
       @if (canReviewCompliance && compliance.canReviewLatest) {
         <button type="button" class="button primary small" [disabled]="busy" (click)="review('APPROVED')" data-testid="compliance-approve">Aprobar perfil</button>
         <button type="button" class="button danger ghost small" [disabled]="busy" (click)="review('RETURNED')">Devolver</button>

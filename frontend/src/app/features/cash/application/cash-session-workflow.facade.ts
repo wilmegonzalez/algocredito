@@ -82,8 +82,19 @@ export class CashSessionWorkflowFacade {
   get canAddMovementDetail(): boolean {
     return this.session.canWriteModule('cash') && canAddCashMovement(
       this.detail,
-      this.session.hasPermission('cash.movements.create')
+      this.session.hasPermission('cash.movements.create'),
+      this.isResponsibleDetail,
+      this.session.hasPermission('cash.reconciliation.approve-exception')
     );
+  }
+
+  private get isResponsibleDetail(): boolean {
+    return this.detail?.session.responsibleUserId === this.session.session()?.user.id;
+  }
+
+  /** En la caja de otra persona solo cabe corregir con un ajuste formal. */
+  get movementCorrectionOnly(): boolean {
+    return !this.isResponsibleDetail;
   }
 
   get canReverseMovement(): boolean {
@@ -315,6 +326,7 @@ export class CashSessionWorkflowFacade {
       this.movementDraft.movementType = 'WITHDRAWAL';
       this.movementDraft.direction = 'OUTFLOW';
     }
+    if (this.movementCorrectionOnly) this.movementDraft.movementType = 'FORMAL_ADJUSTMENT';
     const currency = this.detail?.session.currency;
     if (currency) {
       const cached = this.denominationsByCurrency[currency];

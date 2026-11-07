@@ -23,7 +23,7 @@ accountingCloseRouter.post('/accounting/adoptions/:id/approve', allowPermission(
 accountingCloseRouter.post('/accounting/adoptions/:id/replay', allowPermission('accounting.adoption.approve'), controller.postAdoptionReplay);
 accountingCloseRouter.post('/accounting/adoptions/:id/cancel', allowPermission('accounting.adoption.prepare'), controller.postAdoptionCancel);
 
-accountingCloseRouter.post('/accounting/reconciliation-dashboard/runs', view, controller.postReconciliationRun);
+accountingCloseRouter.post('/accounting/reconciliation-dashboard/runs', allowPermission('accounting.period.manage'), controller.postReconciliationRun);
 accountingCloseRouter.get('/accounting/reconciliation-dashboard/latest', view, controller.getReconciliationLatest);
 accountingCloseRouter.get('/accounting/health', view, controller.getHealth);
 

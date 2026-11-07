@@ -283,7 +283,7 @@ test('PostgreSQL: huecos del contrato de Caja cerrados por ejecución', {
 
   await t.test('2. una jornada enviada no admite movimientos y el cobro tardío depende de la política', async () => {
     // Desembolso en efectivo desde la jornada abierta (lo usa la prueba 3).
-    const disbursed = await invoke(postLoanDisbursement, handlerRequest(h, h.ownerId, {
+    const disbursed = await invoke(postLoanDisbursement, handlerRequest(h, h.cashierId, {
       expectedLoanId: loanForDisbursement, reason: 'Desembolso en efectivo de prueba',
       method: 'CASH', cashSessionId: sessionId, denominationLines: [note(h, '2000.00', 5)]
     }, { id: loanForDisbursement }, randomUUID()));

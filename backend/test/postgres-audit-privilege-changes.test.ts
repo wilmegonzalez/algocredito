@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { purgeTenant } from './helpers/purge-tenant.js';
+import { purgeAsOwner } from './helpers/owner-cleanup.js';
 
 /*
  * Trazabilidad de cambios de privilegios (auditoría 1.3.16).
@@ -79,13 +79,9 @@ test('PostgreSQL: auditoría de cambios de roles y permisos', { skip: !enabled }
   }
 
   t.after(async () => {
-    const cleanup = await pool.connect();
     try {
-      await purgeTenant(cleanup, tenantId);
-      await purgeTenant(cleanup, otherTenantId);
-      await cleanup.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [[ownerId, memberUserId]]);
+      await purgeAsOwner(pool, [tenantId, otherTenantId], [ownerId, memberUserId]);
     } finally {
-      cleanup.release();
       await pool.end();
     }
   });

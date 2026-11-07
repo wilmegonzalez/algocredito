@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
+import { assertClientInScope } from '../customers/client-scope.js';
 import { accountCapacity } from './account-capacity.service.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { authOf, assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
 import { dateInTimeZone } from '../../shared/date-time.js';
 import { audit } from '../../shared/utils.js';
 import { withCommercialNumber } from '../numbering/numbering.engine.js';
@@ -351,6 +353,10 @@ export async function listAccounts(req: Request) {
     if (filters.status) add('a.status=?', filters.status);
     if (filters.productId) add('a.product_id=?', filters.productId);
     if (filters.clientId) add('holder.client_id=?', filters.clientId);
+    if (assignedPortfolioOnly(req)) {
+      values.push(auth.userId);
+      where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`));
+    }
     if (filters.search) {
       values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
       where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length}
@@ -393,6 +399,7 @@ export async function accountDetail(req: Request) {
 export async function clientAccounts(req: Request) {
   const auth = authOf(req);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, String(req.params.clientId), { hideArchived: true });
     const owner = await client.query('SELECT id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
     if (!owner.rowCount) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     const rows = await client.query(`SELECT ${accountColumns} ${accountJoins}
@@ -515,6 +522,7 @@ export async function openingContext(req: Request) {
   const auth = authOf(req);
   const { clientId } = accountRequestSchema.pick({ clientId: true }).parse(req.query);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, clientId);
     await assertCommercialAccess(client, auth.tenantId);
     const holder = await client.query<{ branchName: string; clientName: string }>(`SELECT b.name AS "branchName", concat_ws(' ',c.first_name,c.last_name) AS "clientName" FROM clients c
       JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=c.servicing_branch_id
@@ -564,6 +572,7 @@ export async function requestAccount(req: Request) {
   const auth = authOf(req), data = accountRequestSchema.parse(req.body);
   const fingerprint = requestFingerprint({ productId: data.productId, clientId: data.clientId, reason: data.reason, actorId: auth.userId });
   const outcome = await repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, data.clientId);
     await assertCommercialAccess(client, auth.tenantId);
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))',
       [`customer-account-request:${auth.tenantId}:${data.idempotencyKey}`]);
@@ -767,6 +776,7 @@ const affiliationColumns = `id, client_id AS "clientId", affiliation_type AS "af
 export async function clientAffiliations(req: Request) {
   const auth = authOf(req);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, String(req.params.clientId), { hideArchived: true });
     const owner = await client.query('SELECT id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, String(req.params.clientId)]);
     if (!owner.rowCount) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     const rows = await client.query(`SELECT ${affiliationColumns} FROM party_affiliations
@@ -780,6 +790,7 @@ export async function createAffiliation(req: Request) {
   const clientId = String(req.params.clientId);
   const fingerprint = createHash('sha256').update(JSON.stringify([clientId, data.startedOn, data.memberReference, auth.userId])).digest('hex');
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, clientId);
     await assertCommercialAccess(client, auth.tenantId);
     // One registration at a time per customer, including retries after a lost response.
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,185))', [`member:${auth.tenantId}:${clientId}`]);
@@ -817,6 +828,7 @@ export async function createAffiliation(req: Request) {
 export async function endAffiliation(req: Request) {
   const auth = authOf(req), data = affiliationEndSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, String(req.params.clientId));
     await assertCommercialAccess(client, auth.tenantId);
     const updated = await client.query(`UPDATE party_affiliations SET status='ENDED', ended_on=$4, ended_reason=$5,
         ended_by=$6, ended_at=now()

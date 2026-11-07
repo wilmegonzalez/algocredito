@@ -866,7 +866,6 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
           const salida = await disburseCash(client, {
             tenantId: auth.tenantId,
             actorId: auth.userId,
-            actorIsOwner: auth.role === 'OWNER',
             loanId,
             disbursementId: inserted.rows[0].id,
             branchId: loan.branchId,

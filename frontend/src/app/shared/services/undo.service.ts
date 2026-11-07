@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService, type SensitiveLease } from '../../core/sensitive-browser-state.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
@@ -28,7 +29,9 @@ export interface UndoOffer {
  */
 @Injectable({ providedIn: 'root' })
 export class UndoService {
+  private readonly privacy = inject(SensitiveBrowserStateService);
   private readonly toasts = inject(ToastService);
+  constructor() { this.privacy.onClear(() => this.dismiss()); }
   private nextId = 1;
   private readonly state = signal<UndoOffer | null>(null);
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -50,7 +53,8 @@ export class UndoService {
     subject: string;
     reverse: () => Observable<unknown>;
     onUndone?: () => void;
-  }): void {
+  }, lease: SensitiveLease | null = this.privacy.capture()): void {
+    if (!this.privacy.matches(lease)) return;
     if (!isUndoable(input.operation)) {
       throw new Error(
         `La operación ${input.operation} no admite deshacer desde un aviso.`

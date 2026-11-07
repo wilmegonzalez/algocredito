@@ -284,7 +284,8 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     return loanId;
   }
   async function disburse(fixture: CashFixture, loanId: string, extra: Record<string, unknown> = {}) {
-    const result = await invoke(postLoanDisbursement, handlerRequest(fixture, fixture.ownerId, {
+    // El efectivo lo entrega quien responde por la caja (D-6).
+    const result = await invoke(postLoanDisbursement, handlerRequest(fixture, extra.method === 'CASH' ? fixture.cashierId : fixture.ownerId, {
       expectedLoanId: loanId, reason: 'Desembolso de prueba', method: 'TRANSFER', ...extra
     }, { id: loanId }, randomUUID()));
     assert.equal(result.status, 201, JSON.stringify(result.body));

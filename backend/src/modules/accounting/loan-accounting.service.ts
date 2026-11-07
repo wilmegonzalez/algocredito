@@ -5,6 +5,7 @@ import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import { authOf, uuid } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
+import { branchContextOf } from '../branches/branch-access.service.js';
 import { operationalDate as tenantOperationalDate } from '../cash/cash.repository.js';
 import {
   annotateLateFees,
@@ -1077,8 +1078,16 @@ export async function portfolioReconciliationSummary(client: PoolClient, tenantI
   return { result, components };
 }
 
+/** La conciliación entra a toda la cartera: un usuario limitado a una sucursal no la consulta. */
+function requireCompanyScope(req: Request) {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Esta consulta contable es de toda la empresa: requiere acceso a todas las sucursales.');
+  }
+}
+
 export async function portfolioReconciliation(req: Request) {
   const auth = authOf(req);
+  requireCompanyScope(req);
   const data = portfolioReconciliationSchema.parse(req.query);
   return runWithBranchContext(
     { mode: 'ALL', branchId: null, canViewAll: true, allowedBranchIds: [], branches: [] },
@@ -1106,6 +1115,7 @@ export async function portfolioReconciliation(req: Request) {
 
 export async function portfolioReconciliationLoans(req: Request) {
   const auth = authOf(req);
+  requireCompanyScope(req);
   const data = portfolioReconciliationLoansSchema.parse(req.query);
   return runWithBranchContext(
     { mode: 'ALL', branchId: null, canViewAll: true, allowedBranchIds: [], branches: [] },
@@ -1140,6 +1150,7 @@ export async function portfolioReconciliationLoans(req: Request) {
 /** Todo lo de un préstamo: objetivo, reconocido y mayor por concepto, con sus asientos. */
 export async function portfolioReconciliationLoan(req: Request) {
   const auth = authOf(req);
+  requireCompanyScope(req);
   const loanId = uuid.parse(req.params.loanId);
   return runWithBranchContext(
     { mode: 'ALL', branchId: null, canViewAll: true, allowedBranchIds: [], branches: [] },

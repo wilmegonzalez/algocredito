@@ -1,5 +1,6 @@
 import { createTextPdf } from '../../shared/simple-pdf.js';
 import { createModernPdf } from '../../shared/modern-pdf.js';
+import { createContractLayoutPdf } from './contract-pdf-layout.js';
 import type { ScheduleItem } from '../loans/amortization.service.js';
 
 export interface ContractSnapshot {
@@ -18,6 +19,21 @@ export interface ContractSnapshot {
   schedule: ScheduleItem[];
 }
 
+const FREQUENCY_LABELS = new Map<string, string>([
+  ['WEEKLY', 'SEMANAL'],
+  ['BIWEEKLY', 'QUINCENAL'],
+  ['MONTHLY', 'MENSUAL']
+]);
+
+/**
+ * Texto de `{{frequency}}` en el contrato. Solo se usa al emitir: `renderedText`
+ * queda guardado en el snapshot, así que los contratos ya emitidos no cambian, y
+ * `loan.frequency` conserva el valor interno.
+ */
+export function contractFrequencyLabel(frequency: string): string {
+  return FREQUENCY_LABELS.get(frequency) ?? frequency;
+}
+
 export function createLoanContractPdf(snapshot: ContractSnapshot): Buffer {
   // Los snapshots anteriores al rebranding fueron emitidos como AlgoCredito.
   // Conservar ese valor mantiene el PDF y su hash histórico verificables.
@@ -28,6 +44,17 @@ export function createLoanContractPdf(snapshot: ContractSnapshot): Buffer {
     + `total ${installment.totalAmount}; saldo ${installment.balanceAfter}.`
   );
   const title = `${applicationName.toUpperCase()} - CONTRATO ${snapshot.contractNumber}`;
+  if (snapshot.pdfLayoutVersion === 3) {
+    return createContractLayoutPdf({
+      title,
+      brand: String(snapshot.company['name'] ?? 'AlgoCrédito'),
+      contractVersion: snapshot.contractVersion,
+      generatedAt: snapshot.generatedAt,
+      operationalDate: snapshot.operationalDate,
+      renderedText: snapshot.renderedText,
+      schedule: snapshot.schedule
+    });
+  }
   const lines = [
     `Version de contrato: ${snapshot.contractVersion}`,
     `Generado: ${snapshot.generatedAt}`,
@@ -38,8 +65,8 @@ export function createLoanContractPdf(snapshot: ContractSnapshot): Buffer {
     'CALENDARIO PLANIFICADO',
     ...scheduleLines
   ];
-  // Los snapshots previos no traen versión y siguen reconstruyéndose con el
-  // renderizador original para que su PDF conserve la huella histórica.
+  // Las versiones anteriores siguen reconstruyéndose con su renderizador
+  // original: cambiarlo invalidaría la huella de los contratos ya emitidos.
   return snapshot.pdfLayoutVersion === 2
     ? createModernPdf(title, lines, String(snapshot.company['name'] ?? 'AlgoCrédito'))
     : createTextPdf(title, lines);

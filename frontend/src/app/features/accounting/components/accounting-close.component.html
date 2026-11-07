@@ -6,6 +6,9 @@
         registros. Todo lo decide la base: esta pantalla muestra, pide motivos y respeta la doble firma.</p>
     </div>
   </div>
+  @if (!hasCompanyScope) {
+    <p class="empty-note">Esta sección es de toda la empresa y requiere acceso a todas las sucursales. Tu acceso está limitado a algunas sucursales.</p>
+  } @else {
   <div class="acct-filters">
     <div class="segmented" role="tablist" aria-label="Sección de cierre y control">
       <button type="button" role="tab" [class.active]="section()==='CONTROL'" [attr.aria-selected]="section()==='CONTROL'" (click)="setSection('CONTROL')">Salud y conciliación</button>
@@ -38,7 +41,9 @@
           <small class="cell-subtle">al {{ board.asOf }}{{ board.runAt ? ' · ejecutado ' + (board.runAt | date:'short') : '' }}</small>
         }
       </h3>
-      <button type="button" class="button secondary" (click)="runReconciliation()" [disabled]="busy()">Ejecutar conciliación</button>
+      @if (canRunReconciliation) {
+        <button type="button" class="button secondary" (click)="runReconciliation()" [disabled]="busy()">Ejecutar conciliación</button>
+      }
     </div>
     @if (dashboard(); as board) {
       <div class="table-wrap">
@@ -339,5 +344,6 @@
         </table>
       </div>
     }
+  }
   }
 </section>

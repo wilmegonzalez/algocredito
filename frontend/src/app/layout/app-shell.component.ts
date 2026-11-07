@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../core/sensitive-browser-state.service';
 import { OnboardingBannerComponent } from '../features/onboarding/components/onboarding-banner.component';
 import { OperationalContextService } from '../core/operational-context.service';
 import { RecentItemsService } from '../shared/services/recent-items.service';
@@ -66,6 +67,7 @@ import { apiErrorMessage } from '../shared/utils/ui-error';
 export class AppShellComponent implements OnInit {
   /** El nombre visible sale del servidor: ver BrandService. */
   readonly appName = inject(BrandService).appName;
+  readonly sensitiveState = inject(SensitiveBrowserStateService);
   readonly session = inject(SessionService);
   readonly tasksBadge = inject(TasksBadgeService);
   readonly operational = inject(OperationalContextService);

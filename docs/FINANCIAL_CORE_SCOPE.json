@@ -18,10 +18,10 @@
   "counts": {
     "FINANCIAL_CORE_DOCS": 53,
     "FINANCIAL_CORE_PROTECTED": 594,
-    "FINANCIAL_CORE_TEST_PROTECTED": 183,
+    "FINANCIAL_CORE_TEST_PROTECTED": 184,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
-    "SHARED_DEPENDENCY_REVIEW": 64
+    "SHARED_DEPENDENCY_REVIEW": 67
   },
   "discovery": {
     "backendDomainDirectories": [
@@ -693,6 +693,14 @@
       "reasons": [
         "Dominio financiero existente; evidencia P0-1/P0-2/P0-3/P0-4.1.",
         "Referencia explícita en backend/docs/ACCOUNTING_CORE_P0_3_AUDIT.md"
+      ]
+    },
+    {
+      "path": "backend/src/modules/accounting/closing-privacy.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "accounting",
+      "reasons": [
+        "C-12: recorta lo que se entrega a un usuario limitado; no toca cálculos, asientos ni datos guardados."
       ]
     },
     {
@@ -2565,6 +2573,14 @@
       ]
     },
     {
+      "path": "backend/test/helpers/owner-cleanup.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "accounting",
+      "reasons": [
+        "Limpieza como dueño de las suites que prueban con el rol real; no cambia RLS ni privilegios."
+      ]
+    },
+    {
       "path": "backend/test/helpers/purge-tenant.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-fixtures",
@@ -2829,6 +2845,14 @@
       ]
     },
     {
+      "path": "backend/test/postgres-accounting-closing-privacy.test.ts",
+      "classification": "SHARED_DEPENDENCY_REVIEW",
+      "domain": "accounting",
+      "reasons": [
+        "C-12: barrido de actor y motivo de cierres en las rutas de lectura."
+      ]
+    },
+    {
       "path": "backend/test/postgres-accounting-core.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-regression",
@@ -2962,6 +2986,14 @@
         "Archivo incluido por el runner focalizado certificado P0-1/P0-2/P0-3/P0-4.",
         "Referencia explícita en backend/docs/FINANCIAL_CORE_P0_4_AUDIT.md",
         "Suite existente del dominio financiero y evidencia P0; no relajar assertions ni introducir skips."
+      ]
+    },
+    {
+      "path": "backend/test/postgres-cash-foreign-drawer.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "financial-regression",
+      "reasons": [
+        "Regresión de D-6: el efectivo solo lo registra quien responde por la caja; autorización expresa del propietario, 2026-11-06."
       ]
     },
     {
@@ -7777,6 +7809,19 @@
       "state": "RECERTIFIED / FINANCIAL CORE PROTECTED; no production certification",
       "protectedChanges": "Validator compatibility only. No economic formulas, amounts, rates, fees, amortization, financial contracts, SQL/migrations or persistent data changes.",
       "validation": "159629 differential cases PASS; identical PostgreSQL product PATCH assertions under3.25.76 and4.6.7 PASS. PostgreSQL1403 PASS/0 FAIL/1 SKIP (Admin19/19 separately); P0/Financial E2E included; backend1128 PASS; frontend1534 PASS; audit0."
+    },
+    {
+      "recordedOn": "2026-11-06",
+      "id": "D-6",
+      "scope": "Physical cash enters and leaves a drawer only through its responsible person: collection, movement, return and disbursement. Corrections keep their own permissions. No amounts, allocations, entries, schema or history change.",
+      "authorization": "Owner decision in chat, 2026-11-06.",
+      "contract": "docs/CASH_PORTFOLIO_BRANCH_AUDIT.md#corrección-d-6",
+      "postgresFull": {
+        "pass": 1530,
+        "fail": 0,
+        "skip": 0
+      },
+      "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
     }
   ],
   "operatorIdentityAuthorization": {

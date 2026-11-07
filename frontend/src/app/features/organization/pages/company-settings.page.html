@@ -47,7 +47,7 @@
 
   @if (error) { <div class="form-error company-save-error" role="alert">{{ error }}</div> }
 
-  <main class="company-workspace" role="tabpanel" [id]="'company-panel-' + activeSection" [attr.aria-labelledby]="'company-tab-' + activeSection">
+  <section class="company-workspace" role="tabpanel" [id]="'company-panel-' + activeSection" [attr.aria-labelledby]="'company-tab-' + activeSection">
     <form #settingsForm="ngForm" appUnsavedChanges (ngSubmit)="save()">
       <section class="company-workspace-panel" [hidden]="activeSection !== 'company'">
   <app-financial-operator-summary [value]="settings.financialOperator" [showManagement]="canReviewOperator" />
@@ -276,5 +276,5 @@
         @if (mfaPolicyError) { <div class="form-error" role="alert">{{ mfaPolicyError }}</div> }
       </div>
     </section>
-  </main>
+  </section>
 }

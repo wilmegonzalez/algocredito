@@ -10,6 +10,12 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
+## Recertificación local de custodia de caja (D-6) —2026-11-06
+
+Autorización expresa del propietario: el efectivo entra y sale de una caja solo por quien responde por ella, también frente a `OWNER` y revisores. Cambia quién puede operar, no importes,
+reparto, asientos, schema ni historia. Las correcciones siguen con su permiso. RED/GREEN 8/8. PostgreSQL completo 1530 PASS/0 FAIL/0 SKIP, P0-1…P0-4 y Financial E2E incluidos. Cuatro suites protegidas
+cambian de actor al responsable, con las mismas aserciones. FINANCIAL CORE READY/PROTECTED en este alcance local; no certifica producción. [Detalle](CASH_PORTFOLIO_BRANCH_AUDIT.md#corrección-d-6).
+
 ## Excepción autorizada de Superadmin ahorro —2026-11-01
 
 Petición expresa del propietario para completar por sí mismo el flujo de ahorro.

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AccountingCloseComponent } from './accounting-close.component';
@@ -7,6 +8,7 @@ import { AccountingOverviewFacade } from '../application/accounting-overview.fac
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
 
 const accounts = [
   { id: 'a3400', code: '3400', name: 'Resultado del ejercicio', accountType: 'EQUITY', isActive: true, allowsPosting: true, controlledBy: null },
@@ -17,8 +19,8 @@ const accounts = [
 ];
 
 describe('Contabilidad → Cierre y control (144)', () => {
-  function setup(options: { permissions?: boolean; userId?: string } = {}) {
-    const calls: Record<string, unknown[]> = { close: [], approve: [], prepare: [], run: [] };
+  function setup(options: { permissions?: boolean; userId?: string; canViewAll?: boolean; scope?: ReturnType<typeof signal<{ canViewAll: boolean } | null>> } = {}) {
+    const calls: Record<string, unknown[]> = { close: [], approve: [], prepare: [], run: [], read: [] };
     const api = {
       health: () => of({ status: 'WARNING', checkedAt: '', lastPostingAt: null, checks: [
         { key: 'SCHEMA', status: 'OK', detail: 'Esquema 144; esperado 144' },
@@ -55,13 +57,58 @@ describe('Contabilidad → Cierre y control (144)', () => {
         { provide: SessionService, useValue: { session: () => ({ role: 'CUSTOM', user: { id: options.userId ?? 'u-checker' } }),
           hasRolePermission: () => options.permissions ?? true, canWriteModule: () => true, moduleWriteMessage: () => '' } },
         { provide: ToastService, useValue: { success: () => undefined } },
-        { provide: ConfirmationService, useValue: { askReason: async () => 'Cierre aprobado por la gerencia' } }
+        { provide: ConfirmationService, useValue: { askReason: async () => 'Cierre aprobado por la gerencia' } },
+        { provide: BranchSelectionService, useValue: { context: options.scope ?? (() => ({ canViewAll: options.canViewAll ?? true })) } }
       ]
     });
+    const health = spyOn(api, 'health').and.callThrough();
+    const latest = spyOn(api, 'latestReconciliation').and.callThrough();
     const fixture = TestBed.createComponent(AccountingCloseComponent);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, calls };
+    return { fixture, component: fixture.componentInstance, calls, health, latest };
   }
+
+  it('C-11: con acceso limitado explica el alcance y no pide datos de toda la empresa', () => {
+    const { fixture, health, latest } = setup({ canViewAll: false });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(health).not.toHaveBeenCalled();
+    expect(latest).not.toHaveBeenCalled();
+    expect(element.querySelector('.form-error')).toBeNull();
+    expect(element.querySelector('[role="tablist"]')).toBeNull();
+    expect(element.textContent).toContain('toda la empresa');
+    expect(element.querySelector('h3')).toBeNull();
+  });
+
+  it('C-11: no pide nada hasta conocer el alcance, y entonces carga una sola vez', () => {
+    const scope = signal<{ canViewAll: boolean } | null>(null);
+    const { fixture, health, latest } = setup({ scope });
+    expect(health).not.toHaveBeenCalled();
+    expect(latest).not.toHaveBeenCalled();
+    scope.set({ canViewAll: true });
+    fixture.detectChanges();
+    expect(health).toHaveBeenCalledTimes(1);
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Esquema 144; esperado 144');
+    scope.set({ canViewAll: true });
+    fixture.detectChanges();
+    expect(health).toHaveBeenCalledTimes(1);
+  });
+
+  it('C-11: si el alcance llega limitado después de abrir, no pide nada y lo explica', () => {
+    const scope = signal<{ canViewAll: boolean } | null>(null);
+    const { fixture, health } = setup({ scope });
+    scope.set({ canViewAll: false });
+    fixture.detectChanges();
+    expect(health).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('toda la empresa');
+  });
+
+  it('C-11: con acceso a todas las sucursales conserva la salud y el tablero', () => {
+    const { fixture, health, latest } = setup({ canViewAll: true });
+    expect(health).toHaveBeenCalled();
+    expect(latest).toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Esquema 144; esperado 144');
+  });
 
   it('muestra la salud contable y ejecuta la conciliación bajo pedido', () => {
     const { fixture, component, calls } = setup();

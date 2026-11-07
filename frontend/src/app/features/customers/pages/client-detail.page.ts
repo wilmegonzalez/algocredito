@@ -1,5 +1,5 @@
+import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { ClientEmailPreferenceComponent } from '../../communications/components/client-email-preference.component';
-import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
@@ -103,6 +103,8 @@ import { ClientAccountsPanelComponent } from '../../accounts/components/client-a
   styleUrl: './client-detail.page.scss'
 })
 export class ClientDetailPage implements OnInit {
+  readonly openingNavigation=inject(OpeningNavigationService);
+
   readonly reasonMin = REASON_MIN_LENGTH;
   private readonly customersApi = inject(CustomersApiService);
   private readonly geolocationApi = inject(GeolocationApiService);
@@ -114,6 +116,7 @@ export class ClientDetailPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly browserFiles = inject(BrowserFileService);
   private readonly recents = inject(RecentItemsService);
+  private readonly recentLease = this.recents.capture();
   private readonly initialLocationState = createClientLocationState();
   readonly icons = { ArrowLeft, Download, Eye, FileCheck, Landmark, Upload };
   client: Client | null = null;
@@ -140,8 +143,8 @@ export class ClientDetailPage implements OnInit {
   transferReason = '';
   transferringBranch = false;
 
-  readonly complianceReturn=typeof globalThis.history?.state?.complianceReturn==='string' && /^[0-9a-f-]{36}$/i.test(globalThis.history.state.complianceReturn)?globalThis.history.state.complianceReturn:null;
-  readonly openingReturn=accountOpeningNavigation(globalThis.history?.state?.accountOpening);
+  readonly complianceReturn=this.openingNavigation.read()?.complianceReturn ?? null;
+  readonly openingReturn=this.openingNavigation.read()?.opening ?? null;
   get canReturnToOpening(){return this.openingReturn?.clientId===this.clientId;}
   ngOnInit(): void {
     const section=this.route.snapshot.queryParamMap?.get('seccion');
@@ -179,7 +182,7 @@ export class ClientDetailPage implements OnInit {
       label: `${client.firstName} ${client.lastName}`.trim(),
       caption: clientDocumentLabel(client),
       route: `/clientes/${client.id}`
-    });
+    }, this.recentLease);
   }
 
   get favoriteLabel(): string {

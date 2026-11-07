@@ -8,7 +8,7 @@ import type { VisitableKind } from '../services/recent-items.logic';
  * Estrella para fijar un expediente entre los favoritos.
  *
  * No toca el servidor: los favoritos son una preferencia de quien usa la
- * aplicación, guardada en su navegador y separada por empresa y usuario.
+ * aplicación, conservada en memoria durante la sesión y separada por empresa y usuario.
  */
 @Component({
   selector: 'app-favorite-toggle',

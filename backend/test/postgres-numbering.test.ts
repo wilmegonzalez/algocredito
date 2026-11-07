@@ -190,7 +190,7 @@ test('PostgreSQL: numeraciones comerciales por empresa', { skip: process.env.RUN
       await sql.query(`INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,policy_version_id,policy_snapshot)
         VALUES($1,$2,'Synthetic','Numbering','8090000000',$3,$4,'{}')`,[customer,a.tenant,a.user,policy]);
       await sql.query(`INSERT INTO loan_contract_templates(tenant_id,name,version,template_body,created_by)
-        VALUES($1,'Synthetic',1,'Contrato {{contractNumber}} para {{loanNumber}}',$2)`,[a.tenant,a.user]);
+        VALUES($1,'Synthetic',1,'Contrato {{contractNumber}} para {{loanNumber}} con frecuencia {{frequency}}',$2)`,[a.tenant,a.user]);
     });
     async function loan() {
       const id=randomUUID();
@@ -224,6 +224,8 @@ test('PostgreSQL: numeraciones comerciales por empresa', { skip: process.env.RUN
     const row=await withTenant(a.tenant,sql=>sql.query('SELECT terms_snapshot,pdf_sha256 FROM loan_contracts WHERE tenant_id=$1 AND id=$2',[a.tenant,second.id]));
     assert.equal(row.rows[0].terms_snapshot.contractNumber,second.contractNumber);
     assert.ok(row.rows[0].terms_snapshot.renderedText.includes(second.contractNumber));
+    assert.ok(row.rows[0].terms_snapshot.renderedText.endsWith('con frecuencia MENSUAL'));
+    assert.equal(row.rows[0].terms_snapshot.loan.frequency,'MONTHLY');
     assert.equal(createHash('sha256').update(createLoanContractPdf(row.rows[0].terms_snapshot)).digest('hex'),row.rows[0].pdf_sha256);
     assert.deepEqual(row.rows[0].terms_snapshot.loan,before.rows[0].terms_snapshot.loan);
     assert.deepEqual(row.rows[0].terms_snapshot.schedule,before.rows[0].terms_snapshot.schedule);

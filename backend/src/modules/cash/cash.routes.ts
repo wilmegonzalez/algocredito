@@ -74,7 +74,9 @@ cashRouter.post(
 );
 cashRouter.get('/cash/limits/effective', allowPermission('cash.view'), controller.getLimitsEffective);
 cashRouter.get('/cash/limits/exceptions', allowPermission('cash.view'), controller.getLimitExceptions);
-cashRouter.post('/cash/limits/exceptions', allowPermission('cash.view'), controller.postLimitException);
+// Pedir una excepción es de quien opera efectivo: consultar Caja no basta.
+cashRouter.post('/cash/limits/exceptions', allowAnyPermission('cash.sessions.operate', 'cash.movements.create', 'cash.sessions.fund',
+  'cash.vault.manage', 'cash.custody.open', 'cash.transfers.request', 'payments.create'), controller.postLimitException);
 cashRouter.post(
   '/cash/limits/exceptions/:requestId/decision',
   allowPermission('cash.limits.approve-exception'),

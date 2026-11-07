@@ -933,7 +933,7 @@ export const getTeamMemberAccessMatrix: RequestHandler = async (req, res, next) 
                 m.mfa_enrollment_pending AS "mfaEnrollmentPending",
                 m.bypass_schedule_restrictions AS "bypassScheduleRestrictions",
                 u.name, u.username, u.email,
-                u.requires_password_change AS "requiresPasswordChange"
+                u.must_change_password AS "requiresPasswordChange"
          FROM memberships m
          JOIN users u ON u.id = m.user_id
          LEFT JOIN LATERAL (

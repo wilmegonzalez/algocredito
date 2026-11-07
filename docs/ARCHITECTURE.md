@@ -1,5 +1,17 @@
 # Arquitectura — índice operativo
 
+## Datos sensibles del navegador (R-03) —2026-11-06
+
+`SensitiveBrowserStateService` centraliza datos de trabajo en memoria de la pestaña,
+con alcance usuario/empresa/sesión del servidor y generación para descartar escrituras
+anteriores. `SessionService` notifica los límites de identidad; el contrato del servidor no cambia.
+Logout confirmado, expiración o cambio efectivo de alcance invalidan el almacén y el
+contenido enrutado. El marcador en disco no contiene identidad ni datos; el alcance de una identidad
+nueva viaja solo por BroadcastChannel. IndexedDB es la fuente del nonce entre pestañas: `DpopService`
+ordena sus escrituras y la renovación relee la clave dentro del cerrojo `app_refresh_rotation`.
+[Inventario, recuperación y límites](../frontend/docs/BROWSER_DATA_PRIVACY.md).
+
+
 ## Socios y bandeja KYC —2026-11-02
 
 `MEMBERS` amplía el registro cerrado de numeración canónica, sin compartir ordinales
@@ -1138,3 +1150,13 @@ La vista de habilitación puede devolver `OPERATOR_IDENTITY_INCOMPLETE` cuando l
 operadora DIRECT/COMPANY histórica carece de identificación. Es un bloqueo real
 no editable desde el asistente. No significa cambiar al titular de facturación ni
 crear obligatoriamente otra empresa. Ver el [contrato de operadora](../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
+
+### Extensión de controles compartidos —2026-11-05
+
+La base visual pública añade `shared/styles/_controls.scss`, emitida una vez desde
+styles.scss después de experience. Tokens y selectores de baja especificidad cubren
+controles fuera de grids, ancho intrínseco de botones y scroll de tablas, sin nuevos
+componentes de negocio ni cambios de API. RowActionsMenu conserva eventos y opciones;
+el foco del portal se programa con afterNextRender y ofrece teclado de menú.
+[Contrato visual, cobertura y límites](../frontend/docs/VISUAL_MODERNIZATION.md).

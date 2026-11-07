@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../core/sensitive-browser-state.service';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { SessionService } from '../../core/session.service';
@@ -15,12 +16,13 @@ class SessionStub {
   readonly state = signal<unknown>(null);
   readonly session = this.state.asReadonly();
   enter(tenantId: string, userId: string): void {
+    TestBed.inject(SensitiveBrowserStateService).activate({tenantId,userId,sessionId:crypto.randomUUID(),expiresAt:'2099-01-01T00:00:00Z'});
     this.state.set({
       organization: { id: tenantId },
       user: { id: userId }
     });
   }
-  leave(): void { this.state.set(null); }
+  leave(): void { TestBed.inject(SensitiveBrowserStateService).end(); this.state.set(null); }
 }
 
 describe('RecentItemsService', () => {
@@ -65,14 +67,14 @@ describe('RecentItemsService', () => {
    * Este es el caso que se escapó a las pruebas de lógica pura: leer las
    * listas antes de que la sesión exista y volver a leerlas después.
    */
-  it('recupera lo guardado cuando la sesión llega más tarde', () => {
+  it('no recupera datos sensibles persistidos por una sesión anterior', () => {
     localStorage.setItem(
       storageKey(FAVORITE_PREFIX, { tenantId: 'org-1', userId: 'user-1' }),
       JSON.stringify([{ ...carmen, visitedAt: 1000 }])
     );
     expect(recents.favorites()).toEqual([]);
     session.enter('org-1', 'user-1');
-    expect(recents.favorites().map((item) => item.id)).toEqual(['cliente-1']);
+    expect(recents.favorites()).toEqual([]);
   });
 
   it('no enseña los favoritos de otra empresa', () => {

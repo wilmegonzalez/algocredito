@@ -832,6 +832,31 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
       idempotencyKey: randomUUID() }, { postingId: first!.id }))) as any;
     const item = (await call(f, () => interest.pendingInterestReversals(req(f, w.manager))) as any).items.find((x: any) => x.id === requested.id);
     assert.equal(item.capabilities.canDecide, false);
+    // Cartera asignada: fuera de ella el reverso no aparece en la bandeja ni se puede decidir; dentro, sí.
+    const { accountWriteScope } = await import('../src/modules/accounts/account-portfolio-scope.js');
+    const limited = { role: 'CUSTOM', permissions: ['accounts.interest.approve', 'portfolio.assigned'] } as Access;
+    const limitedQueue = async () => ((await call(f, () => interest.pendingInterestReversals(req(f, f.officerId, {}, {}, limited))) as any).items as any[])
+      .some((x: any) => x.id === requested.id);
+    const passesScope = async () => {
+      const request = req(f, f.officerId, {}, { reversalId: requested.id }, limited);
+      (request as unknown as { auth: Record<string, unknown> }).auth.roleCode = 'CUSTOM';
+      let status = 0, passed = false;
+      const response = { status: (code: number) => { status = code; return { json: () => undefined }; } };
+      await call(f, () => accountWriteScope('interestReversal')(request, response as never, () => { passed = true; }) as Promise<void>);
+      assert.equal(passed, status === 0);
+      return passed;
+    };
+    const assignHolder = (user: string | null) => sql(f, `UPDATE clients SET assigned_to=$3 WHERE tenant_id=$1 AND id IN
+      (SELECT client_id FROM customer_account_parties WHERE tenant_id=$1 AND account_id=$2 AND valid_until IS NULL)`, [f.tenantId, accountA.id, user]);
+    assert.equal(await limitedQueue(), false);
+    assert.equal(await passesScope(), false);
+    const { insertAssignment } = await import('../src/modules/business-officers/business-officers.repository.js');
+    await withBranch(f, () => withTenant(f.tenantId, c => insertAssignment(c, { tenantId: f.tenantId, officerUserId: f.officerId,
+      reason: 'Prueba de cartera', effectiveFrom: null, effectiveUntil: null, assignedBy: f.ownerId })));
+    await assignHolder(f.officerId);
+    assert.equal(await limitedQueue(), true);
+    assert.equal(await passesScope(), true);
+    await assignHolder(null);
     await rejects(call(f, () => interest.decideInterestReversal(req(f, w.manager, { version: item.version }, { reversalId: requested.id }), 'APPROVE')),
       'ACCOUNT_INTEREST_SELF_DECISION', 403);
     // Una segunda solicitud viva para la misma acreditación no existe.

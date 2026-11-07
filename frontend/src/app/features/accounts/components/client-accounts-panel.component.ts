@@ -1,3 +1,4 @@
+import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { COUNTRIES,countryName } from '../../../shared/utils/countries';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import type { AccountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
@@ -43,6 +44,8 @@ function emptyProfile(): ProfileDraft {
   styleUrl: './client-accounts-panel.component.scss'
 })
 export class ClientAccountsPanelComponent implements OnChanges {
+  readonly openingNavigation=inject(OpeningNavigationService);
+
   @Input({ required: true }) clientId = '';
   @Input() clientApproved = false;
   @Input() openingReturn:AccountOpeningNavigation|null=null;

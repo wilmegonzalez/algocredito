@@ -111,9 +111,13 @@ export async function resolvePaymentCashContext(
         'La moneda del pago no coincide con la jornada seleccionada.'
       );
     }
-    const privileged = input.roleCode === 'OWNER'
+    // El efectivo queda bajo la custodia del responsable, que responde por él en
+    // su arqueo: nadie lo registra por él, tampoco OWNER ni un revisor (D-6).
+    const privileged = input.method !== 'CASH' && (
+      input.roleCode === 'OWNER'
       || grantsPermission(input.permissions, 'cash.reconciliation.bypass')
-      || grantsPermission(input.permissions, 'cash.sessions.review');
+      || grantsPermission(input.permissions, 'cash.sessions.review')
+    );
     if (
       !privileged
       && session.responsible_user_id !== input.actorUserId

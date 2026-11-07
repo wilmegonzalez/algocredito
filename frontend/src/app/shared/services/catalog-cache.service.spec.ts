@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../core/sensitive-browser-state.service';
 import { TestBed } from '@angular/core/testing';
 import { Subject, firstValueFrom, of } from 'rxjs';
 import { CatalogCacheService } from './catalog-cache.service';
@@ -37,4 +38,19 @@ describe('CatalogCacheService', () => {
     expect(fresh).toEqual(['Sucursal nueva']);
     expect(freshLoads).toBe(1);
   });
+  it('el cierre de sesión descarta catálogos y una respuesta tardía no los recrea', async () => {
+    TestBed.configureTestingModule({providers: [
+      {provide: SessionService, useValue: {session: () => ({organization: {id: 't1'}, user: {id: 'u1'}})}},
+      {provide: BranchSelectionService, useValue: {selected: () => null}}
+    ]});
+    const privacy = TestBed.inject(SensitiveBrowserStateService);
+    privacy.activate({tenantId: 't1', userId: 'u1', sessionId: 's1', expiresAt: '2099-01-01T00:00:00Z'});
+    const cache = TestBed.inject(CatalogCacheService), pending = new Subject<string[]>();
+    const result = firstValueFrom(cache.read({catalog: 'branches', load: () => pending}));
+    privacy.end();pending.next(['Dato anterior']);pending.complete();await result;
+    const load = jasmine.createSpy().and.returnValue(of(['Dato nuevo']));
+    expect(await firstValueFrom(cache.read({catalog: 'branches', load}))).toEqual(['Dato nuevo']);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
 });

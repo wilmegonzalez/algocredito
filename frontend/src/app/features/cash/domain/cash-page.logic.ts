@@ -262,14 +262,22 @@ export function isOwnerResponsibleForCashDetail(
   );
 }
 
+/**
+ * Mueve efectivo quien responde por la caja; otra persona solo corrige con un
+ * ajuste formal, si tiene ese permiso. El backend decide: esto evita ofrecer una
+ * acción que va a rechazar.
+ */
 export function canAddCashMovement(
   detail: CashDetailContext | null,
-  hasPermission: boolean
+  hasPermission: boolean,
+  isResponsible: boolean,
+  canAdjust: boolean
 ): boolean {
   return Boolean(
     detail
     && ['OPEN', 'REOPENED'].includes(detail.session.status)
     && hasPermission
+    && (isResponsible || canAdjust)
   );
 }
 

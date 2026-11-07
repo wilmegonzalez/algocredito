@@ -8,6 +8,7 @@ import { createDetailedReportPdf, createDetailedReportXlsx } from '../reports/re
 import type { ReportDefinition } from '../reports/report-catalog.js';
 import * as data from './financial-reporting.repository.js';
 import { financialReportingRepository, type LineFilters } from './financial-reporting.repository.js';
+import { closingEntryForScope } from '../accounting/closing-privacy.js';
 import {
   addDays, buildBalanceSheet, buildCashFlow, buildEquityChanges, buildIncomeStatement, comparativeRange,
   fiscalYearStart, money, natural, resolveAccountLines, roundToScale, subtree,
@@ -46,6 +47,7 @@ interface Context {
   query: StatementQuery;
   organizationName: string;
   timezone: string;
+  canViewAll: boolean;
 }
 
 async function context(req: Request, client: PoolClient, query: StatementQuery): Promise<Context> {
@@ -80,7 +82,7 @@ async function context(req: Request, client: PoolClient, query: StatementQuery):
     fiscalYearStart: fyStart, scale: query.scale, query,
     partialDimension: Boolean(filters.branchId || filters.allowedBranchIds || filters.productId || filters.officerUserId
       || filters.cashRegisterId || filters.bankAccountId),
-    organizationName: settings.organizationName, timezone: settings.timezone
+    organizationName: settings.organizationName, timezone: settings.timezone, canViewAll: branchContext.canViewAll
   };
 }
 
@@ -310,7 +312,7 @@ async function journal(client: PoolClient, ctx: Context) {
     (ctx.query.page - 1) * ctx.query.limit);
   let debit = 0n; let credit = 0n;
   for (const row of page.rows) { debit += moneyToMinor(row.debit); credit += moneyToMinor(row.credit); }
-  return { ...header(ctx, 'JOURNAL'), rows: page.rows, total: page.total, page: ctx.query.page, limit: ctx.query.limit,
+  return { ...header(ctx, 'JOURNAL'), rows: page.rows.map((row) => closingEntryForScope(row, ctx.canViewAll)), total: page.total, page: ctx.query.page, limit: ctx.query.limit,
     pageTotals: { debit: money(debit), credit: money(credit) }, validations: [] };
 }
 
@@ -323,7 +325,7 @@ async function generalLedger(client: PoolClient, ctx: Context) {
   const page = await data.accountEntryLines(client, ctx.tenantId, ctx.filters, ids, ctx.from, ctx.to, ctx.query.limit,
     (ctx.query.page - 1) * ctx.query.limit, { runningBalance: true });
   const openingBalance = moneyToMinor(page.openingBalance ?? '0');
-  const rows = page.rows.map(row => ({ ...row, runningBalance: money(moneyToMinor(row.runningBalance)) }));
+  const rows = page.rows.map(row => ({ ...closingEntryForScope(row, ctx.canViewAll), runningBalance: money(moneyToMinor(row.runningBalance)) }));
   return { ...header(ctx, 'GENERAL_LEDGER'), account: { id: account.id, code: account.code, name: account.name,
     accountType: account.accountType, normalBalance: account.normalBalance },
   openingBalance: money(openingBalance), rows, total: page.total, page: ctx.query.page, limit: ctx.query.limit, validations: [] };
@@ -410,7 +412,7 @@ export async function getAccountLines(req: Request) {
     const page = await data.accountEntryLines(client, ctx.tenantId, ctx.filters, ids, from, ctx.to, ctx.query.limit,
       (ctx.query.page - 1) * ctx.query.limit);
     return { account: { id: account.id, code: account.code, name: account.name, accountType: account.accountType },
-      from, to: ctx.to, rows: page.rows, total: page.total, page: ctx.query.page, limit: ctx.query.limit };
+      from, to: ctx.to, rows: page.rows.map((row) => closingEntryForScope(row, ctx.canViewAll)), total: page.total, page: ctx.query.page, limit: ctx.query.limit };
   });
 }
 

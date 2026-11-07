@@ -104,6 +104,7 @@ export class ChangePasswordPage {
       tone: 'danger'
     });
     if (!confirmed) return;
+    this.session.clearSensitiveData();
     this.authApi.logout().pipe(
       finalize(() => {
         this.session.clear();

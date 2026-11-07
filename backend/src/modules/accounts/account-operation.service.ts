@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { authOf, assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import { audit } from '../../shared/utils.js';
 import { assertDecisionAllowed } from './accounts.service.js';
@@ -85,11 +86,12 @@ export async function listOperations(req: Request) {
     return repository.withTenant(a.tenantId, async (c) => {
         const account = req.params.accountId ? String(req.params.accountId) : null;
         const filter=operationListSchema.parse(req.query??{});
+        const limited=assignedPortfolioOnly(req);
         const total=Number((await c.query(`SELECT count(*) FROM customer_account_operations o JOIN customer_accounts a ON a.tenant_id=o.tenant_id AND a.id=o.account_id
- WHERE o.tenant_id=$1 AND ($2::uuid IS NULL OR o.account_id=$2)`,[a.tenantId,account])).rows[0].count);
+ WHERE o.tenant_id=$1 AND ($2::uuid IS NULL OR o.account_id=$2) AND ($3::boolean=false OR ${ACCOUNT_IN_PORTFOLIO_SQL('a','$4::uuid')})`,[a.tenantId,account,limited,a.userId])).rows[0].count);
         const result = await c.query(`SELECT ${columns},CASE WHEN o.status IN ('PENDING','APPROVED') AND o.expires_at<=now() THEN 'EXPIRED' ELSE o.status END AS status
  FROM customer_account_operations o JOIN customer_accounts a ON a.tenant_id=o.tenant_id AND a.id=o.account_id
- WHERE o.tenant_id=$1 AND ($2::uuid IS NULL OR o.account_id=$2) ORDER BY o.requested_at DESC,o.id DESC LIMIT $3 OFFSET $4`, [a.tenantId, account,filter.pageSize,(filter.page-1)*filter.pageSize]);
+ WHERE o.tenant_id=$1 AND ($2::uuid IS NULL OR o.account_id=$2) AND ($5::boolean=false OR ${ACCOUNT_IN_PORTFOLIO_SQL('a','$6::uuid')}) ORDER BY o.requested_at DESC,o.id DESC LIMIT $3 OFFSET $4`, [a.tenantId, account,filter.pageSize,(filter.page-1)*filter.pageSize,limited,a.userId]);
         return { items: result.rows,total,page:filter.page,pageSize:filter.pageSize };
     });
 }

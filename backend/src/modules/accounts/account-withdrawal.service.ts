@@ -3,7 +3,8 @@ import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
-import { authOf } from '../../shared/http/request-helpers.js';
+import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
+import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import { deliverAccountWithdrawal } from '../cash/cash-account-withdrawal.service.js';
@@ -634,11 +635,13 @@ export async function accountWithdrawals(req: Request) {
 export async function pendingWithdrawals(req: Request) {
   const auth = authOf(req), filters = withdrawalListSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
-    const where = `w.tenant_id=$1 AND w.status IN ('PENDING_APPROVAL','APPROVED') AND w.expires_at > CURRENT_TIMESTAMP`;
+    const values: unknown[] = [auth.tenantId];
+    let where = `w.tenant_id=$1 AND w.status IN ('PENDING_APPROVAL','APPROVED') AND w.expires_at > CURRENT_TIMESTAMP`;
+    if (assignedPortfolioOnly(req)) { values.push(auth.userId); where += ` AND ${ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`)}`; }
     const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_account_withdrawals w
-        JOIN customer_accounts a ON a.tenant_id=w.tenant_id AND a.id=w.account_id WHERE ${where}`, [auth.tenantId]);
+        JOIN customer_accounts a ON a.tenant_id=w.tenant_id AND a.id=w.account_id WHERE ${where}`, values);
     const rows = await client.query(`SELECT ${withdrawalColumns} ${withdrawalJoins} WHERE ${where}
-        ORDER BY w.requested_at, w.id LIMIT $2 OFFSET $3`, [auth.tenantId, filters.pageSize, (filters.page - 1) * filters.pageSize]);
+        ORDER BY w.requested_at, w.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, filters.pageSize, (filters.page - 1) * filters.pageSize]);
     return { items: rows.rows.map(row => present(row, auth)), total: total.rows[0]!.total, page: filters.page, pageSize: filters.pageSize };
   });
 }

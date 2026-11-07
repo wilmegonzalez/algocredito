@@ -132,3 +132,6 @@
 @media (max-width: 760px) {
   .audit-sections { grid-template-columns: 1fr; }
 }
+
+// Dates keep their full readable width on narrow phones. No filter is removed.
+@media (max-width: 420px) { .filters form { grid-template-columns: minmax(0, 1fr); } .audit-search { grid-column: auto; } }

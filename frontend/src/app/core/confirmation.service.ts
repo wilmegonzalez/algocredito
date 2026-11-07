@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { SensitiveBrowserStateService } from './sensitive-browser-state.service';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 /**
  * Un motivo pedido dentro de la propia confirmación.
@@ -80,6 +81,11 @@ export class ConfirmationService {
   private readonly state = signal<ConfirmationRequest | null>(null);
   private resolver: ((outcome: ConfirmationOutcome) => void) | null = null;
   readonly request = this.state.asReadonly();
+
+  constructor() {
+    const unregister = inject(SensitiveBrowserStateService).onClear(() => this.cancel());
+    inject(DestroyRef).onDestroy(unregister);
+  }
 
   ask(options: ConfirmationOptions): Promise<boolean> {
     return this.open(options).then((outcome) => outcome.confirmed);

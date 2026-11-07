@@ -18,7 +18,7 @@
   }
 </nav>
 
-<main class="operations-workspace" role="tabpanel" [id]="'operations-panel-' + activeSection" [attr.aria-labelledby]="'operations-tab-' + activeSection">
+<section class="operations-workspace" role="tabpanel" [id]="'operations-panel-' + activeSection" [attr.aria-labelledby]="'operations-tab-' + activeSection">
   @if (activeSection === 'today') {
     <section class="today-summary">
       <article class="today-card primary">
@@ -138,4 +138,4 @@
       }
     </section>
   }
-</main>
+</section>

@@ -19,6 +19,7 @@ import {
   refreshLoanReadiness
 } from '../loans/loan-readiness.service.js';
 import {
+  contractFrequencyLabel,
   createLoanContractPdf,
   type ContractSnapshot
 } from './contract-pdf.service.js';
@@ -266,7 +267,7 @@ export const postLoanContract: RequestHandler = async (req, res, next) => {
         principal: Number(loan.principal).toFixed(2),
         annualInterestRate: String(loan.annualInterestRate),
         installmentCount: String(loan.installmentCount),
-        frequency: loan.frequency,
+        frequency: contractFrequencyLabel(loan.frequency),
         plannedFirstPaymentDate: loan.plannedFirstPaymentDate,
         totalPayable: Number(loan.totalPayable).toFixed(2),
         purpose: loan.purpose || 'No indicado',
@@ -277,7 +278,7 @@ export const postLoanContract: RequestHandler = async (req, res, next) => {
         applicationName: config.APP_DISPLAY_NAME,
         contractNumber,
         contractVersion,
-        pdfLayoutVersion: 2,
+        pdfLayoutVersion: 3,
         generatedAt: iso(loan.generatedAt),
         operationalDate: loan.operationalDate,
         renderedText: renderTemplate(template.template_body, values),

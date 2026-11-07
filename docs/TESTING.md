@@ -1,5 +1,83 @@
 # Testing — validación proporcional
 
+## Privacidad del navegador (R-03) —2026-11-06
+
+`frontend/playwright.drafts.config.ts` usa el arnés `onboarding-local-e2e.test.sh` con
+PostgreSQL desechable y backend real. Configurar `DRAFT_BROWSER=webkit` para WebKit;
+Chromium es el predeterminado. `playwright.drafts-company.config.ts` corre aparte: añade una
+empresa y necesita su propia cuota de autenticación. Pruebas unitarias del almacén, borradores,
+listas, caché, nonce y confirmaciones más `frontend verify:full`. Tras tocar nonce, renovación o
+interceptor, repetir también `loans-ui-local` y `passkeys-browser`; este último exige Chrome
+instalado o una copia temporal de su configuración sin `channel`. Para diagnosticar nonces, registrar
+en `context.on('response')` el nonce enviado y recibido; una suposición no sustituye esa traza.
+Las esperas del borrador deben superar su retardo de 500 ms.
+[Comandos y evidencia](../frontend/docs/BROWSER_DATA_PRIVACY.md).
+
+
+## Caja, cartera y sucursales — 2026-11-06
+
+Matriz por roles reales al final de `postgres-customer-accounts-integration`; cada fila queda en la salida (`OK`/`XXX`). `postgres-cash-portfolio-runtime` corre con `security-sweep-local`, con el rol de ejecución real.
+Navegador: `LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.cash-scope.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`, con `DRAFT_BROWSER=webkit` para WebKit. Una fila que pasa con 400 no prueba autorización:
+el cuerpo debe ser válido. [Resultados](CASH_PORTFOLIO_BRANCH_AUDIT.md).
+
+`postgres-cash-foreign-drawer` prueba D-6: efectivo en caja ajena por servicio y API, y que las correcciones siguen. En esta shell `status` es de solo lectura: guarda el código de salida en otra variable. No lances `verify:full` junto a un navegador: sus pruebas de `BroadcastChannel` dependen del reloj.
+
+## Cierres contables (C-12) — 2026-11-06
+
+`SECURITY_TEST_FILES=test/postgres-accounting-closing-privacy.test.ts bash deployment/tests/security-sweep-local.test.sh`, con rol no propietario. Un usuario dedicado cierra, reabre y hace el cierre anual con motivos marcados, y un barrido
+los busca en todas las rutas GET; una ruta nueva entra sola. Un actor pedido por su id devuelve su ficha: el barrido la excluye. `playwright.accounting-scope.config.ts` comprueba las columnas. `verify:full` necesita `CHROME_BIN` si no hay Chrome instalado.
+`test/user-audit.test.ts` exige que cada acción y entidad escrita con `audit()` pase el filtro de la bitácora. `e2e/accounting-scope/audit-filters.e2e.ts` lo prueba en navegador. Alterar la URL con `route.fetch` da 401 por DPoP: para forzar un filtro, añade la opción al formulario. La base exige que el actor de un evento sea miembro de la empresa. En un E2E, filtra la respuesta por `r.frame().url()` y lee su cuerpo al llegar: la pantalla anterior puede dejar otra en vuelo. [Resultados](ACCOUNTING_AUTHORIZATION_AUDIT_R02.md#c-12-información-de-cierres-contables-2026-11-06).
+
+## Autorización contable — 2026-11-06
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.accounting-scope.config.ts bash deployment/tests/onboarding-local-e2e.test.sh` (con `DRAFT_BROWSER=webkit` para WebKit) prueba las acciones con un usuario
+limitado real, y la entrada de un rol sin `dashboard.view`. Para limitarlo hay que quitar también `membership_roles`, porque los permisos unen todos los roles.
+`core/landing-route.spec.ts` recorre la tabla real de rutas y sus guardas, sin descargar pantallas; un tope de consultas hace fallar un bucle en lugar de colgar el navegador.
+`SECURITY_TEST_FILES=test/postgres-accounting-authorization.test.ts bash deployment/tests/security-sweep-local.test.sh`, con rol no propietario:
+incluye la no interferencia de C-11 (todas las rutas GET antes y después de operar en una sucursal ajena) y recorre las 140 rutas de los cuatro routers, y prueba exposición, sucursal, empresa, segregación, cierre y reapertura de período por HTTP. Va al final porque cambia el período. La limpieza corre como dueño mediante `SECURITY_SWEEP_OWNER_URL`. Las rutas con escritura exigen `Idempotency-Key`: sin ella responden 400 antes de llegar al alcance. [Resultados](ACCOUNTING_AUTHORIZATION_AUDIT_R02.md).
+
+## Barrido de seguridad — 2026-11-05
+
+`bash deployment/tests/security-sweep-local.test.sh`, con rol no propietario: barrido de todas las rutas, alcance de
+cartera y límite de login. Usar `SECURITY_TEST_FILES` para otros archivos. Las pruebas usan el rol real; la limpieza, `purgeAsOwner`, usa al dueño y antes comprueba que el rol de las pruebas no tenga más privilegios.
+Los archivos corren en serie, como el runner canónico: la limpieza toma cerrojos DDL. [Resultados](SECURITY_HARDENING_AUDIT_2026_11.md).
+Cartera en Cuentas: `postgres-customer-accounts-integration` recorre las rutas del router; el reverso de intereses se prueba
+en `postgres-customer-accounts-savings-interest`. Para asignar cartera en una prueba, el usuario debe ser gestor elegible.
+El recorrido integral de Cuentas pide Chrome instalado; sin él, usar una copia temporal de su configuración sin `channel`.
+
+## Selectores y calendarios propios — 2026-11-05
+
+Unitarias `shared/ui/popup/native-control-popup.spec.ts` (16): ngValue, change, opción deshabilitada, teclado,
+búsqueda aislada del formulario, modal, retirada del select, calendario con rango y alternativa nativa.
+Recorrido real en PG desechable, repetir con `VISUAL_BROWSER=webkit` y `firefox`:
+
+```bash
+ACCOUNTS_UI_E2E=1 ACCOUNTS_INTEGRATION_UI_E2E=1 CASH158_UI_E2E=1 \
+  LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.native-controls.config.ts \
+  bash deployment/tests/onboarding-local-e2e.test.sh
+```
+
+Resultados: 4/4 por motor. Regresión: accounts3 y WebKit1, opening6/2, configuration15, integration
+Chromium2/WebKit1, loans39/39, numbering3, cash3, onboarding3, foundation15, visual-consistency9,
+billing44/44 (Chromium/WebKit móvil), matriz450×3, galería60. Integration y billing Chromium usaron una
+copia temporal de su configuración sin `channel: chrome`, por no estar instalado; restaurada. `selectOption`
+de Playwright sigue funcionando porque el select real permanece. Dos E2E esperaban textos retirados antes
+de esta tarea (`Habilitado`, `Configurar y habilitar un tipo de cuenta`) y se actualizaron al texto vigente.
+No hay axe-core en el proyecto: contraste y estructura ARIA se comprueban en las pruebas, sin auditoría WCAG.
+PostgreSQL y P0 no se repitieron: el cambio es solo de frontend, sin efecto financiero.
+
+## PDF de contratos — 2026-11-04
+
+Frecuencia en español: un caso unitario y `postgres-numbering` (generación real: texto MENSUAL, `loan.frequency` MONTHLY, contrato
+anterior idéntico). PostgreSQL completo tras el cambio 1481/0/0; backend1167 PASS/228 SKIP, arquitectura5/5.
+
+`backend/test/contract-pdf-layout.test.ts` (9): lee las posiciones reales del PDF y falla si dos
+textos se pisan o salen de márgenes. El diseño2 conserva huella fija y demuestra el solape (RED
+«No indicado.»); el diseño3 no solapa, conserva las palabras y su orden, respeta saltos cortos y
+listas, firmas en columnas, títulos y textos largos, 60 cuotas con encabezado repetido. Revisión
+visual de páginas renderizadas. Backend1166 PASS/228 SKIP, build y arquitectura5/5; PostgreSQL
+completo ejecuta el contrato real por su API (resultado en PROJECT_STATE).
+
 ## Comunicaciones a clientes — 2026-11-03
 
 `postgres-client-communications.test.ts` (13+raíz): cobros y anulaciones reales, worker real, transporte
@@ -4344,3 +4422,24 @@ E2E. Upgrade oficial desde original183, historia real183 y baseline184, repetici
 literal184/004 y gates negativos PASS. Rutas antiguas compuestas con la evidencia
 archivada hacia183, no repetidas directamente en esta tarea. Pruebas Admin en el
 checkout hermano:64/64; navegador2/2 y canal Unix11/11. Ver estado compartido.
+
+
+## Controles responsive públicos —2026-11-05
+
+`frontend/npm run verify:full`:1600/1600 ChromeHeadless; tipos app/spec, entitlements,
+arquitectura632 TS y build producción PASS. Cuatro unidades nuevas de controles,
+contraste4.5:1 claro/oscuro, palabras de acciones y foco de menú.
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.visual-audit.config.ts` con el harness oficial
+de onboarding, semillas ACCOUNTS_UI_E2E/ACCOUNTS_INTEGRATION_UI_E2E/CASH158_UI_E2E:
+450 combinaciones por Chromium/Firefox/WebKit,45 vistas a320/375/768/1024/1440,
+claro/oscuro; diálogos por tamaño, teclado, texto200%, confirmación de cambios.
+`frontend/scripts/check-controls-browser.mjs`:60 combinaciones de estrés con CSS
+anterior/actual, texto vertical RED anterior/GREEN actual, selección/checkbox/disabled,
+acción visible tras scroll. `accounts-opening-ui-local.test.sh`:Chromium6/6,WebKit2/2.
+
+PG186 desechable/runtime real con RLS, sin .env privados ni bases persistentes. No
+se modificó Financial Core ni se repitieron P0/Financial E2E globales. Avisos Angular
+existentes y CSS Suscripciones13.67kB/aviso12kB conservados; no se elevan presupuestos.
+Pendientes de Windows, dispositivos/lectores y estados/fichas no ejercitados impiden
+certificación integral; ver [informe](../frontend/docs/VISUAL_MODERNIZATION.md).
+Logs/capturas e inventario en `artifacts/visual-modernization/`, ignorados por Git.

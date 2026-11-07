@@ -146,7 +146,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
       const salida = await disbursementService.disburseCash(client, {
         tenantId: fixture.tenantId,
         actorId: fixture.ownerId,
-        actorIsOwner: true,
         loanId,
         disbursementId,
         branchId: fixture.branchId,
@@ -191,7 +190,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
         return disbursementService.disburseCash(client, {
           tenantId: fixture.tenantId,
           actorId: fixture.ownerId,
-          actorIsOwner: true,
           loanId,
           disbursementId,
           branchId: fixture.branchId,
@@ -215,7 +213,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
         return disbursementService.disburseCash(client, {
           tenantId: fixture.tenantId,
           actorId: fixture.ownerId,
-          actorIsOwner: true,
           loanId,
           disbursementId,
           branchId: fixture.branchId,
@@ -239,7 +236,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
         return disbursementService.disburseCash(client, {
           tenantId: fixture.tenantId,
           actorId: fixture.cashierId,
-          actorIsOwner: false,
           loanId,
           disbursementId,
           branchId: fixture.branchId,
@@ -263,7 +259,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
       const entrada = {
         tenantId: fixture.tenantId,
         actorId: fixture.ownerId,
-        actorIsOwner: true,
         loanId,
         disbursementId,
         branchId: fixture.branchId,
@@ -344,7 +339,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
       const salida = await disbursementService.disburseCash(client, {
         tenantId: fixture.tenantId,
         actorId: fixture.ownerId,
-        actorIsOwner: true,
         loanId,
         disbursementId,
         branchId: fixture.branchId,
@@ -434,7 +428,6 @@ test('PostgreSQL: desembolso en efectivo, saldo, reintento y concurrencia', {
         const salida = await disbursementService.disburseCash(client, {
           tenantId: fixture.tenantId,
           actorId: fixture.ownerId,
-          actorIsOwner: true,
           loanId,
           disbursementId,
           branchId: fixture.branchId,

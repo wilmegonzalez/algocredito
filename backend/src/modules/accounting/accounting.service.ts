@@ -7,10 +7,12 @@ import {
 } from '../branches/branch-access.service.js';
 import { authOf, uuid } from '../../shared/http/request-helpers.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
 import { audit } from '../../shared/utils.js';
 import { csvReportCell } from '../exports/export-catalog.js';
 import { retryAccountingEvent } from './accounting-ledger.service.js';
 import * as repository from './accounting.repository.js';
+import { closingEntryForScope, periodForScope } from './closing-privacy.js';
 import * as legacyRepository from '../cash/cash-legacy.repository.js';
 import {
   closePeriodSchema,
@@ -401,10 +403,12 @@ export async function listChartTemplates(req: Request) {
 
 export async function listPeriods(req: Request) {
   const auth = authOf(req);
-  return repository.accountingRepository.withTenant(
+  const { canViewAll } = branchContextOf(req);
+  const rows = await repository.accountingRepository.withTenant(
     auth.tenantId,
     (client) => repository.periods(client, auth.tenantId)
   );
+  return rows.map((row) => periodForScope(row, canViewAll));
 }
 
 type Blocker = { code: string; count: number; sample: string[]; message: string };
@@ -441,12 +445,24 @@ function withAccountingControl<T>(tenantId: string, work: (client: PoolClient) =
 }
 
 /**
+ * El preflight y las transiciones hablan de todas las sucursales: identificadores,
+ * saldos, motivos. No admiten un resultado parcial, que parecería una validación
+ * global, así que exigen el alcance de toda la empresa además del permiso (C-11).
+ */
+function requireCompanyView(req: Request): void {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Esta consulta contable es de toda la empresa: requiere acceso a todas las sucursales.');
+  }
+}
+
+/**
  * Preflight del cierre (122/124): lo que impide cerrar, calculado por la
  * base para toda la empresa. Cada bloqueador trae cuántos casos hay y una
  * muestra de ids. La pantalla solo lo muestra; el cierre lo vuelve a
  * calcular dentro de su propia función.
  */
 export async function periodPreflight(req: Request) {
+  requireCompanyView(req);
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   return withAccountingControl(auth.tenantId, async (client) => {
@@ -525,6 +541,9 @@ async function describePreflight(
  * ni con un preflight enviado por el cliente.
  */
 export async function closePeriod(req: Request) {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Cerrar un período afecta a toda la empresa: requiere acceso a todas las sucursales.');
+  }
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   const data = closePeriodSchema.parse(req.body);
@@ -579,6 +598,9 @@ export async function closePeriod(req: Request) {
 }
 
 export async function reopenPeriod(req: Request) {
+  if (!branchContextOf(req).canViewAll) {
+    throw controlled(403, 'ACCOUNTING_COMPANY_SCOPE_REQUIRED', 'Reabrir un período afecta a toda la empresa: requiere acceso a todas las sucursales.');
+  }
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   const data = reopenPeriodSchema.parse(req.body ?? {});
@@ -604,6 +626,7 @@ export async function reopenPeriod(req: Request) {
 }
 
 export async function periodTransitions(req: Request) {
+  requireCompanyView(req);
   const auth = authOf(req);
   const periodId = uuid.parse(req.params.periodId);
   return withAccountingControl(
@@ -733,7 +756,7 @@ export async function listEvents(req: Request) {
   const data = eventListSchema.parse(req.query);
   if (data.branchId) assertAuthorizedBranch(req, data.branchId);
   const context = branchContextOf(req);
-  return repository.accountingRepository.withTenant(
+  const rows = await repository.accountingRepository.withTenant(
     auth.tenantId,
     (client) => repository.events(client, {
       tenantId: auth.tenantId,
@@ -744,6 +767,7 @@ export async function listEvents(req: Request) {
       to: data.to
     })
   );
+  return rows.map((row) => closingEntryForScope(row, context.canViewAll));
 }
 
 // --- Asientos ---------------------------------------------------------------
@@ -753,7 +777,7 @@ export async function listEntries(req: Request) {
   const data = entryListSchema.parse(req.query);
   if (data.branchId) assertAuthorizedBranch(req, data.branchId);
   const context = branchContextOf(req);
-  return repository.accountingRepository.withTenant(
+  const rows = await repository.accountingRepository.withTenant(
     auth.tenantId,
     (client) => repository.entries(client, {
       tenantId: auth.tenantId,
@@ -768,6 +792,7 @@ export async function listEntries(req: Request) {
       sourceId: data.sourceId
     })
   );
+  return rows.map((row) => closingEntryForScope(row, context.canViewAll));
 }
 
 export async function entryDetail(req: Request) {
@@ -781,7 +806,10 @@ export async function entryDetail(req: Request) {
         throw controlled(404, 'ACCOUNTING_ENTRY_NOT_FOUND', 'Asiento no encontrado.');
       }
       assertAuthorizedBranch(req, entry.branchId);
-      const lines = await repository.lines(client, auth.tenantId, entryId);
+      // Un asiento es dato contable; el nombre del cliente, no: exige clients.view.
+      const showClient = hasPermission(auth, 'clients.view');
+      const lines = (await repository.lines(client, auth.tenantId, entryId))
+        .map((line) => (showClient ? line : { ...line, clientName: null }));
       let debit = 0n;
       let credit = 0n;
       for (const line of lines) {
@@ -795,7 +823,7 @@ export async function entryDetail(req: Request) {
         related(entry.reversalOfEntryId), related(entry.reversedByEntryId)
       ]);
       return {
-        ...entry,
+        ...closingEntryForScope(entry, branchContextOf(req).canViewAll),
         lines,
         totalDebit: minorToMoneyText(debit),
         totalCredit: minorToMoneyText(credit),
@@ -958,20 +986,25 @@ export async function loanReconciliation(req: Request) {
 export async function cashReconciliation(req: Request) {
   const auth = authOf(req);
   const data = cashReconciliationSchema.parse(req.query);
-  if (data.branchId) assertAuthorizedBranch(req, data.branchId);
+  // La consulta parte de la tabla de sucursales, que no filtra RLS: sin esto un
+  // usuario limitado recibía el nombre e id de las demás (C-11).
+  const context = branchContextOf(req);
+  const branchId = data.branchId ?? (context.canViewAll ? null : context.branchId);
+  if (data.branchId || !context.canViewAll) assertAuthorizedBranch(req, branchId ?? '');
   return repository.accountingRepository.withTenant(auth.tenantId, async (client) => {
     const rows = await repository.cashReconciliation(client, {
-      tenantId: auth.tenantId, branchId: data.branchId ?? null, currency: data.currency ?? null
+      tenantId: auth.tenantId, branchId, currency: data.currency ?? null
     });
     const settings = await client.query(
       'SELECT cash_module_enabled AS "cashModuleEnabled" FROM organizations WHERE id = $1', [auth.tenantId]
     );
     const legacy = await legacyRepository.legacyCashPending(client, {
-      tenantId: auth.tenantId, branchId: data.branchId ?? null, currency: data.currency ?? null
+      tenantId: auth.tenantId, branchId, currency: data.currency ?? null
     });
-    const transit = await repository.cashInTransit(client, {
+    // Los traspasos en curso se calculan para toda la empresa, sin desglose por sucursal.
+    const transit = context.canViewAll ? await repository.cashInTransit(client, {
       tenantId: auth.tenantId, currency: data.currency ?? null
-    });
+    }) : [];
     const custodies = rows.map((row) => ({
       ...row,
       difference: minorToMoneyText(moneyToMinor(row.subledgerBalance) - moneyToMinor(row.ledgerBalance)),
@@ -1141,7 +1174,8 @@ export async function generalLedger(req: Request) {
       tenantId: auth.tenantId, accountId: data.accountId, branchId: data.branchId ?? null,
       currency, from: data.from, to: data.to, limit: data.limit ?? 500
     });
-    return { account, currency, ...ledger };
+    const { canViewAll } = branchContextOf(req);
+    return { account, currency, ...ledger, lines: ledger.lines.map((line) => closingEntryForScope(line, canViewAll)) };
   });
 }
 
@@ -1216,12 +1250,13 @@ export async function downloadExport(req: Request) {
       throw controlled(404, 'ACCOUNTING_EXPORT_NOT_FOUND', 'Lote de exportación no encontrado o vacío.');
     }
     for (const row of rows) assertAuthorizedBranch(req, row.branchId);
+    const { canViewAll } = branchContextOf(req);
     const header = [
       'fecha_operativa', 'sucursal', 'tipo_operacion', 'origen', 'referencia_origen',
       'moneda', 'monto_asiento', 'descripcion', 'cuenta_codigo', 'cuenta_nombre',
       'direccion', 'monto_linea'
     ].join(',');
-    const csvLines = rows.map((row) => [
+    const csvLines = rows.map((row) => closingEntryForScope(row, canViewAll)).map((row) => [
       row.operationalDate, row.branchName, row.operationType, row.sourceType,
       row.sourceId, row.currency, row.amount, row.description, row.accountCode,
       row.accountName, row.direction, row.lineAmount

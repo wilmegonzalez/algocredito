@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { SensitiveBrowserStateService } from './sensitive-browser-state.service';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 export type ToastKind = 'success' | 'error' | 'info';
 
@@ -13,6 +14,11 @@ export class ToastService {
   private nextId = 1;
   private readonly state = signal<ToastMessage[]>([]);
   readonly messages = this.state.asReadonly();
+
+  constructor() {
+    const unregister = inject(SensitiveBrowserStateService).onClear(() => this.state.set([]));
+    inject(DestroyRef).onDestroy(unregister);
+  }
 
   success(text: string): void { this.show('success', text); }
   error(text: string): void { this.show('error', text); }

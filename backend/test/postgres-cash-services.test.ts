@@ -440,7 +440,11 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
       branchId:f.branchId,name:'Banco de caja',currency:f.currency,
       glAccountId:await account('1120')
     })));
-    const deposit=await withBranch(f,()=>cashService.addMovement(owner(f,{
+    // Mueve el efectivo quien responde por la caja; corrige OWNER (D-6).
+    const responsible=(body:unknown,params:Record<string,string>)=>fakeRequest(f,f.cashierId,{
+      permissions:['cash.view','cash.sessions.operate','cash.movements.create','accounting.journal.post'],body,params
+    });
+    const deposit=await withBranch(f,()=>cashService.addMovement(responsible({
       movementType:'DEPOSIT',direction:'OUTFLOW',category:'Depósito bancario',amount:2000,
       reason:'Traspaso de caja a banco',bankAccountId:bank!.id,evidenceUrls:[],
       denominationLines:[note(f,'2000.00',1)],idempotencyKey:randomUUID()
@@ -455,7 +459,7 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
       payableAccountId:await account('2100'),baseAmount:'2000.00',
       idempotencyKey:randomUUID()
     })));
-    const cashPayment=await withBranch(f,()=>cashService.addMovement(owner(f,{
+    const cashPayment=await withBranch(f,()=>cashService.addMovement(responsible({
       movementType:'AUTHORIZED_EXPENSE',direction:'OUTFLOW',category:'Gasto autorizado',
       amount:2000,reason:'Pago de factura de prueba',expenseId:expense.id,
       evidenceUrls:[],denominationLines:[note(f,'2000.00',1)],idempotencyKey:randomUUID()
@@ -548,7 +552,7 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   // =========================================================================
   let disbursementId: string;
   await t.test('5. el desembolso en efectivo sale de la gaveta y se contabiliza contra ella', async () => {
-    const result = await invoke(postLoanDisbursement, handlerRequest(f, f.ownerId, {
+    const result = await invoke(postLoanDisbursement, handlerRequest(f, f.cashierId, {
       expectedLoanId: loanForDisbursement, reason: 'Desembolso en efectivo de prueba',
       method: 'CASH', cashSessionId: sessionId, denominationLines: [note(f, '2000.00', 25)]
     }, { id: loanForDisbursement }, randomUUID()));

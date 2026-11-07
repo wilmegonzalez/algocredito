@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DpopService } from './dpop.service';
+import { SensitiveBrowserStateService } from './sensitive-browser-state.service';
 import { SessionService } from './session.service';
 import type { Session } from '../shared/models/auth-session.models';
 
@@ -33,6 +34,26 @@ function session(overrides: Partial<Session['subscription']> = {}, subscriptions
 
 describe('SessionService module write policy', () => {
   let service: SessionService;
+
+  it('una pestaña invalidada no vuelve sola con la identidad de otra; recargar es lo que la devuelve', () => {
+    service = TestBed.inject(SessionService);
+    const sensitive = TestBed.inject(SensitiveBrowserStateService);
+    service.save(session());
+    sensitive.end(false);
+    service.save({ ...session(), currentSessionId: 'session-2', user: { ...session().user, id: 'user-2' } });
+    expect(service.session()?.currentSessionId).toBe('session-1');
+    expect(sensitive.blocked()).toBeTrue();
+  });
+
+  it('entrar de nuevo tras cerrar sesión en este documento sí activa la identidad nueva', () => {
+    service = TestBed.inject(SessionService);
+    const sensitive = TestBed.inject(SensitiveBrowserStateService);
+    service.save(session());
+    service.clear();
+    service.save({ ...session(), currentSessionId: 'session-2', user: { ...session().user, id: 'user-2' } });
+    expect(service.session()?.currentSessionId).toBe('session-2');
+    expect(sensitive.blocked()).toBeFalse();
+  });
 
   beforeEach(() => {
     const dpop = jasmine.createSpyObj<DpopService>('DpopService', ['setNonce']);

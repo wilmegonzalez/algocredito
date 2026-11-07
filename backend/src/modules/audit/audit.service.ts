@@ -46,7 +46,9 @@ async function respondWithAuditLogs(
       secciones,
       // AUD-08.3: con alcance de cartera, los eventos de préstamos, clientes y
       // cobros se limitan a su cartera; el resto conserva su sección.
-      hasAssignedPortfolioScope(auth.roleCode, auth.permissions ?? []) ? auth.userId : null
+      hasAssignedPortfolioScope(auth.roleCode, auth.permissions ?? []) ? auth.userId : null,
+      // C-12: los cierres contables son de toda la empresa. Sin alcance conocido no se muestran.
+      branchContextOf(req)?.canViewAll !== true
     );
     return {
       ...result,

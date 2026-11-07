@@ -129,13 +129,21 @@ export class AccountMenuComponent implements OnInit {
         }
         this.session.save(session);
         this.toast.success(`Ahora trabajas en ${organization.name}.`);
-        window.location.assign('/inicio');
+        // Navegar cancelaría la escritura pendiente y el documento nuevo renovaría con el nonce anterior.
+        void this.dpop.setNonce(session.dpopNonce)
+          .catch(() => undefined)
+          .finally(() => this.enterOrganizationHome());
       },
       error: (error) => {
         this.switchingTenant = false;
         this.toast.error(apiErrorMessage(error, 'No pudimos cambiar de empresa.'));
       }
     });
+  }
+
+  /** Carga un documento nuevo: nada de la empresa anterior queda en memoria. */
+  protected enterOrganizationHome(): void {
+    window.location.assign('/inicio');
   }
 
   async logout(): Promise<void> {
@@ -149,6 +157,7 @@ export class AccountMenuComponent implements OnInit {
       tone: 'danger'
     });
     if (!confirmed) return;
+    this.session.clearSensitiveData();
     this.loggingOut = true;
     this.authApi.logout().pipe(
       finalize(() => {

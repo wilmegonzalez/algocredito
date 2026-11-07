@@ -150,7 +150,7 @@ export const PERMISSION_CATALOG = [
       { key: 'accounting.settings.manage', label: 'Administrar la configuración contable de la empresa' },
       { key: 'accounting.accounts.manage', label: 'Administrar el plan de cuentas' },
       { key: 'accounting.mappings.manage', label: 'Configurar el mapeo entre tipos de operación y cuentas' },
-      { key: 'accounting.period.manage', label: 'Cerrar y cerrar en blando períodos contables' },
+      { key: 'accounting.period.manage', label: 'Cerrar y cerrar en blando períodos contables, y registrar la conciliación contable' },
       { key: 'accounting.period.reopen', label: 'Reabrir un período contable cerrado (excepcional, con motivo y auditoría)' },
       { key: 'accounting.year_close', label: 'Configurar y ejecutar o revertir el cierre anual del ejercicio' },
       { key: 'accounting.adoption.prepare', label: 'Preparar la adopción de la contabilidad (saldos iniciales o reconstrucción)' },

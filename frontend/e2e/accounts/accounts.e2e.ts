@@ -193,7 +193,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   // Configuración autorizada: solo ahorro a la vista está habilitado.
   await page.getByRole('main').getByRole('link',{name:'Configuración de cuentas',exact:true}).click();
   await page.getByRole('tab',{name:/Habilitación de tipos de cuenta/}).click();
-  await expect(page.getByTestId('account-types')).toContainText('Habilitado');
+  await expect(page.getByTestId('account-types')).toContainText('Solicitud aprobada');
   await expect(page.getByTestId('account-types')).toContainText('Todavía no disponible');
   await expect(page.getByTestId('account-types')).not.toContainText(/DEPOSIT_TAKING|CUSTOMER_BALANCE|INTERNAL_ONLY/);
   await expect(page.getByTestId('class-signature').first()).toContainText('Documento firmado verificado');

@@ -1,5 +1,60 @@
 # Invariantes — no romper
 
+## Privacidad del trabajo en navegador (R-03) —2026-11-06
+
+No guardar borradores sensibles ni nombres/referencias de expedientes recuperables entre
+sesiones en localStorage/sessionStorage. Recuperación únicamente con usuario, empresa,
+sesión y generación vigentes; callbacks anteriores no pueden escribir ni descartar el
+trabajo de la identidad siguiente. Invalidación central y selectiva, sin borrar claves de
+otras aplicaciones ni destruir trabajo por un logout cancelado. No modificar por esta
+limpieza los contratos de idempotencia financiera o Billing.
+
+
+## Sesión DPoP entre pestañas —2026-11-06
+
+`DPOP_NONCE_MISMATCH` no significa sesión terminada: se firma de nuevo una vez con el nonce devuelto
+y nunca provoca una renovación por sí solo, porque renovar rota el nonce de las demás pestañas.
+El nonce se guarda antes de una navegación completa y antes de anunciar una sesión; solo se escribe
+sobre la clave propia aún guardada. No debilitar la comprobación del nonce en el servidor para
+resolver un fallo de sincronización. Una pestaña invalidada no cambia de identidad sin recargar.
+
+## Caja: leer no es operar —2026-11-06
+
+`cash.view` solo consulta: una escritura exige un permiso de operación o comprueba en el servicio que la persona es la responsable. El efectivo entra y sale de una caja solo por quien responde por ella: cobro, movimiento, devolución y desembolso, también frente a `OWNER`, `cash.sessions.review` y `cash.reconciliation.bypass`. Quien no responde por la caja solo corrige, con su permiso: ajuste formal, reverso de movimiento o de desembolso y anulación de cobro.
+`COLLECTOR` y `portfolio.assigned` limitan a la cartera; atender varias carteras es del rol `CASHIER`, no una excepción de un rol limitado. Combinar roles no relaja el límite.
+
+## Destino de entrada según permisos —2026-11-06
+
+Una guarda que rechaza nunca redirige a una ruta fija: usa `landingPath`, porque esa ruta podría rechazar también y provocar un bucle que cuelga la pestaña. Cada entrada de
+`core/landing-route.ts` usa el permiso de la guarda de su ruta; el último recurso, `/perfil`, no exige permiso. El destino es de navegación: el backend sigue decidiendo los permisos.
+
+## Autorización contable —2026-11-06
+
+Contabilidad es institucional: la cartera asignada no la limita; la sucursal autorizada y la empresa sí. Una lectura que abre el alcance a
+toda la empresa exige antes `canViewAll`. Un agregado también es información: no devolver uno parcial como si fuera global. Una consulta que parte de `branches` no
+está filtrada por RLS: acota la sucursal en el servicio. Toda ruta GET contable nueva entra sola en la prueba de no interferencia. Cerrar o reabrir un período, también en blando, exige `canViewAll`. Consultar nunca escribe ni entrega archivos. Quién cerró o reabrió y por qué exige acceso a todas las sucursales en cualquier vía de lectura: lista, bitácora, libros y exportaciones (`closing-privacy.ts`). Un campo nuevo de un período no sale solo a un usuario limitado. El nombre del cliente exige `clients.view` y la
+metadata de auditoría, `audit.view` sin cartera asignada.
+
+## Alcance de cartera en rutas por identificador —2026-11-05
+
+RLS separa empresa y sucursal; la cartera asignada la decide la aplicación. Toda ruta nueva con un cliente o préstamo
+por identificador usa `client-scope.ts` o una regla equivalente, y fuera de alcance responde 404 como un inexistente.
+Toda ruta de Cuentas con una cuenta u operación por identificador lleva `accountReadScope` o `accountWriteScope`; una
+prueba recorre el router. Ver admite cualquiera de las dos cuentas de una transferencia; decidir exige la cuenta de la
+que sale el dinero: el origen en la transferencia y el destino en su reverso.
+
+## Selectores y calendarios propios —2026-11-05
+
+El panel nunca guarda valor propio: lee del control nativo y escribe en él con eventos `input` y `change`.
+Elegir la opción vigente no emite eventos. Sus teclas, clics y búsqueda no llegan al formulario ni al modal.
+Sin el chunk diferido, el control conserva su menú nativo y sigue operable.
+
+## PDF de contratos —2026-11-04
+
+Un diseño de contrato ya emitido no se modifica: su PDF se reconstruye y se valida por SHA-256.
+Cualquier cambio visual es una versión nueva de `pdfLayoutVersion`. El diseño solo presenta: no
+cambia palabras del texto ni calcula importes.
+
 ## Correo al cliente —2026-11-03
 
 - El correo nunca confirma, revierte, repite ni bloquea una operación: se lee de la auditoría tras el

@@ -32,6 +32,8 @@ export class CashMovementDialogComponent implements OnInit {
   @Input({ required: true }) cashRegisterName = '';
   @Input({ required: true }) currency = '';
   @Input({ required: true }) branchId = '';
+  /** En la caja de otra persona solo se ofrece el ajuste formal. */
+  @Input() correctionOnly = false;
   pendingExpenses:AccountingOperationalExpense[]=[];
   banks:AccountingBankAccount[]=[];
   @Output() readonly closed = new EventEmitter<void>();

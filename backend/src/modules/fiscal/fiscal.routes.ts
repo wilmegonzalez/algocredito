@@ -33,7 +33,7 @@ fiscalRouter.get('/accounting/fiscal/documents/:documentId', view, controller.ge
 fiscalRouter.post('/accounting/fiscal/documents/:documentId/void', voiding, controller.postDocumentVoid);
 
 fiscalRouter.get('/accounting/fiscal/exports', view, controller.getExports);
-fiscalRouter.get('/accounting/fiscal/exports/:exportId/content', view, controller.getExportContent);
+fiscalRouter.get('/accounting/fiscal/exports/:exportId/content', exporting, controller.getExportContent);
 fiscalRouter.post('/accounting/fiscal/exports/:exportId/file', exporting, controller.postExportFiled);
 fiscalRouter.get('/accounting/fiscal/reports/:report', view, controller.getReport);
 fiscalRouter.post('/accounting/fiscal/reports/:report/exports', exporting, controller.postExport);

@@ -4,7 +4,7 @@
  * Quien trabaja una cartera vuelve todo el día a los mismos veinte
  * clientes. Obligarle a buscarlos cada vez es fricción pura.
  *
- * Viven en el navegador, igual que los borradores: son una preferencia de
+ * Viven solo en memoria de la pestaña durante la sesión, igual que los borradores: son una preferencia de
  * quien usa la aplicación, no un dato de la empresa. Guardarlos en la base
  * añadiría escrituras en cada navegación sin aportar nada que la auditoría
  * no registre ya.

@@ -1,14 +1,106 @@
 # Estado actual — AlgoCrédito
 
+## Caja, cartera y sucursales —2026-11-06
+
+**GO técnico local; no es GO productivo.** `CASHIER` atiende cualquier cartera de su sucursal; `COLLECTOR` y gestores, solo la suya; un cliente trasladado no deja solicitudes sin dueño.
+Corregido C-13: `VIEWER` creaba solicitudes de excepción de límite. **D-6, con autorización expresa sobre Caja protegida:** el efectivo entra y sale de una caja solo por quien responde por ella (cobro, movimiento, devolución, desembolso), también frente a `OWNER`
+y revisores; siguen las correcciones con su permiso. Sin migración ni cambios de importes o asientos. Recertificado: PostgreSQL 1530/1530 con P0 y Financial E2E, backend 1171/0/234, frontend 1674/1674, navegador Chromium y WebKit. Cinco decisiones pendientes.
+[Matriz, decisiones y límites](CASH_PORTFOLIO_BRANCH_AUDIT.md). Sin commit.
+
+## Privacidad de borradores y navegador (R-03) —2026-11-06
+
+**GO técnico local; no es GO productivo.** Borradores, recientes/favoritos y contexto personal de
+apertura quedan solo en memoria de la pestaña, ligados a usuario/empresa/sesión. Se conserva
+recuperación al reabrir en la misma pestaña; recargar descarta el trabajo.
+
+El NO-GO anterior venía de un defecto de sincronización del nonce DPoP en el navegador, no de una
+exposición: se perdía al cambiar de empresa y provocaba una cadena de renovaciones entre pestañas
+hasta el 429. Corregido solo en el frontend, sin cambios de backend, contratos, límites, MFA,
+schema, versión, Billing ni Admin. También se corrigió un defecto real de privacidad: otra
+identidad que entraba en otra pestaña no invalidaba el formulario abierto de la anterior.
+
+Frontend verify:full 1657/1657 y build; recorridos de sesión Chromium 9/9 y WebKit 9/9, con tres
+repeticiones estables; Préstamos 39/39 por motor, Cuentas Chromium 3/3, Passkeys 4/4. PostgreSQL,
+P0 y Financial E2E no se repiten por no cambiar backend. Safari/Edge/Chrome instalados y Windows
+sin ejecutar. [Causa, evidencia y riesgos](../frontend/docs/BROWSER_DATA_PRIVACY.md#cierre-de-sesión-pestañas-y-empresas-2026-11-06). Sin commit.
+
+## Autorización contable (R-02) —2026-11-06
+
+**C-12 corregido (2026-11-06):** un usuario limitado ve el período y su estado, pero no quién cerró ni por qué: ni en la lista, ni en la bitácora, ni en los asientos del cierre anual y sus exportaciones, dos vías
+que halló un barrido de las rutas GET. Sin cambios de cierres, asientos ni datos guardados. También se corrigieron los filtros de la bitácora, que rechazaban entidades con guion y acciones con dígitos, y la limpieza de las suites con rol real, ahora como dueño: 39/39. PostgreSQL 1540/1540 con P0 y Financial E2E, frontend 1676/1676, navegador Chromium y WebKit 5/5. GO técnico local; no autoriza producción. [Detalle](ACCOUNTING_AUTHORIZATION_AUDIT_R02.md#c-12-información-de-cierres-contables-2026-11-06).
+
+**C-11 corregido (2026-11-06):** `preflight`, `transitions` y `health` exigen acceso a todas las sucursales, y la conciliación de caja se limita al alcance del usuario. Sin cambios de
+cálculos ni migración. PostgreSQL 1516/1516 con P0 y Financial E2E, frontend 1661/1661, navegador Chromium y WebKit 2/2. También se corrigió un defecto ajeno: un rol sin `dashboard.view` colgaba la pestaña por un bucle de
+redirección en `/inicio`; ahora entra a su primer módulo o a `/perfil`. [Detalle](ACCOUNTING_AUTHORIZATION_AUDIT_R02.md#c-11-información-contable-entre-sucursales-2026-11-06).
+
+**GO técnico local; no es GO productivo.** Contabilidad sigue siendo institucional: la cartera no la limita. Corregidos seis defectos:
+metadata de auditoría y nombre del cliente en asientos sin su permiso, conciliación de cartera sin alcance de sucursal, descarga fiscal con
+solo consulta, corrida de conciliación con solo consulta y, autorizado por el propietario, cierre y reapertura de período por usuario de una sucursal.
+Sin migración, reglas económicas ni asientos; versión y esquema intactos.
+PostgreSQL 1514/0/0 con P0 y Financial E2E; backend 1171/0/232; frontend 1633/1633. [Matriz, evidencia y riesgos](ACCOUNTING_AUTHORIZATION_AUDIT_R02.md). Sin commit.
+
+## Hardening de seguridad —2026-11-05
+
+**GO técnico local; no es GO productivo.** Sin P0 demostrado. Corregidos dos P1: rutas de cliente (cumplimiento,
+afiliaciones, cuentas, ciclo de vida, traslado, cola de revisión) ignoraban la cartera asignada. También límite de
+contraseñas por cuenta y dos errores 500. Sin migración, reglas económicas, Billing ni Admin; versión y esquema intactos.
+Con autorización del propietario, la cartera también limita en Cuentas las lecturas (34 rutas y dos listados), las escrituras
+(37 rutas), la apertura y cinco bandejas. En una escritura manda la cuenta de la que sale el dinero. Se decide en la ruta y
+ningún cálculo cambia. PostgreSQL 1502/0/0 con P0 y Financial E2E; backend 1171/0/231; barrido 1101 peticiones. R-03 con GO técnico local (ver su sección). [Matriz, límites y reproducción](SECURITY_HARDENING_AUDIT_2026_11.md). Sin commit.
+
+## Selectores y calendarios propios del frontend público —2026-11-05
+
+**GO técnico local; NO-GO para certificar Windows y WCAG.** Los menús que pintaba el sistema operativo
+se sustituyen por paneles de la aplicación en los select simples y `input type=date`, con una sola pieza
+compartida (`shared/ui/popup`) y sin reescribir plantillas: el control nativo sigue siendo la fuente de
+verdad de valor, `ngModel`, validación y eventos. Angular CDK22.2.2 es dependencia nueva, en un chunk
+diferido (inicial446.69kB); si no carga, se usa el menú nativo. Sin cambios de versión, backend, API,
+permisos, SQL, Admin ni reglas de negocio. Quedan nativos `select[multiple]`, `time` y `datetime-local`.
+Verify:full1616/1616, build y audit de producción0. Recorrido real41 rutas×3 anchos con94 selectores y
+17 calendarios abiertos, teclado, modal, táctil y tema oscuro: Chromium, WebKit y Firefox4/4. Matriz450
+visitas×3 motores,0 incidencias. Regresión E2E de flujos críticos PASS (detalle en TESTING).
+**NOT RUN:** Windows, Safari/Edge/Chrome instalados, dispositivos físicos y lectores de pantalla reales.
+[Informe, cobertura y pendientes](../frontend/docs/VISUAL_MODERNIZATION.md). Sin persistente/producción/commit.
+
+## Controles y responsive del frontend público —2026-11-05
+
+**GO técnico local de cambios compartidos; cobertura integral multi-OS pendiente.**
+Inventario automático186 plantillas/129 hojas previas/52 rutas/2266 controles. Nuevo
+mixin controls amplía la base existente a formularios fuera de grids; reserva palabras
+completas en acciones, mantiene tablas con scroll contenido y campos nativos accesibles.
+Corrige desbordamientos320px en Auditoría/Plantillas, nombres accesibles de asignación
+por cliente y3 main anidados. Menú de fila con foco después del render, flechas/Home/End,
+Escape y devolución de foco; mismos eventos/acciones/permisos. Sin dependencias nuevas,
+versión1.5.1 y principal186/Admin004 intactos. No se modifica Admin, backend runtime,
+contratos API, seguridad, navegación funcional, SQL, historia o semántica financiera.
+Trabajo previo de PDF/pruebas backend/docs preservado. Sin persistente/producción/commit.
+
+Verify:full1600/1600 PASS, tipos/arquitectura632 TS/build PASS (avisos existentes);
+matriz real45 vistas×5 anchos×2 temas×3 navegadores=1350 combinaciones sin incidencias
+registradas. Chromium/Firefox/WebKit, formularios y cambios sin guardar; galería de
+estrés60 combinaciones reproduce texto vertical antiguo y prueba corrección/scroll.
+Apertura existente Chromium6/6,WebKit2/2 PASS. Sin P0/Financial E2E globales por alcance
+exclusivamente visual. NO declarar auditoría integral finalizada: Windows Chrome/Edge,
+dispositivos/lectores reales y estados/modalidades/fichas pendientes se enumeran en el
+[informe visual](../frontend/docs/VISUAL_MODERNIZATION.md), con capturas y repetición.
+
+## PDF de contratos: diseño3 —2026-11-04
+
+**GO técnico local.** Corrige texto encimado («destinado a:») y firmas tomadas por sección en la plantilla por
+defecto. Los contratos nuevos usan `pdfLayoutVersion:3`; los emitidos conservan su diseño y huella: para ver el
+cambio en un préstamo hay que generar otra versión. Sin SQL ni cambios de importes.
+PostgreSQL completo1481/0/0, backend1167 PASS/228 SKIP, build y arquitectura PASS; frontend sin cambios.
+`{{frequency}}` se imprime en español (SEMANAL/QUINCENAL/MENSUAL) solo en contratos nuevos; el emitido conserva su texto
+y `loan.frequency` el valor interno. [Decisión](DECISIONS.md), [pruebas](TESTING.md).
+
 ## Notificaciones y comunicaciones a clientes —2026-11-03
 
 **GO técnico local; NO-GO productivo.** Fuente, baseline y `EXPECTED_SCHEMA_VERSION` **186**
 (`client_communications`); principal185, Admin004 y anteriores intactos; producto1.5.0.
-**La base local persistente sigue en185: 186 NO aplicada.** Una API con este código sobre185
-informa migración pendiente y el worker de correos queda en pausa sin error. **Bloqueo de orden:**
-Admin solo acepta principal184–185 (`algocredito-admin/backend/src/admin/principal-contract.ts`, también
-su paquete y prueba de par): con186 no arranca tras reiniciarse. Primero Admin compatible, que requiere
-autorización expresa; después detener API, `bash database/migrate-local.sh` y arrancar. Sin producción ni Billing/AlgoBack.
+**Base local persistente en186 (2026-11-04, autorización expresa):** preflight/verify/checksum PASS, cero pendientes;
+respaldo privado restaurado con282 tablas idénticas y, tras migrar, solo cambian el ledger y las3 tablas nuevas (vacías).
+Admin acepta principal184–186 (hallazgo de orden resuelto; su copia de `smtp-client.ts` se sincronizó) con64/64 sobre186.
+API y Admin reiniciados, salud200. Respaldo en Library/Application Support/AlgoCredito/local-upgrade-186. Sin producción ni Billing/AlgoBack.
 
 Configuración → Notificaciones y comunicaciones (`/configuracion/comunicaciones`): servicio de
 correo (mudado desde Empresa, con proveedores, prueba de conexión y de envío), avisos, plantillas e
@@ -20,8 +112,10 @@ Sin cambios de Financial Core: el worker lee `audit_logs`, escrita en la transac
 Pruebas: PostgreSQL completo1480 PASS/0 FAIL/0 SKIP (P0/Financial E2E; 2 suites nuevas); backend
 1158 PASS/228 SKIP (PG aparte y Dart), build y arquitectura; `verify:full`1596; E2E Chromium39/WebKit39;
 185→186, baselines184–186, historia1/2/153, instalación limpia, matriz, restore y contratos PASS.
-Fallo no explicado: en un corte anterior `postgres-customer-accounts-autodebit-alerts` caso08 falló
-una vez con suites en paralelo; aislado6/6 y completo sin paralelo PASS. NOT RUN: buzones reales, API
+Fallo intermitente de `postgres-customer-accounts-autodebit-alerts` caso08 (dos veces, una sin suites en paralelo): el
+barrido retiene la ejecución y el worker la aplaza a su siguiente pasada, sin perder ni duplicar el intento (caso08b lo
+demuestra). La prueba asumía el intento ya hecho; ahora hace esa pasada, conservando sus aserciones. Focal15/15 en8 corridas.
+NOT RUN: buzones reales, API
 de proveedor (solo SMTP), débito automático real con correo (auditoría sintética) y persistente.
 [Contrato](../backend/docs/NOTIFICATIONS_ALERTS_AUDIT.md#comunicaciones-a-clientes-y-socios-2026-11-03).
 
@@ -2274,7 +2368,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-04**
+**Última actualización: 2026-11-07**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3112,7 +3206,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.1**.
+- Producto / objetivo estable: **1.5.2**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

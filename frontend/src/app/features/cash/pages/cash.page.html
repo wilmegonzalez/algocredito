@@ -29,7 +29,7 @@
 </nav>
 }
 
-<main
+<section
   class="cash-workspace"
   [attr.role]="groupSections.length > 1 ? 'tabpanel' : 'region'"
   [id]="'cash-panel-' + activeSection"
@@ -222,7 +222,7 @@
   (cancelRequested)="overview.cancelLimitException($event)"
     />
   }
-</main>
+</section>
 
 @if (overview.showOpening) {
   <app-cash-opening-dialog
@@ -446,6 +446,7 @@
     [cashRegisterName]="workflow.detail.session.cashRegisterName"
     [branchId]="workflow.detail.session.branchId"
     [currency]="workflow.detail.session.currency"
+    [correctionOnly]="workflow.movementCorrectionOnly"
     (closed)="workflow.showMovement = false"
     (submitted)="saveMovement($event)"
     (evidenceSelected)="workflow.uploadMovementEvidence($event)"

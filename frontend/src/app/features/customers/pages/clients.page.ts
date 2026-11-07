@@ -1,3 +1,4 @@
+import { SensitiveBrowserStateService } from '../../../core/sensitive-browser-state.service';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -95,6 +96,7 @@ export class ClientsPage implements OnInit {
   private readonly unsaved = inject(UnsavedChangesService);
   private readonly toast = inject(ToastService);
   private readonly undo = inject(UndoService);
+  private readonly undoLease = inject(SensitiveBrowserStateService).capture();
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -329,7 +331,7 @@ export class ClientsPage implements OnInit {
       this.draftId = draft.draftId;
       this.recoveredDraftAge = draftAgeLabel(draft.savedAt);
     } else {
-      this.draftId = crypto.randomUUID();
+      this.draftId = this.drafts.createId();
     }
     this.showForm = true;
   }
@@ -346,9 +348,9 @@ export class ClientsPage implements OnInit {
 
   /** Descarta lo recuperado y empieza de cero. */
   discardDraft(): void {
-    this.drafts.discard(this.draftKind);
+    this.drafts.discard(this.draftKind, this.draftId);
     this.model = createEmptyClientForm();
-    this.draftId = crypto.randomUUID();
+    this.draftId = this.drafts.createId();
     this.recoveredDraftAge = '';
   }
   openEdit(client: Client): void {
@@ -369,6 +371,7 @@ export class ClientsPage implements OnInit {
     this.showForm = false;
     this.editingClient = null;
     this.error = '';
+    this.cdr.markForCheck();
   }
   documentTypeChanged(): void {
     Object.assign(this.model, normalizeClientDocumentFields(this.model));
@@ -443,7 +446,7 @@ export class ClientsPage implements OnInit {
         // El borrador se retira en cuanto el cliente existe de verdad. Un
         // borrador que sobreviva a su propio envío es lo que produce
         // duplicados cuando alguien lo recupera después.
-        this.drafts.discard(this.draftKind);
+        this.drafts.discard(this.draftKind, this.draftId);
         this.recoveredDraftAge = '';
         this.showForm = false;
         this.editingClient = null;
@@ -542,7 +545,7 @@ export class ClientsPage implements OnInit {
             `Deshacer archivado: ${reason}`
           ),
           onUndone: () => { this.load(); }
-        });
+        }, this.undoLease);
       },
       error: (error) => {
         this.lifecycleError = clientApiErrorMessage(
@@ -588,7 +591,7 @@ export class ClientsPage implements OnInit {
             `Deshacer restauracion: ${reason}`
           ),
           onUndone: () => { this.load(); }
-        });
+        }, this.undoLease);
       },
       error: (error) => {
         this.lifecycleError = clientApiErrorMessage(

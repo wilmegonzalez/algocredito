@@ -34,7 +34,7 @@ export class FormDraftSession<T extends Record<string, unknown>> {
       this.recoveredAge = draftAgeLabel(stored.savedAt);
       return { ...empty, ...stored.value };
     }
-    this.draftId = crypto.randomUUID();
+    this.draftId = this.storage.createId();
     return empty;
   }
 
@@ -45,14 +45,14 @@ export class FormDraftSession<T extends Record<string, unknown>> {
 
   /** La persona prefiere empezar de cero. */
   discard(): void {
-    this.storage.discard(this.kind);
-    this.draftId = crypto.randomUUID();
+    this.storage.discard(this.kind, this.draftId);
+    this.draftId = this.storage.createId();
     this.recoveredAge = '';
   }
 
   /** Se confirmó: el borrador ya no existe. */
   completed(): void {
-    this.storage.discard(this.kind);
+    this.storage.discard(this.kind, this.draftId);
     this.draftId = '';
     this.recoveredAge = '';
   }

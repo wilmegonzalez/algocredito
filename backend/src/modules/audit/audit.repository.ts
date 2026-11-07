@@ -95,6 +95,17 @@ const auditResultSql = `CASE
   ELSE 'SUCCESS'
 END`;
 
+/*
+ * C-12: quién cerró o reabrió un período o un ejercicio, y por qué, es de toda la
+ * empresa. SQL estático: se añade según el alcance del servidor, nunca desde la petición.
+ */
+function auditClosingExclusionSql(alias: string) {
+  return `AND NOT (
+    ${alias}.entity_type IN ('accounting-period', 'accounting-fiscal-year-close')
+    OR COALESCE(${alias}.metadata->>'sourceType', '') = 'accounting_year_close'
+  )`;
+}
+
 function auditBranchScopeSql(alias: string, parameter: number) {
   return `(
     $${parameter}::uuid IS NULL
@@ -190,8 +201,10 @@ export async function findAuditLogs(
   forcedActorId = '',
   branchId = '',
   allowedSections: readonly string[] = ['INTERNAL', 'ADMIN'],
-  portfolioUserId: string | null = null
+  portfolioUserId: string | null = null,
+  hideClosings = false
 ) {
+  const closingScope = hideClosings ? auditClosingExclusionSql('a') : '';
   const actorId = forcedActorId || query.actorId;
   const offset = (query.page - 1) * query.limit;
   /*
@@ -221,7 +234,8 @@ export async function findAuditLogs(
     AND ${auditGroupSql(10)}
     AND ${auditSectionSql('a', 11, 12)}
     AND ($13::uuid IS NULL OR a.branch_id = $13::uuid)
-    AND ${auditPortfolioScopeSql('a', 14)}`;
+    AND ${auditPortfolioScopeSql('a', 14)}
+    ${closingScope}`;
   const params = [
     tenantId,
     query.action,
@@ -279,7 +293,8 @@ export async function findAuditLogs(
     AND (NULLIF($2::text, '') IS NULL OR a.user_id = NULLIF($2::text, '')::uuid)
     AND ${auditBranchScopeSql('a', 3)}
     AND (${auditSectionExpressionSql('a')}) = ANY($4::text[])
-    AND ${auditPortfolioScopeSql('a', 5)}`;
+    AND ${auditPortfolioScopeSql('a', 5)}
+    ${closingScope}`;
   const resumenParametros = [
     tenantId, actorId, branchId || null, [...allowedSections], portfolioUserId
   ];
@@ -340,6 +355,7 @@ export async function findAuditLogs(
        AND ${auditBranchScopeSql('a', 2)}
        AND (${auditSectionExpressionSql('a')}) = ANY($3::text[])
        AND ${auditPortfolioScopeSql('a', 4)}
+       ${closingScope}
      GROUP BY u.id
      ORDER BY u.name`,
     [tenantId, branchId || null, [...allowedSections], portfolioUserId]

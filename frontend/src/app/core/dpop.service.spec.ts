@@ -40,4 +40,39 @@ describe('DpopService', () => {
       accessToken: 'copied-token'
     })).toBeRejectedWithError('DPOP_PRIVATE_KEY_MISSING');
   });
+
+  it('una respuesta tardía de otra pestaña no resucita la clave ya borrada al cerrar sesión', async () => {
+    const otherTab = new DpopService();
+    await service.rotateKey();
+    await otherTab.currentKey();
+    await service.removeKey();
+    await otherTab.setNonce('late-nonce');
+    expect(await new DpopService().currentKey()).toBeNull();
+  });
+
+  it('una respuesta tardía de otra pestaña no sustituye la clave de un acceso posterior', async () => {
+    const otherTab = new DpopService();
+    await service.rotateKey();
+    await otherTab.currentKey();
+    const newer = await service.rotateKey();
+    await otherTab.setNonce('late-nonce');
+    const stored = await new DpopService().currentKey();
+    expect(stored?.publicJwk.x).toBe(newer.publicJwk.x);
+    expect(stored?.nonce).toBeUndefined();
+  });
+
+  it('dos escrituras seguidas conservan la última y quedan guardadas al resolverse', async () => {
+    await service.rotateKey();
+    void service.setNonce('first-nonce');
+    await service.setNonce('second-nonce');
+    expect((await new DpopService().currentKey())?.nonce).toBe('second-nonce');
+  });
+
+  it('reloadKey lee el nonce que otra pestaña acaba de guardar', async () => {
+    const otherTab = new DpopService();
+    await service.rotateKey();
+    await otherTab.currentKey();
+    await service.setNonce('rotated-by-other-tab');
+    expect((await otherTab.reloadKey())?.nonce).toBe('rotated-by-other-tab');
+  });
 });

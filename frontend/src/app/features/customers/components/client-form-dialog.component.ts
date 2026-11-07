@@ -95,7 +95,7 @@ export class ClientFormDialogComponent implements AfterViewInit, OnChanges {
    * no un evento del DOM, y puesta en el formulario no se emite nunca —el
    * autoguardado no llegaba a ejecutarse ni una vez.
    *
-   * La espera evita escribir en `localStorage` en cada pulsación sin
+   * La espera agrupa las actualizaciones del borrador en memoria sin
    * retrasar de forma perceptible la red de seguridad.
    */
   ngAfterViewInit(): void {

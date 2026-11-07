@@ -1,30 +1,5 @@
-/**
- * Borradores de formularios largos.
- *
- * El problema real que resuelve: alguien lleva veinte minutos capturando un
- * cliente, se le cierra el navegador o se queda sin conexión, y lo pierde
- * todo.
- *
- * **Los borradores viven solo en el navegador.** No se mandan al servidor
- * hasta que la persona confirma. Guardarlos en la base crearía clientes y
- * solicitudes a medio hacer que aparecerían en listados, informes y
- * contadores sin que nadie los haya dado de alta: el remedio sería peor.
- * Además, así funciona sin conexión, que es justo uno de los casos.
- *
- * Cómo se evitan los duplicados:
- *
- *   * Cada borrador lleva un `draftId` estable desde que se abre el
- *     formulario. Cuando la operación admite clave de idempotencia
- *     —préstamos, pagos—, se usa esa misma, así que confirmar dos veces
- *     desde dos pestañas crea **un** registro, no dos.
- *   * Al confirmar con éxito, el borrador se descarta. Un borrador que
- *     sobreviviera a su propio envío es exactamente lo que produce
- *     duplicados al recuperarlo después.
- *
- * Este módulo es puro: decide claves, caducidad y qué se guarda. El acceso
- * al almacenamiento vive en el servicio, para poder probar esto sin
- * navegador.
- */
+/** Session-scoped form recovery. Values live only in RAM; reload/closing loses them.
+ * Final operations and financial idempotency stay with their existing services. */
 
 export const DRAFT_PREFIX = 'algocredito.draft';
 

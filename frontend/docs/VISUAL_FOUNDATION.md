@@ -359,3 +359,12 @@ su enlace solo aparece con permiso; apunta a Contabilidad, sección Fiscal.
 Capturas locales en `artifacts/single-financial-operator-2026-10-28/{chromium,webkit}`.
 Son escenarios de lectura UI sintéticos; la prueba monetaria representada real
 está separada en PostgreSQL. [Contrato](../../backend/docs/accounts/SINGLE_FINANCIAL_OPERATOR.md).
+
+## Controles y distribución —2026-11-05
+
+La ampliación vigente se documenta en [VISUAL_MODERNIZATION](VISUAL_MODERNIZATION.md).
+Sustituye la política anterior de permitir `overflow-wrap:anywhere` en botones:
+las palabras reservan ancho intrínseco y las tablas conservan scroll contenido.
+El nuevo mixin controls completa los campos fuera de los contenedores originales,
+sin reemplazar su semántica nativa. Ver cobertura y límites, no inferir certificación
+Windows/WCAG integral a partir del inventario de fuentes.

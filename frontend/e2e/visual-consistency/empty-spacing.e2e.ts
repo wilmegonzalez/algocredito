@@ -25,9 +25,9 @@ test('estado sin tipos habilitados: acción dentro de la tarjeta con separación
   if(await menu.isVisible())await menu.click();
   await openSidebarLink(page,/^Configuración de cuentas$/);
   const panel=page.locator('#accounts-panel-products');
-  const cta=panel.getByRole('link',{name:'Configurar y habilitar un tipo de cuenta',exact:true});
+  const cta=panel.getByRole('link',{name:'Revisar requisitos y solicitar ahorro',exact:true});
   await expect(cta).toBeVisible();
-  await expect(panel.locator('.empty-state')).toContainText('Configurar y habilitar un tipo de cuenta');
+  await expect(panel.locator('.empty-state')).toContainText('Revisar requisitos y solicitar ahorro');
   const output=`/tmp/algocredito-spacing-2026-10-28/${browserName}/${info.project.name}`;
   mkdirSync(output,{recursive:true});
   for(const theme of ['light','dark'] as const){

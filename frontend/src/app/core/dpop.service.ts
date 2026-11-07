@@ -14,6 +14,8 @@ const STORE_NAME = 'dpop_keys';
 @Injectable({ providedIn: 'root' })
 export class DpopService {
   private cached: StoredDpopKey | null = null;
+  /** Mantiene el orden de las escrituras de esta pestaña: la última gana. */
+  private writes: Promise<unknown> = Promise.resolve();
 
   async rotateKey(): Promise<StoredDpopKey> {
     const pair = await crypto.subtle.generateKey(
@@ -29,13 +31,20 @@ export class DpopService {
       publicJwk,
       createdAt: new Date().toISOString()
     };
-    await this.put(record);
+    await this.enqueue(() => this.put(record));
     this.cached = record;
     return record;
   }
 
   async currentKey(): Promise<StoredDpopKey | null> {
     if (this.cached) return this.cached;
+    this.cached = await this.get();
+    return this.cached;
+  }
+
+  /** Vuelve a leer la clave: otra pestaña pudo rotar el nonce o iniciar otro acceso. */
+  async reloadKey(): Promise<StoredDpopKey | null> {
+    await this.writes;
     this.cached = await this.get();
     return this.cached;
   }
@@ -50,11 +59,12 @@ export class DpopService {
 
   async setNonce(nonce: string | null): Promise<void> {
     if (!nonce) return;
-    const key = await this.currentKey();
-    if (!key) return;
-    const updated = { ...key, nonce };
-    await this.put(updated);
-    this.cached = updated;
+    await this.enqueue(async () => {
+      const key = await this.currentKey();
+      if (!key) return;
+      this.cached = { ...key, nonce };
+      await this.storeNonce(key, nonce);
+    });
   }
 
   async publicJwk(): Promise<JsonWebKey> {
@@ -126,16 +136,48 @@ export class DpopService {
   }
 
   async removeKey(): Promise<void> {
+    await this.enqueue(async () => {
+      const database = await this.open();
+      await new Promise<void>((resolve, reject) => {
+        const request = database.transaction(STORE_NAME, 'readwrite')
+          .objectStore(STORE_NAME)
+          .delete('current');
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+      database.close();
+      this.cached = null;
+    });
+  }
+
+  private enqueue<T>(write: () => Promise<T>): Promise<T> {
+    const result = this.writes.then(write, write);
+    this.writes = result.catch(() => undefined);
+    return result;
+  }
+
+  /**
+   * Lee y escribe en una sola transacción, y solo sobre la clave de esta pestaña.
+   * Una respuesta tardía no puede devolver una clave ya borrada al cerrar sesión
+   * ni sustituir la de un acceso posterior hecho en otra pestaña.
+   */
+  private async storeNonce(key: StoredDpopKey, nonce: string): Promise<void> {
     const database = await this.open();
     await new Promise<void>((resolve, reject) => {
-      const request = database.transaction(STORE_NAME, 'readwrite')
-        .objectStore(STORE_NAME)
-        .delete('current');
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      const transaction = database.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+      const read = store.get('current');
+      read.onsuccess = () => {
+        const stored = read.result as StoredDpopKey | undefined;
+        if (stored && stored.publicJwk.x === key.publicJwk.x && stored.publicJwk.y === key.publicJwk.y) {
+          store.put({ ...stored, nonce });
+        }
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
     });
     database.close();
-    this.cached = null;
   }
 
   private encodeJson(value: unknown): string {

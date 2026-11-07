@@ -116,7 +116,7 @@
     .context-chip { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); }
     .context-chip lucide-icon { display: grid; place-items: center; flex: 0 0 auto; color: var(--text-accent-strong); }
     .context-part { display: grid; gap: 3px; min-width: 0; flex: 0 1 auto; line-height: 1.1; }
-    .context-part small { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .12em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+    .context-part small { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
     .context-part strong { color: var(--text-neutral-strong); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .branch-picker { display: grid; flex: 0 1 230px; gap: 4px; min-width: 170px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); }
     .branch-picker > span { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .12em; line-height: 1; }

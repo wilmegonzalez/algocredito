@@ -7,6 +7,8 @@ import { dateInTimeZone } from '../../shared/date-time.js';
 import { audit } from '../../shared/utils.js';
 import { fail } from '../accounts/account-gates.js';
 import { complianceProfileSchema, complianceReviewSchema } from '../accounts/accounts.rules.js';
+import { assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
+import { assertClientInScope, CLIENT_IN_PORTFOLIO_SQL } from './client-scope.js';
 
 /**
  * Perfil de cumplimiento del cliente (schema 160).
@@ -35,6 +37,7 @@ function stateOf(row: { decision: string | null; nextReviewOn: string } | undefi
 export async function complianceProfile(req: Request) {
   const auth = authOf(req);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, String(req.params.clientId), { hideArchived: true });
     const owner = await client.query<{ id: string; timezone: string; occupation: string | null; branchId: string; clientName:string }>(`SELECT c.id, o.timezone,c.occupation,concat_ws(' ',c.first_name,c.last_name) AS "clientName",COALESCE(c.servicing_branch_id,c.origin_branch_id) AS "branchId" FROM clients c
         JOIN organizations o ON o.id=c.tenant_id WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, String(req.params.clientId)]);
     if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
@@ -87,6 +90,7 @@ export async function prepareComplianceProfile(req: Request) {
   await repository.withTenant(auth.tenantId, async client => {
     const owner = await client.query<{ is_anonymized: boolean }>(
       'SELECT is_anonymized FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, clientId]);
+    await assertClientInScope(client, req, clientId);
     if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     if (owner.rows[0].is_anonymized) fail(422, 'CLIENT_COMPLIANCE_CLIENT_INVALID', 'Un cliente anonimizado no admite perfil de cumplimiento.');
     await assertNoClientConflict(client, auth.tenantId, auth.userId, clientId);
@@ -112,6 +116,7 @@ export async function reviewComplianceProfile(req: Request) {
   const auth = authOf(req), data = complianceReviewSchema.parse(req.body);
   const clientId = String(req.params.clientId), profileId = String(req.params.profileId);
   await repository.withTenant(auth.tenantId, async client => {
+    await assertClientInScope(client, req, clientId);
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))', [`client-compliance:${auth.tenantId}:${clientId}`]);
     const profile = await client.query<{ prepared_by: string; version: number; latest: number; reviewed: boolean }>(
       `SELECT p.prepared_by, p.version,
@@ -145,12 +150,14 @@ export async function complianceReviewQueue(req:Request){
    const predicate=`p.tenant_id=$1 AND NOT c.is_anonymized AND NOT EXISTS(SELECT 1 FROM client_compliance_reviews r WHERE r.tenant_id=p.tenant_id AND r.profile_id=p.id)
     AND NOT EXISTS(SELECT 1 FROM client_compliance_profiles n WHERE n.tenant_id=p.tenant_id AND n.client_id=p.client_id AND n.version>p.version)
     AND ($2='' OR concat_ws(' ',c.first_name,c.last_name) ILIKE '%'||$2||'%')`;
-   const count=await client.query<{total:number}>(`SELECT count(*)::int AS total FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id WHERE ${predicate}`,[auth.tenantId,query.search]);
+   const limited=assignedPortfolioOnly(req);
+   const scope=(flag:string)=>`AND (${flag}::boolean=false OR ${CLIENT_IN_PORTFOLIO_SQL('c','$3::uuid')})`;
+   const count=await client.query<{total:number}>(`SELECT count(*)::int AS total FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id WHERE ${predicate} ${scope('$4')}`,[auth.tenantId,query.search,auth.userId,limited]);
    const rows=await client.query(`SELECT p.id,p.client_id AS "clientId",concat_ws(' ',c.first_name,c.last_name) AS "clientName",p.version,p.prepared_at AS "preparedAt",
      u.name AS "preparedByName",p.risk_rating AS "riskRating",p.prepared_by=$3 AS "preparedByMe"
      FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id
-     JOIN users u ON u.id=p.prepared_by WHERE ${predicate} ORDER BY p.prepared_at,p.id LIMIT $4 OFFSET $5`,
-     [auth.tenantId,query.search,auth.userId,query.pageSize,(query.page-1)*query.pageSize]);
+     JOIN users u ON u.id=p.prepared_by WHERE ${predicate} ${scope('$6')} ORDER BY p.prepared_at,p.id LIMIT $4 OFFSET $5`,
+     [auth.tenantId,query.search,auth.userId,query.pageSize,(query.page-1)*query.pageSize,limited]);
    return {items:rows.rows,total:count.rows[0]!.total,page:query.page,pageSize:query.pageSize};
  },{readOnlySnapshot:true});
 }

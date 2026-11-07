@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { assertClientInScope } from './client-scope.js';
 import type { RequestHandler } from 'express';
 import type { PoolClient } from 'pg';
 import { currentRequestContext } from '../../core/http/request-context.js';
@@ -194,7 +195,10 @@ export const getClientLifecycle: RequestHandler = async (req, res, next) => {
     const clientId = uuid.parse(req.params.id);
     const row = await repository.withTenant(
       auth.tenantId,
-      (client) => loadLifecycle(client, auth.tenantId, clientId)
+      async (client) => {
+        await assertClientInScope(client, req, clientId);
+        return loadLifecycle(client, auth.tenantId, clientId);
+      }
     );
     if (!row) {
       res.status(404).json({ message: 'Cliente no encontrado.' });
@@ -212,6 +216,7 @@ export const postClientArchive: RequestHandler = async (req, res, next) => {
     const clientId = uuid.parse(req.params.id);
     const { reason } = clientArchiveSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
+      await assertClientInScope(client, req, clientId);
       const row = await loadLifecycle(client, auth.tenantId, clientId, true);
       if (!row) return { error: 'NOT_FOUND' } as const;
       const eligibility = responseFor(row);
@@ -259,6 +264,7 @@ export const postClientRestore: RequestHandler = async (req, res, next) => {
     const clientId = uuid.parse(req.params.id);
     const { reason } = clientArchiveSchema.parse(req.body);
     const result = await repository.withTenant(auth.tenantId, async (client) => {
+      await assertClientInScope(client, req, clientId);
       const row = await loadLifecycle(client, auth.tenantId, clientId, true);
       if (!row) return { error: 'NOT_FOUND' } as const;
       const eligibility = responseFor(row);
@@ -321,7 +327,8 @@ async function destructiveAction(
     };
   }
   const result = await repository.withTenant(auth.tenantId, async (client) => {
-    const row = await loadLifecycle(client, auth.tenantId, clientId, true);
+    await assertClientInScope(client, req, clientId);
+      const row = await loadLifecycle(client, auth.tenantId, clientId, true);
     if (!row) return { error: 'NOT_FOUND' } as const;
     const eligibility = responseFor(row);
     if (!eligibility.canAnonymize || !eligibility.canPurge) {

@@ -7,16 +7,16 @@
  * depende byte por byte del diseño anterior.
  */
 
-type Color = { r: number; g: number; b: number };
+export type Color = { r: number; g: number; b: number };
 
-const PAGE = { width: 595.28, height: 841.89 };
-const MARGIN = 48;
-const BRAND: Color = { r: 0.08, g: 0.42, b: 0.27 };
-const BRAND_DARK: Color = { r: 0.07, g: 0.25, b: 0.18 };
-const INK: Color = { r: 0.13, g: 0.18, b: 0.16 };
-const MUTED: Color = { r: 0.39, g: 0.46, b: 0.42 };
-const WASH: Color = { r: 0.93, g: 0.96, b: 0.94 };
-const RULE: Color = { r: 0.84, g: 0.89, b: 0.86 };
+export const PAGE = { width: 595.28, height: 841.89 };
+export const MARGIN = 48;
+export const BRAND: Color = { r: 0.08, g: 0.42, b: 0.27 };
+export const BRAND_DARK: Color = { r: 0.07, g: 0.25, b: 0.18 };
+export const INK: Color = { r: 0.13, g: 0.18, b: 0.16 };
+export const MUTED: Color = { r: 0.39, g: 0.46, b: 0.42 };
+export const WASH: Color = { r: 0.93, g: 0.96, b: 0.94 };
+export const RULE: Color = { r: 0.84, g: 0.89, b: 0.86 };
 
 const WIN_ANSI: Record<string, number> = {
   '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85,
@@ -87,7 +87,7 @@ function wrap(value: string, maxWidth: number, size: number, bold = false): stri
   return lines;
 }
 
-class PageCanvas {
+export class PageCanvas {
   readonly operators: string[] = [];
 
   rect(x: number, y: number, width: number, height: number, fill: Color): void {
@@ -106,7 +106,7 @@ class PageCanvas {
   }
 }
 
-function isSection(line: string): boolean {
+export function isSection(line: string): boolean {
   const value = line.trim();
   return value.length >= 3
     && value.length <= 72
@@ -115,7 +115,7 @@ function isSection(line: string): boolean {
     && value === value.toLocaleUpperCase('es');
 }
 
-function makePdf(streams: string[]): Buffer {
+export function makePdf(streams: string[]): Buffer {
   const count = streams.length;
   const pageIds = streams.map((_, index) => 3 + index * 2);
   const objects = [

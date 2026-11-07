@@ -21,11 +21,18 @@ import {
   selectOrganizationSchema
 } from './auth.schemas.js';
 import { beginMfaLogin } from '../mfa/mfa.service.js';
+import { failedLoginThrottle } from './login-throttle.js';
 
 export const postLogin: RequestHandler = async (req, res, next) => {
   try {
     const data = loginSchema.parse(req.body);
     requireInitialDpop(req, data.dpopPublicJwk);
+    const retryAfter = failedLoginThrottle.retryAfterSeconds(data.identifier);
+    if (retryAfter) {
+      res.setHeader('Retry-After', String(retryAfter));
+      res.status(429).json({ message: 'Demasiadas solicitudes. Espera un momento e intenta nuevamente.' });
+      return;
+    }
     const result = await repository.query(
       `SELECT id, name, username, email, password_hash, is_active, auth_version
        FROM users
@@ -40,6 +47,7 @@ export const postLogin: RequestHandler = async (req, res, next) => {
       user?.password_hash ?? DUMMY_PASSWORD_HASH
     );
     if (!user || !user.is_active || !passwordMatches) {
+      failedLoginThrottle.recordFailure(data.identifier);
       if (user) {
         const organizations = await organizationOptions(user.id);
         for (const organization of organizations) {
@@ -61,6 +69,7 @@ export const postLogin: RequestHandler = async (req, res, next) => {
       res.status(401).json({ message: 'Credenciales inválidas.' });
       return;
     }
+    failedLoginThrottle.clear(data.identifier);
 
     const organizations = await organizationOptions(user.id);
     if (!organizations.length) {

@@ -210,14 +210,28 @@ function isReadMethod(method: string): boolean {
   return ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
 }
 
+/** Una respuesta de un token ya rotado traería el nonce anterior. */
+function belongsToCurrentToken(request: HttpRequest<unknown>, session: SessionService): boolean {
+  const sent = request.headers.get('Authorization');
+  return !sent || sent === `DPoP ${session.accessToken()}`;
+}
+
+function isStaleNonce(error: unknown): error is HttpErrorResponse {
+  return error instanceof HttpErrorResponse
+    && error.status === 401
+    && error.error?.code === 'DPOP_NONCE_MISMATCH'
+    && Boolean(error.headers.get('DPoP-Nonce'));
+}
+
 function send(
   request: HttpRequest<unknown>,
   next: HttpHandlerFn,
-  dpop: DpopService
+  dpop: DpopService,
+  session: SessionService
 ): Observable<HttpEvent<unknown>> {
   return next(request).pipe(
     tap((event) => {
-      if ('headers' in event) {
+      if ('headers' in event && belongsToCurrentToken(request, session)) {
         void dpop.setNonce(event.headers.get('DPoP-Nonce'));
       }
     }),
@@ -286,7 +300,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   if (isPublic) {
     return deliverInsideAngular(
-      send(request.clone({ withCredentials: true }), next, dpop),
+      send(request.clone({ withCredentials: true }), next, dpop, session),
       zone
     );
   }
@@ -303,7 +317,26 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const protectedRequest = from(prepared).pipe(
     switchMap((authenticatedRequest) => {
       sentAccessToken = authenticatedRequest.headers.get('Authorization')?.replace(/^DPoP /, '') ?? undefined;
-      return send(authenticatedRequest, next, dpop);
+      return send(authenticatedRequest, next, dpop, session);
+    }),
+    /*
+     * Otra pestaña renovó la sesión y el nonce de esta quedó atrás. El servidor
+     * rechazó la prueba antes de procesar la petición y devolvió el vigente, así
+     * que basta con firmarla de nuevo, una vez. Renovar aquí rotaría el nonce de
+     * las demás pestañas, que renovarían a su vez hasta agotar el límite.
+     */
+    catchError((error: unknown) => {
+      if (isInitial || !isStaleNonce(error)) return throwError(() => error);
+      const store = sentAccessToken === session.accessToken()
+        ? dpop.setNonce(error.headers.get('DPoP-Nonce'))
+        : Promise.resolve();
+      return from(store).pipe(
+        switchMap(() => prepareProtectedRequest(scopedRequest, session, refresh, dpop)),
+        switchMap((retryRequest) => {
+          sentAccessToken = retryRequest.headers.get('Authorization')?.replace(/^DPoP /, '') ?? undefined;
+          return send(retryRequest, next, dpop, session);
+        })
+      );
     }),
     catchError((error: unknown) => {
       if (error instanceof TimeoutError) {
@@ -343,9 +376,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             refresh,
             dpop
           ))),
-          switchMap((retryRequest) => send(retryRequest, next, dpop)),
+          switchMap((retryRequest) => send(retryRequest, next, dpop, session)),
           catchError((retryError) => {
-            if (invalidLocalSession(retryError) && !isRejectedCredential(retryError, request.url)) {
+            if (invalidLocalSession(retryError) && !isStaleNonce(retryError) && !isRejectedCredential(retryError, request.url)) {
               session.clear();
               void dpop.removeKey();
               void router.navigate(['/acceso']);

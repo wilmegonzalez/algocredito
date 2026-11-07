@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BrandService } from './core/brand.service';
 import { ThemeService } from './core/theme.service';
+import { NativeControlPopupService } from './shared/ui/popup/native-control-popup.service';
 
 @Component({
   selector: 'app-root',
@@ -20,6 +21,7 @@ export class AppComponent {
    */
   constructor() {
     inject(ThemeService).initialize();
+    inject(NativeControlPopupService).start();
   }
 
   /** Nombre de la aplicación, resuelto en tiempo de ejecución. */
